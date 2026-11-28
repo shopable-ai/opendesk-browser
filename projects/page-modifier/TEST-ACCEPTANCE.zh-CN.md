@@ -10,10 +10,12 @@
 | 正式包 | `page-modifier` 0.1.6，Page revision 7，103,529 字节；原打包器生成、验证、晋升及逐字节检查通过。SHA-256：`cd4aa8ec63d1cd76819487f2187f396db898418a7a6e60bdf902223bb82310f2`。 |
 | 真实 Chrome 安装 | 隔离 production 的 Chrome for Testing 155.0.8059.39，扩展 ID `iiggafpldemobchglcldjajfbjocopni`。0.1.0 经真实 Side Panel、Chrome User Scripts 同意和 OpenDesk 安装审阅。最终 0.1.6 从 0.1.4 经同一入口审阅更新，审阅页、安装回读与正式包 SHA 一致；Chrome 权限未增加，新网页模块注册成功。 |
 | 真实网页闭环 | 0.1.1 在升级后新打开的文档通过：规则串联和换序、PC 搜索与编辑、侧栏读回、禁用与删除、本站和全局暂停、保留网页新内容、动态新增、SPA、编辑区排除、跨域名和捕获组、关闭侧栏后继续运行、刷新仍生效。最终 0.1.6 对应 SHA 复验通过：既有链式及捕获规则、精确 hostname、初始和动态键盘及指针控件排除、网站暂停恢复原文及继续应用（同一文档）、侧栏和 PC 同读三条保留规则。回执状态为 `CORE_PASS`，完整验收仍有缺项。 |
+| Chrome 重启持久化 | 最终 0.1.6 在隔离 Profile 经原安装入口安装，两个测试域名各保存一条规则。完整退出 Chrome 后只重启一次；启动进程 PID 从 83755 变为 83996，Profile 路径、设备和 inode 均相同。重开两个本地网页，各自在新文档自动替换，侧栏读回同样的两条规则。回执：`PERSISTENCE_PASS`。 |
+| Chrome 网站访问撤权 | 在该次重启后的现有会话，从「在所有网站上允许」改为只允许两个本地测试地址。原先已替换的两个文档都在原 token 内恢复。Chrome 两处授权最初均为真，移除 127.0.0.1 后回读为假、localhost 仍为真；新打开的两处网页均显示原文。网页模块按整段安装审阅范围停止，保留地址未继续运行。回执：`CHROME_WITHDRAWAL_FAIL_CLOSED`，详见[权限边界](TECHNICAL-DESIGN.zh-CN.md#chrome-站点访问权限)。 |
 
 0.1.3 在同一 Chrome 会话经真实审阅更新，未扩大 Chrome grants。升级后新文档复验通过：规则保留、默认域名、侧栏新增与串联替换、自定义点击控件恢复且原处理器收到可信点击、本站暂停与恢复、PC 入口与规则读回、网页刷新后自动替换。0.1.4 同会话更新后，复验了串联、捕获组、精确域名、交互控件恢复及两端读取同一份规则。
 
-0.1.6 升级前已打开的旧文档返回通用 `E_PAGE_AUTHORIZATION`，界面提示检查权限并在刚更新的情况下刷新；专用的 `E_APP_PAGE_RELOAD_REQUIRED` 回执标记 `NOT_TESTED`。Chrome 的网站访问控件仅完成只读核查，未在既有宽授权下找到仅撤目标站点的入口，未执行原生单站撤权（`NOT_TESTED`）。原运行进程只提供会清理 Profile 的退出入口，没有保留同一 Profile 的重启入口；保存回执后已正常退出并清理。整浏览器同 Profile 重启回读为 `NOT_TESTED`。
+0.1.6 升级前已打开的旧文档返回通用 `E_PAGE_AUTHORIZATION`，界面提示检查权限并在刚更新的情况下刷新。`E_APP_PAGE_RELOAD_REQUIRED` 指同一安装令牌下仍存在上一浏览器会话的旧执行；普通包升级不符合该条件。专用提示在真实 Chrome 标为 `NOT_TESTED`。网页中修改规则、禁用或暂停时，不依赖该提示，也不要求刷新。
 
 前一轮更广的框架测试 167/174：四项 companion/User Scripts fixture、三项开发与侧栏布局断言未通过。`app:update` 发布命令另因 48px header 样式断言失败中止：CSS 和断言与本轮起始 HEAD 字节相同，该断言在其 HEAD 对象也失败。随后完成项目、受影响平台和路由回归，通过同一打包器显式晋升；`app:update -- page-modifier --check` 返回 `ALREADY_CURRENT`。定向回归结果只覆盖表中范围。
 
@@ -35,7 +37,9 @@ node projects/page-modifier/tests/chrome-acceptance.mjs \
   "$PRODUCTION_BUILD_RECEIPT" "$REVIEWED_PACKAGE_SHA256"
 ```
 
-本机 Node 日志和预览位于仓库的 `artifacts/sidebar-tools/page-modifier/`。最终候选原生回执为其 `native-evidence/0.1.6-native.json`，权限界面只读核查为 `native-evidence/chrome-site-access-assessment.json`，会话退出回执为 `native-evidence/chrome-session-cleanup.json`。各步骤以对应候选的 SHA 及回执中的检查项为准。
+只需验证整浏览器重启时，可以在上述命令末尾加 `--persistence-only`。此模式安装同一个受审阅包，创建两条规则，在同一隔离 Profile 重启一次并回读；不重复一般浏览器流程。
+
+本机 Node 日志和预览位于仓库的 `artifacts/sidebar-tools/page-modifier/`。`native-evidence/` 中保存 `0.1.6-native.json`（最终包核心闭环）、`0.1.6-chrome-restart-persistence.json`（规则与网页重启回读）、`0.1.6-chrome-restart-launcher.json`（进程与 Profile）及 `0.1.6-chrome-site-withdrawal.json`（原生撤权）。Chrome 隔离会话已正常退出并清理 Profile。各步骤以对应候选的 SHA 和回执中的检查项为准。
 
 ## 0.1.6 独立复评
 
@@ -45,7 +49,7 @@ node projects/page-modifier/tests/chrome-acceptance.mjs \
 | 交互设计 | 98 | 两个管理界面共用规则，区分站点设置、实际规则与已知失败；同源预览已实际点击。 |
 | 技术架构 | 95 | 正则执行有界、节点身份与存储冲突处理明确；积压恢复、独立轮询与 `designMode` 状态存在[已知限制](TECHNICAL-DESIGN.zh-CN.md)。 |
 | 代码质量 | 95 | 独立复查未发现阻断问题，定向行为测试均通过。 |
-| 测试覆盖与真实验收 | 92 | 最终 SHA 有真实核心回执；无整浏览器重启、Chrome 单站撤权和专用旧文档提示回执。 |
-| 安全性与权限设计 | 93 | 未发现 Authority 绕过，最终更新未扩大授权；实际 Chrome 单站撤权仍缺证据。 |
+| 测试覆盖与真实验收 | 94 | Tesla：最终 SHA 的核心流程和同 Profile 重启通过；保留 Chrome 授权的对照站也停止运行，专用旧文档分支未触发，平台回归非全绿。 |
+| 安全性与权限设计 | 94 | Sagan：真实撤权后停止替换并恢复两份旧文档，最终更新未扩大授权；授予与撤销的粒度、专用旧文档分支、极端 DOM 积压时的恢复边界仍有缺项。 |
 
-算术平均 `571 ÷ 6 = 95.17`。测试与真实验收、安全与权限两项低于 95，R1 完整验收未通过。仍需在可保留同一测试 Profile 的环境里完成一次关闭及重新启动回读，并用真实 Chrome 权限操作补齐撤权证据；专用升级提示需在旧文档实际返回对应错误时验证。现有核心流程无需重复安装或重跑来补分。
+算术平均 `574 ÷ 6 = 95.67`。测试与真实验收、安全与权限两项低于 95，R1 尚未达到完整验收门槛。要让保留授权的站点继续运行，需要 Page Authority 支持在已审阅范围内按站点生效和撤销，再用同一轮 Chrome 测试同时验证撤销站和保留站。专用旧文档提示需待 Chrome 自然产生对应旧执行时验证。已通过的核心流程和重启无需重复执行。

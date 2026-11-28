@@ -7,6 +7,57 @@ const ready = 'document.querySelector("#pm-add")?.disabled===false&&typeof OpenD
 const frameText = selector => 'document.querySelector(' + JSON.stringify(selector) + ')?.textContent.trim()';
 const expected = word => word+' '+word+' / '+word;
 
+export async function exerciseRestartPersistence({run, fixture, record, restart}) {
+  const id = row => row.driver.read(row.host, 'document.documentElement.dataset.documentToken');
+  async function open({driver,panel},url) {
+    const host = await driver.tab(url);
+    await driver.activate(host);
+    if (await driver.read(panel,'document.querySelector("#sidebar-tool-back")?.getClientRects().length'))
+      await driver.click(panel,'#sidebar-tool-back');
+    await driver.click(panel,'#tab-tools');
+    await driver.click(panel,'#extension-center-list button[data-extension-key="app:page-modifier"]:is([data-extension-action="main"],[data-extension-action="primary"])');
+    const side=await driver.sandbox(panel,ready);
+    await until(()=>driver.read(side,'OpenDeskTool.request("currentPage.info",{}).then(info=>info.status==="available"&&info.url==='+JSON.stringify(url)+')'),'the native panel is connected to '+url);
+    return {driver,host,side};
+  }
+  async function add({driver,side},name,hostname) {
+    await driver.press(side,'#pm-add');
+    await until(()=>driver.read(side,'!document.querySelector("#pm-editor").hidden'),'new editor');
+    assert.deepEqual(await driver.read(side,'[document.querySelector("#pm-scope").value,document.querySelector("#pm-hostname").value]'),['hostname',hostname]);
+    for (const [field,value] of [['name',name],['find','Apple'],['replace','OpenAI']])
+      await driver.type(side,'#pm-'+field,value);
+    await driver.press(side,'#pm-save');
+    await until(()=>driver.read(side,'document.querySelector("#pm-editor").hidden'),'native settings save');
+  }
+  async function ruleNames({driver,side}) {
+    const names=await until(()=>driver.read(side,'[...document.querySelectorAll("#pm-rules > li")].length===2&&[...document.querySelectorAll("#pm-rules > li")].map(r=>r.innerText)'),'two persisted rules');
+    for(const name of ['Restart local rule','Restart companion rule']) assert(names.some(row=>row.includes(name)),name);
+    return names;
+  }
+  const display=({driver,host},word)=>until(()=>driver.read(host,frameText('#original')+'==='+JSON.stringify(expected(word))),'fixture displays '+word);
+  const first=await open(run,fixture.first);
+  await display(first,'Apple');
+  await add(first,'Restart local rule','127.0.0.1');
+  await display(first,'OpenAI');
+  const second=await open(run,fixture.second);
+  await display(second,'Apple');
+  await add(second,'Restart companion rule','localhost');
+  await display(second,'OpenAI');
+  const before={tokens:[await id(first),await id(second)],rules:await ruleNames(second)};
+  assert(before.tokens.every(Boolean));
+  await record('PERSISTENCE_BEFORE_RESTART', before);
+
+  const next=await restart();
+  const reopened=await open(next,fixture.first);
+  await display(reopened,'OpenAI');
+  const control=await open(next,fixture.second);
+  await display(control,'OpenAI');
+  const after={tokens:[await id(reopened),await id(control)],rules:await ruleNames(control)};
+  assert(after.tokens.every((token,i)=>token&&token!==before.tokens[i]));
+  assert.deepEqual(after.rules,before.rules);
+  await record('AFTER_RESTART_RULES_AND_AUTOMATIC_REPLACEMENT',{...after,display:expected('OpenAI'),hosts:['127.0.0.1','localhost']});
+}
+
 export async function exercisePreservedRulesUpgrade({driver, panel, record, openTool, readRules, beforeRules, surviving, fresh, other, keyboardFixture}) {
   const warningText = '当前网页需要刷新后才能应用规则。请先保存网页中的编辑。';
   const token = row => driver.read(row, 'document.documentElement.dataset.documentToken');

@@ -11,16 +11,19 @@ import {launchChrome} from '../../../tests/framework/k5-sdk-native-launcher.mjs'
 import {packageFingerprint} from '../../../scripts/verify-package.mjs';
 import {SIDEBAR_TOOL_STORE, serializeSidebarToolPackage} from '../../../src/ui/sidebar-tools/package.js';
 import {createChromeDriver, until} from './chrome-harness.mjs';
-import {exercisePageModifier} from './chrome-scenario.mjs';
+import {exercisePageModifier, exerciseRestartPersistence} from './chrome-scenario.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const [binaryArg, extensionArg, outArg, fileArg, receiptArg, expectedSha] = process.argv.slice(2);
+const [binaryArg, extensionArg, outArg, fileArg, receiptArg, expectedSha, mode] = process.argv.slice(2);
 assert(binaryArg && extensionArg && outArg && fileArg && receiptArg,
   'Usage: CFT EXTENSION OUT PACKAGE|--bootstrap-only BUILD_RECEIPT [EXPECTED_SHA256]');
 const bootstrapOnly = fileArg === '--bootstrap-only';
+const persistenceOnly = mode === '--persistence-only';
+assert(mode===undefined || (persistenceOnly&&!bootstrapOnly), 'Unknown verification mode');
 if (!bootstrapOnly) assert.match(expectedSha ?? '', /^[a-f0-9]{64}$/, 'Pin the reviewed candidate SHA-256 before running Chrome');
 const holdOnFailure = process.env.PAGE_MODIFIER_HOLD_CHROME === '1';
-if (holdOnFailure) assert(process.stdin.isTTY, 'Use a managed terminal to retain and later close the isolated Chrome');
+const holdAfterPersistence = process.env.PAGE_MODIFIER_HOLD_AFTER_PERSISTENCE === '1';
+if (holdOnFailure||holdAfterPersistence) assert(process.stdin.isTTY, 'Use a managed terminal to retain and later close the isolated Chrome');
 const binary = await realpath(binaryArg), extension = await realpath(extensionArg);
 assert.match(binary, /Google Chrome for Testing(?:\.exe)?$/, 'Explicit CFT binary required');
 const sharedOutput = await realpath(join(root, 'dist')).catch(error => {
@@ -263,7 +266,8 @@ try {
   if (bootstrapOnly) report.status='BOOTSTRAP_PASS';
   else {
     await install(run, source, candidate, candidateHash);
-    await exercisePageModifier({run, fixture:report.fixture, record, restart:async ()=>{
+    const exercise = persistenceOnly ? exerciseRestartPersistence : exercisePageModifier;
+    await exercise({run, fixture:report.fixture, record, restart:async ()=>{
       const closing = driver.send('Browser.close').catch(()=>{});
       await browser.restart();
       await closing;
@@ -279,7 +283,17 @@ try {
     assert.equal(sha(await readFile(source)), candidateHash, 'Candidate must remain unchanged through the whole verification');
     assert.equal((await packageFingerprint(extension)).packageHash, fingerprint.packageHash,
       'Production build must remain unchanged through the whole verification');
-    report.status='PASS';
+    report.status=persistenceOnly?'PERSISTENCE_PASS':'PASS';
+    if (persistenceOnly&&holdAfterPersistence) {
+      report.held={at:new Date().toISOString(), pid:browser.metadata.pid, profile:browser.metadata.profile, commands:['close']};
+      await save();
+      console.log(join(evidence,'acceptance.json'),report.status,'; enter close to clean up.');
+      const input=createInterface({input:process.stdin});
+      try {
+        input.on('SIGINT',()=>input.close());
+        for await(const line of input) if(line.trim()==='close') break;
+      } finally {input.close();}
+    }
   }
 } catch (error) {
   report.status='FAIL'; report.failure=error.stack; process.exitCode=1;
