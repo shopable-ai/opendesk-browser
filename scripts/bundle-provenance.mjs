@@ -139,6 +139,16 @@ function reviewedCompiledWebFlow(target,path,root){
   if(hash!==compiledWebFlowInputs[path])throw Error('Trusted Web Flow source changed; review and re-pin before fixed build: '+path);
   return hash;
 }
+// Only the app-owned display route is fixed shell code. Its Sidebar and Page
+// runtime are still installed from the reviewed package and run in their own worlds.
+function reviewedPageModifierRoute(target,path,root){
+  if(target!=='ui/tool-shell.js'||path!=='projects/page-modifier/src/app-page-routes.js')return null;
+  const file=resolve(root,path);
+  if(realpathSync(file)!==file)throw Error('Page Modifier route must not be a symlink: '+path);
+  const bytes=readFileSync(file),hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+  if(hash!=='0fa484f8dca48a30d79a94588df45b3bf1551c69')throw Error('Page Modifier route changed; review and re-pin before fixed build: '+path);
+  return hash;
+}
 // Subagent's original-Result projection is fixed SW code. The Page Program
 // receives only the original Authority's verified projection; package contents
 // cannot replace this adapter or import Host/Controller functionality.
@@ -1030,6 +1040,7 @@ export function describeBundle({chunk,root=process.cwd(),lock}) {
       reviewedCompiledTimeReview(chunk.fileName,path,root)||
       reviewedCompiledSendQueue(chunk.fileName,path,root)||
       reviewedCompiledWebFlow(chunk.fileName,path,root)||
+      reviewedPageModifierRoute(chunk.fileName,path,root)||
       reviewedCompiledSubagentResult(chunk.fileName,path,root)||
       reviewedIndependentTaskResult(chunk.fileName,path,root)||
       reviewedCompiledWebflowMedia(chunk.fileName,path,root)||

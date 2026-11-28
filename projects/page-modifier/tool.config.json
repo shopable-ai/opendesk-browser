@@ -1,0 +1,13 @@
+{
+  "id": "page-modifier",
+  "version": "0.1.6",
+  "title": "Page Modifier · 网页内容修改器",
+  "description": "按顺序替换获准网页的文字。可对当前网站设置规则、暂停或恢复原文。",
+  "format": "opendesk.sidebar-tool.v2",
+  "capabilities": ["page.module", "storage.local", "currentPage.read"],
+  "files": {"html": "src/index.html", "css": "src/style.css", "js": "dist/tool.js"},
+  "assets": [],
+  "requires": {"browserSdk": "1.0.0"},
+  "contributes": {"contextMenus": []},
+  "pageModule": {"revision": 7}
+}

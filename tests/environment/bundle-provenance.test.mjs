@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,readFile,rm,mkdir,realpath,symlink,readdir} from 'node:fs/promises';
+import {cp,mkdtemp,writeFile,readFile,rm,mkdir,realpath,symlink,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative,sep,dirname,basename,extname} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -14,6 +14,34 @@ import {describeBundle,collectBundleEvidence,assertLibraryModuleBoundary,recordB
 import {BUILTIN_CATALOG} from '../../src/libs/catalog.js';
 import {PACKAGE_ENTRIES,FIXED_OUTPUTS} from '../../scripts/build-contract.mjs';
 const root='/repo';
+
+test('Page Modifier admits only its byte-reviewed display route to the tool shell',async t=>{
+  const project=await realpath(await mkdtemp(join(tmpdir(),'page-modifier-route-pin-')));
+  t.after(()=>rm(project,{recursive:true,force:true}));
+  const path='projects/page-modifier/src/app-page-routes.js';
+  const file=join(project,path),bytes=await readFile(resolve(path));
+  const describe=(fileName,source=file)=>describeBundle({root:project,lock:{packages:{}},
+    chunk:{fileName,modules:{[source]:{renderedLength:1,originalLength:1}}}});
+  // The real tool-shell gate also verifies the pinned AI Proxy inputs.
+  const proxyLock=JSON.parse(await readFile(new URL('../../projects/ai-proxy/trusted/source-lock.json',import.meta.url)));
+  for(const input of Object.keys(proxyLock)){
+    const target=join(project,input);
+    await mkdir(dirname(target),{recursive:true});
+    await cp(resolve(input),target);
+  }
+  await mkdir(dirname(file),{recursive:true});
+  await writeFile(file,bytes);
+  assert.ok(describe('ui/tool-shell.js').modules[0].reviewedFirstPartyBlob);
+  assert.throws(()=>describe('sw.js'),/cannot enter a privileged fixed bundle/);
+  const sibling=join(dirname(file),'main.js');
+  await writeFile(sibling,bytes);
+  assert.throws(()=>describe('ui/tool-shell.js',sibling),/cannot enter a privileged fixed bundle/);
+  await writeFile(file,Buffer.concat([bytes,Buffer.from('\n// unreviewed drift')]));
+  assert.throws(()=>describe('ui/tool-shell.js'),/review and re-pin/);
+  await rm(file);
+  await symlink(resolve(path),file);
+  assert.throws(()=>describe('ui/tool-shell.js'),/must not be a symlink/);
+});
 
 test('AI Scroll R4.2 reviewed settings sources admit only exact bytes to the original tool-shell',async t=>{
   const inputs=[

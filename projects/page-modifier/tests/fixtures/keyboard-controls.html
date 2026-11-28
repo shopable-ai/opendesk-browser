@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Page Modifier explicit control acceptance</title>
+<h1>Page Modifier explicit control acceptance</h1>
+<p id="original">Apple Apple / Apple</p>
+<p id="collision">OpenAI</p>
+<p id="regex">ticket-42 ticket-61</p>
+<div id="initial-keyboard" tabindex="0" onkeydown="recordEnter(event, this)"><span>Apple</span></div>
+<div id="dynamic-keyboard" tabindex="0"><span>Apple</span></div>
+<div id="initial-pointer" onpointerdown="recordPointer(event, this)"><span>Apple</span></div>
+<div id="initial-mouse" onmousedown="recordPointer(event, this)"><span>Apple</span></div>
+<div id="initial-touch" ontouchstart="recordPointer(event, this)"><span>Apple</span></div>
+<div id="dynamic-pointer"><span>Apple</span></div>
+<style>
+  [id^="initial-"], [id^="dynamic-"] { width: 180px; padding: 8px; touch-action: none; }
+</style>
+<script>
+  document.documentElement.dataset.documentToken = crypto.randomUUID();
+  function recordEnter(event, element) {
+    if (event.key !== 'Enter') return;
+    element.dataset.lastKey = JSON.stringify({type:event.type, key:event.key, trusted:event.isTrusted,
+      focused:document.activeElement === element, text:element.textContent.trim()});
+  }
+  function recordPointer(event, element) {
+    element.dataset.lastPointer = JSON.stringify({type:event.type, trusted:event.isTrusted,
+      targetWithinControl:element.contains(event.target), pointerType:event.pointerType ?? null,
+      text:element.textContent.trim()});
+  }
+</script>
+</html>

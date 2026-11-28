@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Page Modifier native acceptance fixture</title>
+<h1>Page Modifier native acceptance fixture</h1>
+<p id="original">Apple Apple / Apple</p>
+<p id="collision">OpenAI</p>
+<p id="website-write">Apple</p>
+<p id="spa-result">Waiting for route</p>
+<label>Input <input id="excluded-input" value="Apple"></label>
+<label>Textarea <textarea id="excluded-textarea">Apple</textarea></label>
+<div id="excluded-editable" contenteditable="true"><strong>Apple</strong></div>
+<button id="excluded-button">Apple</button>
+<p id="attribute" title="Apple">Attribute control</p>
+<p id="fragment"><span>App</span><span>le</span></p>
+<p id="regex">ticket-42 ticket-61</p>
+<p>
+  <button id="append">Append stream item</button>
+  <button id="spa">Change local route</button>
+  <button id="website-render">Update existing node from the site</button>
+</p>
+<ol id="stream"></ol>
+<script>
+  const select = id => document.getElementById(id);
+  document.documentElement.dataset.documentToken = crypto.randomUUID();
+  select('append').addEventListener('click', () => {
+    const item = document.createElement('li');
+    item.textContent = 'Apple stream item';
+    select('stream').append(item);
+  });
+  select('spa').addEventListener('click', () => {
+    history.pushState({}, '', '/fixture/route');
+    const item = document.createElement('span');
+    item.textContent = 'Apple in route';
+    select('spa-result').replaceChildren(item);
+  });
+  select('website-render').addEventListener('click', () => {
+    select('website-write').firstChild.data = 'Site update: Apple';
+  });
+</script>
+</html>

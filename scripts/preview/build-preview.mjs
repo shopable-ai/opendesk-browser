@@ -68,14 +68,15 @@ export async function generatePreview({
   if(surface!=='side-panel'&&!(tool==='reading-toc'&&surface==='page-overlay'))
     fail('surface '+surface+' has no verified production preview adapter');
   if(!['quick-notes','bookmark-manager','adblock','reading-toc',
-    'markdown-workbench','web-markdown-clipper','knowledge-inbox','ai-knowledge-answers','free-copy'].includes(tool))
+    'markdown-workbench','web-markdown-clipper','knowledge-inbox','ai-knowledge-answers','free-copy','page-modifier'].includes(tool))
     fail('mock SDK adapter is not implemented for '+tool);
   if(!(PREVIEW_CONTROLS[tool]?.scenarios||PREVIEW_SCENARIOS).includes(scenario)&&!(tool==='reading-toc'&&scenario==='chatgpt-multi'))fail('unsupported scenario');
   if(!['light','dark'].includes(theme))fail('unsupported theme');
   if(tool==='reading-toc'&&theme!=='light')fail('Reading TOC preview shell is light only');
   if(!Number.isInteger(width)||width<240||width>1440||
     !Number.isInteger(height)||height<320||height>2400)fail('invalid CSS viewport');
-  const project=tool==='free-copy'?await resolveSidebarAppProject(tool):join(repoRoot,officialSourceProjectPath(tool));
+  const modifier=tool==='page-modifier';
+  const project=tool==='free-copy'||modifier?await resolveSidebarAppProject(tool):join(repoRoot,officialSourceProjectPath(tool));
   const pkg=await createSidebarToolPackage(project);
   // Respect each existing production CSS contract: some older official tools use
   // canonical shared tokens or a legacy scoped stylesheet; do not silently reskin.
@@ -87,7 +88,10 @@ export async function generatePreview({
   if(tool==='knowledge-inbox'&&(!pkg.css.includes('.ki{')||/@import\b|url\s*\(\s*['"]?\s*(?:https?:|\/\/)/i.test(pkg.css)))
     fail('knowledge-inbox legacy scoped CSS source contract has changed');
   let mock,operations;
-  if(tool==='free-copy'){
+  if(modifier){
+    operations=['storage.get','storage.set','currentPage.info','page.request','openOwnPage'];
+    mock=await readFile(join(project,'preview/mock-host.js'));
+  }else if(tool==='free-copy'){
     if(!pkg.css.startsWith('/* opendesk.shared-tokens.v1 sha256='))
       fail('Free Copy must consume canonical shared tokens');
     operations=['storage.get','storage.set','currentPage.info','page.request'];
@@ -183,13 +187,14 @@ export async function generatePreview({
   if(!/^[0-9a-f]{40}$/.test(commit))fail('invalid Git source revision');
   const uiDigest=sha256(JSON.stringify([pkg.id,pkg.version,pkg.html,pkg.css,pkg.js,
     ...(pkg.scripts||[]).map(script=>[script.name,script.sha256,script.code])]));
-  const renderFrame=(frameScenario,frameOverride)=>[
+  const renderFrame=(frameScenario,frameOverride,surface='sidebar')=>[
     '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src data: \'unsafe-inline\'; style-src data: \'unsafe-inline\'; img-src data:; connect-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">',
     '<link rel="stylesheet" href="'+dataUrl('text/css',pkg.css)+'">',
     '</head><body><div id="tool-root">'+pkg.html+'</div>',
     '<script>Object.defineProperty(globalThis,"__opendeskPreviewScenario",{value:'+JSON.stringify(frameScenario)+'});</script>',
+    ...(modifier?['<script>Object.defineProperty(globalThis,"__opendeskPreviewSurface",{value:'+JSON.stringify(surface)+'});</script>']:[]),
     '<script src="'+dataUrl('text/javascript',mock)+'"></script>',
     ...adblockSharedScripts.map(bytes=>'<script src="'+dataUrl('text/javascript',bytes)+'"></script>'),
     // The v2 package runs its pinned Classic dependencies before its entrypoint.
@@ -212,7 +217,7 @@ export async function generatePreview({
     previewControls:PREVIEW_CONTROLS[tool]||null,
     mock:true,installed:false,permissionsGranted:false,
     operations,
-    ...(tool==='free-copy'?{adapterSources:Object.fromEntries(await Promise.all(
+    ...(tool==='free-copy'||modifier?{adapterSources:Object.fromEntries(await Promise.all(
       ['mock-host.js','controls.html','controls.js'].map(async name=>
         [name,sha256(await readFile(join(project,'preview',name)))])
     ))}:{})
@@ -310,7 +315,7 @@ export async function generatePreview({
   const values=Object.freeze({
     PAGE_TITLE:htmlEscape(viewportTitle),
     APP_CONTENT:'<div id="sidebar-tool-frame" class="sidebar-tool-frame"><iframe id="opendesk-preview-frame" class="sidebar-tool-iframe" title="'+htmlEscape(viewportTitle)+'" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>',
-    PREVIEW_CONTROLS:previewControls+(tool==='free-copy'?await readFile(join(project,'preview/controls.html'),'utf8'):''),
+    PREVIEW_CONTROLS:previewControls+(tool==='free-copy'||modifier?await readFile(join(project,'preview/controls.html'),'utf8'):''),
     SHELL_DATA_JSON:safeJS({title:pkg.title,scenario,theme,frameBase64:base64(frameForDisplay),variants}),
     SHELL_BEHAVIOR:shellBehavior,
     TOOL_NAME:htmlEscape(pkg.title),
@@ -339,6 +344,12 @@ export async function generatePreview({
   if(tool==='free-copy'){
     const behavior=await readFile(join(project,'preview/controls.js'),'utf8');
     outputHtml=outputHtml.replace('</body></html>','<script>'+behavior+'</script>\n</body></html>');
+  }
+  if(modifier){
+    const behavior=await readFile(join(project,'preview/controls.js'),'utf8');
+    const pc=base64(renderFrame(scenario,override,'page'));
+    outputHtml=outputHtml.replace('</body></html>','<script type="application/json" id="pm-preview-page-content">'+
+      safeJS(pc)+'</script><script>'+behavior+'</script>\n</body></html>');
   }
   if(adblock){
     const marker='  </section>\n</div>\n<dialog class="preview-confirm od-surface"';
@@ -413,7 +424,8 @@ export function previewReviewContext(preview){
       ...(manifest.tool==='adblock'?['正式 React 全局与本站开关（离线模拟）','全部四种可信写操作的确认与取消（离线模拟）']:[]),
       ...(manifest.tool==='bookmark-manager'?['外层预览测试控制（不属于正式工具）']:[]),
       ...(manifest.tool==='reading-toc'?['简体中文/English 原位切换（离线模拟）','Side Panel / 可信网页悬浮源代码切换','章节/空态/加载/错误模拟']:[]),
-      ...(manifest.tool==='free-copy'?['正式全局/本站滑块与键盘操作','外部模拟网站切换、读取恢复、保存失败（内存）']:[])],
+      ...(manifest.tool==='free-copy'?['正式全局/本站滑块与键盘操作','外部模拟网站切换、读取恢复、保存失败（内存）']:[]),
+      ...(manifest.tool==='page-modifier'?['360px 侧栏与 PC 管理页共享模拟规则及 ETag','从侧栏打开 PC；搜索、编辑、重排及规则预览']:[])],
     scenario:manifest.scenario,previewControls:manifest.previewControls,viewportCssPx:manifest.viewport,
     source:{commit:manifest.sourceCommit,designSha256:manifest.designSha256,
       shellSha256:manifest.shellSha256,uiSha256:manifest.uiSha256},

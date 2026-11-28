@@ -1,0 +1,9 @@
+<section class="preview-diagnostic-area" aria-label="Page Modifier 离线预览">
+  <div class="od-surface od-surface--padded">
+    <p class="od-note">侧栏与完整管理页共用本页的模拟存储。规则预览使用正式引擎；此处不会替换真实网页文字或请求权限。</p>
+    <button class="od-button od-button--secondary" type="button" id="pm-preview-open">显示完整管理页</button>
+    <button class="od-button od-button--secondary" type="button" id="pm-preview-fail">模拟下一次保存失败</button>
+    <p class="od-note" id="pm-preview-status" role="status"></p>
+  </div>
+  <iframe id="pm-preview-page" hidden sandbox="allow-scripts" referrerpolicy="no-referrer" title="Page Modifier · 完整管理页（离线模拟）" style="width:100%;height:760px;border:0"></iframe>
+</section>

@@ -1,0 +1,22 @@
+{
+  "name": "@opendesk-apps/page-modifier",
+  "version": "0.1.6",
+  "description": "按规则自动替换获准网页的文字。",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "vite build", "test": "node --test tests/dom.test.mjs tests/dom-runtime.test.mjs tests/rules.test.mjs tests/ui.test.mjs"},
+  "opendesk": {
+    "format": "opendesk.project.v1",
+    "id": "app.page-modifier",
+    "runtimeKind": "page-userscript",
+    "sourceFormat": "esm",
+    "entry": "src/page/main.js",
+    "pageRules": {
+      "matches": ["http://*/*", "https://*/*"],
+      "excludeMatches": [],
+      "runAt": "document_idle",
+      "allFrames": false,
+      "world": "USER_SCRIPT"
+    }
+  }
+}
