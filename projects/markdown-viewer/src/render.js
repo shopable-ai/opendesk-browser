@@ -7,7 +7,7 @@ import {resolveReference,uniqueSlug,blockHash,decodeText} from './policy.js';
 export function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remoteImageLabel='External image blocked'}={}){
   const root=doc.createDocumentFragment(),headings=[],used=new Set(),occurrences=new Map();
   let nodes=0;
-  const budgetError=Object.assign(Error('Markdown node limit'),{code:'E_RENDER'});
+  const budgetError=Object.assign(Error('Markdown node limit'),{code:'E_RENDER_LIMIT'});
   function reserve(count=1){if((nodes+=count)>120000)throw budgetError;}
   const element=(tag,value)=>{reserve(value?2:1);const el=doc.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
   const appendText=(parent,value)=>{reserve();parent.append(doc.createTextNode(value));};
@@ -33,7 +33,7 @@ export function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remot
     }catch(error){if(error===budgetError)throw error;return null;}
   }
   function walk(parent,tokens,depth=0,inline=false){
-    if(depth>80)throw Object.assign(Error('Markdown nesting limit'),{code:'E_RENDER'});
+    if(depth>80)throw Object.assign(Error('Markdown nesting limit'),{code:'E_RENDER_LIMIT'});
     for(const t of tokens||[]){
       let el;
       const inner=(target,children=t.tokens)=>children?walk(target,children,depth+1,true):appendText(target,decodeText(t.text));

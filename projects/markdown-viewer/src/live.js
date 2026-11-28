@@ -1,7 +1,7 @@
 // One in-flight read per tab. Background tabs stop polling; focus wakes them.
-export function createLiveReader({read,render,status,visible=()=>true,delay=1000,
-  schedule=setTimeout,cancel=clearTimeout,clock=Date.now,initial=null}){
-  let current=initial,last=initial===null?null:clock(),enabled=true,closed=false,
+export function createLiveReader({read,render,status,onSource=()=>{},visible=()=>true,delay=1000,
+  schedule=setTimeout,cancel=clearTimeout,clock=Date.now,initial=null,initialLimited=null}){
+  let current=initial,seen=initialLimited??initial,limited=initialLimited,last=initial===null?null:clock(),enabled=true,closed=false,
     generation=0,timer=null,busy=false,queued=false,started=false;
   function announce(state,code){
     status({state,last,code});
@@ -24,10 +24,18 @@ export function createLiveReader({read,render,status,visible=()=>true,delay=1000
       if(!result?.ok||typeof result.text!=='string'){
         announce('error',result?.code||'E_READ');return;
       }
-      if(current!==result.text){
+      const next=result.text;
+      if(next!==seen){onSource(next);seen=next;}
+      if(next===limited){announce('error','E_RENDER_LIMIT');return;}
+      limited=null;
+      if(current!==next){
         // Commit the version only after successful rendering.
-        render(result.text);
-        current=result.text;last=clock();
+        try{render(next);}
+        catch(error){
+          if(error?.code==='E_RENDER_LIMIT')limited=next;
+          announce('error',error?.code||'E_RENDER');return;
+        }
+        current=next;last=clock();
       }else if(last===null)last=clock();
       announce('live');
     }catch(error){

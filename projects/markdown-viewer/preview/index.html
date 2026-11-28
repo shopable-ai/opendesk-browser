@@ -2428,9 +2428,9 @@ function decodeText(value){
 }
 
 // One in-flight read per tab. Background tabs stop polling; focus wakes them.
-function createLiveReader({read,render,status,visible=()=>true,delay=1000,
-  schedule=setTimeout,cancel=clearTimeout,clock=Date.now,initial=null}){
-  let current=initial,last=initial===null?null:clock(),enabled=true,closed=false,
+function createLiveReader({read,render,status,onSource=()=>{},visible=()=>true,delay=1000,
+  schedule=setTimeout,cancel=clearTimeout,clock=Date.now,initial=null,initialLimited=null}){
+  let current=initial,seen=initialLimited??initial,limited=initialLimited,last=initial===null?null:clock(),enabled=true,closed=false,
     generation=0,timer=null,busy=false,queued=false,started=false;
   function announce(state,code){
     status({state,last,code});
@@ -2453,10 +2453,18 @@ function createLiveReader({read,render,status,visible=()=>true,delay=1000,
       if(!result?.ok||typeof result.text!=='string'){
         announce('error',result?.code||'E_READ');return;
       }
-      if(current!==result.text){
+      const next=result.text;
+      if(next!==seen){onSource(next);seen=next;}
+      if(next===limited){announce('error','E_RENDER_LIMIT');return;}
+      limited=null;
+      if(current!==next){
         // Commit the version only after successful rendering.
-        render(result.text);
-        current=result.text;last=clock();
+        try{render(next);}
+        catch(error){
+          if(error?.code==='E_RENDER_LIMIT')limited=next;
+          announce('error',error?.code||'E_RENDER');return;
+        }
+        current=next;last=clock();
       }else if(last===null)last=clock();
       announce('live');
     }catch(error){
@@ -2489,7 +2497,7 @@ function createLiveReader({read,render,status,visible=()=>true,delay=1000,
 function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remoteImageLabel='External image blocked'}={}){
   const root=doc.createDocumentFragment(),headings=[],used=new Set(),occurrences=new Map();
   let nodes=0;
-  const budgetError=Object.assign(Error('Markdown node limit'),{code:'E_RENDER'});
+  const budgetError=Object.assign(Error('Markdown node limit'),{code:'E_RENDER_LIMIT'});
   function reserve(count=1){if((nodes+=count)>120000)throw budgetError;}
   const element=(tag,value)=>{reserve(value?2:1);const el=doc.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
   const appendText=(parent,value)=>{reserve();parent.append(doc.createTextNode(value));};
@@ -2515,7 +2523,7 @@ function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remoteImageL
     }catch(error){if(error===budgetError)throw error;return null;}
   }
   function walk(parent,tokens,depth=0,inline=false){
-    if(depth>80)throw Object.assign(Error('Markdown nesting limit'),{code:'E_RENDER'});
+    if(depth>80)throw Object.assign(Error('Markdown nesting limit'),{code:'E_RENDER_LIMIT'});
     for(const t of tokens||[]){
       let el;
       const inner=(target,children=t.tokens)=>children?walk(target,children,depth+1,true):appendText(target,decodeText(t.text));
@@ -2652,6 +2660,8 @@ function language(value){
   if(/^zh/i.test(value))return 'zh';if(/^ja/i.test(value))return 'ja';return 'en';
 }
 const copyFailed={zh:'复制失败','zh-TW':'複製失敗',ja:'コピー失敗',en:'Copy failed'};
+const renderFailed={zh:'无法渲染此版本，可查看最新原文','zh-TW':'無法呈現此版本，可查看最新原文',
+  ja:'この版は表示できません。最新の原文を確認できます。',en:'Cannot render this version; latest source is available'};
 function capture(viewport,article,headings){
   const top=viewport.getBoundingClientRect().top+14;
   let candidate=null,position=-Infinity,below=null,belowPosition=Infinity,section=null;
@@ -2713,7 +2723,8 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
   const renderStatus=state=>{
     const time=state.last===null?'':new Date(state.last).toLocaleTimeString(locale);
     const message=state.state==='live'?L[4]:state.state==='checking'?L[5]:state.state==='paused'?L[6]:state.state==='hidden'?L[7]:
-      state.code==='E_FILE_PERMISSION'?L[9]:state.code==='E_TOO_LARGE'?L[10]:L[8];
+      state.code==='E_FILE_PERMISSION'?L[9]:state.code==='E_TOO_LARGE'?L[10]:
+      state.code==='E_RENDER'||state.code==='E_RENDER_LIMIT'?renderFailed[lang]:L[8];
     const text=message+(time?' · '+time:'');
     if(statusNode.textContent!==text)statusNode.textContent=text;
     statusNode.dataset.error=String(state.state==='error');
@@ -2750,13 +2761,18 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
     syncToc();return true;
   }
   function hashJump(){try{if(win.location.hash)jump(decodeURIComponent(win.location.hash.slice(1)));}catch{}}
+  function showSource(next){
+    const pixel=viewport.scrollTop;
+    raw.textContent=next;
+    if(!raw.hidden)viewport.scrollTop=pixel;
+  }
   function render(next){
     if(new Blob([next]).size>MAX_BYTES)throw Object.assign(Error('File too large'),{code:'E_TOO_LARGE'});
     const snapshot=rawMode?reading:capture(viewport,article,headings);
     const oldRawPixel=viewport.scrollTop;
     const result=renderMarkdown(doc,next,base,{copyLabel:L[11],copy,remoteImageLabel:L[14]});
     // Build off-screen, then commit only the successfully constructed view.
-    article.replaceChildren(result.root);headings=result.headings;raw.textContent=next;
+    article.replaceChildren(result.root);headings=result.headings;
     if(rawFallback){rawFallback=false;article.hidden=false;raw.hidden=true;sourceToggle.disabled=false;updateToc();}
     const links=doc.createDocumentFragment();
     if(!headings.length)links.append(el('p','toc-title',L[21]));
@@ -2801,16 +2817,20 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
   });
   for(const type of ['wheel','pointerdown','touchstart','keydown'])viewport.addEventListener(type,()=>{interaction++;},{passive:true});
   viewport.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=win.requestAnimationFrame(()=>{scrollFrame=0;if(!rawMode)syncToc();});},{passive:true});
-  let bootText=null;
+  let bootText=null,bootLimited=null;
   doc.body.style.margin='0';doc.body.style.overflow='hidden';doc.body.replaceChildren(host);
   if(initial!==null){
+    showSource(initial);
     try{render(initial);bootText=initial;}
     catch(error){
-      rawFallback=true;raw.textContent=initial;raw.hidden=false;article.hidden=true;sourceToggle.disabled=true;updateToc();
-      renderStatus({state:'error',last:null,code:error?.code||'E_RENDER'});
+      rawFallback=true;raw.hidden=false;article.hidden=true;sourceToggle.disabled=true;updateToc();
+      const code=error?.code||'E_RENDER';
+      if(code==='E_RENDER_LIMIT')bootLimited=initial;
+      renderStatus({state:'error',last:null,code});
     }
   }
-  const reader=createLiveReader({read,render,status:renderStatus,visible:()=>!doc.hidden,initial:bootText});
+  const reader=createLiveReader({read,render,onSource:showSource,status:renderStatus,
+    visible:()=>!doc.hidden,initial:bootText,initialLimited:bootLimited});
   liveToggle.addEventListener('change',()=>reader.setEnabled(liveToggle.checked));
   const visibility=()=>doc.hidden?reader.sleep():reader.wake();
   const focus=()=>reader.wake();

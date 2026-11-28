@@ -57,6 +57,44 @@ test('a failed render never commits the new version; recovery retries it',async(
   h.setFailRender(false);await h.next();await h.finish({ok:true,text:'B'});
   assert.equal(h.reader.text,'B');assert.deepEqual(h.renders,['A','B']);h.reader.destroy();
 });
+test('an unchanged version over the deterministic render limit is read without rerendering',async()=>{
+  const attempts=[],sources=[],states=[];
+  let text='A';
+  const reader=createLiveReader({initial:text,read:async()=>({ok:true,text}),onSource:value=>sources.push(value),render:value=>{
+    attempts.push(value);
+    if(value==='too complex')throw Object.assign(Error('node budget'),{code:'E_RENDER_LIMIT'});
+  },status:state=>states.push(state)});
+  try{
+    text='too complex';reader.start();await tick();
+    reader.wake();await tick();
+    assert.deepEqual(attempts,['too complex']);
+    assert.deepEqual(sources,['too complex']);
+    assert.equal(states.at(-1).code,'E_RENDER_LIMIT');
+    assert.equal(reader.text,'A');
+    text='A';reader.wake();await tick();
+    assert.deepEqual(sources,['too complex','A']);
+    assert.deepEqual(attempts,['too complex']);
+    assert.equal(states.at(-1).state,'live');
+    text='B';reader.wake();await tick();
+    assert.equal(reader.text,'B');
+    assert.deepEqual(attempts,['too complex','B']);
+  }finally{reader.destroy();}
+});
+test('the first poll does not attempt to render an initial version already known to exceed the limit',async()=>{
+  let text='too complex';
+  const renders=[],states=[];
+  const reader=createLiveReader({initialLimited:text,read:async()=>({ok:true,text}),
+    render:value=>renders.push(value),status:state=>states.push(state)});
+  try{
+    reader.start();await tick();
+    assert.deepEqual(renders,[]);
+    assert.equal(reader.text,null);
+    assert.equal(states.at(-1).code,'E_RENDER_LIMIT');
+    text='readable';reader.wake();await tick();
+    assert.deepEqual(renders,['readable']);
+    assert.equal(states.at(-1).state,'live');
+  }finally{reader.destroy();}
+});
 function worker(){
   const url='file:///Users/test/中文%20QA.md';
   const sender={id:'test-extension',frameId:0,documentId:'doc-a',documentLifecycle:'active',url,tab:{id:7,url,incognito:false}};

@@ -181,7 +181,19 @@ def run(ctx, root, evidence, results, edge):
     screenshot(page, 'anchor-after-save')
 
     page.get_by_role('button', name='Source', exact=True).click()
-    check('T13', page.locator('.raw').text_content() == updated)
+    assert page.locator('.raw').text_content() == updated
+    page.get_by_role('button', name='Read', exact=True).click()
+    over_budget_table = '| name ' * 350 + '|' + NL + '| --- ' * 350 + '|' + NL + ('| cell |' + NL) * 350
+    count = host.get_attribute('data-render-count')
+    save(main, over_budget_table, atomic=True)
+    expect(status).to_have_attribute('title', 'E_RENDER_LIMIT', timeout=5000)
+    wait_heading(page, 'Atomic update')
+    page.get_by_role('button', name='Source', exact=True).click()
+    assert page.locator('.raw').text_content() == over_budget_table
+    save(main, updated, atomic=True)
+    expect(status).to_have_attribute('data-state', 'live', timeout=4000)
+    check('T13', page.locator('.raw').text_content() == updated and host.get_attribute('data-render-count') == count,
+          latestSourceOnRenderLimit=True, revertedWithoutRebuild=True)
     page.get_by_role('button', name='Read', exact=True).click()
     live = page.get_by_role('checkbox', name='Live update', exact=True)
     live.uncheck()
@@ -226,9 +238,23 @@ def run(ctx, root, evidence, results, edge):
     elapsed = time.monotonic() - started
     count = host.get_attribute('data-render-count')
     page.wait_for_timeout(2350)
-    check('T22', elapsed <= 3 and host.get_attribute('data-render-count') == count
-          and page.locator('.article p').count() == 3700,
-          bytes=large_bytes, paragraphs=3700, updateSeconds=round(elapsed, 3), unchangedRenderCount=count)
+    assert elapsed <= 3 and host.get_attribute('data-render-count') == count and page.locator('.article p').count() == 3700
+    columns, rows = 64, 224
+    dense = ('# Dense table' + NL * 2 + '| Label ' * columns + '|' + NL + '| --- ' * columns + '|' + NL
+             + (('| ' + 'Table cell content ' * 14) * columns + '|' + NL) * rows)
+    dense_bytes = len(dense.encode('utf-8'))
+    assert 3 * 1024**2 < dense_bytes < 4 * 1024**2
+    started = time.monotonic()
+    save(linked, dense, atomic=True)
+    wait_heading(page, 'Dense table', 8000)
+    dense_elapsed = time.monotonic() - started
+    table_count = host.get_attribute('data-render-count')
+    page.wait_for_timeout(2150)
+    check('T22', dense_elapsed <= 3 and host.get_attribute('data-render-count') == table_count
+          and page.locator('.article td').count() == columns * rows,
+          bytes=large_bytes, paragraphs=3700, updateSeconds=round(elapsed, 3), unchangedRenderCount=count,
+          tableBytes=dense_bytes, tableCells=columns * rows, tableUpdateSeconds=round(dense_elapsed, 3),
+          tableUnchangedRenderCount=table_count)
 
     manager.bring_to_front()
     enable_toggle.click()

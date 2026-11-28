@@ -36,10 +36,12 @@ test('loose task list renders one checkbox per task',()=>{
   }finally{window.close();}
 });
 
+const expandedTable='| name '.repeat(350)+'|\n'+'| --- '.repeat(350)+'|\n'+'| cell |\n'.repeat(350);
+
 test('over-budget table leaves the original visible until a readable version arrives',async()=>{
   const {window}=new JSDOM('',{url:'file:///tmp/table.md',pretendToBeVisual:true});
   const doc=window.document;
-  const initial='| name '.repeat(350)+'|\n'+'| --- '.repeat(350)+'|\n'+('| cell '.repeat(350)+'|\n').repeat(350);
+  const initial=expandedTable;
   let finish;
   let reader;
   try{
@@ -58,4 +60,21 @@ test('over-budget table leaves the original visible until a readable version arr
     assert.equal(article.hidden,false);
     assert.equal(raw.hidden,true);
   }finally{reader?.dispose();window.close();}
+});
+
+test('an update over the render limit preserves the reading view and exposes the latest source',async()=>{
+  const {window}=new JSDOM('',{url:'file:///tmp/table.md',pretendToBeVisual:true});
+  const initial='# Last readable version';
+  const reader=mountReader({doc:window.document,base:window.location.href,initial,read:async()=>({ok:true,text:expandedTable})});
+  try{
+    await Promise.resolve();
+    const shadow=reader.host.shadowRoot;
+    assert.equal(reader.renderCount,1);
+    assert.equal(shadow.querySelector('article h1').textContent,'Last readable version');
+    shadow.querySelector('[aria-pressed]').click();
+    const raw=shadow.querySelector('.raw');
+    assert.equal(raw.hidden,false);
+    assert.equal(raw.textContent,expandedTable);
+    assert.equal(shadow.querySelector('.status').title,'E_RENDER_LIMIT');
+  }finally{reader.dispose();window.close();}
 });

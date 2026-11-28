@@ -14,6 +14,8 @@ function language(value){
   if(/^zh/i.test(value))return 'zh';if(/^ja/i.test(value))return 'ja';return 'en';
 }
 const copyFailed={zh:'复制失败','zh-TW':'複製失敗',ja:'コピー失敗',en:'Copy failed'};
+const renderFailed={zh:'无法渲染此版本，可查看最新原文','zh-TW':'無法呈現此版本，可查看最新原文',
+  ja:'この版は表示できません。最新の原文を確認できます。',en:'Cannot render this version; latest source is available'};
 function capture(viewport,article,headings){
   const top=viewport.getBoundingClientRect().top+14;
   let candidate=null,position=-Infinity,below=null,belowPosition=Infinity,section=null;
@@ -75,7 +77,8 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
   const renderStatus=state=>{
     const time=state.last===null?'':new Date(state.last).toLocaleTimeString(locale);
     const message=state.state==='live'?L[4]:state.state==='checking'?L[5]:state.state==='paused'?L[6]:state.state==='hidden'?L[7]:
-      state.code==='E_FILE_PERMISSION'?L[9]:state.code==='E_TOO_LARGE'?L[10]:L[8];
+      state.code==='E_FILE_PERMISSION'?L[9]:state.code==='E_TOO_LARGE'?L[10]:
+      state.code==='E_RENDER'||state.code==='E_RENDER_LIMIT'?renderFailed[lang]:L[8];
     const text=message+(time?' · '+time:'');
     if(statusNode.textContent!==text)statusNode.textContent=text;
     statusNode.dataset.error=String(state.state==='error');
@@ -112,13 +115,18 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
     syncToc();return true;
   }
   function hashJump(){try{if(win.location.hash)jump(decodeURIComponent(win.location.hash.slice(1)));}catch{}}
+  function showSource(next){
+    const pixel=viewport.scrollTop;
+    raw.textContent=next;
+    if(!raw.hidden)viewport.scrollTop=pixel;
+  }
   function render(next){
     if(new Blob([next]).size>MAX_BYTES)throw Object.assign(Error('File too large'),{code:'E_TOO_LARGE'});
     const snapshot=rawMode?reading:capture(viewport,article,headings);
     const oldRawPixel=viewport.scrollTop;
     const result=renderMarkdown(doc,next,base,{copyLabel:L[11],copy,remoteImageLabel:L[14]});
     // Build off-screen, then commit only the successfully constructed view.
-    article.replaceChildren(result.root);headings=result.headings;raw.textContent=next;
+    article.replaceChildren(result.root);headings=result.headings;
     if(rawFallback){rawFallback=false;article.hidden=false;raw.hidden=true;sourceToggle.disabled=false;updateToc();}
     const links=doc.createDocumentFragment();
     if(!headings.length)links.append(el('p','toc-title',L[21]));
@@ -163,16 +171,20 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
   });
   for(const type of ['wheel','pointerdown','touchstart','keydown'])viewport.addEventListener(type,()=>{interaction++;},{passive:true});
   viewport.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=win.requestAnimationFrame(()=>{scrollFrame=0;if(!rawMode)syncToc();});},{passive:true});
-  let bootText=null;
+  let bootText=null,bootLimited=null;
   doc.body.style.margin='0';doc.body.style.overflow='hidden';doc.body.replaceChildren(host);
   if(initial!==null){
+    showSource(initial);
     try{render(initial);bootText=initial;}
     catch(error){
-      rawFallback=true;raw.textContent=initial;raw.hidden=false;article.hidden=true;sourceToggle.disabled=true;updateToc();
-      renderStatus({state:'error',last:null,code:error?.code||'E_RENDER'});
+      rawFallback=true;raw.hidden=false;article.hidden=true;sourceToggle.disabled=true;updateToc();
+      const code=error?.code||'E_RENDER';
+      if(code==='E_RENDER_LIMIT')bootLimited=initial;
+      renderStatus({state:'error',last:null,code});
     }
   }
-  const reader=createLiveReader({read,render,status:renderStatus,visible:()=>!doc.hidden,initial:bootText});
+  const reader=createLiveReader({read,render,onSource:showSource,status:renderStatus,
+    visible:()=>!doc.hidden,initial:bootText,initialLimited:bootLimited});
   liveToggle.addEventListener('change',()=>reader.setEnabled(liveToggle.checked));
   const visibility=()=>doc.hidden?reader.sleep():reader.wake();
   const focus=()=>reader.wake();

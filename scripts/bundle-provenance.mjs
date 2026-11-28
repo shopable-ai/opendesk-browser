@@ -961,7 +961,7 @@ const MARKDOWN_VIEWER_SOURCE_PINS=Object.freeze({
     ]
   },
   "projects/markdown-viewer/src/live.js": {
-    "blob": "624b1c53deb21a63dcb28cb67ebc0de2233fbe77",
+    "blob": "181f22eeb94b894341b38ada10279fcf77402791",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]
@@ -973,7 +973,7 @@ const MARKDOWN_VIEWER_SOURCE_PINS=Object.freeze({
     ]
   },
   "projects/markdown-viewer/src/render.js": {
-    "blob": "d7c519c6c9c5c63fff16f6d9fe574b0cfa04a100",
+    "blob": "fccb5ffbda1bb96eee4344db4413b438791eee63",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]
@@ -985,7 +985,7 @@ const MARKDOWN_VIEWER_SOURCE_PINS=Object.freeze({
     ]
   },
   "projects/markdown-viewer/src/view.js": {
-    "blob": "24897c41063e4db7b7387cc1549b71925824755d",
+    "blob": "b3d133dc5b8abc5bb4e5d899cea4409a04e23a9c",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]
