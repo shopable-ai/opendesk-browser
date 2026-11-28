@@ -973,19 +973,19 @@ const MARKDOWN_VIEWER_SOURCE_PINS=Object.freeze({
     ]
   },
   "projects/markdown-viewer/src/render.js": {
-    "blob": "3481ce8156d6d1309140393e777e721f8b260a7c",
+    "blob": "d7c519c6c9c5c63fff16f6d9fe574b0cfa04a100",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]
   },
   "projects/markdown-viewer/src/style.js": {
-    "blob": "159121ccae9c8a52e887177d1480242109f9ef7b",
+    "blob": "66e980fb245d579ba2144cc650b25e31dab4f3b4",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]
   },
   "projects/markdown-viewer/src/view.js": {
-    "blob": "3dd5cc70ae9a6186107abbffefe1e47eb576c323",
+    "blob": "24897c41063e4db7b7387cc1549b71925824755d",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]

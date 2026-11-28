@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {renderMarkdown} from '../src/render.js';
+import {mountReader} from '../src/view.js';
 test('GFM, Unicode, links, local images, code copy and strict DOM allowlist',()=>{
   const {window}=new JSDOM('',{url:'file:///Users/test/docs/a.md'});
   const fence=String.fromCharCode(96).repeat(3);
@@ -23,4 +24,38 @@ test('GFM, Unicode, links, local images, code copy and strict DOM allowlist',()=
   assert.equal(body.querySelector('.token.keyword').textContent,'const');
   body.querySelector('button').click();assert.equal(copied,'const x=1;');
   window.close();
+});
+
+test('loose task list renders one checkbox per task',()=>{
+  const {window}=new JSDOM('',{url:'file:///tmp/tasks.md'});
+  try{
+    const source='- [x] Complete\n\n  Extra paragraph.\n\n- [ ] Pending\n';
+    const {root}=renderMarkdown(window.document,source,window.location.href);
+    assert.deepEqual([...root.querySelectorAll('li')].map(li=>
+      [...li.querySelectorAll('input[type=checkbox]')].map(input=>input.checked)),[[true],[false]]);
+  }finally{window.close();}
+});
+
+test('over-budget table leaves the original visible until a readable version arrives',async()=>{
+  const {window}=new JSDOM('',{url:'file:///tmp/table.md',pretendToBeVisual:true});
+  const doc=window.document;
+  const initial='| name '.repeat(350)+'|\n'+'| --- '.repeat(350)+'|\n'+('| cell '.repeat(350)+'|\n').repeat(350);
+  let finish;
+  let reader;
+  try{
+    reader=mountReader({doc,base:window.location.href,initial,read:()=>new Promise(resolve=>{finish=resolve;})});
+    const shadow=reader.host.shadowRoot;
+    const raw=shadow.querySelector('.raw');
+    const article=shadow.querySelector('article');
+    assert.equal(reader.renderCount,0);
+    assert.equal(raw.hidden,false);
+    assert.equal(raw.textContent,initial);
+    assert.equal(article.hidden,true);
+    finish({ok:true,text:'# Recovered'});
+    await Promise.resolve();
+    assert.equal(reader.renderCount,1);
+    assert.equal(article.querySelector('h1').textContent,'Recovered');
+    assert.equal(article.hidden,false);
+    assert.equal(raw.hidden,true);
+  }finally{reader?.dispose();window.close();}
 });

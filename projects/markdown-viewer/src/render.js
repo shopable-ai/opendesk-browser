@@ -6,14 +6,16 @@ import {resolveReference,uniqueSlug,blockHash,decodeText} from './policy.js';
 // enters innerHTML, DOMParser, document.write, or a script-bearing element.
 export function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remoteImageLabel='External image blocked'}={}){
   const root=doc.createDocumentFragment(),headings=[],used=new Set(),occurrences=new Map();
-  const element=(tag,value)=>{const el=doc.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
-  const appendText=(parent,value)=>parent.append(doc.createTextNode(value));
+  let nodes=0;
+  const budgetError=Object.assign(Error('Markdown node limit'),{code:'E_RENDER'});
+  function reserve(count=1){if((nodes+=count)>120000)throw budgetError;}
+  const element=(tag,value)=>{reserve(value?2:1);const el=doc.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
+  const appendText=(parent,value)=>{reserve();parent.append(doc.createTextNode(value));};
   const mark=(el,token)=>{
     const stem=token.type+':'+blockHash(token.raw??token.text??'');
     const n=occurrences.get(stem)||0;occurrences.set(stem,n+1);
     el.dataset.odmvAnchor=stem+':'+n;return el;
   };
-  let count=0;
   function highlight(code,lang){
     const grammar=Object.hasOwn(prism.languages,lang)?prism.languages[lang]:null;
     if(!grammar||!Object.keys(grammar).length||code.length>32000)return null;
@@ -28,12 +30,11 @@ export function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remot
         }
       }
       write(out,prism.tokenize(code,grammar));return out;
-    }catch{return null;}
+    }catch(error){if(error===budgetError)throw error;return null;}
   }
   function walk(parent,tokens,depth=0,inline=false){
     if(depth>80)throw Object.assign(Error('Markdown nesting limit'),{code:'E_RENDER'});
     for(const t of tokens||[]){
-      if(++count>120000)throw Object.assign(Error('Markdown node limit'),{code:'E_RENDER'});
       let el;
       const inner=(target,children=t.tokens)=>children?walk(target,children,depth+1,true):appendText(target,decodeText(t.text));
       switch(t.type){
@@ -80,13 +81,7 @@ export function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remot
           if(t.ordered&&Number.isSafeInteger(t.start)&&t.start!==1)el.start=t.start;
           for(const item of t.items||[]){
             const li=mark(element('li'),item);
-            if(item.task){
-              li.className='odmv-task';
-              if(!item.tokens?.some(token=>token.type==='checkbox')){
-                const cb=element('input');cb.type='checkbox';cb.disabled=true;cb.checked=Boolean(item.checked);
-                cb.setAttribute('aria-label',item.checked?'Completed task':'Incomplete task');li.append(cb);
-              }
-            }
+            if(item.task)li.className='odmv-task';
             walk(li,item.tokens,depth+1);el.append(li);
           }
           parent.append(el);break;
@@ -97,13 +92,16 @@ export function renderMarkdown(doc,text,base,{copyLabel='Copy',copy=()=>{},remot
           const lang=String(t.lang||'').trim().split(/\s+/)[0].toLowerCase();
           bar.append(element('span',lang||'text'));
           const btn=element('button',copyLabel);btn.type='button';
+          const feedback=element('span');feedback.className='odmv-copy-feedback';feedback.setAttribute('role','status');
           const pre=element('pre'),code=element('code');
           const content=String(t.text??'');const tokens=highlight(content,lang);
-          if(tokens)code.append(tokens);else code.textContent=content;
-          btn.addEventListener('click',()=>copy(content,code));bar.append(btn);
+          if(tokens)code.append(tokens);else if(content)appendText(code,content);
+          btn.addEventListener('click',()=>copy(content,code,feedback));bar.append(feedback,btn);
           pre.append(code);wrap.append(bar,pre);parent.append(wrap);break;
         }
         case 'table':{
+          // Marked fills missing cells. Check the expanded shape before constructing it.
+          if(t.header.length*(t.rows.length+1)>120000-nodes)throw budgetError;
           const wrap=mark(element('div'),t);wrap.className='odmv-table';wrap.tabIndex=0;
           wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Markdown table');
           const table=element('table'),thead=element('thead'),tbody=element('tbody');

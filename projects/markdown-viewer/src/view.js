@@ -13,6 +13,7 @@ function language(value){
   if(/^zh-(?:TW|HK|MO|Hant)/i.test(value))return 'zh-TW';
   if(/^zh/i.test(value))return 'zh';if(/^ja/i.test(value))return 'ja';return 'en';
 }
+const copyFailed={zh:'复制失败','zh-TW':'複製失敗',ja:'コピー失敗',en:'Copy failed'};
 function capture(viewport,article,headings){
   const top=viewport.getBoundingClientRect().top+14;
   let candidate=null,position=-Infinity,below=null,belowPosition=Infinity,section=null;
@@ -39,7 +40,7 @@ function restore(viewport,article,headings,snapshot){
 }
 
 export function mountReader({doc,base,initial=null,read,preview=false,preferences={},savePreferences=()=>{},locale=doc.defaultView.navigator.language}){
-  const win=doc.defaultView,L=labels[language(locale)],host=doc.createElement('div');
+  const win=doc.defaultView,lang=language(locale),L=labels[lang],host=doc.createElement('div');
   host.dataset.odMarkdownViewer='v1';
   const shadow=host.attachShadow({mode:'open'});
   const el=(tag,cls,value)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
@@ -70,9 +71,9 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
   const tocTitle=el('p','toc-title',L[0]),tocLinks=el('div');toc.append(tocTitle,tocLinks);
   const viewport=el('main','viewport'),article=el('article','article'),raw=el('pre','raw');raw.hidden=true;
   viewport.append(article,raw);body.append(toc,viewport);shell.append(toolbar,body);shadow.append(style,shell);
-  let headings=[],source='',rawMode=false,tocOpen=true,reading=null,renderCount=0,scrollFrame=0,interaction=0,closed=false,lastStatus=null,rawScroll=0;
+  let headings=[],rawMode=false,rawFallback=false,tocOpen=true,reading=null,renderCount=0,scrollFrame=0,interaction=0,closed=false,rawScroll=0;
   const renderStatus=state=>{
-    lastStatus=state;const time=state.last===null?'':new Date(state.last).toLocaleTimeString(locale);
+    const time=state.last===null?'':new Date(state.last).toLocaleTimeString(locale);
     const message=state.state==='live'?L[4]:state.state==='checking'?L[5]:state.state==='paused'?L[6]:state.state==='hidden'?L[7]:
       state.code==='E_FILE_PERMISSION'?L[9]:state.code==='E_TOO_LARGE'?L[10]:L[8];
     const text=message+(time?' · '+time:'');
@@ -81,13 +82,21 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
     statusNode.dataset.state=state.state;
     if(state.code)statusNode.title=state.code;else statusNode.removeAttribute('title');
   };
-  const copy=async(value,code)=>{
-    try{await win.navigator.clipboard.writeText(value);statusNode.textContent=L[12];}
+  const copyTimers=new WeakMap();
+  const copy=async(value,code,feedback)=>{
+    let notice;
+    try{await win.navigator.clipboard.writeText(value);notice=L[12];}
     catch{
-      try{const range=doc.createRange();range.selectNodeContents(code);const selection=shadow.getSelection?.()||win.getSelection();selection.removeAllRanges();selection.addRange(range);}catch{}
-      statusNode.textContent=L[13];
+      notice=copyFailed[lang];
+      try{
+        const range=doc.createRange();range.selectNodeContents(code);
+        const selection=shadow.getSelection?.()||win.getSelection();selection.removeAllRanges();selection.addRange(range);
+        if(value&&selection.toString()===value)notice=L[13];
+      }catch{}
     }
-    win.setTimeout(()=>{if(!closed&&lastStatus)renderStatus(lastStatus);},1800);
+    if(closed||!feedback.isConnected)return;
+    win.clearTimeout(copyTimers.get(feedback));feedback.textContent=notice;
+    copyTimers.set(feedback,win.setTimeout(()=>{feedback.textContent='';copyTimers.delete(feedback);},1800));
   };
   function syncToc(){
     const top=viewport.getBoundingClientRect().top+36;
@@ -109,7 +118,8 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
     const oldRawPixel=viewport.scrollTop;
     const result=renderMarkdown(doc,next,base,{copyLabel:L[11],copy,remoteImageLabel:L[14]});
     // Build off-screen, then commit only the successfully constructed view.
-    article.replaceChildren(result.root);headings=result.headings;source=next;raw.textContent=next;
+    article.replaceChildren(result.root);headings=result.headings;raw.textContent=next;
+    if(rawFallback){rawFallback=false;article.hidden=false;raw.hidden=true;sourceToggle.disabled=false;updateToc();}
     const links=doc.createDocumentFragment();
     if(!headings.length)links.append(el('p','toc-title',L[21]));
     for(const h of headings){
@@ -122,14 +132,15 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
     if(rawMode){viewport.scrollTop=oldRawPixel;reading=snapshot;}
     else{
       restore(viewport,article,headings,snapshot);
-      if(renderCount===1)hashJump();
+      let imageAnchor=snapshot;
+      if(renderCount===1&&win.location.hash){hashJump();imageAnchor=capture(viewport,article,headings);}
       const stamp=interaction;
       // A newly decoded local image can reflow content above the anchor.
       // Only correct while the reader has not interacted since this render.
       const rev=renderCount;
-      if(renderCount>1)for(const img of article.querySelectorAll('img')){
+      if(imageAnchor&&(renderCount>1||win.location.hash))for(const img of article.querySelectorAll('img')){
         if(!img.complete)img.addEventListener('load',()=>{
-          if(!closed&&!rawMode&&stamp===interaction&&rev===renderCount)restore(viewport,article,headings,snapshot);
+          if(!closed&&!rawMode&&stamp===interaction&&rev===renderCount)restore(viewport,article,headings,imageAnchor);
         },{once:true});
       }
     }
@@ -142,7 +153,7 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
       if(dest.protocol==='file:'&&dest.pathname===current.pathname&&dest.hash){event.preventDefault();jump(decodeURIComponent(dest.hash.slice(1)),true);}
     }catch{}
   });
-  function updateToc(){toc.hidden=rawMode||!tocOpen;tocToggle.setAttribute('aria-expanded',String(!toc.hidden));tocToggle.disabled=rawMode;}
+  function updateToc(){toc.hidden=rawMode||rawFallback||!tocOpen;tocToggle.setAttribute('aria-expanded',String(!toc.hidden));tocToggle.disabled=rawMode||rawFallback;}
   tocToggle.addEventListener('click',()=>{interaction++;const anchor=capture(viewport,article,headings);tocOpen=!tocOpen;updateToc();restore(viewport,article,headings,anchor);});
   sourceToggle.addEventListener('click',()=>{
     interaction++;if(!rawMode){reading=capture(viewport,article,headings);rawMode=true;article.hidden=true;raw.hidden=false;viewport.scrollTop=rawScroll;}
@@ -154,7 +165,13 @@ export function mountReader({doc,base,initial=null,read,preview=false,preference
   viewport.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=win.requestAnimationFrame(()=>{scrollFrame=0;if(!rawMode)syncToc();});},{passive:true});
   let bootText=null;
   doc.body.style.margin='0';doc.body.style.overflow='hidden';doc.body.replaceChildren(host);
-  if(initial!==null){try{render(initial);bootText=initial;}catch{renderStatus({state:'error',last:null,code:'E_RENDER'});}}
+  if(initial!==null){
+    try{render(initial);bootText=initial;}
+    catch(error){
+      rawFallback=true;raw.textContent=initial;raw.hidden=false;article.hidden=true;sourceToggle.disabled=true;updateToc();
+      renderStatus({state:'error',last:null,code:error?.code||'E_RENDER'});
+    }
+  }
   const reader=createLiveReader({read,render,status:renderStatus,visible:()=>!doc.hidden,initial:bootText});
   liveToggle.addEventListener('change',()=>reader.setEnabled(liveToggle.checked));
   const visibility=()=>doc.hidden?reader.sleep():reader.wake();
