@@ -733,11 +733,18 @@ test('ordinary chat capability requests the installed 0.2 send operation without
  assert.ok(instructions.includes('必须等待本机精确审阅'));
  assert.ok(instructions.includes('独立 B 的单次发送和原 A 的单次结果回传'));
  assert.equal(host.calls.filter(([kind])=>kind!=='read').length,0);
- for(const version of ['0.2.1','0.2.2']){
-  host.snapshot={...host.snapshot,tasks:[{...host.snapshot.tasks[0],version}]};
-  await f.click('webflow-auto-refresh');
-  assert.ok(f.find('webflow-chatgpt-instructions').value.includes('args.send 必须为 true'));
- }
+ host.snapshot={...host.snapshot,tasks:[{...host.snapshot.tasks[0],version:'0.2.1'}]};
+ await f.click('webflow-auto-refresh');
+ assert.ok(f.find('webflow-chatgpt-instructions').value.includes('args.send 必须为 true'));
+ host.snapshot={...host.snapshot,tasks:[{...host.snapshot.tasks[0],version:'0.2.2'}]};
+ await f.click('webflow-auto-refresh');
+ const explicit=f.find('webflow-chatgpt-instructions').value;
+ for(const pair of ['send=false,returnMode="none"','send=true,returnMode="none"','send=true,returnMode="draft"','send=true,returnMode="send"'])
+   assert.ok(explicit.includes(pair),pair);
+ assert.ok(explicit.includes('send=false 不得配 draft/send'));
+ assert.ok(explicit.includes('历史 V1/V2 授权不自动扩大'));
+ assert.ok(!explicit.includes('args.send 必须为 true'),'explicit 0.2.2 must not suggest the old implicit send rule');
+ assert.equal(host.calls.filter(([kind])=>kind!=='read').length,0);
  host.snapshot={...host.snapshot,tasks:[{...host.snapshot.tasks[0],version:'0.3.0'}]};
  await f.click('webflow-auto-refresh');
  assert.ok(!f.find('webflow-chatgpt-instructions').value.includes('args.send 必须为 true'));

@@ -17,8 +17,9 @@ on:
       - 'src/native-agent/chatgpt-task-request.js'
       - 'src/page-events/generic-task-adapter.js'
       - 'projects/webflow/src/task-intent-contract.js'
-      - 'projects/webflow/tests/task-intent-contract.test.mjs \
-            projects/webflow/tests/r12-explicit-return-policy.test.mjs'
+      - 'projects/webflow/tests/task-intent-contract.test.mjs'
+      - 'projects/webflow/tests/r12-explicit-return-policy.test.mjs'
+      - 'tests/environment/chatgpt-bridge-site-r13.test.mjs'
       - 'src/native-agent/webflow-v2-target.js'
       - 'src/native-agent/webflow-v2-entry.js'
       - 'src/platform/tasks/contract.js'
@@ -217,6 +218,7 @@ jobs:
             tests/environment/chatgpt-task-request-r1.test.mjs \
             tests/environment/generic-task-adapter.test.mjs \
             projects/webflow/tests/task-intent-contract.test.mjs \
+            projects/webflow/tests/r12-explicit-return-policy.test.mjs \
             tests/environment/chatgpt-fixed-page-r11.test.mjs \
             tests/environment/baidu-search-top3-r1.test.mjs \
             tests/environment/chatgpt-fixed-bridge-r12.test.mjs \
@@ -233,6 +235,8 @@ jobs:
             projects/webflow/tests/auto-grants.test.mjs \
             projects/webflow/tests/chatgpt-draft-task.test.mjs \
             projects/webflow/tests/chatgpt-send-task.test.mjs
+      - name: R12.1 exact prepared composer draft proof (DOM fixture, not native Chrome)
+        run: node --test --test-name-pattern='^R12.1 prepared draft' tests/environment/chatgpt-bridge-site-r13.test.mjs
       - name: Production extension build (not native Chrome)
         run: npm run build
       - name: Verify production package contract

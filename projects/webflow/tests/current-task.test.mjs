@@ -179,6 +179,21 @@ test('review distinguishes the fixed 0.2 send recipe from unsubmitted drafts',()
  }
 });
 
+test('R12.1 explicit A draft approval and receipt never present a sent message',()=>{
+ const scope={taskId:'chatgpt.conversation.create',targetUrl:'https://chatgpt.com/',
+   installation:{version:'0.2.2'},args:{prompt:'独立测试',send:true},returnMode:'draft'};
+ const review=currentTaskMarkup({pendingAuto:{protocol:'webflow.task.intent.v2',scope}},null)
+   .querySelector('[aria-label="任务范围审核"]');
+ assert.ok(review.textContent.includes('仅填写原 A 空闲输入框，不发送'));
+ assert.ok(!review.textContent.includes('批准同时包含这两次发送'));
+ assert.ok([...review.querySelectorAll('button')].some(button=>button.textContent==='批准 B 执行 · A 仅填草稿'));
+ const receipt={requestId:'request',runId:'run-1',resultId:'result-1',execution:'completed',persistence:'verified',
+   release:'released',delivery:'drafted'};
+ assert.equal(receiptFields(currentTaskMarkup({},receipt))['原聊天交付'],'已填入草稿，未发送');
+ const notice=projectTrustedTaskNotice({source:{tabId:1,documentId:'current'},session:{requestId:'request'},receipt});
+ assert.equal(notice.phase,'drafted');assert.match(notice.options.message,/未发送/);
+});
+
 test('a paused UNKNOWN run overrides the stale page status and exposes reserved identity without claiming a Result',()=>{
  const requestId='9be410ea-9ec5-4916-baa0-c7a695dc7480',runId='daa466e4-d9ac-43da-ac63-13f862a5fbe0',
   resultId='8d799fda-38ef-4e2f-966f-1b32507ff9d7';
