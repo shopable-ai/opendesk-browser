@@ -29,6 +29,20 @@ const validTarget=isValidTaskTarget;
 export const TASK_CANDIDATE_TOKEN_PATTERN=/^[a-zA-Z0-9._:-]{8,128}$/u;
 const token=TASK_CANDIDATE_TOKEN_PATTERN;
 
+// Explicit R12 orchestration metadata. Only the independently implementable
+// no-return slice is enabled. Unsupported modes must not fall back to legacy send.
+export function explicitNoReturn(value,{installed=false}={}){
+  if(!Object.hasOwn(value??{},'returnMode'))return false;
+  if(value.returnMode!=='none')
+    throw fail('E_WEBFLOW_RETURN_MODE_UNSUPPORTED','当前候选仅支持显式不回填；draft/send 不得回退为旧自动发送');
+  if(value.taskId!=='chatgpt.conversation.create'||typeof value.args?.send!=='boolean'||
+    typeof value.args?.prompt!=='string'||!value.args.prompt.trim()||
+    Object.keys(value.args).sort().join(',')!=='prompt,send'||
+    (installed&&value.installation?.version!=='0.2.2'))
+    throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','不回填仅适用于已审核 ChatGPT 0.2.2 的显式 prompt/send');
+  return true;
+}
+
 export function validateTaskIntent(text,protocol){
   if(typeof text!=='string'||text.length>4096)throw fail('E_BRIDGE_LIMIT','任务意图超出长度限制');
   let value;try{value=JSON.parse(text);}catch{throw fail('E_BRIDGE_FORMAT','任务意图必须是完整 JSON');}
@@ -51,14 +65,17 @@ export function validateTaskIntent(text,protocol){
   // V2 is a structural intent, NOT an authorization. The trusted layer must
   // resolve an installed and reviewed target before any Task execution.
   const v2=protocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
-  const fields=v2?['protocol','candidateId','taskId','args']:['protocol','candidateId','taskId','targetUrl','args'];
+  const fields=v2?['protocol','candidateId','taskId','args',
+    ...(Object.hasOwn(value??{},'returnMode')?['returnMode']:[])]:['protocol','candidateId','taskId','targetUrl','args'];
   if(!own(value,fields)||Object.keys(value).length!==fields.length||
     value.protocol!==protocol||typeof value.candidateId!=='string'||!token.test(value.candidateId)||
     typeof value.taskId!=='string'||!taskIdPattern.test(value.taskId)||
     (!v2&&!validTarget(value.targetUrl)))
     throw fail('E_BRIDGE_SCHEMA','任务意图字段、候选身份或目标不合法');
+  const args=genericArgs(value.args);
+  const noReturn=v2&&explicitNoReturn({...value,args});
   return Object.freeze({protocol:value.protocol,candidateId:value.candidateId,taskId:value.taskId,
-    ...(!v2?{targetUrl:value.targetUrl}:{}),args:genericArgs(value.args)});
+    ...(!v2?{targetUrl:value.targetUrl}:{}),args,...(noReturn?{returnMode:'none'}:{})});
 }
 export function validateWebFlowTaskIntent(text){
   return validateTaskIntent(text,WEBFLOW_TASK_INTENT_PROTOCOL);

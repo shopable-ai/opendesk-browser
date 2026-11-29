@@ -17,10 +17,11 @@ const strictManifests=Object.fromEntries(await Promise.all(strictVersions.map(as
 ])));
 
 for(const version of strictVersions){
-function strictAFixture(){
+function strictAFixture(returnMode){
   const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>
     row.taskId==='chatgpt.conversation.create'&&row.version===version);
   const taskScope={...scope,taskId:release.taskId,args:{prompt:'Review the issue',send:true},
+    ...(returnMode!==undefined?{returnMode}:{}),
     targetUrl:'https://chatgpt.com/',installation:{...scope.installation,version:release.version,
       scriptId:'task:'+release.taskId+':'+release.version,
       manifestHash:release.manifestHash,contentHash:release.sourceHash}};
@@ -44,6 +45,32 @@ function strictAFixture(){
   return h;
 }
 
+if(version==='0.2.2')test('R12 no-return settles original B after A closes, without dispatch or replay',async()=>{
+  const h=strictAFixture('none');h.state.v2=true;
+  const row=await h.completed();
+  await h.ledger.revokeSource(row.source.tabId);h.state.sourceValid=false;
+  const first=await h.handle('settle',{requestId:row.requestId});
+  assert.equal(first.delivery,'not-required');
+  const saved=await h.ledger.inspectWebTask(row.requestId);
+  assert.equal(saved.webDelivery,'not-required');
+  assert.equal(saved.webObservation.persistence,'verified');
+  assert.equal(saved.webObservation.runId,'run-0001');
+  assert.equal(saved.webObservation.resultId,'result-0001');
+  assert.equal(saved.webDispatchIntent,undefined);
+  h.restart();
+  assert.deepEqual(await h.handle('settle',{requestId:row.requestId}),first);
+  assert.equal(h.runs.length,1);assert.equal(h.results.length,1);
+  assert.equal(h.sent.filter(m=>['deliver','workflow-read-a'].includes(m.message.kind)).length,0);
+  await assert.rejects(h.ledger.markWebTaskDelivery(row.requestId,'dispatching'));
+});
+if(version==='0.2.2')test('R12 no-return refuses denied Durable Result and preserves no-send fence',async()=>{
+  const h=strictAFixture('none');h.state.v2=true;
+  const row=await h.completed();h.state.resultDenied=true;
+  await assert.rejects(h.handle('settle',{requestId:row.requestId}));
+  assert.notEqual((await h.ledger.inspectWebTask(row.requestId)).webDelivery,'not-required');
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
+  await assert.rejects(h.ledger.markWebTaskDelivery(row.requestId,'dispatching'));
+});
 if(version==='0.2.2')test('R11 0.2.2 non-official B turn references cannot authorize any A delivery',async()=>{
   for(const key of ['userMessageRef','assistantMessageRef']){
     const h=strictAFixture();h.state.resultValue[key]='turn:'+key;
@@ -439,7 +466,7 @@ function fixture({taskScope=scope}={}){
   const handle=(kind,body={},sender=owner)=>ingress.handle({protocol:WEB_TASK_PROTOCOL,kind,...body},sender);
   const admit=(candidateId='fresh-candidate')=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'auto-task',persistentAuto:true,
     candidateText:JSON.stringify({protocol:state.v2?'webflow.task.intent.v2':'webflow.task.intent.v1',candidateId,
-      taskId:scope.taskId,args:scope.args,...(state.v2?{}:{targetUrl:scope.targetUrl})}),
+      taskId:scope.taskId,args:scope.args,...(scope.returnMode!==undefined?{returnMode:scope.returnMode}:{}),...(state.v2?{}:{targetUrl:scope.targetUrl})}),
     turnKey:'turn-new',answerKey:'answer-new'},page);
   const ready=async row=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'background-ready',requestId:row.requestId},page);
   const completed=async(candidateId='fresh-candidate',runId='run-one',resultId='result-one',{lostStartAck=false}={})=>{

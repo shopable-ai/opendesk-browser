@@ -6,6 +6,7 @@ import {validateChatGPTTaskIntent,CHATGPT_TASK_INTENT_PROTOCOL,validateChatGPTTa
 import {validateWebFlowTaskIntent,validateWebFlowTaskIntentV2,WEBFLOW_TASK_INTENT_PROTOCOL,
   WEBFLOW_TASK_INTENT_V2_PROTOCOL} from '../../../src/native-agent/chatgpt-task-request.js';
 import {CHATGPT_BRIDGE_PROTOCOL} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
+import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {createLegacyChatGPTTaskPanel} from './legacy-chatgpt-panel.js';
 import {initWebFlowPagePanel} from './page-panel-ui.js';
 import {chatGPTConversationRoute} from './chatgpt-conversation-route.js';
@@ -564,7 +565,8 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       const adoptedRequest=validateChatGPTTaskRequest(JSON.stringify({protocol:CHATGPT_TASK_REQUEST_PROTOCOL,
         kind:'opendesk.task.request',version:1,requestId:prepared.requestId,taskId:prepared.taskId,
         args:prepared.args,targetUrl:prepared.targetUrl,installation:prepared.installation}));
-      if(adoptedRequest.taskId!==intent.taskId||(!v2&&adoptedRequest.targetUrl!==intent.targetUrl))
+      if(adoptedRequest.taskId!==intent.taskId||prepared.returnMode!==intent.returnMode||
+        (intent.returnMode!==undefined&&prepared.executionOwner!=='background')||(!v2&&adoptedRequest.targetUrl!==intent.targetUrl))
         throw fail('E_BRIDGE_CONTEXT','采用回执与对话任务不匹配');
       if(activeGrant){
         if(conversationGrant!==activeGrant||prepared.mode!=='auto'||prepared.conversationGrantId!==activeGrant.grantId||
@@ -573,7 +575,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
           throw fail('E_BRIDGE_CONTEXT','本聊天许可或次数回执不匹配，未执行');
         activeGrant.remainingRuns=prepared.remainingRuns;
       }
-      state={...adoptedRequest,url,source:prepared.source,expiresAt:prepared.expiresAt,candidate:prepared.candidate,
+      state={...adoptedRequest,...(intent.returnMode!==undefined?{returnMode:intent.returnMode}:{}),url,source:prepared.source,expiresAt:prepared.expiresAt,candidate:prepared.candidate,
         bridgeHostId:prepared.executionOwner==='background'?undefined:prepared.bridgeHostId,
         adoptedRequest,attempted:false,cancelled:false,sendSubmitted:false,settled:false,deliveryStarted:false,
         persistentAuto,intentProtocol,pendingAuto:prepared.pendingApproval===true,backgroundOwner:prepared.executionOwner==='background',
@@ -603,7 +605,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       }
       observe();note(state.pendingAuto?(v2?
         'V2 待独立批准：已绑定安装任务与固定入口；历史 V1 授权不适用。请在可信侧栏审阅并批准本候选一次。':
-        '待批准：本轮输入、目标或安装不在现有任务授权内；尚未执行。请在可信侧栏审阅任务范围；允许变化的关键词以后无需重复批准。'):state.backgroundOwner?'已交给框架后台；关闭侧栏仍会执行并向此聊天回传一次。':persistentAuto?'已匹配可信侧栏中的任务授权规则，将自动执行新候选。':grant||activeGrant?'已匹配授权的新任务，将自动执行一次。':automatic?
+        '待批准：本轮输入、目标或安装不在现有任务授权内；尚未执行。请在可信侧栏审阅任务范围；允许变化的关键词以后无需重复批准。'):state.backgroundOwner?(state.returnMode==='none'?'已交给框架后台；本次不向原对话回填。':'已交给框架后台；关闭侧栏仍会执行并向此聊天回传一次。'):persistentAuto?'已匹配可信侧栏中的任务授权规则，将自动执行新候选。':grant||activeGrant?'已匹配授权的新任务，将自动执行一次。':automatic?
         '已自动识别待执行任务。请核对脚本、网址和参数，只需点击一次“执行”。':
         '已采用对话任务，尚未执行。请核对脚本、网址和参数，点击“执行”或批准本次自动执行。');
     }catch(error){
@@ -878,6 +880,22 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     if(conversationGrant&&(conversationGrant.url!==win.location.href||Date.now()>=conversationGrant.expiresAt)){
       conversationGrant=null;update();
     }
+    // Read-only original request status; never retries a Run or fills A.
+    if(state?.returnMode==='none'&&state.backgroundOwner&&state.attempted&&!state.settled&&!state.cancelled&&
+      !state.noReturnRead&&Date.now()>=(state.noReturnReadAfter??0)){
+      const owner=state;owner.noReturnRead=true;owner.noReturnReadAfter=Date.now()+RECONCILE_INTERVAL_MS;
+      Promise.resolve().then(()=>api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'query',requestId:owner.requestId}))
+        .then(reply=>{
+          const data=reply?.data;
+          if(closed||owner!==state||owner.cancelled||win.location.href!==owner.url||reply?.ok!==true||
+            data?.requestId!==owner.requestId||data.state!=='completed'||data.delivery!=='not-required'||
+            typeof data.runId!=='string'||!data.runId||typeof data.resultId!=='string'||!data.resultId||
+            (owner.runId&&owner.runId!==data.runId)||(owner.resultId&&owner.resultId!==data.resultId))return;
+          owner.runId=data.runId;owner.resultId=data.resultId;owner.executionFinished=true;owner.settled=true;
+          note(owner.args.send?'新对话任务已完成 · 不需要回填':'新对话草稿已准备 · 未发送 · 不需要回填');
+          update();scheduleCheck();
+        }).catch(()=>{}).finally(()=>{owner.noReturnRead=false;});
+    }
     if(deferredDiscovery&&!approvalUnknown&&!pending&&!cancelPending&&!deliveryPending&&
       (!state||state.cancelled||state.settled||state.future&&!state.attempted)){
       const event=deferredDiscovery;deferredDiscovery=null;
@@ -933,7 +951,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   // context after durable Controller result verification. This script cannot
   // inspect or forge the Foundation ledger and never authorizes another Run.
   const deliver=async message=>{
-    if(!state||state.cancelled||!state.attempted||state.deliveryStarted||message.requestId!==state.requestId||
+    if(!state||state.returnMode!==undefined||state.cancelled||!state.attempted||state.deliveryStarted||message.requestId!==state.requestId||
       message.sourceUrl!==state.url||message.mode!==state.mode||win.location.href!==state.url)
       throw fail('E_BRIDGE_DELIVERY','请求身份或会话已变化，禁止回填');
     const owner=state;
@@ -1130,7 +1148,8 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         selection:state||proposal?selection.textContent:'',messageStage:messageNotice?.url===win.location.href?messageNotice.stage:null,viewStatus:state?viewStatus.textContent:'',
         requestId:state?.requestId??null,runId:state?.runId??null,resultId:state?.resultId??null,
         pendingAuto:state?.pendingAuto&&!state.cancelled&&!state.attempted?{
-          scope:{taskId:state.taskId,args:state.args,targetUrl:state.targetUrl,installation:state.installation},
+          scope:{taskId:state.taskId,args:state.args,targetUrl:state.targetUrl,installation:state.installation,
+            ...(state.returnMode!==undefined?{returnMode:state.returnMode}:{})},
           protocol:state.intentProtocol,candidate:state.candidate}:null,
         candidateId:state?.candidate?.candidateId??(proposal?.url===win.location.href?proposal.candidateId:null),
         observation:discovery.status(),pending:pending||cancelPending||deliveryPending,
@@ -1233,7 +1252,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       const progress={validating:'正在核验已安装脚本、参数和网站权限。',
         starting:'版本核验通过，正在申请自动化运行；尚未确认开始。',
         running:'自动化已开始：打开目标网页并执行脚本。',
-        'result-ready':'脚本已完成，持久结果已核实；正在准备回传当前聊天。'};
+        'result-ready':owner.returnMode==='none'?'脚本已完成，正在核对不回填终态。':'脚本已完成，持久结果已核实；正在准备回传当前聊天。'};
       note(progress[message.stage]+'\n脚本：'+owner.taskId+
         (message.scriptId?'（'+message.scriptId+' · r'+message.revision+'）':'')+
         '\n目标：'+targetLabel(owner));

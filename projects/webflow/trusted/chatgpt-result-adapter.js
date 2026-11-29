@@ -16,6 +16,7 @@ const ROOT=ORIGIN+'/';
 // Receipt policy belongs to the reviewed business adapter, not the generic
 // ingress. A local turn-N key is not an official A message anchor.
 export function requiresChatGPTOriginalAProof(request){
+  if(request?.returnMode==='none')return false;
   if(request?.taskId!==TASK_ID||!VERSIONS.includes(request.installation?.version)||request.args?.send!==true)return false;
   reviewedChatGPTResultAdapter(request);
   return true;

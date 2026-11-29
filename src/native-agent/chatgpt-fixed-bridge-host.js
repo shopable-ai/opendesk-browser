@@ -268,7 +268,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     const unknown=receipts.some(({receipt:r,status})=>!r||r.delivery==='unknown'||
       r.execution==='unknown'&&status!=='approved'||
       terminal.includes(r.execution)&&r.release!=='released'||
-      r.execution==='completed'&&r.delivery!=='confirmed'&&status!=='revoked'||
+      r.execution==='completed'&&!['confirmed','not-required'].includes(r.delivery)&&status!=='revoked'||
       ![...liveStages,...terminal,'not-started'].includes(r.execution)&&status!=='approved')||
       ['approval-unknown','unresolved-admission'].includes(page?.recovery?.reason);
     const running=busy||operation||host.currentRun||host.executionPending||page?.session?.pending||
@@ -638,7 +638,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       const review=await prepareAutoGrant({...pending.scope,...(value.parameterPolicy!==undefined?{parameterPolicy:value.parameterPolicy}:{})});
       checked();
       if(JSON.stringify(normalizeAutoScope(review))!==JSON.stringify(normalizeAutoScope(pending.scope))||
-        intent.taskId!==review.taskId||(!v2&&intent.targetUrl!==review.targetUrl)||
+        intent.taskId!==review.taskId||intent.returnMode!==review.returnMode||(!v2&&intent.targetUrl!==review.targetUrl)||
         JSON.stringify(intent.args)!==JSON.stringify(review.args))
         throw fail('E_BRIDGE_CONTEXT','当前候选与审阅参数或安装身份不符');
       await assertSource(source);checked();
@@ -770,7 +770,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     const parameterPolicy=prepareAutoParameterPolicy(value.parameterPolicy,scope,normalized.installed.manifest.paramsSchema);
     // Schema validation above must not rewrite the witnessed pending candidate.
     const review=freezeReview({taskId:request.taskId,args:structuredClone(scope.args),...selectionScope(normalized.request),
-      sourceOrigin,taskName:normalized.installed.manifest.title,...(parameterPolicy?{parameterPolicy}:{})});
+      sourceOrigin,taskName:normalized.installed.manifest.title,...(scope.returnMode!==undefined?{returnMode:scope.returnMode}:{}),...(parameterPolicy?{parameterPolicy}:{})});
     preparedAutoReviews.set(review,JSON.stringify(review));
     return review;
   };

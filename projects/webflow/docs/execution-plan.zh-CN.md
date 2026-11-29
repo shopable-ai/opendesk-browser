@@ -3436,3 +3436,9 @@ page 业务已被并行 owner 迁至 projects/webflow/trusted/chatgpt-bridge-pag
 **验证：** 新增行为回归修前因 `E_OWNER` 失败，修后 `node --test tests/environment/native-agent-bridge.test.mjs` **50 PASS / 0 FAIL / 0 skipped**；语法和定向 `git diff --check` 通过。原浮窗已有有效专项证据，本轮未重复整组文件测试或 production 构建。
 
 **运行结果与资源：** 浏览器中途转为用户控制时硬停止，用户明确回答「继续浏览器复验」后只恢复同一 TaskSpace 81。先前 dev writer PID 26507 已退出，本轮通过原输出锁启动 `npm run dev`，新 writer **41134** 保留运行，路径仍为 `dist/development`，服务 `127.0.0.1:43119`。真实页面读回「开发服务已连接 · 构建指纹 d8ab735ace39」，完整 revision `d8ab735ace3918523ea4f86b0008dbc29e3ebcdfadf49ec121830a9ff8eb0d51`。带锚点的正式设置入口现显示「已连接」、错误为空；浏览器实际 transport SHA-256 `2a18f42a6c969d342c0f1f6442657d09248705121cf921bf539ddacbfdcc6003` 与含修复的磁盘产物相同。未重装扩展或修改 Native 配对。TaskSpace 81 已执行一次 `finish({keep:[]})`，仅关闭本任务自建页面。证据增量保存在原 [headless-final-acceptance-20261111.json](../evidence/headless-final-acceptance-20261111.json) 的 `localContinuation01a1c9e9`；截图和原始回执位于本机 `artifacts/webflow-headless-01a1c9e9/`。文件读写、真实 Stop/UNKNOWN、活动状态无浮窗与 production 验收仍 **NOT_TESTED**，未改变原完整验收结论。
+
+## R12 · OD-WEBFLOW-AI-TASK-OPTIONAL-RETURN-R12 · 2026-11-29
+
+基线 `5ec0835b876e3db79e82a13efc17a6ba57253bcd`。远程差量候选：V2 对 reviewed ChatGPT 0.2.2 增加显式不回填元数据；原批准范围与候选精确比较；原后台持久结果核验后写入不回填终态；原网页发送入口、Ledger 发送 fence 与格式化器拒绝显式不回填；审阅、状态、能力说明及现有预览同步；新增协议及后台夹具回归。不新增 Runner、Authority 或 Result 库，不改 Task release、生产包、旧账本及历史 R11 证据。
+
+本机 Codex 与 Mac96 浏览器连接不可用；T01–T16 真实浏览器验收本轮均 NOT_TESTED。协议解析定向 JS 检查与正式 Node 夹具测试须分开记录，后者尚未执行。不回填后 A 关闭、RunHost 恢复、完整结果的独立读取、权限撤销与发现均须本地复验。显式 draft/send 尚未实现，原发送格式及 R11 UNKNOWN 不变。不得认定完整 R12 或发布完成。下一步先以真实 0.2.2 与当前源码构建验证 T02/T03/T07/T09，再完成草稿及精确发送读回；全部验收与独立评审过关后才冻结正式包。

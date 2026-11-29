@@ -3,6 +3,7 @@
 import {validateChatGPTTaskRequest,CHATGPT_TASK_REQUEST_PROTOCOL} from '../../../src/native-agent/chatgpt-task-request.js';
 import {validateTaskParams} from '../../../src/platform/tasks/contract.js';
 import {autoParameterOptions} from './authorization-policy.js';
+import {explicitNoReturn} from './task-intent-contract.js';
 
 export const WEBFLOW_AUTO_GRANTS_KEY='opendesk.webflow.auto-trigger-grants.v1';
 const V2_AUTO_PROTOCOL='webflow.task.intent.v2';
@@ -52,7 +53,10 @@ export function normalizeAutoScope(value){
     kind:'opendesk.task.request',version:1,requestId:'00000000-0000-4000-8000-000000000000',
     taskId:value?.taskId,args:value?.args,targetUrl:value?.targetUrl,installation:value?.installation}));
   if(!checked.installation)throw fail();
-  return {taskId:checked.taskId,args:{...checked.args},targetUrl:checked.targetUrl,installation:{...checked.installation},sourceOrigin};
+  const noReturn=explicitNoReturn(value,{installed:true});
+  if(noReturn&&sourceOrigin!==LEGACY_AUTO_SOURCE_ORIGIN)throw fail();
+  return {taskId:checked.taskId,args:{...checked.args},targetUrl:checked.targetUrl,installation:{...checked.installation},sourceOrigin,
+    ...(noReturn?{returnMode:'none'}:{})};
 }
 export function validateAutoSettings(value){
   if(value===undefined)return emptyAutoSettings();
@@ -63,7 +67,7 @@ export function validateAutoSettings(value){
     if(!row||row.scope?.taskId!==taskId||typeof row.grantId!=='string'||!row.grantId||
       !['active','revoked'].includes(row.state)||!Number.isSafeInteger(row.approvedAt)||row.approvedAt<0)throw fail();
     if(row.intentProtocol!==undefined&&row.intentProtocol!==V2_AUTO_PROTOCOL)throw fail();
-    normalizeAutoScope(row.scope);
+    if(normalizeAutoScope(row.scope).returnMode!==undefined&&row.intentProtocol!==V2_AUTO_PROTOCOL)throw fail();
     normalizeAutoParameterPolicy(row.parameterPolicy,row.scope);
   }
   return structuredClone(value);

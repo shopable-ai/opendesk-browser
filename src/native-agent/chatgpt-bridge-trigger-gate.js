@@ -299,7 +299,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     if(v2&&(!site||site.adapter!=='chatgpt'||allowPending!==true||
       scope.targetUrl!==webFlowV2ReviewedEntry(intent.taskId)))
       throw fail('E_WEBFLOW_V2_DENIED','V2 只接受已有 ChatGPT 文档中固定可信目标的待审批候选');
-    if(intent.taskId!==scope.taskId||!v2&&intent.targetUrl!==scope.targetUrl||
+    if(intent.taskId!==scope.taskId||intent.returnMode!==scope.returnMode||!v2&&intent.targetUrl!==scope.targetUrl||
       stableJSON(v2?webFlowV2ReviewedArgs(intent):intent.args)!==stableJSON(scope.args))
       throw fail('E_BRIDGE_CONTEXT','候选与批准范围不同');
     return sequence(async()=>{
@@ -386,7 +386,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       if(!validWebTaskSource(source))throw fail('E_BRIDGE_SOURCE','V2 原聊天身份不合法');
       requireRequestId(requestId);candidate=candidateSnapshot(candidate);
       const intent=validateWebFlowTaskIntentV2(candidate.text),review=normalizeAutoScope(scope);
-      if(review.taskId!==intent.taskId||review.targetUrl!==webFlowV2ReviewedEntry(intent.taskId)||
+      if(review.taskId!==intent.taskId||review.returnMode!==intent.returnMode||review.targetUrl!==webFlowV2ReviewedEntry(intent.taskId)||
         stableJSON(review.args)!==stableJSON(webFlowV2ReviewedArgs(intent)))
         throw fail('E_WEBFLOW_V2_DENIED','V2 可信审批目标、参数或安装审核内容不一致');
       return (async()=>{
@@ -460,7 +460,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const ticket=revocationRevision,rows=await load(),row=rows[requestId];
         const final=()=>{
           if(!row?.site||!sameSource(row.source,source)||row.status!=='consumed'||!row.controllerSubmitted||
-            row.webDelivery!=='dispatching'||ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId)||
+            row.scope?.returnMode!==undefined||row.webDelivery!=='dispatching'||ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId)||
             revokedRequests.some(item=>item.requestId===requestId&&sameSource(source,item.source)))
             throw fail('E_BRIDGE_REVOKED','原网页请求已撤销或不再允许交付');
         };
@@ -473,6 +473,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     },
     approveAuto(value,{expectedDenialRevision,pendingRequest}={}){
       const scope=normalizeAutoScope(value);
+      if(scope.returnMode!==undefined)throw fail('E_WEBFLOW_V2_DENIED','显式回填模式必须通过原 V2 候选可信审批');
       const parameterPolicy=normalizeAutoParameterPolicy(value.parameterPolicy,scope);
       return changeAuto(async state=>{
         let rows,row;
@@ -525,7 +526,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       const rows=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
       if(rows!==undefined&&!plain(rows))throw fail('E_BRIDGE_STORAGE','无法核验网页宿主保留状态');
       return Object.values(rows??{}).some(row=>row?.site&&['approved','consumed'].includes(row.status)&&
-        row.webDelivery!=='delivered'&&clock()<row.approvalExpiresAt);
+        !['delivered','not-required'].includes(row.webDelivery)&&clock()<row.approvalExpiresAt);
     },
     // One durable UI-activation tombstone per original Run. Never resumes or
     // recreates a task, even if Chrome's tab activation acknowledgement is lost.
@@ -644,7 +645,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
         if(!row?.site)throw fail('E_BRIDGE_REQUEST','没有对应的网页请求记录');
-        if(row.site.adapter==='chatgpt'&&row.webDelivery==='delivered'){
+        if(row.site.adapter==='chatgpt'&&['delivered','not-required'].includes(row.webDelivery)){
           // This row is the immutable original A result receipt. Observers
           // cannot replace its Run/Result, delivery or diagnostic evidence.
           if(Object.entries(patch).some(([key,value])=>
@@ -655,6 +656,33 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         row.webObservation={...row.webObservation,...patch};
         await save(rows);
         return {requestId,webObservation:structuredClone(row.webObservation)};
+      });
+    },
+    // Metadata-only settlement: no A permission, no A side effect, no new Run.
+    recordWebTaskNoReturn(requestId,{runId,resultId,hostDocumentId}={}){
+      requireRequestId(requestId);
+      if(![runId,resultId,hostDocumentId].every(value=>typeof value==='string'&&value.length>0&&value.length<=128))
+        throw fail('E_BRIDGE_SCHEMA','不回填终态缺少原运行身份');
+      return sequence(async()=>{
+        const rows=await load(),row=rows[requestId];
+        if(row?.site?.adapter!=='chatgpt'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
+          row.scope?.returnMode!=='none'||row.scope.installation?.version!=='0.2.2'||
+          !['consumed','revoked'].includes(row.status)||row.controllerSubmitted!==true||
+          row.webHostDocumentId!==hostDocumentId||row.webDispatchIntent||
+          (row.webDelivery!==undefined&&row.webDelivery!=='not-required')||
+          (row.webObservation?.runId&&row.webObservation.runId!==runId)||
+          (row.webObservation?.resultId&&row.webObservation.resultId!==resultId))
+          throw fail('E_BRIDGE_REPLAY','不回填终态与原候选、Run/Result 或宿主不匹配');
+        if(row.webDelivery==='not-required'){
+          if(row.webObservation?.runId!==runId||row.webObservation?.resultId!==resultId)
+            throw fail('E_BRIDGE_REPLAY','不回填终态不得更换运行身份');
+          return {requestId,delivery:'not-required'};
+        }
+        row.webDelivery='not-required';
+        row.webObservation={execution:'completed',persistence:'verified',release:'released',
+          runId,resultId,delivery:'not-required'};
+        await save(rows);
+        return {requestId,delivery:'not-required'};
       });
     },
     confirmWebTaskDelivery(requestId,{source,runId,resultId,aiReplyObserved,messageId,contentSha256,assertCurrent}={}){
@@ -670,7 +698,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const rows=await load(),row=rows[requestId],observation=row?.webObservation;
         const ticket=revocationRevision;
         if(row?.site?.adapter!=='chatgpt'||row.status!=='consumed'||
-          !row.controllerSubmitted||row.webDelivery!=='dispatching'||
+          !row.controllerSubmitted||row.scope?.returnMode!==undefined||row.webDelivery!=='dispatching'||
           !sameSource(row.source,source)||observation?.execution!=='completed'||
           observation.persistence!=='verified'||observation.release!=='released'||
           observation.runId!==runId||observation.resultId!==resultId||
@@ -707,7 +735,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       requireRequestId(requestId);
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
-        if(!row?.site||row.status!=='consumed'||!row.controllerSubmitted||
+        if(!row?.site||row.status!=='consumed'||!row.controllerSubmitted||row.scope?.returnMode!==undefined||
           !(state==='dispatching'&&!row.webDelivery||state==='delivered'&&row.webDelivery==='dispatching'))
           throw fail('E_BRIDGE_REPLAY','交付已经开始或身份未知，禁止重复发送');
         if(row.site.adapter==='chatgpt'&&requiresProof(row.scope)){

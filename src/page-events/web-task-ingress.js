@@ -239,10 +239,25 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const actual=await runner(sender),{row,broker,run}=await observation(message.requestId);
     if(row.webHostDocumentId!==actual.documentId)throw fail('E_WEB_TASK_OWNER','不能对账其他宿主请求');
     const isChatGPT=row.site.adapter==='chatgpt';
-    if(isChatGPT&&row.webDelivery!=='delivered')await ledger.recordWebTaskObservation(message.requestId,
+    if(isChatGPT&&row.scope.returnMode===undefined&&row.webDelivery!=='delivered')await ledger.recordWebTaskObservation(message.requestId,
       Object.fromEntries(Object.entries(receiptFor(row,run)).filter(([,value])=>value!==null)));
     if(!run)return {requestId:message.requestId,state:'UNKNOWN'};
     if(run.state!=='completed'||run.retirementState!=='released')return {requestId:message.requestId,state:run.state};
+    if(isChatGPT&&row.scope.returnMode!==undefined){
+      // Settle only the original submitted Run using Controller's durable
+      // proof. No result bytes are disclosed to A and no A grant is revived.
+      if(row.scope.returnMode!=='none'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
+        row.scope.installation?.version!=='0.2.2'||row.controllerSubmitted!==true||
+        (row.webDelivery!==undefined&&row.webDelivery!=='not-required'))
+        throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','显式不回填请求身份异常，禁止交付');
+      const snapshot=await broker.authority.snapshotControllerRun({runId:run.runId},actual);
+      const durable=verifyChatGPTTaskDurableResult(snapshot,run.runId,row.scope.installation,
+        {...row.scope,requestId:message.requestId});
+      await ledger.recordWebTaskNoReturn(message.requestId,{runId:durable.runId,resultId:durable.resultId,
+        hostDocumentId:actual.documentId});
+      return {requestId:message.requestId,state:'completed',runId:durable.runId,resultId:durable.resultId,
+        delivery:'not-required'};
+    }
     if(isChatGPT&&row.webObservation?.delivery==='refused')return {requestId:message.requestId,state:'completed',
       runId:run.runId,resultId:run.resultId,delivery:'refused'};
     // Reconciliation is a read of the SAME identity. An ambiguous dispatch is
@@ -355,7 +370,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       run?.state==='completed'?'completed':
       ['preparing','running','stopping','paused_unknown','failed','stopped','interrupted'].includes(run?.state)?run.state:notStarted?'not-started':'unknown',
     persistence:row.webObservation?.persistence??'not-confirmed',release:run?.retirementState??(notStarted?'not-started':'unknown'),
-    delivery:deliveryConfirmed(row)?'confirmed':row.webDelivery?'unknown':
+    delivery:row.webDelivery==='not-required'?'not-required':deliveryConfirmed(row)?'confirmed':row.webDelivery?'unknown':
       row.webObservation?.delivery??'not-sent',runId:run?run.runId??null:row.webObservation?.runId??null,
     resultId:run?run.resultId??null:row.webObservation?.resultId??null};
   }
@@ -475,7 +490,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   async function reconcile(sender){
     const actual=await runner(sender),rows=await ledger.listWebTasks();
     for(const row of rows){
-      if(row.site.adapter!=='chatgpt'||row.status!=='consumed'||row.webHostDocumentId!==actual.documentId||
+      if(row.site.adapter!=='chatgpt'||(row.status!=='consumed'&&!(row.scope.returnMode==='none'&&row.status==='revoked'&&row.controllerSubmitted))||row.webHostDocumentId!==actual.documentId||
         row.webObservation?.delivery==='refused'||
         row.webDelivery&&!(row.webDelivery==='dispatching'&&originalAReadbackRequest(row)))continue;
       try{await settle({requestId:row.requestId},sender);}

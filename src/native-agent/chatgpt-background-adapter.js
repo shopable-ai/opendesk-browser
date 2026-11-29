@@ -89,7 +89,7 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       if(row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL){
         const intent=validateWebFlowTaskIntentV2(row.candidate.text);
         const target=resolveWebFlowV2FixedTarget({intent,manifest,installation:manifest.installation});
-        if(row.scope.targetUrl!==target.targetUrl||canonical(row.scope.args)!==canonical(target.args))
+        if(row.scope.targetUrl!==target.targetUrl||row.scope.returnMode!==target.returnMode||canonical(row.scope.args)!==canonical(target.args))
           throw fail('E_WEBFLOW_TARGET_BINDING','原 V2 执行目标或参数在验收期间改变');
       }
       return manifest;
@@ -137,6 +137,7 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     throw fail('E_BRIDGE_SCHEMA','未知后台操作');
   }
   function delivery(row,durable,requestId){
+    if(row.scope.returnMode!==undefined)throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','显式不回填任务不得生成 A 交付消息');
     return {protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'deliver',requestId,mode:'auto',sourceUrl:row.source.url,
       turnKey:row.candidate.turnKey,answerKey:row.candidate.answerKey,runId:durable.runId,resultId:durable.resultId,
       text:formatChatGPTInstalledResult({requestId,...row.scope},durable)};

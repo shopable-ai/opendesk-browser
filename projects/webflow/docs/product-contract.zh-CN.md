@@ -594,3 +594,11 @@ Chrome 官方依据：[Worker 生命周期](https://developer.chrome.com/docs/ex
 **故障边界：** Stop 立即标记同来源待执行操作，已派发副作用以真正回执结算；UNKNOWN 不换 ID 重放。撤权、来源更换或文件处理禁用时，历史正文隐藏。旧 diagnosticsVisible 保留作为向后兼容存储字段，不能重新生成网页悬浮 UI，也不代替 enabled 和文件授权。
 
 **验收：** 网页源码与定向测试需证实无浮窗 DOM、单次发现、Stop 身份及撤权遮蔽；Node CI 与 Chrome/Native 分层记录。真实 Chrome、安装、Native 和用户对话未执行时均为 NOT_TESTED。
+
+## R12 · 显式不回填源码候选（2026-11-29）
+
+原目标：固定协议调用已安装脚本；独立 ChatGPT B 支持仅准备草稿或发送任务；A 不回填、只填草稿、自动发送。当前差量仅启用 `returnMode:"none"`：限已审核 `chatgpt.conversation.create@0.2.2`、V2 固定入口、显式布尔 `args.send` 与原可信 V2 精确批准。该字段属于编排，不进入 Task params。V1 与原四字段 V2 保持原义，历史授权不跨模式。其他显式模式拒绝，不自动退回旧发送。
+
+已提交原 Run 由原宿主凭 Controller Durable Result 的身份、版本与完成/释放状态结算 `not-required`，不执行 A 回填、发送、消息读回，不恢复撤销的 A 授权。长结果仍由 Controller 保存，不进入 A 的 8192 字节格式化器。send=false 不代表 B 已回复或持久会话已创建。
+
+候选示例（仅在新版、安装和授权核实后）：`{"protocol":"webflow.task.intent.v2","candidateId":"wf-unique-00000000000000000001","taskId":"chatgpt.conversation.create","args":{"prompt":"独立分析需求","send":true},"returnMode":"none"}`。显式 draft/send 尚待实现；不得以旧自动发送满足只填草稿。R11 原 A UNKNOWN 不变，不得重发或放宽原哈希校验。

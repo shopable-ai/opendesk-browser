@@ -13,6 +13,7 @@ const utf8=value=>new TextEncoder().encode(value).byteLength;
 // Deliver the full reply within A's existing 8192-byte message budget. The
 // original durable Result survives delivery failure; never truncate or invent B.
 export function formatChatGPTCreateDelivery(request,durable){
+  if(request?.returnMode!==undefined)fail('Explicit no-return request cannot format an A delivery');
   const value=validateChatGPTCreateResult(durable?.value,request?.args);
   if(request?.taskId!=='chatgpt.conversation.create'||
     !['0.2.0','0.2.1','0.2.2'].includes(request?.installation?.version)||
