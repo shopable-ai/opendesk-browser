@@ -18,6 +18,7 @@
 Browser 精确目标：
 
 - `docs/research/ai-business-intelligence/README.md`
+- `docs/research/ai-business-intelligence/README.zh-CN.md`（保留并行种子全文，仅补正式主入口与历史状态说明）
 - `docs/research/ai-business-intelligence/EXECUTIVE-SUMMARY.zh-CN.md`
 - `docs/research/ai-business-intelligence/CASE-STUDIES.csv`
 - `docs/research/ai-business-intelligence/CASE-DEEP-DIVES.zh-CN.md`
