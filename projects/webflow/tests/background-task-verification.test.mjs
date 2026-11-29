@@ -6,7 +6,7 @@ import {validateWebFlowTaskIntent} from '../../../src/native-agent/chatgpt-task-
 import {digestUtf8} from '../../../src/platform/protocol.js';
 import {storageError} from '../../../src/platform/storage/idb.js';
 import {installedKey,taskKey,taskScriptId} from '../../../src/platform/tasks/contract.js';
-import {taskRemovalKey} from '../../../src/platform/tasks/builtin-releases.js';
+import {PACKAGED_TASK_RESOURCES,taskRemovalKey} from '../../../src/platform/tasks/builtin-releases.js';
 import {loadBuiltinWorkerSource} from '../../../src/libs/loader.js';
 import {builtinIdentity} from '../../../src/libs/identity.js';
 import {BUILTIN_ABI,BUILTIN_RUNTIME_CATALOG as catalog,BUILTIN_RESOURCE_PATHS as paths} from '../../../src/libs/runtime-contract.js';
@@ -18,6 +18,8 @@ async function fixture(t){
   const assets=new Map(paths.map(path=>[path,'/* component fixture */']));
   for(const path of [catalog.bootstrap,catalog.libraries.myUtils.output])
     assets.set(path,await readFile(new URL('../../../src/'+path,import.meta.url),'utf8'));
+  for(const resource of PACKAGED_TASK_RESOURCES)
+    assets.set(resource.path,await readFile(new URL('../../../'+resource.sourcePath,import.meta.url),'utf8'));
   const resources=await Promise.all(paths.map(async path=>{
     const pin=Object.values(catalog.libraries).find(row=>row.output===path&&row.sha256);
     return {path,bytes:pin?.bytes??Buffer.byteLength(assets.get(path)),sha256:pin?.sha256??await digestUtf8(assets.get(path))};
@@ -25,6 +27,14 @@ async function fixture(t){
   assets.set(catalog.resourceManifest,JSON.stringify({format:'opendesk.builtin-resources.v2',abi:BUILTIN_ABI,
     catalogSha256:await digestUtf8(JSON.stringify(catalog)),resources}));
   const runtime={id:'fixture',getURL:path=>'chrome-extension://fixture/'+path};
+  // The packaged Task loader resolves through chrome.runtime separately from
+  // the builtin-library loader; expose the same fixture extension identity.
+  const previousChrome=Object.getOwnPropertyDescriptor(globalThis,'chrome');
+  Object.defineProperty(globalThis,'chrome',{configurable:true,value:{...(globalThis.chrome??{}),runtime}});
+  t.after(()=>{
+    if(previousChrome)Object.defineProperty(globalThis,'chrome',previousChrome);
+    else delete globalThis.chrome;
+  });
   t.mock.method(globalThis,'fetch',async url=>{
     assert.ok(url.startsWith(runtime.getURL('')));
     const value=assets.get(url.slice(runtime.getURL('').length));
