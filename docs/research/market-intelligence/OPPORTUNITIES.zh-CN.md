@@ -15,3 +15,6 @@
 | MI-CAND-audio-tab-control | 每个标签的媒体音量不一致；需要独立调节 | 7M 用户；单用途免费产品 | medium |
 
 待继续：20专题只是初步发现，逐条提取独立需求及搜索词、收集证据、映射已有 OPP，未达100条；MI-CAND需与已有项目/功能/OPP复核后才正式分配 ID。增长、收入、实际付费、需求频率未知，不把高评分高用户或低评分直接当作竞争优势。
+
+## R1-B 增量（15条总数）
+新增 OPP-028、OPP-059、MI-CAND-video-ambient-experience、MI-CAND-bilingual-web-reading、MI-CAND-ai-quota-monitor、MI-CAND-multi-ai-compare；增强OPP-022/033。4条新候选不等于正式OPP；在canonical register中核重复后再申请新ID。15条中10条关联已有OPP，5条候选。没有实测留存、购买、搜索量；不把市场存在证据等同竞争缺口。详见 opportunities.json 与 R1-B-GROWTH-AND-PIPELINE.zh-CN.md。

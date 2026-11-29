@@ -19,3 +19,6 @@
 API 自建计划：Crawlora search?item_type=extension&status=active&sort=users_desc&page_size=100&page=1。1000条理论1000 credits，免费日上限500，需至少两日；分页跨日可能排序变化，必须保存每页 asOf/total/重复/缺口；不能声称同日全球榜。单一同日优先选择授权快照 CSV。7/30/90日同源连续快照，不能把汇总 metrics 当逐条历史。所有价格均未付费；未核准自动爬取和原始数据再分发。
 
 方案：免费网页人工+授权开放样本 → 免费API小样本验证 → 如需同日全量及历史评估 Chrome-Stats Premium；后续 DuckDB/Parquet 本地快照、增量与缓存。暂不建独立后台，保留网络错误和许可阻塞。研究论文 [Hsu et al. 2024](https://arxiv.org/abs/2406.12710) 使用历史 ChromeStats 数据说明生命周期/维护问题；[GenAI安全研究2025](https://arxiv.org/abs/2512.10029) 提醒AI扩展权限/冒名风险，不能把论文历史比例当2026现况。
+
+## R1-B 2026-11-29 增量
+ChromeExtensions.org 第2—5页可访问（11-28同日标记）；仅验证范围，不称已下载500行。Chrome-Stats [第2页](https://chrome-stats.com/chrome/top?page=2) 实际付费门，不再尝试免费翻页。CRX Stats https://crxstats.com/ 声称193354/399897条，部分覆盖，不替代主库。Crawlora公开页面有CSV按钮但未拿到字节，API key仍缺；Ext Watch商业许可表明确不允许自助计划转售或建立竞争数据集（https://extwatch.com/developers/data-licence）。见 R1-B-GROWTH-AND-PIPELINE.zh-CN.md。

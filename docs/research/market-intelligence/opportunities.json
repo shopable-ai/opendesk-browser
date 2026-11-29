@@ -64,10 +64,12 @@
       "problemStatement": "网页资料剪藏需要内容完整、出处可追溯及离线可用",
       "targetUsers": "研究者、知识工作者",
       "marketEvidence": [
-        "商店用户量和官方剪藏功能"
+        "商店用户量和官方剪藏功能",
+        "Obsidian官方免费开源、本地Markdown模板/高亮/导出与百万用户证据；现有高质量免费强竞争，需验证独立文件和多选摘录差异"
       ],
       "competitorIds": [
-        "knheggckgoiihginacbkhaalnibhilkk"
+        "knheggckgoiihginacbkhaalnibhilkk",
+        "cnjifjpddelmedmihgijeibhnjfabmlf"
       ],
       "observedUserCounts": [
         {
@@ -77,9 +79,29 @@
           "dataAsOf": null,
           "observedAt": "2026-11-29",
           "source": "https://chromewebstore.google.com/publisher/notion-labs-inc/u2fd0ab1b7a73832e5e23f8a81f789e83"
+        },
+        {
+          "extensionId": "cnjifjpddelmedmihgijeibhnjfabmlf",
+          "count": 1000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/top/4/"
         }
       ],
-      "growthEvidence": null,
+      "growthEvidence": [
+        {
+          "extensionId": "cnjifjpddelmedmihgijeibhnjfabmlf",
+          "source": "https://www.chromeextensions.org/top/4/",
+          "dataAsOf": "2026-11-28",
+          "kind": "provider-reported-not-computed",
+          "usersDelta7": null,
+          "usersDelta30": 0,
+          "ratingsDelta7": null,
+          "ratingsDelta30": 12,
+          "usersDelta90": null
+        }
+      ],
       "monetizationEvidence": null,
       "unmetNeeds": [
         "Notion 帮助承认内容不完整场景；MarkDownload issues 有图片/正文缺失报告"
@@ -91,7 +113,10 @@
         "https://chromewebstore.google.com/publisher/notion-labs-inc/u2fd0ab1b7a73832e5e23f8a81f789e83",
         "https://chromewebstore.google.com/detail/knheggckgoiihginacbkhaalnibhilkk",
         "https://www.notion.com/help/web-clipper",
-        "https://github.com/deathau/markdownload/issues"
+        "https://github.com/deathau/markdownload/issues",
+        "https://www.chromeextensions.org/top/4/",
+        "https://chromewebstore.google.com/detail/cnjifjpddelmedmihgijeibhnjfabmlf",
+        "https://obsidian.md/clipper"
       ],
       "confidence": "medium",
       "observedAt": "2026-11-29",
@@ -103,10 +128,12 @@
       "problemStatement": "需将长网页转成可标注且带出处的截图",
       "targetUsers": "运营、产品、设计与测试人员",
       "marketEvidence": [
-        "11M 用户，独立产品提供付费编辑"
+        "11M 用户，独立产品提供付费编辑",
+        "20万用户，30日新增评分909、full page screenshot关键词第2；公开评论有长页拼接漏内容、浮层遮挡和广告打扰个案"
       ],
       "competitorIds": [
-        "fdpohaocaechififmbbbbbknoalclacl"
+        "fdpohaocaechififmbbbbbknoalclacl",
+        "ggacghlcchiiejclfdajbpkbjfgjhfol"
       ],
       "observedUserCounts": [
         {
@@ -116,9 +143,29 @@
           "dataAsOf": "2026-11-28",
           "observedAt": "2026-11-29",
           "source": "https://www.chromeextensions.org/top/"
+        },
+        {
+          "extensionId": "ggacghlcchiiejclfdajbpkbjfgjhfol",
+          "count": 200000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/fullpage-capture/"
         }
       ],
-      "growthEvidence": null,
+      "growthEvidence": [
+        {
+          "extensionId": "ggacghlcchiiejclfdajbpkbjfgjhfol",
+          "source": "https://www.chromeextensions.org/fullpage-capture/",
+          "dataAsOf": "2026-11-28",
+          "kind": "provider-reported-not-computed",
+          "usersDelta7": 0,
+          "usersDelta30": 0,
+          "ratingsDelta7": 530,
+          "ratingsDelta30": 909,
+          "usersDelta90": null
+        }
+      ],
       "monetizationEvidence": [
         {
           "extensionId": "fdpohaocaechififmbbbbbknoalclacl",
@@ -136,7 +183,9 @@
       "sourceReferences": [
         "https://www.chromeextensions.org/top/",
         "https://chromewebstore.google.com/detail/fdpohaocaechififmbbbbbknoalclacl",
-        "https://gofullpage.com/faq"
+        "https://gofullpage.com/faq",
+        "https://www.chromeextensions.org/fullpage-capture/",
+        "https://chromewebstore.google.com/detail/ggacghlcchiiejclfdajbpkbjfgjhfol"
       ],
       "confidence": "medium",
       "observedAt": "2026-11-29",
@@ -379,6 +428,291 @@
         "https://chromewebstore.google.com/detail/volume-master/jghecgabfgfdldnmbfkhmffcabddioke"
       ],
       "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-028",
+      "problemStatement": "反复查看同一网页以获知内容变化、更新或异常",
+      "targetUsers": "研究者、运营、业务人员",
+      "marketEvidence": [
+        "100万公开用户，30日新增评分714；同源 auto refresh 关键词排名#2"
+      ],
+      "unmetNeeds": [
+        "公开评论有计时配置异常与刷新延迟个案；待实际复现"
+      ],
+      "risks": [
+        "网站限流和条款、过度刷新、误告警、隐私"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/auto-refresh-plus/",
+        "https://chromewebstore.google.com/detail/hgeljhfekpckiiplhkigfehkdpldcggm"
+      ],
+      "confidence": "medium",
+      "competitorIds": [
+        "hgeljhfekpckiiplhkigfehkdpldcggm"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "hgeljhfekpckiiplhkigfehkdpldcggm",
+          "count": 1000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/auto-refresh-plus/"
+        }
+      ],
+      "growthEvidence": [
+        {
+          "extensionId": "hgeljhfekpckiiplhkigfehkdpldcggm",
+          "source": "https://www.chromeextensions.org/auto-refresh-plus/",
+          "dataAsOf": "2026-11-28",
+          "kind": "provider-reported-not-computed",
+          "usersDelta7": 0,
+          "usersDelta30": 0,
+          "ratingsDelta7": 192,
+          "ratingsDelta30": 714,
+          "usersDelta90": null
+        }
+      ],
+      "monetizationEvidence": null,
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-059",
+      "problemStatement": "重复网页工作需要可控、可确认、可复用的自动化流程",
+      "targetUsers": "专业知识工作者和企业运营",
+      "marketEvidence": [
+        "20万公开用户，30日显示用户增18万；公开应用内收费标识；商店 automation 关键词位置71"
+      ],
+      "unmetNeeds": [
+        "公开评论指出积分消耗和取消订阅困难个案；待验证可解释用量、审批和可靠回放价值"
+      ],
+      "risks": [
+        "全站访问与高风险权限、网站规则、收费透明、端到端可靠性；评分数30天减少17"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/dassi/",
+        "https://dassi.ai/",
+        "https://chromewebstore.google.com/detail/bjcngahpcjeililljmfegmlanlpgibdi"
+      ],
+      "confidence": "medium",
+      "competitorIds": [
+        "bjcngahpcjeililljmfegmlanlpgibdi"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "bjcngahpcjeililljmfegmlanlpgibdi",
+          "count": 200000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/dassi/"
+        }
+      ],
+      "growthEvidence": [
+        {
+          "extensionId": "bjcngahpcjeililljmfegmlanlpgibdi",
+          "source": "https://www.chromeextensions.org/dassi/",
+          "dataAsOf": "2026-11-28",
+          "kind": "provider-reported-not-computed",
+          "usersDelta7": 100000,
+          "usersDelta30": 180000,
+          "ratingsDelta7": 0,
+          "ratingsDelta30": -17,
+          "usersDelta90": null
+        }
+      ],
+      "monetizationEvidence": null,
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-video-ambient-experience",
+      "problemStatement": "视频黑边和亮暗反差影响观影，需要可调的沉浸式显示增强",
+      "targetUsers": "网页视频、宽屏显示器使用者",
+      "marketEvidence": [
+        "200万公开用户，30日显示增100万；官方商店同ID 200万；评论涉及宽屏和观影外观"
+      ],
+      "unmetNeeds": [
+        "公开个案涉及性能、搜索框冲突和跨站支持；不代表发生率"
+      ],
+      "risks": [
+        "性能、播放器动态改版、原生环境光替代；最后更新时间为2025-11-15，非新产品"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/detail/ambient-light-for-youtube/paponcgjfojgemddooebbgniglhkajkj?hl=en",
+        "https://www.chromeextensions.org/ambient-light-for-youtube/",
+        "https://chromewebstore.google.com/detail/paponcgjfojgemddooebbgniglhkajkj"
+      ],
+      "confidence": "medium",
+      "competitorIds": [
+        "paponcgjfojgemddooebbgniglhkajkj"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "paponcgjfojgemddooebbgniglhkajkj",
+          "count": 2000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/ambient-light-for-youtube/"
+        }
+      ],
+      "growthEvidence": [
+        {
+          "extensionId": "paponcgjfojgemddooebbgniglhkajkj",
+          "source": "https://www.chromeextensions.org/ambient-light-for-youtube/",
+          "dataAsOf": "2026-11-28",
+          "kind": "provider-reported-not-computed",
+          "usersDelta7": 0,
+          "usersDelta30": 1000000,
+          "ratingsDelta7": 18,
+          "ratingsDelta30": 65,
+          "usersDelta90": null
+        }
+      ],
+      "monetizationEvidence": null,
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-bilingual-web-reading",
+      "problemStatement": "外文网页阅读时希望保留原文版式并即时看到对照翻译",
+      "targetUsers": "跨语言阅读者",
+      "marketEvidence": [
+        "40万公开用户，30日显示增30万；品牌产品、不是独立自然获客；官方功能覆盖双语阅读"
+      ],
+      "unmetNeeds": [
+        "公开评论个案提及新版UI后部分页面不能翻译；需验证兼容性与选择性授权"
+      ],
+      "risks": [
+        "品牌导流、模型成本、隐私与广泛网站权限；与OPP-050/051/068相邻，需先归并核查"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/detail/jlpcnoohcpfgpbalhlggdhjocgnlgafn",
+        "https://www.chromeextensions.org/you-dao-ling-dong-fan-yi/"
+      ],
+      "confidence": "medium",
+      "competitorIds": [
+        "jlpcnoohcpfgpbalhlggdhjocgnlgafn"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "jlpcnoohcpfgpbalhlggdhjocgnlgafn",
+          "count": 400000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/you-dao-ling-dong-fan-yi/"
+        }
+      ],
+      "growthEvidence": [
+        {
+          "extensionId": "jlpcnoohcpfgpbalhlggdhjocgnlgafn",
+          "source": "https://www.chromeextensions.org/you-dao-ling-dong-fan-yi/",
+          "dataAsOf": "2026-11-28",
+          "kind": "provider-reported-not-computed",
+          "usersDelta7": 100000,
+          "usersDelta30": 300000,
+          "ratingsDelta7": 1,
+          "ratingsDelta30": 0,
+          "usersDelta90": null
+        }
+      ],
+      "monetizationEvidence": null,
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-ai-quota-monitor",
+      "problemStatement": "多AI订阅限额及重置时间不透明，需便捷且准确的个人用量查看",
+      "targetUsers": "重度AI及开发者用户",
+      "marketEvidence": [
+        "指定ID公开商店缓存10万用户、4.8分；开源竞品明确提供用量估计及提醒；同名其他扩展不可合并"
+      ],
+      "unmetNeeds": [
+        "统一视图、官方用量与估算区分、避免接触对话内容或账号敏感数据的假设待验证"
+      ],
+      "risks": [
+        "未核付费；平台API与额度口径变化；仅用户授权且平台支持的用量来源；不得抽取会话或凭据"
+      ],
+      "sourceReferences": [
+        "https://github.com/lugia19/Claude-Usage-Extension",
+        "https://github.com/cupcakedev/ai-usage-extension",
+        "https://chromewebstore.google.com/detail/claude-usage-tracker/knemcdpkggnbhpoaaagmjiigenifejfo",
+        "https://chromewebstore.google.com/detail/knemcdpkggnbhpoaaagmjiigenifejfo"
+      ],
+      "confidence": "medium",
+      "competitorIds": [
+        "knemcdpkggnbhpoaaagmjiigenifejfo"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "knemcdpkggnbhpoaaagmjiigenifejfo",
+          "count": 100000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/claude-usage-tracker/knemcdpkggnbhpoaaagmjiigenifejfo"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-multi-ai-compare",
+      "problemStatement": "用户在多个AI页面重复发送同一问题并对照回复",
+      "targetUsers": "研究人员、开发者、重度AI用户",
+      "marketEvidence": [
+        "Simple Chat Hub 官方缓存6000用户；Agentic AI Conversation 139用户；具体任务存在独立竞品，但证据较小"
+      ],
+      "unmetNeeds": [
+        "结果对齐、独立对话、失败恢复、可选回填为待验证假设"
+      ],
+      "risks": [
+        "小样本、模型网站变化、用户授权、服务限制；不得自动规避额度或账户限制"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/detail/simple-chat-hub/dpfkgaedamhcmkkgeiajeggihmfjhhlj",
+        "https://chromewebstore.google.com/detail/dpfkgaedamhcmkkgeiajeggihmfjhhlj",
+        "https://chromewebstore.google.com/detail/agentic-ai-conversation/embkgcjccafbepdgnjiiocemldgclfma",
+        "https://chromewebstore.google.com/detail/embkgcjccafbepdgnjiiocemldgclfma"
+      ],
+      "confidence": "low",
+      "competitorIds": [
+        "dpfkgaedamhcmkkgeiajeggihmfjhhlj",
+        "embkgcjccafbepdgnjiiocemldgclfma"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "dpfkgaedamhcmkkgeiajeggihmfjhhlj",
+          "count": 6000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/simple-chat-hub/dpfkgaedamhcmkkgeiajeggihmfjhhlj"
+        },
+        {
+          "extensionId": "embkgcjccafbepdgnjiiocemldgclfma",
+          "count": 139,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/agentic-ai-conversation/embkgcjccafbepdgnjiiocemldgclfma"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
       "observedAt": "2026-11-29",
       "canonicalStatus": "candidate-pending-dedup",
       "validationStatus": "market-demand-signal-only"

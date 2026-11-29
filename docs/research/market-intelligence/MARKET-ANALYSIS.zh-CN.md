@@ -9,3 +9,6 @@
 优先调查（非立项排序）：截图/网页摘录/标签会话/文本模板/授权表格导出。音量控制和暗色是获客候选；免费强竞品和浏览器原生替代是反证。购物历史价存在付费/联盟生态但数据成本及合规比简单UI更重要。AI扩展存在高增长信号，权限与品牌导流需要扣除；Claude 11月28日24M、30日+4M、评级3.6，来源 [第三方详情](https://www.chromeextensions.org/claude/)；品牌产品不等于独立工具自然增长。AI评论汇总为平台模型生成，需逐条核查。
 
 前一轮已有84 OPP、8 EXP、24领域和22家价目历史证据，详见 ../../product/browser-extension-ecosystem/README.zh-CN.md 与 competitor-research.zh-CN.md；不重复建产品台账或把旧验证计划升级为已验证。当前交接只增量9条证据，未满足100/30目标。
+
+## R1-B 增长信号
+同源11-28：Ambient light for YouTube 2M/30d+1M；有道400k/+300k；Ace300k/+200k；dassi200k/+180k。评分变化与用户档位变化分开；FullPage Capture 用户200k不变但30d +909 ratings；Auto Refresh Plus 1M不变但+714 ratings。以上8选定样本非全市场，详见 growth-observations.r1b.json。机会方向：视频轻量增强、用量透明、跨AI比较、网页翻译、长截图、网页变化提醒、受控自动化；不是立项。Obsidian 1M用户且免费开源，本地Markdown和模板是剪藏强反例。见 R1-B-GROWTH-AND-PIPELINE.zh-CN.md。

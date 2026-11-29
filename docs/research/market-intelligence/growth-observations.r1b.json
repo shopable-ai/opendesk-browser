@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": "chromeextensions.org",
+  "day": "2026-11-28",
+  "locale": "unknown",
+  "metric": "store_reported_users",
+  "scope": "selected-sample",
+  "basis": "provider-display-post-oct2026",
+  "sourceURL": "https://www.chromeextensions.org/trending/",
+  "rightsNote": "Eight manually selected factual research observations; local research use only, not a bulk export or dataset redistribution license.",
+  "authorizedLocalUse": true,
+  "rows": [
+    {"id":"paponcgjfojgemddooebbgniglhkajkj","name":"Ambient light for YouTube","users":2000000,"rating":4.8,"ratingCount":709,"reported7dUsersDelta":0,"reported30dUsersDelta":1000000,"reported7dRatingsDelta":18,"reported30dRatingsDelta":65,"sourceURL":"https://www.chromeextensions.org/ambient-light-for-youtube/"},
+    {"id":"jlpcnoohcpfgpbalhlggdhjocgnlgafn","name":"有道灵动翻译","users":400000,"rating":4.1,"ratingCount":351,"reported7dUsersDelta":100000,"reported30dUsersDelta":300000,"reported7dRatingsDelta":1,"reported30dRatingsDelta":0,"sourceURL":"https://www.chromeextensions.org/you-dao-ling-dong-fan-yi/"},
+    {"id":"obhdnflabchnoeinhhnfnelgdnepgbmd","name":"Ace AI Assistant","users":300000,"rating":4.8,"ratingCount":106,"reported7dUsersDelta":100000,"reported30dUsersDelta":200000,"reported7dRatingsDelta":24,"reported30dRatingsDelta":75,"sourceURL":"https://www.chromeextensions.org/ace-ai-assistant/"},
+    {"id":"bjcngahpcjeililljmfegmlanlpgibdi","name":"dassi","users":200000,"rating":4.8,"ratingCount":88,"reported7dUsersDelta":100000,"reported30dUsersDelta":180000,"reported7dRatingsDelta":0,"reported30dRatingsDelta":-17,"sourceURL":"https://www.chromeextensions.org/dassi/"},
+    {"id":"ggacghlcchiiejclfdajbpkbjfgjhfol","name":"FullPage Capture","users":200000,"rating":4.9,"ratingCount":1988,"reported7dUsersDelta":0,"reported30dUsersDelta":0,"reported7dRatingsDelta":530,"reported30dRatingsDelta":909,"sourceURL":"https://www.chromeextensions.org/fullpage-capture/"},
+    {"id":"hgeljhfekpckiiplhkigfehkdpldcggm","name":"Auto Refresh Plus","users":1000000,"rating":4.8,"ratingCount":23935,"reported7dUsersDelta":0,"reported30dUsersDelta":0,"reported7dRatingsDelta":192,"reported30dRatingsDelta":714,"sourceURL":"https://www.chromeextensions.org/auto-refresh-plus/"},
+    {"id":"cnjifjpddelmedmihgijeibhnjfabmlf","name":"Obsidian Web Clipper","users":1000000,"rating":4.8,"ratingCount":598,"reported7dUsersDelta":null,"reported30dUsersDelta":0,"reported7dRatingsDelta":null,"reported30dRatingsDelta":12,"sourceURL":"https://www.chromeextensions.org/top/4/"},
+    {"id":"pehedehfoggdnpccjabgoceohhljiged","name":"Codex for Chrome ChatGPT Sidebar","users":30000,"rating":4.9,"ratingCount":2058,"reported7dUsersDelta":0,"reported30dUsersDelta":0,"reported7dRatingsDelta":379,"reported30dRatingsDelta":1677,"sourceURL":"https://www.chromeextensions.org/codex-for-chrome-chatgpt-sidebar/"}
+  ]
+}
