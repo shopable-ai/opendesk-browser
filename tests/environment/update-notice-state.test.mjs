@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   defaultUpdateNoticeState,readUpdateNoticeState,trustedUpdateReleaseKey,
   appendTrustedRelease,claimUpdateToast,acknowledgeUpdateToast,actOnUpdateToast,
-  noticeEligible,setNoticePreference,updateNoticeSnapshot,formatUpdateBadgeCount,NOTICE_DAY_MS,
+  noticeEligible,updateNoticeSnapshot,formatUpdateBadgeCount,NOTICE_DAY_MS,
   UPDATE_NOTICE_STORE
 } from '../../src/platform/chrome/update-notice-state.js';
 
@@ -119,15 +119,16 @@ test('active-document tool scope claims only related updates and keeps global Ba
     allowedToolIds:[]}),null);
 });
 
-test('per-tool inbox-only preference and global silence fence new web claims',()=>{
+test('legacy reminder modes remain readable after preference controls are removed',()=>{
   const item=release();
   const initial=prepare();
-  const local=setNoticePreference(initial,{mode:'inbox-only',toolId:item.id},101000);
+  const local=readUpdateNoticeState({...initial,toolModes:{[item.id]:'inbox-only'}});
   assert.equal(noticeEligible(local,local.records[item.key],101100),false);
   assert.equal(updateNoticeSnapshot(local).newCount,1);
-  const global=setNoticePreference(local,{mode:'silent'},102000);
+  assert.equal(updateNoticeSnapshot(local).badgeCount,1);
+  const global=readUpdateNoticeState({...local,globalMode:'silent'});
   assert.equal(claim(global,1,102100,1),null);
-  assert.equal(global.globalMode,'silent');
+  assert.equal(updateNoticeSnapshot(global).badgeCount,0);
 });
 
 test('unknown or applied never prompts; real applied state retains history',()=>{
@@ -174,10 +175,10 @@ test('badge counts reflect distinct actionable tools, not unread notices or brow
   assert.equal(updateNoticeSnapshot(state).badgeCount,10,'viewed must still count');
   state=actOnUpdateToast(state,{now:100101,action:'ignore',token:null,key:first.key});
   assert.equal(updateNoticeSnapshot(state).badgeCount,9);
-  state=setNoticePreference(state,{mode:'silent'},100102);
+  state=readUpdateNoticeState({...state,globalMode:'silent'});
   assert.equal(updateNoticeSnapshot(state).actionableCount,9,'silent is not installed');
   assert.equal(updateNoticeSnapshot(state).badgeCount,0);
-  state=setNoticePreference(state,{mode:'inbox-only'},100103);
+  state=readUpdateNoticeState({...state,globalMode:'inbox-only'});
   assert.equal(updateNoticeSnapshot(state).badgeCount,9);
   state=appendTrustedRelease(state,{
     kind:'browser',id:'a'.repeat(32),version:'1.2.3',
@@ -193,7 +194,7 @@ test('badge counts reflect distinct actionable tools, not unread notices or brow
 test('per-tool silent hides only that tool badge, with history still queryable',()=>{
   const a=release('tool-alpha'),b=release('tool-beta');
   let state=prepare(100000,[a,b]);
-  state=setNoticePreference(state,{mode:'silent',toolId:a.id},100010);
+  state=readUpdateNoticeState({...state,toolModes:{[a.id]:'silent'}});
   assert.equal(updateNoticeSnapshot(state).actionableCount,2);
   assert.equal(updateNoticeSnapshot(state).badgeCount,1);
   assert.equal(updateNoticeSnapshot(state).records.length,2);
