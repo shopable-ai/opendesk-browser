@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": "extensiontracker.com",
+  "locale": "unknown",
+  "metric": "store_reported_users",
+  "scope": "selected-sample",
+  "basis": "provider-weekly-history-display-unknown-locale",
+  "sourceURL": "https://extensiontracker.com/extension/eenjdnjldapjajjofmldgmkjaienebbj",
+  "rightsNote": "Nine manually transcribed dated numerical observations for research; no bulk provider export or redistribution authorization inferred.",
+  "authorizedLocalUse": true
+}

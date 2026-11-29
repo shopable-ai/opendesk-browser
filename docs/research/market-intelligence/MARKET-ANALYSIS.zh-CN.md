@@ -12,3 +12,6 @@
 
 ## R1-B 增长信号
 同源11-28：Ambient light for YouTube 2M/30d+1M；有道400k/+300k；Ace300k/+200k；dassi200k/+180k。评分变化与用户档位变化分开；FullPage Capture 用户200k不变但30d +909 ratings；Auto Refresh Plus 1M不变但+714 ratings。以上8选定样本非全市场，详见 growth-observations.r1b.json。机会方向：视频轻量增强、用量透明、跨AI比较、网页翻译、长截图、网页变化提醒、受控自动化；不是立项。Obsidian 1M用户且免费开源，本地Markdown和模板是剪藏强反例。见 R1-B-GROWTH-AND-PIPELINE.zh-CN.md。
+
+## R1-C 真实历史
+Copyfish 2026-11-19 60万→11-26 50万；7日显示用户-10万/-16.67%，评分数-2；30/90精确基期均null。数据舍入及地域未知，不代表流失。新发现免费授权全量周发布但未下载，Top1000仍未获得。详见 R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md。

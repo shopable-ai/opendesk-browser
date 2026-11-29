@@ -26,3 +26,6 @@
 - [Codex for Chrome ChatGPT Sidebar](https://www.chromeextensions.org/codex-for-chrome-chatgpt-sidebar/) — ID pehedehfoggdnpccjabgoceohhljiged；11-28显示30000用户、4.9分、2058 ratings；第三方30d用户变化 0，评分数变化 1677。
 新增官方缓存市场线索： [Claude Usage Tracker](https://chromewebstore.google.com/detail/claude-usage-tracker/knemcdpkggnbhpoaaagmjiigenifejfo) 100k，[Simple Chat Hub](https://chromewebstore.google.com/detail/simple-chat-hub/dpfkgaedamhcmkkgeiajeggihmfjhhlj) 6k，[Agentic AI Conversation](https://chromewebstore.google.com/detail/agentic-ai-conversation/embkgcjccafbepdgnjiiocemldgclfma) 139。不得把同名工具合并；当前增长未核。
 公开反馈个案：Ambient 性能/搜索框/全屏；FullPage Capture 长页漏内容、浮层与广告；Auto Refresh Plus 计时异常；dassi 积分成本与取消订阅。第三方评论汇总由AI生成；未独立全量编码和抽样，仍未完成30个深度竞品。Obsidian [官方免费开源功能](https://obsidian.md/clipper) 是研究剪藏强竞争。dassi 应用内收费仅公开标识、未核金额，广泛网站权限及debugger/cookies等声明不能推断具体滥用。
+
+## R1-C 初核
+Search and Replace 6万用户、2.7星、406评分；实际查看3条原始评论，重复填表省时、替换失败与WordPress兼容个案，后两者未验证现行版本。Copyfish OCR真实9日期记录。CSS Peeper 40万用户/2.6星的缓存线索，未验证差评原因。详见 R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md。严格30深度竞品未完成。

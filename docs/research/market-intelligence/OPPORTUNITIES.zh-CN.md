@@ -18,3 +18,6 @@
 
 ## R1-B 增量（15条总数）
 新增 OPP-028、OPP-059、MI-CAND-video-ambient-experience、MI-CAND-bilingual-web-reading、MI-CAND-ai-quota-monitor、MI-CAND-multi-ai-compare；增强OPP-022/033。4条新候选不等于正式OPP；在canonical register中核重复后再申请新ID。15条中10条关联已有OPP，5条候选。没有实测留存、购买、搜索量；不把市场存在证据等同竞争缺口。详见 opportunities.json 与 R1-B-GROWTH-AND-PIPELINE.zh-CN.md。
+
+## R1-C 增量（累计17条）
+新增 MI-CAND-context-text-replace（6万用户/2.7星/3条独立原始评论）及 MI-CAND-image-text-ocr（50万用户/9日期样本）；均为待去重、非立项，已有canonical OPP保持不变。累计10既有证据+7候选。CSS Peeper初筛不新增候选。

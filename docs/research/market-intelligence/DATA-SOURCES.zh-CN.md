@@ -22,3 +22,6 @@ API 自建计划：Crawlora search?item_type=extension&status=active&sort=users_
 
 ## R1-B 2026-11-29 增量
 ChromeExtensions.org 第2—5页可访问（11-28同日标记）；仅验证范围，不称已下载500行。Chrome-Stats [第2页](https://chrome-stats.com/chrome/top?page=2) 实际付费门，不再尝试免费翻页。CRX Stats https://crxstats.com/ 声称193354/399897条，部分覆盖，不替代主库。Crawlora公开页面有CSV按钮但未拿到字节，API key仍缺；Ext Watch商业许可表明确不允许自助计划转售或建立竞争数据集（https://extwatch.com/developers/data-licence）。见 R1-B-GROWTH-AND-PIPELINE.zh-CN.md。
+
+## R1-C 路线更新
+[Extension Tracker](https://extensiontracker.com/data/) 成为优先全量路线：每周官方文件、CC BY 4.0（须署名；第三方内容不自动授权）、11月22日固定发布306857条扩展和1117619条历史观测；清单已核、实际下载因DNS失败。ExtensionDB $9买断历史候选、PluginStats、Extension Downloader列为备选，均未购买/实际导出。详见 R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md。

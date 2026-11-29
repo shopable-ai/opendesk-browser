@@ -716,6 +716,104 @@
       "observedAt": "2026-11-29",
       "canonicalStatus": "candidate-pending-dedup",
       "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-context-text-replace",
+      "problemStatement": "重复填写网页或需要按条件替换页面文本；希望配置可复用规则且实际执行可靠",
+      "targetUsers": "日常重复表单输入者、运营和网页定制用户",
+      "marketEvidence": [
+        "第三方公开观测 60,000 用户、2.7 星、406 个评分，replace 关键词位置1（不是搜索量）",
+        "实际核对3条独立商店评论：2026-01-12正向重复填表；2026-08-19识别但替换失败；2023-12-18 WordPress编辑器兼容个案；不能代表全部用户或当前v3"
+      ],
+      "competitorIds": [
+        "bldchfkhmnkoimaciljpilanilmbnofo"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "bldchfkhmnkoimaciljpilanilmbnofo",
+          "count": 60000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/search-and-replace/"
+        }
+      ],
+      "growthEvidence": [
+        {
+          "kind": "provider-reported-not-computed",
+          "extensionId": "bldchfkhmnkoimaciljpilanilmbnofo",
+          "source": "https://www.chromeextensions.org/search-and-replace/",
+          "dataAsOf": "2026-11-28",
+          "usersDelta30": 0,
+          "ratingsDelta30": -2
+        }
+      ],
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "规则匹配可靠性、网页编辑器与动态DOM兼容性、可预览/撤回和明确执行范围需验证"
+      ],
+      "risks": [
+        "全站权限、表单敏感字段、页面变更；评论不是当前版本缺陷的充分证明；与已有OPP-034/059及Page Modifier方向待去重"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/search-and-replace/",
+        "https://chromewebstore.google.com/detail/search-and-replace/bldchfkhmnkoimaciljpilanilmbnofo"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-image-text-ocr",
+      "problemStatement": "用户需从合法访问的网页图片、视频画面及PDF提取无法直接选择的文字",
+      "targetUsers": "资料整理者、跨语言阅读者、运营人员",
+      "marketEvidence": [
+        "同源9个日期公开数值样本已实际导入并运行增长计算；11月26日显示50万用户、4.00星、1005个评分",
+        "竞品功能证明OCR任务存在；不是付费、留存或真实下载数据"
+      ],
+      "competitorIds": [
+        "eenjdnjldapjajjofmldgmkjaienebbj"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "eenjdnjldapjajjofmldgmkjaienebbj",
+          "count": 500000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-26",
+          "observedAt": "2026-11-29",
+          "source": "https://extensiontracker.com/extension/eenjdnjldapjajjofmldgmkjaienebbj"
+        }
+      ],
+      "growthEvidence": [
+        {
+          "kind": "exact-date-computed-from-reported-counts",
+          "extensionId": "eenjdnjldapjajjofmldgmkjaienebbj",
+          "source": "https://extensiontracker.com/extension/eenjdnjldapjajjofmldgmkjaienebbj",
+          "dataAsOf": "2026-11-26",
+          "baseDay": "2026-11-19",
+          "usersDelta7": -100000,
+          "usersPct7": -16.666666666666664,
+          "ratingsDelta7": -2,
+          "usersDelta30": null,
+          "usersDelta90": null
+        }
+      ],
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "待验证局部选区OCR、识别语言与准确性、结果复制/导出和本地隐私；尚无独立用户评论证实这些缺口"
+      ],
+      "risks": [
+        "公开用户量可能舍入；地域未知；无法推断流失；图像版权与敏感信息；与既有剪藏/学习需求待去重"
+      ],
+      "sourceReferences": [
+        "https://extensiontracker.com/extension/eenjdnjldapjajjofmldgmkjaienebbj",
+        "https://chromewebstore.google.com/detail/eenjdnjldapjajjofmldgmkjaienebbj"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
     }
   ]
 }

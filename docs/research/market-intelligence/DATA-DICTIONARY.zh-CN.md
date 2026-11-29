@@ -4,3 +4,6 @@
 
 ## R1-B 离线快照契约
 growth-observations.r1b.json 为 schemaVersion 1.0.0 的手工事实样本；source/day/locale/metric/scope/basis 分区，scope=selected-sample，basis=provider-display-post-oct2026，locale未知。每条保留sourceURL；providerReportedChanges为来源提供的变化，绝不能替代本地真实基期计算的growth7/30/90。精确日期匹配且同来源/地区/口径/scope/basis才计算，基期0百分比null。rightsNote与authorizedLocalUse是操作人确认的本地研究用途声明，不是第三方许可证明。sha256为规范化入库内容摘要；原文件另留。
+
+## R1-C CSV 转换
+仅接受标准化 day,id,name,users,rating,ratingCount,sourceURL 严格列；授权元数据明确、未知数值留空转null；每日期生成JSON并附 inputFileSha256，现有数据库未持久化此字段。供应商Parquet/CSV原始字段适配待真实下载后实测。Extension Tracker发布日期与data_as_of不得混淆。

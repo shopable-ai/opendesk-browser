@@ -1,3 +1,11 @@
+# Research State — 2026-11-29 / R1-C
+状态 PARTIAL / NOT_ACCEPTED。先读 [R1-C 实证、开放数据和测试](R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md)。R1原始目标不变。
+- 新主路线 Extension Tracker CC BY 4.0，11月22日固定发布306857扩展/1117619历史/626028变化，已查清单和许可；DNS失败未下载全量、未取得Top1000。未购买服务。
+- 新增9条 Copyfish 同ID带日期真实数值并实际转换、入库、计算7天变化；30/90基期null。6/6新增+9/9回归通过；仅标准化CSV，不是供应商原始字段适配。完整SHA验证、DuckDB及正式JSON Schema尚未完成。
+- 17/100交接机会（10既有+7待去重）；新增2候选，3条原始评论已核；30深度竞品严格0/30、无真实收入/搜索量/留存。不得把供应商规模当已入库。
+- R1-D 唯一首要任务：在网络可达环境获取固定发布manifest及真实Parquet文件、核SHA与许可，解析真实Top1000及历史；以实际结果更新覆盖/机会。未启用采集调度。不再重复已完成数据源基础调查。
+
+## R1-B 历史状态
 # Research State — 2026-11-29 / R1-B
 状态 PARTIAL / NOT_ACCEPTED。R1原目标不变，先读 [R1-B完整增量与测试](R1-B-GROWTH-AND-PIPELINE.zh-CN.md)，然后查旧R1-A历史。
 ## 当前累计实际结果
