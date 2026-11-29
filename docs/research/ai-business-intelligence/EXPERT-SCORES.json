@@ -1,0 +1,2419 @@
+{
+  "task_id": "OD-AI-BUSINESS-INTELLIGENCE-R1",
+  "date": "2026-11-30 Asia/Shanghai",
+  "method": "三个同模型子代理分工、自主打分；每代理模拟3/3/4视角，共10视角。已见主稿与共同证据，不是10名真人、10个独立训练模型或盲评。",
+  "score_type": "产品机会分，不是研究质量、成功概率、付费验证或财务认证。",
+  "weights": {
+    "真实需求及市场证据": 0.15,
+    "用户付费意愿": 0.15,
+    "现有技术复用程度": 0.15,
+    "获客容易度": 0.15,
+    "持续收入与毛利潜力": 0.15,
+    "竞争及差异化": 0.1,
+    "MVP成本可控": 0.1,
+    "合规及维护风险可控": 0.05
+  },
+  "source_provenance": [
+    {
+      "source_file": "product-scores-growth.json",
+      "sha256": "2dcc53f365028cca1f2eb940efd594670ad234f3202ab485a51a6146f8dbc6dc",
+      "disclosure": "同模型子代理在独立任务上下文中的三角色模拟；不是三名人类或三个独立训练模型，也不是实际商业验证。分数没有为达到95而调整。",
+      "reviewed_input_hashes": [
+        {
+          "path": "repo-stage/docs/research/ai-business-intelligence/PRODUCT-PORTFOLIO.zh-CN.md",
+          "sha256": "e48f719e7cf23e680534a737485af6d4ad5f97a057187e668896ed770c9529ff"
+        },
+        {
+          "path": "repo-stage/docs/research/ai-business-intelligence/MARKET-OPPORTUNITIES.zh-CN.md",
+          "sha256": "68066537a1cbf563ca3afe7c640e8516ad33ff21d2f3877044d1f99348b31583"
+        },
+        {
+          "path": "repo-stage/docs/research/ai-business-intelligence/ARCHITECTURE.zh-CN.md",
+          "sha256": "5a2094576f87e4de4858d9ede7013a8ef74fec342a52b41aa0838a3add9fedcc"
+        },
+        {
+          "path": "research/extension-china-cases.json",
+          "sha256": "37ec1477675b8501581ea77524541f3fba88230777f111eb5f3d57f71946d68f"
+        },
+        {
+          "path": "research/extension-china-deep.md",
+          "sha256": "98ea0f3fd2f4085a2a00594705f5fe9901b35f7b7109b1a9ab424138413d91cf"
+        }
+      ]
+    },
+    {
+      "source_file": "product-scores-saas.json",
+      "sha256": "04e014b583ce3ca8022009ffe71abb0d6945a281f1c5406367f97af580ff535c",
+      "disclosure": "同模型子代理分项模拟；自主评分，非独立真人专家或盲审，已见主稿与父任务约束。三个视角并非三个统计独立样本。",
+      "reviewed_input_hashes": {
+        "research/saas-cases.json": "141171a05f59cc015b1239e635f92e25f9fb25e1ecadae3ff8766688cfcad961",
+        "research/saas-deep.md": "2a91c2b3d12711249cfa4f84e7a896ef5d81352d7b7abd86ba28f45beb1a193a",
+        "research/repo-audit.md": "f794b9bdb88f95d6b3f2ee77ecf96433070854a34117b7a0d93cce828fa984ec",
+        "research/extension-china-deep.md": "98ea0f3fd2f4085a2a00594705f5fe9901b35f7b7109b1a9ab424138413d91cf",
+        "repo-stage/docs/research/ai-business-intelligence/MVP-VALIDATION.zh-CN.md": "4220768f85f129c31c3ba9ee8b57ad7102e56d23dc1bfa274c5e0ad99198c813",
+        "repo-stage/docs/research/ai-business-intelligence/COMMERCIAL-MODEL.zh-CN.md": "19da0c65584d6f6c29ac54973c6fb580f036130c7aa04662c229a1beafd0a8de"
+      }
+    },
+    {
+      "source_file": "product-scores-technical.json",
+      "sha256": "868ba1a11cde73fd6b31c6ec5704000130f5c003c3ae27e512455e9ed8539af3",
+      "disclosure": {
+        "independence": "单个同模型子代理的四视角模拟；与根代理分工独立，但四视角不是四个独立模型/人类/市场实验。",
+        "market_evidence_scope": "需求、付费、获客与毛利采用已读主研究五稿及既有研究的证据先验；本子代理未独立复核全部全球收入案例。",
+        "technical_evidence_scope": "repo-source-index.json的56份冻结资料与repo-audit.json的27项能力，Browser main@20024a17f31843ac41815638dbebec9d71d55626，Desktop master@bf4f432ee814140cde16ab3960fe8e04d7302b01。",
+        "current_execution": "没有当前产品/渠道/模型/付款实验；分数不是交付通过率、商业成功概率或财务预测。",
+        "research_quality_separate": "四视角研究设计质量92/93/92/93见review-technical.md，不能与此机会评分混合。"
+      },
+      "reviewed_input_hashes": {}
+    }
+  ],
+  "candidate_names": {
+    "full_support": "完整跨渠道客服平台",
+    "generic_kb": "通用独立知识库",
+    "ai_reply": "AI Reply 客服副驾",
+    "smart_replies": "Smart Replies 团队治理",
+    "sales": "销售及外贸助手",
+    "ecommerce": "电商商品与售后副驾",
+    "website_bot": "网站AI客服组件",
+    "clipper": "网页知识采集",
+    "enterprise": "企业内部知识助手"
+  },
+  "rows": [
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "full_support",
+      "scores": [
+        88,
+        80,
+        70,
+        33,
+        68,
+        30,
+        28,
+        35
+      ],
+      "rationale": "客服预算真实，但替换既有inbox的获客、迁移和信任成本高；多渠道不是商店自然流量就能售卖。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 58.4
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "generic_kb",
+      "scores": [
+        75,
+        53,
+        58,
+        28,
+        58,
+        20,
+        42,
+        55
+      ],
+      "rationale": "问答需求宽泛，买家和持续使用场景不清；上传文件功能供给丰富，免费流量难转化。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 49.75
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "ai_reply",
+      "scores": [
+        82,
+        68,
+        86,
+        50,
+        72,
+        48,
+        82,
+        80
+      ],
+      "rationale": "窄问题演示和现有网页入口有助触达；299元仍未成交，国内B2B SaaS买家名单及转化率未知。单机草稿可减少导入阻力。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 70.7
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "smart_replies",
+      "scores": [
+        82,
+        66,
+        72,
+        45,
+        77,
+        40,
+        66,
+        78
+      ],
+      "rationale": "团队政策过期/错品牌可形成清楚价值，但必须说服主管和团队同时改流程；权限、同步和审批缺口不能按已有本机模板推定低成本。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 65.8
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "sales",
+      "scores": [
+        82,
+        78,
+        60,
+        40,
+        67,
+        32,
+        50,
+        42
+      ],
+      "rationale": "销售预算和省时诉求存在，通用外贸写作极度拥挤；平台和线索质量带来获客、信任及维护负担。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 59.35
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "ecommerce",
+      "scores": [
+        90,
+        80,
+        76,
+        49,
+        70,
+        45,
+        62,
+        53
+      ],
+      "rationale": "店铺ROI、品类社区及实施伙伴比通用知识库更容易说明，现有免费/低价平台工具会压价；真实可达店铺仍未证实。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 68.1
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "website_bot",
+      "scores": [
+        88,
+        75,
+        58,
+        35,
+        68,
+        23,
+        60,
+        68
+      ],
+      "rationale": "市场认知成熟但搜索/分销拥挤，入口容易被同质化产品替代；暂无OpenDesk特有渠道。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 60.3
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "clipper",
+      "scores": [
+        70,
+        35,
+        90,
+        55,
+        42,
+        25,
+        90,
+        73
+      ],
+      "rationale": "商店容易解释和试用、代码可复用，但高安装量很难证明企业付费意图；免费替代充足。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 58.95
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "growth_marketing",
+      "perspective_zh": "增长营销",
+      "candidate": "enterprise",
+      "scores": [
+        88,
+        85,
+        43,
+        20,
+        60,
+        25,
+        25,
+        40
+      ],
+      "rationale": "企业预算很高，但连接器、权限、安全评估、采购及销售需要另一类组织能力；不适合现有小额验证漏斗。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 51.4
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "full_support",
+      "scores": [
+        88,
+        84,
+        72,
+        38,
+        73,
+        35,
+        32,
+        40
+      ],
+      "rationale": "成熟需求不代表新平台值得进入；一次补齐inbox、渠道、工单与权限会放大范围及切换成本。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 61.95
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "generic_kb",
+      "scores": [
+        80,
+        60,
+        58,
+        34,
+        62,
+        26,
+        44,
+        60
+      ],
+      "rationale": "知识检索可以支持首个付费工作流，独立通用产品缺买家/差异化；先验证知识治理的独立预算再拆分。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 54.1
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "ai_reply",
+      "scores": [
+        85,
+        73,
+        86,
+        53,
+        77,
+        55,
+        84,
+        80
+      ],
+      "rationale": "现有草稿、资料、侧栏最接近一个可收费实验；单负责人单设备人审核匹配当前边界。三客户实付和净省时仍是前提。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 74.0
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "smart_replies",
+      "scores": [
+        84,
+        72,
+        74,
+        48,
+        80,
+        50,
+        68,
+        80
+      ],
+      "rationale": "确定性治理减少模型成本且可能形成续费习惯；团队发布、ACL及跨设备同步未闭环，商业所需MVP明显大于个人模板。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 69.5
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "sales",
+      "scores": [
+        84,
+        79,
+        62,
+        44,
+        72,
+        38,
+        52,
+        45
+      ],
+      "rationale": "可从一个CRM/准备工作切入，但现有资产偏客服，销售价值归因及合规平台接入需另验证。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 62.4
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "ecommerce",
+      "scores": [
+        90,
+        84,
+        78,
+        50,
+        75,
+        52,
+        62,
+        55
+      ],
+      "rationale": "商品、话术和售后流程复用价值较好，交易场景付费需求明确；只做政策/SKU草稿仍需可靠资料和品类限制。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 70.7
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "website_bot",
+      "scores": [
+        88,
+        78,
+        60,
+        38,
+        70,
+        28,
+        58,
+        70
+      ],
+      "rationale": "技术上可先用现成组件验证，独立自研没有现成获客优势；需垂直伙伴或付费订金改变决策。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 62.2
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "clipper",
+      "scores": [
+        73,
+        40,
+        90,
+        58,
+        48,
+        32,
+        90,
+        78
+      ],
+      "rationale": "适合作为低摩擦采集入口和辅助获客，不宜为追求更多产品线单独优先商业化。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 62.45
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "business_strategy",
+      "perspective_zh": "商业战略",
+      "candidate": "enterprise",
+      "scores": [
+        90,
+        88,
+        45,
+        24,
+        66,
+        30,
+        28,
+        45
+      ],
+      "rationale": "高预算对应高权限与实施复杂度；当前入口能力不能替代企业治理、部署与采购证明。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 55.0
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "full_support",
+      "scores": [
+        88,
+        80,
+        68,
+        30,
+        65,
+        30,
+        25,
+        32
+      ],
+      "rationale": "已有对手收入只证明品类，不证明OpenDesk能承受迁移与持续渠道维护；缺CAC、留存和多渠道成本实证。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 56.75
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "generic_kb",
+      "scores": [
+        75,
+        50,
+        53,
+        25,
+        52,
+        20,
+        35,
+        50
+      ],
+      "rationale": "无法证明上传与问答能独立续费；低差异化和知识维护服务化可能吞噬利润。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 46.25
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "ai_reply",
+      "scores": [
+        80,
+        62,
+        82,
+        42,
+        66,
+        43,
+        78,
+        72
+      ],
+      "rationale": "最便宜的可证伪实验，但仍可能是现有平台的一个按钮；人工复制成本、20分钟支持和299元报价都需要实测。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 65.5
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "smart_replies",
+      "scores": [
+        80,
+        60,
+        68,
+        40,
+        72,
+        38,
+        60,
+        72
+      ],
+      "rationale": "订阅与低推理费看似有吸引力，但低价文本扩展是强参照；多租户、审批、同步和客服实施成本不能遗漏。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 61.4
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "sales",
+      "scores": [
+        80,
+        73,
+        55,
+        35,
+        60,
+        28,
+        42,
+        35
+      ],
+      "rationale": "高预算伴随高期望；没有真实增量记录/商机成果和授权平台接口，自动化可能变成持续维护合同。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 54.2
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "ecommerce",
+      "scores": [
+        88,
+        75,
+        72,
+        43,
+        65,
+        40,
+        52,
+        45
+      ],
+      "rationale": "真实交易损失可解释预算，但订单/商品数据质量与品牌错误责任高；毛利可能被小店定制与低价竞品压低。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 62.9
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "website_bot",
+      "scores": [
+        86,
+        70,
+        55,
+        30,
+        62,
+        20,
+        50,
+        60
+      ],
+      "rationale": "市场成立而壁垒薄；未证明为何客户不直接买成熟产品，通用SEO投放获客可能不经济。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 55.45
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "clipper",
+      "scores": [
+        66,
+        30,
+        86,
+        47,
+        33,
+        20,
+        83,
+        68
+      ],
+      "rationale": "可以做出并不等于可以买单；资料收集频次不能替代收费需求，免费使用者支持成本仍存在。",
+      "confidence": "LOW",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 53.0
+    },
+    {
+      "reviewer_agent": "/root/extension_china_cases",
+      "perspective": "contrarian_investor",
+      "perspective_zh": "反方投资人",
+      "candidate": "enterprise",
+      "scores": [
+        90,
+        82,
+        38,
+        15,
+        55,
+        20,
+        18,
+        32
+      ],
+      "rationale": "大市场高ARR故事最容易误导小团队；当前没有企业买家渠道、合格部署或成本回收周期证据。",
+      "confidence": "LOW_TO_MEDIUM",
+      "reversal_evidence": "同画像独立客户的真实正常报价付款、续费、全流程省时及实际获客/支持工时，可直接推翻先验排序。",
+      "weighted_total": 47.4
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "full_support",
+      "scores": [
+        89,
+        84,
+        64,
+        35,
+        70,
+        28,
+        30,
+        42
+      ],
+      "rationale": "成熟市场不是低难度市场；完整替代型客服平台不适合作为首个收入验证。",
+      "dimension_reasons": {
+        "demand": "成熟客服厂商与企业预算证明日常需求强，但不是OpenDesk自身客户证明。",
+        "willingness_to_pay": "已存在工单、席位和AI收费；新供应商仍必须证明迁移收益。",
+        "technical_reuse": "可复用UI、话术、商品、模型与审核，真实渠道、统一inbox、团队权限和生产账单缺口大。",
+        "acquisition_ease": "需要替代存量工具或进入企业评估；无已验证销售网络。",
+        "recurring_margin": "理论订阅稳定，但接入、培训、支持、服务可用性与适配维护成本高。",
+        "differentiation": "完整功能正面竞争成熟平台，当前没有行业分发或独有数据优势。",
+        "mvp_ease": "可收费完整平台需要更多业务边界；本地fixture不构成可交付渠道。",
+        "risk_control": "多渠道权限、账号错配、误发、隐私与平台变更暴露面大。"
+      },
+      "scope": "销售统一inbox、渠道与客服业务闭环，不能把单机草稿试点冒充完整平台。",
+      "evidence_basis": [
+        "Fin/Intercom、Gorgias、Zendesk商业案例",
+        "repo-audit.md B-C08/D-C08/D-C11"
+      ],
+      "weighted_total": 59.2
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "generic_kb",
+      "scores": [
+        78,
+        60,
+        53,
+        32,
+        65,
+        23,
+        40,
+        55
+      ],
+      "rationale": "缺乏独立工作任务和买家，应先作为回复产品能力。",
+      "dimension_reasons": {
+        "demand": "资料检索确有市场；个人文件问答与企业权限查询并非同一需求。",
+        "willingness_to_pay": "通用问答有免费替代，独立预算需要治理或发布等明确任务。",
+        "technical_reuse": "有FAQ和资料采集；外部Query依赖、解析增量、企业权限与云同步未成闭环。",
+        "acquisition_ease": "广泛关键词和通用AI入口竞争拥挤，没有明确付费细分渠道。",
+        "recurring_margin": "订阅可持续但低频用户易流失，资料清洗和更新维护会影响毛利。",
+        "differentiation": "同模型检索问答难差异化；暂缺独有连接器、数据或行业分发。",
+        "mvp_ease": "单页聊天易做，可靠导入/更新/撤权/来源支持的收费版本范围大。",
+        "risk_control": "文档隐私、过期信息与越权检索仍需服务端或单机边界验证。"
+      },
+      "scope": "独立售卖通用资料导入、问答和知识维护；不限定客服使用任务。",
+      "evidence_basis": [
+        "Chatbase、DocsBot、HelpKit与Glean案例",
+        "repo-audit.md B-C07/D-C05/X-C01"
+      ],
+      "weighted_total": 52.25
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "ai_reply",
+      "scores": [
+        86,
+        70,
+        80,
+        54,
+        73,
+        48,
+        79,
+        78
+      ],
+      "rationale": "支持首试；限定中文SaaS负责人有利于观察同类任务，最大未知仍是谁愿意付299元并续费。",
+      "dimension_reasons": {
+        "demand": "重复配置、版本、权限与政策咨询可形成每日任务；国内目标画像仍未访谈。",
+        "willingness_to_pay": "相邻产品证明存在付费，但299元单设备试点与客户现有工具的差额价值未成交。",
+        "technical_reuse": "固定FAQ、来源审核、模型入口、人工草稿可以直接接续，真实安装和答案质量仍待验证。",
+        "acquisition_ease": "角色与问题比通用产品明确，中文演示成本较低；现成关系与转化率UNKNOWN。",
+        "recurring_margin": "有限额度有助成本控制；单客导入和人工支持必须计价，续费尚无证据。",
+        "differentiation": "有来源的业务答复胜过空白润色，但既有helpdesk AI和通用模型可替代。",
+        "mvp_ease": "单机人工复制避免多租户和正式渠道成本，可先用一个真实资料空间收费验证。",
+        "risk_control": "无自动发送且范围窄降低后果，模型外发授权、错知识与不实答复仍需控制。"
+      },
+      "scope": "首轮299元/30天，单负责人、单设备、一个资料空间、1000草稿；一次不超过2小时导入、每月不超过30分钟支持；人工输入/复制，不含团队共享或自动发送。",
+      "evidence_basis": [
+        "My AskAI、DocsBot、Jetwriter路径旁证",
+        "repo-audit.md B-C07/B-C09/D-C09",
+        "父任务2026-11-30限定试点报价"
+      ],
+      "weighted_total": 71.05
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "smart_replies",
+      "scores": [
+        83,
+        74,
+        67,
+        49,
+        78,
+        51,
+        61,
+        76
+      ],
+      "rationale": "候补路线；有治理预算才值得补团队系统，不能按个人模板的研发成本售卖团队承诺。",
+      "dimension_reasons": {
+        "demand": "话术共享、政策更新与品牌隔离是可见工作问题；独立治理预算待验证。",
+        "willingness_to_pay": "团队为一致性和审批付费的逻辑强于个人模板，但竞品低价可用。",
+        "technical_reuse": "现有话术/资料模型可复用，真正团队ACL、同步、审计和发布回滚尚缺。",
+        "acquisition_ease": "主管和实施伙伴易定义，已有渠道/可转介绍客户数仍UNKNOWN。",
+        "recurring_margin": "低模型依赖与团队习惯有毛利潜力；实施培训、云协作及治理支持不能忽略。",
+        "differentiation": "多品牌适用范围和过期治理可形成局部差别，成熟文本扩展已覆盖大量需求。",
+        "mvp_ease": "个人模板小改不等于团队收费版；一致性、冲突、撤权需新增实现和验证。",
+        "risk_control": "少生成和少自动动作降低风险，但撤权同步、品牌错用和团队数据隔离仍关键。"
+      },
+      "scope": "真正的多人/多品牌共享、审批、有效期、版本、成员权限与撤权同步；不是个人本地短语库。",
+      "evidence_basis": [
+        "Text Blaze、HelpKit、Swifteq商业机制",
+        "repo-audit.md B-C06/D-C11/X-C01"
+      ],
+      "weighted_total": 67.65
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "sales",
+      "scores": [
+        80,
+        82,
+        57,
+        41,
+        75,
+        34,
+        48,
+        44
+      ],
+      "rationale": "先找到一个有明确购买者的准备/录入步骤，再谈销售助手产品。",
+      "dimension_reasons": {
+        "demand": "获客、写信和CRM录入频繁，但多种销售任务不能用一个总需求替代。",
+        "willingness_to_pay": "收入相关买家可能付高价，前提是增量合格机会或净省时可证明。",
+        "technical_reuse": "网页选区、WebFlow、模型可复用，CRM身份/字段合同和业务对象可靠性未闭环。",
+        "acquisition_ease": "销售工具品类拥挤，代理商或CRM生态渠道尚未拥有。",
+        "recurring_margin": "席位和使用订阅可行，外部数据、集成与业务支持可能侵蚀贡献。",
+        "differentiation": "缺独有销售数据和可复现行业工作流，简单生成很容易被替代。",
+        "mvp_ease": "能做草稿不等于客户需要的获客闭环，找到可付费的单一步骤还需验证。",
+        "risk_control": "个人数据、平台限制、误录和不当承诺增加维护；仅辅助模式可降低部分风险。"
+      },
+      "scope": "销售准备、个性化草稿与业务录入；暂不做外呼、自动群发或未经许可采集。",
+      "evidence_basis": [
+        "销售效率扩展与Swifteq补充工具机制旁证",
+        "repo-audit.md B-C03/B-C10/D-C08"
+      ],
+      "weighted_total": 60.65
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "ecommerce",
+      "scores": [
+        90,
+        81,
+        71,
+        48,
+        74,
+        49,
+        60,
+        57
+      ],
+      "rationale": "需求与付费旁证强；若已有能授权资料且付款的店主，应允许实际证据推翻纸面排序。",
+      "dimension_reasons": {
+        "demand": "商品规格、适配和售后问题频繁，电商客服需求商业证据充分。",
+        "willingness_to_pay": "店主可把返工和外包支出关联预算，但平台内置工具构成价格压力。",
+        "technical_reuse": "现有商品/客户/话术模型可复用，实际SKU来源、跨语种政策与订单绑定仍缺。",
+        "acquisition_ease": "垂直品类与建站伙伴可聚焦，现有可触达店铺和渠道尚无数据。",
+        "recurring_margin": "持续咨询支持月费，SKU变更、季节峰值、售后异常和多语支持可能抬高成本。",
+        "differentiation": "品类知识可做差别，平台原生与成熟电商客服已有渠道及数据优势。",
+        "mvp_ease": "CSV加政策草稿能收窄范围，但客户可能要求订单/API才能认为值得买。",
+        "risk_control": "退款承诺、币种数量与商品条件的错误后果更大，必须人审与可信事实来源。"
+      },
+      "scope": "一个品类、获准商品CSV和政策、人工SKU选择、双语有来源草稿；无可信订单时转人工，不执行退款。",
+      "evidence_basis": [
+        "Gorgias、Tidio/Lyro与国内电商客服案例",
+        "repo-audit.md D-C03/D-C08/D-C09"
+      ],
+      "weighted_total": 68.35
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "website_bot",
+      "scores": [
+        88,
+        76,
+        52,
+        33,
+        69,
+        25,
+        46,
+        66
+      ],
+      "rationale": "有真实赚钱案例，但OpenDesk没有证明自己比现成服务更易获客。",
+      "dimension_reasons": {
+        "demand": "官网问答/售前客服的付费需求有直接案例，但流量与问题量因网站差异很大。",
+        "willingness_to_pay": "已有月付和用量价，能否替换现有机器人取决于质量、安装与价值。",
+        "technical_reuse": "知识和生成有局部复用，第三方嵌入、跨域、访问限额、云租户与转人工需补。",
+        "acquisition_ease": "同类产品多，缺独特分发入口；初期无法照搬2023年新奇流量。",
+        "recurring_margin": "可订阅但无人工审核的外部输出要求更高，滥用与支持影响毛利。",
+        "differentiation": "URL训练机器人已同质化，未发现足以付费切换的独特能力。",
+        "mvp_ease": "小演示容易，安全可售的网站组件及站点安装/维护工作不可省。",
+        "risk_control": "直接面对访客，错误输出、提示注入、PII与用量滥用风险高于人工副驾。"
+      },
+      "scope": "嵌入外部客户网站、知识问答、人工升级、额度与数据隔离；面向终端访客直接输出。",
+      "evidence_basis": [
+        "Chatbase、DocsBot、SiteGPT、My AskAI收入案例",
+        "repo-audit.md B-C07/D-C11/X-C01"
+      ],
+      "weighted_total": 58.1
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "clipper",
+      "scores": [
+        69,
+        39,
+        87,
+        52,
+        50,
+        23,
+        85,
+        77
+      ],
+      "rationale": "更适合现有入口或受限免费工具，单独订阅付费意愿不足。",
+      "dimension_reasons": {
+        "demand": "保存网页和资料是实际需求，但高频使用与公司预算之间存在距离。",
+        "willingness_to_pay": "免费剪藏、浏览器收藏和笔记工具强，个人愿付金额偏低且未实测。",
+        "technical_reuse": "已有区域读取、Markdown编辑、本地摘录、搜索和导出，最新安装仍需核验。",
+        "acquisition_ease": "商店与开源更容易获取试用，获得团队预算转化路径尚不清楚。",
+        "recurring_margin": "本地低运行成本有利，但低ARPU、一次性购买偏好与支持可能限制持续利润。",
+        "differentiation": "已有大量免费工具，AI整理本身不足以形成独占差异。",
+        "mvp_ease": "现有产品接近可试用范围；需验交付、升级与明确价格，新增代码相对少。",
+        "risk_control": "主动选区、无发送且本地保存降低风险；敏感资料外发和页面变化仍须限制。"
+      },
+      "scope": "用户主动选区、来源、Markdown整理、搜索与本地导出；不承诺企业知识云。",
+      "evidence_basis": [
+        "现有Web Markdown Clipper和Knowledge Inbox",
+        "repo-audit.md B-C05/B-C06"
+      ],
+      "weighted_total": 59.2
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "saas_entrepreneurship",
+      "perspective_zh": "SaaS创业",
+      "candidate": "enterprise",
+      "scores": [
+        89,
+        86,
+        38,
+        24,
+        61,
+        28,
+        22,
+        43
+      ],
+      "rationale": "市场大与本团队现在能成交是两件事；采购与连接器成本制约首单。",
+      "dimension_reasons": {
+        "demand": "企业跨系统知识查询和权限治理需求有大型商业证据。",
+        "willingness_to_pay": "高客单和部门预算存在，但采购、安全审查及价值验证门槛高。",
+        "technical_reuse": "可复用检索接入和模型入口，连接器、身份继承、多租户及企业运维大多缺。",
+        "acquisition_ease": "缺企业销售网络、采购资质和案例；成交周期及服务投入高。",
+        "recurring_margin": "续费合同有潜力，初期定制、实施、私有部署和客户成功可能压低毛利。",
+        "differentiation": "成熟企业检索厂商拥有连接器、品牌与大型客户数据，OpenDesk尚缺优势。",
+        "mvp_ease": "可收费企业边界比聊天页面大得多，首单往往需要大量交付能力。",
+        "risk_control": "内部机密、权限继承、数据驻留、撤权与审计是系统性风险。"
+      },
+      "scope": "多系统连接、权限继承、SSO、审计、检索质量与企业交付，不等同本地文件问答。",
+      "evidence_basis": [
+        "Glean、Dust、Fin企业应用商业案例",
+        "repo-audit.md D-C05/D-C11/X-C01"
+      ],
+      "weighted_total": 51.85
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "full_support",
+      "scores": [
+        88,
+        82,
+        66,
+        36,
+        64,
+        31,
+        30,
+        39
+      ],
+      "rationale": "完成生成只覆盖完整支持流程的一环；渠道事件、消息身份、状态一致性缺口显著。",
+      "dimension_reasons": {
+        "demand": "成熟客服厂商与企业预算证明日常需求强，但不是OpenDesk自身客户证明。",
+        "willingness_to_pay": "已存在工单、席位和AI收费；新供应商仍必须证明迁移收益。",
+        "technical_reuse": "可复用UI、话术、商品、模型与审核，真实渠道、统一inbox、团队权限和生产账单缺口大。",
+        "acquisition_ease": "需要替代存量工具或进入企业评估；无已验证销售网络。",
+        "recurring_margin": "理论订阅稳定，但接入、培训、支持、服务可用性与适配维护成本高。",
+        "differentiation": "完整功能正面竞争成熟平台，当前没有行业分发或独有数据优势。",
+        "mvp_ease": "可收费完整平台需要更多业务边界；本地fixture不构成可交付渠道。",
+        "risk_control": "多渠道权限、账号错配、误发、隐私与平台变更暴露面大。"
+      },
+      "scope": "销售统一inbox、渠道与客服业务闭环，不能把单机草稿试点冒充完整平台。",
+      "evidence_basis": [
+        "Fin/Intercom、Gorgias、Zendesk商业案例",
+        "repo-audit.md B-C08/D-C08/D-C11"
+      ],
+      "weighted_total": 58.45
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "generic_kb",
+      "scores": [
+        79,
+        63,
+        48,
+        33,
+        61,
+        25,
+        36,
+        47
+      ],
+      "rationale": "RAG不是独立价值证明；源权限、冲突与更新链比聊天UI更难。",
+      "dimension_reasons": {
+        "demand": "资料检索确有市场；个人文件问答与企业权限查询并非同一需求。",
+        "willingness_to_pay": "通用问答有免费替代，独立预算需要治理或发布等明确任务。",
+        "technical_reuse": "有FAQ和资料采集；外部Query依赖、解析增量、企业权限与云同步未成闭环。",
+        "acquisition_ease": "广泛关键词和通用AI入口竞争拥挤，没有明确付费细分渠道。",
+        "recurring_margin": "订阅可持续但低频用户易流失，资料清洗和更新维护会影响毛利。",
+        "differentiation": "同模型检索问答难差异化；暂缺独有连接器、数据或行业分发。",
+        "mvp_ease": "单页聊天易做，可靠导入/更新/撤权/来源支持的收费版本范围大。",
+        "risk_control": "文档隐私、过期信息与越权检索仍需服务端或单机边界验证。"
+      },
+      "scope": "独立售卖通用资料导入、问答和知识维护；不限定客服使用任务。",
+      "evidence_basis": [
+        "Chatbase、DocsBot、HelpKit与Glean案例",
+        "repo-audit.md B-C07/D-C05/X-C01"
+      ],
+      "weighted_total": 51.05
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "ai_reply",
+      "scores": [
+        86,
+        72,
+        83,
+        53,
+        74,
+        52,
+        82,
+        78
+      ],
+      "rationale": "人工输入/复制加批准资料可以把评测控制在真实任务；浏览器固定FAQ优先，不能假设外部Query质量已通过。",
+      "dimension_reasons": {
+        "demand": "重复配置、版本、权限与政策咨询可形成每日任务；国内目标画像仍未访谈。",
+        "willingness_to_pay": "相邻产品证明存在付费，但299元单设备试点与客户现有工具的差额价值未成交。",
+        "technical_reuse": "固定FAQ、来源审核、模型入口、人工草稿可以直接接续，真实安装和答案质量仍待验证。",
+        "acquisition_ease": "角色与问题比通用产品明确，中文演示成本较低；现成关系与转化率UNKNOWN。",
+        "recurring_margin": "有限额度有助成本控制；单客导入和人工支持必须计价，续费尚无证据。",
+        "differentiation": "有来源的业务答复胜过空白润色，但既有helpdesk AI和通用模型可替代。",
+        "mvp_ease": "单机人工复制避免多租户和正式渠道成本，可先用一个真实资料空间收费验证。",
+        "risk_control": "无自动发送且范围窄降低后果，模型外发授权、错知识与不实答复仍需控制。"
+      },
+      "scope": "首轮299元/30天，单负责人、单设备、一个资料空间、1000草稿；一次不超过2小时导入、每月不超过30分钟支持；人工输入/复制，不含团队共享或自动发送。",
+      "evidence_basis": [
+        "My AskAI、DocsBot、Jetwriter路径旁证",
+        "repo-audit.md B-C07/B-C09/D-C09",
+        "父任务2026-11-30限定试点报价"
+      ],
+      "weighted_total": 72.5
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "smart_replies",
+      "scores": [
+        81,
+        72,
+        68,
+        48,
+        80,
+        52,
+        62,
+        74
+      ],
+      "rationale": "确定性模板治理比生成质量易验，但分布式成员权限、版本与撤权是新增产品责任。",
+      "dimension_reasons": {
+        "demand": "话术共享、政策更新与品牌隔离是可见工作问题；独立治理预算待验证。",
+        "willingness_to_pay": "团队为一致性和审批付费的逻辑强于个人模板，但竞品低价可用。",
+        "technical_reuse": "现有话术/资料模型可复用，真正团队ACL、同步、审计和发布回滚尚缺。",
+        "acquisition_ease": "主管和实施伙伴易定义，已有渠道/可转介绍客户数仍UNKNOWN。",
+        "recurring_margin": "低模型依赖与团队习惯有毛利潜力；实施培训、云协作及治理支持不能忽略。",
+        "differentiation": "多品牌适用范围和过期治理可形成局部差别，成熟文本扩展已覆盖大量需求。",
+        "mvp_ease": "个人模板小改不等于团队收费版；一致性、冲突、撤权需新增实现和验证。",
+        "risk_control": "少生成和少自动动作降低风险，但撤权同步、品牌错用和团队数据隔离仍关键。"
+      },
+      "scope": "真正的多人/多品牌共享、审批、有效期、版本、成员权限与撤权同步；不是个人本地短语库。",
+      "evidence_basis": [
+        "Text Blaze、HelpKit、Swifteq商业机制",
+        "repo-audit.md B-C06/D-C11/X-C01"
+      ],
+      "weighted_total": 67.45
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "sales",
+      "scores": [
+        80,
+        78,
+        56,
+        39,
+        69,
+        32,
+        43,
+        40
+      ],
+      "rationale": "成交归因难，生成质量不能替代业务记录正确性与合格机会。",
+      "dimension_reasons": {
+        "demand": "获客、写信和CRM录入频繁，但多种销售任务不能用一个总需求替代。",
+        "willingness_to_pay": "收入相关买家可能付高价，前提是增量合格机会或净省时可证明。",
+        "technical_reuse": "网页选区、WebFlow、模型可复用，CRM身份/字段合同和业务对象可靠性未闭环。",
+        "acquisition_ease": "销售工具品类拥挤，代理商或CRM生态渠道尚未拥有。",
+        "recurring_margin": "席位和使用订阅可行，外部数据、集成与业务支持可能侵蚀贡献。",
+        "differentiation": "缺独有销售数据和可复现行业工作流，简单生成很容易被替代。",
+        "mvp_ease": "能做草稿不等于客户需要的获客闭环，找到可付费的单一步骤还需验证。",
+        "risk_control": "个人数据、平台限制、误录和不当承诺增加维护；仅辅助模式可降低部分风险。"
+      },
+      "scope": "销售准备、个性化草稿与业务录入；暂不做外呼、自动群发或未经许可采集。",
+      "evidence_basis": [
+        "销售效率扩展与Swifteq补充工具机制旁证",
+        "repo-audit.md B-C03/B-C10/D-C08"
+      ],
+      "weighted_total": 57.8
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "ecommerce",
+      "scores": [
+        90,
+        82,
+        74,
+        47,
+        73,
+        53,
+        60,
+        51
+      ],
+      "rationale": "先商品/政策，不扩真实订单；多语言条件保持和严重错误零门槛比文风更重要。",
+      "dimension_reasons": {
+        "demand": "商品规格、适配和售后问题频繁，电商客服需求商业证据充分。",
+        "willingness_to_pay": "店主可把返工和外包支出关联预算，但平台内置工具构成价格压力。",
+        "technical_reuse": "现有商品/客户/话术模型可复用，实际SKU来源、跨语种政策与订单绑定仍缺。",
+        "acquisition_ease": "垂直品类与建站伙伴可聚焦，现有可触达店铺和渠道尚无数据。",
+        "recurring_margin": "持续咨询支持月费，SKU变更、季节峰值、售后异常和多语支持可能抬高成本。",
+        "differentiation": "品类知识可做差别，平台原生与成熟电商客服已有渠道及数据优势。",
+        "mvp_ease": "CSV加政策草稿能收窄范围，但客户可能要求订单/API才能认为值得买。",
+        "risk_control": "退款承诺、币种数量与商品条件的错误后果更大，必须人审与可信事实来源。"
+      },
+      "scope": "一个品类、获准商品CSV和政策、人工SKU选择、双语有来源草稿；无可信订单时转人工，不执行退款。",
+      "evidence_basis": [
+        "Gorgias、Tidio/Lyro与国内电商客服案例",
+        "repo-audit.md D-C03/D-C08/D-C09"
+      ],
+      "weighted_total": 68.75
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "website_bot",
+      "scores": [
+        88,
+        76,
+        56,
+        32,
+        66,
+        27,
+        49,
+        61
+      ],
+      "rationale": "去掉人工审核会提高可靠性门槛，不能直接把副驾转换为外部自主机器人。",
+      "dimension_reasons": {
+        "demand": "官网问答/售前客服的付费需求有直接案例，但流量与问题量因网站差异很大。",
+        "willingness_to_pay": "已有月付和用量价，能否替换现有机器人取决于质量、安装与价值。",
+        "technical_reuse": "知识和生成有局部复用，第三方嵌入、跨域、访问限额、云租户与转人工需补。",
+        "acquisition_ease": "同类产品多，缺独特分发入口；初期无法照搬2023年新奇流量。",
+        "recurring_margin": "可订阅但无人工审核的外部输出要求更高，滥用与支持影响毛利。",
+        "differentiation": "URL训练机器人已同质化，未发现足以付费切换的独特能力。",
+        "mvp_ease": "小演示容易，安全可售的网站组件及站点安装/维护工作不可省。",
+        "risk_control": "直接面对访客，错误输出、提示注入、PII与用量滥用风险高于人工副驾。"
+      },
+      "scope": "嵌入外部客户网站、知识问答、人工升级、额度与数据隔离；面向终端访客直接输出。",
+      "evidence_basis": [
+        "Chatbase、DocsBot、SiteGPT、My AskAI收入案例",
+        "repo-audit.md B-C07/D-C11/X-C01"
+      ],
+      "weighted_total": 58.35
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "clipper",
+      "scores": [
+        72,
+        42,
+        89,
+        50,
+        53,
+        27,
+        87,
+        78
+      ],
+      "rationale": "最易复用但不是自动得到正确知识；采集到可回答业务问题之间还有治理。",
+      "dimension_reasons": {
+        "demand": "保存网页和资料是实际需求，但高频使用与公司预算之间存在距离。",
+        "willingness_to_pay": "免费剪藏、浏览器收藏和笔记工具强，个人愿付金额偏低且未实测。",
+        "technical_reuse": "已有区域读取、Markdown编辑、本地摘录、搜索和导出，最新安装仍需核验。",
+        "acquisition_ease": "商店与开源更容易获取试用，获得团队预算转化路径尚不清楚。",
+        "recurring_margin": "本地低运行成本有利，但低ARPU、一次性购买偏好与支持可能限制持续利润。",
+        "differentiation": "已有大量免费工具，AI整理本身不足以形成独占差异。",
+        "mvp_ease": "现有产品接近可试用范围；需验交付、升级与明确价格，新增代码相对少。",
+        "risk_control": "主动选区、无发送且本地保存降低风险；敏感资料外发和页面变化仍须限制。"
+      },
+      "scope": "用户主动选区、来源、Markdown整理、搜索与本地导出；不承诺企业知识云。",
+      "evidence_basis": [
+        "现有Web Markdown Clipper和Knowledge Inbox",
+        "repo-audit.md B-C05/B-C06"
+      ],
+      "weighted_total": 61.2
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "ai_product",
+      "perspective_zh": "AI产品",
+      "candidate": "enterprise",
+      "scores": [
+        90,
+        87,
+        37,
+        23,
+        59,
+        29,
+        19,
+        38
+      ],
+      "rationale": "信息权限继承和持续同步不能由本地知识问答演示推导。",
+      "dimension_reasons": {
+        "demand": "企业跨系统知识查询和权限治理需求有大型商业证据。",
+        "willingness_to_pay": "高客单和部门预算存在，但采购、安全审查及价值验证门槛高。",
+        "technical_reuse": "可复用检索接入和模型入口，连接器、身份继承、多租户及企业运维大多缺。",
+        "acquisition_ease": "缺企业销售网络、采购资质和案例；成交周期及服务投入高。",
+        "recurring_margin": "续费合同有潜力，初期定制、实施、私有部署和客户成功可能压低毛利。",
+        "differentiation": "成熟企业检索厂商拥有连接器、品牌与大型客户数据，OpenDesk尚缺优势。",
+        "mvp_ease": "可收费企业边界比聊天页面大得多，首单往往需要大量交付能力。",
+        "risk_control": "内部机密、权限继承、数据驻留、撤权与审计是系统性风险。"
+      },
+      "scope": "多系统连接、权限继承、SSO、审计、检索质量与企业交付，不等同本地文件问答。",
+      "evidence_basis": [
+        "Glean、Dust、Fin企业应用商业案例",
+        "repo-audit.md D-C05/D-C11/X-C01"
+      ],
+      "weighted_total": 51.1
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "full_support",
+      "scores": [
+        89,
+        82,
+        62,
+        32,
+        58,
+        28,
+        27,
+        38
+      ],
+      "rationale": "固定研发、实施、运维和客户成功容易超出小团队现金承受能力。",
+      "dimension_reasons": {
+        "demand": "成熟客服厂商与企业预算证明日常需求强，但不是OpenDesk自身客户证明。",
+        "willingness_to_pay": "已存在工单、席位和AI收费；新供应商仍必须证明迁移收益。",
+        "technical_reuse": "可复用UI、话术、商品、模型与审核，真实渠道、统一inbox、团队权限和生产账单缺口大。",
+        "acquisition_ease": "需要替代存量工具或进入企业评估；无已验证销售网络。",
+        "recurring_margin": "理论订阅稳定，但接入、培训、支持、服务可用性与适配维护成本高。",
+        "differentiation": "完整功能正面竞争成熟平台，当前没有行业分发或独有数据优势。",
+        "mvp_ease": "可收费完整平台需要更多业务边界；本地fixture不构成可交付渠道。",
+        "risk_control": "多渠道权限、账号错配、误发、隐私与平台变更暴露面大。"
+      },
+      "scope": "销售统一inbox、渠道与客服业务闭环，不能把单机草稿试点冒充完整平台。",
+      "evidence_basis": [
+        "Fin/Intercom、Gorgias、Zendesk商业案例",
+        "repo-audit.md B-C08/D-C08/D-C11"
+      ],
+      "weighted_total": 55.85
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "generic_kb",
+      "scores": [
+        77,
+        59,
+        49,
+        29,
+        56,
+        22,
+        35,
+        48
+      ],
+      "rationale": "用户频率和留存未知，通用市场低价竞争容易让获客与资料清洗吞掉利润。",
+      "dimension_reasons": {
+        "demand": "资料检索确有市场；个人文件问答与企业权限查询并非同一需求。",
+        "willingness_to_pay": "通用问答有免费替代，独立预算需要治理或发布等明确任务。",
+        "technical_reuse": "有FAQ和资料采集；外部Query依赖、解析增量、企业权限与云同步未成闭环。",
+        "acquisition_ease": "广泛关键词和通用AI入口竞争拥挤，没有明确付费细分渠道。",
+        "recurring_margin": "订阅可持续但低频用户易流失，资料清洗和更新维护会影响毛利。",
+        "differentiation": "同模型检索问答难差异化；暂缺独有连接器、数据或行业分发。",
+        "mvp_ease": "单页聊天易做，可靠导入/更新/撤权/来源支持的收费版本范围大。",
+        "risk_control": "文档隐私、过期信息与越权检索仍需服务端或单机边界验证。"
+      },
+      "scope": "独立售卖通用资料导入、问答和知识维护；不限定客服使用任务。",
+      "evidence_basis": [
+        "Chatbase、DocsBot、HelpKit与Glean案例",
+        "repo-audit.md B-C07/D-C05/X-C01"
+      ],
+      "weighted_total": 48.6
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "ai_reply",
+      "scores": [
+        83,
+        69,
+        78,
+        50,
+        68,
+        46,
+        75,
+        73
+      ],
+      "rationale": "299元包含首轮≤2小时导入时，首月劳动占比高；续费月能否降支持成本比6美元/21元模型预算更关键。",
+      "dimension_reasons": {
+        "demand": "重复配置、版本、权限与政策咨询可形成每日任务；国内目标画像仍未访谈。",
+        "willingness_to_pay": "相邻产品证明存在付费，但299元单设备试点与客户现有工具的差额价值未成交。",
+        "technical_reuse": "固定FAQ、来源审核、模型入口、人工草稿可以直接接续，真实安装和答案质量仍待验证。",
+        "acquisition_ease": "角色与问题比通用产品明确，中文演示成本较低；现成关系与转化率UNKNOWN。",
+        "recurring_margin": "有限额度有助成本控制；单客导入和人工支持必须计价，续费尚无证据。",
+        "differentiation": "有来源的业务答复胜过空白润色，但既有helpdesk AI和通用模型可替代。",
+        "mvp_ease": "单机人工复制避免多租户和正式渠道成本，可先用一个真实资料空间收费验证。",
+        "risk_control": "无自动发送且范围窄降低后果，模型外发授权、错知识与不实答复仍需控制。"
+      },
+      "scope": "首轮299元/30天，单负责人、单设备、一个资料空间、1000草稿；一次不超过2小时导入、每月不超过30分钟支持；人工输入/复制，不含团队共享或自动发送。",
+      "evidence_basis": [
+        "My AskAI、DocsBot、Jetwriter路径旁证",
+        "repo-audit.md B-C07/B-C09/D-C09",
+        "父任务2026-11-30限定试点报价"
+      ],
+      "weighted_total": 67.95
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "smart_replies",
+      "scores": [
+        80,
+        72,
+        63,
+        46,
+        76,
+        49,
+        58,
+        70
+      ],
+      "rationale": "较低生成成本有利，但团队同步/ACL和实施培训不免费；在缺付费承诺前不能记作高毛利现成产品。",
+      "dimension_reasons": {
+        "demand": "话术共享、政策更新与品牌隔离是可见工作问题；独立治理预算待验证。",
+        "willingness_to_pay": "团队为一致性和审批付费的逻辑强于个人模板，但竞品低价可用。",
+        "technical_reuse": "现有话术/资料模型可复用，真正团队ACL、同步、审计和发布回滚尚缺。",
+        "acquisition_ease": "主管和实施伙伴易定义，已有渠道/可转介绍客户数仍UNKNOWN。",
+        "recurring_margin": "低模型依赖与团队习惯有毛利潜力；实施培训、云协作及治理支持不能忽略。",
+        "differentiation": "多品牌适用范围和过期治理可形成局部差别，成熟文本扩展已覆盖大量需求。",
+        "mvp_ease": "个人模板小改不等于团队收费版；一致性、冲突、撤权需新增实现和验证。",
+        "risk_control": "少生成和少自动动作降低风险，但撤权同步、品牌错用和团队数据隔离仍关键。"
+      },
+      "scope": "真正的多人/多品牌共享、审批、有效期、版本、成员权限与撤权同步；不是个人本地短语库。",
+      "evidence_basis": [
+        "Text Blaze、HelpKit、Swifteq商业机制",
+        "repo-audit.md B-C06/D-C11/X-C01"
+      ],
+      "weighted_total": 64.75
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "sales",
+      "scores": [
+        79,
+        80,
+        53,
+        35,
+        66,
+        31,
+        41,
+        38
+      ],
+      "rationale": "客户愿为收入付费但供应商未必能归因；外部数据及CRM成本可能持续发生。",
+      "dimension_reasons": {
+        "demand": "获客、写信和CRM录入频繁，但多种销售任务不能用一个总需求替代。",
+        "willingness_to_pay": "收入相关买家可能付高价，前提是增量合格机会或净省时可证明。",
+        "technical_reuse": "网页选区、WebFlow、模型可复用，CRM身份/字段合同和业务对象可靠性未闭环。",
+        "acquisition_ease": "销售工具品类拥挤，代理商或CRM生态渠道尚未拥有。",
+        "recurring_margin": "席位和使用订阅可行，外部数据、集成与业务支持可能侵蚀贡献。",
+        "differentiation": "缺独有销售数据和可复现行业工作流，简单生成很容易被替代。",
+        "mvp_ease": "能做草稿不等于客户需要的获客闭环，找到可付费的单一步骤还需验证。",
+        "risk_control": "个人数据、平台限制、误录和不当承诺增加维护；仅辅助模式可降低部分风险。"
+      },
+      "scope": "销售准备、个性化草稿与业务录入；暂不做外呼、自动群发或未经许可采集。",
+      "evidence_basis": [
+        "销售效率扩展与Swifteq补充工具机制旁证",
+        "repo-audit.md B-C03/B-C10/D-C08"
+      ],
+      "weighted_total": 56.05
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "ecommerce",
+      "scores": [
+        89,
+        80,
+        67,
+        43,
+        65,
+        45,
+        54,
+        47
+      ],
+      "rationale": "旺季峰值、SKU频繁变更与错误承诺后果需要贡献缓冲；以店收费需限制支持与导入范围。",
+      "dimension_reasons": {
+        "demand": "商品规格、适配和售后问题频繁，电商客服需求商业证据充分。",
+        "willingness_to_pay": "店主可把返工和外包支出关联预算，但平台内置工具构成价格压力。",
+        "technical_reuse": "现有商品/客户/话术模型可复用，实际SKU来源、跨语种政策与订单绑定仍缺。",
+        "acquisition_ease": "垂直品类与建站伙伴可聚焦，现有可触达店铺和渠道尚无数据。",
+        "recurring_margin": "持续咨询支持月费，SKU变更、季节峰值、售后异常和多语支持可能抬高成本。",
+        "differentiation": "品类知识可做差别，平台原生与成熟电商客服已有渠道及数据优势。",
+        "mvp_ease": "CSV加政策草稿能收窄范围，但客户可能要求订单/API才能认为值得买。",
+        "risk_control": "退款承诺、币种数量与商品条件的错误后果更大，必须人审与可信事实来源。"
+      },
+      "scope": "一个品类、获准商品CSV和政策、人工SKU选择、双语有来源草稿；无可信订单时转人工，不执行退款。",
+      "evidence_basis": [
+        "Gorgias、Tidio/Lyro与国内电商客服案例",
+        "repo-audit.md D-C03/D-C08/D-C09"
+      ],
+      "weighted_total": 63.85
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "website_bot",
+      "scores": [
+        87,
+        74,
+        51,
+        29,
+        60,
+        23,
+        43,
+        55
+      ],
+      "rationale": "订阅商业模式成立，但价格竞争、滥用与资料更新售后压缩新入者利润。",
+      "dimension_reasons": {
+        "demand": "官网问答/售前客服的付费需求有直接案例，但流量与问题量因网站差异很大。",
+        "willingness_to_pay": "已有月付和用量价，能否替换现有机器人取决于质量、安装与价值。",
+        "technical_reuse": "知识和生成有局部复用，第三方嵌入、跨域、访问限额、云租户与转人工需补。",
+        "acquisition_ease": "同类产品多，缺独特分发入口；初期无法照搬2023年新奇流量。",
+        "recurring_margin": "可订阅但无人工审核的外部输出要求更高，滥用与支持影响毛利。",
+        "differentiation": "URL训练机器人已同质化，未发现足以付费切换的独特能力。",
+        "mvp_ease": "小演示容易，安全可售的网站组件及站点安装/维护工作不可省。",
+        "risk_control": "直接面对访客，错误输出、提示注入、PII与用量滥用风险高于人工副驾。"
+      },
+      "scope": "嵌入外部客户网站、知识问答、人工升级、额度与数据隔离；面向终端访客直接输出。",
+      "evidence_basis": [
+        "Chatbase、DocsBot、SiteGPT、My AskAI收入案例",
+        "repo-audit.md B-C07/D-C11/X-C01"
+      ],
+      "weighted_total": 54.5
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "clipper",
+      "scores": [
+        67,
+        34,
+        85,
+        47,
+        42,
+        20,
+        82,
+        72
+      ],
+      "rationale": "低模型成本不能抵消低客单和低订阅意愿；不应按高安装数估算MRR。",
+      "dimension_reasons": {
+        "demand": "保存网页和资料是实际需求，但高频使用与公司预算之间存在距离。",
+        "willingness_to_pay": "免费剪藏、浏览器收藏和笔记工具强，个人愿付金额偏低且未实测。",
+        "technical_reuse": "已有区域读取、Markdown编辑、本地摘录、搜索和导出，最新安装仍需核验。",
+        "acquisition_ease": "商店与开源更容易获取试用，获得团队预算转化路径尚不清楚。",
+        "recurring_margin": "本地低运行成本有利，但低ARPU、一次性购买偏好与支持可能限制持续利润。",
+        "differentiation": "已有大量免费工具，AI整理本身不足以形成独占差异。",
+        "mvp_ease": "现有产品接近可试用范围；需验交付、升级与明确价格，新增代码相对少。",
+        "risk_control": "主动选区、无发送且本地保存降低风险；敏感资料外发和页面变化仍须限制。"
+      },
+      "scope": "用户主动选区、来源、Markdown整理、搜索与本地导出；不承诺企业知识云。",
+      "evidence_basis": [
+        "现有Web Markdown Clipper和Knowledge Inbox",
+        "repo-audit.md B-C05/B-C06"
+      ],
+      "weighted_total": 55.05
+    },
+    {
+      "reviewer_agent": "/root/saas_cases",
+      "perspective": "finance_cost",
+      "perspective_zh": "财务与成本",
+      "candidate": "enterprise",
+      "scores": [
+        88,
+        85,
+        33,
+        20,
+        48,
+        24,
+        17,
+        33
+      ],
+      "rationale": "大合同伴随更长回款周期与交付风险；小团队需先有真实预算客户才承担固定投入。",
+      "dimension_reasons": {
+        "demand": "企业跨系统知识查询和权限治理需求有大型商业证据。",
+        "willingness_to_pay": "高客单和部门预算存在，但采购、安全审查及价值验证门槛高。",
+        "technical_reuse": "可复用检索接入和模型入口，连接器、身份继承、多租户及企业运维大多缺。",
+        "acquisition_ease": "缺企业销售网络、采购资质和案例；成交周期及服务投入高。",
+        "recurring_margin": "续费合同有潜力，初期定制、实施、私有部署和客户成功可能压低毛利。",
+        "differentiation": "成熟企业检索厂商拥有连接器、品牌与大型客户数据，OpenDesk尚缺优势。",
+        "mvp_ease": "可收费企业边界比聊天页面大得多，首单往往需要大量交付能力。",
+        "risk_control": "内部机密、权限继承、数据驻留、撤权与审计是系统性风险。"
+      },
+      "scope": "多系统连接、权限继承、SSO、审计、检索质量与企业交付，不等同本地文件问答。",
+      "evidence_basis": [
+        "Glean、Dust、Fin企业应用商业案例",
+        "repo-audit.md D-C05/D-C11/X-C01"
+      ],
+      "weighted_total": 46.85
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "full_support",
+      "scores": [
+        89,
+        84,
+        58,
+        38,
+        72,
+        32,
+        34,
+        38
+      ],
+      "rationale": "侧栏和SDK有复用价值，但任意渠道身份、收发、稳定回执与平台维护未就绪；需求强不能抵消完整平台成本。",
+      "weighted_total": 59.65
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "generic_kb",
+      "scores": [
+        80,
+        64,
+        55,
+        37,
+        66,
+        26,
+        47,
+        60
+      ],
+      "rationale": "有FAQ/词法检索和采集入口，但通用文档处理、多人权限与知识生命周期不是现成能力；竞争压低差异化。",
+      "weighted_total": 55.6
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "ai_reply",
+      "scores": [
+        88,
+        78,
+        89,
+        57,
+        76,
+        56,
+        86,
+        82
+      ],
+      "rationale": "与现有ai-knowledge-answers及人工问答高度接近；不依赖Native、实时订单或自动发送。仍需当前包/安装验证和真实客户获客。",
+      "weighted_total": 76.5
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "smart_replies",
+      "scores": [
+        85,
+        74,
+        72,
+        54,
+        81,
+        50,
+        65,
+        70
+      ],
+      "rationale": "本地话术/来源模型可复用，但团队发布、ACL、同步和撤权要新证据；不按个人复制工具给高MVP分。",
+      "weighted_total": 69.9
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "sales",
+      "scores": [
+        79,
+        79,
+        60,
+        44,
+        73,
+        41,
+        55,
+        48
+      ],
+      "rationale": "浏览器上下文和草稿可复用，但客户数据来源、CRM写入、转化归因与渠道限制增加成本，未见独特获客入口。",
+      "weighted_total": 62.25
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "ecommerce",
+      "scores": [
+        89,
+        84,
+        76,
+        50,
+        75,
+        52,
+        70,
+        62
+      ],
+      "rationale": "商品/政策可手工输入，侧栏草稿适合工作流；真实SKU上下文、双语条件准确与低价竞争限制毛利和风险分。",
+      "weighted_total": 71.4
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "website_bot",
+      "scores": [
+        86,
+        75,
+        55,
+        39,
+        68,
+        27,
+        54,
+        66
+      ],
+      "rationale": "需求及商业付费有旁证，但现有扩展不是访客网站组件；服务端运维和获客比界面开发更难。",
+      "weighted_total": 59.85
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "clipper",
+      "scores": [
+        72,
+        43,
+        92,
+        54,
+        48,
+        29,
+        91,
+        78
+      ],
+      "rationale": "代码最接近现成工具，最新原生交付仍有缺口；个人剪藏付费和持续收入较弱，不能用安装潜力补偿商业分。",
+      "weighted_total": 62.25
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "browser",
+      "perspective_zh": "浏览器扩展",
+      "candidate": "enterprise",
+      "scores": [
+        86,
+        88,
+        42,
+        27,
+        68,
+        28,
+        25,
+        46
+      ],
+      "rationale": "现有扩展入口只是客户端局部，SSO、ACL继承、企业连接器与采购不具备相应成熟度，首期成本高。",
+      "weighted_total": 54.25
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "full_support",
+      "scores": [
+        89,
+        85,
+        64,
+        35,
+        69,
+        33,
+        29,
+        33
+      ],
+      "rationale": "六页、业务实体和原生控制可用，但fixture不是真实平台，多桌面渠道维护会放大交付成本，不能从窗口可控推导客服可售。",
+      "weighted_total": 59.15
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "generic_kb",
+      "scores": [
+        78,
+        63,
+        49,
+        35,
+        62,
+        25,
+        39,
+        52
+      ],
+      "rationale": "外部Query集成不等于独立知识产品，部署归属和四例业务失败限制复用与MVP，知识云产品还需要新能力。",
+      "weighted_total": 52.05
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "ai_reply",
+      "scores": [
+        86,
+        76,
+        82,
+        53,
+        74,
+        54,
+        79,
+        77
+      ],
+      "rationale": "来源审核、草稿保护和业务模型可复用；首选人工输入路径能绕开fixture限制，但真正本地部署/支持仍较浏览器重。",
+      "weighted_total": 72.8
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "smart_replies",
+      "scores": [
+        82,
+        73,
+        69,
+        49,
+        77,
+        48,
+        58,
+        64
+      ],
+      "rationale": "客户/话术的本地组织可复用，跨成员版本、权限和撤权没有被现有原生窗口能力解决，故MVP明显低于AI Reply。",
+      "weighted_total": 66.3
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "sales",
+      "scores": [
+        78,
+        78,
+        63,
+        41,
+        69,
+        40,
+        50,
+        43
+      ],
+      "rationale": "本地文档和业务窗口有局部价值，但没有稳定销售数据/CRM合同，跨应用动作支持成本与业务责任高。",
+      "weighted_total": 60.5
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "ecommerce",
+      "scores": [
+        90,
+        85,
+        82,
+        51,
+        74,
+        53,
+        70,
+        59
+      ],
+      "rationale": "商品、订单和客户实体是相对优势，严格将订单事实查询与资金动作排除后可做人工副驾；真实客户资料维护仍要证明。",
+      "weighted_total": 72.55
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "website_bot",
+      "scores": [
+        84,
+        74,
+        47,
+        35,
+        65,
+        24,
+        45,
+        59
+      ],
+      "rationale": "桌面资产对面向访客的网站交付贡献有限，需新服务端和组件，支持成本不能假设由现有桌面框架吸收。",
+      "weighted_total": 55.6
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "clipper",
+      "scores": [
+        70,
+        42,
+        82,
+        49,
+        45,
+        26,
+        81,
+        72
+      ],
+      "rationale": "该产品主要价值发生在浏览器，Desktop可选导出不应被算成强差异；个人付费和长期维护预算仍弱。",
+      "weighted_total": 57.5
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "desktop",
+      "perspective_zh": "桌面自动化",
+      "candidate": "enterprise",
+      "scores": [
+        85,
+        88,
+        47,
+        25,
+        64,
+        29,
+        24,
+        38
+      ],
+      "rationale": "本地部署是潜在采购需求，但企业身份、连接器、审计和跨平台兼容未完成，不能仅凭本地运行得到高复用分。",
+      "weighted_total": 53.55
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "full_support",
+      "scores": [
+        89,
+        84,
+        57,
+        36,
+        68,
+        31,
+        29,
+        36
+      ],
+      "rationale": "平台目标涉及渠道、会话、任务、知识、计费多个可信owner；现有部件齐全度不足，整合与维护费用高。",
+      "weighted_total": 57.9
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "generic_kb",
+      "scores": [
+        80,
+        65,
+        50,
+        34,
+        62,
+        24,
+        36,
+        51
+      ],
+      "rationale": "两种本地知识能力和外部Query不是统一企业RAG；通用文件/权限/版本/索引生命周期的额外成本较大。",
+      "weighted_total": 52.2
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "ai_reply",
+      "scores": [
+        86,
+        76,
+        86,
+        54,
+        75,
+        53,
+        85,
+        80
+      ],
+      "rationale": "单客户、单入口、人工输入/复制允许复用最少合同并隔离未完成层；需要当前产物链，避免顺势扩为统一云平台。",
+      "weighted_total": 74.35
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "smart_replies",
+      "scores": [
+        84,
+        75,
+        67,
+        50,
+        77,
+        47,
+        57,
+        63
+      ],
+      "rationale": "真实团队治理需要共享状态、权限版本与撤权传播，不能靠本地FAQ重复部署完成；可持续订阅有潜力但首期成本下调。",
+      "weighted_total": 66.5
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "sales",
+      "scores": [
+        80,
+        79,
+        58,
+        42,
+        70,
+        38,
+        49,
+        46
+      ],
+      "rationale": "已有生成和自动化只是底层工具，销售垂直数据和归因 owner 不清楚；市场强而OpenDesk具体边界尚弱。",
+      "weighted_total": 60.35
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "ecommerce",
+      "scores": [
+        89,
+        84,
+        76,
+        50,
+        73,
+        51,
+        67,
+        60
+      ],
+      "rationale": "现有商品模型与受控回复相邻；人工SKU/政策范围可减少外部依赖，但真实数据治理和按店隔离仍需实现。",
+      "weighted_total": 70.6
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "website_bot",
+      "scores": [
+        85,
+        76,
+        50,
+        37,
+        66,
+        25,
+        49,
+        61
+      ],
+      "rationale": "小网站组件可做，但缺现成稳定后台、渠道和差异化；服务端职责重于扩展壳的可复用部分。",
+      "weighted_total": 57.55
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "clipper",
+      "scores": [
+        72,
+        44,
+        88,
+        51,
+        47,
+        27,
+        86,
+        76
+      ],
+      "rationale": "资料采集、存储、编辑与导出已有清楚owner，技术变更可控；云知识平台外扩会破坏该评分假设。",
+      "weighted_total": 60.4
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "architecture",
+      "perspective_zh": "系统架构",
+      "candidate": "enterprise",
+      "scores": [
+        87,
+        89,
+        39,
+        26,
+        65,
+        26,
+        20,
+        39
+      ],
+      "rationale": "企业助手要求最重的数据、权限及运行治理，源码可复用主要限于入口/局部调用；通用平台前置风险最高。",
+      "weighted_total": 52.45
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "full_support",
+      "scores": [
+        88,
+        83,
+        55,
+        35,
+        65,
+        32,
+        27,
+        28
+      ],
+      "rationale": "多渠道主动发送、身份映射与跨账号误发面最大，现有fixture/历史回执无法覆盖真实平台，风险可控分低。",
+      "weighted_total": 56.2
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "generic_kb",
+      "scores": [
+        80,
+        63,
+        48,
+        34,
+        60,
+        26,
+        34,
+        41
+      ],
+      "rationale": "企业资料上传、检索权限和删除派生数据尚无完整闭环；本地FAQ不等于受控多租户知识服务。",
+      "weighted_total": 50.8
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "ai_reply",
+      "scores": [
+        86,
+        76,
+        84,
+        53,
+        73,
+        55,
+        82,
+        78
+      ],
+      "rationale": "单客户本地+批准资料+人审复制缩小权限和动作面，已有失效/草稿保护有价值；外部模型发送范围仍须明示验证。",
+      "weighted_total": 73.4
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "smart_replies",
+      "scores": [
+        84,
+        75,
+        65,
+        49,
+        74,
+        48,
+        55,
+        59
+      ],
+      "rationale": "多品牌共用话术尤其需要权限、版本和撤权正确传播；这些是商品核心功能而非可后补安全配置，不能高估复用。",
+      "weighted_total": 65.3
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "sales",
+      "scores": [
+        79,
+        77,
+        55,
+        38,
+        66,
+        39,
+        44,
+        34
+      ],
+      "rationale": "销售数据、联系人、平台行为和CRM写入扩大责任，当前缺授权数据流与真实渠道合同，保守评风险及维护毛利。",
+      "weighted_total": 57.25
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "ecommerce",
+      "scores": [
+        89,
+        83,
+        72,
+        48,
+        70,
+        50,
+        63,
+        49
+      ],
+      "rationale": "价格、币种、政策限定及订单关联出错后果较高；人审和不执行退款降低风险但不能代替真实商品范围验证。",
+      "weighted_total": 68.05
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "website_bot",
+      "scores": [
+        85,
+        75,
+        48,
+        35,
+        62,
+        25,
+        45,
+        50
+      ],
+      "rationale": "对外机器人可能直接影响客户，服务端资料权限、提示注入及转人工要先有证据；后台缺口降低MVP可控分。",
+      "weighted_total": 55.25
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "clipper",
+      "scores": [
+        72,
+        42,
+        87,
+        50,
+        46,
+        28,
+        85,
+        76
+      ],
+      "rationale": "用户主动选择、局部采集、本地保存的范围较窄；最小权限、当前来源和用户控制仍须实际验证，付费价值另算。",
+      "weighted_total": 59.65
+    },
+    {
+      "reviewer_agent": "/root/repo_audit",
+      "perspective": "privacy",
+      "perspective_zh": "安全与隐私",
+      "candidate": "enterprise",
+      "scores": [
+        87,
+        88,
+        35,
+        24,
+        61,
+        27,
+        18,
+        28
+      ],
+      "rationale": "企业内部资料权限继承与撤权错误的影响大，SSO/组织/多源ACL未实现，研究范围内不能给高风险可控分。",
+      "weighted_total": 50.15
+    }
+  ],
+  "aggregates": {
+    "full_support": {
+      "name": "完整跨渠道客服平台",
+      "dimension_means": [
+        88.5,
+        82.8,
+        63.6,
+        34.8,
+        67.2,
+        31,
+        29.1,
+        36.1
+      ],
+      "weighted_mean": 58.35,
+      "min_role_score": 55.85,
+      "max_role_score": 61.95,
+      "role_count": 10
+    },
+    "generic_kb": {
+      "name": "通用独立知识库",
+      "dimension_means": [
+        78.2,
+        60,
+        52.1,
+        32.1,
+        60.4,
+        23.7,
+        38.8,
+        51.9
+      ],
+      "weighted_mean": 51.265,
+      "min_role_score": 46.25,
+      "max_role_score": 55.6,
+      "role_count": 10
+    },
+    "ai_reply": {
+      "name": "AI Reply 客服副驾",
+      "dimension_means": [
+        84.8,
+        72,
+        83.6,
+        51.9,
+        72.8,
+        51,
+        81.2,
+        77.8
+      ],
+      "weighted_mean": 71.875,
+      "min_role_score": 65.5,
+      "max_role_score": 76.5,
+      "role_count": 10
+    },
+    "smart_replies": {
+      "name": "Smart Replies 团队治理",
+      "dimension_means": [
+        82.5,
+        71.3,
+        68.5,
+        47.8,
+        77.2,
+        47.3,
+        61,
+        70.6
+      ],
+      "weighted_mean": 66.455,
+      "min_role_score": 61.4,
+      "max_role_score": 69.9,
+      "role_count": 10
+    },
+    "sales": {
+      "name": "销售及外贸助手",
+      "dimension_means": [
+        80.1,
+        78.3,
+        57.9,
+        39.9,
+        68.7,
+        35.3,
+        47.4,
+        41.5
+      ],
+      "weighted_mean": 59.08,
+      "min_role_score": 54.2,
+      "max_role_score": 62.4,
+      "role_count": 10
+    },
+    "ecommerce": {
+      "name": "电商商品与售后副驾",
+      "dimension_means": [
+        89.4,
+        81.8,
+        74.4,
+        47.9,
+        71.4,
+        49,
+        62,
+        53.8
+      ],
+      "weighted_mean": 68.525,
+      "min_role_score": 62.9,
+      "max_role_score": 72.55,
+      "role_count": 10
+    },
+    "website_bot": {
+      "name": "网站AI客服组件",
+      "dimension_means": [
+        86.5,
+        74.9,
+        53.2,
+        34.3,
+        65.6,
+        24.7,
+        49.9,
+        61.6
+      ],
+      "weighted_mean": 57.715,
+      "min_role_score": 54.5,
+      "max_role_score": 62.2,
+      "role_count": 10
+    },
+    "clipper": {
+      "name": "网页知识采集",
+      "dimension_means": [
+        70.3,
+        39.1,
+        87.6,
+        51.3,
+        45.4,
+        25.7,
+        86,
+        74.8
+      ],
+      "weighted_mean": 58.965,
+      "min_role_score": 53.0,
+      "max_role_score": 62.45,
+      "role_count": 10
+    },
+    "enterprise": {
+      "name": "企业内部知识助手",
+      "dimension_means": [
+        88,
+        86.6,
+        39.7,
+        22.8,
+        60.7,
+        26.6,
+        21.6,
+        38.2
+      ],
+      "weighted_mean": 51.4,
+      "min_role_score": 46.85,
+      "max_role_score": 55.0,
+      "role_count": 10
+    }
+  },
+  "quality_review": {
+    "scope": "五份核心商业设计稿的研究设计质量，非整套研究外部认证",
+    "scores": {
+      "商业战略": 93,
+      "SaaS创业": 92,
+      "增长营销": 91,
+      "AI产品": 92,
+      "浏览器扩展": 92,
+      "桌面自动化": 93,
+      "系统架构": 92,
+      "安全与隐私": 93,
+      "财务与成本": 93,
+      "反方投资人": 92
+    },
+    "mean": 92.3,
+    "source_provenance": [
+      {
+        "source_file": "review-growth.md",
+        "sha256": "dbc6d354b390c941d94d4c6428e76031b774795b5441a12127326f6287608279"
+      },
+      {
+        "source_file": "review-saas-finance.md",
+        "sha256": "a6333188fa5c9672798ee65f0bf3cf77e5c698173be4e9e7a3ed4da3858e3e84"
+      },
+      {
+        "source_file": "review-technical.md",
+        "sha256": "2ce6f095163cb52e675132159d6ce5237d918d3cc7819031d3257ed5bad11e0d"
+      }
+    ]
+  },
+  "revision_note": "团队治理按需要ACL/审批/同步的真正团队版评分；AI Reply按单负责人单设备人审试点范围。未因目标95加分。",
+  "financial_verification": {
+    "reviewer_agent": "/root/saas_cases",
+    "scope": "独立Python复算3基线/重度及6支持情景；比对已导出JSON与关键公式，不声称Excel应用内验收",
+    "checks": [
+      {
+        "scenario": "usd",
+        "status": "PASS",
+        "independently_calculated": {
+          "gross100": 5364.5,
+          "margin100": 0.6859097302135277,
+          "profit100": 1564.5,
+          "unitContribution": 48.644999999999996,
+          "breakEven": 68,
+          "payback": 2.671653753673524
+        }
+      },
+      {
+        "scenario": "cny",
+        "status": "PASS",
+        "independently_calculated": {
+          "gross100": 22802.0,
+          "margin100": 0.7703118137900746,
+          "profit100": 7802.0,
+          "unitContribution": 213.01999999999998,
+          "breakEven": 64,
+          "payback": 2.1755501631662626
+        }
+      },
+      {
+        "scenario": "heavy",
+        "status": "PASS",
+        "independently_calculated": {
+          "gross100": 3901.999999999998,
+          "margin100": 0.13181987095030567,
+          "profit100": -11098.000000000002,
+          "unitContribution": 24.019999999999982,
+          "breakEven": 563,
+          "payback": 10.39584166333467
+        }
+      },
+      {
+        "scenario": "1-20min",
+        "status": "PASS"
+      },
+      {
+        "scenario": "1-60min",
+        "status": "PASS"
+      },
+      {
+        "scenario": "1-120min",
+        "status": "PASS"
+      },
+      {
+        "scenario": "2-20min",
+        "status": "PASS"
+      },
+      {
+        "scenario": "2-60min",
+        "status": "PASS"
+      },
+      {
+        "scenario": "2-120min",
+        "status": "PASS"
+      }
+    ],
+    "model_sha256": "9e8ac0e8cca0b0b73ec96fef655de7baa80e06ad286ff153c8b37c8b9948761a",
+    "inspect_sha256": "7d7f308f53714499db65506f69a0ce8fabc6f8c5ac511212c47f609a19c51cf2"
+  }
+}

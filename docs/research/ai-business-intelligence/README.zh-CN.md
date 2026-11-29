@@ -1,3 +1,5 @@
+> **2026-11-30整合导读：**本文及原始种子全文保留。统一目录入口、最新63对象/24深析、299元单机软件试点与499元服务试点的范围选择，见[README.md](README.md)；容量及英文路由精确补充见[CAPABILITY-AUDIT](CAPABILITY-AUDIT.zh-CN.md)。本文51产品族/20评述/7角色是先发布范围，不与追加CSV或10角色重复相加。两套收入快照、价格和评分均按各自时期及定义保留。下一轮统一任务为`OD-AI-BUSINESS-VALIDATION-R2`。
+
 # OpenDesk AI Business Intelligence R1 — 商业机会与开源技术研究入口
 
 > 2026-11-30（Asia/Shanghai）· `OD-AI-BUSINESS-INTELLIGENCE-R1`

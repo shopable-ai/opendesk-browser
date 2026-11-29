@@ -82,3 +82,13 @@ Browser 精确目标：
 - 299元/30日单机软件试点与并行499元/14日服务试点属于不同范围的未验证假设；首轮只选择一种报价，知识条目和存储限制必须明示。统一下一任务ID为`OD-AI-BUSINESS-VALIDATION-R2`。
 - Desktop仍按用户原始授权，仅写`examples/ai-customer-support/BUSINESS-DECISION-R1.zh-CN.md`的商业决定与主研究索引。并行报告“Desktop未写入”仅描述其提交范围，不撤销原授权。
 - 不修改并行的REVENUE-EVIDENCE、CAPABILITY-MAPPING、COMMERCIAL-MODEL、MVP-VALIDATION、OPEN-SOURCE-REVIEW、COMPETITOR-MATRIX、REVIEW-AND-STATE、CASE-STUDIES.json，不改业务代码、配置或版本。
+
+## 本轮追加交付状态（2026-11-30）
+
+- 研究已完成并进入默认分支差量交付：63研究对象/60组/24深析/128案例URL；19对象具历史A/B/C绝对金额（A2/B1/C16），不宣称63家已盈利。
+- 原13186ef8并行九文件保留；README.zh-CN全文仅增加导读。新增主索引、CSV、深析、四份独立命名审计/计划、可调工作簿及评分/来源机器数据均有实质内容。
+- 56份固定源码资料、27项能力；另补并行增量和3份语言路由文件。容量≤20条且JSON UTF-8≤8KiB、手动与接待路由不同。没有当前原生或真实渠道运行验收。
+- 十角色为三个同模型代理模拟，90组八维分；TOP3为71.88/68.53/66.46。五稿设计质量92.3，未达95；并行90.71不混算。
+- 工作簿170公式；稳态补客获客/实施纳入；公式、压力情景、缺输入负例与四张渲染图已核。原生Excel/Google Sheets未测。
+- 商业验证NOT_STARTED：无实际访谈、样本客户、付款、广告、留存与客户支持成本。下一任务统一OD-AI-BUSINESS-VALIDATION-R2。
+- 远端交付回执以本次提交及后续Desktop单文件索引提交的Git历史/读回结果为准；本文不将研究SHA当安装或商业验收。

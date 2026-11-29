@@ -1,0 +1,3060 @@
+{
+  "task_id": "OD-AI-BUSINESS-INTELLIGENCE-R1",
+  "assembled_on": "2026-11-30 Asia/Shanghai",
+  "notes": [
+    "source_id可从CASE-STUDIES.csv反查；source_ref/reference仅是本轮检索回执，网页URL才是长期查证入口。",
+    "retrieval/accessed日期不是收入发生日；access_level或source_type记录仅摘要/访问受限的边界。",
+    "来源是逐条证据，不以来源数量代替独立确认；同创始人被多个页面引用仍为一份自报。"
+  ],
+  "web_source_records": [
+    {
+      "source_id": "SAAS-chatbase_stripe",
+      "url": "https://stripe.com/customers/chatbase",
+      "title": "Stripe: Chatbase reaches $10 million ARR",
+      "evidence_date": "2026-03",
+      "scope": "ARR里程碑；支付服务商客户案例，非审计财报；26人规模为文章叙述",
+      "evidence_grade": "B",
+      "source_ref": "turn227635382view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-chatbase_supabase",
+      "url": "https://supabase.com/customers/chatbase",
+      "title": "Chatbase goes upmarket on Supabase",
+      "evidence_date": "early 2026; page publication UNKNOWN",
+      "scope": "PDF问答MVP；18人/8000+付费客户为供应商案例，和Stripe人数观察时点不同",
+      "evidence_grade": "B",
+      "source_ref": "turn480559875view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-docsbot_arr",
+      "url": "https://uglyrobot.dev/articles/1m-arr",
+      "title": "We finally hit $1M ARR in February",
+      "evidence_date": "2026-03-02; metric 2026-02",
+      "scope": "创始人自报ARR；增长停滞、定价与上移市场",
+      "evidence_grade": "C",
+      "source_ref": "turn831551344view3",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-docsbot_team",
+      "url": "https://uglyrobot.dev/articles/no-longer-a-solopreneur",
+      "title": "No Longer a Solopreneur",
+      "evidence_date": "2025-10-01",
+      "scope": "创始人+儿子+合同工，新增CGO；不能宣传为始终一个人",
+      "evidence_grade": "C",
+      "source_ref": "turn527830074view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-docsbot_funnel",
+      "url": "https://uglyrobot.dev/articles/fewer-signups-better-customers",
+      "title": "We Had Fewer Signups. Better Customers Barely Made Up for It.",
+      "evidence_date": "2026-09-14",
+      "scope": "注册减少，ARPU仅勉强抵消；付费checkout与demo来源口径不同",
+      "evidence_grade": "C",
+      "source_ref": "turn527830074view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-docsbot_mvp",
+      "url": "https://uglyrobot.dev/articles/500k-mrr",
+      "title": "My Journey to $500K ARR: Lessons from Launching 8 Products in 6 Months",
+      "evidence_date": "2024-04-02",
+      "scope": "历史多产品探索；标题ARR不是URL所写MRR，500K为全项目不能归DocsBot单品",
+      "evidence_grade": "C",
+      "source_ref": "turn736068717view3",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-docsbot_price",
+      "url": "https://docsbot.ai/pricing",
+      "title": "DocsBot Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "收费方案和容量，不证明营收",
+      "evidence_grade": "C",
+      "source_ref": "turn353493066view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-sitegpt_mrr",
+      "url": "https://www.indiehackers.com/post/i-reached-10k-mrr-with-my-ai-saas-product-in-1-month-ama-b9006cc5ca",
+      "title": "SiteGPT founder AMA: $10k MRR in one month",
+      "evidence_date": "2023-05-09",
+      "scope": "创始人自报MRR/首批渠道；明确病毒传播不可保证复制",
+      "evidence_grade": "C",
+      "source_ref": "turn831551344view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-sitegpt_price",
+      "url": "https://sitegpt.ai/pricing",
+      "title": "SiteGPT Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "月付59美元与年付折月39美元；非收入",
+      "evidence_grade": "C",
+      "source_ref": "turn353493066view3",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-sitegpt_video",
+      "url": "https://www.youtube.com/watch?v=Adl5_lJfkEE",
+      "title": "Starter Story: How I Grew My App to $13K/month",
+      "evidence_date": "2026-01 (search publication 10 months ago; exact day UNKNOWN)",
+      "scope": "视频索引描述称$13K/月；未收看视频，不用于主财务数值",
+      "evidence_grade": "C",
+      "source_ref": "turn431179874youtube50",
+      "access_level": "indexed_title_description_only",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-eesel_price",
+      "url": "https://www.eesel.ai/pricing",
+      "title": "eesel AI Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "299美元/月起，工单或聊天1credit；收入UNKNOWN",
+      "evidence_grade": "C",
+      "source_ref": "turn704103993view5",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-eesel_about",
+      "url": "https://www.eesel.ai/llm-info",
+      "title": "Official information about eesel AI",
+      "evidence_date": "2026-11 observed",
+      "scope": "官方自报约25人、2000+teams；不能把teams当付费客户",
+      "evidence_grade": "C",
+      "source_ref": "turn431179874search13",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-customgpt_price",
+      "url": "https://customgpt.ai/pricing/",
+      "title": "CustomGPT.ai Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "Standard99美元/月、Premium499美元/月、企业定制；非营收",
+      "evidence_grade": "C",
+      "source_ref": "turn874311390view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-customgpt_partner",
+      "url": "https://customgpt.ai/solutions-partner/",
+      "title": "CustomGPT Solutions Partner Program",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "实施商/白标与伙伴渠道，不能证明成交额",
+      "evidence_grade": "C",
+      "source_ref": "turn134479536search17",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-botsonic",
+      "url": "https://botsonic.com/",
+      "title": "Botsonic official product page",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "知识、支持与营销产品定位",
+      "evidence_grade": "C",
+      "source_ref": "turn750929638search35",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-botsonic_price",
+      "url": "https://docs.botsonic.com/docs/plans-and-billing",
+      "title": "Botsonic Plans and Billing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "分层订阅、试用、加购；不采用过期博客金额",
+      "evidence_grade": "C",
+      "source_ref": "turn750929638search7",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-chatling_price",
+      "url": "https://chatling.ai/pricing",
+      "title": "Chatling Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "订阅+AI credits；价格需分月付年付；收入未知",
+      "evidence_grade": "C",
+      "source_ref": "turn750929638search1",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-chatling_whatsapp",
+      "url": "https://chatling.ai/integrations/whatsapp",
+      "title": "Chatling WhatsApp Integration",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "Meta business授权账户/电话号码与外部消息费",
+      "evidence_grade": "C",
+      "source_ref": "turn750929638search18",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-fin_arr",
+      "url": "https://ideas.fin.ai/p/there-is-exactly-one-way-that-saas",
+      "title": "There is exactly one way that SaaS can be saved",
+      "evidence_date": "2026-03-02",
+      "scope": "CEO自报公司400M ARR、Fin agent即将100M，不能混为同一产品收入",
+      "evidence_grade": "C",
+      "source_ref": "turn465319594search0",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-fin_price",
+      "url": "https://www.intercom.com/pricing",
+      "title": "Intercom Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "Helpdesk席位+Fin 0.99美元/outcome，计量非简单每条回复",
+      "evidence_grade": "C",
+      "source_ref": "turn741260875view3",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-fin_name",
+      "url": "https://www.intercom.com/ai-instructions",
+      "title": "Facts about Intercom",
+      "evidence_date": "2026-10 reviewed",
+      "scope": "公司改名Fin；Helpdesk仍名Intercom；30k business非Fin付费客户数",
+      "evidence_grade": "C",
+      "source_ref": "turn465319594search4",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-tidio_case",
+      "url": "https://www.tidio.com/customers/burker/",
+      "title": "How Burker Scaled Global Support With Lyro",
+      "evidence_date": "2026-11-30 observed; case months March/April year UNKNOWN",
+      "scope": "客户案例80%resolution与流量下降，承认季节性；客户销售额不是Tidio收入",
+      "evidence_grade": "C",
+      "source_ref": "turn134479536search0",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-tidio_docs",
+      "url": "https://help.tidio.com/articles/lyro-explained/",
+      "title": "Lyro AI Agent explained",
+      "evidence_date": "2026-11-25 updated",
+      "scope": "当前渠道/知识/人工交接/套餐机制，非最早MVP",
+      "evidence_grade": "C",
+      "source_ref": "turn134479536search1",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-gorgias_about",
+      "url": "https://www.gorgias.com/about-us",
+      "title": "Gorgias About Us",
+      "evidence_date": "2022 revenue; page observed 2026-11-30",
+      "scope": "2022时间轴25M ARR；100M是融资；2015Chrome快速邮件扩展MVP；400+员工、16400商户为页面当前自报",
+      "evidence_grade": "C",
+      "source_ref": "turn227635382view0",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-gorgias_price",
+      "url": "https://www.gorgias.com/pricing",
+      "title": "Gorgias Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "工单额度+AI resolution，不按坐席；动态金额未抽出所以UNKNOWN",
+      "evidence_grade": "C",
+      "source_ref": "turn741260875view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-crisp_about",
+      "url": "https://crisp.chat/en/about/",
+      "title": "Crisp About",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "2015创立、自筹、600k users，不等于付费客户/收入",
+      "evidence_grade": "C",
+      "source_ref": "turn656823485search7",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-crisp_price",
+      "url": "https://crisp.chat/en/pricing/",
+      "title": "Crisp Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "按workspace收费含席位/AI额度；当前10000家公司为官方营销口径",
+      "evidence_grade": "C",
+      "source_ref": "turn704103993view4",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-crisp_history",
+      "url": "https://crisp.chat/en/blog/how-we-rebuilt-part-of-crisp-to-build-hugo-our-ai-support-agent/",
+      "title": "Inside Hugo: How Crisp Built an AI Customer Support Agent",
+      "evidence_date": "2026-03 approximately; exact publication UNKNOWN",
+      "scope": "从消息、shared inbox/knowledge到AI，重建成本不是只接API",
+      "evidence_grade": "C",
+      "source_ref": "turn656823485search6",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-chatwoot_price",
+      "url": "https://www.chatwoot.com/pricing",
+      "title": "Chatwoot Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "15k organizations；云端19/39/99美元agent/月；Captain额外credits",
+      "evidence_grade": "C",
+      "source_ref": "turn704103993view3",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-chatwoot_install",
+      "url": "https://www.chatwoot.com/blog/50-000-installations-of-chatwoot",
+      "title": "Chatwoot reaches 50000 installations",
+      "evidence_date": "2024 approximately; exact date UNKNOWN",
+      "scope": "开源安装数不是付费客户；付费特性支撑营收但未披露金额",
+      "evidence_grade": "C",
+      "source_ref": "turn719967689search30",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-chatwoot_team",
+      "url": "https://www.chatwoot.com/team",
+      "title": "Chatwoot team",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "三名联合创始人；全团队数UNKNOWN",
+      "evidence_grade": "C",
+      "source_ref": "turn719967689search26",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-helpkit_revenue",
+      "url": "https://nichepursuits.libsyn.com/how-dominik-sobe-built-a-10kmonth-saas",
+      "title": "Niche Pursuits: How Dominik Sobe Built a $10k/month SaaS",
+      "evidence_date": "2025-07-02",
+      "scope": "创始人访谈节目说明10K MRR、400+客户；未听全片",
+      "evidence_grade": "C",
+      "source_ref": "turn397396191search2",
+      "access_level": "publisher_show_notes",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-helpkit_mvp",
+      "url": "https://dominiksobe.com/thoughts/1000-mrr/",
+      "title": "HelpKit reached $1000 MRR",
+      "evidence_date": "2022-02; exact date UNKNOWN",
+      "scope": "创始人五个月1000MRR；Notion知识库早期路径",
+      "evidence_grade": "C",
+      "source_ref": "turn719967689search14",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-helpkit_product",
+      "url": "https://www.helpkit.so/",
+      "title": "HelpKit official website",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "Notion→帮助中心/widget/自定义域名，1000+customers自报",
+      "evidence_grade": "C",
+      "source_ref": "turn353493066view0",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-myaskai_bubble",
+      "url": "https://bubble.io/blog/myaskai/",
+      "title": "How My AskAI Is Leveling Up Customer Support",
+      "evidence_date": "2024-05-31",
+      "scope": "图表25K MRR/正文25K monthly revenue；2人40k注册；金融数仍为创始人供应商案例非支付核验",
+      "evidence_grade": "C",
+      "source_ref": "turn992259563view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-myaskai_pinecone",
+      "url": "https://www.pinecone.io/blog/rag-brag-myaskai/",
+      "title": "RAG Brag with My AskAI founders",
+      "evidence_date": "2024-06; exact day from secondary 14 not independently in body",
+      "scope": "客服占70%收入所以缩窄；通用Q&A原型、人工交接、RAG/评测的创始人访谈",
+      "evidence_grade": "C",
+      "source_ref": "turn992259563view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-myaskai_price",
+      "url": "https://myaskai.com/pricing",
+      "title": "My AskAI Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "月付199美元起；1ticket credit=2AI回复，不能直接当真实解决单价",
+      "evidence_grade": "C",
+      "source_ref": "turn874311390view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-myaskai_later",
+      "url": "https://aiolum.com/story/my-askai/",
+      "title": "My AskAI revenue profile (secondary)",
+      "evidence_date": "2025-07 revenue; page updated 2026-11-10",
+      "scope": "转述40K MRR及82%margin；原IH链接访问受限，此轮不作已核验C原始证据",
+      "evidence_grade": "D",
+      "source_ref": "turn953843956view0",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-wonderchat_price",
+      "url": "https://wonderchat.io/pricing",
+      "title": "Wonderchat Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "套餐按AI replies；~resolution为估计，不是计费实际量",
+      "evidence_grade": "C",
+      "source_ref": "turn353493066view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-inkeep_docs",
+      "url": "https://docs.inkeep.com/overview",
+      "title": "Inkeep Overview",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "可视化+SDK代理、客服和内部copilot",
+      "evidence_grade": "C",
+      "source_ref": "turn182011653search31",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-inkeep_price",
+      "url": "https://docs.inkeep.com/cloud/faqs/pricing",
+      "title": "Inkeep Cloud Pricing FAQ",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "按use-case规划pilot；可靠收入金额UNKNOWN",
+      "evidence_grade": "C",
+      "source_ref": "turn182011653search12",
+      "access_level": "search_excerpt",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-voiceflow_price",
+      "url": "https://www.voiceflow.com/pricing",
+      "title": "Voiceflow Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "代理商多客户workspace/usage+企业询价，不沿用旧博客固定价",
+      "evidence_grade": "C",
+      "source_ref": "turn704103993view0",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-dify_price",
+      "url": "https://dify.ai/pricing/dify-cloud",
+      "title": "Dify Cloud Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "59/159美元workspace/月，BYOK与模型credits分开；不含私有云所有成本",
+      "evidence_grade": "C",
+      "source_ref": "turn971506445search0",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-relevance_price",
+      "url": "https://relevanceai.com/pricing",
+      "title": "Relevance AI Pricing",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "当前页企业询价+actions/vendor credits；旧pricing-new包含多版本不用于准确金额",
+      "evidence_grade": "C",
+      "source_ref": "turn704103993view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-relevance_terms",
+      "url": "https://relevanceai.com/terms-and-conditions",
+      "title": "Relevance AI Terms",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "vendor credits按成本、BYOK自行负担模型费；一般法务仅引用具体条款",
+      "evidence_grade": "C",
+      "source_ref": "turn196857941search6",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-dust_arr",
+      "url": "https://dust.tt/blog/dust-seriesa-sequoia-leading-ai-platform",
+      "title": "Dust accelerates fast-moving companies with teams of specialized agents",
+      "evidence_date": "2024-06-27",
+      "scope": "公司自报>1M ARR；16M融资另列；70%WAU/MAU非留存率",
+      "evidence_grade": "C",
+      "source_ref": "turn953843956view4",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-lindy_price",
+      "url": "https://www.lindy.ai/docs/pricing",
+      "title": "Lindy Pricing Documentation",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "按人共享workspace credits，金额在登录账单；不是当前公开营收",
+      "evidence_grade": "C",
+      "source_ref": "turn971506445search1",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-sierra_arr",
+      "url": "https://sierra.ai/blog/year-two-in-review",
+      "title": "Sierra Year two in review",
+      "evidence_date": "2026-02-06",
+      "scope": "联合创始人自报>150M ARR；50M quarter口径不用于确认已实现季度收入",
+      "evidence_grade": "C",
+      "source_ref": "turn953843956view3",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-ada_product",
+      "url": "https://www.ada.cx/platform/",
+      "title": "Ada Enterprise Platform",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "多渠道/官方APIs、规则工具/人工交接/按conversation计价；统计为供应商声称",
+      "evidence_grade": "C",
+      "source_ref": "turn736068717view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-helpscout_product",
+      "url": "https://www.helpscout.com/blog/what-is-help-scout/",
+      "title": "What Is Help Scout",
+      "evidence_date": "2026-10 approximately; observed 2026-11-30",
+      "scope": "shared inbox/knowledge/AI，25美元seat/月年付起；Envoy0.75resolution",
+      "evidence_grade": "C",
+      "source_ref": "turn971506445search4",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-helpscout_about",
+      "url": "https://www.helpscout.com/about/",
+      "title": "About Help Scout",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "2011创立与3联合创始人，11000team和另一页12000companies不同统计",
+      "evidence_grade": "C",
+      "source_ref": "turn971506445search5",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-zendesk_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/1463172/000146317222000027/zen-20211231.htm",
+      "title": "Zendesk Form 10-K year ended 2021",
+      "evidence_date": "FY2021; filed 2022",
+      "scope": "全公司GAAP收入1338603000美元、成本274883000美元，净亏损约224M；不是2026/AI专项",
+      "evidence_grade": "A",
+      "source_ref": "turn196857941search0",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-zendesk_release",
+      "url": "https://www.sec.gov/Archives/edgar/data/1463172/000146317222000017/zen_q4x2021xex991.htm",
+      "title": "Zendesk FY2021 results",
+      "evidence_date": "2022-02-10",
+      "scope": "年度收入1.339B，GAAP经营亏损166.7M，非GAAP口径不同",
+      "evidence_grade": "A",
+      "source_ref": "turn196857941search1",
+      "access_level": "search_full_text",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-supportboard",
+      "url": "https://board.support/",
+      "title": "Support Board official website",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "WordPress/PHP聊天+AI人工协作；10000客户自报非净付费计数",
+      "evidence_grade": "C",
+      "source_ref": "turn704103993view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-swifteq_mrr",
+      "url": "https://www.indiehackers.com/post/hitting-40k-mrr-with-saas-lessons-from-the-trenches-CrpFA6M4LPwNFz4ZXpMt",
+      "title": "Hitting €40k MRR with SaaS",
+      "evidence_date": "2025-09-10; metric 2025-08",
+      "scope": "创始人原帖40K EUR MRR；全职开发与兼职人员；渠道/涨价流失/平台风险",
+      "evidence_grade": "C",
+      "source_ref": "turn831551344view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-swifteq_product",
+      "url": "https://www.swifteq.com/",
+      "title": "Swifteq Zendesk Apps",
+      "evidence_date": "2026-11-30 observed",
+      "scope": "14+apps/400+teams，500万美元是客户节省额不是自家收入",
+      "evidence_grade": "C",
+      "source_ref": "turn736068717view1",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "SAAS-glean_arr",
+      "url": "https://www.glean.com/press/glean-surpasses-200m-in-arr-for-enterprise-ai-doubling-revenue-in-nine-months",
+      "title": "Glean surpasses $200M ARR",
+      "evidence_date": "2025-12-08",
+      "scope": "企业自报200M ARR、1000+员工；非独立开发者样本",
+      "evidence_grade": "C",
+      "source_ref": "turn953843956view2",
+      "access_level": "page_read",
+      "accessed_at": "2026-11-30"
+    },
+    {
+      "source_id": "EC01",
+      "url": "https://jetwriter.ai/about",
+      "title": "Jetwriter AI About",
+      "reference": "turn938898722view0",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC02",
+      "url": "https://news.ycombinator.com/item?id=42217504",
+      "title": "Gourav Goyal HN: ChatGPT Writer $20K MRR",
+      "reference": "turn449276602view0",
+      "source_type": "founder_post",
+      "published_date": "2024-11-23",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC03",
+      "url": "https://news.ycombinator.com/item?id=38467691",
+      "title": "Gourav Goyal HN: ChatGPT Writer $7K MRR",
+      "reference": "turn613835858search1",
+      "source_type": "founder_post",
+      "published_date": "2023-11-30",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC04",
+      "url": "https://www.starterstory.com/stories/how-i-built-it-20k-month-chrome-extension",
+      "title": "Superpower founder interview",
+      "reference": "turn938898722view2",
+      "source_type": "founder_interview",
+      "published_date": "2024-08-18",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC05",
+      "url": "https://www.indiehackers.com/post/3rIbjigZxiFsrgqJjJYp",
+      "title": "Superpower 5-figure ecosystem interview",
+      "reference": "turn121618767search1",
+      "source_type": "founder_interview_search_only",
+      "published_date": "2026-07-08",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC06",
+      "url": "https://blaze.today/plans/",
+      "title": "Text Blaze Plans",
+      "reference": "turn487105159view1",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC07",
+      "url": "https://www.ycombinator.com/companies/text-blaze",
+      "title": "YC Text Blaze profile and AI Blaze launch",
+      "reference": "turn126572836search2",
+      "source_type": "company_profile",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC08",
+      "url": "https://www.youtube.com/watch?v=30Am4K-K72U",
+      "title": "Text Blaze Dan Barak interview; 7-figure revenue",
+      "reference": "turn121618767youtube49",
+      "source_type": "founder_interview_search_only",
+      "published_date": "2022 (exact day UNKNOWN)",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC09",
+      "url": "https://blaze.today/aiblaze/docs/quickstart/",
+      "title": "AI Blaze Getting Started",
+      "reference": "turn613835858search5",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC10",
+      "url": "https://www.getmagical.com/",
+      "title": "Magical current healthcare agents positioning",
+      "reference": "turn902423877search4",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC11",
+      "url": "https://support.getmagical.com/en/articles/10020894-paid-plans-faq-discounts-referrals-payment-billing-pricing-and-plan-details",
+      "title": "Magical Paid Plans FAQ",
+      "reference": "turn902423877search5",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC12",
+      "url": "https://research.contrary.com/report/magical",
+      "title": "Magical historical product and enterprise shift",
+      "reference": "turn336064521search39",
+      "source_type": "third_party_report",
+      "published_date": "2025-05 (article)",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC13",
+      "url": "https://www.paddle.com/customers/how-monica-ai-achieves-hypergrowth-with-paddle",
+      "title": "Paddle Monica case study",
+      "reference": "turn938898722view4",
+      "source_type": "payment_provider_case",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC14",
+      "url": "https://www.monica.im/en",
+      "title": "Monica official product",
+      "reference": "turn902423877search7",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC15",
+      "url": "https://sider.ai/pricing",
+      "title": "Sider pricing and product",
+      "reference": "turn902423877search9",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC16",
+      "url": "https://sider.ai/policies/terms",
+      "title": "Sider Terms",
+      "reference": "turn902423877search10",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC17",
+      "url": "https://harpa.ai/pricing",
+      "title": "HARPA pricing",
+      "reference": "turn487105159view5",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC18",
+      "url": "https://harpa.ai/welcome",
+      "title": "HARPA welcome and commands",
+      "reference": "turn121618767search42",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC19",
+      "url": "https://www.talkq.cn/pricing",
+      "title": "快易回与电商客服工作台官方价格",
+      "reference": "turn487105159view4",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC20",
+      "url": "https://www.talkq.cn/",
+      "title": "TalkQ 三产品边界",
+      "reference": "turn809283533search3",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC21",
+      "url": "https://www.talkq.cn/help/chat",
+      "title": "快易回使用指南",
+      "reference": "turn809283533search18",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC22",
+      "url": "https://xiaokefu.com.cn/index/productintroduction",
+      "title": "芝麻小客服产品介绍",
+      "reference": "turn809283533search10",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC23",
+      "url": "https://xiaokefu.com.cn/vip/price?tab=2",
+      "title": "芝麻小客服报价",
+      "reference": "turn809283533search4",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC24",
+      "url": "https://www.xiaoduoai.com/",
+      "title": "晓多AI官网",
+      "reference": "turn809283533search25",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC25",
+      "url": "https://www.xiaoduoai.com/about_xiaoduo.html",
+      "title": "晓多关于我们",
+      "reference": "turn809283533search27",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC26",
+      "url": "https://kf.kuaimai.com/",
+      "title": "快麦小智产品官网",
+      "reference": "turn809283533search40",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC27",
+      "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12195970&stockid=688365",
+      "title": "光云科技2025年年报（公告全文镜像）",
+      "reference": "turn280723413view1",
+      "source_type": "financial_disclosure_mirror",
+      "published_date": "2026-04-25",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC28",
+      "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-04-25/688365_20260425_O0XZ.pdf",
+      "title": "上交所光云2025年度利润分配公告",
+      "reference": "turn280723413view0",
+      "source_type": "financial_disclosure",
+      "published_date": "2026-04-25",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC29",
+      "url": "https://www.meiqia.com/about",
+      "title": "美洽公司和产品说明",
+      "reference": "turn280723413view2",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC30",
+      "url": "https://www.meiqia.com/ai",
+      "title": "美洽AI获客工作台",
+      "reference": "turn243002727search2",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC31",
+      "url": "https://www.udesk.cn/v1/feature_channels.html",
+      "title": "Udesk全渠道客服",
+      "reference": "turn243002727search4",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC32",
+      "url": "https://www.udesk.cn/v1/feature_km.html",
+      "title": "Udesk KM知识库",
+      "reference": "turn243002727search5",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC33",
+      "url": "https://apps.apple.com/cn/app/网易七鱼-全智能云客服专家/id1115553655",
+      "title": "网易七鱼官方开发者App Store描述",
+      "reference": "turn336064521search35",
+      "source_type": "official_store_listing",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC34",
+      "url": "https://www.qiyukf.net.cn/price/robot.html",
+      "title": "七鱼授权合作伙伴机器人计费说明（非厂商直营官网）",
+      "reference": "turn336064521search29",
+      "source_type": "reseller",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC35",
+      "url": "https://github.com/cs-lazy-tools/ChatGPT-On-CS",
+      "title": "ChatGPT-On-CS README与许可证提示",
+      "reference": "turn449276602view3",
+      "source_type": "official_repository",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC36",
+      "url": "https://github.com/jev-chat/jev-chat-jarvis-mac",
+      "title": "Jev Chat macOS README",
+      "reference": "turn280723413view4",
+      "source_type": "official_repository",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC37",
+      "url": "https://github.com/jev-chat",
+      "title": "Jev官方组织说明各端差异",
+      "reference": "turn243002727search7",
+      "source_type": "official_repository",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC38",
+      "url": "https://github.com/shaxiu/XianyuAutoAgent",
+      "title": "XianyuAutoAgent原仓库",
+      "reference": "turn336064521search9",
+      "source_type": "official_repository",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC39",
+      "url": "https://github.com/shaxiu/XianyuAutoAgent/issues",
+      "title": "XianyuAutoAgent问题追踪",
+      "reference": "turn336064521search6",
+      "source_type": "official_repository",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC40",
+      "url": "https://tactiq.io/buy",
+      "title": "Tactiq pricing",
+      "reference": "turn572722635search2",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC41",
+      "url": "https://help.tactiq.io/en/articles/9036416-how-to-upgrade-your-tactiq-plan",
+      "title": "Tactiq plan billing",
+      "reference": "turn572722635search8",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC42",
+      "url": "https://www.bardeen.ai/pricing",
+      "title": "Bardeen pricing",
+      "reference": "turn572722635search0",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC43",
+      "url": "https://www.bardeen.ai/posts/bardeen-pricing-2-0",
+      "title": "Bardeen Pricing 2.0",
+      "reference": "turn572722635search5",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC44",
+      "url": "https://www.getmerlin.in/pricing",
+      "title": "Merlin AI pricing (not usemerlin.ai)",
+      "reference": "turn561492073view4",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC45",
+      "url": "https://www.youtube.com/watch?v=130cSzKsr9o",
+      "title": "Google for Startups Merlin story",
+      "reference": "turn572722635youtube53",
+      "source_type": "founder_interview_search_only",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC46",
+      "url": "https://www.maxai.me/pricing/",
+      "title": "MaxAI pricing",
+      "reference": "turn561492073view5",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC47",
+      "url": "https://glasp.co/story/why-we-built-glasp",
+      "title": "Glasp founding story",
+      "reference": "turn561492073view1",
+      "source_type": "founder_story",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC48",
+      "url": "https://glasp.co/pricing",
+      "title": "Glasp pricing",
+      "reference": "turn561492073view2",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC49",
+      "url": "https://read.glasp.co/p/hatching-growth-2-how-we-chose-our",
+      "title": "Glasp growth channel and monetization history",
+      "reference": "turn402130768search41",
+      "source_type": "founder_story",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC50",
+      "url": "https://scribe.com/pricing",
+      "title": "Scribe pricing (redirect from scribehow.com)",
+      "reference": "turn402130768search18",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC51",
+      "url": "https://support.scribehow.com/hc/en-us/articles/8813841761181-Choosing-the-Right-Scribe-Pro-Plan",
+      "title": "Scribe Pro plans",
+      "reference": "turn402130768search34",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC52",
+      "url": "https://getlatka.com/companies/surfe.com/interviews/surfe-david-chevalier-2026",
+      "title": "Surfe founder interview with date conflict",
+      "reference": "turn487105159view3",
+      "source_type": "founder_interview",
+      "published_date": "2026: header June23; body August; unresolved",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC53",
+      "url": "https://www.surfe.com/wp-content/uploads/2023/03/Havr-Case-Studies.pdf",
+      "title": "Surfe Havr customer case",
+      "reference": "turn402130768search48",
+      "source_type": "vendor_customer_case",
+      "published_date": "2023-03 (path)",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC54",
+      "url": "https://news.tonydinh.com/p/nov-2024-my-first-million",
+      "title": "TypingMind founder $1M trailing-12-month report",
+      "reference": "turn402130768search6",
+      "source_type": "founder_post",
+      "published_date": "2024-11",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC55",
+      "url": "https://news.tonydinh.com/p/oct-2025-updates-code-money-and-travel",
+      "title": "TypingMind founder revenue and B2B mix",
+      "reference": "turn938898722view5",
+      "source_type": "founder_post",
+      "published_date": "2025-10-09",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC56",
+      "url": "https://www.typingmind.com/",
+      "title": "TypingMind product",
+      "reference": "turn173177052search12",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC57",
+      "url": "https://www.compose.ai/pricing",
+      "title": "Compose AI pricing",
+      "reference": "turn458858942search0",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC58",
+      "url": "https://chromewebstore.google.com/detail/compose-ai-ai-powered-wri/ddlbpiadoechcolndfeaonajmngmhblj?hl=en-US",
+      "title": "Compose AI official Chrome Store listing",
+      "reference": "turn458858942search10",
+      "source_type": "official_store_listing",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC59",
+      "url": "https://textexpander.com/pricing",
+      "title": "TextExpander pricing; table/FAQ distinction",
+      "reference": "turn458858942search1",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC60",
+      "url": "https://www.smilesoftware.com/press",
+      "title": "TextExpander press and product",
+      "reference": "turn458858942search4",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC61",
+      "url": "https://jungleai.com/pricing",
+      "title": "Jungle pricing",
+      "reference": "turn561492073view3",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC62",
+      "url": "https://jungleai.com/blog/turn-notes-into-flashcards-ai",
+      "title": "Jungle blog retains Wisdolia founding product name",
+      "reference": "turn613835858search7",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC63",
+      "url": "https://www.starterstory.com/gmail-mail-merge-tool",
+      "title": "GMass founder interview original body",
+      "reference": "turn613835858search2",
+      "source_type": "founder_interview",
+      "published_date": "2020-03-05",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC64",
+      "url": "https://www.gmass.co/blog/install-gmass-extension-locally/",
+      "title": "GMass temporary Chrome Store removal",
+      "reference": "turn173177052search0",
+      "source_type": "founder_post",
+      "published_date": "2021-02-17 event; updated 2025-01-29",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC65",
+      "url": "https://www.linkedin.com/posts/jakezward_i-didnt-want-to-post-this-but-i-have-to-activity-7341796212687175681-JjZx",
+      "title": "Kleo founder on removal after LinkedIn demand",
+      "reference": "turn650419524search0",
+      "source_type": "founder_post",
+      "published_date": "2025 (exact day UNKNOWN)",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC66",
+      "url": "https://camtrew.substack.com/p/how-i-quit-my-9-5-and-built-a-7-figure",
+      "title": "Kleo builder Cam Trew business story",
+      "reference": "turn449276602view1",
+      "source_type": "founder_post",
+      "published_date": "2026-09-23",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "EC67",
+      "url": "https://wf.kleo.so/pricing",
+      "title": "Kleo current pricing and old/new extension distinction",
+      "reference": "turn650419524search10",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30"
+    },
+    {
+      "source_id": "IR01",
+      "url": "https://trustmrr.com/startup/ai-toolbox",
+      "title": "AI Toolbox connected LemonSqueezy revenue snapshot",
+      "reference": "turn773715067view0",
+      "source_type": "connected_payment_metrics",
+      "published_date": "updated 2026-11-29 14:47; timezone UNKNOWN",
+      "accessed_date": "2026-11-30",
+      "access_level": "root opened and read official page"
+    },
+    {
+      "source_id": "IR02",
+      "url": "https://www.ai-toolbox.co/about",
+      "title": "AI Toolbox founders and original product",
+      "reference": "turn684894228view3",
+      "source_type": "official_product",
+      "published_date": "UNKNOWN",
+      "accessed_date": "2026-11-30",
+      "access_level": "root opened and read official page"
+    },
+    {
+      "source_id": "IR03",
+      "url": "https://www.ai-toolbox.co/pricing",
+      "title": "AI Toolbox standard and temporary Black Friday prices",
+      "reference": "turn684894228view4",
+      "source_type": "official_pricing",
+      "published_date": "observed 2026-11-30; promotion ends 2026-11-30",
+      "accessed_date": "2026-11-30",
+      "access_level": "root opened and read official page"
+    },
+    {
+      "source_id": "IR04",
+      "url": "https://get.mem.ai/blog/mem-is-shutting-down",
+      "title": "Mem official shutdown announcement",
+      "reference": "turn684894228view2",
+      "source_type": "official_lifecycle_notice",
+      "published_date": "2026-11-16",
+      "accessed_date": "2026-11-30",
+      "access_level": "root opened and read official page"
+    }
+  ],
+  "repo_source_index": {
+    "task_id": "OD-AI-BUSINESS-INTELLIGENCE-R1",
+    "audit_date_utc": "2026-11-29",
+    "repositories": [
+      {
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "head": "20024a17f31843ac41815638dbebec9d71d55626"
+      },
+      {
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "head": "bf4f432ee814140cde16ab3960fe8e04d7302b01"
+      }
+    ],
+    "method": "GitHub connector branch metadata and commit-pinned file reads; local copies used for text analysis. Current source inspection is not runtime verification.",
+    "source_count": 56,
+    "sources": [
+      {
+        "id": "B01",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "AGENTS.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/AGENTS.md",
+        "read_extent": "full",
+        "github_blob_sha": "d10e57d81611da73864fbcd72784d855b68a023e",
+        "content_sha256": "5cb796424ff0efcbae53dd98e8eb6701b361efd255672c161410a977bf09003f",
+        "bytes": 53709,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B02",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "README.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/README.md",
+        "read_extent": "full",
+        "github_blob_sha": "62aa246745474178a78e6fe86f2855b33da5b645",
+        "content_sha256": "38249a28a4d5dd0b9f351bfaa27986e4ac119c6d1c24b0d6aa0ccc232cb0c5d4",
+        "bytes": 12044,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B03",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "docs/framework/workstreams/od-app-opportunity-factory-r1-20261129.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/docs/framework/workstreams/od-app-opportunity-factory-r1-20261129.md",
+        "read_extent": "full",
+        "github_blob_sha": "b69710c78c69a56b2f899db6a677840e657f184f",
+        "content_sha256": "f780e7fca509dea6b9183c25e4d573ca7e6006049177d7b8ac1686cbc83b25af",
+        "bytes": 434,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B04",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "docs/research/app-factory/CAPABILITY-MATRIX.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/docs/research/app-factory/CAPABILITY-MATRIX.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "2908886873702e80157388565e9304770637c025",
+        "content_sha256": "29da3abd6d4fef0bfb32ab786db744e1bf3587903df848553b0d0f103aa0b82e",
+        "bytes": 5091,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B05",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "docs/research/app-factory/RESEARCH-STATE.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/docs/research/app-factory/RESEARCH-STATE.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "93dbc4964f10e94e10398072e2c0301935e5b238",
+        "content_sha256": "0fd0e2b3a7c7d69a0f2b2c5377a7854fdab2074701237a9606a44e1697f45fed",
+        "bytes": 3036,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B06",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "docs/research/market-intelligence/RESEARCH-STATE.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/docs/research/market-intelligence/RESEARCH-STATE.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "8fbaabd01863ada7aa7b198c56fa8e8abd374d7c",
+        "content_sha256": "f264272f1edf5181055b82618d0b5ee8993eb1b34b2fecbd605d4cf95dc957b7",
+        "bytes": 6798,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B07",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "manifest.json",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/manifest.json",
+        "read_extent": "full",
+        "github_blob_sha": "f0f461ce2267fdb1e6cafafb8bfba3d45f52a383",
+        "content_sha256": "666e6ffd14e904956b0c46f6b98249e35dbdbbbfe5381ae4c1769a1925dd3cab",
+        "bytes": 4039,
+        "source_kind": "configuration",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B08",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/ai-knowledge-answers/README.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/README.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "4f1b5ffc6200f982ea435034164861569b2720c6",
+        "content_sha256": "77d3a789987e6e1b0eae9f2087b70e968970e63a8b5b16ceca108fc5e0023219",
+        "bytes": 52408,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B09",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/ai-knowledge-answers/src/model.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/src/model.js",
+        "read_extent": "full",
+        "github_blob_sha": "752b91ea8d98f7da10e9d8902e3629bef69df58c",
+        "content_sha256": "036c75758b913ff3e3285fde0a8cddea66547208bfd0dcd2430773eca38a8f82",
+        "bytes": 9340,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B10",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/ai-knowledge-answers/trusted/Workspace.jsx",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/trusted/Workspace.jsx",
+        "read_extent": {
+          "start_line": 1,
+          "end_line": 140
+        },
+        "github_blob_sha": "ccb99469d9226c021f7356f1872caa63453474ae",
+        "content_sha256": "a807825c2017e4c2aa35ab18e150f67540ebf4be1c4ad4d0038641c77e4086b1",
+        "bytes": 8733,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B11",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/knowledge-inbox/README.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/knowledge-inbox/README.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "0b42bac853388a190de813ef8468c861115fe280",
+        "content_sha256": "15955be16e81926ca914b5551edcec7547bf11590f8e7d3fe8880de97e00d78c",
+        "bytes": 8740,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B12",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/web-markdown-clipper/ACCEPTANCE-R1.11-MAC.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/ACCEPTANCE-R1.11-MAC.md",
+        "read_extent": "full",
+        "github_blob_sha": "a393f62e33ae84b439f8475501f7a68b240838f1",
+        "content_sha256": "f122978324c705cd5eeb70c152e2cec0fb64d11cd8421e0ef1f912b37d245a76",
+        "bytes": 11075,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B13",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/web-markdown-clipper/README.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/README.md",
+        "read_extent": "full",
+        "github_blob_sha": "0f0d71cea9509a0ab029528812bccfd1173591c5",
+        "content_sha256": "836fd9467a90aa4ae3e80819407426d9437c7739366b90c9093a9f1a506fe9a3",
+        "bytes": 26340,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B14",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/web-markdown-clipper/docs/clipper-1.2.15-acceptance.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/docs/clipper-1.2.15-acceptance.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "48b216b60ab7048f0565207be0fe1d0f7f0bbd30",
+        "content_sha256": "9a0db14f8171df94e905cf105766876aa18aea040cee11c98e976cde29689e1a",
+        "bytes": 4118,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B15",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/web-markdown-clipper/docs/region-picker-r4-acceptance.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/docs/region-picker-r4-acceptance.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "6e88b30318edb6a157e908baea283b61f373607a",
+        "content_sha256": "a81c5fd5f6e5243f2ce8a9716f186faa37bdd072ab61b84b622283236188e6bd",
+        "bytes": 21527,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B16",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/web-markdown-clipper/tool.config.json",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/tool.config.json",
+        "read_extent": "full",
+        "github_blob_sha": "da604f9de1dede980aaf262a4473e8b480cd587f",
+        "content_sha256": "d3385353d4188718b46b13176770563753917a1691cdfa5e332b80b53ef3f319",
+        "bytes": 948,
+        "source_kind": "configuration",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B17",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/web-markdown-clipper/trusted/region-picker.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/trusted/region-picker.js",
+        "read_extent": "full",
+        "github_blob_sha": "2e83d222f374dc2f17fa27bf635685f81319ea21",
+        "content_sha256": "670b6e0df16733b93d5060a3303655b1ce59afd74130345187ba3a8e74a913d8",
+        "bytes": 11958,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B18",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/webflow/README.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/README.md",
+        "read_extent": "full",
+        "github_blob_sha": "6a8eaf2ba7a53c75f231c644b7b1dc52102e7cd6",
+        "content_sha256": "78ba2b3718ee24d40181993b18609db4c88d24be71348918fa203e73904ad30d",
+        "bytes": 77459,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B19",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/webflow/demos/codex-local-handoff/README.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/demos/codex-local-handoff/README.md",
+        "read_extent": "full",
+        "github_blob_sha": "4fce70993eff2a1f9209afa52aea56cae5f73e8e",
+        "content_sha256": "f4560f3bd4a1fb0cfadf9680c1aa37b3b9de3ef5f1dcffec985c88beff1ae02e",
+        "bytes": 5991,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B20",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/webflow/docs/execution-plan.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/docs/execution-plan.zh-CN.md",
+        "read_extent": {
+          "start_line": 1,
+          "end_line": 90
+        },
+        "github_blob_sha": "4981989a3bddb99240a16d1dac6ddd91981988b6",
+        "content_sha256": "80e13f99b2f17f68f372ed03db82a1b6c8571da2e5465ed4cf2d6f20a9443153",
+        "bytes": 17125,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B21",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "projects/webflow/src/task-intent-contract.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/src/task-intent-contract.js",
+        "read_extent": "full",
+        "github_blob_sha": "d9c390e6485a333f0b4a512c9083d5a4670a0d25",
+        "content_sha256": "cd292524ee5178aa8fd1ab4fafd557dfb5b9b89b6b7ba919f6b9049621120339",
+        "bytes": 4757,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B22",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/cloud-control/service.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/cloud-control/service.js",
+        "read_extent": "full",
+        "github_blob_sha": "2a011905d5abe856a13c5811d6584ac2e0eb80d5",
+        "content_sha256": "d1552f380c233860440b0b27ac38febece80ebdaaa3516acb970114de9fd140a",
+        "bytes": 72215,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B23",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/framework/sdk/browser-contract.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/framework/sdk/browser-contract.js",
+        "read_extent": "full",
+        "github_blob_sha": "91c320249359962a7456ac5e2d1515a9bfb3cb58",
+        "content_sha256": "4c9f9b571b721b2367058424d6b8ae5fef036d4114e429f99f608a44b57d92f3",
+        "bytes": 47883,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B24",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/native-agent/transport.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/native-agent/transport.js",
+        "read_extent": "full",
+        "github_blob_sha": "b92415b25a3fda36b2b280e290c38372b0449564",
+        "content_sha256": "89cc78d0fe73d123e93bc80be345ebbcd7a4f342bd529b3fa5aaab04d9f7ba07",
+        "bytes": 2265,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B25",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/platform/entitlement/index.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/platform/entitlement/index.js",
+        "read_extent": "full",
+        "github_blob_sha": "6444de75796dfeb5d85716a2132a1c1b9ca39baf",
+        "content_sha256": "6f036e451cd14ea31a3abc2a22beccc79bbfa08664a5c4569db1412139c4deb9",
+        "bytes": 14538,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B26",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/sidebar-tools/bridge.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/sidebar-tools/bridge.js",
+        "read_extent": "full",
+        "github_blob_sha": "c8e74a627da0cb50d3d48642ef54500311ff5ba1",
+        "content_sha256": "344cee4c748018fc02e2fd5da06dfda657381850f1380323ec6739548dbdedd4",
+        "bytes": 53473,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B27",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/sidebar-tools/recovery/account.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/sidebar-tools/recovery/account.js",
+        "read_extent": "full",
+        "github_blob_sha": "5c98160bbb5651b0b0d1b8debee741ddcb014dcc",
+        "content_sha256": "6ba528920a51c457b93da7b3eca5efcf1c306fc86f43bb6fa39daf481af502cf",
+        "bytes": 538,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B28",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/ui/ai/provider-runtime.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/ai/provider-runtime.js",
+        "read_extent": "full",
+        "github_blob_sha": "397f7e5afda0fcaa1e8ff4823f124cccfbade7da",
+        "content_sha256": "54e507ac74e7418586cd874665e625bfbe616ef71827a107f84ed133fa26d790",
+        "bytes": 11560,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B29",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/ui/app-page-routes.js",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/app-page-routes.js",
+        "read_extent": "full",
+        "github_blob_sha": "aa0d9ace60243b35e1bc5ed26bf5d98e7c9e0180",
+        "content_sha256": "457a8c8bcd4098ff279e1106d8bb61cb0d612fb1d144e06929cd5367f7c71ff9",
+        "bytes": 818,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "B30",
+        "repository": "shopable-ai/opendesk-browser",
+        "branch": "main",
+        "commit": "20024a17f31843ac41815638dbebec9d71d55626",
+        "path": "src/ui/react/tabs/tool-host.tsx",
+        "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/react/tabs/tool-host.tsx",
+        "read_extent": "full",
+        "github_blob_sha": "ea0fac52b65c4f46f5825aa68e4df0810357a8ea",
+        "content_sha256": "7a78f47afc4d65eeeb485fe2d82394779646fbd92c3f7b4a60477e4a73321c42",
+        "bytes": 68337,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D01",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "AGENTS.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/AGENTS.md",
+        "read_extent": "full",
+        "github_blob_sha": "1ae4d4c9e937f23180a687f2e27030cfa2aa81b8",
+        "content_sha256": "e2658156dc1a54c4671618e47ca261890599eaf87a70095c520a2ed93525cf4c",
+        "bytes": 16295,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D02",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "automation/window_app_query.go",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/automation/window_app_query.go",
+        "read_extent": "full",
+        "github_blob_sha": "e98d39f9fde0e605ea6898840c2ac1f010f1c30e",
+        "content_sha256": "5da4e8f9c1a908cfeeabc1933e8e7e1bf3f4010749f54635a05f2013ae711ec4",
+        "bytes": 7345,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D03",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/api/llm.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/api/llm.md",
+        "read_extent": "full",
+        "github_blob_sha": "072df5a3b28a01a72e05fd1e6cd1760875b655cb",
+        "content_sha256": "30bbe9df84836e4a17615547b77c20e6e354f73e4601741d487440e49e5f6eaa",
+        "bytes": 9925,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D04",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/architecture/execution/subscription-entitlement.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md",
+        "read_extent": "full",
+        "github_blob_sha": "da5e359c39d9fcde43efc612b8fd77b847bfc009",
+        "content_sha256": "541732db37e659015fae763e896908e6f3cdb7bcdec74fd77affec825e36e64f",
+        "bytes": 50283,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D05",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/integrations/browser/workflow-codex-app-server-r16-r2-macos-01a128f3.zh-CN.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/integrations/browser/workflow-codex-app-server-r16-r2-macos-01a128f3.zh-CN.md",
+        "read_extent": "full",
+        "github_blob_sha": "7054e96110c1825d50fbee87444d4f6bc092037a",
+        "content_sha256": "10d609fda45d8706ba61964468fd46e31ba6409ffe98ab6518390cabe3ac4110",
+        "bytes": 6801,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D06",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/plans/commercialization/subscription-entitlement-delivery.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/plans/commercialization/subscription-entitlement-delivery.md",
+        "read_extent": "full",
+        "github_blob_sha": "0a9d0ab7bbf01bf24d553c38e01dd628fc0fa973",
+        "content_sha256": "af2d09c49391ca3d84211454a2df706cc76d840924ccc8ab240d9185d7dac229",
+        "bytes": 37034,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D07",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/quality/ai-customer-support-product-intelligence-r1.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-product-intelligence-r1.md",
+        "read_extent": "full",
+        "github_blob_sha": "1930fbdfd0d60b60c205530723834360fd9a2608",
+        "content_sha256": "044aab922a72a533786ef592a925b02aac8e08ccc20923aa2954a022b9d85426",
+        "bytes": 9018,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D08",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/quality/ai-customer-support-trial-repro-20261119.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-trial-repro-20261119.md",
+        "read_extent": "full",
+        "github_blob_sha": "391d22d1a39a1cf0cf15005a01d6937f6a6c492b",
+        "content_sha256": "0157923e0ac11ed59500bcf6cb0bf95ab0d7c52e5f68fa48429954651c218201",
+        "bytes": 9825,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D09",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/research/ai-customer-support-channel-and-workspace-r1.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/research/ai-customer-support-channel-and-workspace-r1.md",
+        "read_extent": "full",
+        "github_blob_sha": "86871f90786eb6802e99eb4609528c81f993062d",
+        "content_sha256": "29f51df653782f18c1f3ae9363eb2070c440d1b933e8a0093ce506e11d01eaf6",
+        "bytes": 11521,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D10",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/research/ai-customer-support-product-intelligence-r1.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/research/ai-customer-support-product-intelligence-r1.md",
+        "read_extent": "full",
+        "github_blob_sha": "f95d2e74dbd5c833f5331035e0d79c12cd8da25f",
+        "content_sha256": "d2e6601086493315c8a1186cb1a9ce92491c43425c889312bebc4a4605b71a1e",
+        "bytes": 14534,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D11",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "docs/research/commercialization/knowledge-customer-service-automation.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/research/commercialization/knowledge-customer-service-automation.md",
+        "read_extent": "full",
+        "github_blob_sha": "1e416b9427e192abb5a04c42fec0ca85ab328fdd",
+        "content_sha256": "4b8f2950fd5c6875fa78e40123de3c9d2a2b6775c4f3d0045e9524bf681b9eed",
+        "bytes": 11456,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D12",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/PRODUCT-ROADMAP.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/PRODUCT-ROADMAP.md",
+        "read_extent": "full",
+        "github_blob_sha": "f4d61b216f04c707df1db559888d66f218efb416",
+        "content_sha256": "9add4f2152f9fdc275f81f8c54e5e1483f6d26b1a0ba1aabddb4b6814a583a11",
+        "bytes": 14629,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D13",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/README.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/README.md",
+        "read_extent": "full",
+        "github_blob_sha": "17358b1f959f3a7e75a7818c81ed2d300d9da18a",
+        "content_sha256": "17a39dd7eee018ee36d5bc1613b34dfb0a48571783e030d47fdbce9a1b8655bf",
+        "bytes": 43623,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D14",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/desktop/controlled-reply.js",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/controlled-reply.js",
+        "read_extent": "full",
+        "github_blob_sha": "e497a484cd66ac23e0f3a334f0a2cf242b470dab",
+        "content_sha256": "6ec5ac07635110e5e0f6acbb2bd05e11bd75e9f5f8d61fb326f875621f171789",
+        "bytes": 10330,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D15",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/desktop/native-adapter.js",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/native-adapter.js",
+        "read_extent": "full",
+        "github_blob_sha": "727d2ec5e9a82d7fdb1e1ec38b5fe728152f51b7",
+        "content_sha256": "9b291defc767d2546e964ff684bc19de7a94a91464619243a0edf9aced26de0b",
+        "bytes": 8590,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D16",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/desktop/query-api-adapter.js",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/query-api-adapter.js",
+        "read_extent": "full",
+        "github_blob_sha": "5aeed4a4d18d24c283e9058609ec6273cfc7723d",
+        "content_sha256": "0e32782f8fda49d80ce5fa486772e7ccacd7dd8669cdd03b67ab7039f0dd32e6",
+        "bytes": 10290,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D17",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/integrations/README.md",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/integrations/README.md",
+        "read_extent": "full",
+        "github_blob_sha": "656758d6de6c89db840e00476c78659e47191727",
+        "content_sha256": "1d6a569deb02a4fa1af5a8e811de2c651e8a94f4ec9e02d1fabd342e7d6be5fc",
+        "bytes": 14628,
+        "source_kind": "repository_documentation",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D18",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/scripts/local-query.py",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/scripts/local-query.py",
+        "read_extent": "full",
+        "github_blob_sha": "ca310eb8025677719e1a8d7bfa0eea3ef233453c",
+        "content_sha256": "1cea3d28562211c0f57a4ceec774dfc11e3ced31f54f794e0bb096238ad01e2b",
+        "bytes": 28640,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D19",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/src/domain/business.ts",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/business.ts",
+        "read_extent": "full",
+        "github_blob_sha": "dd7310863fe4d80501427e5619c8f15ae70d987b",
+        "content_sha256": "ef29bdfb06a2e2a3b680d14fe9b573fb6a53d332db1501444759fef07d2a2950",
+        "bytes": 27905,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D20",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/src/domain/catalog.ts",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/catalog.ts",
+        "read_extent": "full",
+        "github_blob_sha": "a79089bae348594c3cac91250a15e408c4b0c82f",
+        "content_sha256": "9a72e2f4fe1603d2eab7e8898547763283bb5acea56b9f6c00320fc81c45c6b3",
+        "bytes": 8097,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D21",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/src/domain/customer-profile.ts",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/customer-profile.ts",
+        "read_extent": "full",
+        "github_blob_sha": "b255ef97c7f9351e21e51318848a615ebf0ebd21",
+        "content_sha256": "70397cbc9d71d03cd8e53b5c695ae2349ca9193cca32f65d70f05198bf9d7513",
+        "bytes": 6024,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D22",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "examples/ai-customer-support/src/domain/knowledge.ts",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/knowledge.ts",
+        "read_extent": "full",
+        "github_blob_sha": "c212fba6b09312c1693a87461697d2251b25018a",
+        "content_sha256": "04e0bb9e62c1d3aeaf023677cf7a0d5b5b07842ae80e0b09e7e4665354d1cf88",
+        "bytes": 8308,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D23",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "internal/browserbridge/host_ai_unix.go",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/internal/browserbridge/host_ai_unix.go",
+        "read_extent": "full",
+        "github_blob_sha": "9db73a86a93d1eac529ccc40ee15798faf96e555",
+        "content_sha256": "f6c2d72c98d578d0dd2ee2e9c38ad78b41d75a49c51082a265321d2a9fedc003",
+        "bytes": 3370,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D24",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "internal/browserbridge/host_unix.go",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/internal/browserbridge/host_unix.go",
+        "read_extent": "full",
+        "github_blob_sha": "b9e3d1be2e6d56b56177b41892100593181d571c",
+        "content_sha256": "3c88a8eac8dadecfa731c8934d69f844bd6e17ba61c7cc698316fee2618a706e",
+        "bytes": 21242,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D25",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "pkg/entitlement/client.go",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/pkg/entitlement/client.go",
+        "read_extent": {
+          "start_line": 1,
+          "end_line": 120
+        },
+        "github_blob_sha": "a2594317a9606f69979dc28eeffeb124d3bb6d86",
+        "content_sha256": "da92f4a54fc651b6f127a62a2bb091804692dbc0aec3a74383658aaa0b24315b",
+        "bytes": 4022,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      },
+      {
+        "id": "D26",
+        "repository": "shopable-ai/opendesk",
+        "branch": "master",
+        "commit": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+        "path": "pkg/entitlementservice/service.go",
+        "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/pkg/entitlementservice/service.go",
+        "read_extent": {
+          "start_line": 1,
+          "end_line": 120
+        },
+        "github_blob_sha": "4eb4659a8465e01fe876f544b853102eb3534c28",
+        "content_sha256": "c3ba355c04efd1b1f1962b4470b7c4f488a848425411150b233995564d67c6cd",
+        "bytes": 4291,
+        "source_kind": "source_code",
+        "evidence_limit": "Read-only source/document inspection. No current native/runtime execution in this audit."
+      }
+    ]
+  },
+  "capability_records": [
+    {
+      "id": "B-C01",
+      "area": "Browser",
+      "capability": "小应用宿主与权限桥",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B26",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/sidebar-tools/bridge.js"
+        },
+        {
+          "source_id": "B30",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/react/tabs/tool-host.tsx"
+        },
+        {
+          "source_id": "B07",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/manifest.json"
+        }
+      ],
+      "source_location": "src/sidebar-tools/bridge.js；src/ui/react/tabs/tool-host.tsx；manifest.json",
+      "finding": "有 MV3 沙箱桥、可信 ToolHost、安装/授权状态与请求接口；凭据留在宿主。",
+      "history": "ai-knowledge-answers 与 Clipper 的历史已安装操作可证明特定版本使用该宿主；不是冻结 HEAD 的全宿主回归。",
+      "missing": "本轮未启动扩展、安装包或验证最新共享样式/Host 产物。",
+      "reuse": "复用现有工具身份、Host 和权限合同；不新建通用小应用框架。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C02",
+      "area": "Browser",
+      "capability": "Side Panel 与独立 PC 工具页",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B29",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/app-page-routes.js"
+        },
+        {
+          "source_id": "B30",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/react/tabs/tool-host.tsx"
+        },
+        {
+          "source_id": "B08",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/README.zh-CN.md"
+        },
+        {
+          "source_id": "B20",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/docs/execution-plan.zh-CN.md"
+        }
+      ],
+      "source_location": "src/ui/app-page-routes.js；src/ui/react/tabs/tool-host.tsx",
+      "finding": "存在侧栏 ToolHost 和工具页面路由；独立页面可承载同一工具，不等于已存在客服企业管理后台。",
+      "history": "WebFlow 文档记录源码 Chromium 视口验证；ai-knowledge-answers 最新三页仅模拟服务 UI 检查。",
+      "missing": "当前客服已安装 Side Panel、PC 业务后台、团队管理和真实数据连通未验证。",
+      "reuse": "先用侧栏接待；知识编辑沿用已有工具页面，PC 端只扩展已证实的管理需求。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C03",
+      "area": "Browser",
+      "capability": "网页上下文、区域选取与 DOM 读取",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "B23",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/framework/sdk/browser-contract.js"
+        },
+        {
+          "source_id": "B17",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/trusted/region-picker.js"
+        },
+        {
+          "source_id": "B13",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/README.md"
+        }
+      ],
+      "source_location": "src/framework/sdk/browser-contract.js；projects/web-markdown-clipper/trusted/region-picker.js",
+      "finding": "有方法级 Browser SDK 合同及可信 Page Relay 区域读取；普通网页已加载 DOM 与精确授权范围可复用。",
+      "history": "Clipper 记录源码浏览器区域与追加检查；最新已安装 Chrome 未闭环。",
+      "missing": "跨源 iframe、虚拟化历史、任意聊天平台完整上下文和可靠消息身份均不能据此推断。",
+      "reuse": "第一版由用户主动选择或粘贴上下文；来源 URL 与采集时刻随内容保存。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C04",
+      "area": "Browser",
+      "capability": "网页元素交互与受控发送基础",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "B23",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/framework/sdk/browser-contract.js"
+        },
+        {
+          "source_id": "B08",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/README.zh-CN.md"
+        }
+      ],
+      "source_location": "src/framework/sdk/browser-contract.js；projects/ai-knowledge-answers/README.zh-CN.md",
+      "finding": "有网页动作合同，现有客服对固定本地测试页具备监听、审核、一次发送及独立回执设计。",
+      "history": "2026-10-28 文档记录真实 Chrome 固定测试页限定操作 PASS。",
+      "missing": "本轮没有真实商业客服平台适配器、批准范围、页面升级适配成本或当前版本回执验收。",
+      "reuse": "首轮收费副驾默认复制，由用户在原平台发送；特定平台正式适配另立验收。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C05",
+      "area": "Browser",
+      "capability": "Web Markdown Clipper 当前版本",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B13",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/README.md"
+        },
+        {
+          "source_id": "B14",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/docs/clipper-1.2.15-acceptance.zh-CN.md"
+        },
+        {
+          "source_id": "B16",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/tool.config.json"
+        },
+        {
+          "source_id": "B17",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/trusted/region-picker.js"
+        }
+      ],
+      "source_location": "projects/web-markdown-clipper/README.md、tool.config.json、trusted/region-picker.js",
+      "finding": "当前文档版本 1.2.16，有区域点选、Markdown 编辑、追加、来源、本地摘录和导出。区域点选是单次会话，追加后可重新点选。",
+      "history": "1.2.15 记录 Node 131/131、来源 49/49、App CI 231/231；1.2.16 有源码/Bridge/Host 与同源检查记录。",
+      "missing": "最新原生安装、系统剪贴板、真实持久化和同 ID 升级未完成；不能沿用旧 1.2.3 原生证据。",
+      "reuse": "作为资料导入工具复用；不把剪藏成功等同于知识库索引、权限治理或问答正确。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C06",
+      "area": "Browser",
+      "capability": "Knowledge Inbox 资料收集",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B11",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/knowledge-inbox/README.zh-CN.md"
+        }
+      ],
+      "source_location": "projects/knowledge-inbox/README.zh-CN.md",
+      "finding": "已有用户点击保存回答与来源、列表搜索编辑标签、Markdown 导出和受控本地文件创建。",
+      "history": "仓库文档有各层测试记录，本轮未执行或逐项复核原始运行输出。",
+      "missing": "没有据此证实企业云同步、第三方知识平台发布、完整备份恢复与团队权限。",
+      "reuse": "先判断是否直接复用现有 Inbox；不启动第三个同类采集产品。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C07",
+      "area": "Browser",
+      "capability": "AI Knowledge Answers 的固定 FAQ 与检索",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B09",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/src/model.js"
+        },
+        {
+          "source_id": "B08",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/README.zh-CN.md"
+        },
+        {
+          "source_id": "B10",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/trusted/Workspace.jsx"
+        }
+      ],
+      "source_location": "projects/ai-knowledge-answers/src/model.js:94-124；trusted/Workspace.jsx:1-140",
+      "finding": "已有 question/aliases/answer/scope/enabled 模型；精确匹配固定回答，分词/字元检索候选，来源 ID 校验与数字漂移检查。语义蕴含未被证明，AI 结果保持人工审核。 整库同时≤20条且规范化JSON UTF-8≤8192字节，停用/别名/结构计入；基础lookup支持英文字词，可信接待多意图另有连续汉字主题过滤。",
+      "history": "2026-11-19 记录 92 项定向测试、46 项知识检查与模拟服务 UI；最新包 CSS 不一致、已安装 Chrome 和真实模型仍待验证。",
+      "missing": "不是完整企业文档 RAG；当前前端新版本发行链与回答质量未闭环。 不承诺完整文档RAG或双语接待；手动入口、纯英文/混合术语及实际资料容量需分别验收。",
+      "reuse": "作为 SaaS 小团队客服副驾的优先复用入口；先处理真实 FAQ、来源和人工选用，不新增知识库产品骨架。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C08",
+      "area": "Browser",
+      "capability": "浏览器客服业务闭环",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "B08",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/README.zh-CN.md"
+        },
+        {
+          "source_id": "B09",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/src/model.js"
+        }
+      ],
+      "source_location": "projects/ai-knowledge-answers/README.zh-CN.md，2026-10-28 与 2026-11-19 分节",
+      "finding": "已有多问题、候选审核、上下文失效、暂停与 UNKNOWN 只读核对；固定本地客服页历史闭环存在。",
+      "history": "10 月真实 Chrome 证据覆盖固定测试页与固定问题；11 月 UI 增量未获得最新安装和真实模型验收。",
+      "missing": "真实商业渠道、真实客户数据、安装当前包与持续付费均没有被本仓代码或记录证实。",
+      "reuse": "只承诺人工审核副驾的已验证边界；不销售跨平台全自动客服。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C09",
+      "area": "Browser",
+      "capability": "Shared AI Provider 与模型接入",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B28",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/ui/ai/provider-runtime.js"
+        }
+      ],
+      "source_location": "src/ui/ai/provider-runtime.js",
+      "finding": "已有 local_codex、cloud_responses、custom_https 的可信 Provider runtime、配置验证、消费者租约与请求代际/撤销处理。",
+      "history": "相关工具历史记录不能自动覆盖本次冻结版本的实际 Provider。",
+      "missing": "本轮没有真实模型请求、费用计量、客户密钥托管或商业 SLA 验证。",
+      "reuse": "继续使用单一宿主 Provider；模型成本和数据范围在试点记录，不新建第二模型运行时。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C10",
+      "area": "Browser",
+      "capability": "Web Flow 当前任务/回填",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "B20",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/docs/execution-plan.zh-CN.md"
+        },
+        {
+          "source_id": "B21",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/src/task-intent-contract.js"
+        },
+        {
+          "source_id": "B18",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/README.md"
+        }
+      ],
+      "source_location": "projects/webflow/docs/execution-plan.zh-CN.md:1-90；src/task-intent-contract.js",
+      "finding": "R12.1 已在原 Controller/RunHost/Authority 等实现 none/draft/send 三类显式回填合同和严格解析。",
+      "history": "执行卡列 Package CI 245/245 与 App CI 1163/1163 PASS；使用模拟 SDK 或源码 Chromium，native-macos-chrome job skipped。",
+      "missing": "已安装 Chrome/ChatGPT 全链、真实消息回填、T02–T16 与生命周期门仍待实测；T16 结果后续闭环未全部通过。",
+      "reuse": "不将 WebFlow 扩大作为第一个收费客服试点的前置条件。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C11",
+      "area": "Cross",
+      "capability": "Chrome Native Messaging 认证桥",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "B24",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/native-agent/transport.js"
+        },
+        {
+          "source_id": "D23",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/internal/browserbridge/host_ai_unix.go"
+        },
+        {
+          "source_id": "D24",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/internal/browserbridge/host_unix.go"
+        },
+        {
+          "source_id": "D05",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/integrations/browser/workflow-codex-app-server-r16-r2-macos-01a128f3.zh-CN.md"
+        }
+      ],
+      "source_location": "src/native-agent/transport.js；internal/browserbridge/host_unix.go、host_ai_unix.go",
+      "finding": "真实 Native 传输和 Go 认证/来源边界存在；AI 桥服务仅由受认证 Chrome Native 路径处理，附有有界请求及可选 loopback gateway。",
+      "history": "2026-10-11 记录真实 connected=true 和模型两轮/取消；正式 Side Panel B–F 门整体 NOT_TESTED，R16 仍 NOT_ACCEPTED。",
+      "missing": "配对/认证成功不是当前客服业务或所有桌面平台端到端成功。",
+      "reuse": "需要桌面本地资料或明确本地执行时才接该桥；浏览器副驾首笔付费无需强制 Desktop。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C12",
+      "area": "Cross",
+      "capability": "网页 WebFlow → 本地 Codex 任务完整链",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "B19",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/webflow/demos/codex-local-handoff/README.md"
+        },
+        {
+          "source_id": "D05",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/integrations/browser/workflow-codex-app-server-r16-r2-macos-01a128f3.zh-CN.md"
+        },
+        {
+          "source_id": "D23",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/internal/browserbridge/host_ai_unix.go"
+        }
+      ],
+      "source_location": "projects/webflow/demos/codex-local-handoff/README.md；internal/browserbridge/host_ai_unix.go",
+      "finding": "有历史本地 Codex 模型推理桥，也有独立 local-handoff MCP Demo；两者是不同授权链。",
+      "history": "Demo Node 模拟 16 项记录；Mac draft/turn/thread NOT_TESTED，WebFlow 已安装入口 Native Broker NOT_IMPLEMENTED。",
+      "missing": "不能宣称已安装 WebFlow 已获本地 Codex 执行权，或任务已执行并回填；该闭环未建立。",
+      "reuse": "保持为后续特定自动化机会，不能拿来证明客服商业交付已就绪。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C13",
+      "area": "Browser",
+      "capability": "本地权益校验基础",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "B25",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/platform/entitlement/index.js"
+        },
+        {
+          "source_id": "D04",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md"
+        },
+        {
+          "source_id": "D06",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/plans/commercialization/subscription-entitlement-delivery.md"
+        }
+      ],
+      "source_location": "src/platform/entitlement/index.js；Desktop subscription-entitlement 设计及交付台账",
+      "finding": "Browser 有声明校验、撤销与离线宽限等权益基础；与 Desktop 商业账户设计需区分。",
+      "history": "未见本轮真实账户/支付/恢复/对账联通证据。",
+      "missing": "签名/权益校验不等于订阅商品、支付回调与客服 SaaS 用户生命周期已实现。",
+      "reuse": "复用既有授权 owner，首轮可通过可追踪人工合同/收款验证，避免先造完整商业平台。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C14",
+      "area": "Browser",
+      "capability": "客服 SaaS 账号、团队及订阅闭环",
+      "status": "尚未实现",
+      "evidence": [
+        {
+          "source_id": "B27",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/sidebar-tools/recovery/account.js"
+        },
+        {
+          "source_id": "B25",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/platform/entitlement/index.js"
+        },
+        {
+          "source_id": "D04",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md"
+        },
+        {
+          "source_id": "D06",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/plans/commercialization/subscription-entitlement-delivery.md"
+        }
+      ],
+      "source_location": "src/sidebar-tools/recovery/account.js:7；相关商业架构/交付台账",
+      "finding": "本次审计范围未发现已接通的客服 SaaS 组织、支付、计费和订阅全链。recovery account 的 current() 当前返回 null；此结论不外推为仓库毫无身份机制。",
+      "history": "UNKNOWN；未验证商业账户实收流程。",
+      "missing": "租户、成员、账户恢复、订阅状态、计费对账与客户自助操作。",
+      "reuse": "先确认付费合同和计量单位；达到重复客户需求后最小补齐，不将完整 IAM 作为试点前置。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "B-C15",
+      "area": "Cross",
+      "capability": "客服知识/业务数据的云同步",
+      "status": "尚未实现",
+      "evidence": [
+        {
+          "source_id": "B22",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/src/cloud-control/service.js"
+        },
+        {
+          "source_id": "B11",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/knowledge-inbox/README.zh-CN.md"
+        },
+        {
+          "source_id": "B13",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/web-markdown-clipper/README.md"
+        },
+        {
+          "source_id": "D04",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md"
+        }
+      ],
+      "source_location": "src/cloud-control/service.js；Knowledge Inbox/Clipper README；订阅架构",
+      "finding": "cloud-control 有远程任务/配对/授权/结果服务；本地知识工具有独立存储。没有证据表明这些构成客服知识或商品数据同步。",
+      "history": "UNKNOWN；没有本轮多设备/多租户数据同步证明。",
+      "missing": "冲突、版本发布、授权过滤、删除传播、备份恢复与审计策略。",
+      "reuse": "第一轮选定一个知识 owner；不要以 cloud 字样认定企业知识同步已完成。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C01",
+      "area": "Desktop",
+      "capability": "桌面窗口识别与控制基础",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "D02",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/automation/window_app_query.go"
+        },
+        {
+          "source_id": "D14",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/controlled-reply.js"
+        },
+        {
+          "source_id": "D15",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/native-adapter.js"
+        },
+        {
+          "source_id": "D08",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-trial-repro-20261119.md"
+        }
+      ],
+      "source_location": "automation/window_app_query.go；desktop/native-adapter.js；controlled-reply.js",
+      "finding": "有应用/窗口查询与实际原生控制 owner；客服通过进程、窗口、客户等边界绑定。",
+      "history": "11 月 19 日 Mac 双窗及独立 AX 回读有具体证据；运行对象是自有合成测试聊天。",
+      "missing": "当前 HEAD/全部 OS/真实商业聊天客户端未实测；不宣称 macOS 与 Windows 等价。",
+      "reuse": "作为有明确本地需求的专业入口；不用桌面自动化能力替代平台消息 API 的可靠性。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C02",
+      "area": "Desktop",
+      "capability": "AI 客服六页业务 UI",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "D12",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/PRODUCT-ROADMAP.md"
+        },
+        {
+          "source_id": "D13",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/README.md"
+        },
+        {
+          "source_id": "D19",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/business.ts"
+        },
+        {
+          "source_id": "D20",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/catalog.ts"
+        },
+        {
+          "source_id": "D21",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/customer-profile.ts"
+        }
+      ],
+      "source_location": "examples/ai-customer-support/README.md；PRODUCT-ROADMAP.md；src/domain/*",
+      "finding": "有推荐回复、知识库、客户、商品、图片、订单六业务页与独立设置；不只是设计稿。",
+      "history": "11 月 19 日原生 380×712pt 双窗、来源审核和人工编辑填稿有记录。",
+      "missing": "本轮未启动当前 UI；每页真实企业数据和客户使用量未知。",
+      "reuse": "保持已有页面与状态 owner；早期 SaaS 场景用必要页面，不为研究重构布局。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C03",
+      "area": "Desktop",
+      "capability": "商品、订单、客户及图片业务数据",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "D19",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/business.ts"
+        },
+        {
+          "source_id": "D20",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/catalog.ts"
+        },
+        {
+          "source_id": "D21",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/customer-profile.ts"
+        },
+        {
+          "source_id": "D17",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/integrations/README.md"
+        }
+      ],
+      "source_location": "src/domain/business.ts、catalog.ts、customer-profile.ts；integrations/README.md",
+      "finding": "存在店铺/实体身份、来源快照、版本、覆盖与删除、导入预览/提交、客户 Markdown 档案和通用 JSON/HTTP 适配合同。catalog 默认仍含 t1/t2/t3 与演示资料。",
+      "history": "历史组件/原生试验不证明真实店铺 API、授权和订单最新性。",
+      "missing": "真实电商平台 OAuth/API、订单状态刷新、数据责任和生产对账未证实。",
+      "reuse": "首期 SaaS FAQ 不依赖实时订单；小店机会需要客户确有数据源才启动专项适配。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C04",
+      "area": "Desktop",
+      "capability": "知识与智能话术业务模型",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "D22",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/src/domain/knowledge.ts"
+        },
+        {
+          "source_id": "D16",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/query-api-adapter.js"
+        },
+        {
+          "source_id": "D12",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/PRODUCT-ROADMAP.md"
+        }
+      ],
+      "source_location": "src/domain/knowledge.ts；desktop/query-api-adapter.js",
+      "finding": "已有 FAQ/来源/适用范围、知识审核、候选和人工复制/草稿；能支持单团队试点资料组织。",
+      "history": "历史 Query 来源原文审核有证据。",
+      "missing": "共享话术版本发布、多人协作权限、完整检索评测和独立 SaaS 知识产品未闭环。",
+      "reuse": "先作为客服内部模块，保留来源与范围；不新建通用知识库 SaaS。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C05",
+      "area": "Desktop",
+      "capability": "真实 Query / RAG 接入",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "D16",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/query-api-adapter.js"
+        },
+        {
+          "source_id": "D18",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/scripts/local-query.py"
+        },
+        {
+          "source_id": "D08",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-trial-repro-20261119.md"
+        }
+      ],
+      "source_location": "desktop/query-api-adapter.js；scripts/local-query.py:359-367；docs/quality/ai-customer-support-trial-repro-20261119.md",
+      "finding": "已有可信本地 Query 适配器、来源/项目/请求 hash 关联及人工审核；本地 launcher 需要额外授权的 Query 源码，导入 apps/query-api 与 libs.project_knowledge。",
+      "history": "2026-11-19 真实 HTTP Provider + 合成聊天普通入口与 21/21 状态保护通过；四个业务案例仍 1 通过/3 未通过。",
+      "missing": "不能称两仓已自包含企业 RAG；上游所有权/部署与召回覆盖质量待处理。四例不是总体准确率样本。",
+      "reuse": "已有 Query-Q1 质量线独立修复；固定 FAQ/人工选用的商业试点不以虚构 RAG 完成度开始。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C06",
+      "area": "Desktop",
+      "capability": "真实 AI 模型调用与配置",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "D03",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/api/llm.md"
+        },
+        {
+          "source_id": "D16",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/query-api-adapter.js"
+        },
+        {
+          "source_id": "D18",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/scripts/local-query.py"
+        },
+        {
+          "source_id": "D08",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-trial-repro-20261119.md"
+        }
+      ],
+      "source_location": "docs/api/llm.md；desktop/query-api-adapter.js；scripts/local-query.py",
+      "finding": "文档有 Runtime LLM profile/caller/结构化响应/取消合同；客服 Query 实际接入有来源证据。",
+      "history": "11 月 19 日普通体验记录实际 Provider 模型与请求关联；这不证明所有 Provider、费用计量与生产延迟。",
+      "missing": "本轮未直接读取所有 Runtime LLM owner、调用真实 Provider 或验证成本/SLA。",
+      "reuse": "沿用实际已有接口；上线前只核对选择的一个 Provider 与限额，不做多模型广泛重构。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C07",
+      "area": "Desktop",
+      "capability": "自有 fixture 聊天渠道适配",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "D15",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/native-adapter.js"
+        },
+        {
+          "source_id": "D08",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-trial-repro-20261119.md"
+        },
+        {
+          "source_id": "D13",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/README.md"
+        }
+      ],
+      "source_location": "desktop/native-adapter.js:4；docs/quality/ai-customer-support-trial-repro-20261119.md",
+      "finding": "有固定 t1/t2/t3 客户与 fixture 消息协议的原生读取/草稿链。",
+      "history": "历史真实桌面窗口、真实模型、独立回读通过；消息输入与聊天对象为合成自有 fixture。",
+      "missing": "本轮当前版本未复跑；这不是微信、飞书或电商平台正式渠道。",
+      "reuse": "保留为有价值的回归夹具，不把客户名替换成真实名称就宣称渠道接通。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C08",
+      "area": "Desktop",
+      "capability": "非 fixture 的跨平台消息接入",
+      "status": "尚未实现",
+      "evidence": [
+        {
+          "source_id": "D09",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/research/ai-customer-support-channel-and-workspace-r1.md"
+        },
+        {
+          "source_id": "D12",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/PRODUCT-ROADMAP.md"
+        },
+        {
+          "source_id": "D15",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/native-adapter.js"
+        }
+      ],
+      "source_location": "docs/research/ai-customer-support-channel-and-workspace-r1.md；PRODUCT-ROADMAP.md",
+      "finding": "ChatContextV1 和 Manual/Vision/Official 渠道分工是 PROPOSED。现有 roadmap 明确下一步 CHANNEL-R4。",
+      "history": "没有本轮正式渠道授权/API/稳定会话与消息 ID/独立发送回执证明。",
+      "missing": "手动上下文新合同尚未落地，个人微信 AX 可用性与实时消息感知仍不能作为首发依赖。",
+      "reuse": "优先最小人工输入/复制渠道；每个官方 API 或目标站点单独接入和验收。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C09",
+      "area": "Desktop",
+      "capability": "人工审核、失效隔离与发送保护",
+      "status": "已实现未验证",
+      "evidence": [
+        {
+          "source_id": "D14",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/controlled-reply.js"
+        },
+        {
+          "source_id": "D16",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/desktop/query-api-adapter.js"
+        },
+        {
+          "source_id": "D08",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/quality/ai-customer-support-trial-repro-20261119.md"
+        }
+      ],
+      "source_location": "desktop/controlled-reply.js；query-api-adapter.js",
+      "finding": "有 PID/窗口/客户/账户/知识范围校验、迟到结果失效、已有草稿保护、发送后 UNKNOWN 不重试和独立回执逻辑。真实 Query 不能授予自动发送权。",
+      "history": "21/21 状态保护的历史证据和零发送普通流程可读；较早受控发送回归另有记录。",
+      "missing": "不等于当前真实第三方平台无错发；本轮不对安全性质作形式证明。",
+      "reuse": "业务首期坚持人审与显式复制；任何自动填入必须保留原 scope 与只读核验。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C10",
+      "area": "Desktop",
+      "capability": "商业授权/设备权益基础",
+      "status": "部分实现",
+      "evidence": [
+        {
+          "source_id": "D25",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/pkg/entitlement/client.go"
+        },
+        {
+          "source_id": "D26",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/pkg/entitlementservice/service.go"
+        },
+        {
+          "source_id": "D04",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md"
+        },
+        {
+          "source_id": "D06",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/plans/commercialization/subscription-entitlement-delivery.md"
+        }
+      ],
+      "source_location": "pkg/entitlement/client.go:1-120；pkg/entitlementservice/service.go:1-120；订阅交付台账",
+      "finding": "存在激活/刷新/撤销、HTTPS、设备/包绑定和服务端主体认证代码；MemoryRegistry 的存在不证明生产持久化。B0/B1 包与安装历史通过。",
+      "history": "交付台账 B2/B3/B4/B6 NOT_STARTED，B5 PARTIAL；所述较早 current-source 证据不能自动升级至本轮 HEAD。",
+      "missing": "完整 grant/lease、可信时间、持久化发行服务、运行期订阅及商业账户/支付仍缺。",
+      "reuse": "正式软件分发要复用已有授权 owner 和批准的增量；不再造第二许可证系统。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "D-C11",
+      "area": "Desktop",
+      "capability": "客服组织账户、订阅计费及云协作",
+      "status": "尚未实现",
+      "evidence": [
+        {
+          "source_id": "D04",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md"
+        },
+        {
+          "source_id": "D06",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/plans/commercialization/subscription-entitlement-delivery.md"
+        },
+        {
+          "source_id": "D12",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/PRODUCT-ROADMAP.md"
+        }
+      ],
+      "source_location": "docs/architecture/execution/subscription-entitlement.md；docs/plans/commercialization/subscription-entitlement-delivery.md",
+      "finding": "本次范围未发现客服 SaaS 账户→支付→权益→团队→知识同步的已接通链；设计把 Account/Billing/组织放在后续阶段。",
+      "history": "UNKNOWN；没有实际客服订阅收入、留存或跨端团队协作证据。",
+      "missing": "商业流程、租户边界、计量、退款/恢复/对账、数据治理与运维。",
+      "reuse": "以一名明确付款人的人工辅助试点验证价值；是否补云能力由真实协作/续费需求决定。",
+      "current_runtime_verification": "NOT_RUN"
+    },
+    {
+      "id": "X-C01",
+      "area": "Cross",
+      "capability": "通用企业知识云平台",
+      "status": "尚未实现",
+      "evidence": [
+        {
+          "source_id": "B09",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/ai-knowledge-answers/src/model.js"
+        },
+        {
+          "source_id": "B11",
+          "url": "https://github.com/shopable-ai/opendesk-browser/blob/20024a17f31843ac41815638dbebec9d71d55626/projects/knowledge-inbox/README.zh-CN.md"
+        },
+        {
+          "source_id": "D18",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/examples/ai-customer-support/scripts/local-query.py"
+        },
+        {
+          "source_id": "D04",
+          "url": "https://github.com/shopable-ai/opendesk/blob/bf4f432ee814140cde16ab3960fe8e04d7302b01/docs/architecture/execution/subscription-entitlement.md"
+        }
+      ],
+      "source_location": "Browser 本地知识模型；Desktop 外部 Query launcher；商业架构",
+      "finding": "两仓有多种可复用局部能力，但没有证据支持统一、生产可售的企业知识云平台已存在。",
+      "history": "UNKNOWN；不能由若干功能与计划拼出已完成平台。",
+      "missing": "统一数据与权限 owner、租户隔离、增量索引、删除、版本/审计、质量与成本闭环。",
+      "reuse": "先复用少量共同合同，不迁移现有数据或提前搭大型公共平台。",
+      "current_runtime_verification": "NOT_RUN"
+    }
+  ],
+  "cross_cutting_sources": [
+    {
+      "url": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+      "scope": "营收模型海外token标价；非产品收入",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy"
+    },
+    {
+      "url": "https://supabase.com/docs/guides/platform/manage-your-usage/compute",
+      "scope": "云成本结构；100/500为独立预算假设",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy"
+    },
+    {
+      "url": "https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging",
+      "scope": "Native Messaging机制",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy"
+    },
+    {
+      "url": "https://developer.chrome.com/docs/webstore/program-policies/policies",
+      "scope": "上架与用户数据政策",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy"
+    },
+    {
+      "url": "https://whatsappbusiness.com/policy/",
+      "scope": "官方消息与自动化政策",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy"
+    },
+    {
+      "url": "https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes",
+      "scope": "Fin outcome计量",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy"
+    },
+    {
+      "url": "https://developer.work.weixin.qq.com/document/path/94677",
+      "scope": "已定位但正文抓取失败，当前精确规则需再核",
+      "accessed_at": "2026-11-30",
+      "type": "official_documentation_or_policy",
+      "access_level": "fetch_failed_do_not_treat_as_read"
+    }
+  ],
+  "concurrent_changes": {
+    "browser": {
+      "base": "20024a17f31843ac41815638dbebec9d71d55626",
+      "observed_head": "5d527a021a0f971609f7516a31b6b3ef0b48e473",
+      "ahead_by": 6,
+      "files": [
+        {
+          "filename": "docs/framework/workstreams/ai-business-intelligence-r1-20261130.md",
+          "status": "added",
+          "additions": 50,
+          "deletions": 0,
+          "changes": 50,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/research/ai-business-intelligence/README.zh-CN.md",
+          "status": "added",
+          "additions": 128,
+          "deletions": 0,
+          "changes": 128,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/ai-knowledge-answers/README.zh-CN.md",
+          "status": "modified",
+          "additions": 6,
+          "deletions": 0,
+          "changes": 6,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/ai-knowledge-answers/docs/PRODUCT-REFERENCES.zh-CN.md",
+          "status": "added",
+          "additions": 112,
+          "deletions": 0,
+          "changes": 112,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/webflow/src/ui/main.js",
+          "status": "modified",
+          "additions": 17,
+          "deletions": 3,
+          "changes": 20,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/webflow/tests/fixtures/reviewed-search-tasks.mjs",
+          "status": "modified",
+          "additions": 1,
+          "deletions": 1,
+          "changes": 2,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/webflow/tests/webflow-ui.test.mjs",
+          "status": "modified",
+          "additions": 33,
+          "deletions": 0,
+          "changes": 33,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/webflow/tool.config.json",
+          "status": "modified",
+          "additions": 4,
+          "deletions": 4,
+          "changes": 8,
+          "previous_filename": null
+        },
+        {
+          "filename": "projects/webflow/webflow.opendesk-tool.json",
+          "status": "modified",
+          "additions": 5,
+          "deletions": 5,
+          "changes": 10,
+          "previous_filename": null
+        }
+      ]
+    },
+    "desktop": {
+      "base": "bf4f432ee814140cde16ab3960fe8e04d7302b01",
+      "observed_head": "3de05fc09dde5296c90393ef7b320033514e493d",
+      "ahead_by": 1,
+      "files": [
+        {
+          "filename": "docs/architecture/external-workflow-runtime-integration.md",
+          "status": "modified",
+          "additions": 16,
+          "deletions": 0,
+          "changes": 16,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/architecture/productization-roadmap.md",
+          "status": "modified",
+          "additions": 19,
+          "deletions": 2,
+          "changes": 21,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/research/desktop-automation/2026-11-30-ecosystem-evolution-r1.md",
+          "status": "added",
+          "additions": 272,
+          "deletions": 0,
+          "changes": 272,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/research/desktop-automation/ecosystem-r1-minimal-acceptance.md",
+          "status": "added",
+          "additions": 163,
+          "deletions": 0,
+          "changes": 163,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/research/external/README.md",
+          "status": "modified",
+          "additions": 7,
+          "deletions": 0,
+          "changes": 7,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/research/external/automation-ecosystem-r1.json",
+          "status": "added",
+          "additions": 847,
+          "deletions": 0,
+          "changes": 847,
+          "previous_filename": null
+        }
+      ]
+    },
+    "action": "Preserve all parallel changes; only prepend a historical-seed guide to README.zh-CN.md. Main audit remains pinned; changes evaluated in a bounded addendum.",
+    "bounded_review_report_sha256": "a836b8c95f1398b2e8e62d4cbe5ba12a4f3ec1a82331771cf777e10539708376",
+    "additional_source_count": 5,
+    "conclusions": [
+      "WebFlow最新配置1.0.1，旧CI不转记当前验证",
+      "存在受控历史Recipe→已安装Browser Task查单；不等于全链或真实客服",
+      "旧adapter状态投影不保真，未证明真实误操作或现行Task失效",
+      "原56份固定基线与27状态保留；十角色分不修改"
+    ]
+  },
+  "integration": {
+    "parallel_commit": "13186ef8dc775caed4f0e225b3e28cf972b38e18",
+    "preserved_files": [
+      "README.zh-CN.md",
+      "CASE-STUDIES.json",
+      "REVENUE-EVIDENCE.zh-CN.md",
+      "CAPABILITY-MAPPING.zh-CN.md",
+      "COMMERCIAL-MODEL.zh-CN.md",
+      "MVP-VALIDATION.zh-CN.md",
+      "OPEN-SOURCE-REVIEW.zh-CN.md",
+      "COMPETITOR-MATRIX.zh-CN.md",
+      "REVIEW-AND-STATE.zh-CN.md"
+    ],
+    "nonadditive_counts": "CSV 63 objects / 60 groups / 24 deep analyses; parallel JSON 51 families / 20 reviews. Overlap not added together.",
+    "verification_notes": [
+      "Root reread AI Toolbox TrustMRR HTML and official about/pricing; income A limited to connected payments; profit remains C assertion.",
+      "Root reread Mem official shutdown notice; financial cause UNKNOWN.",
+      "Jetwriter Indie Hackers connected revenue page fetch failed for root; CSV retains original HN C claim and does not promote to A merely from parallel review."
+    ],
+    "decision": "One paid AI Reply pilot; 299/30-day single-device offer and parallel 499/14-day service offer have different scopes and remain unvalidated. Same R2 task ID; do not run both cohorts by default.",
+    "quality_scope": "Ten-view 92.3 review covers the five scoped design drafts at recorded hashes, not the later integration, external experts or real market validation."
+  },
+  "faq_scope_addendum": {
+    "baseline": "20024a17f31843ac41815638dbebec9d71d55626",
+    "additional_read_files": [
+      {
+        "path": "projects/ai-knowledge-answers/trusted/multi-intent.js",
+        "git_blob_sha": "82d4b49d194783e04844e36df78d757955e31378"
+      },
+      {
+        "path": "projects/ai-knowledge-answers/trusted/local-test-runtime.js",
+        "git_blob_sha": "2605e9d4825f3d95140a1eaccc73c1cc62ee6cda"
+      },
+      {
+        "path": "projects/ai-knowledge-answers/trusted/host.js",
+        "git_blob_sha": "02bdd31fdcb2292196c849bd0a4c13e9bde78c0c"
+      }
+    ],
+    "facts": [
+      "entire normalized library <=20 entries and <=8192 UTF-8 JSON bytes; disabled entries and aliases count",
+      "manual model.lookup supports English lexical tokens; trusted reception uses Han topic filtering on non-exact candidates",
+      "no new runtime verification; Chinese mixed technical terms still need actual path validation"
+    ],
+    "details": "CAPABILITY-AUDIT.zh-CN.md section 10"
+  }
+}
