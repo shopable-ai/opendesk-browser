@@ -13,9 +13,15 @@ PARTIAL_RESEARCH_DELIVERED / NOT_CLOSED。38项目、19官方条目、16能力�
 
 R2只做差量：
 1. 固定最新main，读本目录及原84 OPP/8 EXP；MI已接入9条，不重跑采集；后续按opportunityId join，AF经原owner确认，禁止名称自动匹配。逐子项测A/B/C、重算敏感性。
-2. 先核TabShelf、剪藏、Page Modifier、Web Flow、Markdown Viewer真实SDK方法、最新包和历史回执；无差异复用，仅本地测缺口；补39项目状态。
+2. 先核TabShelf、剪藏、Page Modifier、Web Flow、Markdown Viewer真实SDK方法、最新包和历史回执；无差异复用，仅本地测缺口；补38项目状态。
 3. 每复杂度真实工时与维护样本；原EXP-003/001/005先图文/买方/合法CSV；流量对照TabShelf/倍速/Markdown。无授权不开发发布。
 4. 实际宿主动态包/权限/编译/更新链与一独立候选专项；两独立用途成立才建设裁剪构建。
 5. 更新派生JSON与owner对齐；独立评审8维100分算术平均，未达95如实未关闭。
 
 续接：执行 OD-APP-OPPORTUNITY-FACTORY-R2，shopable-ai/opendesk-browser/main，读取 docs/research/app-factory/GOAL.zh-CN.md 与 RESEARCH-STATE.zh-CN.md，执行上述5项，不重建账本、不重复无差异历史测试、不盲开发或宣称95，提交增量证据和后续任务。
+
+
+## 远端读回验收（R1）
+- 首次研究提交：`00a35eb3a19e4cecab2b4ca4700db1aa5e0be5a5`；GitHub main 已读回确认 13 项研究交付文件及 1 项工作流记录。
+- JSON 读回解析：134 条、ID 全部唯一、9 条市场机会精确关联；四个 Top20 与一个 Top30 各自产品族唯一、ID 全部存在。此为结构校验，不代表所有候选已完成语义去重或市场验证。
+- 递归 Git tree 核对基线项目目录 38 个；官方 catalog 19 个。未读取或同步本地 Mac 工作区，未新增真实浏览器执行、构建或上架验证。研究状态仍为 PARTIAL，未达 95 分验收门槛。
