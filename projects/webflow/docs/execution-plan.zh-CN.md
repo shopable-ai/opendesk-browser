@@ -2,27 +2,49 @@
 
 - **任务 ID：** OD-WEBFLOW-R12.1-OPTIONAL-RETURN-COMPLETION。
 - **原始目标：** 自然语言 → 固定协议 → 已安装脚本或独立新 AI 对话 B → 完整持久结果 → 按授权选择不回填、仅填原对话 A 草稿或自动发送；禁止重复创建、重复填写、重复发送及覆盖人工草稿。A/B 是动态角色。本轮不建新 Runner、Authority、数据库或多 Agent 平台。
-- **结论：** 源码已扩展三种显式模式，主要 Node 契约与生产构建已通过；真实浏览器、正式安装、完整发布门及 T16 尚未完成，整体 NOT_ACCEPTED。历史 R12 成果直接复用，不重新研究或回退。
-- **唯一下一关键任务：** 恢复同一 Mac/ego 或 Chrome 真实环境，核实实际 Web Flow 1.0.0、独立 Task 0.2.2 与加载构建身份，在此候选上完成未验证的原生闭环及有授权预算的 T16，修复剩余发布门后完成真实验收。仅重测受改动影响或证据不足的项。
+- **当前 main：** `41fc14ba6207e37f4506d941aaf16e342ca3bc41`。本轮严格只写 main，保留并行提交。
+- **产品实现结论：** 三种显式回填模式已由 `d261f9f8`、`5bf1b8c8` 接入原 Controller、RunHost、Authority、Trigger Ledger、Durable Result、ChatGPT 交付适配器及 composer。当前续接只修测试夹具/过时断言；本轮没有改动生产业务逻辑，避免重复开发。
+- **参数语义：**
+
+| send | returnMode | B 行为 | A 行为 |
+|---|---|---|---|
+| false | none | 仅填写 B 草稿，不发送 | 不读取、不填写、不发送 |
+| true | none | 自动执行 | 不回填，完整结果保留在原 Durable Result |
+| true | draft | 自动执行 | 只填写 A 空闲输入框，不发送 |
+| true | send | 自动执行 | 精确核验后向 A 自动发送一次 |
+| false | draft/send | 非法组合 | 必须拒绝，不伪造回答 |
+
+- **验收结论：** Web Flow 专项 Node/构建/CI Chromium 源码界面门已通过；实际已安装扩展上的 ChatGPT B/A 端到端、官方消息精确读回、Worker/页面生命周期、T16 尚未通过真实验收。整体仍为 **NOT_ACCEPTED**，不得将 CI PASS 升格为产品 PASS。
+- **唯一下一关键任务：** 由本地 Codex 在 `/Users/shopme/Documents/workspace/opendesk-browser` 恢复同一工作区，核实实际 Web Flow 1.0.0、独立 Task 0.2.2、扩展/任务/Host 构建指纹；在真实 Chrome 或 ego 环境完成未验证的 T02–T16，修复真实缺陷并留存原生证据。只重测受影响或证据不足的项，不重新实现三种模式。
 
 ### 差量提交与证据
 
 | 提交 | 实际变更与验证 |
 |---|---|
-| b581c67eef33036db843cd655a40f272c15ca927 | 修复历史 Issue fixture 路由、Baidu 示例迁移路径、旧 manifest 精确断言和三个解析器来源 SHA 断言；相关 CI 通过：46273888776、46273888752（该审计随后有独立 Controller 失败）。 |
-| 984ce95e3c5e8b81636ab3e82797b0b98a4a9731 | 已提交的精确 V2 none@0.2.2 在源文档关闭后仍可结算并由可信 history 读取；关闭不恢复原网页授权，真正撤权、权限变化、跨来源读取及竞态仍拒绝。AI Chat Bridge 46274349148 两 job 成功，相关组 295/0。 |
-| d261f9f81bffcd013e4aa3d7c44a28802210bc04 | 在原 Controller/Ledger/adapter/composer 上绑定 none/draft/send；草稿独立精确回执；显式新发送正文使用标准 JSON 避免附加 Markdown/转义；超过 8192 UTF-8 字节改为明确受控结果引用，原 Durable Result 全文保留；更新状态、授权说明及预览。46275565633 contract-and-build 成功（146/0、298/0 等组，生产构建与包合同通过）；另一个 job 仅旧 0.2.2 UI 指令断言失败。 |
-| 5bf1b8c8cf1a79aee445519d2a3545474a7778f8 | 更新上述 UI 断言，保留 0.2.0/0.2.1 原语义测试，增加 0.2.2 四种操作、draft 审批/状态和独立 DOM fixture 门；修复 CI 路径过滤并纳入 R12.1 协议测试。46275804110 两 job 均已通过，包括精确 prepared draft DOM fixture 与生产构建。 |
+| b581c67eef33036db843cd655a40f272c15ca927 | 修复历史 Issue fixture 路由、Baidu 示例迁移路径、旧 manifest 精确断言和三个解析器来源 SHA 断言；相关 CI 通过：46273888776、46273888752（该审计随后另有独立 Controller 失败）。 |
+| 984ce95e3c5e8b81636ab3e82797b0b98a4a9731 | 已提交的精确 V2 none@0.2.2 在源文档关闭后仍可结算并由可信 history 读取；关闭不恢复原网页授权，真正撤权、权限变化、跨来源读取及竞态仍拒绝。 |
+| d261f9f81bffcd013e4aa3d7c44a28802210bc04 | 在原 Controller/Ledger/adapter/composer 上绑定 none/draft/send；草稿独立精确回执；显式新发送正文使用标准 JSON；超过 8192 UTF-8 字节改为明确受控结果引用，原 Durable Result 全文保留；更新状态、授权说明及预览。 |
+| 5bf1b8c8cf1a79aee445519d2a3545474a7778f8 | 更新 UI 能力说明，保留 0.2.0/0.2.1 原语义测试，增加 0.2.2 四种操作、draft 审批/状态和独立 DOM fixture 门；修复 CI 路径过滤并纳入 R12.1 协议测试。 |
+| 282228c2afa7ed657f0a10e30404d6143c0cba0b | 将 Baidu 正例固定到审核过的不可变 release，增加未审核 v1 alias 拒绝负例；保持生产身份校验不变。 |
+| e9f3ff12e2fd32c9985a669bcc233665e2843f5f | 仅测试基础设施：为 Node 22 补确定性的 Web Locks 独占/排队模拟器；生产仍使用浏览器原生 `navigator.locks`。 |
+| 42f3ca9d7697f5ec81e34bdf7dd2d4324c50d8c1 | 仅修 Chromium UI 测试：按真实界面断言权限状态徽标、按需展开的详细错误及禁用运行按钮，不增加重复 UI 文案。 |
+| 41fc14ba6207e37f4506d941aaf16e342ca3bc41 | 仅补背景 Task 验证 fixture：用模拟 `chrome.runtime` 和仓库固定 `task-packs` 资源映射，覆盖真实 packaged Task loader。 |
 
-源码路径与依赖：projects/webflow/src/{task-intent-contract,auto-grants,chatgpt-conversation-result}.js；projects/webflow/trusted/{chatgpt-result-adapter,chatgpt-bridge-page}.js、CurrentTask.tsx、AutoSettings.tsx；src/native-agent/{webflow-v2-entry,webflow-v2-target,chatgpt-background-adapter,chatgpt-bridge-trigger-gate,chatgpt-bridge-site}.js；src/page-events/web-task-ingress.js；projects/webflow/preview/index.html；scripts/bundle-provenance.mjs；.github/workflows/chatgpt-baidu-bridge-r20.yml；projects/webflow/tests/{r12-explicit-return-policy,chatgpt-create-result,chatgpt-background-ingress,auto-settings-ui,current-task}.test.mjs；tests/environment/{chatgpt-bridge-site-r13,chatgpt-baidu-bridge-r20,chatgpt-fixed-bridge-r12,bundle-provenance}.test.mjs。各文件精确变更以对应提交 diff 为准；未更改独立 Task release 的安装身份。主要新源码 blob（d261f9f8）：解析器 d9c390e6485a333f0b4a512c9083d5a4670a0d25，auto-grants 9c797d4866c6ddfa47eb7c4e8dce96ae10a4a819，结果 adapter 749666b3d369d90d123165122006e652c7c16cf3，正文封装 db70deb1ed311266d231fdcd1fe2d916af346a5b，页面 bridge 49549d30431917d92b06a32421a7e6d07ae98168。来源校验保持精确 pin 和负例。
+### 当前 CI 与证据边界
+
+- [Web Flow Package CI 46280780655](https://github.com/shopable-ai/opendesk-browser/actions/runs/46280780655)：**PASS**，Node 测试 245/245、生产构建、固定包一致性检查通过；真实 Chromium 源码界面在 320/360/400px 通过，24 张截图。该测试使用模拟 SDK，明确 `no_sdk_task_execution=true`，不是实际 ChatGPT 任务执行。
+- [OpenDesk App CI 46282536765](https://github.com/shopable-ai/opendesk-browser/actions/runs/46282536765)：**PASS**，Web Flow App 测试 1163/1163；候选构建、共享安装/更新/停用/卸载门及真实 Chromium UI/page behavior 通过。该门不是已安装 ChatGPT 端到端、Native Host 或 macOS Chrome 验收；`native-macos-chrome` job 为 skipped。
+- 上述两项前置失败均已定位并修复：46276435002 的旧 `.wf-row-error` 选择器由 42f3ca9 修正；46276435044 的 Node 22 Web Locks 测试环境由 e9f3ff12 修正；46280780682 的 packaged Task fixture 缺失由 41fc14ba 修正。最新 App CI 46282536765 已对后两项完成回归。
+- [Native Agent R1 46282536761](https://github.com/shopable-ai/opendesk-browser/actions/runs/46282536761) 的 `bridge-components` 共享 Sidebar/Controller 回归仍有 32/339 失败，属于其他项目的本地连接、Sidebar 与 Controller 测试；本轮没有修改这些业务。故不能宣称整个仓库所有 CI 全绿，也不能把该工作流失败混入 Web Flow 专项失败。
+- **历史与权限边界：** R11 原始正文 SHA 不一致的请求保持 UNKNOWN；不得改写历史冻结正文、SHA 或重发。真实撤权仍阻断，关闭 A 不等于撤权。引用、指令和协议文本不能成为新的执行授权。
 
 ### 原 T01–T16 接续状态
 
-以下“通过”仅指明确列出的 Node/DOM fixture 证据；本轮真实浏览器列统一 NOT_TESTED，不能提升为原生证据。历史真实执行证据及 R12 两提交 0a4f2c998f7a96a32c2188566fded8f029896f63、93c46a26d1abeb255b4fb62a314381f843cf40b8 可在身份/依赖未变化时复用。
+以下“通过”包括明确列出的 Node/DOM fixture 和 CI Chromium 源码界面证据；这些均不能替代实际已安装扩展中的 ChatGPT B/A 端到端。实际安装与真实 ChatGPT 交付仍 NOT_TESTED。历史真实执行证据及 R12 两提交 0a4f2c998f7a96a32c2188566fded8f029896f63、93c46a26d1abeb255b4fb62a314381f843cf40b8 可在身份/依赖未变化时复用。
 
 | 原编号 | 本轮证据 / 剩余验收 |
 |---|---|
-| T01 | Baidu 路径/协议和 Google 相关回归通过；完整发布门另有 Baidu 升级识别失败，见下。 |
+| T01 | Baidu/Google 固定任务路径与协议回归通过；Web Flow Package CI 245/245 通过。实际已安装扩展的搜索脚本仍按既有真实证据复用/受影响项重测。 |
 | T02–T03 | 既有 B 草稿/独立执行；显式 none 源码及结算回归通过；实际新对话填写/发送次数待核实。 |
 | T04 | draft 仅填写、原 composer 保护、精确读回、独立 drafted 回执，Node/DOM fixture 通过；实际 A 输入框零发送待验证。 |
 | T05–T06 | send 单次分派及精确消息身份/SHA 契约、完整 Durable Result 回归通过；实际 ChatGPT 官方消息与完整结果字节核对待验证。 |
@@ -37,9 +59,9 @@
 - 本地 CodexPro workspace connection failed；OpenDesk Desktop/Browser MCP SSE probe 429。两次连接检查均未取得本机浏览器会话，不能读取实际安装版本/构建指纹，不能验证 R11 原官方消息、真实 T02–T16 或制作/实装正式候选。CI 构建不是原生安装回执。
 - R11 evidence/r11-original-a-reconciliation-20261113.json 原 requestId 290b136a-8e55-4732-94fe-acbc95259de0，runId 12666018-e12e-48ae-b47e-d61cac90cf65，resultId 40c4bc8a-4808-44fe-a930-6d1aa85d1302，原 A message 60a74ed8-99fa-4591-a225-43bc5c7023aa；冻结 2947 字符与官方读回 3021 字符 SHA 不同，B 完整回复与 Durable Result 一致。旧证据中的 Markdown/反斜杠差异是线索而非已证明根因。新封装仅影响显式新请求；历史正文、SHA、UNKNOWN 原封不动，无重发。
 - 46274349170 框架审计仍有 tests/framework/k3-controller-authority.test.mjs 三失败（1432 Invalid Task storage scope，1616 retirementState undefined，1628 state undefined）。本轮未修改这些业务，是否早于 R12 的基线待隔离确认；不能宣布全 CI 通过。
-- 46275565755 Web Flow package validate-and-promote 仍失败：projects/webflow/tests/webflow-recovery-ui.test.mjs:226，Baidu 精确 package 升级识别返回“固定版本不匹配”而非“可手动运行”；不降低身份校验。已定位可变 v1 alias 为 1.1.6，而本项目精确审核绑定为 1.1.5。将正例改为不可变审核 release，新增未审核 alias 拒绝负例，保持生产身份校验不变。修复后发布 CI 待核实，真实安装仍未完成。
-- 独立六专家：产品、协议、架构、可靠性、安全并发、UI质量均 NOT_SCORED；综合 NOT_SCORED。未进行独立评审，不以自评补足 95 分，不存在真实验收 PASS 声明。
-- 本轮仅 main 快进差量提交；保留其他任务提交。接续先读本卡与原产品合同，按剩余阻塞推进，不重复上述已通过用例。
+- 46275565755 的 Baidu alias 测试阻塞已由 282228c2 修复；随后 Web Flow Package CI 46280780655 通过（245/245、生产构建、包一致性及 Chromium 源码界面门）。
+- 46276435002 的 Chromium 权限错误测试旧选择器已由 42f3ca9 修复；46276435044 的 Node 22 Web Locks 测试环境已由 e9f3ff12 修复；46280780682 的背景 Task fixture 未映射 `chrome.runtime` 与固定 Task Release 已由 41fc14ba 修复。最新 App CI 46282536765 1163/1163 PASS。\n- Native Agent R1 46282536761 仍有 32/339 共享 Sidebar/Controller 回归失败；它不是 Web Flow 专项验收，保持隔离，不在本轮扩大修改范围。\n- 独立六专家：产品、协议、架构、可靠性、安全并发、UI质量均 NOT_SCORED；综合 NOT_SCORED。未进行独立评审，不以自评补足 95 分，不存在真实验收 PASS 声明。
+- 本轮仅 main 差量提交，保留并行提交；本轮新增提交均为测试基础设施/断言修复，没有重复实现业务逻辑。接续先读本卡与原产品合同，按剩余阻塞推进，不重复上述已通过用例。
 
 ---
 
