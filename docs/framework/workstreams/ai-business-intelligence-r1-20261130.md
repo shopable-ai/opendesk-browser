@@ -49,3 +49,26 @@ Browser 精确目标：
 ## 当前状态
 
 研究执行中。正式结果与实测缺口将在本登记更新，并通过最终差量提交读回核验。
+
+
+## 2026-11-30续接：实际审计和交付范围
+
+- 任务：`OD-AI-BUSINESS-INTELLIGENCE-R1`。
+- 日期：2026-11-30（Asia/Shanghai）。
+- 主负责人：当前 ChatGPT root；三个并行研究代理仅只读研究和撰写临时草稿，远端 Git 写入由 root 串行完成。
+- Browser 只读审计基线：`038b0d2449093fa6c8f2dba1aba15e4f1fa0baa4`，分支 `main`。
+- Desktop 只读审计基线：`3de05fc09dde5296c90393ef7b320033514e493d`，分支 `master`。
+- 本任务已获用户明确授权研究、增量写入现有研究目录并提交 GitHub；不新建分支、worktree、PR、客服产品，不修改业务源码、权限、安装包或框架。
+- 唯一写入范围：本文件；`docs/research/ai-business-intelligence/README.zh-CN.md`、`CASE-STUDIES.json`、`REVENUE-EVIDENCE.zh-CN.md`、`OPEN-SOURCE-REVIEW.zh-CN.md`、`CAPABILITY-MAPPING.zh-CN.md`、`COMPETITOR-MATRIX.zh-CN.md`、`COMMERCIAL-MODEL.zh-CN.md`、`MVP-VALIDATION.zh-CN.md`、`REVIEW-AND-STATE.zh-CN.md`。
+- 既有 `projects/ai-knowledge-answers/README.zh-CN.md` 的研究入口保持有效，不复写；Desktop 仅引用其现有 owner 和路线，不复制项目或写回。
+- 前置已完整读取：主研究入口、浏览器客服 README、Desktop PRODUCT-ROADMAP、市场情报与小应用工厂 RESEARCH-STATE；根 AGENTS 及研究、framework、workstreams 父目录已核对，无额外同级 AGENTS。
+- 研究分工：国际收入与创业资料；闲鱼/拼多多源码、许可及国内案例；两仓库现有能力/机会编号；root 负责竞品采购、商业模型、验证方案、反方复核和提交。
+- 共享资源：不占用本机 Mac、浏览器、端口、watcher、数据库或构建目录；不启动应用，不重跑无差异产品测试，不联系外部客户，不购买服务。
+- 集成规则：提交前重新读 main 及目标路径；若仅无关文件推进，以新 main 的 tree 为基底；同路径漂移先读新内容再合并；`update_ref` 使用 expected SHA 且不强推。
+- 验证范围：JSON 结构、唯一 ID 与来源链接、研究统计与公式重算、文档相对链接、固定源码 SHA、最终 Git diff 及远端提交读回。源码静态审计不提升为运行、渠道或商业验收。
+- 本轮交付与未完成项以 [REVIEW-AND-STATE](../../research/ai-business-intelligence/REVIEW-AND-STATE.zh-CN.md) 为准。
+
+- 继承登记提交：`d7f56ba7e2dccfd24288b2f79827fe17e74dec4d`；先前产品参考提交及其README链接完整保留。旧审计基线只表示当时快照，本次以续接段两仓库SHA为准。
+- 本次以CASE-STUDIES.json保存嵌套指标/多源证据，取代初始候选CSV；不同时创建重复CSV/XLSX/EXECUTIVE-SUMMARY等空壳。Desktop不写回；一份主研究入口仍是README.zh-CN.md。
+
+- 再次核对main至`49d3f4c2b9a06a95b45c687fd40286b6b6c4ab62`：保留新增并行登记条目和Web Flow提交；本次实际10路径与并行计划分开，其他产物不创建也不删除。README.zh-CN.md旧种子全文保留在折叠历史附录，新的结论与唯一下一步置于正文。

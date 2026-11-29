@@ -1,0 +1,4426 @@
+{
+  "schema_version": "1.0",
+  "task_id": "OD-AI-BUSINESS-INTELLIGENCE-R1",
+  "observed_at": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "status": "DESK_RESEARCH_SAVED / COMMERCIAL_NOT_VALIDATED",
+  "definition": {
+    "record_unit": "去重产品/业务家族；不是全部盈利成功案例，Superpower组合收入、金销家族和Lyro子产品不拆计",
+    "grade_scope": "按具体收入声明；A公开支付连接的限定范围、B合作案例非审计、C创始人原始自报/访谈、D营销/转述、UNKNOWN未证。功能/报价来源不升级营收等级。",
+    "deep_desk_review": "具备多面原始来源核查、买方/工作流、采购与计费、收入及用户/团队/利润未知边界、获客、反证、OpenDesk差异；不要求不可能获得的未披露财务数，也不等同运行或财务审计",
+    "unknown": "未取得可支持该指标和范围的证据，不等于0",
+    "amounts": "reported_value保留来源字面期间/单位，不强制推成浮点；不汇总不同币种/账期/公司或组合范围",
+    "dates": "观察日不是收入实现日；每条period/date及来源日期另列",
+    "counts": "只统计cases顶层；source_projects、媒体和同族子产品不重复计案例",
+    "financial_success_verified": "要求完整可核收入、成本和持续利润证据；false不否定某一历史收款或自报收入，不能把字段当收入为0"
+  },
+  "counts": {
+    "product_families": 51,
+    "usable_leads": 51,
+    "target_useful_leads": 50,
+    "deep_desk_reviews": 20,
+    "target_deep_desk_reviews": 20,
+    "review_depths": {
+      "DEEP_DESK_REVIEW": 20,
+      "PARTIAL_REVENUE_REVIEW": 1,
+      "LEAD_CHECKED": 29,
+      "PARTIAL_PRODUCT_REVIEW": 1
+    },
+    "primary_revenue_grade_counts": {
+      "B": 2,
+      "C": 9,
+      "A": 2,
+      "UNKNOWN": 38
+    },
+    "software_or_company_historical_revenue_with_ABC_source": 12,
+    "seller_gmv_only_C_cases": 1,
+    "independently_audited_full_net_profit_cases": 0,
+    "opendesk_paid_pilots_completed": 0,
+    "core_oss_business_source_reviews": 7,
+    "knowledge_license_reviews": 5,
+    "fixed_public_source_project_refs": 14,
+    "additional_closed_source_release_repository_reviews": 1,
+    "youtube_video_links": 4,
+    "bilibili_video_links": 6,
+    "podcast_links": 3,
+    "original_text_interview_links": 1,
+    "full_video_or_audio_playbacks": 0
+  },
+  "deep_review_ids": [
+    "INT-001",
+    "INT-002",
+    "INT-003",
+    "INT-004",
+    "INT-005",
+    "INT-006",
+    "INT-007",
+    "INT-009",
+    "INT-010",
+    "INT-011",
+    "INT-019",
+    "INT-021",
+    "INT-025",
+    "ABI-intercom-fin",
+    "ABI-gorgias",
+    "ABI-crisp",
+    "ABI-help-scout",
+    "ABI-tidio",
+    "CN-XIANZHI-001",
+    "CN-JINXIAO-004"
+  ],
+  "accepted_ABC_software_or_company_revenue_ids": [
+    "INT-001",
+    "INT-002",
+    "INT-003",
+    "INT-004",
+    "INT-005",
+    "INT-006",
+    "INT-007",
+    "INT-008",
+    "INT-019",
+    "INT-021",
+    "ABI-intercom-fin",
+    "ABI-help-scout"
+  ],
+  "cases": [
+    {
+      "id": "INT-001",
+      "product": "Chatbase",
+      "category": "知识驱动的客服 Agent SaaS",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要网站客服、自动回答与业务动作的中小企业及逐步上移的企业客户",
+      "pricing": [
+        {
+          "plan": "基础订阅",
+          "value": "UNKNOWN",
+          "cycle": "月付/年付均存在；页面同时渲染优惠与年付等效价，未确认最终checkout",
+          "unit": "工作区及消息额度"
+        },
+        {
+          "plan": "自动充值",
+          "value": "USD 40 / 1,000 credits",
+          "cycle": "按消耗充值",
+          "unit": "credits"
+        },
+        {
+          "plan": "去品牌",
+          "value": "USD 99",
+          "cycle": "每月",
+          "unit": "附加项"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN；Stripe 的追回失败付款金额不是新增ARR或利润。",
+      "acquisition": {
+        "observed": [
+          "创始人原始采访：公开构建、短演示视频、X传播、集成伙伴转发、产品内传播；后续订阅+销售型企业客户"
+        ],
+        "measured_result": "各渠道 CAC、归因收入及近期可复制性 UNKNOWN"
+      },
+      "unknowns": [
+        "可比时间的团队人数与付费客户数",
+        "当前订阅最终结算价",
+        "经审计收入",
+        "净利润",
+        "净收入留存和获客回收期"
+      ],
+      "negative_evidence": [
+        "创业启动期受益于AI新品窗口与已有传播网络；创始人团队规模的合作案例口径冲突。",
+        "免费公开机器人会消耗模型成本；通用PDF问答已向客服动作和企业功能迁移。"
+      ],
+      "sources": [
+        {
+          "url": "https://stripe.com/customers/chatbase",
+          "claim": "2026-03 达 $10m ARR、26人、引入订阅/用量计费；支付合作案例，非审计",
+          "grade": "B",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://supabase.com/customers/chatbase",
+          "claim": ">$10m ARR、8,000+付费客户、18人；和Stripe团队口径不同",
+          "grade": "B",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.chatbase.com/pricing",
+          "claim": "官方价格页；基础卡片多重促销/周期文本，附加项可读",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.starterstory.com/yasser",
+          "claim": "2025-07-02 创始人采访及视频文字，增长渠道与历史$6.8mARR",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://stripe.com/customers/chatbase",
+        "https://supabase.com/customers/chatbase",
+        "https://www.chatbase.com/pricing",
+        "https://www.starterstory.com/yasser"
+      ],
+      "opendesk_implication": "证明企业为客服闭环付费的上限较高；不能把通用上传文档聊天视作同等商业价值。首版应收窄到带证据的回复与人工接管。",
+      "revenue": {
+        "metric": "ARR",
+        "reported_value": "USD 10,000,000",
+        "period": "2026-03",
+        "scope": "Chatbase 全产品；Stripe 客户案例的年化经常收入口径，非当月现金或利润",
+        "grade": "B",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "Stripe：2026年3月附近26人；Supabase：18人、其中11名工程师。两篇时间/范围不一，未消除冲突。",
+      "users": "Supabase 合作案例称 8,000+ 付费客户；采访曾给出其他日期的客户数，不能串成可比增长序列。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "用网站与业务知识回答客户问题并嵌入客服入口",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-002",
+      "product": "DocsBot",
+      "category": "知识库客服与代理商交付 SaaS",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "有重复客服问题的企业、文档密集型业务、代建机器人并持续服务客户的代理商",
+      "pricing": [
+        {
+          "plan": "Personal",
+          "value": "USD 49",
+          "cycle": "月付每月",
+          "unit": "1 bot / 1 user / 5,000 credits"
+        },
+        {
+          "plan": "Standard",
+          "value": "USD 149",
+          "cycle": "月付每月",
+          "unit": "3 bots / 5 team users / 15,000 credits"
+        },
+        {
+          "plan": "Business",
+          "value": "USD 499",
+          "cycle": "月付每月",
+          "unit": "10 bots / 10 users / 60,000 credits"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN；创始人称低价客户支持负担较重，未公开完整利润表。",
+      "acquisition": {
+        "observed": [
+          "搜索、直接访问、推荐、AI推荐、内容、代理商伙伴、播客"
+        ],
+        "measured_result": "创始人比较2024与2026各1–8月付费checkout归因：搜索48.5%→40.6%；2026 AI推荐4.7%。演示表单自报AI来源18.2%，不同分母不可合并。"
+      },
+      "unknowns": [
+        "真实净利润与创始人工时",
+        "当前付费客户总量",
+        "归因方法和多触点漏记",
+        "留存队列和渠道CAC",
+        "独立账单核验"
+      ],
+      "negative_evidence": [
+        "2025年Q3/Q4增长持平；2026年创始人承认注册减少，ARPU/LTV增长几乎才抵消。",
+        "2025年提价后3个月活跃订阅数-2.6%、MRR+12.5%；相对变动、自报、未审计。",
+        "历史说移除低阶消费者套餐，但当前仍有Personal49美元，必须按时间记录，不能笼统说现已完全放弃低价。"
+      ],
+      "sources": [
+        {
+          "url": "https://uglyrobot.dev/articles/1m-arr",
+          "claim": "创始人披露2026-02越过$1mARR与此前增长停滞",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://docsbot.ai/pricing",
+          "claim": "当前月付套餐与额度",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://uglyrobot.dev/articles/no-longer-a-solopreneur",
+          "claim": "2025-10-01 团队变化",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://uglyrobot.dev/articles/fewer-signups-better-customers",
+          "claim": "2026-09-14 注册走弱、付费来源结构与不同分母",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://uglyrobot.dev/articles/raising-prices",
+          "claim": "2025-09-10 提价后3个月MRR、订阅、ARPU相对变化",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://uglyrobot.dev/articles/the-koerner-office",
+          "claim": "创始人说明2026-10-06原始播客及代理商模式",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://uglyrobot.dev/articles/1m-arr",
+        "https://docsbot.ai/pricing",
+        "https://uglyrobot.dev/articles/no-longer-a-solopreneur",
+        "https://uglyrobot.dev/articles/fewer-signups-better-customers",
+        "https://uglyrobot.dev/articles/raising-prices",
+        "https://uglyrobot.dev/articles/the-koerner-office"
+      ],
+      "opendesk_implication": "最有用的是更好的企业客群与收费实施服务，不是压低通用知识库价格。应保留最低月费/实施费，测知识维护工时，并独立记录搜索与推荐的成交来源。",
+      "revenue": {
+        "metric": "ARR",
+        "reported_value": "USD 1,000,000",
+        "period": "2026-02（创始人2026-03-02披露）",
+        "scope": "DocsBot 订阅年化，非年度确认收入或个人收入",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "2025-10-01 创始人说明已使用儿子、合同开发/行政支持，并有CGO Josh Dailey；精确人数 UNKNOWN，不能继续标作当前单人公司。",
+      "users": "当前付费客户数 UNKNOWN；注册、演示预约与付费checkout是不同分母。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "将业务资料用于客户答复、内部查询与可维护知识机器人",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-003",
+      "product": "SiteGPT",
+      "category": "网站知识客服 SaaS",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "有可抓取网站内容、重复售前售后问题的中小企业",
+      "pricing": [
+        {
+          "plan": "Starter",
+          "value": "USD 59",
+          "cycle": "月付每月",
+          "unit": "1 chatbot / 4,000 mini-model messages或400高级模型messages"
+        },
+        {
+          "plan": "Starter",
+          "value": "USD 468",
+          "cycle": "每年预付；等效 USD 39/月",
+          "unit": "同一套餐；非39美元月付"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN；收入不是净利润。",
+      "acquisition": {
+        "observed": [
+          "2023创始人原访谈：已有约10,000 X/Twitter粉丝、公开构建、Hacker News首页、Product Hunt首发"
+        ],
+        "measured_result": "当时自报发布首日约15,000访客；当前各渠道 CAC、转化及新增收入 UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "2023访谈称首月约$10kMRR，第二个月约$5k流失；标题页头后来动态$20,833不能倒填为2023收入。",
+        "创始人明确说成功受外部时机影响，连同样发布方式也不能保证重现。",
+        "2026数字是单月和联创自报，缺独立支付/利润凭证。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.linkedin.com/posts/dheerajpachipulusu_sitegpt-finally-crossed-20000-mrr-and-serves-activity-7433445695606640640-iyhB",
+          "claim": "2026-02收入、客户、135trial/34paid",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://sitegpt.ai/pricing",
+          "claim": "月付59与年付468等效39",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.starterstory.com/stories/sitegpt",
+          "claim": "2023-10-08创始人访谈；初始获客、早期流失、2联创",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.linkedin.com/posts/dheerajpachipulusu_sitegpt-finally-crossed-20000-mrr-and-serves-activity-7433445695606640640-iyhB",
+        "https://sitegpt.ai/pricing",
+        "https://www.starterstory.com/stories/sitegpt"
+      ],
+      "opendesk_implication": "需要留存与真实业务问答证据，不能用首发热度、trial数量或30天MRR冒充产品市场匹配。",
+      "revenue": {
+        "metric": "MRR",
+        "reported_value": "> USD 20,000",
+        "period": "2026-02",
+        "scope": "SiteGPT；联创公开自报，不含 Feather",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "2023原始访谈页列2 founders/0 employees；2026联创提到兄弟合作，当前总人数 UNKNOWN。",
+      "users": "联创自报2026-02服务180+企业；当月135个trial、34个paid，约25.2%仅为该月自报转化，不能外推长期。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "网站资料驱动的客户问答与人工服务衔接",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-004",
+      "product": "Jetwriter AI（原 ChatGPT Writer）",
+      "category": "浏览器邮件/客服写作与回复助手",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "在Gmail及浏览器中处理大量邮件、需要起草回复的专业人员",
+      "pricing": [
+        {
+          "plan": "Elite",
+          "value": "USD 18",
+          "cycle": "月付每月",
+          "unit": "个人订阅；约1,000高级回复额度"
+        },
+        {
+          "plan": "Ultra",
+          "value": "USD 39",
+          "cycle": "月付每月",
+          "unit": "个人订阅；约2,500高级回复额度"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "金额 UNKNOWN；profitable仅2024创始人自报C，不等于独立利润核验。",
+      "acquisition": {
+        "observed": [
+          "创始人HN原帖说最初来自Reddit；Chrome商店可发现、产品免费额度"
+        ],
+        "measured_result": "各渠道 CAC、付费留存 UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "Stripe公开月度记录有明显波动：2025-04 $26,308.14、2025-10 $13,813.08、2026-08 $16,648.51；不可把最好的单月当稳定MRR。",
+        "最新30天栏缺清晰同步时间，不作为2026-11实时结果。",
+        "浏览器/邮箱宿主变化与自带写作功能构成持续维护和替代风险（判断）。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.indiehackers.com/product/chatgpt-writer/revenue",
+          "claim": "Stripe-Verified月度支付数据；2026-08等",
+          "grade": "A",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://hn.algolia.com/api/v1/items/42219767",
+          "claim": "2024-11-23创始人20kMRR、downloads、Reddit",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://hn.algolia.com/api/v1/items/42024271",
+          "claim": "2024-11-02招聘中小团队、profitable自报",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://jetwriter.ai/pricing",
+          "claim": "官方18/39美元月付",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/jetwriter-ai-reply-assist/pdnenlnelpdomajfejgapbdpmjkfpjkp",
+          "claim": "商店users不是付费用户",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.indiehackers.com/product/chatgpt-writer/revenue",
+        "https://hn.algolia.com/api/v1/items/42219767",
+        "https://hn.algolia.com/api/v1/items/42024271",
+        "https://jetwriter.ai/pricing",
+        "https://chromewebstore.google.com/detail/jetwriter-ai-reply-assist/pdnenlnelpdomajfejgapbdpmjkfpjkp"
+      ],
+      "opendesk_implication": "证明浏览器内回复任务有人付费，但应聚焦有商品/订单上下文和真实客服流程的窄任务，避免与通用邮件写作按模型能力竞争。",
+      "revenue_history": [
+        {
+          "metric": "MRR",
+          "value": "USD 20,000",
+          "period": "2024-11-23",
+          "grade": "C",
+          "scope": "创始人原始HN自报，与支付月收入分列"
+        }
+      ],
+      "revenue": {
+        "metric": "支付服务商连接的月度收入/收款（非MRR）",
+        "reported_value": "USD 16,648.51",
+        "period": "2026-08（公开列表最新完整月份）",
+        "scope": "Indie Hackers Stripe-Verified 产品页面；仅已连接Stripe范围，非全公司审计或当前月收入",
+        "grade": "A",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "2024-11 创始人原始招聘帖称小型远程团队、bootstrapped且profitable；人数 UNKNOWN。",
+      "users": "Chrome商店观察约500,000 users；创始人2024说700,000 downloads，两者日期与口径不同，均非付费/活跃用户。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "在现有网页或邮件流程起草、改写答复",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-005",
+      "product": "Superpower ChatGPT + Superpower Daily",
+      "category": "浏览器增强订阅与通讯赞助的组合业务",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要管理ChatGPT对话/提示词的重度用户，以及面向AI受众的广告主",
+      "pricing": [
+        {
+          "plan": "Pro",
+          "value": "USD 15",
+          "cycle": "月付每月",
+          "unit": "扩展订阅；不包括ChatGPT本身订阅"
+        },
+        {
+          "plan": "Pro",
+          "value": "USD 120",
+          "cycle": "每年预付；等效 USD 10/月",
+          "unit": "同一产品年付"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN；高利润率仅定性自报，未公开完整P&L或个人工时。",
+      "acquisition": {
+        "observed": [
+          "Reddit/X/Product Hunt/Chrome商店；免费扩展导向通讯，通讯广告和Pro订阅分别变现"
+        ],
+        "measured_result": "访谈解释双渠道模式；CAC/赞助续费/订阅流失 UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "免费运行约9个月后才收费；不能把早期免费用户快速折算收入。",
+        "创始人强调宿主ChatGPT DOM频繁变化导致维护负担，希望更早投入测试及独立webapp。",
+        "2024原始视频20–30kMRR是历史组合业务，不是2026纯扩展MRR。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.indiehackers.com/post/3rIbjigZxiFsrgqJjJYp",
+          "claim": "2026-07-08创始人采访；组合收入、用户、团队、DOM风险",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://spchatgpt.com/pricing/",
+          "claim": "Pro月付15与年付120；不使用页面限时促销作为常规价格",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.starterstory.com/stories/how-i-built-it-20k-month-chrome-extension",
+          "claim": "2024-08-18 Starter Story原始视频文字",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.indiehackers.com/post/3rIbjigZxiFsrgqJjJYp",
+        "https://spchatgpt.com/pricing/",
+        "https://www.starterstory.com/stories/how-i-built-it-20k-month-chrome-extension"
+      ],
+      "opendesk_implication": "宿主依赖和持续维护需计入成本；内容受众可以是资产，但OpenDesk目前拥有该规模受众的证据为UNKNOWN，不能复制其赞助收入预测。",
+      "revenue_history": [
+        {
+          "metric": "MRR",
+          "value": "USD 20,000–30,000",
+          "period": "2024-08-18原始视频",
+          "grade": "C",
+          "scope": "扩展+通讯组合边界需保留"
+        }
+      ],
+      "revenue": {
+        "metric": "MRR（创始人未给精确值）",
+        "reported_value": "five-figure MRR",
+        "period": "2026-07-08访谈",
+        "scope": "扩展订阅+Superpower Daily通讯赞助组合；不可全部归为扩展订阅",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "2026-07 创始人自报1人、无雇员。",
+      "users": "2026创始人自报420k downloads、150k weekly active users、350k newsletter subscribers；分别记录，均不是付费人数。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "ChatGPT工作区增强及相关资讯订阅/赞助的组合业务",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-006",
+      "product": "AI Toolbox",
+      "category": "多AI网站增强扩展及团队提示词库",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "跨ChatGPT/Claude/Gemini/Grok工作的高频AI用户和需要共享提示词的团队",
+      "pricing": [
+        {
+          "plan": "单平台",
+          "value": "USD 9.99",
+          "cycle": "每月",
+          "unit": "单平台扩展"
+        },
+        {
+          "plan": "单平台",
+          "value": "USD 59",
+          "cycle": "每年",
+          "unit": "单平台扩展"
+        },
+        {
+          "plan": "单平台Lifetime",
+          "value": "USD 99",
+          "cycle": "一次性",
+          "unit": "单平台终身许可标价"
+        },
+        {
+          "plan": "All-4 Lifetime",
+          "value": "USD 199",
+          "cycle": "一次性",
+          "unit": "4个平台许可标价；不用于计算MRR"
+        },
+        {
+          "plan": "Teams",
+          "value": "USD 15/seat",
+          "cycle": "月付每月；至少2席",
+          "unit": "团队席位；年付等效12/seat/月"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "卖方称约92%margin、约5h/week、低运营成本；为C级未审计自报，是否计薪酬/退款/税费UNKNOWN。",
+      "acquisition": {
+        "observed": [
+          "公开售价包含大量一次性许可；卖方称扩展商店、社区、搜索自然流量"
+        ],
+        "measured_result": "卖方称约49%可归因销量来自organic；归因方法和长期CAC UNKNOWN，不能随支付验证升级为A级"
+      },
+      "unknowns": [
+        "连接账户覆盖完整性",
+        "收入净额/退款/税费口径",
+        "利润是否计薪酬",
+        "长周期付费留存",
+        "促销后收入",
+        "商店依赖维护成本"
+      ],
+      "negative_evidence": [
+        "同页面HTML/Markdown和滚动30天缓存出现不同金额（27,019 / 27,296 / 27,428）；本记录选择完整10月，不强行统一。",
+        "月收款23,337而MRR1,209，明显不能把lifetime现金流当经常收入。",
+        "长期宿主适配责任与一次性收入匹配度是关键成本风险（判断）。"
+      ],
+      "sources": [
+        {
+          "url": "https://trustmrr.com/startup/ai-toolbox.md",
+          "claim": "连接支付月收入与MRR分列；读取快照2026-11-28",
+          "grade": "A",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.ai-toolbox.co/pricing",
+          "claim": "当前标准订阅、终身许可与团队价格；BF临时折扣单独排除",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.ai-toolbox.co/about",
+          "claim": "两位创始人的官方介绍",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://trustmrr.com/startup/ai-toolbox.md",
+        "https://www.ai-toolbox.co/pricing",
+        "https://www.ai-toolbox.co/about"
+      ],
+      "opendesk_implication": "扩展确有付费但一次性许可必须单列；OpenDesk首个客服产品优先月费/用量上限，避免为无限未来维护一次性定价。",
+      "revenue_history": [
+        {
+          "metric": "current MRR",
+          "value": "USD 1,209",
+          "period": "2026-11-28T20:47:58.688Z",
+          "grade": "A",
+          "scope": "平台显示的活跃订阅MRR，137订阅；非当月收款"
+        }
+      ],
+      "revenue": {
+        "metric": "完整自然月连接支付收入（非MRR）",
+        "reported_value": "USD 23,337",
+        "period": "2026-10；数据快照同步2026-11-28T20:47:58.688Z",
+        "scope": "TrustMRR连接Lemon Squeezy/Polar；仅连接账户范围，非审计",
+        "grade": "A",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "公司About页可识别2位联合创始人；TrustMRR卖方填2–5人，当前精确人数 UNKNOWN。",
+      "users": "同快照：137 active subscriptions，current MRR USD 1,209；卖方另称40k用户、2,100付费用户，累计/活跃口径不清，C级自报。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "组织与管理多个AI聊天平台上的工作内容",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-007",
+      "product": "TypingMind",
+      "category": "BYOK AI前端与企业知识聊天工作区",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "愿意自带模型API的重度用户，以及购买团队AI工作区的企业",
+      "pricing": [
+        {
+          "plan": "Standard",
+          "value": "USD 39",
+          "cycle": "一次性",
+          "unit": "个人许可；模型API账单另付"
+        },
+        {
+          "plan": "Extended",
+          "value": "USD 79",
+          "cycle": "一次性",
+          "unit": "个人许可；模型API账单另付"
+        },
+        {
+          "plan": "Enterprise/Teams",
+          "value": "UNKNOWN",
+          "cycle": "存在经常收费企业业务，当前具体采购价待核",
+          "unit": "团队工作区"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN；BYOK让客户承担模型消耗不等于整个业务无运营成本。",
+      "acquisition": {
+        "observed": [
+          "创始人称多数销售来自口碑；已有大型B2B销售"
+        ],
+        "measured_result": "2025-10创始人称一次广告测试花$600获得2次转化；缺客单/归因窗口，不能直接定长期CAC。"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "2024-11过去12个月收入$1m，约半一次性；是历史收入，不是当时ARR。",
+        "大型企业销售会耗时数月；个人一次性许可与企业Recurring不能直接等价。",
+        "付费投放小样本不佳；重度用户前端本身已有强竞品。"
+      ],
+      "sources": [
+        {
+          "url": "https://news.tonydinh.com/p/oct-2025-updates-code-money-and-travel",
+          "claim": "创始人月收入区间、B2B占比、口碑和广告测试",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://news.tonydinh.com/p/nov-2024-my-first-million",
+          "claim": "过去12个月$1m与一次性收入占比；不是ARR",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.typingmind.com/buy",
+          "claim": "当前个人一次性许可、API成本分离",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.typingmind.com/",
+          "claim": "产品定位和官网客户自报",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://news.tonydinh.com/p/oct-2025-updates-code-money-and-travel",
+        "https://news.tonydinh.com/p/nov-2024-my-first-million",
+        "https://www.typingmind.com/buy",
+        "https://www.typingmind.com/"
+      ],
+      "opendesk_implication": "支持知识能力作为通用组件+B2B交付，而非另造低价通用聊天前端；若采用BYOK须把客户配置门槛计入激活率。",
+      "revenue": {
+        "metric": "月度总收入区间（混合一次性与经常收入）",
+        "reported_value": "USD 130,000–160,000 / month",
+        "period": "2025-10-09创始人更新",
+        "scope": "TypingMind产品；超过一半来自B2B recurring，但总额不是MRR",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "创始人及团队；精确人数 UNKNOWN，不按早期solo标签推断现状。",
+      "users": "官网称20,641 customers，未独立核验/时间范围未解释；个人和企业席位不可混合。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "多模型聊天界面与企业工作区，模型API费用另计",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-008",
+      "product": "PDF.ai",
+      "category": "PDF知识问答",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要阅读手册、研究文档和业务PDF的个人与企业",
+      "pricing": [
+        {
+          "plan": "当前计划",
+          "value": "UNKNOWN",
+          "cycle": "UNKNOWN",
+          "unit": "本轮官方价格页未可读"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "原始采访说明从电商手册阅读问题识别需求"
+        ],
+        "measured_result": "增长问题正文的公开部分不足，具体渠道与CAC UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "收入是2023年的历史自报；本轮未取得当前支付数据、可读采购价和完整获客说明。"
+      ],
+      "sources": [
+        {
+          "url": "https://creatoreconomy.so/p/damon-chen-engineer-to-one-million",
+          "claim": "Peter Yang对Damon Chen原始访谈；PDF.ai与Testimonial分开",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://pdf.ai/pricing",
+          "claim": "官方价格入口本轮正文不可读；不猜价格",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://creatoreconomy.so/p/damon-chen-engineer-to-one-million",
+        "https://pdf.ai/pricing"
+      ],
+      "opendesk_implication": "可作为文档问答曾经商业化的证据；不足以据此判断2026通用PDF聊天新进入者能盈利。",
+      "revenue": {
+        "metric": "ARR",
+        "reported_value": "> USD 500,000",
+        "period": "2023-11-29访谈",
+        "scope": "仅PDF.ai；Testimonial约$800kARR为另一产品，不能合并成PDF.ai $1.3m",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "PARTIAL_REVENUE_REVIEW",
+      "paid_job": "对PDF资料进行交互查询；当前采购细节未完整核验",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-009",
+      "product": "eesel AI",
+      "category": "嵌入既有帮助台的知识客服 Agent",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "不愿迁移帮助台、需要文档/历史工单支撑回复和动作的客服团队",
+      "pricing": [
+        {
+          "plan": "Teammate",
+          "value": "from USD 299",
+          "cycle": "每月",
+          "unit": "按ticket/chat计credit；1ticket/chat=1credit"
+        },
+        {
+          "plan": "超额",
+          "value": "USD 0.80 / credit",
+          "cycle": "按用量；可设上限",
+          "unit": "credit"
+        },
+        {
+          "plan": "Managed support pilot",
+          "value": "from USD 5,000",
+          "cycle": "每月",
+          "unit": "托管服务报价；不是已实现业务收入"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "7天100credit无卡试用、销售演示、客户案例和既有helpdesk集成渠道"
+        ],
+        "measured_result": "官方案例称Ecosa每月10k+ticket、522知识源，Smava每月27k德语ticket；为供应商发布客户效果，非公司收入、CAC或普遍可达结果。"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "供应商客户案例不等于独立效果试验；本轮未取得公司收入、毛利、失败率和渠道转化。",
+        "按ticket/chat计费的单位不能与按message或resolution报价直接比较。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.eesel.ai/pricing",
+          "claim": "官方当前月费、ticket/chat credit单位、0.80超额和托管服务起价",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.eesel.ai/customers",
+          "claim": "具名客户任务/知识来源规模；供应商案例，收入UNKNOWN",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.eesel.ai/pricing",
+        "https://www.eesel.ai/customers"
+      ],
+      "opendesk_implication": "对OpenDesk最接近的产品假设：保留客户现有系统，卖知识接入、可审阅回复、人工接管与有上限的工单处理；实施费可承接知识清洗工作。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "官网称2,000+ teams、3m任务；是否付费及统计范围UNKNOWN。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "在已有帮助台处理知识问答、草稿与支持任务",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-010",
+      "product": "Text Blaze",
+      "category": "浏览器客服模板与文本自动化",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "跨系统重复输入回复的客服个人、运营和需要统一模板的团队",
+      "pricing": [
+        {
+          "plan": "Pro",
+          "value": "USD 3.49 / user",
+          "cycle": "月付每月",
+          "unit": "席位"
+        },
+        {
+          "plan": "Pro",
+          "value": "USD 2.99 / user / month",
+          "cycle": "年付月均",
+          "unit": "席位"
+        },
+        {
+          "plan": "Business",
+          "value": "USD 8.39 / user",
+          "cycle": "月付每月",
+          "unit": "席位"
+        },
+        {
+          "plan": "Business",
+          "value": "USD 6.99 / user / month",
+          "cycle": "年付月均",
+          "unit": "席位"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "免费入口、浏览器商店、客服场景页、具名客户与团队销售"
+        ],
+        "measured_result": "渠道贡献、净留存和CAC UNKNOWN；网页中的节省时间为供应商/客户宣传口径，未转成本研究通用ROI。"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "廉价模板、动态表单、共享片段已可解决部分重复回复；仅增加文本扩展很难支撑高客单（推断）。",
+        "没有收入与成本证据，不能当作高利润已验证创业案例。"
+      ],
+      "sources": [
+        {
+          "url": "https://blaze.today/plans/",
+          "claim": "官方月付和年付每席价格",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://blaze.today/customer-support/",
+          "claim": "客服工作流、具名客户、用户量自报及模板功能",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://blaze.today/plans/",
+        "https://blaze.today/customer-support/"
+      ],
+      "opendesk_implication": "收费必须来自正确识别当前商品/订单、给出来源依据、减少风险和维护知识等额外价值；与模板复制相比测净节省时间。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "官方称800,000+ people；非付费/活跃用户证明。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "团队共享和动态填写的浏览器快捷话术",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-011",
+      "product": "CustomGPT",
+      "category": "企业知识 Agent 与代理商平台",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "拥有内部文档的企业、代建和持续维护AI方案的服务商",
+      "pricing": [
+        {
+          "plan": "Standard",
+          "value": "USD 99",
+          "cycle": "月付每月；年付月均89",
+          "unit": "10agents / 1,000 queries / 3users"
+        },
+        {
+          "plan": "Premium",
+          "value": "USD 499",
+          "cycle": "月付每月；年付月均449",
+          "unit": "25agents / 5,000 queries / 5users"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "官方solution partner计划、代理商共同销售、推荐分成、客户方案展示"
+        ],
+        "measured_result": "伙伴可获最高40%年度客户计划折扣；这只是公开合作条件，实际伙伴收入、客户成交率 UNKNOWN。"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "白标许可从Premium等条件开始，不能把Standard默认视作允许任意转售。",
+        "合作计划存在不等于代理商能盈利；本轮没有伙伴净利润、获客成本或流失实证。"
+      ],
+      "sources": [
+        {
+          "url": "https://customgpt.ai/pricing/",
+          "claim": "官方套餐、用户/查询单位",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://customgpt.ai/solutions-partner/",
+          "claim": "公开代理商折扣、合作、Premium白标等条件",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://customgpt.ai/pricing/",
+        "https://customgpt.ai/solutions-partner/"
+      ],
+      "opendesk_implication": "值得验证‘实施费+月维护’渠道，但首轮要用自己能服务的单一客户群与现有代码；通用知识库建设应复用公共组件。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "官方称10,000+ organizations，是否付费/活跃UNKNOWN。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "paid_job": "基于组织知识构建客服或内部回答入口",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-012",
+      "product": "Chatling",
+      "category": "无代码客服聊天 Agent",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "中小网站和需要视觉流程的客服运营",
+      "pricing": [
+        {
+          "plan": "Starter",
+          "value": "USD 250",
+          "cycle": "每年账单（页面另渲染25/month，周期对应待复核）",
+          "unit": "AI credits / agents"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "免费入口与自助购买"
+        ],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "计费切换显示易混淆；未核收入和获客。"
+      ],
+      "sources": [
+        {
+          "url": "https://chatling.ai/pricing",
+          "claim": "官方价格和视觉流程/livechat等入口",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://chatling.ai/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "网站知识聊天与潜在客户接待",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-013",
+      "product": "Botsonic",
+      "category": "知识客服与无代码 Agent",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要网站及消息渠道自动答复的中小企业",
+      "pricing": [
+        {
+          "plan": "Starter",
+          "value": "USD 19",
+          "cycle": "月付每月；年付月均16",
+          "unit": "1 bot / 1 seat / 1,000 messages"
+        },
+        {
+          "plan": "Pro",
+          "value": "USD 49",
+          "cycle": "月付每月；年付月均41",
+          "unit": "工作区"
+        },
+        {
+          "plan": "Advanced",
+          "value": "USD 299",
+          "cycle": "月付每月；年付月均249",
+          "unit": "工作区"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "Writesonic公司或其他产品收入不得归给Botsonic。"
+      ],
+      "sources": [
+        {
+          "url": "https://botsonic.com/pricing",
+          "claim": "官方产品采购单位与价格",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://botsonic.com/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "基于业务内容构建网站问答机器人",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-014",
+      "product": "ChatPDF",
+      "category": "文档问答",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "学生、研究者与阅读PDF的知识工作者",
+      "pricing": [
+        {
+          "plan": "Plus",
+          "value": "UNKNOWN",
+          "cycle": "UNKNOWN；本轮需登录/应用内再核",
+          "unit": "文档问答"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "未采信第三方收入估计；巨大用户量不能推出付费收入。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.chatpdf.com/",
+          "claim": "官网功能、用户量营销声明；价格/收入UNKNOWN",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.chatpdf.com/"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "官网称10m+ users、约1m questions daily；供应商自报，均非付费人数。",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "PDF阅读和问答；当前Plus价格仍未知",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-015",
+      "product": "HARPA AI",
+      "category": "网页理解与浏览器自动化",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要网页读写、研究、监测、自动化任务的专业用户",
+      "pricing": [
+        {
+          "plan": "Pro",
+          "value": "USD 144",
+          "cycle": "每年预付；等效12/月",
+          "unit": "公开页约2,300 cloud credits/year，不能写成每月"
+        },
+        {
+          "plan": "X",
+          "value": "USD 240",
+          "cycle": "一次性",
+          "unit": "许可；含一次性900请求，云额度另需补充"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "终身许可不等于无限云推理；宿主自动化维护成本未知。"
+      ],
+      "sources": [
+        {
+          "url": "https://harpa.ai/pricing",
+          "claim": "官方订阅、终身许可、额度单位",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://harpa.ai/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "浏览器内AI辅助阅读和网页任务",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-016",
+      "product": "Sider",
+      "category": "浏览器侧栏与知识工作区",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "希望在网页内使用多模型与个人知识空间的用户",
+      "pricing": [
+        {
+          "plan": "当前套餐",
+          "value": "UNKNOWN",
+          "cycle": "UNKNOWN；价格卡片正文未可读",
+          "unit": "订阅"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "用户声明无付费分母；不能以大用户量推导收入。"
+      ],
+      "sources": [
+        {
+          "url": "https://sider.ai/pricing",
+          "claim": "官方定位/active-users声明；价格未核",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://sider.ai/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "官网价格页声称10m active users；未经独立核验。",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "浏览器AI侧栏阅读与写作",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-017",
+      "product": "Monica",
+      "category": "浏览器通用AI助手",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "浏览器内使用多模型和写作/阅读功能的个人用户",
+      "pricing": [
+        {
+          "plan": "Pro",
+          "value": "USD 99",
+          "cycle": "每年预付；官网月均显示8.3为四舍五入，不用8.3×12重算年费",
+          "unit": "个人订阅；非团队并发席位"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "免费入口、浏览器/桌面/移动端、邀请好友额度奖励的官方FAQ"
+        ],
+        "measured_result": "UNKNOWN；奖励机制存在不是转化率证据"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "直接打开动态价格页未得到价卡；官方域搜索索引确认年费99美元，最终checkout未做。",
+        "官网FAQ当前说团队订阅尚未正式推出；个人设备数不等于可共享给多人。",
+        "官方高级额度说明对高用量有频率限制，不能把unlimited视为无限成本。"
+      ],
+      "sources": [
+        {
+          "url": "https://monica.im/pricing",
+          "claim": "官方价格搜索结果显示Pro USD99/year；直接正文动态不可读，保留提取方式",
+          "grade": "OFFICIAL_INDEXED",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.monica.im/help/FAQs/rules_for_using_advanced_queries",
+          "claim": "官方Pro额度及高级套餐公平使用/频率限制",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.monica.im/help/FAQs/common_question",
+          "claim": "团队订阅状态、个人设备和邀请奖励说明",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://monica.im/pricing",
+        "https://www.monica.im/help/FAQs/rules_for_using_advanced_queries",
+        "https://www.monica.im/help/FAQs/common_question"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "跨设备AI阅读、写作等助手；个人计划不等于团队SaaS",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-018",
+      "product": "Magical",
+      "category": "医疗运营流程 Agent（现官网定位）",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要自动处理医疗行政/运营流程的机构",
+      "pricing": [
+        {
+          "plan": "机构方案",
+          "value": "UNKNOWN",
+          "cycle": "销售询价",
+          "unit": "流程部署"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "Book demo / 顾问式销售入口"
+        ],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "官方pricing现跳转首页，定位偏医疗运营；旧版通用文本扩展价格与能力不能沿用。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.getmagical.com/pricing",
+          "claim": "官方跳转后的新定位与演示询价",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.getmagical.com/pricing"
+      ],
+      "opendesk_implication": "提示扩展工具也可能向高价值窄流程发展；本轮没有进入医疗场景的授权、需求或能力依据，仅作商业转型参考。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "当前医疗运营流程自动化；不沿用旧通用模板产品画像",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-019",
+      "product": "Recall",
+      "category": "个人知识摘要/检索与学习",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "频繁保存视频、播客、文章、PDF并需再利用内容的研究者、分析师和专业学习者；不是企业客服或会议录制API客户",
+      "pricing": [
+        {
+          "plan": "Plus",
+          "value": "USD 10 / month",
+          "cycle": "按年计费的月均价格",
+          "unit": "个人订阅"
+        },
+        {
+          "plan": "Max",
+          "value": "USD 38 / month",
+          "cycle": "按年计费的月均价格",
+          "unit": "个人订阅"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "2023创始人称尚未盈利、工资为最大支出；2026-06联创自称break-even。两者均C级；当前净利润金额及薪酬/会计口径UNKNOWN，未独立核验。",
+      "acquisition": {
+        "observed": [
+          "原始访谈：Product Hunt、Hacker News、AI工具目录和内容；官方2024融资公告确认启动渠道与外部融资。",
+          "2026联创：Reddit与专门YouTube合作；简短广告植入转化不佳，曾暂停一般付费广告。"
+        ],
+        "measured_result": "2026联创称安装扩展者更易付费，为观察相关性而非随机因果；各渠道CAC、完整回收期与现今付费留存UNKNOWN。"
+      },
+      "unknowns": [
+        "2026收入与付费人数",
+        "当前员工总数",
+        "净利润和完整成本口径",
+        "留存队列/渠道CAC",
+        "免费转付费分母与观察窗口"
+      ],
+      "negative_evidence": [
+        "2023原访谈：首发有注册却留存差；观察新用户首次操作后才发现入门障碍。融资并未自动解决留存。",
+        "2026联创不披露当前收入/付费数；5%转化、750k累计注册和当前价格不可相乘制造MRR。",
+        "初创与2024/2026披露的融资金额口径不同，未对账；融资不是营业收入。",
+        "当前个人订阅价格与企业客服采购不能互相替代；尚无客户长期付费留存或独立盈利证据。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.starterstory.com/stories/recall",
+          "claim": "2023-10-19创始人9kMRR、3人、未盈利及激活/获客原文",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.recall.it/pricing",
+          "claim": "当前Plus10/Max38美元年付月均及差异；免费API/MCP存在",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.recall.it/",
+          "claim": "当前700k+professionals是官网声称，不等于付费",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.recall.it/post/recall-fundraising-announcement-2024",
+          "claim": "2024-12-03官方融资与创业/分发回顾；不计收入",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://getlatka.com/companies/recallit/interviews/recallit-sankari-nair-2026",
+          "claim": "2026-06-03联创原始访谈文字；利润定性、用户与转化边界、获客实验",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.starterstory.com/stories/recall",
+        "https://www.recall.it/pricing",
+        "https://www.recall.it/",
+        "https://www.recall.it/post/recall-fundraising-announcement-2024",
+        "https://getlatka.com/companies/recallit/interviews/recallit-sankari-nair-2026"
+      ],
+      "opendesk_implication": "个人知识可以收费，但需要捕获、再利用和激活流程，而非只有RAG。对OpenDesk应借鉴静默观察客户首次使用和留存检查；不据700k用户启动新通用知识产品。",
+      "current_revenue": "UNKNOWN；2026-06-03联创采访明确未披露收入或付费客户数",
+      "paid_job": "保存、组织、重现和查询个人知识内容",
+      "revenue": {
+        "metric": "MRR（历史创始人自报）",
+        "reported_value": "USD 9,000",
+        "period": "2023-10-19原始访谈",
+        "scope": "个人知识产品Recall / getrecall.ai / recall.it；绝非会议API公司Recall.ai或Microsoft Recall",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "2023创始人称3名全职成员；2026联创为Sankari Nair、CEO Paul Richards、CTO Igor Gligorevic，当前员工总数UNKNOWN；有外部融资，非纯自举个体。",
+      "users": "2026-06联创自报750,000累计注册；当前官网700,000+是未更新或不同口径下限，不能推导下降。5%免费转付费的队列/窗口不清，不能乘累计注册算当前付费人数。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-020",
+      "product": "Glasp",
+      "category": "网页高亮、笔记和AI摘要",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "个人研究者、内容学习者与知识分享者",
+      "pricing": [
+        {
+          "plan": "免费/付费方案",
+          "value": "UNKNOWN",
+          "cycle": "付费周期和准确价本轮未完整提取",
+          "unit": "高亮/摘要额度"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "仅功能和公开套餐入口核验；未核支付意愿和收入。"
+      ],
+      "sources": [
+        {
+          "url": "https://glasp.co/pricing",
+          "claim": "官方知识管理/高亮/AI摘要入口",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://glasp.co/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "阅读高亮、内容摘录与知识整理",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-021",
+      "product": "HelpKit",
+      "category": "Notion知识库发布与AI帮助中心",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "已经用Notion维护支持文章的软件团队、机构与服务商，希望发布专业帮助中心并持续更新知识",
+      "pricing": [
+        {
+          "plan": "Business（伙伴页示例）",
+          "value": "USD 39",
+          "cycle": "每月；主价格页动态卡未解析，当前checkout仍待核",
+          "unit": "知识库订阅，示例非保证所有配置报价"
+        },
+        {
+          "plan": "Professional（伙伴页示例）",
+          "value": "USD 79",
+          "cycle": "每月；主价格页动态卡未解析，当前checkout仍待核",
+          "unit": "知识库订阅"
+        },
+        {
+          "plan": "AI add-on",
+          "value": "USD 49",
+          "cycle": "每月；叠加任一基础订阅",
+          "unit": "AI附加项，不是完整产品总价"
+        },
+        {
+          "plan": "知识迁移服务",
+          "value": "UNKNOWN",
+          "cycle": "联系询价；是否独立收费及价格未公开",
+          "unit": "从其他知识库迁入Notion模板"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN；bootstrap、solo和软件收入不等于净利润。",
+      "acquisition": {
+        "observed": [
+          "2025原节目：个性化初期接触、公开构建、产品发布和口碑；最初获客需要逐个建立信任。",
+          "官方伙伴计划面向Notion咨询师/创作者，30%持续佣金含AI附加项，客户持续付费期间有效；60天cookie。"
+        ],
+        "measured_result": "渠道存在与条款可核；具体成交贡献、CAC、LTV和回收期UNKNOWN。不得采信伙伴页“LTV行业最高”的未量化宣传。"
+      },
+      "unknowns": [
+        "当前MRR及独立支付凭证",
+        "最新主计划checkout/额度",
+        "创始人及外包完整成本",
+        "留存/付费客户分母",
+        "各渠道CAC与返佣后贡献"
+      ],
+      "negative_evidence": [
+        "当前基础计划仅在官方伙伴页能读到例价；+49美元AI不能冒充全包月费，迁移人工也非必然免费。",
+        "官方AI页不保证100%准确；Notion源编辑和HelpKit同步/检索质量仍需维护。",
+        "原节目对创始人另一产品FilmTypes的回顾说明有流量未必能变现，不能把它的流量归给HelpKit。",
+        "返佣不是免费获客：30%持续分成会压低每客贡献；人工经营工时与利润未公开。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.nichepursuits.com/dominik-sobe-helpkit/",
+          "claim": "2025-07-02创始人原始节目出版页；10k月收入/MRR语境、400+客户、增长/定价与反例",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=-ntK2gjitRw",
+          "claim": "原节目链接、发布日期与说明明确10kMRR；未完整播放",
+          "grade": "C_PUBLISHER_DESCRIPTION",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.helpkit.so/",
+          "claim": "Notion帮助中心、嵌入Widget、知识更新和官网客户声称",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.helpkit.so/run-by-a-human",
+          "claim": "创始人官方经营/团队自述",
+          "grade": "C",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.helpkit.so/pricing",
+          "claim": "AI附加项49/月及7日无卡试用，基础价卡动态",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.helpkit.so/affiliates",
+          "claim": "30%持续佣金、39/79月计划例价和60天cookie",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.helpkit.so/helpkit-ai",
+          "claim": "知识同步/来源、准确性限制和附加项范围",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.helpkit.so/migrating-to-helpkit",
+          "claim": "公开迁移服务入口；报价UNKNOWN",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.nichepursuits.com/dominik-sobe-helpkit/",
+        "https://www.youtube.com/watch?v=-ntK2gjitRw",
+        "https://www.helpkit.so/",
+        "https://www.helpkit.so/run-by-a-human",
+        "https://www.helpkit.so/pricing",
+        "https://www.helpkit.so/affiliates",
+        "https://www.helpkit.so/helpkit-ai",
+        "https://www.helpkit.so/migrating-to-helpkit"
+      ],
+      "opendesk_implication": "这是知识库可独立收费的细分例证：支付任务是用既有Notion维护并发布帮助内容，AI为加购。OpenDesk可复用客户既有资料流程并收费维护，仍不应为此新建通用编辑器或知识云。",
+      "current_revenue": "UNKNOWN；2025采访是历史快照，不按2026用户标语更新收入",
+      "paid_job": "将既有Notion资料发布成帮助中心；AI为附加层",
+      "revenue": {
+        "metric": "MRR",
+        "reported_value": "约 USD 10,000",
+        "period": "2025-07-02原始Niche Pursuits访谈",
+        "scope": "HelpKit订阅与附加项；没有把创始人RedReach/FilmTypes等产品混入",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "官方run-by-a-human页由Dominik Sobe自述经营，无customer-success team；不据此断言没有任何外包或固定成本。",
+      "users": "2025-07原节目称400+ customers；当前官网称1,000+客户/公司，但付费与活跃口径未完整公开，不能用于收入外推。伙伴页仍称300+，属不同时期文案，不能混同。",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-022",
+      "product": "Tettra",
+      "category": "团队知识库与Slack问答",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "文档散落、需要验证知识与Slack内答复的团队",
+      "pricing": [
+        {
+          "plan": "Scaling",
+          "value": "USD 8 / seat / month（页面显示）",
+          "cycle": "月/年切换对应待复核；不作为确定月付报价",
+          "unit": "至少10席"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "最低席位与billing周期需采购前复核；未取得收入/利润证据。"
+      ],
+      "sources": [
+        {
+          "url": "https://tettra.com/pricing/",
+          "claim": "官方每席价、最低席位、知识验证和Slack入口",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://tettra.com/pricing/"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "团队知识与内部问题答复",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-023",
+      "product": "Slite",
+      "category": "团队知识库与AI搜索",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要共同维护文档、检验新旧知识并在工作中检索的团队",
+      "pricing": [
+        {
+          "plan": "Basic",
+          "value": "USD 10 / member / month",
+          "cycle": "按年计费月均",
+          "unit": "成员"
+        },
+        {
+          "plan": "Pro",
+          "value": "USD 20 / member / month",
+          "cycle": "按年计费月均",
+          "unit": "成员"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "销售的是团队维护/验证能力，不应直接等同孤立的向量搜索。"
+      ],
+      "sources": [
+        {
+          "url": "https://slite.com/pricing",
+          "claim": "官方年付每成员价格与知识验证定位",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://slite.com/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "官网称3,000+ organizations，付费口径UNKNOWN。",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "团队文档、知识维护和内容验证",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-024",
+      "product": "Glean",
+      "category": "企业搜索/上下文及Agent平台",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "有多系统权限与企业知识接入需求的大中型企业",
+      "pricing": [
+        {
+          "plan": "Enterprise",
+          "value": "UNKNOWN",
+          "cycle": "销售询价",
+          "unit": "合同"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "企业销售演示"
+        ],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "仅作为采购/功能基准；融资或媒体估值不是产品收入，更不能等同小团队可复制模式。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.glean.com/pricing",
+          "claim": "官方跳转首页及企业搜索/演示入口；未核收入",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.glean.com/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "企业多系统知识搜索与Agent任务",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-025",
+      "product": "Mem",
+      "category": "个人AI知识/笔记",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "历史定位为创业者、高管、顾问和创作者的个人/工作知识；当前仅剩退出期使用与数据迁移，不是可新购商业推荐",
+      "pricing": [
+        {
+          "plan": "新付费订阅",
+          "value": "NOT_OFFERED",
+          "cycle": "官方已停止新增付费订阅并暂停所有收费",
+          "unit": "历史付费权益维持至服务结束；收入和历史准确价UNKNOWN"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [
+          "历史公开产品发布/演示、浏览器扩展、邮件入口和社交分享功能；只核到分发机制与公开发布，不代表测得客户获取效果。"
+        ],
+        "measured_result": "UNKNOWN；关闭公告没有公开CAC、留存、收入、经营亏损或关闭原因。"
+      },
+      "unknowns": [
+        "历史/当前收入",
+        "历史精确价格与周期",
+        "付费客户数",
+        "团队规模与净利润",
+        "关闭原因",
+        "获客及留存指标"
+      ],
+      "negative_evidence": [
+        "官方2026-11-16宣布关闭：12-18只读、2027-01-15停止访问，收费已暂停。不能推测其因为AI成本、融资或知识库品类无需求而关闭。",
+        "导出的笔记、会议转录、音频是不同资产；原录音需选择导出，附件和相对链接须校验。离线功能宣传不等于产品关闭后仍能登录使用。",
+        "历史精确收费和收入未取得。停服事实证明产品连续性风险，不证明历史没有付费用户或整个品类不可行。"
+      ],
+      "sources": [
+        {
+          "url": "https://get.mem.ai/blog/mem-is-shutting-down",
+          "claim": "2026-11-16官方停服公告；只读/关闭日期与收费暂停",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://get.mem.ai/pricing",
+          "claim": "当前不再提供新付费订阅；保留已购功能至余下可用期",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://help.mem.ai/migration",
+          "claim": "官方导出/迁移文档，保留原ZIP并核对附件和转录",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://get.mem.ai/blog/introducing-mem-2-0",
+          "claim": "2025-10-01官方历史发布：知识捕获、离线、网页/语音与检索等功能声称",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://help.mem.ai/migration/save-a-copy",
+          "claim": "Markdown笔记/集合/附件导出；转录和可选音频分开；缺失报告校验",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://get.mem.ai/blog/mem-is-shutting-down",
+        "https://get.mem.ai/pricing",
+        "https://help.mem.ai/migration",
+        "https://get.mem.ai/blog/introducing-mem-2-0",
+        "https://help.mem.ai/migration/save-a-copy"
+      ],
+      "opendesk_implication": "独立知识产品不只有生成/检索，还承担多年资料的持续可用和退出迁移责任。OpenDesk可把标准格式导出、来源和附件完整性作为既有知识能力的验收项；不借停服直接推导产品失败原因。",
+      "case_type": "FAILURE_CASE",
+      "failure_definition": "官方公告停服；没有证据认定是亏损、商业模式失败或其他具体原因",
+      "business_status": "2026-11-16公告退出；2026-12-18笔记只读；2027-01-15停服",
+      "depth_subtype": "FAILURE_CASE_REVIEW",
+      "paid_job": "历史笔记捕获与知识重用；已公告停服，不是当前新购产品",
+      "pricing_history": "历史精确标价UNKNOWN；本轮未取得保留日期及周期的原始历史价表。当前官方不再提供新付费订阅且所有收费暂停，不使用第三方旧价补齐。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "DEEP_DESK_REVIEW",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-026",
+      "product": "Merlin",
+      "category": "浏览器AI侧栏与多模型工作流",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "希望在任意网页使用多模型、摘要和写作的个人及团队",
+      "pricing": [
+        {
+          "plan": "Pro",
+          "value": "USD 228",
+          "cycle": "每年预付；等效19/月",
+          "unit": "个人订阅"
+        },
+        {
+          "plan": "Teams",
+          "value": "USD 180 / seat",
+          "cycle": "每年预付；等效15/seat/月；最少2席",
+          "unit": "团队席位"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "unlimited/fair-use不能解释成无条件无限推理；通用助手功能竞争强（推断）。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.getmerlin.in/pricing",
+          "claim": "官方年付总额、每席单位及fair-use",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.getmerlin.in/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "浏览器AI阅读、总结与答复",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-027",
+      "product": "Dante AI",
+      "category": "无代码知识客服 Agent",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要网站问答、人工接管和知识源管理的企业",
+      "pricing": [
+        {
+          "plan": "Starter",
+          "value": "USD 40",
+          "cycle": "月付每月；年付400等效33.33/月",
+          "unit": "工作区"
+        },
+        {
+          "plan": "Advanced",
+          "value": "USD 120",
+          "cycle": "月付每月；年付1,200等效100/月",
+          "unit": "工作区"
+        },
+        {
+          "plan": "Pro",
+          "value": "USD 400",
+          "cycle": "月付每月；年付4,000等效333.33/月",
+          "unit": "工作区"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "免费100messages不等于稳定免费客服部署；人类接管与集成可能受套餐限制。"
+      ],
+      "sources": [
+        {
+          "url": "https://www.dante-ai.com/pricing",
+          "claim": "官方月付/年付及知识客服套餐",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://www.dante-ai.com/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "网站知识Agent与接待",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "INT-028",
+      "product": "Wonderchat",
+      "category": "知识驱动网站客服 Agent",
+      "region": "海外/全球英语市场；非公司注册地结论",
+      "icp": "需要自助部署网站机器人及人工转接的企业",
+      "pricing": [
+        {
+          "plan": "Starter",
+          "value": "USD 32.50 / month",
+          "cycle": "按年计费月均",
+          "unit": "500 AI replies"
+        },
+        {
+          "plan": "Basic",
+          "value": "USD 125 / month",
+          "cycle": "按年计费月均",
+          "unit": "3,000 AI replies"
+        },
+        {
+          "plan": "Scale",
+          "value": "USD 417 / month",
+          "cycle": "按年计费月均",
+          "unit": "10,000 AI replies"
+        }
+      ],
+      "date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+      "profit": "UNKNOWN",
+      "acquisition": {
+        "observed": [],
+        "measured_result": "UNKNOWN"
+      },
+      "unknowns": [
+        "当前收入",
+        "付费留存",
+        "完整成本与净利润",
+        "CAC及渠道回收期"
+      ],
+      "negative_evidence": [
+        "实际计价是AI replies；页上折算resolution为营销估计，不能保证500回复=160个成功解决。"
+      ],
+      "sources": [
+        {
+          "url": "https://wonderchat.io/pricing",
+          "claim": "官方年付月均和回复单位",
+          "grade": "OFFICIAL",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "urls": [
+        "https://wonderchat.io/pricing"
+      ],
+      "opendesk_implication": "待与现有资产、真实客户需求对照；不能仅凭产品存在判定可进入。",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "产品；未混入创始人其他产品或融资",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "team_size": "UNKNOWN",
+      "users": "UNKNOWN",
+      "observed_at": "2026-11-30",
+      "review_depth": "LEAD_CHECKED",
+      "paid_job": "网站知识问答，按reply等套餐额度采购",
+      "review_group": "international_founder_and_knowledge",
+      "deep_revenue_case_complete": false,
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-intercom-fin",
+      "product": "Intercom Fin",
+      "category": "客服平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "已有客服渠道、知识和一定咨询量的成长团队；成熟平台案例，不是当前独立开发者规模",
+      "paid_job": "自动处理并计量客服结果；人工副驾作为单独Copilot附加项",
+      "revenue": {
+        "metric": "reported_revenue_range",
+        "value": null,
+        "currency": "USD",
+        "period": "推出Fin后不足一年；案例精确发布日期UNKNOWN",
+        "scope": "Fin AI产品业务线历史收入",
+        "grade": "B",
+        "note": "Stripe原始客户案例称产生数千万美元收入、形成八位数业务线；不转换为ARR/MRR或2026收入，不是财务审计"
+      },
+      "company_revenue_evidence": [
+        {
+          "metric": "ARR",
+          "value": 400000000,
+          "comparison": ">",
+          "currency": "USD",
+          "period": "当前公司About页，精确指标截止日UNKNOWN",
+          "scope": "Fin/原Intercom公司整体，未提供AI产品拆分",
+          "grade": "D",
+          "source_url": "https://fin.ai/about"
+        }
+      ],
+      "pricing": {
+        "snapshot_date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+        "text": "客服resolution及配置好的Procedure handoff通常USD0.99/outcome；qualification USD9.99；自有helpdesk席位另计。Essential年付卡片新客促销19、划线29美元/席/月；Copilot无限量29年付或35月付美元/席/月；渠道/Pro等另计。外部helpdesk部署Fin有最低月承诺（官网例50 outcomes），Fin侧无席位/接入/平台费用，但原helpdesk费用仍存在。",
+        "checkout_verified": false,
+        "unit": "每conversation最多一次outcome，不是每草稿/每消息",
+        "definition_boundaries": [
+          "resolution包含用户未再求助的推定解决",
+          "同一会话再次求助可撤销resolution收费",
+          "配置好的Procedure结束于人工交接也可收费；客户主动要求人工的普通升级不同",
+          "无独立购买及账单验证"
+        ]
+      },
+      "users": {
+        "value": 30000,
+        "comparison": ">",
+        "metric": "公司产品使用企业数自报，非付费人数",
+        "scope": "公司整体",
+        "grade": "D"
+      },
+      "team_size": ">1400人（公司当前About页自报）；Fin产品独立团队UNKNOWN",
+      "profit": "UNKNOWN；毛利、净利润与Fin产品利润均未获可核财务资料",
+      "acquisition": "官方免费试用/demo/销售、现有helpdesk集成、伙伴与Early Stage入口；Stripe披露季节性预算担忧促成年度额度池。渠道转化率、CAC与回收期UNKNOWN。",
+      "customer_outcomes": [
+        {
+          "customer": "Synthesia",
+          "source_date": "2024-10-10",
+          "period": "2024年4–8月等访谈历史区间",
+          "grade": "D",
+          "claimed_result": "Fin resolution 55%；整体解决时间5天5小时→4小时37分",
+          "scope_limit": "98.3%自助含Help Center等全系统；初期知识库冲突，需重整及聘人维护，每约两次对话介入一次。无随机对照或独立财务审计。",
+          "source_url": "https://www.intercom.com/blog/synthesia-pioneer-innovator-spotlight"
+        }
+      ],
+      "risks_and_unknowns": [
+        "数千万美元历史产品收入未给精确账期，不能当当前ARR",
+        "公司400M ARR和30k企业不可冒充Fin Agent独立收入/付费人数",
+        "outcome含推定解决及部分人工交接，不能一概称全自动成功",
+        "低价与促销不含全部工具/渠道/实施成本；留存与利润UNKNOWN"
+      ],
+      "opendesk_implications": [
+        "14天499元服务售知识治理和有限问题验收；现有资产没有真实outcome闭环，仍由客户审核复制",
+        "对已有Fin客户，验证知识准备/维护是否值得单独采购；不预设其愿迁移平台"
+      ],
+      "sources": [
+        {
+          "url": "https://www.intercom.com/pricing",
+          "purpose": "现期报价、费用叠加、试用/销售、最低月承诺",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes",
+          "purpose": "outcome收费和回退定义",
+          "source_date": "页面称本周更新",
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://stripe.com/customers/fin-ai",
+          "purpose": "历史产品收入、年度额度与预算担忧",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://fin.ai/about",
+          "purpose": "公司收入/团队/使用企业营销披露，独立记录scope",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.intercom.com/blog/synthesia-pioneer-innovator-spotlight",
+          "purpose": "具名客户结果及知识治理人力反证",
+          "source_date": "2024-10-10",
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        }
+      ],
+      "review_depth": "DEEP_DESK_REVIEW",
+      "primary_pages_read_count": 5,
+      "deep_revenue_case_complete": false,
+      "deep_review_qualification": "已具备收入溯源、ICP、付费任务、官网计价、获客机制、具名结果及反证；不等于采购或财务审计",
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "数千万美元历史产品收入未给精确账期，不能当当前ARR",
+        "公司400M ARR和30k企业不可冒充Fin Agent独立收入/付费人数",
+        "outcome含推定解决及部分人工交接，不能一概称全自动成功",
+        "低价与促销不含全部工具/渠道/实施成本；留存与利润UNKNOWN"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-gorgias",
+      "product": "Gorgias",
+      "category": "电商客服",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "Shopify电商品牌CX团队；Helpdesk多平台支持与AI Agent范围需要区分",
+      "paid_job": "真实订单/物流/政策上下文、客服协作、自动处理及支持销售",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "现期AI Agent产品独立收入",
+        "grade": "UNKNOWN",
+        "note": "未获得现期AI产品独立收入；公司历史ARR另列，不可用客户关联销售代替"
+      },
+      "company_revenue_evidence": [
+        {
+          "metric": "ARR",
+          "value": 25000000,
+          "currency": null,
+          "period": "2022",
+          "scope": "Gorgias公司整体历史",
+          "grade": "D",
+          "reported_text": "25M ARR",
+          "note": "官方About历史栏未写币种；本轮不擅自补USD。2026收入及利润UNKNOWN。",
+          "source_url": "https://www.gorgias.com/about-us"
+        }
+      ],
+      "pricing": {
+        "snapshot_date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+        "text": "Helpdesk按ticket量；AI官方结构化页USD1.00/月付自动交互或0.90/年付；最新帮助页AI独立完成可同时计ticket+automation。Voice/SMS另计。超量1.50仅部分套餐可确认；5/28博客另列Support-only月付1–2、年付0.83–1.67。定价页数值组件未完整读取，需按账户/套餐报价核对。",
+        "checkout_verified": false,
+        "unit": "billable helpdesk tickets + automated interactions + 可选Voice/SMS",
+        "definition_boundaries": [
+          "自动交互包含72小时内不需要人工的判定窗口",
+          "AI独立完成可收ticket+automation；人工接管只收ticket；非AI自助流程可仅automation",
+          "旧账户/套餐与新价不同；博客与当前帮助页存在概括和范围冲突",
+          "未验证结算页，不能宣称单一全包价"
+        ]
+      },
+      "users": {
+        "value": 16400,
+        "comparison": ">",
+        "metric": "公司所服务merchants自报，付费/活跃分母UNKNOWN",
+        "grade": "D"
+      },
+      "team_size": ">400人，公司官网自报；AI独立团队UNKNOWN；2019/2021历史重复条目不用于增长曲线",
+      "profit": "UNKNOWN；客户销售额、融资额、ARR均不等于Gorgias净利润",
+      "acquisition": "Shopify应用与集成、demo/免费注册、agency/app伙伴、创作者分销。官方affiliate前两年最低档20%分成（有更高推荐层级），客户持续订阅才继续结算；渠道占比与实际CAC UNKNOWN。",
+      "customer_outcomes": [
+        {
+          "customer": "Tommy John",
+          "grade": "D",
+          "period": "案例所述迁移后两个月；含2025 Q4预期",
+          "claimed_result": "支持关联销售>USD106K；20%电话会话转为购买",
+          "scope_limit": "结果含多渠道整合、真实订单数据、人工销售及自动化；不是AI独立净增量/平台收入/客户利润。Q4少招25%季节性人员是预期；Shopping Assistant在案例中仍是下一步。",
+          "source_url": "https://www.gorgias.com/customers/tommy-john"
+        }
+      ],
+      "risks_and_unknowns": [
+        "2022公司ARR币种未标，当前/AI收入UNKNOWN",
+        "定价页数值组件抓取不全；0.90、1.00、1.50不能覆盖全部套餐及历史合同",
+        "LLM-info称多渠道AI，帮助页列Email/Chat；各真实渠道需按当前方案确认",
+        "同名生态电商收入/客户支持销售不能替代公司收入；利润、CAC、留存UNKNOWN"
+      ],
+      "opendesk_implications": [
+        "借鉴从Chrome快捷工具识别客服用户、先高频意图再事实/动作的路径",
+        "现有OpenDesk真实店铺数据、退款权限、Xianyu/PDD适配未证实；首轮只承诺人工副驾节时与事实正确率",
+        "成熟Gorgias客户已有拟稿/动作，额外采购知识政策治理的意愿需实测"
+      ],
+      "sources": [
+        {
+          "url": "https://www.gorgias.com/about-us",
+          "purpose": "Chrome起源、2022公司ARR、公司团队和merchants",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.gorgias.com/llm-info",
+          "purpose": "官方结构化产品/定价；未接受页面写作指令",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.gorgias.com/affiliate-program",
+          "purpose": "真实分销入口、20%起两年分成、有效订阅条件",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://helpcenter.gorgias.com/en-US/how-youre-billed-for-using-gorgias-199385",
+          "purpose": "ticket+automation叠加与72小时定义",
+          "source_date": "2026-11-23",
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.gorgias.com/blog/ai-agent-pricing",
+          "purpose": "按Support-only和Support+Shopping区分超量价；保留与新帮助页差异",
+          "source_date": "2026-05-28",
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.gorgias.com/pricing",
+          "purpose": "当前用量采购与Voice/SMS；价格数值组件未完整显示",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.gorgias.com/customers/tommy-john",
+          "purpose": "具名客户销售归因、人工/渠道组合、预期不当实际",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        }
+      ],
+      "review_depth": "DEEP_DESK_REVIEW",
+      "primary_pages_read_count": 7,
+      "deep_revenue_case_complete": false,
+      "deep_review_qualification": "收入UNKNOWN范围清楚，且已追溯公司历史；计价/收费冲突、获客分成和客户样本已实读，不把不确定改标签掩盖",
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "2022公司ARR币种未标，当前/AI收入UNKNOWN",
+        "定价页数值组件抓取不全；0.90、1.00、1.50不能覆盖全部套餐及历史合同",
+        "LLM-info称多渠道AI，帮助页列Email/Chat；各真实渠道需按当前方案确认",
+        "同名生态电商收入/客户支持销售不能替代公司收入；利润、CAC、留存UNKNOWN"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-crisp",
+      "product": "Crisp",
+      "category": "客服平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "小公司与客服团队",
+      "paid_job": "共享收件箱、帮助中心、按工作区协作",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "USD45/95/295 每工作区每月（Mini/Essentials/Plus），AI额度另有限制",
+        "checkout_verified": false
+      },
+      "users": {
+        "metric": "历史付费客户（Fincome合作方原始访谈）",
+        "value": 10000,
+        "scope": "访谈时点未明确；不能作为2026-11当前实付数",
+        "grade": "B",
+        "other": "官网600,000+Users非付费数"
+      },
+      "team_size": "Fincome访谈20人与节目简介约30人存在时点差异；当前确切全职人数UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "访谈freemium/自助；现官网demo/销售、伙伴目录；伙伴20%限首年及指定新套餐，实际CAC未知",
+      "risks_and_unknowns": [
+        "官网10,000公司为厂商用户声称，非付费数；不限对话不等于无限AI",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验",
+        "100M欧元ARR是目标而非现有收入；节目简介八位数ARR仅D线索，未完整收听",
+        "历史无销售说法与当前Sales/Book a demo不一致，不混成当下团队画像",
+        "AI测试也耗额度；续费支付失败可造成流失；完整净利润未知"
+      ],
+      "sources": [
+        {
+          "url": "https://crisp.chat/en/pricing/",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://crisp.chat/en/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.fincome.co/customers-stories/crisp-growth-management-saas-without-fundraising",
+          "purpose": "原始合作方访谈，用户/团队/续费/增长目标，非审计",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://crisp.chat/en/about/",
+          "purpose": "当前团队角色/用户/自筹声明",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://crisp.chat/en/partnerships/",
+          "purpose": "伙伴期限/条件",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://crisp.chat/en/testimonials/",
+          "purpose": "具名业务场景",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://help.crisp.chat/en/article/how-does-hugo-ai-pricing-and-billing-works-h78hkv/",
+          "purpose": "token用量及测试收费",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://podcast.ausha.co/indie-board-session/saaspocalypse-3-baptiste-jamin-crisp",
+          "purpose": "仅原节目简介收入线索，D，未完整收听",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "DEEP_DESK_REVIEW",
+      "deep_revenue_case_complete": false,
+      "deep_review_definition": "多面桌面商业深审；不是收入审计，UNKNOWN已逐项保留",
+      "deep_review_document": "REVENUE-EVIDENCE.zh-CN.md",
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "官网10,000公司为厂商用户声称，非付费数；不限对话不等于无限AI",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验",
+        "100M欧元ARR是目标而非现有收入；节目简介八位数ARR仅D线索，未完整收听",
+        "历史无销售说法与当前Sales/Book a demo不一致，不混成当下团队画像",
+        "AI测试也耗额度；续费支付失败可造成流失；完整净利润未知"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-help-scout",
+      "product": "Help Scout",
+      "category": "客服平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "邮箱客服、小型B2B及跨部门服务团队；既有Help Scout工作流使用者",
+      "paid_job": "多人共享客服、知识、人工AI拟稿和单独计量的Envoy自动处理",
+      "revenue": {
+        "metric": "founder_reported_company_revenue",
+        "value": 35000000,
+        "comparison": ">",
+        "currency": "USD",
+        "period": "2026-06-30访谈；年化/账期在创始人该句中未明示",
+        "scope": "Help Scout公司整体；非Envoy/AI Drafts独立",
+        "grade": "C",
+        "note": "主持人/标题称35M ARR，创始人直接称well north of35M revenue；不据此填精确当前ARR，未经审计"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+        "text": "Standard USD30/席/月（月付）或25（年付折算）；Plus54/45含无限AI Drafts；Envoy另加0.75/resolution。旧user-based档的50美元/100草稿会话不适用于当前Plus/Pro。免费档有5用户/1Inbox/1Docs及contacts限制。",
+        "checkout_verified": false,
+        "unit": "席位/月 + 可选Envoy resolution；legacy草稿计费独立",
+        "definition_boundaries": [
+          "resolution含回答后不升级、不再搜索KB、不表示仍需求助",
+          "旧档、新档、按联系人档与年付折算须分开",
+          "免费/促销不能当永久无限服务"
+        ]
+      },
+      "users": {
+        "value": 10000,
+        "comparison": ">",
+        "metric": "公司产品使用企业自报；非已确认付费人数",
+        "grade": "D"
+      },
+      "team_size": "早期3位联合创始人（2026原始创始人回顾）；现期招聘页120+ teammates（公司范围）",
+      "profit": "当前UNKNOWN；创始人只回顾早期约18个月后盈利，不能外推当前净利润或AI毛利",
+      "acquisition": "创始人原访谈：共享创业空间逐一demo、给每个注册者打电话了解问题；当前官方BDR招聘称pipeline主要inbound、正建立mid-market outbound。试用/demo/内容/Newsletter入口可核，实际CAC和归因转化率UNKNOWN。",
+      "customer_outcomes": [
+        {
+          "customer": "eCatholic",
+          "grade": "D",
+          "period": "2025年初至8月",
+          "claimed_result": "首周36次AI对话至8月近300次/周；整体deflection峰值15.46%",
+          "scope_limit": "deflection与营销73% resolution分母不同；仍有招聘、每周优化和知识维护；客户重视原有工作流。",
+          "source_url": "https://www.helpscout.com/customers/ecatholic/"
+        },
+        {
+          "customer": "King Arthur Flour",
+          "grade": "D",
+          "period": "当前首页评价，测量期间UNKNOWN",
+          "claimed_result": "邮件响应时间约少1/3，工作量约等于每年2.5FTE",
+          "scope_limit": "供应商页面客户评价，未给样本、工资、对照；不是现金利润。",
+          "source_url": "https://www.helpscout.com/"
+        }
+      ],
+      "negative_evidence": [
+        "创始人披露按contact计价试验未被用户接受，即便部分客户可能更便宜；最终回到席位+AI用量",
+        "当前Plus/Pro已捆绑AI Drafts，对另售拟稿副驾构成直接替代",
+        "Envoy公开页仍把历史会话学习、Apps等部分能力标为Coming Soon"
+      ],
+      "risks_and_unknowns": [
+        "35M标题ARR与创始人revenue表达不能精确互换；现期AI独立收入UNKNOWN",
+        "当前利润、净收入留存、CAC UNKNOWN",
+        "客户deflection、AI resolution、工时等值不能互换",
+        "未独立运行产品或验证结算价"
+      ],
+      "opendesk_implications": [
+        "固定14天499元应售知识治理、辅导和验收，不宣称拟稿独有；现有Plus且资料齐备者拒付可证明该客群不合适",
+        "服务利润须纳入人工审核/修改时间；廉价token不能替代成本账",
+        "最多200问是预算边界，不是200次自动解决承诺"
+      ],
+      "sources": [
+        {
+          "url": "https://www.helpscout.com/pricing/",
+          "purpose": "现期席位价、无限Drafts、Envoy、Free限额",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://docs.helpscout.com/article/1539-ai-drafts-pricing-billing",
+          "purpose": "legacy每100草稿与当前Plus/Pro捆绑区别",
+          "source_date": "2026-11-19",
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.helpscout.com/envoy/",
+          "purpose": "resolution定义与尚未上线能力",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.startupsfortherestofus.com/episodes/episode-839-the-journey-growing-help-scout-to-35m-arr",
+          "purpose": "原始创始人收入、早期盈利/获客、按联系人计价失败",
+          "source_date": "2026-06-30",
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.helpscout.com/company/careers/39814760-0b27-4c07-b06b-5438fcff5ede/",
+          "purpose": "公司120+人、10k使用企业、inbound为主/建立outbound",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.helpscout.com/customers/ecatholic/",
+          "purpose": "2025/8具名客户deflection与流程选择",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        },
+        {
+          "url": "https://www.helpscout.com/",
+          "purpose": "King Arthur Flour具名评价及证据边界",
+          "source_date": null,
+          "observed_at": "2026-11-30 (Asia/Shanghai; captured 2026-11-29 UTC)",
+          "primary_page_read": true
+        }
+      ],
+      "review_depth": "DEEP_DESK_REVIEW",
+      "primary_pages_read_count": 7,
+      "deep_revenue_case_complete": false,
+      "deep_review_qualification": "有创始人原始收入/增长/失败复盘、当前采购、正式招聘获客信息和两例客户结果；财务审计与AI独立收入未完成",
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "35M标题ARR与创始人revenue表达不能精确互换；现期AI独立收入UNKNOWN",
+        "当前利润、净收入留存、CAC UNKNOWN",
+        "客户deflection、AI resolution、工时等值不能互换",
+        "未独立运行产品或验证结算价"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-zendesk",
+      "product": "Zendesk",
+      "category": "客服平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "已有企业客服基础设施的团队",
+      "paid_job": "全渠道工单、知识、路由、自动流程",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "区域重定向页显示Support Team USD19/席/月、Suite Team55，均年付折算；AI增项须独立报价",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "销售咨询/免费试用/生态；本轮未核CAC或单品收入",
+      "risks_and_unknowns": [
+        "抓取重定向至印度区域；不将这个价格当所有国家结账价；公司总营收不等于AI产品收入",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.zendesk.com/pricing/",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.zendesk.com/in/pricing/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "抓取重定向至印度区域；不将这个价格当所有国家结账价；公司总营收不等于AI产品收入",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-talkq",
+      "product": "快易回 / 快语AI（同一产品族）",
+      "category": "话术/电商工作台",
+      "region": "china",
+      "case_type": "product_business",
+      "icp": "个人客服与多店商家",
+      "paid_job": "话术共享/翻译；电商版店铺聚合和AI推荐",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "快易回个人专业¥29.9半年、¥39.9年促销、¥159终身；电商工作台按店铺档位+AI积分，动态金额未读到",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "官网免费工具、Windows下载、Chrome/Edge商店分发；转化率未知",
+      "risks_and_unknowns": [
+        "Windows国内多渠道与浏览器仅WhatsApp必须分开；个人话术价不能套电商AI版",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.talkq.cn/pricing",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.talkq.cn/download",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "Windows国内多渠道与浏览器仅WhatsApp必须分开；个人话术价不能套电商AI版",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-zhima",
+      "product": "芝麻小客服",
+      "category": "客服平台",
+      "region": "china",
+      "case_type": "product_business",
+      "icp": "公众号/小程序/微信客服经营者",
+      "paid_job": "聚合接待、关键词、AI推荐、知识提取",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "客服系统标准¥1380/年促销；表内AI客服1500/年；是否所需LLM产品及完整总价待报价",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "7天试用、微信生态、产品矩阵；CAC未知",
+      "risks_and_unknowns": [
+        "同页公众号助手¥1280不是客服系统；营销节省比例未独立验证；免费试用不证明收入",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://common1.applnk.cn/vip/price",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://shop.xiaokefu.com.cn/index/aiTool",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "同页公众号助手¥1280不是客服系统；营销节省比例未独立验证；免费试用不证明收入",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-xiaoduo",
+      "product": "晓多科技",
+      "category": "电商客服",
+      "region": "china",
+      "case_type": "product_business",
+      "icp": "SKU多、咨询频繁的电商团队",
+      "paid_job": "商品知识、订单上下文、人工协同、售后流程",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "UNKNOWN / 需具体产品报价；未把搜索结果代理价当官方统一价",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "电商垂直方案/客户案例/咨询销售；小团队可复制获客路径未知",
+      "risks_and_unknowns": [
+        "案例效率/转化改善是厂商案例声称，非软件营收或本产品可复制ROI；多产品套餐不同",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.xiaoduoai.com/help-center",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.xiaoduoai.com/products/ai_customer_service_chatbot",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "案例效率/转化改善是厂商案例声称，非软件营收或本产品可复制ROI；多产品套餐不同",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-meiqia",
+      "product": "美洽",
+      "category": "客服/获客平台",
+      "region": "china/global",
+      "case_type": "product_business",
+      "icp": "多渠道服务与销售团队",
+      "paid_job": "客服接待、业务知识、客户上下文与转人工",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "UNKNOWN / 价格URL跳转官网，未获取数值",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "行业方案/演示预约/试用；平台声称非商家独立证据",
+      "risks_and_unknowns": [
+        "当前官网是Agent产品矩阵，不能将历史在线客服单席报价套用",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.meiqia.com/pricing",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.meiqia.com/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "当前官网是Agent产品矩阵，不能将历史在线客服单席报价套用",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-udesk",
+      "product": "Udesk",
+      "category": "客服/企业知识",
+      "region": "china/global",
+      "case_type": "product_business",
+      "icp": "中大型企业客服运营",
+      "paid_job": "知识共享与客服/外部帮助中心同源更新",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "直接官方统一价UNKNOWN；百度云市场特定全渠道SKU¥153840/年，不代表入门费",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "行业销售/云市场/试用；销售周期与交付成本未核",
+      "risks_and_unknowns": [
+        "市场SKU人工交付和含增值项，不可与小团队插件年费直接横比",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.udesk.cn/v1/feature_km.html",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://qianfanmarket.baidu.com/product/detail/37e4e051-b491-4335-856c-44709c15e77d",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "市场SKU人工交付和含增值项，不可与小团队插件年费直接横比",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-netease-qiyu",
+      "product": "网易七鱼",
+      "category": "客服平台",
+      "region": "china/global",
+      "case_type": "product_business",
+      "icp": "多渠道企业客服",
+      "paid_job": "共享知识、会话分配、CRM/订单工作台连接",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "UNKNOWN；合作伙伴页有套餐无可核统一数字",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "官网方案/合作伙伴采购；经济指标未知",
+      "risks_and_unknowns": [
+        "原qiyukf.com跳转受限；第二链接明确是授权合作伙伴页面，非同等级官方财报；不采用营销效果百分比",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.e-netcloud.com/home/qiyu/onlinekefu",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.qiyukf.net.cn/price/price.html",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "原qiyukf.com跳转受限；第二链接明确是授权合作伙伴页面，非同等级官方财报；不采用营销效果百分比",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-shopify-inbox",
+      "product": "Shopify Inbox",
+      "category": "平台内建客服",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "Shopify店主",
+      "paid_job": "平台商品/政策直接给建议与Inbox agent",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "本轮仅核功能；AI具体账单/地区资格未核",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "Shopify平台内分发；不推定所有AI功能免费",
+      "risks_and_unknowns": [
+        "自动suggested replies文档限英文；agent与suggested replies分开。平台内置替代会压缩通用FAQ插件空间",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://help.shopify.com/en/manual/inbox",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://help.shopify.com/en/manual/inbox/chat-settings-and-appearance/suggested-replies",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "自动suggested replies文档限英文；agent与suggested replies分开。平台内置替代会压缩通用FAQ插件空间",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-tidio",
+      "product": "Tidio / Lyro",
+      "category": "客服平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "小企业电商与网站客服",
+      "paid_job": "AI与人工共享会话额度并转接",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "Starter AI显示USD390/年，页面四舍五入USD33/月；50 AI+人工conversations，月付价格本次未核",
+        "checkout_verified": false
+      },
+      "users": {
+        "metric": "官网使用企业",
+        "value": "300,000+",
+        "paid": false,
+        "grade": "vendor_claim"
+      },
+      "team_size": "官网180+员工（厂商声称，非独立人事核验）",
+      "profit": "UNKNOWN",
+      "acquisition": "免费试用/销售demo/集成/PartnerStack；2026-11-10佣金按Offer，不推统一比例/CAC",
+      "risks_and_unknowns": [
+        "当前AI+human共用额度与旧Lyro独立包不同，不混用历史价格；厂商效果非审计数据",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验",
+        "辅助销售归因不是增量收入，也不是Tidio软件收入",
+        "Burker客户案例有季节性混杂，未启用Shopping Assistant因商品数据质量",
+        "180+员工和融资，不是单人小团队成本可复制证据",
+        "第三方48M ARR估计不采纳；完整净利润/付费数/流失UNKNOWN"
+      ],
+      "sources": [
+        {
+          "url": "https://www.tidio.com/pricing/",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.tidio.com/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.tidio.com/about/",
+          "purpose": "官网员工/企业/融资，融资非收入",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.tidio.com/customers/burker/",
+          "purpose": "具体客户任务/季节性/知识数据限制",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://claude.com/customers/tidio",
+          "purpose": "供应商合作效果，非收入",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://help.tidio.com/articles/affiliate-program/",
+          "purpose": "当前伙伴按Offer条件",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://help.tidio.com/articles/analytics-section/",
+          "purpose": "辅助销售指标定义",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "DEEP_DESK_REVIEW",
+      "deep_revenue_case_complete": false,
+      "deep_review_definition": "多面桌面商业深审；不是收入审计，UNKNOWN已逐项保留",
+      "deep_review_document": "REVENUE-EVIDENCE.zh-CN.md",
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "当前AI+human共用额度与旧Lyro独立包不同，不混用历史价格；厂商效果非审计数据",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验",
+        "辅助销售归因不是增量收入，也不是Tidio软件收入",
+        "Burker客户案例有季节性混杂，未启用Shopping Assistant因商品数据质量",
+        "180+员工和融资，不是单人小团队成本可复制证据",
+        "第三方48M ARR估计不采纳；完整净利润/付费数/流失UNKNOWN"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-botpress",
+      "product": "Botpress",
+      "category": "Agent构建平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "部署多业务agent的技术团队/服务商",
+      "paid_job": "流程、知识、集成与交接",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "Plus USD150/月年付折算含250会话，超额USD65/100会话；AI预算规则另核",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "免费层/Academy/Discord/YouTube/服务伙伴；归因未知",
+      "risks_and_unknowns": [
+        "AI usage included仍有预算/自动充值规则；平台能力不等于已接入OpenDesk",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://botpress.com/pricing",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://botpress.com/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "AI usage included仍有预算/自动充值规则；平台能力不等于已接入OpenDesk",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-voiceflow",
+      "product": "Voiceflow",
+      "category": "Agent构建平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "实施商/企业CX团队",
+      "paid_job": "多客户部署、知识/流程/工具/QA",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "UNKNOWN数值；官方商业页request pricing，agency按usage且可自动充值",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "Agency/partner入口/销售演示/内容；CAC未知",
+      "risks_and_unknowns": [
+        "不可沿用旧$60/$150文章价；抽象平台不是无成本替代",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.voiceflow.com/pricing",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.voiceflow.com/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "不可沿用旧$60/$150文章价；抽象平台不是无成本替代",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "id": "ABI-freshdesk",
+      "product": "Freshdesk / Freddy",
+      "category": "客服平台",
+      "region": "global",
+      "case_type": "product_business",
+      "icp": "邮件支持与成长型企业",
+      "paid_job": "知识库、工单、AI agent与copilot",
+      "revenue": {
+        "metric": null,
+        "value": null,
+        "currency": null,
+        "period": null,
+        "scope": "该产品收入",
+        "grade": "UNKNOWN",
+        "note": "本轮核查未取得足够的产品独立收入证据；不等于收入为0"
+      },
+      "pricing": {
+        "snapshot_date": "2026-11-30",
+        "text": "Growth USD19/席/月年付折算；Pro55；Copilot USD29/席/月；追加AI USD49/100 sessions",
+        "checkout_verified": false
+      },
+      "users": {
+        "value": null,
+        "metric": "UNKNOWN"
+      },
+      "team_size": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "acquisition": "免费试用/集成与官网销售；本轮未核获客效率",
+      "risks_and_unknowns": [
+        "500免费AI sessions仅每账号一次；Email session定义为首邮后72小时，不能与消息数比较；集团营收未用于AI单品",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "sources": [
+        {
+          "url": "https://www.freshworks.com/freshdesk/pricing/",
+          "purpose": "官方采购/功能证据或明确标注的合作采购线索",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "url": "https://www.freshworks.com/freshdesk/",
+          "purpose": "功能/范围/价格边界",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "review_depth": "LEAD_CHECKED",
+      "deep_revenue_case_complete": false,
+      "observed_at": "2026-11-30",
+      "review_group": "support_platform_procurement",
+      "unknowns": [
+        "500免费AI sessions仅每账号一次；Email session定义为首邮后72小时，不能与消息数比较；集团营收未用于AI单品",
+        "付费人数/净收入/净利润/流失率/实际CAC均未核验"
+      ],
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-XIANZHI-001",
+      "product": "闲鱼智控",
+      "category": "闲鱼规则回复与数字商品履约工具（非已证LLM客服）",
+      "icp": "需要按付款/库存交付卡密或资料、处理重复咨询的小卖家；多账号需求可选",
+      "pricing": {
+        "currency": "CNY",
+        "monthly": {
+          "basic": 19,
+          "advanced": 29
+        },
+        "annual": {
+          "basic": 178,
+          "advanced": 278
+        },
+        "unit": "授权码；可激活2台电脑",
+        "basic_account_limit": "每台电脑1个闲鱼账号",
+        "advanced_account_limit": "公开标价为不限；作者建议一机不达10店，稳定容量未测",
+        "annual_customization": "可与作者商量定制和优先处理；交付上限UNKNOWN",
+        "checkout_verified": false
+      },
+      "pricing_source_date": "2026-11-30页面快照",
+      "users_type": "作者自用店铺运行量，不是软件用户数",
+      "usage_evidence": "截至2026-10-28作者自报自动发货2229单、回复2519条",
+      "acquisition": {
+        "observed": [
+          "教程与B站演示链接",
+          "作者GitHub产品发布仓库",
+          "官网下载/试用→QQ群咨询→激活码",
+          "2026-11-18上线邀请机制，双方各得购买时长10%"
+        ],
+        "unverified": [
+          "渠道流量",
+          "激活/付费转化",
+          "完全CAC",
+          "续费与邀请贡献"
+        ],
+        "reward_not_cash_commission": true
+      },
+      "business_value": "付款后履约、回复、异常提醒与明细对账",
+      "limits": "软件销量/续费/GMV/利润未知；官方明确第三方非闲鱼官方；未验证平台接入许可",
+      "urls": [
+        "https://xianyu.dongeai.com/"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "software",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "DEEP_DESK_REVIEW",
+      "review_group": "china_independent_tools",
+      "paid_job": "付款后履约、回复、异常提醒与明细对账",
+      "users": "作者自用店铺运行量，不是软件用户数",
+      "sources": [
+        {
+          "url": "https://xianyu.dongeai.com/",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "id": "XZ-02",
+          "url": "https://github.com/dev-longshun/xianyu-zhikong/blob/1d51720836654d65f245cf48a8ca8fa48421f57a/README.md",
+          "access": "github_connector",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "XZ-03",
+          "url": "https://xianyu.dongeai.com/pricing/",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "XZ-04",
+          "url": "https://xianyu.dongeai.com/tutorials/multi-quantity-delivery/",
+          "published_date": "2026-11-13",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "XZ-05",
+          "url": "https://xianyu.dongeai.com/tutorials/keyword-reply/",
+          "published_date": "2026-11-08",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "XZ-06",
+          "url": "https://xianyu.dongeai.com/tutorials/overnight-delivery/",
+          "published_date": "2026-11-17",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "XZ-07",
+          "url": "https://xianyu.dongeai.com/changelog/",
+          "latest_version": "v2.2.1",
+          "latest_date": "2026-11-25",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "deep_review": {
+        "audit_status": "COMMERCIAL_MODEL_DEEP_REVIEW_COMPLETE_FINANCIALS_UNKNOWN",
+        "strict_deep_review_count_eligible": true,
+        "verified_revenue_case": false,
+        "product_scope": "面向闲鱼数字商品卖家的本地桌面运营/规则自动回复/履约工具；没有据此确认LLM知识库问答",
+        "repository": {
+          "full_name": "dev-longshun/xianyu-zhikong",
+          "default_branch": "main",
+          "sha": "1d51720836654d65f245cf48a8ca8fa48421f57a",
+          "source_code_available": false,
+          "scope": "产品介绍、安装包与反馈仓库；README明确不是开源"
+        },
+        "buyer": "店铺经营者",
+        "alternatives": [
+          "手工客服与发货",
+          "平台已有功能",
+          "关键词工具",
+          "其他自动发货工具"
+        ],
+        "business_metrics": {
+          "software_revenue": "UNKNOWN",
+          "mrr": "UNKNOWN",
+          "arr": "UNKNOWN",
+          "paid_users": "UNKNOWN",
+          "profit": "UNKNOWN",
+          "team_size": "UNKNOWN",
+          "cac": "UNKNOWN",
+          "retention": "UNKNOWN",
+          "gmv": "UNKNOWN"
+        },
+        "excluded_metrics": [
+          {
+            "claim": "自动发货2229单、自动回复2519条",
+            "as_of": "2026-10-28",
+            "scope": "作者几个自用店铺的累计执行",
+            "reason": "非软件销量、用户、收入或利润"
+          }
+        ],
+        "workflow_evidence": [
+          "包含/精确关键词、商品范围、分组与同会话只回一次",
+          "库存不足整单不发；未知件数不按默认1件发；退款停止",
+          "离线订单与发送不确定由人工核对",
+          "官方更新记录存在登录、商品读取、发货事件修复"
+        ],
+        "cost_counterexample": {
+          "type": "RESEARCH_ASSUMPTION_NOT_COMPANY_FINANCIALS",
+          "labor_per_hour_cny": 100,
+          "basic_monthly_support_minutes_before_all_other_costs": 11.4,
+          "basic_monthly_support_minutes_at_70pct_contribution_before_other_costs": 3.42,
+          "basic_annual_equivalent_support_minutes_at_70pct_before_other_costs": 2.67,
+          "other_costs": "支付、分发、维护、返利时长、定制与固定成本尚未计"
+        },
+        "opendesk_implication": "TOP3需证明相对规则/履约低价工具的独立增量价值；不能以已有Browser能力推导稳定全自动托管",
+        "gaps": [
+          "无软件收入/利润/付费用户证据",
+          "平台许可未知",
+          "闭源安装版未运行",
+          "B站链接412未完整播放",
+          "年付定制工时未知"
+        ]
+      },
+      "deep_revenue_case_complete": false,
+      "unknowns": "软件销量/续费/GMV/利润未知；官方明确第三方非闲鱼官方；未验证平台接入许可",
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "一位作者陈述自己使用Coze+Claude Code搭建；完整团队规模UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-XINAYU-002",
+      "product": "Xianyu Smart2.0 / xinayu_agent_kefu",
+      "category": "个人开源闲鱼客服与店铺自用",
+      "icp": "闲鱼小商家",
+      "pricing": "开源/赞助入口；软件收费未知",
+      "users_type": "作者自报累计咨询500+；不是软件客户",
+      "acquisition": "B站教学/演示→GitHub→飞书教程/交流群",
+      "business_value": "多条消息聚合、图片理解、跨商品会话上下文",
+      "limits": "无支付凭证、退款/商品成本/毛利未知；视频直接打开412，未观看完整视频；发布者昵称未核实；未确认用户原视频",
+      "urls": [
+        "https://www.bilibili.com/video/BV1GBkMBmEHk/",
+        "https://github.com/xinxinxiangrong1994/xinayu_agent_kefu/blob/f2d98a1ad6cf031a550a3b4a126ac3418ecc5a86/README.md"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "seller_GMV_CNY",
+        "reported_value": "5000",
+        "period": "视频简介称7天；截至2026-01-19",
+        "scope": "作者店铺商品成交额；software_revenue=UNKNOWN",
+        "grade": "C",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "LEAD_CHECKED",
+      "review_group": "china_independent_tools",
+      "paid_job": "多条消息聚合、图片理解、跨商品会话上下文",
+      "users": "作者自报累计咨询500+；不是软件客户",
+      "sources": [
+        {
+          "url": "https://www.bilibili.com/video/BV1GBkMBmEHk/",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "url": "https://github.com/xinxinxiangrong1994/xinayu_agent_kefu/blob/f2d98a1ad6cf031a550a3b4a126ac3418ecc5a86/README.md",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        }
+      ],
+      "deep_revenue_case_complete": false,
+      "video_publisher": "此生不吃姜（搜索元数据核对；未完整播放）",
+      "software_revenue": "UNKNOWN；所报5000元是卖家GMV",
+      "unknowns": "无支付凭证、退款/商品成本/毛利未知；视频直接打开412，未观看完整视频；发布者昵称未核实；未确认用户原视频",
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-HUIYOU-003",
+      "product": "回柚",
+      "category": "聊天侧边AI客服副驾",
+      "icp": "以人工接待为主、需要共享话术与主管审核的小客服团队（据作者定位推断，未访谈）",
+      "pricing": {
+        "free": "本地话术，无需登录",
+        "paid": "团队版AI建议及协作，数字价格UNKNOWN",
+        "checkout_verified": false
+      },
+      "users_type": "官网/README演示数据，不计真实用户",
+      "acquisition": {
+        "observed": [
+          "Customer-Agent README顶部、演示、介绍带不同utm_content导流回柚"
+        ],
+        "unverified": [
+          "点击",
+          "下载",
+          "激活",
+          "成交",
+          "CAC",
+          "续费"
+        ],
+        "independent_source_families": 1
+      },
+      "business_value": "商品知识与店铺规则依据，人工改稿确认，优质话术主管审核后团队共享",
+      "limits": "huiuai.cn本轮访问失败；收入/实际价格/客户未知；不得把Customer-Agent仓库Star归到回柚付费用户",
+      "urls": [
+        "https://github.com/JC0v0/Customer-Agent/blob/172f67867bcf2bc2d2d41400009655fd813f001c/README.md",
+        "https://huiuai.cn/"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "software",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "PARTIAL_PRODUCT_REVIEW",
+      "review_group": "china_independent_tools",
+      "paid_job": "商品知识与店铺规则依据，人工改稿确认，优质话术主管审核后团队共享",
+      "users": "官网/README演示数据，不计真实用户",
+      "sources": [
+        {
+          "url": "https://github.com/JC0v0/Customer-Agent/blob/172f67867bcf2bc2d2d41400009655fd813f001c/README.md",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "url": "https://huiuai.cn/",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "id": "HY-02",
+          "url": "https://github.com/JC0v0/Customer-Agent/blob/172f67867bcf2bc2d2d41400009655fd813f001c/assets/huiyou/reply-demo.gif",
+          "access": "github_connector+image_inspection",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "HY-03",
+          "url": "https://github.com/JC0v0/Customer-Agent/commit/96c95890ee41aa2f2b3987f7b82c7639cef0e52f",
+          "access": "github_connector",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "deep_review": {
+        "audit_status": "PRODUCT_AND_DISTRIBUTION_DEEP_CHECK_COMPLETE_COMMERCIAL_REVIEW_PARTIAL",
+        "strict_deep_review_count_eligible": false,
+        "verified_revenue_case": false,
+        "product_scope": "聊天窗口旁的人工确认、带依据回复与话术团队协作；与Customer-Agent是同作者产品，不等于同一代码",
+        "evidence_repository": {
+          "full_name": "JC0v0/Customer-Agent",
+          "default_branch": "main",
+          "sha": "172f67867bcf2bc2d2d41400009655fd813f001c",
+          "source_scope": "作者README的回柚段落及演示GIF；不是回柚商业产品源码",
+          "intro_commit": "96c95890ee41aa2f2b3987f7b82c7639cef0e52f",
+          "intro_date": "2026-11-05"
+        },
+        "business_metrics": {
+          "software_revenue": "UNKNOWN",
+          "mrr": "UNKNOWN",
+          "arr": "UNKNOWN",
+          "paid_users": "UNKNOWN",
+          "profit": "UNKNOWN",
+          "team_size": "UNKNOWN",
+          "cac": "UNKNOWN",
+          "retention": "UNKNOWN"
+        },
+        "excluded_metrics": [
+          {
+            "claim": "Customer-Agent Stars/免费安装/作者GIF会话与14条话术",
+            "reason": "不得归属回柚收入或真实客户规模"
+          }
+        ],
+        "ui_evidence": {
+          "type": "AUTHOR_DEMO_NOT_RUNTIME_TEST",
+          "gif_blob_sha": "17c5f7cd7b486df9af79bd022bca524f5a6b177f",
+          "frames": 27,
+          "inspected_representative_frames": [
+            0,
+            13,
+            26
+          ],
+          "visible": [
+            "商品标签",
+            "AI候选",
+            "依据5",
+            "填入/发送",
+            "可改稿",
+            "公司/小组/私人话术",
+            "填入后收藏"
+          ],
+          "demonstration_data": true
+        },
+        "cost_counterexample": {
+          "type": "INFERENCE_NOT_MEASURED",
+          "drivers": [
+            "知识录入和审核",
+            "同步与版本更新",
+            "双平台客户端",
+            "跟随聊天入口",
+            "模型调用",
+            "团队支持"
+          ],
+          "free_substitute": "免费本地话术使付费必须证明AI/协作增量"
+        },
+        "opendesk_implication": "带来源+人工确认已有直接国内竞品；应实测单软件版本/配置知识与全流程省时，不能称组合独特",
+        "gaps": [
+          "官网https/http/www均读取失败",
+          "只有同一作者材料家族；镜像不是独立证据",
+          "数字价格/合同/客户/创业收入原帖未获",
+          "回柚代码与许可未读",
+          "未运行"
+        ]
+      },
+      "deep_revenue_case_complete": false,
+      "unknowns": "huiuai.cn本轮访问失败；收入/实际价格/客户未知；不得把Customer-Agent仓库Star归到回柚付费用户",
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-JINXIAO-004",
+      "product": "ChatGPT-On-CS / 金销智服",
+      "category": "电商AI聚合客服/开源导流商业SaaS",
+      "icp": "多平台电商客服与运营团队",
+      "pricing": {
+        "core_customer_service": "UNKNOWN/预约演示",
+        "shenduoduo_app": "按年，基础/企业，授权店铺数与年度用量区分；数字价格UNKNOWN",
+        "not_family_wide_price": true,
+        "checkout_verified": false
+      },
+      "users_type": "官网接待量/32人在线是产品示意；不是付费/员工人数",
+      "acquisition": {
+        "observed": [
+          "GitHub多位置UTM→官网/应用/内容",
+          "README六段介绍视频入口，未完整播放",
+          "官网平台问题内容栏目自报82篇",
+          "演示/客户端/企业微信咨询"
+        ],
+        "unverified": [
+          "流量",
+          "搜索排名",
+          "线索质量",
+          "转化",
+          "CAC",
+          "付费留存"
+        ]
+      },
+      "business_value": "商品学习→场景训练→AI接待→人工接管→经营统计",
+      "limits": "官方ROI计算器691200元是估算人力节省，非营收/利润；标准AGPL与README商业授权措辞需核清；仓库/品牌只计一个家族",
+      "urls": [
+        "https://github.com/cs-lazy-tools/ChatGPT-On-CS/blob/2af901b00f42ce871ea07b3ab1f9919c2b2f33a2/README.md",
+        "https://github.com/cs-lazy-tools/ChatGPT-On-CS/blob/2af901b00f42ce871ea07b3ab1f9919c2b2f33a2/LICENSE",
+        "https://jinxiaoai.com/"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "software",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "DEEP_DESK_REVIEW",
+      "review_group": "china_independent_tools",
+      "paid_job": "商品学习→场景训练→AI接待→人工接管→经营统计",
+      "users": "官网接待量/32人在线是产品示意；不是付费/员工人数",
+      "sources": [
+        {
+          "url": "https://github.com/cs-lazy-tools/ChatGPT-On-CS/blob/2af901b00f42ce871ea07b3ab1f9919c2b2f33a2/README.md",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "url": "https://github.com/cs-lazy-tools/ChatGPT-On-CS/blob/2af901b00f42ce871ea07b3ab1f9919c2b2f33a2/LICENSE",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "url": "https://jinxiaoai.com/",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "id": "JX-02",
+          "url": "https://jinxiaoai.com/ai-customer-service",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-03",
+          "url": "https://jinxiaoai.com/about",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-04",
+          "url": "https://jinxiaoai.com/apps",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-05",
+          "url": "https://jinxiaoai.com/apps/negative_review_appeal",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-06",
+          "url": "https://jinxiaoai.com/privacy",
+          "published_date": "2026-08-25",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-08",
+          "url": "https://jinxiaoai.com/news",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-09",
+          "url": "https://jinxiaoai.com/apps/goods_qa_sink",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-10",
+          "url": "https://jinxiaoai.com/apps/collection_inspection",
+          "observed_at": "2026-11-30"
+        },
+        {
+          "id": "JX-11",
+          "url": "https://jinxiaoai.com/download",
+          "observed_at": "2026-11-30"
+        }
+      ],
+      "deep_review": {
+        "audit_status": "COMMERCIAL_MODEL_DEEP_REVIEW_COMPLETE_FINANCIALS_UNKNOWN",
+        "strict_deep_review_count_eligible": true,
+        "verified_revenue_case": false,
+        "product_scope": "电商聚合客服、按店铺知识回复、人工协作与可独立开通订单/知识应用；同一家族计一次",
+        "repository": {
+          "full_name": "cs-lazy-tools/ChatGPT-On-CS",
+          "default_branch": "main",
+          "sha": "2af901b00f42ce871ea07b3ab1f9919c2b2f33a2",
+          "license": "AGPL-3.0 text; README commercial authorization wording requires scope clarification"
+        },
+        "buyer": "店铺经营者/客服运营负责人",
+        "declared_operator": "金销数据（深圳）有限公司；官网自报，未工商独立核验",
+        "business_metrics": {
+          "software_revenue": "UNKNOWN",
+          "mrr": "UNKNOWN",
+          "arr": "UNKNOWN",
+          "paid_users": "UNKNOWN",
+          "profit": "UNKNOWN",
+          "team_size": "UNKNOWN",
+          "cac": "UNKNOWN",
+          "retention": "UNKNOWN"
+        },
+        "excluded_metrics": [
+          {
+            "claim": "首页年度收益691200 CNY",
+            "reason": "ROI估算，不是收入/利润"
+          },
+          {
+            "claim": "32人客服在线/接待量/商品数",
+            "reason": "产品示意界面，不是公司团队规模或付费用户"
+          }
+        ],
+        "workflow_evidence": [
+          "按店铺子账号接入，商品与知识同步",
+          "可先人工点击发送，再按模式开放自动接待",
+          "知识不足/价格赔付/复杂售后按规则转人工",
+          "14应用/6上线是厂商声称，单独开通共享知识",
+          "商品未命中问题运营与会话规则抽检"
+        ],
+        "cost_counterexample": {
+          "type": "INFERENCE_NOT_MEASURED",
+          "drivers": [
+            "平台接入变化",
+            "云端接待资源",
+            "资料同步/知识维护",
+            "模型",
+            "接管及客服支持",
+            "顾问上线",
+            "各订单应用权限与履约责任"
+          ],
+          "operator_contract_and_provider_runtime_not_verified": true
+        },
+        "opendesk_implication": "先人工的采用路径、知识沉淀及应用组合已存在供给；聚焦软件客服客群和可测增量，不扩多平台框架",
+        "gaps": [
+          "核心价与实际成交未知",
+          "无收入/利润/用户/团队证明",
+          "商用与开源是否同版本未知",
+          "来源展示不等于运行质量",
+          "完整许可/依赖审计未做",
+          "未确认平台授权"
+        ]
+      },
+      "deep_revenue_case_complete": false,
+      "unknowns": "官方ROI计算器691200元是估算人力节省，非营收/利润；标准AGPL与README商业授权措辞需核清；仓库/品牌只计一个家族",
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-EYY-005",
+      "product": "易歪歪",
+      "category": "客服话术/快捷回复",
+      "icp": "个人电商客服和轻团队",
+      "pricing": "公开旧价格页：免费本地；VIP48 CNY/年、76/2年、98/3年；当前结算价UNKNOWN",
+      "users_type": "UNKNOWN",
+      "acquisition": "免费本地版本→专业云同步/批量操作/快捷键",
+      "business_value": "减少重复输入、话术存储检索与备份",
+      "limits": "价格页页脚2016–2022，时效待核；存在大量近似域名，本次只保留已读取价格页，不宣称支付核验",
+      "urls": [
+        "https://www.eyy250.com/price.html"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "software",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "LEAD_CHECKED",
+      "review_group": "china_independent_tools",
+      "paid_job": "减少重复输入、话术存储检索与备份",
+      "users": "UNKNOWN",
+      "sources": [
+        {
+          "url": "https://www.eyy250.com/price.html",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        }
+      ],
+      "deep_revenue_case_complete": false,
+      "unknowns": "价格页页脚2016–2022，时效待核；存在大量近似域名，本次只保留已读取价格页，不宣称支付核验",
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-LTB-006",
+      "product": "聊天宝",
+      "category": "跨应用团队话术",
+      "icp": "高频接待客服团队",
+      "pricing": "官方介绍页称低至50 CNY/账号/年，实际套餐及AI额度UNKNOWN",
+      "users_type": "官网覆盖平台不是客户数",
+      "acquisition": "官网下载/试用、行业模板与内容页",
+      "business_value": "部门共享话术、搜索、图文视频、多端同步、导入导出",
+      "limits": "介绍页9年与About 2011起运营页面时效不同；不采用更新不明的规模/效率当实测，利润未知",
+      "urls": [
+        "https://www.bangkefu.com/intro.html",
+        "https://www.bangkefu.com/about.html"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "software",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "LEAD_CHECKED",
+      "review_group": "china_independent_tools",
+      "paid_job": "部门共享话术、搜索、图文视频、多端同步、导入导出",
+      "users": "官网覆盖平台不是客户数",
+      "sources": [
+        {
+          "url": "https://www.bangkefu.com/intro.html",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "url": "https://www.bangkefu.com/about.html",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        }
+      ],
+      "deep_revenue_case_complete": false,
+      "unknowns": "介绍页9年与About 2011起运营页面时效不同；不采用更新不明的规模/效率当实测，利润未知",
+      "financial_success_verified": false
+    },
+    {
+      "region": "CN",
+      "observed_date": "2026-11-30",
+      "paid_users": "UNKNOWN",
+      "profit": "UNKNOWN",
+      "team_size": "UNKNOWN",
+      "cac": "UNKNOWN",
+      "retention": "UNKNOWN",
+      "id": "CN-PILOT-007",
+      "product": "xianyu-pilot / xianyu-pilot-pro家族",
+      "category": "开源闲鱼运营与技术服务",
+      "icp": "闲鱼多账号卖家及需要托管/定制的商家",
+      "pricing": "定制/托管/商业服务咨询；公开价格UNKNOWN",
+      "users_type": "仓库关注度不可当客户数",
+      "acquisition": "开源README/交流群→定制功能、商业版服务与运维托管",
+      "business_value": "消息、订单、卡密和异常状态统一处理",
+      "limits": "旧版已停止维护；新pro未做源码实审；不能从开源/商业二字推定已赚钱",
+      "urls": [
+        "https://github.com/dameng2026/xianyu-pilot/blob/12c664454cce6ba4cd0995ee6baed1aad94905f1/README.md",
+        "https://github.com/dameng2026/xianyu-pilot-pro"
+      ],
+      "observed_at": "2026-11-30",
+      "revenue": {
+        "metric": "UNKNOWN",
+        "reported_value": "UNKNOWN",
+        "period": "UNKNOWN",
+        "scope": "software",
+        "grade": "UNKNOWN",
+        "independently_audited_net_profit": false
+      },
+      "review_depth": "LEAD_CHECKED",
+      "review_group": "china_independent_tools",
+      "paid_job": "消息、订单、卡密和异常状态统一处理",
+      "users": "仓库关注度不可当客户数",
+      "sources": [
+        {
+          "url": "https://github.com/dameng2026/xianyu-pilot/blob/12c664454cce6ba4cd0995ee6baed1aad94905f1/README.md",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        },
+        {
+          "url": "https://github.com/dameng2026/xianyu-pilot-pro",
+          "observed_at": "2026-11-30",
+          "purpose": "原始来源入口；读取限制见本记录limits或深审"
+        }
+      ],
+      "deep_revenue_case_complete": false,
+      "unknowns": "旧版已停止维护；新pro未做源码实审；不能从开源/商业二字推定已赚钱",
+      "financial_success_verified": false
+    }
+  ],
+  "media": [
+    {
+      "id": "VID-INT-001",
+      "product": "Chatbase",
+      "title": "How I Built A $1M Business in 117 Days",
+      "publisher": "Starter Story",
+      "published_at": "2025-07-02",
+      "url": "https://www.youtube.com/watch?v=E_sPvPHwpuk",
+      "transcript_url": "https://www.starterstory.com/yasser",
+      "review_status": "出版者原始访谈文字已读；未独立完整播放视频",
+      "evidence_grade": "C",
+      "scope": "创始人历史收入/获客叙述；采访约$6.8mARR与标题$1m为不同时间，不当2026新数据",
+      "useful_sections": "2:12 viral tweet；3:30 build in public；5:47 117 days；7:10 numbers；7:36 PLG",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-INT-002",
+      "product": "Superpower",
+      "title": "How I Built It: $20K/Month Chrome Extension",
+      "publisher": "Starter Story",
+      "published_at": "2024-08-18",
+      "url": "https://www.youtube.com/watch?v=ty9ZcimL6VE",
+      "transcript_url": "https://www.starterstory.com/stories/how-i-built-it-20k-month-chrome-extension",
+      "review_status": "出版者原始视频文字已读；未完整播放",
+      "evidence_grade": "C",
+      "scope": "历史$20–30kMRR与扩展/通讯组合；不是仅扩展当前订阅收入",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-INT-003",
+      "product": "SiteGPT",
+      "title": "How I Grew My App to $13K/month (Even Though I Hate Marketing)",
+      "publisher": "Starter Story",
+      "published_at": "2026-01-07（搜索索引元数据）",
+      "url": "https://www.youtube.com/watch?v=Adl5_lJfkEE",
+      "transcript_url": "UNKNOWN",
+      "review_status": "仅视频元数据；YouTube打开限流，未读取字幕/未播放",
+      "evidence_grade": "D_METADATA_ONLY",
+      "scope": "标题仅为进一步核查线索，不作为收入与获客事实来源；使用2023原采访/2026联创帖核事实",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "AUD-INT-004",
+      "product": "DocsBot",
+      "title": "The $1M/Year AI Business Anyone Can Start — Ep. #341",
+      "publisher": "The Koerner Office / Chris Koerner",
+      "published_at": "2026-10-06（创始人确认）",
+      "url": "https://open.spotify.com/episode/7BvPa7wXIctnqC1kR3LyIQ",
+      "transcript_url": "UNKNOWN",
+      "founder_post": "https://uglyrobot.dev/articles/the-koerner-office",
+      "review_status": "播客链接与创始人发表日期已核；未听完整节目，未把播客当视频",
+      "evidence_grade": "C_FOR_FOUNDER_POST_ONLY",
+      "scope": "创始人回顾支持问题/八个AI想法实验/代理商机会；新增关注/潜在伙伴报名不是成交收入",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-INT-005",
+      "product": "HelpKit",
+      "title": "How I Built a $10k/month SaaS",
+      "publisher": "Niche Pursuits Podcast / Jared Bauman",
+      "published_at": "2025-07-02",
+      "url": "https://www.youtube.com/watch?v=-ntK2gjitRw",
+      "transcript_url": "UNKNOWN",
+      "publisher_article": "https://www.nichepursuits.com/dominik-sobe-helpkit/",
+      "review_status": "原出版者节目说明/详细摘要已读，未完整观看，未得到逐字字幕",
+      "evidence_grade": "C_PUBLISHER_INTERVIEW_SUMMARY",
+      "scope": "创始人访谈原出版页，收入属于2025历史声明；不是2026支付验证",
+      "useful_sections": "11:24首批客户；14:00公开构建；22:33 PMF；31:04定价；46:48其他项目",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "AUD-ABI-HELP-SCOUT-20260630",
+      "product": "Help Scout",
+      "type": "original_podcast_interview",
+      "url": "https://www.startupsfortherestofus.com/episodes/episode-839-the-journey-growing-help-scout-to-35m-arr",
+      "published_at": "2026-06-30",
+      "duration": "36:15",
+      "review_status": "原始采访文字已读；未完整播放音频，不计已观看视频",
+      "sections": "7:56首批客户；26:02按contact定价；收入及早期盈利在正文",
+      "grade": "C"
+    },
+    {
+      "id": "AUD-ABI-CRISP",
+      "product": "Crisp",
+      "type": "podcast_publisher_description",
+      "url": "https://podcast.ausha.co/indie-board-session/saaspocalypse-3-baptiste-jamin-crisp",
+      "published_at": "页面07/02/2026；日期格式未进一步核",
+      "review_status": "节目简介已读；未完整收听；八位数ARR仅D级线索",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "TEXT-INT-RECALL-20260603",
+      "product": "Recall.it",
+      "type": "original_interview_transcript",
+      "url": "https://getlatka.com/companies/recallit/interviews/recallit-sankari-nair-2026",
+      "published_at": "2026-06-03",
+      "review_status": "原始联创逐字访谈已读；未核独立视频URL，不算视频",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-CN-001",
+      "product": "Xianyu Smart 2.0",
+      "type": "bilibili_video",
+      "url": "https://www.bilibili.com/video/BV1GBkMBmEHk/",
+      "publisher": "此生不吃姜",
+      "published_at": "2026-01-19",
+      "review_status": "索引/原始引用已核，网页412，未完整播放",
+      "scope": "简介自报7天5000元卖家GMV、500+咨询；非软件收入",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-CN-002",
+      "product": "闲鱼智能客服演示",
+      "type": "bilibili_video",
+      "url": "https://www.bilibili.com/video/BV1mM4y1J7KR/",
+      "publisher": "UNKNOWN",
+      "published_at": "2023-06-14",
+      "review_status": "索引/原始引用已核，网页412，未完整播放",
+      "scope": "演示，不是付费或收入证明",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-CN-003",
+      "product": "闲鱼管家部署",
+      "type": "bilibili_video",
+      "url": "https://www.bilibili.com/video/BV1kEVp6iEXb/",
+      "publisher": "Web3村长",
+      "published_at": "2026-05-29",
+      "review_status": "索引/原始引用已核，网页412，未完整播放",
+      "scope": "部署/开源介绍，不是付费或收入证明",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-CN-XZ-01",
+      "product": "闲鱼智控离线补发",
+      "type": "bilibili_video",
+      "url": "https://www.bilibili.com/video/BV1iTst6BE9p/",
+      "publisher": "官网教程引用，昵称未核",
+      "published_at": "UNKNOWN",
+      "review_status": "索引/原始引用已核，网页412，未完整播放",
+      "scope": "官方产品教程，不是创业收入访谈",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-CN-XZ-02",
+      "product": "闲鱼智控多件发货",
+      "type": "bilibili_video",
+      "url": "https://www.bilibili.com/video/BV17TWy6SEmn/",
+      "publisher": "官网教程引用，昵称未核",
+      "published_at": "UNKNOWN",
+      "review_status": "索引/原始引用已核，网页412，未完整播放",
+      "scope": "官方产品教程，不是创业收入访谈",
+      "matches_users_original_video": "UNKNOWN"
+    },
+    {
+      "id": "VID-CN-XZ-03",
+      "product": "闲鱼智控关键词规则",
+      "type": "bilibili_video",
+      "url": "https://www.bilibili.com/video/BV1LZ4g6bEhY/",
+      "publisher": "官网教程引用，昵称未核",
+      "published_at": "UNKNOWN",
+      "review_status": "索引/原始引用已核，网页412，未完整播放",
+      "scope": "官方产品教程，不是创业收入访谈",
+      "matches_users_original_video": "UNKNOWN"
+    }
+  ],
+  "source_projects": {
+    "shaxiu/XianyuAutoAgent": {
+      "branch": "main",
+      "sha": "540bbc26cf02ee6348d997843942776a9be9460b"
+    },
+    "zhinianboke/xianyu-auto-reply": {
+      "branch": "main",
+      "sha": "89cfe973954e1ecd3b0dd6c93b1ae8d4a12716a5"
+    },
+    "GuDong2003/xianyu-auto-reply-fix": {
+      "branch": "main",
+      "sha": "42ff2494ec9b25d95b47b492e1ab233b27baf0b0"
+    },
+    "xueshengshuma/XianyuAutoAgent": {
+      "branch": "main",
+      "sha": "22ed2e7f58e2971b31234a04b94e10006fddb223"
+    },
+    "dameng2026/xianyu-pilot": {
+      "branch": "main",
+      "sha": "12c664454cce6ba4cd0995ee6baed1aad94905f1"
+    },
+    "chenjicai2024/xianyuAIauto": {
+      "branch": "main",
+      "sha": "860f85a098db88e4ab8ad32116b8f09d8580980e"
+    },
+    "JC0v0/Customer-Agent": {
+      "branch": "main",
+      "sha": "172f67867bcf2bc2d2d41400009655fd813f001c"
+    },
+    "langgenius/dify": {
+      "branch": "main",
+      "sha": "3358a6858e1220c50809f8bfbf4b85fbd01cb500"
+    },
+    "labring/FastGPT": {
+      "branch": "main",
+      "sha": "f42c7ee40083e03ccd8f53d42b4275d8caff9c88"
+    },
+    "infiniflow/ragflow": {
+      "branch": "main",
+      "sha": "70ed4c95d7eb4af7d893da7d340a4a02550a3b50"
+    },
+    "1Panel-dev/MaxKB": {
+      "branch": "v2",
+      "sha": "aabcfb3dbeac5b57eca2375ed7b1ef2a77bb59b3"
+    },
+    "Mintplex-Labs/anything-llm": {
+      "branch": "master",
+      "sha": "b01447009150507ae0cfd1304e3492fcaf2a92d8"
+    },
+    "xinxinxiangrong1994/xinayu_agent_kefu": {
+      "branch": "main",
+      "sha": "f2d98a1ad6cf031a550a3b4a126ac3418ecc5a86"
+    },
+    "cs-lazy-tools/ChatGPT-On-CS": {
+      "branch": "main",
+      "sha": "2af901b00f42ce871ea07b3ab1f9919c2b2f33a2"
+    }
+  },
+  "closed_source_release_references": {
+    "dev-longshun/xianyu-zhikong": {
+      "branch": "main",
+      "sha": "1d51720836654d65f245cf48a8ca8fa48421f57a",
+      "status": "release/readme repository; author explicitly does not provide product source; not OSS reuse"
+    }
+  }
+}
