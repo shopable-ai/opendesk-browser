@@ -19,7 +19,7 @@ import {showTrustedUpdateToast} from './update-notice-page.js';
 import {UPDATE_NOTICE_PROTOCOL,UPDATE_NOTICE_STORE,UPDATE_NOTICE_LOCK,
   readUpdateNoticeState,appendTrustedRelease,trustedUpdateReleaseKey,
   browserUpdateReleaseKey,claimUpdateToast,acknowledgeUpdateToast,
-  actOnUpdateToast,setNoticePreference,updateNoticeSnapshot,
+  actOnUpdateToast,updateNoticeSnapshot,
   formatUpdateBadgeCount,sameUpdateSource} from './update-notice-state.js';
 
 const safeOrigins=new Set(['https://chatgpt.com','https://chat.deepseek.com',
@@ -462,23 +462,6 @@ export function installUpdateNoticeService({api=globalThis.chrome,now=()=>Date.n
       if(message.kind==='list'){
         if(message.fresh!==undefined&&message.fresh!==true)throw fail('E_UPDATE_OPERATION');
         return replyList({fresh:message.fresh===true});
-      }
-      if(message.kind==='set-mode'){
-        if(typeof message.mode!=='string'||(message.toolId!==null&&message.toolId!==undefined&&
-          typeof message.toolId!=='string'))throw fail('E_UPDATE_PREFERENCE');
-        const saved=await mutate(state=>setNoticePreference(state,
-          {mode:message.mode,toolId:message.toolId||null},now()));
-        if(message.mode!=='toast+inbox'){
-          // Persisted leases survive a Worker restart, unlike an in-memory map.
-          const claims=new Map(Object.values(saved.records).filter(row=>row.claim?.ackedAt>0)
-            .map(row=>[row.claim.token,row.claim.tabId]));
-          for(const [token,tabId] of claims){
-            liveClaims.delete(token);
-            void Promise.resolve(api.tabs.sendMessage(tabId,{protocol:UPDATE_NOTICE_PROTOCOL,
-              kind:'hide',token})).catch(()=>{});
-          }
-        }
-        return replyList();
       }
       if(message.kind==='action'){
         if(typeof message.key!=='string')throw fail('E_UPDATE_ACTION');
