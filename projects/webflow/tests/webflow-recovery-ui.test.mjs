@@ -223,9 +223,10 @@ for(const state of ['missing','removed','disabled','initialization','changed'])t
 // CONSUMER also covers direct configure, unsupported Host and duplicate clicks.
 // Legacy AppStorage CAS/readback, read/stop races, UNKNOWN, Results and notices
 // remain below; UI-only configure never substitutes for an Authority admission fence.
-test('opening Web Flow recognizes the verified Baidu upgrade by its exact package identity',async t=>{
-  const pkg=JSON.parse(readFileSync(new URL('../../../task-packs/baidu.search/releases/baidu.search.top3.v1.opendesk-task.json',import.meta.url),'utf8'));
+test('opening Web Flow recognizes the verified Baidu reinstall by its exact package identity',async t=>{
   const host=sdk();
+  // A moving v1 alias is not an approved installed identity; use the reviewed immutable release.
+  const pkg=readReviewedSearchTask(config.delegatedTasks.find(pin=>pin.taskId==='baidu.search.top3'));
   host.pins[0]={taskId:pkg.manifest.taskId,version:pkg.manifest.version,
     manifestHash:pkg.manifestHash,contentHash:pkg.manifest.program.sourceHash,
     installationId:'install-'+pkg.manifest.taskId,generation:2};
@@ -241,6 +242,23 @@ test('opening Web Flow recognizes the verified Baidu upgrade by its exact packag
   assert.ok(taskCard(f).textContent.includes(pkg.manifest.description));
   await f.click('运行',taskCard(f));
   assert.deepEqual(host.calls.find(c=>c.name==='tasks.configure').args,{task:host.pins[0]});
+});
+
+test('opening Web Flow rejects a newer Baidu alias unless its package identity is reviewed',async t=>{
+  const pkg=JSON.parse(readFileSync(new URL('../../../task-packs/baidu.search/releases/baidu.search.top3.v1.opendesk-task.json',import.meta.url),'utf8'));
+  const host=sdk();
+  assert.notEqual(pkg.manifestHash,host.pins[0].manifestHash,'fixture must represent an unreviewed identity');
+  host.pins[0]={taskId:pkg.manifest.taskId,version:pkg.manifest.version,
+    manifestHash:pkg.manifestHash,contentHash:pkg.manifest.program.sourceHash,
+    installationId:'install-'+pkg.manifest.taskId,generation:2};
+  host.taskRead=taskId=>taskId===pkg.manifest.taskId?
+    {task:host.pins[0],manifest:pkg.manifest,runtimeCurrent:true}:
+    {task:host.pins.find(p=>p.taskId===taskId),manifest:manifests.get(taskId),runtimeCurrent:true};
+  const f=await mount(t,host);await f.click('脚本');
+  const card=taskCard(f);
+  assert.match(card.textContent,/固定版本不匹配/);
+  assert.equal(f.find('运行',card).disabled,true);
+  assert.equal(host.calls.some(c=>['tasks.configure','tasks.start','tasks.prepare'].includes(c.name)),false);
 });
 
 const starts=host=>host.calls.filter(c=>c.name==='tasks.start');
