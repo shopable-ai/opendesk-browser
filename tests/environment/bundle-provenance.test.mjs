@@ -161,7 +161,7 @@ test('reviewed WebFlow task intent parser retains five exact fixed admissions',(
   for(const target of ['sw.js','ui/tool-shell.js','agents/web-task-content.js',
     'agents/chatgpt-fixed-bridge.js','native-agent/settings.js']){
     const result=describeBundle({chunk:{fileName:target,modules},lock:{packages:{}}});
-    assert.equal(result.modules[0].reviewedFirstPartyBlob,'50a7ec4bd3d8707ba53724efdc378cd98c2404d6');
+    assert.equal(result.modules[0].reviewedFirstPartyBlob,'bee06d056befd9efdcbb4d2d7966d5cabc469762');
   }
   for(const target of ['native-agent/transport.js','framework/sdk-main.js','scripting/sandbox/worker-runtime.js',
     'agents/page-relay.js','ui/sidebar-tool-host.js']){
@@ -192,7 +192,7 @@ test('actual fixed entry graphs retain every reviewed WebFlow intent consumer',a
     const record=describeBundle({chunk:{fileName:target,modules:{[resolve(path)]:{
       renderedLength:output.inputs[path].bytesInOutput,originalLength:metafile.inputs[path].bytes
     }}},lock:{packages:{}}});
-    assert.equal(record.modules[0].reviewedFirstPartyBlob,'50a7ec4bd3d8707ba53724efdc378cd98c2404d6');
+    assert.equal(record.modules[0].reviewedFirstPartyBlob,'bee06d056befd9efdcbb4d2d7966d5cabc469762');
   }
 });
 
@@ -250,7 +250,7 @@ test('reviewed WebFlow intent source pin rejects mutated and symlinked content',
     chunk:{fileName,modules:{[file]:{renderedLength:1,originalLength:1}}},root,lock:{packages:{}}
   }));
   for(const input of inputs)
-    assert.equal(describeBundle(input).modules[0].reviewedFirstPartyBlob,'50a7ec4bd3d8707ba53724efdc378cd98c2404d6');
+    assert.equal(describeBundle(input).modules[0].reviewedFirstPartyBlob,'bee06d056befd9efdcbb4d2d7966d5cabc469762');
   await writeFile(file,Buffer.concat([bytes,Buffer.from('\n// drift')]));
   for(const input of inputs)assert.throws(()=>describeBundle(input),/Trusted Web Flow source changed/);
   await rm(file);

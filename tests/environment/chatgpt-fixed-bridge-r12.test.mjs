@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {verifyManifest,SDK_AUTOMATIC_CONTENT_SCRIPTS,CHATGPT_FIXED_BRIDGE_CONTENT_SCRIPT,
-  GEMINI_FIXED_QUEUE_CONTENT_SCRIPT,PACKAGE_ENTRIES,FIXED_OUTPUTS}
+  GEMINI_FIXED_QUEUE_CONTENT_SCRIPT,MARKDOWN_VIEWER_CONTENT_SCRIPT,PACKAGE_ENTRIES,FIXED_OUTPUTS}
   from '../../scripts/verify-package.mjs';
 import assert from 'node:assert/strict';
 import {createChatGPTBridgeTriggerLedger,validChatGPTBridgeSource,installChatGPTBridgeTriggerGate,CHATGPT_BRIDGE_LEDGER_KEY}
@@ -699,7 +699,13 @@ test('root manifest retains the ChatGPT bridge and SDK scopes and limits the iso
   const manifest=JSON.parse(readFileSync(new URL('../../manifest.json',import.meta.url),'utf8'));
   assert.equal(SDK_AUTOMATIC_CONTENT_SCRIPTS.length,2);
   assert.deepEqual(manifest.content_scripts,
-    [CHATGPT_FIXED_BRIDGE_CONTENT_SCRIPT,GEMINI_FIXED_QUEUE_CONTENT_SCRIPT,...SDK_AUTOMATIC_CONTENT_SCRIPTS]);
+    [CHATGPT_FIXED_BRIDGE_CONTENT_SCRIPT,GEMINI_FIXED_QUEUE_CONTENT_SCRIPT,...SDK_AUTOMATIC_CONTENT_SCRIPTS,MARKDOWN_VIEWER_CONTENT_SCRIPT]);
+  assert.deepEqual(manifest.content_scripts[4],{matches:['file:///*'],
+    js:['markdown-viewer/markdown-viewer.js'],run_at:'document_idle',all_frames:false,world:'ISOLATED'});
+  for(const patch of [{matches:['<all_urls>']},{world:'MAIN'},{all_frames:true}]){
+    const invalid=structuredClone(manifest);Object.assign(invalid.content_scripts[4],patch);
+    assert.throws(()=>verifyManifest(invalid,{source:true}),/Only the origin-limited/);
+  }
   assert.doesNotThrow(()=>verifyManifest(manifest,{source:true}));
   const badPath=structuredClone(manifest);
   badPath.content_scripts[0].js=['agents/page-relay.js'];

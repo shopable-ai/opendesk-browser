@@ -27,7 +27,7 @@ test('legacy fixed Baidu Bridge retains its reviewed identity while separately i
     sourceHash:'586fbf0f2d16a9bd00f17dd1b5e0b94171e799a53fe2d0d6edf9b86db0121cd3',
     manifestHash:'6be4d039d123c89b51fba945d5997724de5948c3b839c1d2afa0b2dcfccd49ed'
   });
-  const pkg=JSON.parse(await readFile(new URL('../../examples/tasks/baidu.search.top3.v1.opendesk-task.json',import.meta.url),'utf8'));
+  const pkg=JSON.parse(await readFile(new URL('../../task-packs/baidu.search/releases/baidu.search.top3.v1.opendesk-task.json',import.meta.url),'utf8'));
   const available={version:pkg.manifest.version,sourceHash:pkg.manifest.program.sourceHash,manifestHash:pkg.manifestHash};
   if(available.version===pinned.version)assert.deepEqual(available,pinned);
   else assert.notEqual(available.manifestHash,pinned.manifestHash,

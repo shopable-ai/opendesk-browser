@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createWebTaskIngress} from '../../../src/page-events/web-task-ingress.js';
+import {createIssueWorkflowAuthorizationHost} from '../trusted/issue-workflow-auth-host.js';
 import {createChatGPTBridgeTriggerLedger,CHATGPT_BRIDGE_LEDGER_KEY,CHATGPT_BRIDGE_PROTOCOL}
   from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
@@ -463,7 +464,15 @@ function fixture({taskScope=scope}={}){
     verifyTaskScope:async()=>{taskChecks++;state.onTaskVerified?.();if(state.taskError)throw state.taskError;
       return {...(state.manifest??{title:'百度搜索',deadlineMs:30000}),installation:scope.installation};}});
   let ingress=newIngress();
-  const handle=(kind,body={},sender=owner)=>ingress.handle({protocol:WEB_TASK_PROTOCOL,kind,...body},sender);
+  // Mirror the static first-party business routing in src/sw.js; the generic
+  // ingress intentionally does not own Issue workflow authorization.
+  const newIssueHost=()=>createIssueWorkflowAuthorizationHost({api,loadFoundation:async()=>broker,
+    requireSettingsSender:sender=>ingress.verifySettingsSender(sender)});
+  let issueHost=newIssueHost();
+  const handle=(kind,body={},sender=owner)=>{
+    const message={protocol:WEB_TASK_PROTOCOL,kind,...body};
+    return issueHost.accepts(message)?issueHost.handle(message,sender):ingress.handle(message,sender);
+  };
   const admit=(candidateId='fresh-candidate')=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'auto-task',persistentAuto:true,
     candidateText:JSON.stringify({protocol:state.v2?'webflow.task.intent.v2':'webflow.task.intent.v1',candidateId,
       taskId:scope.taskId,args:scope.args,...(scope.returnMode!==undefined?{returnMode:scope.returnMode}:{}),...(state.v2?{}:{targetUrl:scope.targetUrl})}),
@@ -493,7 +502,7 @@ function fixture({taskScope=scope}={}){
   };
   return {state,values,sent,page,owner,panel,runs,results,handle,admit,ready,completed,
     get ledger(){return ledger;},get ingress(){return ingress;},
-    restart:({newOwner=false}={})=>{if(newOwner)owner.documentId='replacement-offscreen';ledger=newLedger();ingress=newIngress();},
+    restart:({newOwner=false}={})=>{if(newOwner)owner.documentId='replacement-offscreen';ledger=newLedger();ingress=newIngress();issueHost=newIssueHost();},
     get replyChecks(){return replyChecks;},get taskChecks(){return taskChecks;},
     approve:async()=>{await ledger.approveAuto(scope);await ledger.setAutoEnabled(true);}};
 }
