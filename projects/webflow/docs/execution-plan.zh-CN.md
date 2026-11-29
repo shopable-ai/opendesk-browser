@@ -1,3 +1,48 @@
+## 最新接续执行卡：R12.1 三种回填模式（2026-11-29）
+
+- **任务 ID：** OD-WEBFLOW-R12.1-OPTIONAL-RETURN-COMPLETION。
+- **原始目标：** 自然语言 → 固定协议 → 已安装脚本或独立新 AI 对话 B → 完整持久结果 → 按授权选择不回填、仅填原对话 A 草稿或自动发送；禁止重复创建、重复填写、重复发送及覆盖人工草稿。A/B 是动态角色。本轮不建新 Runner、Authority、数据库或多 Agent 平台。
+- **结论：** 源码已扩展三种显式模式，主要 Node 契约与生产构建已通过；真实浏览器、正式安装、完整发布门及 T16 尚未完成，整体 NOT_ACCEPTED。历史 R12 成果直接复用，不重新研究或回退。
+- **唯一下一关键任务：** 恢复同一 Mac/ego 或 Chrome 真实环境，核实实际 Web Flow 1.0.0、独立 Task 0.2.2 与加载构建身份，在此候选上完成未验证的原生闭环及有授权预算的 T16，修复剩余发布门后完成真实验收。仅重测受改动影响或证据不足的项。
+
+### 差量提交与证据
+
+| 提交 | 实际变更与验证 |
+|---|---|
+| b581c67eef33036db843cd655a40f272c15ca927 | 修复历史 Issue fixture 路由、Baidu 示例迁移路径、旧 manifest 精确断言和三个解析器来源 SHA 断言；相关 CI 通过：46273888776、46273888752（该审计随后有独立 Controller 失败）。 |
+| 984ce95e3c5e8b81636ab3e82797b0b98a4a9731 | 已提交的精确 V2 none@0.2.2 在源文档关闭后仍可结算并由可信 history 读取；关闭不恢复原网页授权，真正撤权、权限变化、跨来源读取及竞态仍拒绝。AI Chat Bridge 46274349148 两 job 成功，相关组 295/0。 |
+| d261f9f81bffcd013e4aa3d7c44a28802210bc04 | 在原 Controller/Ledger/adapter/composer 上绑定 none/draft/send；草稿独立精确回执；显式新发送正文使用标准 JSON 避免附加 Markdown/转义；超过 8192 UTF-8 字节改为明确受控结果引用，原 Durable Result 全文保留；更新状态、授权说明及预览。46275565633 contract-and-build 成功（146/0、298/0 等组，生产构建与包合同通过）；另一个 job 仅旧 0.2.2 UI 指令断言失败。 |
+| 5bf1b8c8cf1a79aee445519d2a3545474a7778f8 | 更新上述 UI 断言，保留 0.2.0/0.2.1 原语义测试，增加 0.2.2 四种操作、draft 审批/状态和独立 DOM fixture 门；修复 CI 路径过滤并纳入 R12.1 协议测试。46275804110 reviewed-fixed-task-build 已通过；contract-and-build 的精确 prepared draft DOM fixture 已通过，查询时生产构建尚在执行。 |
+
+源码路径与依赖：projects/webflow/src/{task-intent-contract,auto-grants,chatgpt-conversation-result}.js；projects/webflow/trusted/{chatgpt-result-adapter,chatgpt-bridge-page}.js、CurrentTask.tsx、AutoSettings.tsx；src/native-agent/{webflow-v2-entry,webflow-v2-target,chatgpt-background-adapter,chatgpt-bridge-trigger-gate,chatgpt-bridge-site}.js；src/page-events/web-task-ingress.js；projects/webflow/preview/index.html；scripts/bundle-provenance.mjs；.github/workflows/chatgpt-baidu-bridge-r20.yml；projects/webflow/tests/{r12-explicit-return-policy,chatgpt-create-result,chatgpt-background-ingress,auto-settings-ui,current-task}.test.mjs；tests/environment/{chatgpt-bridge-site-r13,chatgpt-baidu-bridge-r20,chatgpt-fixed-bridge-r12,bundle-provenance}.test.mjs。各文件精确变更以对应提交 diff 为准；未更改独立 Task release 的安装身份。主要新源码 blob（d261f9f8）：解析器 d9c390e6485a333f0b4a512c9083d5a4670a0d25，auto-grants 9c797d4866c6ddfa47eb7c4e8dce96ae10a4a819，结果 adapter 749666b3d369d90d123165122006e652c7c16cf3，正文封装 db70deb1ed311266d231fdcd1fe2d916af346a5b，页面 bridge 49549d30431917d92b06a32421a7e6d07ae98168。来源校验保持精确 pin 和负例。
+
+### 原 T01–T16 接续状态
+
+以下“通过”仅指明确列出的 Node/DOM fixture 证据；本轮真实浏览器列统一 NOT_TESTED，不能提升为原生证据。历史真实执行证据及 R12 两提交 0a4f2c998f7a96a32c2188566fded8f029896f63、93c46a26d1abeb255b4fb62a314381f843cf40b8 可在身份/依赖未变化时复用。
+
+| 原编号 | 本轮证据 / 剩余验收 |
+|---|---|
+| T01 | Baidu 路径/协议和 Google 相关回归通过；完整发布门另有 Baidu 升级识别失败，见下。 |
+| T02–T03 | 既有 B 草稿/独立执行；显式 none 源码及结算回归通过；实际新对话填写/发送次数待核实。 |
+| T04 | draft 仅填写、原 composer 保护、精确读回、独立 drafted 回执，Node/DOM fixture 通过；实际 A 输入框零发送待验证。 |
+| T05–T06 | send 单次分派及精确消息身份/SHA 契约、完整 Durable Result 回归通过；实际 ChatGPT 官方消息与完整结果字节核对待验证。 |
+| T07 | 关闭 A、Worker 重建、受控 history、真正撤权/竞态负例 Node 通过；实际关闭标签和运行宿主生命周期待验证。 |
+| T08–T11 | 原草稿、附件、身份、占用、幂等和 ACK 丢失的源码门及受影响模拟回归；禁止自动补填/补发；真实浏览器竞态待验证。 |
+| T12–T14 | 非法模式和 send:false 组合拒绝、旧 V1/V2 语义保留、长结果引用及特殊字符的 Node 契约；官方网页读回仍待验证。 |
+| T15 | 能力说明和四种组合 UI 回归；真实 AI 自然语言生成候选 NOT_TESTED。 |
+| T16 | 未完成有预算的结果后自动分派。原结果数据不作为新授权的门继续有效；不为续派降低安全门，须接续已有可信授权与实际预算证明。 |
+
+### 未完成、阻塞与历史只读对账
+
+- 本地 CodexPro workspace connection failed；OpenDesk Desktop/Browser MCP SSE probe 429。两次连接检查均未取得本机浏览器会话，不能读取实际安装版本/构建指纹，不能验证 R11 原官方消息、真实 T02–T16 或制作/实装正式候选。CI 构建不是原生安装回执。
+- R11 evidence/r11-original-a-reconciliation-20261113.json 原 requestId 290b136a-8e55-4732-94fe-acbc95259de0，runId 12666018-e12e-48ae-b47e-d61cac90cf65，resultId 40c4bc8a-4808-44fe-a930-6d1aa85d1302，原 A message 60a74ed8-99fa-4591-a225-43bc5c7023aa；冻结 2947 字符与官方读回 3021 字符 SHA 不同，B 完整回复与 Durable Result 一致。旧证据中的 Markdown/反斜杠差异是线索而非已证明根因。新封装仅影响显式新请求；历史正文、SHA、UNKNOWN 原封不动，无重发。
+- 46274349170 框架审计仍有 tests/framework/k3-controller-authority.test.mjs 三失败（1432 Invalid Task storage scope，1616 retirementState undefined，1628 state undefined）。本轮未修改这些业务，是否早于 R12 的基线待隔离确认；不能宣布全 CI 通过。
+- 46275565755 Web Flow package validate-and-promote 仍失败：projects/webflow/tests/webflow-recovery-ui.test.mjs:226，Baidu 精确 package 升级识别返回“固定版本不匹配”而非“可手动运行”；不降低身份校验。需核对真实 release 与旧 fixture/绑定，发布未完成。
+- 独立六专家：产品、协议、架构、可靠性、安全并发、UI质量均 NOT_SCORED；综合 NOT_SCORED。未进行独立评审，不以自评补足 95 分，不存在真实验收 PASS 声明。
+- 本轮仅 main 快进差量提交；保留其他任务提交。接续先读本卡与原产品合同，按剩余阻塞推进，不重复上述已通过用例。
+
+---
+
 ## Web Flow UI 对齐与 ego 实装（2026-11-21）
 
 **2026-11-24 版本交付：** 项目配置与唯一 Sidebar JSON 升至 **1.0.0**，除包版本外，其余字段与 0.3.41 一致。包同源和固定任务绑定检查通过；百度任务测试样本的固定身份与绑定不符，旧包也有相同结果。新版未在浏览器安装验证。
