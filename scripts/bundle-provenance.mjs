@@ -79,7 +79,7 @@ const compiledWebFlowInputs=Object.freeze({
   // lifecycle lock before Authority admission; no execution or data writes.
   // Reviewed original shared-sheet lock/UNKNOWN guard; no migration or replay.
   'projects/webflow/trusted/task-run-recovery.js':'21bac4fbeb97923ddfc50f2ceb6fddd229f64496',
-  'projects/webflow/src/auto-grants.js':'5b904ed84942f40accb5b459d4aa01341ad7a7b7',
+  'projects/webflow/src/auto-grants.js':'90cc265ef6768f47b75c97f76c3ff698ccf953dd',
   // Reviewed workflow capability bundle: shared only by the original SW
   // transaction owner and its trusted Side Panel review Host.
   'projects/webflow/trusted/issue-workflow-authorization.js':'cd62e8cbfc0f50c40f2477d603e207a07b66ad3a',
@@ -91,12 +91,12 @@ const compiledWebFlowInputs=Object.freeze({
   // Pure schema parser also enters the fixed ChatGPT Content bridge and the
   // Native Settings Workspace reader through reviewed chatgpt-task-request imports.
   // Neither site display nor Workspace parsing grants Task execution.
-  'projects/webflow/src/task-intent-contract.js':'50a7ec4bd3d8707ba53724efdc378cd98c2404d6',
+  'projects/webflow/src/task-intent-contract.js':'bee06d056befd9efdcbb4d2d7966d5cabc469762',
   // Reviewed fixed ChatGPT site adapter/retired UI, only in the isolated fixed Content entry.
   // 2026-11-09 reviewed UNKNOWN diagnostics and before-click cancellation;
   // exact Host/SW ownership, after-click no-replay and safe-refresh fences remain.
   // Reviewed optional display adapter init/dispose; Task bridge is unchanged.
-  'projects/webflow/trusted/chatgpt-bridge-page.js':'8b69919c9d477ca92acfca4ecc521e2e74cdb1b7',
+  'projects/webflow/trusted/chatgpt-bridge-page.js':'f7c7901d209c3b87b3cf5fa5b6fdfdf020d16268',
   'projects/webflow/trusted/legacy-chatgpt-panel.js':'c25df281a5df633afad53c94c8dc1ad04ba1d0da',
   // Reviewed read-only display preference; no Task dispatch or grant writes.
   'projects/webflow/trusted/page-panel-ui.js':'4ba1e76028ed9afee2692e5853d08df5d360af87',
@@ -108,12 +108,12 @@ const compiledWebFlowInputs=Object.freeze({
   // original native gestures, authority and unknown-result fences are unchanged.
   // 2026-11-15 reviewed: remove the unrelated file experiment link from both
   // runtime/settings summaries; original Task controls and admission stay unchanged.
-  'projects/webflow/trusted/AutoSettings.tsx':'a31362d8deefe6d8d1501b03d435e64fd074b5e9',
+  'projects/webflow/trusted/AutoSettings.tsx':'485b544e28a636fd03125b13f7e2d8550f1ba77d',
   // Reviewed read-only projection: correlate the same request, prefer its Run,
   // distinguish reserved IDs/persistence/delivery/release; UNKNOWN never replays.
   // Reviewed same-receipt, owner-bound Toast projection; execution stays unchanged.
   // R11: distinguish the exact 0.2 send/B-to-A review from unsubmitted drafts.
-  'projects/webflow/trusted/CurrentTask.tsx':'ae5cc76a6ff63f025244150e64a92849554ad59a',
+  'projects/webflow/trusted/CurrentTask.tsx':'2ffd87ed0ba4abf2fbd6c35046821d7433de3db0',
   // Reviewed display-only scripts route, consumed by the same fixed tool shell.
   'projects/webflow/src/ui/app-page-routes.js':'04468dd893393f82482123355243d8cdad4b1fb7',
   'projects/webflow/trusted/RuntimePanel.tsx':'f418c26696933f0b9440080fd2586e47e42b870f'
@@ -245,10 +245,10 @@ const compiledChatGPTFilesInputs=Object.freeze({
   'projects/webflow/trusted/chatgpt-conversation-route.js':'8e28adedd8cc2b49ff34897c0857d33cf2478c87',
   // Reviewed pure result validation/formatting, including strict string IDs.
   // Its existing Host consumers alone may compile it; no Content/Native entry.
-  'projects/webflow/src/chatgpt-conversation-result.js':'edbf68264b5aaa17d0c2f323baf88f4d99a79b71',
+  'projects/webflow/src/chatgpt-conversation-result.js':'c2ef1cf5e0a77a4a4c028e2537229fd6d69da64e',
   // Fixed-compiled ChatGPT Task 0.2.0 business-result registry: immutable
   // release identity, retained B provenance and no dynamic package validators.
-  'projects/webflow/trusted/chatgpt-result-adapter.js':'acfd6684a0e9a9bacdda7f863d460823ce9e8231',
+  'projects/webflow/trusted/chatgpt-result-adapter.js':'ed5cefdee50939ed0a0af584709cda61ecff0670',
   // 0.3 is opt-in and cannot claim a completed A/B workflow from a draft.
   // Its strict results and retained-B proof are first-party compiled inputs.
   'projects/webflow/src/chatgpt-conversation-result-v0.3.js':'53fd0ca5ae064053fc00d34ce5771800289efcc4',

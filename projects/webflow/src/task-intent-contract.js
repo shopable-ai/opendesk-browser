@@ -31,15 +31,10 @@ const token=TASK_CANDIDATE_TOKEN_PATTERN;
 
 // Explicit R12 orchestration metadata. Only the independently implementable
 // no-return slice is enabled. Unsupported modes must not fall back to legacy send.
-export function explicitNoReturn(value,{installed=false}={}){
+export function explicitNoReturn(value){
   if(!Object.hasOwn(value??{},'returnMode'))return false;
   if(value.returnMode!=='none')
     throw fail('E_WEBFLOW_RETURN_MODE_UNSUPPORTED','当前候选仅支持显式不回填；draft/send 不得回退为旧自动发送');
-  if(value.taskId!=='chatgpt.conversation.create'||typeof value.args?.send!=='boolean'||
-    typeof value.args?.prompt!=='string'||!value.args.prompt.trim()||
-    Object.keys(value.args).sort().join(',')!=='prompt,send'||
-    (installed&&value.installation?.version!=='0.2.2'))
-    throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','不回填仅适用于已审核 ChatGPT 0.2.2 的显式 prompt/send');
   return true;
 }
 

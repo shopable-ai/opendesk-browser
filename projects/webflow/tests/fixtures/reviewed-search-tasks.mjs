@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 
 const releases=new Map([
-  ['baidu.search.top3','baidu.search/releases/baidu.search.top3.v1.opendesk-task.json'],
+  ['baidu.search.top3','baidu.search/releases/baidu.search.top3.1.1.5.opendesk-task.json'],
   ['google.search.top3','google.search/releases/google.search.top3.1.0.3.opendesk-task.json'],
 ]);
 

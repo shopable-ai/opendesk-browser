@@ -1,4 +1,5 @@
 // Fixed-entry metadata shared with Content. No Task packages or execution code.
+import {explicitNoReturn} from '../../projects/webflow/src/task-intent-contract.js';
 const entries=Object.freeze({
   'baidu.search.top3':'https://www.baidu.com/',
   'google.search.top3':'https://www.google.com/',
@@ -16,7 +17,20 @@ export function webFlowV2ReviewedEntry(taskId){
 // New two-phase candidates can ONLY enter through PREPARE; SUBMIT is exclusively
 // an independently approved trusted continuation, never a page-supplied V2.
 // The installed manifest and exact release pin are checked separately.
+// Business-specific mode/parameter checks belong at the reviewed fixed entry,
+ // never in the generic provider-neutral intent parser.
+export function assertWebFlowV2NoReturn(value,{installed=false}={}){
+  if(!explicitNoReturn(value))return false;
+  if(value.taskId!=='chatgpt.conversation.create'||typeof value.args?.send!=='boolean'||
+    typeof value.args?.prompt!=='string'||!value.args.prompt.trim()||
+    Object.keys(value.args).sort().join(',')!=='prompt,send'||
+    (installed&&value.installation?.version!=='0.2.2'))
+    throw Object.assign(new Error('不回填仅适用于已审核 ChatGPT 0.2.2 的显式 prompt/send'),
+      {code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
+  return true;
+}
 export function webFlowV2ReviewedArgs(intent){
+  assertWebFlowV2NoReturn(intent);
   const chatgpt=intent?.taskId==='chatgpt.conversation.create';
   const args=intent?.args;
   if(chatgpt&&args&&Object.hasOwn(args,'phase')){

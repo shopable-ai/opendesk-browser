@@ -3442,3 +3442,7 @@ page 业务已被并行 owner 迁至 projects/webflow/trusted/chatgpt-bridge-pag
 基线 `5ec0835b876e3db79e82a13efc17a6ba57253bcd`。远程差量候选：V2 对 reviewed ChatGPT 0.2.2 增加显式不回填元数据；原批准范围与候选精确比较；原后台持久结果核验后写入不回填终态；原网页发送入口、Ledger 发送 fence 与格式化器拒绝显式不回填；审阅、状态、能力说明及现有预览同步；新增协议及后台夹具回归。不新增 Runner、Authority 或 Result 库，不改 Task release、生产包、旧账本及历史 R11 证据。
 
 本机 Codex 与 Mac96 浏览器连接不可用；T01–T16 真实浏览器验收本轮均 NOT_TESTED。协议解析定向 JS 检查与正式 Node 夹具测试须分开记录，后者尚未执行。不回填后 A 关闭、RunHost 恢复、完整结果的独立读取、权限撤销与发现均须本地复验。显式 draft/send 尚未实现，原发送格式及 R11 UNKNOWN 不变。不得认定完整 R12 或发布完成。下一步先以真实 0.2.2 与当前源码构建验证 T02/T03/T07/T09，再完成草稿及精确发送读回；全部验收与独立评审过关后才冻结正式包。
+
+### R12 CI 首次回归与修复（2026-11-29）
+
+源码候选 0a4f2c998f7a96a32c2188566fded8f029896f63 的 GitHub Actions 实际 Node 结果：Headless 230 PASS；AI Chat Bridge 完整定向组新增两项 R12 后台夹具均 PASS（原 A 关闭后原 B 结算/重启不重复派发，以及拒绝读取 Durable Result 时不得发送）。首轮通用组 288 PASS / 5 FAIL，失败含本轮通用解析器混入供应商策略、可信源码 pin 失配，以及历史 Issue workflow 路由、已迁移百度示例路径、旧 manifest 假设。WebFlow package 169 PASS / 2 FAIL，原因是测试使用会滚动更新的百度 v1 文件（1.1.6），而正式 WebFlow 依赖固定 1.1.5。修复：供应商约束移至原固定入口，保留通用解析器纯结构；精确更新本轮七个受审源码的 Git blob SHA，不改变允许的入口或 hash 校验逻辑；夹具改读与原依赖 manifest/contentHash 完全一致的 1.1.5 不可变 release；原 CI 加入 R12 协议测试。其余历史跨业务失败不擅自修改。后续 CI 结果与本地真实验收另行核实，仍不是正式完整发布。

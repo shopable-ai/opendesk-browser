@@ -17,7 +17,8 @@ on:
       - 'src/native-agent/chatgpt-task-request.js'
       - 'src/page-events/generic-task-adapter.js'
       - 'projects/webflow/src/task-intent-contract.js'
-      - 'projects/webflow/tests/task-intent-contract.test.mjs'
+      - 'projects/webflow/tests/task-intent-contract.test.mjs \
+            projects/webflow/tests/r12-explicit-return-policy.test.mjs'
       - 'src/native-agent/webflow-v2-target.js'
       - 'src/native-agent/webflow-v2-entry.js'
       - 'src/platform/tasks/contract.js'

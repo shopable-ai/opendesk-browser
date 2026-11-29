@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateWebFlowTaskIntent,validateWebFlowTaskIntentV2,explicitNoReturn} from '../src/task-intent-contract.js';
+import {assertWebFlowV2NoReturn,webFlowV2ReviewedArgs} from '../../../src/native-agent/webflow-v2-entry.js';
 const base={protocol:'webflow.task.intent.v2',candidateId:'wf-r12-unique-test-0000000001',
   taskId:'chatgpt.conversation.create',args:{prompt:'独立任务',send:true}};
 const parse=value=>validateWebFlowTaskIntentV2(JSON.stringify(value));
@@ -9,7 +10,7 @@ test('explicit no-return is separate from both B send values',()=>{
     const parsed=parse({...base,args:{...base.args,send},returnMode:'none'});
     assert.equal(parsed.returnMode,'none');assert.equal(parsed.args.send,send);
     assert.equal(Object.hasOwn(parsed.args,'returnMode'),false);
-    assert.equal(explicitNoReturn({...parsed,installation:{version:'0.2.2'}},{installed:true}),true);
+    assert.equal(assertWebFlowV2NoReturn({...parsed,installation:{version:'0.2.2'}},{installed:true}),true);
   }
 });
 test('unsupported explicit modes fail closed, never fall back to legacy send',()=>{
@@ -18,9 +19,9 @@ test('unsupported explicit modes fail closed, never fall back to legacy send',()
 });
 test('scope is narrow and requires actual boolean plus reviewed installation',()=>{
   for(const args of [{prompt:'x'},{prompt:'x',send:'true'},{prompt:'',send:false},{prompt:'x',send:true,phase:'prepare'}])
-    assert.throws(()=>parse({...base,args,returnMode:'none'}));
-  assert.throws(()=>parse({...base,taskId:'baidu.search.top3',returnMode:'none'}));
-  assert.throws(()=>explicitNoReturn({...base,returnMode:'none',installation:{version:'0.3.0'}},{installed:true}));
+    assert.throws(()=>webFlowV2ReviewedArgs(parse({...base,args,returnMode:'none'})));
+  assert.throws(()=>webFlowV2ReviewedArgs(parse({...base,taskId:'baidu.search.top3',returnMode:'none'})));
+  assert.throws(()=>assertWebFlowV2NoReturn({...base,returnMode:'none',installation:{version:'0.3.0'}},{installed:true}));
 });
 test('V1/V2 legacy exact shapes stay compatible; duplicate or V1 mode is rejected',()=>{
   assert.equal(Object.hasOwn(parse(base),'returnMode'),false);

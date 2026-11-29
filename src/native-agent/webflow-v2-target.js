@@ -3,7 +3,7 @@
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../platform/tasks/builtin-releases.js';
 import {validateTaskParams} from '../platform/tasks/contract.js';
 import {WEBFLOW_TASK_INTENT_V2_PROTOCOL,explicitNoReturn} from '../../projects/webflow/src/task-intent-contract.js';
-import {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs} from './webflow-v2-entry.js';
+import {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs,assertWebFlowV2NoReturn} from './webflow-v2-entry.js';
 export {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs} from './webflow-v2-entry.js';
 
 const fail=(code,message)=>Object.assign(new Error(message),{code});
@@ -40,7 +40,7 @@ export function resolveWebFlowV2FixedTarget({intent,manifest,installation}={}){
   catch{throw fail('E_WEBFLOW_V2_SCHEMA','任务参数不符合可信安装的 Schema');}
   if(canonical(args)!==canonical(reviewedArgs))
     throw fail('E_WEBFLOW_V2_SCHEMA','V2 必须提供完整参数，不能隐式补齐');
-  if(noReturn)explicitNoReturn({...intent,args,installation},{installed:true});
+  if(noReturn)assertWebFlowV2NoReturn({...intent,args,installation},{installed:true});
   return Object.freeze({taskId:pin.taskId,targetUrl:entryUrl,
     args:structuredClone(args),installation:structuredClone(installation),...(noReturn?{returnMode:'none'}:{})});
 }

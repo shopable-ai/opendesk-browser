@@ -3,7 +3,7 @@
 import {validateChatGPTTaskRequest,CHATGPT_TASK_REQUEST_PROTOCOL} from '../../../src/native-agent/chatgpt-task-request.js';
 import {validateTaskParams} from '../../../src/platform/tasks/contract.js';
 import {autoParameterOptions} from './authorization-policy.js';
-import {explicitNoReturn} from './task-intent-contract.js';
+import {assertWebFlowV2NoReturn} from '../../../src/native-agent/webflow-v2-entry.js';
 
 export const WEBFLOW_AUTO_GRANTS_KEY='opendesk.webflow.auto-trigger-grants.v1';
 const V2_AUTO_PROTOCOL='webflow.task.intent.v2';
@@ -53,7 +53,7 @@ export function normalizeAutoScope(value){
     kind:'opendesk.task.request',version:1,requestId:'00000000-0000-4000-8000-000000000000',
     taskId:value?.taskId,args:value?.args,targetUrl:value?.targetUrl,installation:value?.installation}));
   if(!checked.installation)throw fail();
-  const noReturn=explicitNoReturn(value,{installed:true});
+  const noReturn=assertWebFlowV2NoReturn(value,{installed:true});
   if(noReturn&&sourceOrigin!==LEGACY_AUTO_SOURCE_ORIGIN)throw fail();
   return {taskId:checked.taskId,args:{...checked.args},targetUrl:checked.targetUrl,installation:{...checked.installation},sourceOrigin,
     ...(noReturn?{returnMode:'none'}:{})};
