@@ -710,8 +710,6 @@ export function ExtensionToolbar({model,locale=model?.locale||model?.language||'
             onClick={onWebFeatures}>{t('webFeatures')}</button>
           {current.extensionRecovery&&<button id="extension-center-open-recovery" className="ec-menu-action" type="button"
             onClick={onRecovery}>{recoveryText(locale,'title')}</button>}
-          <button id="extension-center-update-history" className="ec-menu-action" type="button"
-            onClick={event=>current.onUpdateHistory?.(event.nativeEvent)}>更新记录与提醒设置…</button>
         </div>
       </div>
     </div>
@@ -970,7 +968,7 @@ export function ExtensionDiscovery({model,onDiscover,onMarket,showEntry=false,lo
 export function ExtensionCenterPage({
   rowsModel={rows:[],busy:false,pendingKey:null,onOpenRow:()=>{},onMore:()=>{}},
   toolbarModel=null,detailModel=null,uninstallModel=null,feedbackModel=null,recoveryModel=null,discoveryModel=null,
-  statusModel=null,preinstallModel=null,onPreinstallAction=null,menuKey=null,rowMenuModel=null,updateCenter=null,view='list',onBack=()=>{},
+  statusModel=null,preinstallModel=null,onPreinstallAction=null,menuKey=null,rowMenuModel=null,view='list',onBack=()=>{},
   openWebFeaturesOnLoad=false
 }){
   const locale=toolbarModel?.locale||toolbarModel?.language||detailModel?.locale||'zh-CN';
@@ -1119,7 +1117,6 @@ export function ExtensionCenterPage({
       <div ref={pageRef} id="extension-center-list-view" hidden={listHidden}>
         <ExtensionPreinstallNotice model={preinstallModel} locale={locale} onAction={preinstallAction}
           settingsVisited={preinstallSettingsVisited} onInfo={openPreinstallInfo}/>
-        {updateCenter}
         <ExtensionDiscovery locale={locale} model={showWebDiscovery?discoveryModel:null}
           onMarket={toolbarModel?.storeWebsiteStatus==='ready'?toolbarModel.onMarket:undefined}
           showEntry={showWebDiscovery} onDiscover={toolbarModel?.onDiscover}/>
