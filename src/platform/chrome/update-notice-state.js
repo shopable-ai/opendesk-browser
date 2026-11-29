@@ -7,6 +7,8 @@ export const UPDATE_NOTICE_LOCK='opendesk:update-notice:state';
 export const NOTICE_DAY_MS=24*60*60*1000;
 export const NOTICE_CLAIM_MS=30000;
 export const NOTICE_MAX_IMPRESSIONS=2;
+// Legacy v1 values remain readable so existing profiles keep their prior
+// notification behavior; no user-facing preference editor or mutation API remains.
 const modeSet=new Set(['toast+inbox','inbox-only','silent']);
 const statusSet=new Set(['available','pending_browser_apply','review_required','applied','unknown']);
 const version=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -124,17 +126,6 @@ export function appendTrustedRelease(previous,candidate,now){
   }
   // Never silently truncate a live inventory to report a successful check.
   if(Object.keys(state.records).length>512)fail('E_UPDATE_CAPACITY');
-  state.revision++;
-  return state;
-}
-export function setNoticePreference(previous,{mode,toolId=null},now){
-  const state=readUpdateNoticeState(previous);
-  if(!finiteTime(now)||!modeSet.has(mode))fail('E_UPDATE_PREFERENCE');
-  if(toolId===null)state.globalMode=mode;
-  else{
-    if(!id.test(toolId))fail('E_UPDATE_PREFERENCE');
-    state.toolModes[toolId]=mode;
-  }
   state.revision++;
   return state;
 }
