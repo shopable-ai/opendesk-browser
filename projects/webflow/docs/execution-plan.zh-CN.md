@@ -2,7 +2,7 @@
 
 - **任务 ID：** OD-WEBFLOW-R12.1-OPTIONAL-RETURN-COMPLETION。
 - **原始目标：** 自然语言 → 固定协议 → 已安装脚本或独立新 AI 对话 B → 完整持久结果 → 按授权选择不回填、仅填原对话 A 草稿或自动发送；禁止重复创建、重复填写、重复发送及覆盖人工草稿。A/B 是动态角色。本轮不建新 Runner、Authority、数据库或多 Agent 平台。
-- **当前 main：** `41fc14ba6207e37f4506d941aaf16e342ca3bc41`。本轮严格只写 main，保留并行提交。
+- **R12.1 代码 head（本轮测试/源码基线）：** `41fc14ba6207e37f4506d941aaf16e342ca3bc41`。其后仅有本执行卡文档更新；本轮严格只写 main，保留并行提交。
 - **产品实现结论：** 三种显式回填模式已由 `d261f9f8`、`5bf1b8c8` 接入原 Controller、RunHost、Authority、Trigger Ledger、Durable Result、ChatGPT 交付适配器及 composer。当前续接只修测试夹具/过时断言；本轮没有改动生产业务逻辑，避免重复开发。
 - **参数语义：**
 
@@ -60,7 +60,9 @@
 - R11 evidence/r11-original-a-reconciliation-20261113.json 原 requestId 290b136a-8e55-4732-94fe-acbc95259de0，runId 12666018-e12e-48ae-b47e-d61cac90cf65，resultId 40c4bc8a-4808-44fe-a930-6d1aa85d1302，原 A message 60a74ed8-99fa-4591-a225-43bc5c7023aa；冻结 2947 字符与官方读回 3021 字符 SHA 不同，B 完整回复与 Durable Result 一致。旧证据中的 Markdown/反斜杠差异是线索而非已证明根因。新封装仅影响显式新请求；历史正文、SHA、UNKNOWN 原封不动，无重发。
 - 46274349170 框架审计仍有 tests/framework/k3-controller-authority.test.mjs 三失败（1432 Invalid Task storage scope，1616 retirementState undefined，1628 state undefined）。本轮未修改这些业务，是否早于 R12 的基线待隔离确认；不能宣布全 CI 通过。
 - 46275565755 的 Baidu alias 测试阻塞已由 282228c2 修复；随后 Web Flow Package CI 46280780655 通过（245/245、生产构建、包一致性及 Chromium 源码界面门）。
-- 46276435002 的 Chromium 权限错误测试旧选择器已由 42f3ca9 修复；46276435044 的 Node 22 Web Locks 测试环境已由 e9f3ff12 修复；46280780682 的背景 Task fixture 未映射 `chrome.runtime` 与固定 Task Release 已由 41fc14ba 修复。最新 App CI 46282536765 1163/1163 PASS。\n- Native Agent R1 46282536761 仍有 32/339 共享 Sidebar/Controller 回归失败；它不是 Web Flow 专项验收，保持隔离，不在本轮扩大修改范围。\n- 独立六专家：产品、协议、架构、可靠性、安全并发、UI质量均 NOT_SCORED；综合 NOT_SCORED。未进行独立评审，不以自评补足 95 分，不存在真实验收 PASS 声明。
+- 46276435002 的 Chromium 权限错误测试旧选择器已由 42f3ca9 修复；46276435044 的 Node 22 Web Locks 测试环境已由 e9f3ff12 修复；46280780682 的背景 Task fixture 未映射 `chrome.runtime` 与固定 Task Release 已由 41fc14ba 修复。最新 App CI 46282536765 1163/1163 PASS。
+- Native Agent R1 46282536761 仍有 32/339 共享 Sidebar/Controller 回归失败；它不是 Web Flow 专项验收，保持隔离，不在本轮扩大修改范围。
+- 独立六专家：产品、协议、架构、可靠性、安全并发、UI质量均 NOT_SCORED；综合 NOT_SCORED。未进行独立评审，不以自评补足 95 分，不存在真实验收 PASS 声明。
 - 本轮仅 main 差量提交，保留并行提交；本轮新增提交均为测试基础设施/断言修复，没有重复实现业务逻辑。接续先读本卡与原产品合同，按剩余阻塞推进，不重复上述已通过用例。
 
 ---
