@@ -90,7 +90,13 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     return proofPolicy.requiresChatGPTOriginalAProof(scope);
   };
   let pending=Promise.resolve(),revokeAll=false,revocationRevision=0;
-  const revokedTabs=new Set(),revokedRequests=[];
+  const revokedTabs=new Set(),closedTabs=new Set(),revokedRequests=[];
+  const independentSubmitted=row=>row?.site?.adapter==='chatgpt'&&
+    row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL&&row.scope?.returnMode==='none'&&
+    row.scope.installation?.version==='0.2.2'&&row.controllerSubmitted===true&&
+    typeof row.webHostDocumentId==='string'&&!!row.webHostDocumentId;
+  const closedNoReturnHistory=row=>independentSubmitted(row)&&row.status==='revoked'&&
+    row.webSourceClosed===true&&row.webDelivery==='not-required';
   const sequence=task=>{
     const next=pending.then(task);
     pending=next.catch(()=>{});
@@ -111,11 +117,19 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       if(fence!==undefined&&fence!==null){
         if(!plain(fence)||fence.revocationFence!==1||typeof fence.all!=='boolean'||
           !Array.isArray(fence.tabIds)||!fence.tabIds.every(Number.isSafeInteger)||
+          (fence.closedTabIds!==undefined&&(!Array.isArray(fence.closedTabIds)||
+            !fence.closedTabIds.every(id=>Number.isSafeInteger(id)&&fence.tabIds.includes(id))))||
           !Array.isArray(fence.requests)||!fence.requests.every(item=>plain(item)&&
             typeof item.requestId==='string'&&TOKEN.test(item.requestId)&&validWebTaskSource(item.source)))
           throw fail('E_BRIDGE_STORAGE','撤权恢复标记无法核验，禁止恢复批准');
         revokeAll ||= fence.all;
-        for(const tabId of fence.tabIds)revokedTabs.add(tabId);
+        for(const tabId of fence.tabIds){
+          // A hard denial wins over a lifecycle-only close in either store.
+          if(fence.closedTabIds?.includes(tabId)&&(!revokedTabs.has(tabId)||closedTabs.has(tabId)))
+            closedTabs.add(tabId);
+          else closedTabs.delete(tabId);
+          revokedTabs.add(tabId);
+        }
         for(const item of fence.requests)if(!revokedRequests.some(old=>old.requestId===item.requestId&&
           sameSource(old.source,item.source)))revokedRequests.push(item);
       }
@@ -125,7 +139,8 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     if(needsRevocation&&revocationStorage){
       try{
         await revocationStorage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:{revocationFence:1,
-          all:revokeAll,tabIds:[...revokedTabs],requests:structuredClone(revokedRequests)}});
+          all:revokeAll,tabIds:[...revokedTabs],...(closedTabs.size?{closedTabIds:[...closedTabs]}:{}),
+          requests:structuredClone(revokedRequests)}});
       }catch{
         // Still attempt the local deny write. Either successful store can carry
         // the revocation across restart; simultaneous failure cannot be proven.
@@ -134,17 +149,28 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     const value=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
     const rows=plain(value)?structuredClone(value):{};
     if(needsRevocation){
-      for(const [requestId,row] of Object.entries(rows))if((revokeAll||revokedTabs.has(row?.source?.tabId)||
-        revokedRequests.some(item=>(item.requestId===requestId||item.requestId===row?.conversationGrantId)&&
-          sameSource(row?.source,item.source)))&&
-        ['prepared','approved','consumed'].includes(row?.status))row.status='revoked';
+      for(const [requestId,row] of Object.entries(rows)){
+        const tabId=row?.source?.tabId;
+        const hard=revokeAll||revokedTabs.has(tabId)&&!closedTabs.has(tabId)||
+          revokedRequests.some(item=>(item.requestId===requestId||item.requestId===row?.conversationGrantId)&&
+            sameSource(row?.source,item.source));
+        if(hard){
+          if(['prepared','approved','consumed'].includes(row?.status))row.status='revoked';
+          if(row?.webSourceClosed===true)delete row.webSourceClosed;
+        }else if(closedTabs.has(tabId)&&['prepared','approved','consumed'].includes(row?.status)){
+          // Only an already-submitted independent Run retains a read-only
+          // history path. All original-page execution/delivery grants die.
+          if(row.status==='consumed'&&independentSubmitted(row))row.webSourceClosed=true;
+          row.status='revoked';
+        }
+      }
       // Persist denial before clearing the recovery marker. Any failed write
       // keeps the in-worker fence; a successful session marker also fences a
       // new worker. Never ACK a revocation that is only held in memory.
       await storage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:rows});
       if(revision===revocationRevision){
         if(revocationStorage)await revocationStorage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:null});
-        if(revision===revocationRevision){revokeAll=false;revokedTabs.clear();revokedRequests.length=0;}
+        if(revision===revocationRevision){revokeAll=false;revokedTabs.clear();closedTabs.clear();revokedRequests.length=0;}
       }
     }
     return rows;
@@ -169,12 +195,12 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     if(autoDenied||fence!=null){settings.enabled=false;settings.diagnostic='撤权恢复栅栏有效；需在可信设置重新审阅';}
     return settings;
   };
-  const checkAuto=async row=>{
+  const checkAuto=async (row,{closedHistory=false}={})=>{
     if(!row.autoGrantId)return;
     const ticket=autoDenialRevision;
     if(row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL){
       const settings=await loadAuto(),grant=row.v2Authorization;
-      if(!['approved','consumed'].includes(row.status)||row.mode!=='auto'||
+      if((!['approved','consumed'].includes(row.status)&&!(closedHistory&&closedNoReturnHistory(row)))||row.mode!=='auto'||
         !Number.isSafeInteger(row.approvalExpiresAt)||
         (row.status==='approved'&&clock()>=row.approvalExpiresAt)||
         autoDenied||ticket!==autoDenialRevision)
@@ -437,6 +463,23 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         return {allowed:true};
       });
     },
+    // Trusted history only: does not resurrect a consumed grant, page
+    // identity, activation, new execution or A delivery. Exact V2 grant and
+    // all explicit revocation fences still apply after the source tab closes.
+    assertClosedNoReturnHistory({requestId,source,scope,grantId,epoch}={}){
+      requireRequestId(requestId);
+      if(!validWebTaskSource(source))throw fail('E_BRIDGE_SOURCE','历史来源不合法');
+      return sequence(async()=>{
+        const row=(await load())[requestId];
+        if(!closedNoReturnHistory(row)||!sameSource(row.source,source)||
+          row.autoGrantId!==grantId||row.autoEpoch!==epoch||!grantId||
+          stableJSON(row.scope)!==stableJSON(scope)||revokeAll||revokedTabs.has(source.tabId)||
+          revokedRequests.some(item=>item.requestId===requestId&&sameSource(item.source,source)))
+          throw fail('E_BRIDGE_REVOKED','原独立任务的历史读取权限已撤销或不匹配');
+        await checkAuto(row,{closedHistory:true});
+        return {allowed:true};
+      });
+    },
     captureAutoDenialEpoch(){return autoDenialRevision;},
     // Outside-queue read/delivery verification must notice replacement grants
     // as well as synchronous denials while its browser observations await.
@@ -525,7 +568,8 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       // for that lock. A stale positive read only conservatively retains Host.
       const rows=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
       if(rows!==undefined&&!plain(rows))throw fail('E_BRIDGE_STORAGE','无法核验网页宿主保留状态');
-      return Object.values(rows??{}).some(row=>row?.site&&['approved','consumed'].includes(row.status)&&
+      return Object.values(rows??{}).some(row=>row?.site&&(['approved','consumed'].includes(row.status)||
+        row.status==='revoked'&&row.webSourceClosed===true&&independentSubmitted(row))&&
         !['delivered','not-required'].includes(row.webDelivery)&&clock()<row.approvalExpiresAt);
     },
     // One durable UI-activation tombstone per original Run. Never resumes or
@@ -949,7 +993,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     },
     revokeSource(tabId){
       if(!Number.isSafeInteger(tabId))return Promise.resolve();
-      revokedTabs.add(tabId);revocationRevision++;
+      closedTabs.delete(tabId);revokedTabs.add(tabId);revocationRevision++;
       return sequence(async()=>{
         const rows=await load();
         let changed=false;
@@ -957,6 +1001,12 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           ['prepared','approved','consumed'].includes(row.status)){row.status='revoked';changed=true;}
         if(changed)await save(rows);
       });
+    },
+    closeSource(tabId){
+      if(!Number.isSafeInteger(tabId))return Promise.resolve();
+      if(!revokedTabs.has(tabId))closedTabs.add(tabId);
+      revokedTabs.add(tabId);revocationRevision++;
+      return sequence(async()=>{await load();});
     },
     revokeApprovals(){
       revokeAll=true;revocationRevision++;
@@ -1047,9 +1097,9 @@ export function installChatGPTBridgeTriggerGate({api=chrome,clock,verifyWebTask,
   };
   let permissionEpoch=0;
   const sourceEpochs=new Map();
-  const revokeTab=tabId=>{
+  const revokeTab=(tabId,closed=false)=>{
     if(sourceEpochs.has(tabId))sourceEpochs.set(tabId,sourceEpochs.get(tabId)+1);
-    void ledger.revokeSource(tabId).catch(()=>{});
+    void (closed?ledger.closeSource(tabId):ledger.revokeSource(tabId)).catch(()=>{});
   };
   const listener=(message,sender,reply)=>{
     if(message?.protocol!==CHATGPT_BRIDGE_PROTOCOL||
@@ -1138,7 +1188,7 @@ export function installChatGPTBridgeTriggerGate({api=chrome,clock,verifyWebTask,
   api.webNavigation.onHistoryStateUpdated?.addListener(event=>{
     if(event.frameId===0)revokeTab(event.tabId);
   });
-  api.tabs.onRemoved.addListener(revokeTab);
+  api.tabs.onRemoved.addListener(tabId=>revokeTab(tabId,true));
   api.permissions.onRemoved.addListener(()=>{permissionEpoch++;void ledger.revokeApprovals().catch(()=>{});
     void ledger.setAutoEnabled(false).catch(()=>{});});
   return Object.freeze({...ledger,withControllerAdmission});

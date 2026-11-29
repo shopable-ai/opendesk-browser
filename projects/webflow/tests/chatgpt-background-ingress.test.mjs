@@ -49,7 +49,8 @@ function strictAFixture(returnMode){
 if(version==='0.2.2')test('R12 no-return settles original B after A closes, without dispatch or replay',async()=>{
   const h=strictAFixture('none');h.state.v2=true;
   const row=await h.completed();
-  await h.ledger.revokeSource(row.source.tabId);h.state.sourceValid=false;
+  await h.ledger.closeSource(row.source.tabId);h.state.sourceValid=false;
+  assert.equal(await h.ledger.hasPendingWebTasks(),true);
   const first=await h.handle('settle',{requestId:row.requestId});
   assert.equal(first.delivery,'not-required');
   const saved=await h.ledger.inspectWebTask(row.requestId);
@@ -60,9 +61,46 @@ if(version==='0.2.2')test('R12 no-return settles original B after A closes, with
   assert.equal(saved.webDispatchIntent,undefined);
   h.restart();
   assert.deepEqual(await h.handle('settle',{requestId:row.requestId}),first);
+  assert.equal(await h.ledger.hasPendingWebTasks(),false);
+  const history=(await h.handle('history',{},h.panel))[0].receipt;
+  assert.equal(history.persistence,'verified');
+  assert.equal(history.value.replyText,'Complete B reply');
+  assert.equal(history.delivery,'not-required');
+  await assert.rejects(h.handle('query',{requestId:row.requestId},h.page));
   assert.equal(h.runs.length,1);assert.equal(h.results.length,1);
   assert.equal(h.sent.filter(m=>['deliver','workflow-read-a'].includes(m.message.kind)).length,0);
   await assert.rejects(h.ledger.markWebTaskDelivery(row.requestId,'dispatching'));
+});
+if(version==='0.2.2')test('R12.1 closed independent history never survives explicit revocation or navigation',async()=>{
+  for(const deny of ['request','all','auto','navigation','permission','result']){
+    const h=strictAFixture('none');h.state.v2=true;
+    const row=await h.completed();
+    if(deny==='navigation')await h.ledger.revokeSource(row.source.tabId);
+    else await h.ledger.closeSource(row.source.tabId);
+    h.state.sourceValid=false;
+    await h.handle('settle',{requestId:row.requestId});
+    if(deny==='request')await h.ledger.revokeRequest({source:row.source,requestId:row.requestId});
+    if(deny==='all')await h.ledger.revokeApprovals();
+    if(deny==='auto')await h.ledger.revokeAuto('chatgpt.conversation.create');
+    if(deny==='permission')h.state.permissionDenied=true;
+    if(deny==='result')h.state.resultDenied=true;
+    h.restart();
+    const receipt=(await h.handle('history',{},h.panel))[0].receipt;
+    assert.equal(receipt.persistence,'not-available',deny);
+    assert.equal(receipt.value,undefined,deny);
+    assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
+    assert.equal(await h.handle('claim'),null);
+  }
+});
+if(version==='0.2.2')test('R12.1 revocation during detached history snapshot fences disclosure',async()=>{
+  const h=strictAFixture('none');h.state.v2=true;
+  const row=await h.completed();
+  await h.ledger.closeSource(row.source.tabId);h.state.sourceValid=false;
+  await h.handle('settle',{requestId:row.requestId});
+  h.state.onSnapshot=()=>h.ledger.revokeApprovals();
+  const receipt=(await h.handle('history',{},h.panel))[0].receipt;
+  assert.equal(receipt.persistence,'not-available');assert.equal(receipt.value,undefined);
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
 });
 if(version==='0.2.2')test('R12 no-return refuses denied Durable Result and preserves no-send fence',async()=>{
   const h=strictAFixture('none');h.state.v2=true;

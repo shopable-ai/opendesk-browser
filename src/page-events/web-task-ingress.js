@@ -399,15 +399,29 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   async function historyReadFence(row,broker,approval){
     const final=broker.authority.captureInstalledTaskFence(row.scope.taskId);
     const requestFinal=ledger.captureWebTaskReadFence(row.requestId,row.source);
+    const closed=row.status==='revoked'&&row.webSourceClosed===true&&row.webDelivery==='not-required';
+    const siteTicket=epoch;
     const assertPolicy=()=>{
       if(approval!==ledger.captureAutoPolicyEpoch())throw fail('E_WEBFLOW_AUTO_DENIED','历史读取期间持续批准改变');
+      if(closed&&siteTicket!==epoch)throw fail('E_WEB_TASK_REVOKED','历史读取期间网站权限改变');
       final();requestFinal();
     };
-    await assertTaskApproval(row,row.requestId);
-    await ledger.assertConsumed({requestId:row.requestId,source:row.source,mode:row.mode,
-      turnKey:row.turnKey,answerKey:row.answerKey,candidate:row.candidate,...row.scope});
+    if(closed){
+      // The trusted Side Panel may read the original Durable Result without
+      // reviving A. The browser's actual permission and exact V2 grant are
+      // still required; a navigation or explicit revocation is not a close.
+      if(!await api.permissions.contains({origins:[permissionPattern(row.source.url)]}))
+        throw fail('E_WEB_TASK_REVOKED','原网站权限已撤销');
+      await ledger.assertClosedNoReturnHistory({requestId:row.requestId,source:row.source,scope:row.scope,
+        grantId:row.autoGrantId,epoch:row.autoEpoch});
+    }else{
+      await assertTaskApproval(row,row.requestId);
+      await ledger.assertConsumed({requestId:row.requestId,source:row.source,mode:row.mode,
+        turnKey:row.turnKey,answerKey:row.answerKey,candidate:row.candidate,...row.scope});
+    }
     const current=await ledger.inspectWebTask(row.requestId);
-    if(row.status!=='consumed'||!row.controllerSubmitted||current?.status!==row.status||
+    if((row.status!=='consumed'&&!closed)||!row.controllerSubmitted||current?.status!==row.status||
+      (closed&&(current.webSourceClosed!==true||current.webDelivery!=='not-required'))||
       current.webHostDocumentId!==row.webHostDocumentId||current.autoGrantId!==row.autoGrantId||
       current.autoEpoch!==row.autoEpoch||!sameSource(current.source,row.source)||
       JSON.stringify(current.scope)!==JSON.stringify(row.scope))
