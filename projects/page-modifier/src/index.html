@@ -23,15 +23,19 @@
   </section>
 
   <div class="pm-feedback">
-    <p id="pm-read-error" class="od-alert od-alert--error" role="alert" hidden></p>
-    <p id="pm-action-error" class="od-alert od-alert--error" role="alert" hidden></p>
     <p id="pm-nav-error" class="od-alert od-alert--error" role="alert" hidden></p>
     <p id="pm-page-warning" class="od-alert" role="status" hidden></p>
     <p id="pm-page-status" class="od-field-help" role="status" hidden></p>
     <p id="pm-status" class="od-field-help" role="status"></p>
-    <button id="pm-refresh" class="od-button od-button--secondary" type="button" hidden>读取最新设置</button>
-    <pre id="pm-save-comparison" class="od-result" aria-label="上次尝试保存与当前设置对比" dir="auto" hidden></pre>
-    <button id="pm-resume-writes" class="od-button od-button--secondary" type="button" hidden>已核对，继续操作</button>
+  </div>
+  <div id="pm-library-feedback">
+    <div id="pm-write-feedback" class="pm-feedback">
+      <p id="pm-read-error" class="od-alert od-alert--error" role="alert" hidden></p>
+      <p id="pm-action-error" class="od-alert od-alert--error" role="alert" tabindex="-1" hidden></p>
+      <button id="pm-refresh" class="od-button od-button--secondary" type="button" hidden>读取最新设置</button>
+      <pre id="pm-save-comparison" class="od-result" aria-label="上次尝试保存与当前设置对比" dir="auto" hidden></pre>
+      <button id="pm-resume-writes" class="od-button od-button--secondary" type="button" hidden>已核对，继续操作</button>
+    </div>
   </div>
 
   <section id="pm-library" aria-labelledby="pm-list-title">
@@ -106,6 +110,7 @@
     <p id="pm-limits" class="od-field-help"></p>
     <div id="pm-form-errors"><p id="pm-form-error" class="od-field-error" role="alert" hidden></p></div>
     <p id="pm-draft-status" class="od-field-help" role="status"></p>
+    <div id="pm-editor-feedback"></div>
     <div class="pm-actions pm-editor-actions">
       <button id="pm-review-conflict" class="od-button od-button--secondary" type="button" hidden>查看更新</button>
       <button id="pm-save" class="od-button" type="button">保存规则</button>

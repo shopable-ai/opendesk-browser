@@ -102,7 +102,8 @@ export async function createSidebarToolPackage(projectPath) {
   if(meta.pageModule!==undefined||(Array.isArray(meta.capabilities)&&meta.capabilities.includes('page.module'))){
     if(!v2||!Array.isArray(meta.capabilities)||!meta.capabilities.includes('page.module')||
        !meta.pageModule||typeof meta.pageModule!=='object'||Array.isArray(meta.pageModule)||
-       Object.keys(meta.pageModule).join(',')!=='revision'||
+       Object.keys(meta.pageModule).some(key=>!['revision','siteAccess'].includes(key))||
+       (Object.hasOwn(meta.pageModule,'siteAccess')&&meta.pageModule.siteAccess!=='per-document')||
        !Number.isSafeInteger(meta.pageModule.revision)||meta.pageModule.revision<1)
       fail('pageModule requires v2 page.module capability and a fixed positive revision');
     const program=JSON.parse(await source(root,'package.json',65536));
@@ -115,7 +116,8 @@ export async function createSidebarToolPackage(projectPath) {
     try{
       const artifact=await buildProgramProject(root,{outputDirectory,mode:'production'});
       const draft=JSON.parse(await readFile(join(outputDirectory,artifact.draftFile),'utf8'));
-      pageModule=await buildPageInstallPackage(draft,{revision:meta.pageModule.revision,title:meta.title});
+      pageModule=await buildPageInstallPackage(draft,{revision:meta.pageModule.revision,title:meta.title,
+        siteAccess:meta.pageModule.siteAccess,companionToolId:meta.id});
     }finally{
       await rm(outputDirectory,{recursive:true,force:true});
     }
@@ -258,10 +260,12 @@ export async function promoteSidebarToolPackage(projectPath,{from}={}){
       fail('changed release bytes require a newer version than '+released.version+'; bump the version, rebuild and rerun tests');
     if(pkg.pageModule&&released.pageModule&&
        pkg.pageModule.programId===released.pageModule.programId&&pkg.pageModule.revision===released.pageModule.revision){
-      const before=await validatePageInstallPackage(released.pageModule),after=await validatePageInstallPackage(pkg.pageModule);
-      if(before.sourceUtf8!==after.sourceUtf8||before.entryFormat!==after.entryFormat||
+      const companion={companionToolId:pkg.id};
+      const before=await validatePageInstallPackage(released.pageModule,companion),
+        after=await validatePageInstallPackage(pkg.pageModule,companion);
+      if(before.sourceUtf8!==after.sourceUtf8||before.entryFormat!==after.entryFormat||before.siteAccess!==after.siteAccess||
          JSON.stringify(before.pageRules)!==JSON.stringify(after.pageRules))
-        fail('changed Page source, entry or rules require a new revision; rebuild and rerun tests');
+        fail('changed Page source, entry, rules or site access require a new revision; rebuild and rerun tests');
     }
   }
   // Check the source again immediately before the atomic replacement. Never

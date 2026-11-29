@@ -140,13 +140,17 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
     baseline=(await getInstalledSidebarTools(api)).find(tool=>tool.id===candidate.tool.id)||null;
     const page=candidate.tool.pageModule;
     if(page){
-      if(!pageClient?.request||!pageConsent)throw marketError('E_HOST_UNAVAILABLE','应用网页安装服务或网站权限服务未连接，请重新打开 OpenDesk。');
-      const prepared=await pageConsent.prepare({origins:pageHostPermissionOrigins(page.pageRules.matches)});
-      if(closed)return;
-      if(!prepared)throw marketError('E_PERMISSION_CHECK_REQUIRED','网站权限状态已变化，请重新加载审阅。');
+      if(!pageClient?.request)throw marketError('E_HOST_UNAVAILABLE','应用网页安装服务未连接，请重新打开 OpenDesk。');
+      if(page.siteAccess!=='per-document'){
+        if(!pageConsent)throw marketError('E_HOST_UNAVAILABLE','网站权限服务未连接，请重新打开 OpenDesk。');
+        const prepared=await pageConsent.prepare({origins:pageHostPermissionOrigins(page.pageRules.matches)});
+        if(closed)return;
+        if(!prepared)throw marketError('E_PERMISSION_CHECK_REQUIRED','网站权限状态已变化，请重新加载审阅。');
+      }
     }
     const pageReview=page?'\n网页模块：安装后在 '+page.pageRules.matches.join('、')+' 自动运行；'+
       (page.pageRules.excludeMatches.length?'排除 '+page.pageRules.excludeMatches.join('、')+'；':'')+
+      (page.siteAccess==='per-document'?'仅在 Chrome 已允许访问的站点运行，安装或更新不会申请网站访问权限。':'')+
       '仅顶层 USER_SCRIPT / document_idle；关闭侧栏后继续可用。停用或卸载应用会同时停止网页模块。':'';
     const capability=cap=>cap==='storage.local'?'在本机保存此应用的数据':cap==='page.module'?'在已审阅网站自动运行应用内网页模块':cap==='tasks.run'?'运行固定任务、读取结果及停止原实例':cap==='controllers.run'?'运行应用包内已审阅的网页自动化、读取结果及停止原实例':'使用受限能力（'+cap+'）';
     const capabilityCodes=[...candidate.tool.capabilities];
@@ -187,8 +191,11 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
       try{
         // The original gate must request missing origins in the trusted click
         // stack, before local state, ownership, downloads or any other await.
-        const permission=id==='commit'&&candidate?.tool.pageModule?pageConsent.confirm(event,{
-          origins:pageHostPermissionOrigins(candidate.tool.pageModule.pageRules.matches)}):null;
+        const page=candidate?.tool.pageModule,perDocument=page?.siteAccess==='per-document';
+        if(id==='commit'&&perDocument&&event?.isTrusted!==true)
+          throw marketError('E_GESTURE','请在 OpenDesk 审阅页点击确认。');
+        const permission=id==='commit'&&page&&!perDocument?pageConsent.confirm(event,{
+          origins:pageHostPermissionOrigins(page.pageRules.matches)}):null;
         if(permission)await permission;
         await run();
       }catch(error){await failed(error);}finally{publish({busy:false});}

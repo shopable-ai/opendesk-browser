@@ -54,7 +54,7 @@ export async function readAppPageParent(api,owner,{requireEnabled=true,withState
   const result=structuredClone(tool);
   return withState?{tool:result,enabled}:result;
 }
-export async function appPageStorage({api,owner,operation,payload={},authorize,authorizeReadParent,lockManager=globalThis.navigator?.locks,onPhase}){
+export async function appPageStorage({api,owner,operation,payload={},authorize,authorizeReadParent,assertCurrent,lockManager=globalThis.navigator?.locks,onPhase}){
   const work=async()=>{
     const authorizedRead=authorizeReadParent&&(operation==='storage.get'||operation==='readContext');
     // The document bridge's full authorization also returns the fresh exact
@@ -64,6 +64,7 @@ export async function appPageStorage({api,owner,operation,payload={},authorize,a
     onPhase?.('AuthorizeBeforeReadMs');
     const canStore=tool.capabilities.includes('storage.local');
     invariant(operation==='readContext'||canStore,'E_CAPABILITY','Companion storage requires storage.local');
+    assertCurrent?.();
     const namespace=sidebarToolStorageKey(owner.toolId),raw=canStore?(await api.storage.local.get(namespace))[namespace]:undefined;
     onPhase?.('NamespaceReadMs');
     const data=raw??{};
@@ -77,6 +78,7 @@ export async function appPageStorage({api,owner,operation,payload={},authorize,a
         [sourceLocale]:tool.localization?.messages[sourceLocale]??{},[locale]:resolved?.messages??{}}};
       onPhase?.('ResultPreparationMs');
       await authorize();onPhase?.('AuthorizeBeforeReturnMs');
+      assertCurrent?.();
       return {locale,catalog,data};
     }
     invariant(['storage.get','storage.set'].includes(operation),'E_CAPABILITY','Unknown companion operation');
@@ -87,6 +89,7 @@ export async function appPageStorage({api,owner,operation,payload={},authorize,a
     if(operation==='storage.get'){
       onPhase?.('ResultPreparationMs');
       await authorize();onPhase?.('AuthorizeBeforeReturnMs');
+      assertCurrent?.();
       return {value,etag};
     }
     invariant(typeof payload.ifMatch==='string'&&payload.ifMatch===etag,'E_STORAGE_CONFLICT','Tool data changed');
@@ -96,8 +99,9 @@ export async function appPageStorage({api,owner,operation,payload={},authorize,a
     invariant(Object.keys(next).length<=SIDEBAR_TOOL_DATA_LIMITS.maxKeys&&bytes(JSON.stringify(next))<=SIDEBAR_TOOL_DATA_LIMITS.totalBytes,
       'E_TOOL_DATA_LIMIT','Tool namespace exceeds limits');
     await authorize();await readAppPageParent(api,owner);
+    assertCurrent?.();
     const receipt=await writeVerifiedLocalValue(api,namespace,next,raw,'App Page data');
-    try{await authorize();await readAppPageParent(api,owner);}
+    try{await authorize();await readAppPageParent(api,owner);assertCurrent?.();}
     catch(cause){throw Object.assign(new Error('App Page write completed but authorization changed; do not replay'),
       {code:'E_EFFECT_UNKNOWN',effectConfirmed:true,cause});}
     return {saved:true,etag:await appPageEtag(next[key]),...receipt};

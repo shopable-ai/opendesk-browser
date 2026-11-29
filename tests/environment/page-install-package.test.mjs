@@ -79,6 +79,31 @@ test('package validates frozen data, source and package hashes, with frame budge
   await assert.rejects(validatePageInstallPackage(await packageFor({pageRules:{...rules,allFrames:true}})));
 });
 
+test('per-document site access is hashed and restricted to its companion without Page Task or frame resources',async()=>{
+  const companion={companionToolId:'offline-test'};
+  const legacy=await packageFor({programId:'app.offline-test'});
+  const pkg=await packageFor({programId:legacy.programId,siteAccess:'per-document'});
+  assert.equal((await validatePageInstallPackage(pkg,companion)).siteAccess,'per-document');
+  await assert.rejects(validatePageInstallPackage(pkg),{code:'E_PAGE_SITE_ACCESS'});
+  await assert.rejects(validatePageInstallPackage(pkg,{companionToolId:'different-app'}),{code:'E_PAGE_SITE_ACCESS'});
+  await assert.rejects(validatePageInstallPackage({...legacy,siteAccess:pkg.siteAccess},companion),{code:'E_PAGE_PACKAGE_HASH'});
+  const {siteAccess,...stripped}=pkg;
+  await assert.rejects(validatePageInstallPackage(stripped,companion),{code:'E_PAGE_PACKAGE_HASH'});
+  await assert.rejects(validatePageInstallPackage(await packageFor({programId:legacy.programId,siteAccess:null}),companion),
+    {code:'E_PAGE_SITE_ACCESS'});
+  assert.deepEqual(await validatePageInstallPackage(legacy),legacy);
+
+  const pin={taskId:'task-test',version:'1.0.0',manifestHash:'1'.repeat(64),contentHash:'2'.repeat(64),
+    targetUrl:'https://example.com/'};
+  for(const sourceUtf8 of [source+'// @opendesk-task '+JSON.stringify(pin)+'\n',
+    await wrapPageFrameSource(source,[{resourceId:'frame',code:'void 0;'}])]){
+    const fields={programId:legacy.programId,sourceUtf8,sourceHash:await digestUtf8(sourceUtf8)};
+    await validatePageInstallPackage(await packageFor(fields),companion);
+    await assert.rejects(validatePageInstallPackage(await packageFor({...fields,siteAccess}),companion),
+      {code:'E_PAGE_SITE_ACCESS'});
+  }
+});
+
 test('document_end offline packages preserve reviewed timing without executing source during import',async()=>{
   const sourceUtf8=source.replace('document-idle','document-end');
   const pkg=await packageFor({sourceUtf8,sourceHash:await digestUtf8(sourceUtf8),

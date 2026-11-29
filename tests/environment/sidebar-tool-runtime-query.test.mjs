@@ -38,14 +38,16 @@ test('a matching initial check cannot authorize a later Worker version',async()=
   await assert.rejects(assertSidebarToolRuntime(api),error=>error.code==='E_DEV_RELOADING');
 });
 
-test('matching capability names cannot hide a Worker with legacy Page timing support',async()=>{
+test('matching capability names cannot hide a Worker with legacy Page timing or site access support',async()=>{
   const {api}=fixture();
   const {pageModule,...legacyContract}=sidebarToolPackageContract();
+  const {siteAccess,...legacyPageModule}=pageModule;
   const contractHash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
     new TextEncoder().encode(JSON.stringify(value)))),byte=>byte.toString(16).padStart(2,'0')).join('');
   // The old handshake omitted Page timing entirely. A same-version Worker
   // could therefore agree with the importer while rejecting document_end.
-  for(const contract of [legacyContract,{...legacyContract,pageModule:{...pageModule,runAt:['document_idle']}}]){
+  for(const contract of [legacyContract,{...legacyContract,pageModule:legacyPageModule},
+    {...legacyContract,pageModule:{...legacyPageModule,runAt:['document_idle']}}]){
     const hash=await contractHash(contract);
     api.runtime.sendMessage=async()=>({ok:true,data:{extensionId:api.runtime.id,version:'0.1.0',contractHash:hash}});
     await assert.rejects(assertSidebarToolRuntime(api),error=>

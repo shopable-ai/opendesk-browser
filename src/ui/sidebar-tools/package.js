@@ -31,7 +31,7 @@ export function sidebarToolPackageContract(){
   return {protocol:SIDEBAR_TOOL_PROTOCOL,formats:{
     [SIDEBAR_TOOL_FORMAT]:[...CAPABILITIES],[SIDEBAR_TOOL_FORMAT_V2]:[...V2_CAPABILITIES]
   },limits:{...SIDEBAR_TOOL_LIMITS},browserSdk:BROWSER_SDK_VERSION,
-  pageModule:{runAt:[...PAGE_MODULE_RUN_AT],allFrames:false,world:'USER_SCRIPT'}};
+  pageModule:{runAt:[...PAGE_MODULE_RUN_AT],allFrames:false,world:'USER_SCRIPT',siteAccess:['per-document']}};
 }
 export async function sidebarToolPackageContractHash(){
   const bytes=new TextEncoder().encode(JSON.stringify(sidebarToolPackageContract()));
@@ -59,7 +59,9 @@ export function pickSidebarToolAboutFields(value){
 // source/package digest and executable-source checks run at the async boundary.
 function normalizePageModule(value,tool){
   const keys=['format','programId','version','title','revision','entryFormat','sourceUtf8','sourceHash','pageRules','packageHash'];
-  if(!plain(value)||Object.keys(value).length!==keys.length||!fields(value,keys)||
+  if(!plain(value)||Object.keys(value).length!==keys.length+Number(Object.hasOwn(value,'siteAccess'))||
+     !keys.every(key=>Object.hasOwn(value,key))||!fields(value,[...keys,'siteAccess'])||
+     (Object.hasOwn(value,'siteAccess')&&value.siteAccess!=='per-document')||
      value.format!=='opendesk.page-install.v1'||value.programId!=='app.'+tool.id||
      value.version!==tool.version||!validText(value.title,100)||
      !Number.isSafeInteger(value.revision)||value.revision<1||
@@ -303,7 +305,7 @@ export async function verifySidebarToolBackground(value){
     // Lazy data validation keeps synchronous schema admission independent of
     // the Page installation graph and never imports its authority/runner.
     const {validatePageInstallPackage}=await import('../../scripting/user-scripts/page-install-package.js');
-    tool.pageModule=await validatePageInstallPackage(tool.pageModule);
+    tool.pageModule=await validatePageInstallPackage(tool.pageModule,{companionToolId:tool.id});
   }
   if(tool.background===undefined)return tool;
   const bytes=new TextEncoder().encode(tool.background.js);

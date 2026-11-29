@@ -5216,9 +5216,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(disposed||selection!==fileSelection)return;
     requireToolRuntime(candidate);
     if(candidate.pageModule){
-      if(!foundationClient?.request||!pageConsent)throw new Error('应用网页安装服务未连接，请重新打开 OpenDesk。');
-      await pageConsent.prepare({origins:pageHostPermissionOrigins(candidate.pageModule.pageRules.matches)});
-      if(disposed||selection!==fileSelection)return;
+      if(!foundationClient?.request)throw new Error('应用网页安装服务未连接，请重新打开 OpenDesk。');
+      if(candidate.pageModule.siteAccess!=='per-document'){
+        if(!pageConsent)throw new Error('应用网页安装服务未连接，请重新打开 OpenDesk。');
+        await pageConsent.prepare({origins:pageHostPermissionOrigins(candidate.pageModule.pageRules.matches)});
+        if(disposed||selection!==fileSelection)return;
+      }
     }
     // Selecting a local file is an explicit local installation intent. Catalog
     // discovery must not turn it into a restricted official update or require
@@ -5251,6 +5254,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       '\n网页模块：运行条件满足时，会在 '+
       candidate.pageModule.pageRules.matches.join('、')+' 自动运行；'+
       (candidate.pageModule.pageRules.excludeMatches.length?'排除 '+candidate.pageModule.pageRules.excludeMatches.join('、')+'；':'')+
+      (candidate.pageModule.siteAccess==='per-document'?'仅在 Chrome 已允许访问的站点运行，安装或更新不会申请网站访问权限。':'')+
       '关闭侧栏后继续可用。停用或卸载应用会同时停止网页模块。':'')+(candidate.background?
       '\n后台运行：仅按已批准计划访问本应用授权的数据。':'')});
     const capabilityLabels=candidate.capabilities.map(readableCapability);
@@ -5978,8 +5982,10 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(busy||disposed||installButton.disabled)return;
     if(cleanupReview){void recheckCleanupReview(event);return;}
     if(pendingPage){void installPagePackage(event);return;}
-    const permission=pending?.pageModule?pageConsent?.confirm(event,{
-      origins:pageHostPermissionOrigins(pending.pageModule.pageRules.matches)}):null;
+    const page=pending?.pageModule,perDocument=page?.siteAccess==='per-document';
+    if(perDocument&&event?.isTrusted!==true){notice('E_GESTURE：请在 OpenDesk 审阅页点击确认。',true);return;}
+    const permission=page&&!perDocument?pageConsent?.confirm(event,{
+      origins:pageHostPermissionOrigins(page.pageRules.matches)}):null;
     // Claim this review in the click stack before another confirmation can
     // start a permission request. The storage baseline still fences other hosts.
     void install({permission}).catch(error=>notice(

@@ -14,4 +14,4 @@ DOM 引擎观察新增、移除和文字变化，分批处理受影响的子树�
 
 ## Chrome 站点访问权限
 
-工具内的 hostname 是规则筛选条件。安装审阅批准的是整个伴随模块的固定 HTTP/HTTPS 运行范围。现有 Installed Page Authority 按这个范围校验 Chrome 授权；将 Chrome 站点访问改为只允许个别地址，会暂停整个模块。已运行页面交由原清理流程恢复原文，仍保留 Chrome 单站授权的地址也不会自动继续替换。调整工具内的站点规则或暂停开关不会改动 Chrome 授权。
+工具内的 hostname 是规则筛选条件。安装审阅固定伴随模块可运行的 HTTP/HTTPS 范围；Chrome 再决定该扩展现在能访问哪些文档。从 0.1.7 起，Page Modifier 声明 [按文档授权](../../docs/api/sidebar-tool-page-module.zh-CN.md)，需要包含该能力的 Browser。安装仍通过 OpenDesk 审阅，无需申请通配网站权限。Page Authority 校验实际顶层文档、Chrome 当前站点授权、原生访问和安装回执。明确撤销一个站点时，该站点的运行实例终止并恢复仍由工具拥有的文字；其他获准站点保留原登记。调整规则或暂停开关不改变 Chrome 授权。实测范围见[验收记录](TEST-ACCEPTANCE.zh-CN.md)。

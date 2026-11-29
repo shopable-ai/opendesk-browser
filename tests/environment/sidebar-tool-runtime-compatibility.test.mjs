@@ -10,11 +10,13 @@ test('the packer/importer capability contract identifies the actual supported fo
   assert(value.formats[formal.format].includes('page.videoSpeed'));
   assert(!value.formats[formal.format].includes('browser.proxy.managed'));
   assert(value.formats['opendesk.sidebar-tool.v2'].includes('browser.proxy.managed'));
-  assert.deepEqual(value.pageModule,{runAt:['document_end','document_idle'],allFrames:false,world:'USER_SCRIPT'});
+  assert.deepEqual(value.pageModule,{runAt:['document_end','document_idle'],allFrames:false,world:'USER_SCRIPT',
+    siteAccess:['per-document']});
   const hash=await contract.sidebarToolPackageContractHash();
   assert.match(hash,/^[a-f0-9]{64}$/);
   value.formats[formal.format].push('fake.capability');
   value.pageModule.runAt.push('document_start');
+  value.pageModule.siteAccess.push('fake-mode');
   assert.equal(await contract.sidebarToolPackageContractHash(),hash,'callers cannot change supported capabilities');
   assert.equal(contract.validateSidebarToolPackage(formal).version,formal.version);
 });

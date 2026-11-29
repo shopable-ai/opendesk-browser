@@ -101,6 +101,7 @@ test('shape admission rejects missing/unknown fields, foreign identity/version, 
   for(const change of [
     value=>delete value.pageModule.packageHash,
     value=>value.pageModule.receipt={approved:true},
+    value=>value.pageModule.siteAccess='all-sites',
     value=>value.pageModule.programId='app.other',
     value=>value.pageModule.version='1.0.0',
     value=>value.pageModule.format='opendesk.program-draft.v1',
@@ -205,6 +206,7 @@ test('builder uses the existing compiler and blocks promotion after imported Pag
 test('builder rejects Page config capability and project identity/version mismatches',async t=>{
   const {root,config,program}=await project(t);
   for(const patch of [{id:'other'},{version:'1.0.0'},{capabilities:[]},{pageModule:{revision:0}},
+    {pageModule:{revision:1,siteAccess:'all-sites'}},
     {pageModule:{revision:1,sourceUtf8:'hand-written'}}]){
     await writeFile(join(root,'tool.config.json'),JSON.stringify({...config,...patch}));
     await assert.rejects(createSidebarToolPackage(root),/Page project must bind|pageModule requires/);
@@ -230,4 +232,29 @@ test('promotion preserves the release when changed Page source reuses its revisi
   await writeFile(join(root,'tool.config.json'),JSON.stringify({...config,version:'1.1.1',pageModule:{revision:4}}));
   await buildSidebarTool(root,{out:candidate});
   assert.equal((await promoteSidebarToolPackage(root,{from:candidate})).status,'PROJECT_PACKAGE_PROMOTED');
+});
+
+test('both packers bind per-document access into the package identity and promotion requires a new revision',async t=>{
+  const {root,config}=await project(t),candidate=join(root,'candidate.json');
+  const legacy=await createSidebarToolPackage(root);
+  assert.equal(Object.hasOwn(legacy.pageModule,'siteAccess'),false);
+  await writeFile(join(root,'tool.config.json'),JSON.stringify({...config,pageModule:{...config.pageModule,siteAccess:'per-document'}}));
+  const optedIn=await createSidebarToolPackage(root);
+  assert.equal(optedIn.pageModule.siteAccess,'per-document');
+  assert.equal(optedIn.pageModule.sourceHash,legacy.pageModule.sourceHash);
+  assert.notEqual(optedIn.pageModule.packageHash,legacy.pageModule.packageHash);
+  assert.notEqual(await sidebarToolPackageHash(optedIn),await sidebarToolPackageHash(legacy));
+  assert.equal(await sidebarToolPackageHash(optedIn),await sidebarToolPackageHash(reverse(optedIn)));
+
+  // Model a previous release with identical fixed Page source and rules, so
+  // the guard must detect the access mode change on its own.
+  const version='1.0.0';
+  const {packageHash,...payload}=legacy.pageModule;
+  payload.version=version;
+  const release=join(root,'page-fixture.opendesk-tool.json');
+  const original=serializeSidebarToolPackage({...legacy,version,pageModule:{...payload,packageHash:await digest(payload)}});
+  await writeFile(release,original);
+  await buildSidebarTool(root,{out:candidate});
+  await assert.rejects(promoteSidebarToolPackage(root,{from:candidate}),/site access require a new revision/);
+  assert.equal(await readFile(release,'utf8'),original);
 });

@@ -392,13 +392,13 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         !row.error&&installedURLMatches(row,details.url)).map(row=>{
         if(!live()||!selectedCurrent()||state.seen.has(row.nativeId)||state.seen.size>=32)return;
         state.seen.add(row.nativeId);
-        const epoch=permissionEpoch(row),dependencyEpoch=removals.length,identity=preparationIdentity(row);
-        const valid=()=>live()&&permissionEpoch(row)===epoch&&removals.length===dependencyEpoch;
+        const epoch=permissionEpoch(row,details.url),dependencyEpoch=removals.length,identity=preparationIdentity(row);
+        const valid=()=>live()&&permissionEpoch(row,details.url)===epoch&&removals.length===dependencyEpoch;
         const queuedAt=performance.now();
         const promise=Promise.race([prepare(async()=>{
           if(!valid())return;
           const startedAt=performance.now();
-          await requireSiteGrant(row);
+          await requireSiteGrant(row,details.url);
           if(await read(tx=>tx.get(PAGE_STORE,key('execution',namespace,row.manifestHash,details.documentId))))return;
           const desired=await descriptor(row),descriptorAt=performance.now();
           if(!valid())return;
@@ -432,7 +432,14 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     }
   }
   const removals=[];
-  const permissionEpoch=row=>removals.filter(removed=>pageInstallAffectedByRemoval(row.pageRules,removed)).length;
+  const pendingSiteRemovals=new Set();
+  const usesDocumentGrant=row=>row.appOwner&&row.siteAccess==='per-document';
+  // Chrome's settings can retain an explicit port in a site grant.
+  const documentGrant=url=>httpUrl(url).origin+'/*';
+  const documentAffected=(pattern,removed)=>pageInstallAffectedByRemoval({matches:[pattern]},removed);
+  const permissionEpoch=(row,url)=>usesDocumentGrant(row)
+    ? removals.filter(removed=>url?documentAffected(documentGrant(url),removed):removed.permissions?.includes('userScripts')).length
+    : removals.filter(removed=>pageInstallAffectedByRemoval(row.pageRules,removed)).length;
   const active=row=>row?.tag===PAGE_INSTALL_TAG&&row.enabled&&assertPageInstallAuthorization(row).status==='active';
   const cleanupKey=row=>key('cleanup',namespace,row.programId,row.authorization.installationId,row.authorization.generation);
   const recordKey=row=>row.tag===PAGE_CLEANUP_TAG?cleanupKey(row):key(INSTALL_KEY_KIND,namespace,row.programId);
@@ -464,9 +471,13 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       throw error;
     }
   }
-  async function requireSiteGrant(row){
-    if(await api.permissions.contains({origins:pageHostPermissionOrigins(row.pageRules.matches)})!==true)
-      throw Object.assign(new FoundationError(PAGE_PERMISSION_ERROR,ACCESS_CHANGED),{pageAccessLost:true});
+  async function requireSiteGrant(row,url){
+    // Package review pins the ceiling; native registration alone grants no site
+    // access. Only callers with a verified Chrome document supply its URL.
+    if(usesDocumentGrant(row)&&url===undefined)return;
+    const origins=usesDocumentGrant(row)?[documentGrant(url)]:pageHostPermissionOrigins(row.pageRules.matches);
+    if(await api.permissions.contains({origins})!==true)
+      throw Object.assign(new FoundationError(PAGE_PERMISSION_ERROR,ACCESS_CHANGED),{pageAccessLost:!usesDocumentGrant(row)});
   }
   async function material(programId,revision){
     // Both reads are fresh and independent. Neither result is authority; wait
@@ -546,7 +557,8 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     if(!row.appOwner){invariant(!row.programId?.startsWith('app.'),'E_APP_PAGE_OWNER','Reserved companion identity');return;}
     const tool=await readAppPageParent(api,row.appOwner,{requireEnabled});
     invariant(tool.pageModule.programId===row.programId&&tool.pageModule.sourceHash===row.sourceHash&&
-      tool.pageModule.revision===row.revision&&equal(tool.pageModule.pageRules,row.pageRules),'E_APP_PAGE_OWNER','Companion source changed');
+      tool.pageModule.revision===row.revision&&tool.pageModule.siteAccess===row.siteAccess&&
+      equal(tool.pageModule.pageRules,row.pageRules),'E_APP_PAGE_OWNER','Companion source changed');
     return tool;
   }
   async function descriptor(row,{legacy=false}={}){
@@ -582,7 +594,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     fields(request,['package','expectedInstalledManifestHash','expectedGeneration']);
     request=structuredClone(request);
     await scoped(sender,'readonly',()=>{});
-    const pkg=await validatePageInstallPackage(request.package);
+    const pkg=await validatePageInstallPackage(request.package,{companionToolId:appOwner?.toolId});
     invariant(!pkg.programId.startsWith('app.')||appOwner&&pkg.programId==='app.'+appOwner.toolId,'E_APP_PAGE_OWNER','Companions require parent installation');
     const stored=await scoped(sender,'readonly',tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,pkg.programId)));
     const previous=stored?.tag===PAGE_UNINSTALL_TAG?null:stored;
@@ -718,10 +730,12 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         (receipt.state==='preview-evaluated'||receipt.packageHash===validatedPackage.packageHash)
         ?validatedPackage.version:metadata.version);
       const delegatedTasks=readPageTaskDelegations(candidate.sourceUtf8);
-      const scope=pageInstallScope(candidate.manifest.pageRules,candidate.manifest.programId,candidate.manifest.revision,delegatedTasks),delta=pageInstallScopeDelta(previous?.authorization?.scope,scope);
+      const siteAccess=appOwner?validatedPackage?.siteAccess:undefined;
+      const scope=pageInstallScope(candidate.manifest.pageRules,candidate.manifest.programId,candidate.manifest.revision,delegatedTasks,siteAccess),delta=pageInstallScopeDelta(previous?.authorization?.scope,scope);
       const parentEnabled=appOwner?(await readAppPageParent(api,appOwner,{requireEnabled:false,withState:true})).enabled:true;
       const row={tag:PAGE_INSTALL_TAG,namespace,...(appOwner?{appOwner:structuredClone(appOwner)}:{}),programId:request.programId,revision:request.revision,
         ...(delegatedTasks.length?{delegatedTasks}:{}),
+        ...(siteAccess!==undefined?{siteAccess}:{}),
         title:request.title?.trim()??previous?.title??request.programId,
         ...metadata,
         manifestHash:candidate.manifestHash,sourceHash:candidate.manifest.sourceHash,builtinIdentity:candidate.builtinIdentity,pageRules:candidate.manifest.pageRules,enabled:parentEnabled&&(previous?.enabled??true),
@@ -733,7 +747,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           approvedAt:delta.requiresConfirmation?clock.now():previous.authorization.approvedAt}};
       const epoch=permissionEpoch(row);
       const desired=await descriptor(row);
-      invariant(await api.permissions.contains({origins:pageHostPermissionOrigins(desired.script.matches)}),PAGE_PERMISSION_ERROR,'安装的网站范围尚未获得授权');
+      await requireSiteGrant(row);
       // An offline package already passed the explicit site review. A fresh
       // install can persist that grant before Chrome exposes USER_SCRIPT.
       // Upgrades must still preserve the previous working version on failure.
@@ -935,7 +949,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       else{
         const epoch=permissionEpoch(row);
         const desired=await descriptor(row);
-        invariant(await api.permissions.contains({origins:pageHostPermissionOrigins(desired.script.matches)}),PAGE_PERMISSION_ERROR,'原网站权限已撤销');
+        await requireSiteGrant(row);
         await native.configureWorld({worldId:PAGE_BOOT_WORLD,csp:PAGE_WORLD_CSP,messaging:true});
         invariant(permissionEpoch(row)===epoch,PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
         if(!nativeEqual(existing[0],desired.script)){
@@ -1076,11 +1090,36 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   function revokePermissions(removed){
     const snapshot=structuredClone(removed);
     removals.push(snapshot); // Synchronous dispatch fence, before any DB await.
+    if(snapshot.origins?.length)pendingSiteRemovals.add(snapshot);
     for(const state of preparationDocuments.values())discardPreparation(state);
     return ordered(async()=>{
+      // Chrome can report a broad removal when replacing its grant with
+      // specific sites. Retain the native registration and the live receipts
+      // whose exact site still has access. Only Chrome can attest that access.
+      const documentReceipts=snapshot.origins?.length?await read(async tx=>
+        (await readPageRecords(tx,'execution')).filter(execution=>execution.namespace===namespace&&
+          execution.browserSessionIncarnation===session&&!execution.siteGrantRevoked&&
+          execution.sitePermission&&['prepared','dispatched','completed'].includes(execution.state)&&
+          documentAffected(execution.sitePermission,snapshot))):[];
+      const lostSites=new Set();
+      const sites=[...new Set(documentReceipts.map(execution=>execution.sitePermission))];
+      for(let i=0;i<sites.length;i+=16)await Promise.all(sites.slice(i,i+16).map(async origin=>{
+        // An explicit removal invalidates the old world even if re-granted
+        // before this queued cleanup reads Chrome's new permission state.
+        if(snapshot.origins.includes(origin)){lostSites.add(origin);return;}
+        try{if(await api.permissions.contains({origins:[origin]})!==true)lostSites.add(origin);}
+        catch{lostSites.add(origin);}
+      }));
       const changed=await storage.transaction([PAGE_STORE],PAGE_WRITE,async tx=>{
+        for(const receipt of documentReceipts){
+          if(!lostSites.has(receipt.sitePermission))continue;
+          const current=await tx.get(PAGE_STORE,receipt.executionKey);
+          if(current?.receiptId===receipt.receiptId&&current.sitePermission===receipt.sitePermission)
+            await tx.put(PAGE_STORE,{...current,siteGrantRevoked:true},receipt.executionKey);
+        }
         const rows=(await tx.all(PAGE_STORE)).filter(row=>row?.tag===PAGE_INSTALL_TAG&&row.namespace===namespace&&
-          row.authorization?.status==='active'&&pageInstallAffectedByRemoval(row.pageRules,snapshot));
+          row.authorization?.status==='active'&&pageInstallAffectedByRemoval(row.pageRules,snapshot)&&
+          (!usesDocumentGrant(row)||snapshot.permissions?.includes('userScripts')));
         for(const row of rows){
           row.token=crypto.randomUUID().replaceAll('-','');
           row.authorization={...row.authorization,generation:row.authorization.generation+1,status:'suspended'};
@@ -1091,6 +1130,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           await tx.put(PAGE_STORE,row,key(INSTALL_KEY_KIND,namespace,row.programId));
         }return rows;
       });
+      pendingSiteRemovals.delete(snapshot);
       for(const row of changed)await reconcileOne(row);
     });
   }
@@ -1323,11 +1363,11 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     const startedAt=performance.now(),timings={};let checkpointAt=startedAt;
     const checkpoint=name=>{const at=performance.now();timings[name]=at-checkpointAt;checkpointAt=at;};
     assertBootSender(message,sender);
-    const row=await bootInstallation(message),epoch=permissionEpoch(row),dependencyEpoch=removals.length;
+    const row=await bootInstallation(message),dependencyEpoch=removals.length;
     checkpoint('preflightInstallationMs');
-    await requireSiteGrant(row);
     // A document already gone must not consume frozen-source preparation.
-    await bootDocument(row,sender);
+    const {frame}=await bootDocument(row,sender),epoch=permissionEpoch(row,frame.url);
+    await requireSiteGrant(row,frame.url);
     checkpoint('preflightGrantDocumentMs');
     const desired=await descriptor(row);
     checkpoint('preflightDescriptorMs');
@@ -1391,7 +1431,9 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     Object.assign(job.startupTimeline,{sourcePreparationReadyAtMs:prepared.readyAt,schedulerBootStartedAtMs:prepareStartedAt});
     const checkpoint=name=>{const at=performance.now();timings[name]=at-checkpointAt;checkpointAt=at;};
     assertBootSender(message,sender);
-    const row=await bootInstallation(message),epoch=permissionEpoch(row),dependencyEpoch=prepared.dependencyEpoch;
+    const row=await bootInstallation(message),dependencyEpoch=prepared.dependencyEpoch;
+    const {tab,frame}=await bootDocument(row,sender);
+    const currentEpoch=()=>permissionEpoch(row,frame.url),epoch=currentEpoch();
     invariant(row.token===prepared.row.token&&row.manifestHash===prepared.row.manifestHash&&
       row.sourceHash===prepared.row.sourceHash&&row.revision===prepared.row.revision&&
       equal(row.pageRules,prepared.row.pageRules)&&equal(row.builtinIdentity,prepared.row.builtinIdentity)&&
@@ -1399,10 +1441,9 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       row.authorization.generation===prepared.row.authorization.generation&&epoch===prepared.epoch,
       PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
     checkpoint('bootInstallationMs');
-    await requireSiteGrant(row);
     // Preparation is not authority. Recheck the exact current document before
     // reading fresh material or probing Chrome, then recheck proof/dependencies.
-    const {tab,frame}=await bootDocument(row,sender);
+    await requireSiteGrant(row,frame.url);
     checkpoint('bootGrantDocumentMs');
     const receiptId=manualReceiptId??crypto.randomUUID();
     const executionKey=source==='manual'?
@@ -1465,7 +1506,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         typeof tx.countPrefix==='function'?tx.countPrefix(PAGE_STORE,'page-execution:'):
           readPageRecords(tx,'execution').then(rows=>rows.filter(r=>r?.tag==='page-execution-v1').length)
       ]);
-      invariant(current&&active(current)&&current.token===row.token&&permissionEpoch(row)===epoch&&compilationCurrent(),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
+      invariant(current&&active(current)&&current.token===row.token&&currentEpoch()===epoch&&compilationCurrent(),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
       invariant(!previous,'E_REQUEST_CONFLICT','此固定版本已在本 document 准入；不会自动重放');
       if(count>=MAX_EXECUTION_RECEIPTS)return false;
       await tx.put(PAGE_STORE,{tag:'page-execution-v1',namespace,receiptId,source,
@@ -1473,6 +1514,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         revision:row.revision,manifestHash:row.manifestHash,sourceHash:row.sourceHash,
         installationToken:row.token,installationId:row.authorization.installationId,grantGeneration:row.authorization.generation,
         executionKey,browserSessionIncarnation:session,
+        ...(usesDocumentGrant(row)?{sitePermission:documentGrant(frame.url)}:{}),
         tabId:tab.id,documentId:frame.documentId,state:'prepared',createdAt:clock.now()},executionKey);return true;
     });
     if(!await admit()){
@@ -1485,12 +1527,12 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       await assertAppParent(row);
       const current=await read(tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,row.programId)));
       invariant(current&&active(current)&&current.token===row.token&&current.manifestHash===row.manifestHash&&
-        permissionEpoch(row)===epoch&&compilationCurrent(),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
-      await requireSiteGrant(row);
+        currentEpoch()===epoch&&compilationCurrent(),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
+      await requireSiteGrant(row,frame.url);
       await proofFor(desired.candidate,{available:true});
       await revalidateCompilation(desired.candidate);
       const latest=await read(tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,row.programId)));
-      invariant(latest&&active(latest)&&latest.token===row.token&&permissionEpoch(row)===epoch&&compilationCurrent(),
+      invariant(latest&&active(latest)&&latest.token===row.token&&currentEpoch()===epoch&&compilationCurrent(),
         PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
     };
     const dispatch=(receiptNonce,invoke)=>{
@@ -1509,7 +1551,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           const grant=await tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,row.programId));
           checkpoint('dispatchTransactionGrantReadMs');
           const execution=await tx.get(PAGE_STORE,executionKey);
-          invariant(grant&&active(grant)&&grant.token===row.token&&grant.manifestHash===row.manifestHash&&permissionEpoch(row)===epoch&&compilationCurrent()&&
+          invariant(grant&&active(grant)&&grant.token===row.token&&grant.manifestHash===row.manifestHash&&currentEpoch()===epoch&&compilationCurrent()&&
             execution?.state==='prepared'&&execution.receiptNonce===receiptNonce&&execution.browserSessionIncarnation===session,
             PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
           const slot=await tx.get('runs','@slot');
@@ -1522,7 +1564,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         // No asynchronous observation between committing dispatch and invoking
         // Chrome. Disable/replacement use this same queue. Do not hold it until
         // an async main or classic program finishes.
-        invariant(permissionEpoch(row)===epoch&&compilationCurrent(),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
+        invariant(currentEpoch()===epoch&&compilationCurrent(),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
         admission.assertDispatch();
         const completion=Promise.resolve(invoke());completion.catch(()=>{});
         checkpoint('dispatchInvokeMs');
@@ -1539,7 +1581,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       registrationCacheHit:prepared.desired.registrationCacheHit,queueWaitMs,prepareMs}};
     await storage.transaction([PAGE_STORE],PAGE_WRITE,async tx=>{
       const installKey=key(INSTALL_KEY_KIND,namespace,row.programId),current=await tx.get(PAGE_STORE,installKey);
-      if(!error&&(!current||!active(current)||current.token!==row.token||permissionEpoch(row)!==epoch||!compilationCurrent()))
+      if(!error&&(!current||!active(current)||current.token!==row.token||currentEpoch()!==epoch||!compilationCurrent()))
         error={code:PAGE_PERMISSION_ERROR,message:'原网页执行已完成，但安装授权已改变；不交付旧授权的成功结果',effectConfirmed:true};
       const execution=await tx.get(PAGE_STORE,executionKey),completed={...execution,
         state:error?(error.code===PAGE_UNKNOWN_ERROR?'outcome-unknown':'failed'):'completed',
@@ -2183,8 +2225,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   async function prepareAppPage(request,sender){
     fields(request,['tool']);await scoped(sender,'readonly',()=>{});
     const tool=await verifyAppPageTool(request.tool),pkg=tool.pageModule;
-    invariant(await api.permissions.contains({origins:pageHostPermissionOrigins(pkg.pageRules.matches)}),
-      PAGE_PERMISSION_ERROR,'Companion sites require Chrome permission');
+    if(pkg.siteAccess!=='per-document')await requireSiteGrant(pkg);
     await scoped(sender,'readonly',async tx=>{
       if(!await tx.get(PAGE_STORE,key('candidate',namespace,pkg.programId,pkg.revision)))return;
       const {candidate}=await dependencies.readStoredPageCandidate(namespace,pkg.programId,pkg.revision,tx);
@@ -2215,7 +2256,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   // intentional stop rather than prompting for an unused Chrome capability.
   const fixedQueueStopped=row=>row.enabled===false&&row.nativeState==='waiting-user-scripts'&&
     isFixedQueue(row)&&!row.error&&assertPageInstallAuthorization(row).status==='disabled';
-  async function requireFixedQueueDocumentAccess(tabId,documentId){
+  async function requireNativeDocumentAccess(tabId,documentId){
     // Chrome's site-wide block can deny scripting while permissions.contains
     // still reports the host grant and an existing content script stays alive.
     let results;
@@ -2243,7 +2284,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     // The sender URL can still describe the injection route after pushState.
     // Match the requested URL against Chrome's live tab and exact document.
     await assertAppParent(row);await requireSiteGrant(row);await bootDocument(row,sender,message.url);
-    await requireFixedQueueDocumentAccess(sender.tab.id,sender.documentId);
+    await requireNativeDocumentAccess(sender.tab.id,sender.documentId);
     await read(async tx=>{
       const latest=await tx.get(PAGE_STORE,installKey);
       invariant(latest?.token===row.token&&fixedQueueReady(latest)&&permissionEpoch(row)===epoch,
@@ -2475,7 +2516,9 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     return onPageTask({operation:message.operation,payload:structuredClone(message.payload)},source);
   }
   async function appExecution(row,executionKey,receiptNonce,target,{senderUrl,onPhase}={}){
-    await requireSiteGrant(row);
+    const perDocument=usesDocumentGrant(row);
+    const epoch=perDocument?permissionEpoch(row,senderUrl??target.expectedUrl):null;
+    if(!perDocument)await requireSiteGrant(row);
     onPhase?.('GrantMs');
     const installKey=key(INSTALL_KEY_KIND,namespace,row.programId);
     const [current,execution]=await read(tx=>Promise.all([
@@ -2491,6 +2534,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       execution.sourceHash===row.sourceHash&&typeof execution.managedUI?.worldId==='string'&&
       execution.tabId===target.tabId&&execution.documentId===target.documentId,
       'E_PAGE_AUTHORIZATION','Companion execution expired');
+    invariant(!perDocument||!execution.siteGrantRevoked,PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
     onPhase?.('ExecutionReadMs');
     // Frozen material cannot grant access. In this path the parent is checked
     // fresh after native registration, before each private read/return and
@@ -2506,17 +2550,34 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       (senderUrl===undefined?frame.url===target.expectedUrl:httpUrl(frame.url).origin===httpUrl(senderUrl).origin)&&
       (target.expectedWindowId===undefined||tab.windowId===target.expectedWindowId)&&installedURLMatches(row,frame.url),
       'E_DOCUMENT_STALE','Companion document changed');
+    invariant(!perDocument||execution.sitePermission===documentGrant(frame.url),
+      'E_PAGE_AUTHORIZATION','Companion origin changed');
     onPhase?.('TargetAndDescriptorMs');
     const scripts=await readNativeUserScripts(api,{ids:[row.nativeId]});
     invariant(scripts.length===1&&nativeEqual(scripts[0],desired.script),'E_PAGE_AUTHORIZATION','Native companion changed');
     onPhase?.('NativeRegistrationMs');
     const parent=await assertAppParent(row);
     onPhase?.('ParentMs');
-    const latest=await read(tx=>tx.get(PAGE_STORE,installKey));
+    if(perDocument){
+      await requireSiteGrant(row,frame.url);
+      await requireNativeDocumentAccess(target.tabId,target.documentId);
+    }
+    const [latest,liveExecution]=await read(tx=>Promise.all([
+      tx.get(PAGE_STORE,installKey),perDocument?tx.get(PAGE_STORE,executionKey):null
+    ]));
     invariant(latest?.token===row.token&&active(latest)&&latest.nativeState==='registered'&&!latest.error,
       'E_PAGE_AUTHORIZATION','Companion changed during authorization');
+    invariant(!perDocument||(liveExecution?.receiptId===execution.receiptId&&!liveExecution.siteGrantRevoked),
+      PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
+    const assertCurrent=()=>{
+      if(!perDocument)return;
+      invariant(![...pendingSiteRemovals].some(removed=>removed.origins.includes(execution.sitePermission)),
+        PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
+      invariant(permissionEpoch(row,frame.url)===epoch,'E_APP_PAGE_SITE_RECHECK',ACCESS_CHANGED);
+    };
+    assertCurrent();
     onPhase?.('FinalInstallReadMs');
-    return {execution,parent};
+    return {execution,parent,assertCurrent};
   }
   async function handleAppPageBridge(message,sender){
     fields(message,['protocol','action','programId','executionKey','receiptNonce','worldId','operation','payload']);
@@ -2539,22 +2600,25 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     invariant(row?.appOwner,'E_APP_PAGE_OWNER','Missing companion');
     phase?.('OwnerReadMs');
     let authorizations=0;
+    let assertCurrent;
     const authorize=async()=>{
-      const {execution,parent}=await appExecution(row,message.executionKey,message.receiptNonce,
+      const {execution,parent,assertCurrent:check}=await appExecution(row,message.executionKey,message.receiptNonce,
         {tabId:sender.tab.id,documentId:sender.documentId},
         {senderUrl:sender.url,onPhase:measure(++authorizations===1?'BeforeRead':'BeforeReturn',performance.now())});
       invariant(message.worldId===execution.managedUI.worldId&&
         (sender.userScriptWorldId===undefined||sender.userScriptWorldId===message.worldId),
         'E_PAGE_AUTHORIZATION','Companion world changed');
+      (assertCurrent=check)();
       return parent;
     };
     // Read operations authorize before private storage and again before return.
     // Other operations retain authorization before lock admission or rejection.
     if(!storageRead){
       await authorize();
-      if(message.operation==='authorize')return {ready:true};
+      if(message.operation==='authorize'){assertCurrent();return {ready:true};}
     }
     return appPageStorage({api,owner:row.appOwner,operation:message.operation,payload:message.payload,authorize,
+      ...(usesDocumentGrant(row)?{assertCurrent:()=>assertCurrent()}:{}),
       ...(storageRead?{authorizeReadParent:authorize}:{}),onPhase:phase});
   }
   async function requestAppPage(request,sender){
@@ -2582,7 +2646,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           fixedSendQueueOrigin(target.expectedUrl)!==null,'E_DOCUMENT_STALE','固定队列网页已改变');
         invariant(installedURLMatches(row,target.expectedUrl),PAGE_PERMISSION_ERROR,
           '当前网页 URL 已离开安装范围或进入排除路径');
-        await requireFixedQueueDocumentAccess(target.tabId,target.documentId);
+        await requireNativeDocumentAccess(target.tabId,target.documentId);
         await assertAppParent(row);
         await requireSiteGrant(row);
         await scoped(sender,'readonly',async tx=>{
@@ -2619,16 +2683,19 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       'Page module belongs to an earlier browser session. Save your work, wait for ongoing actions to finish, then reload the webpage.');
     invariant(matches.length===1,'E_PAGE_AUTHORIZATION','No unique live companion execution');
     const execution=matches[0];
-    await appExecution(row,execution.executionKey,execution.receiptNonce,request.target);
+    const {assertCurrent}=await appExecution(row,execution.executionKey,execution.receiptNonce,request.target);
+    const native=await nativeAPI();
+    assertCurrent(); // No await between the last site fence and native dispatch.
     let results;
-    try{results=await (await nativeAPI()).execute({target:{tabId:request.target.tabId,documentIds:[request.target.documentId]},
+    try{results=await native.execute({target:{tabId:request.target.tabId,documentIds:[request.target.documentId]},
       ...(row.pageRules.runAt==='document_end'?{injectImmediately:true}:{}),
       world:'USER_SCRIPT',worldId:execution.managedUI.worldId,
       js:[{code:appPageDispatchSource(execution.receiptNonce,request.operation,request.payload)}]});}
     catch(cause){throw new FoundationError(PAGE_UNKNOWN_ERROR,'Companion request outcome unknown; do not replay: '+String(cause.message||cause));}
     invariant(results?.length===1&&results[0].frameId===0&&results[0].documentId===request.target.documentId&&
       results[0].error===undefined,'E_EFFECT_UNKNOWN','Companion result unknown; do not replay');
-    await appExecution(row,execution.executionKey,execution.receiptNonce,request.target);
+    const latest=await appExecution(row,execution.executionKey,execution.receiptNonce,request.target);
+    latest.assertCurrent();
     invariant(new TextEncoder().encode(canonical(results[0].result)).byteLength<=131072,'E_LIMIT','Companion result too large');
     return results[0].result;
   }

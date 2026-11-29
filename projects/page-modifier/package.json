@@ -1,6 +1,6 @@
 {
   "name": "@opendesk-apps/page-modifier",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "按规则自动替换获准网页的文字。",
   "private": true,
   "type": "module",

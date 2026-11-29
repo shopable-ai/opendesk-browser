@@ -15,10 +15,11 @@ const semver=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Z
 function freeze(value){if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;}
 
 // This validates data only. Receipts, grants and execution targets cannot be imported.
-export async function validatePageInstallPackage(value){
+export async function validatePageInstallPackage(value,{companionToolId}={}){
   invariant(value&&typeof value==='object'&&!Array.isArray(value)&&
     [Object.prototype,null].includes(Object.getPrototypeOf(value))&&
-    Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k)),
+    Object.keys(value).length===keys.length+Number(Object.hasOwn(value,'siteAccess'))&&
+    keys.every(k=>Object.hasOwn(value,k))&&Object.keys(value).every(k=>keys.includes(k)||k==='siteAccess'),
     'E_PAGE_PACKAGE','页面安装包字段不完整或包含未知字段');
   const snapshot=structuredClone(value);
   invariant(new TextEncoder().encode(JSON.stringify(snapshot)).length<=PAGE_INSTALL_INPUT_LIMIT,
@@ -26,6 +27,10 @@ export async function validatePageInstallPackage(value){
   invariant(snapshot.format===PAGE_INSTALL_FORMAT,'E_PAGE_PACKAGE','需要 Page 离线安装包');
   invariant(typeof snapshot.programId==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(snapshot.programId)&&
     Number.isSafeInteger(snapshot.revision)&&snapshot.revision>0,'E_REVISION','需要固定程序 ID 和正整数 Revision');
+  const hasSiteAccess=Object.hasOwn(snapshot,'siteAccess');
+  invariant(!hasSiteAccess||(snapshot.siteAccess==='per-document'&&typeof companionToolId==='string'&&
+    /^[a-z][a-z0-9-]{1,39}$/.test(companionToolId)&&snapshot.programId==='app.'+companionToolId),
+    'E_PAGE_SITE_ACCESS','按文档授权只支持绑定父应用的网页模块');
   invariant(typeof snapshot.version==='string'&&snapshot.version.length<=128&&semver.test(snapshot.version),
     'E_PAGE_PACKAGE','版本必须为语义版本');
   invariant(typeof snapshot.title==='string'&&snapshot.title.trim().length>0&&snapshot.title.length<=100,
@@ -35,8 +40,10 @@ export async function validatePageInstallPackage(value){
   const {packageHash,...payload}=snapshot;
   invariant(await digest(payload)===packageHash,'E_PAGE_PACKAGE_HASH','安装包 SHA-256 不符');
   await validatePageSource(snapshot.sourceUtf8);
-  readPageTaskDelegations(snapshot.sourceUtf8);
+  const delegations=readPageTaskDelegations(snapshot.sourceUtf8);
   const frames=await readPageFrameResources(snapshot.sourceUtf8);
+  invariant(!hasSiteAccess||(!delegations.length&&!frames.length),'E_PAGE_SITE_ACCESS',
+    '按文档授权的网页模块不能声明 Page Task 委托或页面帧资源');
   invariant(!hasUnbuiltESM(snapshot.sourceUtf8)&&frames.every(row=>!hasUnbuiltESM(row.code)),
     'E_DEPENDENCY_MODULE','离线源码及子帧必须先闭合 ESM，不能在安装后导入外部模块');
   invariant(await digestUtf8(snapshot.sourceUtf8)===snapshot.sourceHash,'E_SOURCE_HASH','页面源码 SHA-256 不符');

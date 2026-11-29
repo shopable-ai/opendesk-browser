@@ -35,17 +35,36 @@ function fixture(){
   const assertHost=async()=>{assert.ok(db.get('commandJournal').get('host:host').active);return structuredClone(host);};
   const target={tabId:1,frameId:0,documentId:'web-document',expectedUrl:'https://example.com/demo',expectedWindowId:1};
   const sender={id:'test',documentId:target.documentId,frameId:0,url:target.expectedUrl,tab:{id:1,incognito:false}};
+  f.target=target;f.sender=sender;
+  const documents=new Map([[1,f]]);
+  f.addDocument=(tabId,documentId,url)=>{
+    const doc={target:{tabId,frameId:0,documentId,expectedUrl:url,expectedWindowId:1},
+      sender:{id:'test',documentId,frameId:0,url,tab:{id:tabId,incognito:false}},documentLifecycle:'active'};
+    documents.set(tabId,doc);return doc;
+  };
+  const documentUrl=doc=>doc.currentUrl??doc.target.expectedUrl;
   const api={runtime:{id:'test',getURL:path=>'chrome-extension://test/'+path},storage:{local:{get:async keys=>Object.fromEntries((typeof keys==='string'?[keys]:keys).map(key=>[key,structuredClone(local[key])])),set:async value=>Object.assign(local,structuredClone(value))},session:{get:async()=>structuredClone(sessions),set:async value=>Object.assign(sessions,structuredClone(value))}},
-    permissions:{contains:async()=>f.granted,request:async request=>{f.permissionRequests.push(request);return false;}},tabs:{query:async()=>[{id:1}],get:async()=>{
+    permissions:{contains:async()=>f.granted,request:async request=>{f.permissionRequests.push(request);return false;}},tabs:{query:async()=>[{id:1}],get:async tabId=>{
       if(++f.tabReads===3)await f.beforeExecute?.();
-      return {id:1,windowId:1,active:true,url:f.currentUrl??target.expectedUrl,incognito:false,status:f.tabStatus};}},
-    webNavigation:{getAllFrames:async()=>f.framesGone?[]:[{frameId:0,documentId:target.documentId,url:f.currentUrl??target.expectedUrl,documentLifecycle:f.documentLifecycle}],
+      const doc=documents.get(tabId);
+      return {id:tabId,windowId:1,active:tabId===1,url:documentUrl(doc),incognito:false,status:doc.tabStatus??'complete'};}},
+    scripting:{executeScript:async({target:{tabId,documentIds}})=>{
+      const doc=documents.get(tabId);
+      if(doc?.deniedByChrome)throw Error('Chrome blocked this document');
+      assert.deepEqual(documentIds,[doc.target.documentId]);
+      return [{frameId:0,documentId:doc.target.documentId,result:true}];
+    }},
+    webNavigation:{getAllFrames:async({tabId})=>{
+      const doc=documents.get(tabId);
+      return !doc||doc.framesGone?[]:[{frameId:0,documentId:doc.target.documentId,url:documentUrl(doc),documentLifecycle:doc.documentLifecycle}];},
       getFrame:async input=>{
-        assert.equal(input.documentId,target.documentId);
-        if(Object.hasOwn(input,'tabId'))assert.deepEqual(input,{tabId:1,frameId:0,documentId:target.documentId});
+        const doc=Object.hasOwn(input,'tabId')?documents.get(input.tabId):
+          [...documents.values()].find(value=>value.target.documentId===input.documentId);
+        if(!doc||doc.target.documentId!==input.documentId)return null;
+        if(Object.hasOwn(input,'tabId'))assert.deepEqual(input,{tabId:doc.target.tabId,frameId:0,documentId:doc.target.documentId});
         if(f.frameObservationError)throw Error('observation failed');
-        return f.exactDocumentGone?null:{documentId:target.documentId,parentFrameId:-1,
-          frameType:'outermost_frame',documentLifecycle:f.documentLifecycle};}},
+        return doc.exactDocumentGone?null:{documentId:doc.target.documentId,parentFrameId:-1,
+          frameType:'outermost_frame',documentLifecycle:doc.documentLifecycle};}},
     userScripts:{
       getScripts:async filter=>{f.nativeReads++;if(!f.access)throw Error('toggle disabled');return [...f.native.values()].filter(row=>!filter||filter.ids.includes(row.id)).map(v=>structuredClone(v));},
       configureWorld:async config=>f.worlds.push(config),
@@ -53,9 +72,11 @@ function fixture(){
       register:async scripts=>{f.registerCalls++;scripts.forEach(row=>f.native.set(row.id,structuredClone(row)));},
       unregister:async filter=>{f.unregisterCalls++;if(!f.access)throw Error('toggle disabled');filter.ids.forEach(id=>f.native.delete(id));},
       execute:async input=>{
-        if(f.requireImmediate&&f.tabStatus==='loading')
+        const doc=documents.get(input.target.tabId),documentId=doc.target.documentId;
+        assert.deepEqual(input.target.documentIds,[documentId]);
+        if(f.requireImmediate&&doc.tabStatus==='loading')
           assert.equal(input.injectImmediately,true,'DOM-ready companions and fixed requests must not wait for idle');
-        if(input.worldId===PAGE_BOOT_WORLD)return [{frameId:0,documentId:target.documentId,result:f.marker?f.token:null}];
+        if(input.worldId===PAGE_BOOT_WORLD)return [{frameId:0,documentId,result:f.marker?f.token:null}];
         const code=input.js.at(-1).code,probe=code.includes('__opendesk_probe_');
         if(!probe){
           f.executeCalls++;
@@ -64,14 +85,14 @@ function fixture(){
           if(f.executionError)throw f.executionError;
           await f.completionGate;
         }
-        const id=input.worldId||'default';if(!contexts.has(id))contexts.set(id,vm.createContext({document:{},setTimeout,clearTimeout,chrome:{runtime:{sendMessage:async message=>{try{return {ok:true,data:await f.service.handleBoot(message,f.sender)};}catch(error){return {ok:false,error:{code:error.code,message:error.message}};}}}}}));
+        const id=input.worldId||'default';if(!contexts.has(id))contexts.set(id,vm.createContext({document:{},setTimeout,clearTimeout,chrome:{runtime:{sendMessage:async message=>{try{return {ok:true,data:await f.service.handleBoot(message,doc.sender)};}catch(error){return {ok:false,error:{code:error.code,message:error.message}};}}}}}));
         // Optional-library receipt wiring is a component test: only vendor DOM
         // initialization is replaced, after production loader/hash validation.
         if(!probe)f.executedCode=code;
         const executable=f.stubVendorInitialization?code.replace(f.stubVendorInitialization,
           'globalThis.jQuery={fn:{jquery:"3.7.1"}};globalThis.$=globalThis.jQuery;'):code;
         const result=await vm.runInContext(executable,contexts.get(id));
-        return [{frameId:0,documentId:target.documentId,result:JSON.parse(JSON.stringify(result))}];
+        return [{frameId:0,documentId,result:JSON.parse(JSON.stringify(result))}];
       }
     }};
   const manager=createDependencyManager({loadBuiltin:async()=>f.builtinSource,api,storage,assertHost});
@@ -97,7 +118,7 @@ function fixture(){
     const restoredPreview={...preview,prepareInstalled:restoredExecutor.prepareInstalled,executeInstalled:restoredExecutor.executeInstalled,
       beginInstalledAllocation:restoredExecutor.beginInstalledAllocation,discardInstalledAllocation:restoredExecutor.discardInstalledAllocation};
     f.service=createInstalledPagePrograms({loadBuiltin:async()=>f.builtinSource,api,storage,assertHost,dependencies,preview:restoredPreview,admission:restoredAdmission,session:f.session});
-  };f.storage=storage;f.dependencies=dependencies;f.target=target;f.sender=sender;
+  };f.storage=storage;f.dependencies=dependencies;
   f.rows=()=>[...db.get('frameworkKV').values()];
   f.snapshot=()=>structuredClone(db);f.writes=writes;
   f.installation=(programId='script')=>f.rows().find(row=>row.tag==='page-installed-v1'&&row.programId===programId);
@@ -115,10 +136,11 @@ import {installAppPageRuntime} from '../../src/scripting/user-scripts/app-page-r
 import {installManagedUILifecycle} from '../../src/scripting/user-scripts/managed-ui-lifecycle.js';
 import {createToolLocalization} from '../../src/ui/sidebar-tools/localization.js';
 
-async function appFixture(pageRules={}){
+async function appFixture(pageRules={},siteAccess){
   const f=fixture(),sourceUtf8='async function main(){ OpenDeskAppPage.onRequest(({operation,payload})=>({operation,payload})); return 42; }';
   const page={format:'opendesk.page-install.v1',programId:'app.page-fixture',version:'1.0.0',title:'Fixture',revision:1,
     entryFormat:'async-main',sourceUtf8,sourceHash:await digestUtf8(sourceUtf8),
+    ...(siteAccess===undefined?{}:{siteAccess}),
     pageRules:{matches:['https://example.com/*'],excludeMatches:[],runAt:'document_idle',allFrames:false,world:'USER_SCRIPT',...pageRules}};
   const tool={format:'opendesk.sidebar-tool.v2',id:'page-fixture',version:'1.0.0',title:'Fixture',description:'Companion',
     html:'<p>Fixture</p>',css:'',js:'void 0;',capabilities:['page.module','storage.local'],requires:{browserSdk:'1.0.0'},
@@ -128,13 +150,15 @@ async function appFixture(pageRules={}){
   f.tool=tool;f.owner={toolId:tool.id,packageHash:await sidebarToolPackageHash(tool),installEpoch:'epoch-1'};
   f.appRow=()=>f.installation(page.programId);
   f.installApp=()=>f.service.importAppPage(f.owner,{});
-  f.bootApp=()=>f.service.handleBoot(f.message(page.programId),f.sender);
-  f.bridge=(operation,payload={},change={})=>{
-    const row=f.appRow(),execution=f.rows().find(value=>value.tag==='page-execution-v1'&&value.programId===row.programId);
+  f.bootApp=(doc=f)=>f.service.handleBoot(f.message(page.programId),doc.sender);
+  f.bridge=(operation,payload={},change={},doc)=>{
+    const row=f.appRow(),execution=f.rows().find(value=>value.tag==='page-execution-v1'&&value.programId===row.programId&&
+      (!doc||value.tabId===doc.target.tabId&&value.documentId===doc.target.documentId));
     return f.service.handleBoot({protocol:PAGE_BOOT_PROTOCOL,action:'app-page',programId:row.programId,
       executionKey:execution.executionKey,receiptNonce:execution.receiptNonce,worldId:execution.managedUI.worldId,
-      operation,payload,...change},f.sender);
+      operation,payload,...change},(doc??f).sender);
   };
+  f.bridgeFrom=(doc,operation,payload)=>f.bridge(operation,payload,{},doc);
   return f;
 }
 test('parent verification overlaps fresh companion material and still rejects a revoked parent',async()=>{
@@ -251,6 +275,96 @@ test('app preflight and verify are read-only; import uses Page proof and native 
   assert.deepEqual(f.snapshot(),after);assert.equal(f.registerCalls,calls);
   f.native.clear();await fails(()=>f.service.verifyAppPage(f.owner,{}),'E_PAGE_INSTALLATION');
   assert.equal(f.native.size,0,'verification does not repair missing native state');
+});
+
+const SITE_A='https://example.com',SITE_B='https://other.example';
+const WEB_MATCHES=['http://*/*','https://*/*'];
+async function perDocumentFixture(){
+  const f=await appFixture({matches:WEB_MATCHES},'per-document');
+  const grants=new Set(),pattern=origin=>origin+'/*';
+  f.api.permissions.contains=async({origins=[]})=>origins.every(origin=>grants.has(origin));
+  f.grant=origin=>grants.add(pattern(origin));
+  f.dropGrant=origin=>assert.ok(grants.delete(pattern(origin)));
+  f.revoke=origin=>{
+    f.dropGrant(origin);
+    return f.service.revokePermissions({origins:[pattern(origin)]});
+  };
+  f.addSiteB=documentId=>f.addDocument(2,documentId,SITE_B+'/demo');
+  return f;
+}
+
+test('per-document companion installs ready without wildcard grants and requires the genuine document origin to boot',async()=>{
+  const legacy=await appFixture({matches:WEB_MATCHES});legacy.granted=false;
+  await fails(()=>legacy.service.prepareAppPage({tool:legacy.tool},{}),'E_PERMISSION');
+  await fails(()=>legacy.installApp(),'E_PERMISSION');
+  const f=await perDocumentFixture(),b=f.addSiteB('site-b');
+  assert.equal((await f.service.prepareAppPage({tool:f.tool},{})).status,'prepared');
+  const installed=await f.installApp();
+  assert.equal(installed.status,'installed');
+  assert.equal(installed.ready,true);
+  assert.equal(installed.nativeState,'registered');
+  assert.deepEqual(f.native.get(f.appRow().nativeId).matches,WEB_MATCHES);
+  assert.deepEqual(f.permissionRequests,[]);
+
+  f.grant('http://example.com');f.grant('https://sub.example.com');f.grant(SITE_B);
+  await fails(()=>f.bootApp(),'E_PERMISSION');
+  assert.equal(f.sourceCalls,0,'no source dispatch with another scheme or host granted');
+  assert.equal((await f.bootApp(b)).state,'completed');
+  await fails(()=>f.bootApp({sender:{...b.sender,documentId:f.sender.documentId}}),'E_DOCUMENT_STALE');
+  f.grant(SITE_A);
+  assert.equal((await f.bootApp()).state,'completed');
+  assert.deepEqual(await f.bridgeFrom(f,'authorize'),{ready:true});
+  assert.deepEqual(await f.bridgeFrom(b,'authorize'),{ready:true});
+  f.deniedByChrome=true; // A Chrome settings block can leave permissions.contains true.
+  await fails(()=>f.bridgeFrom(f,'authorize'),'E_PERMISSION');
+  f.deniedByChrome=false;
+  f.dropGrant(SITE_A); // Chrome readback changes before the removal event arrives.
+  await fails(()=>f.bridgeFrom(f,'authorize'),'E_PERMISSION');
+  assert.deepEqual(await f.bridgeFrom(b,'authorize'),{ready:true});
+});
+
+test('per-document revocation denies the removed origin and preserves the other origin and native registration',async()=>{
+  const f=await perDocumentFixture(),b=f.addSiteB('site-b');
+  f.grant(SITE_A);f.grant(SITE_B);
+  await f.installApp();await f.bootApp();await f.bootApp(b);
+  const {nativeId,token}=f.appRow(),registration=structuredClone(f.native.get(nativeId));
+  const {registerCalls,unregisterCalls}=f;
+
+  await f.revoke(SITE_A);
+  assert.equal(f.appRow().token,token);
+  assert.equal(f.appRow().nativeState,'registered');
+  assert.deepEqual(f.native.get(nativeId),registration);
+  assert.equal(f.registerCalls,registerCalls);
+  assert.equal(f.unregisterCalls,unregisterCalls);
+  assert.equal((await f.service.verifyAppPage(f.owner,{})).ready,true);
+  await fails(()=>f.bridgeFrom(f,'authorize'),'E_PERMISSION');
+  assert.deepEqual(await f.bridgeFrom(b,'authorize'),{ready:true});
+
+  const sources=f.sourceCalls;
+  const freshA=f.addDocument(1,'site-a-fresh',SITE_A+'/demo');
+  await fails(()=>f.bootApp(freshA),'E_PERMISSION');
+  assert.equal(f.sourceCalls,sources,'revoked origin does not execute source in a fresh document');
+  const freshB=f.addSiteB('site-b-fresh');
+  assert.equal((await f.bootApp(freshB)).state,'completed');
+  assert.deepEqual(await f.bridgeFrom(freshB,'authorize'),{ready:true});
+});
+
+test('per-document revocation fences an in-flight private read from the removed origin',async()=>{
+  const f=await perDocumentFixture(),b=f.addSiteB('site-b');
+  f.grant(SITE_A);f.grant(SITE_B);
+  await f.installApp();await f.bootApp();await f.bootApp(b);
+  const get=f.api.storage.local.get,key=sidebarToolStorageKey(f.tool.id);
+  f.local[key]={settings:'private fixture data'};
+  let revocation;
+  f.api.storage.local.get=async keys=>{
+    const result=await get(keys);
+    if(keys===key&&!revocation)revocation=f.revoke(SITE_A);
+    return result;
+  };
+  await fails(()=>f.bridgeFrom(f,'storage.get',{key:'settings'}),'E_PERMISSION');
+  assert.ok(revocation,'the read reached private storage before revocation');
+  await revocation;
+  assert.equal((await f.bridgeFrom(b,'storage.get',{key:'settings'})).value,'private fixture data');
 });
 
 test('document_end companions keep the original authenticated storage bridge and revocation fence',async()=>{

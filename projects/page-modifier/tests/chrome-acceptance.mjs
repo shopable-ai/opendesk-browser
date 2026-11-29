@@ -1,4 +1,4 @@
-// Usage: node projects/page-modifier/tests/chrome-acceptance.mjs CFT EXTENSION OUT PACKAGE BUILD_RECEIPT EXPECTED_SHA256
+// Usage: node projects/page-modifier/tests/chrome-acceptance.mjs CFT EXTENSION OUT PACKAGE BUILD_RECEIPT EXPECTED_SHA256 [--persistence-only|--site-access-only]
 // Pass --bootstrap-only in place of PACKAGE only to validate the isolated harness.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -12,14 +12,17 @@ import {packageFingerprint} from '../../../scripts/verify-package.mjs';
 import {SIDEBAR_TOOL_STORE, serializeSidebarToolPackage} from '../../../src/ui/sidebar-tools/package.js';
 import {createChromeDriver, until} from './chrome-harness.mjs';
 import {exercisePageModifier, exerciseRestartPersistence} from './chrome-scenario.mjs';
+import {exerciseChromeSiteAccess} from './chrome-site-access.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const [binaryArg, extensionArg, outArg, fileArg, receiptArg, expectedSha, mode] = process.argv.slice(2);
 assert(binaryArg && extensionArg && outArg && fileArg && receiptArg,
-  'Usage: CFT EXTENSION OUT PACKAGE|--bootstrap-only BUILD_RECEIPT [EXPECTED_SHA256]');
+  'Usage: CFT EXTENSION OUT PACKAGE|--bootstrap-only BUILD_RECEIPT [EXPECTED_SHA256] [--persistence-only|--site-access-only]');
 const bootstrapOnly = fileArg === '--bootstrap-only';
 const persistenceOnly = mode === '--persistence-only';
-assert(mode===undefined || (persistenceOnly&&!bootstrapOnly), 'Unknown verification mode');
+const siteAccessOnly = mode === '--site-access-only';
+assert(mode===undefined || (!bootstrapOnly&&(persistenceOnly||siteAccessOnly)), 'Unknown verification mode');
+if (siteAccessOnly) assert.equal(process.platform, 'darwin', 'Site access needs the owned macOS Chrome menu');
 if (!bootstrapOnly) assert.match(expectedSha ?? '', /^[a-f0-9]{64}$/, 'Pin the reviewed candidate SHA-256 before running Chrome');
 const holdOnFailure = process.env.PAGE_MODIFIER_HOLD_CHROME === '1';
 const holdAfterPersistence = process.env.PAGE_MODIFIER_HOLD_AFTER_PERSISTENCE === '1';
@@ -246,6 +249,7 @@ try {
     candidateHash = sha(bytes);
     assert.equal(candidateHash, expectedSha, 'Local input differs from the approved test candidate');
     assert.equal(candidate.id, 'page-modifier');
+    if (siteAccessOnly) assert.equal(candidate.version, '0.1.7', 'Site access requires the reviewed Page Modifier 0.1.7');
     assert.equal(candidateHash, sha(serializeSidebarToolPackage(candidate)), 'Candidate must be canonical build output');
     report.candidate={source, id:candidate.id, version:candidate.version, sha256:candidateHash};
     const shell = buildReceipt.bundleModules?.find(bundle=>bundle.target==='ui/tool-shell.js');
@@ -257,33 +261,41 @@ try {
   await new Promise((ok, fail)=>{fixtures.once('error', fail);fixtures.listen(0,'127.0.0.1',ok);});
   const port = fixtures.address().port;
   report.fixture = {first:'http://127.0.0.1:'+port+'/fixture', second:'http://localhost:'+port+'/fixture', sha256:sha(fixture)};
-  browser = await launchChrome({root,binary,extension,directory:evidence,headed:true,label:'page-modifier',sameProfileRestart:true});
+  browser = await launchChrome({root,binary,extension,directory:evidence,headed:true,label:'page-modifier',sameProfileRestart:!siteAccessOnly});
   const run = await connectRun();
   report.extensionId=run.extensionId; report.browser=run.version;
   report.profile={path:browser.metadata.profile, pid:browser.metadata.pid, fresh:browser.metadata.freshProfileObserved};
   await record('HEADFUL_NATIVE_SIDE_PANEL', {context:report.panels.at(-1).context.contextType});
-  await allowUserScripts(run);
+  if (siteAccessOnly) {
+    await exerciseChromeSiteAccess({run, pid:browser.metadata.pid, fixture:report.fixture, record,
+      observeNative:()=>observeNative(run.panel), allowUserScripts:()=>allowUserScripts(run),
+      install:()=>install(run, source, candidate, candidateHash)});
+  } else {
+    await allowUserScripts(run);
+    if (!bootstrapOnly) {
+      await install(run, source, candidate, candidateHash);
+      const exercise = persistenceOnly ? exerciseRestartPersistence : exercisePageModifier;
+      await exercise({run, fixture:report.fixture, record, restart:async ()=>{
+        const closing = driver.send('Browser.close').catch(()=>{});
+        await browser.restart();
+        await closing;
+        driver.disconnect();
+        const next=await connectRun();
+        assert.equal(next.extensionId, run.extensionId);
+        assert.equal(sha(serializeSidebarToolPackage(await nativePackage(next))), candidateHash);
+        assert.equal((await observeNative(next.panel)).userScripts.available, true);
+        await record('WHOLE_BROWSER_RESTART', {sameProfile:browser.metadata.profile===report.profile.path,
+          previousPid:report.profile.pid, pid:browser.metadata.pid, ...browser.metadata.restartObserved});
+        return next;
+      }});
+    }
+  }
   if (bootstrapOnly) report.status='BOOTSTRAP_PASS';
   else {
-    await install(run, source, candidate, candidateHash);
-    const exercise = persistenceOnly ? exerciseRestartPersistence : exercisePageModifier;
-    await exercise({run, fixture:report.fixture, record, restart:async ()=>{
-      const closing = driver.send('Browser.close').catch(()=>{});
-      await browser.restart();
-      await closing;
-      driver.disconnect();
-      const next=await connectRun();
-      assert.equal(next.extensionId, run.extensionId);
-      assert.equal(sha(serializeSidebarToolPackage(await nativePackage(next))), candidateHash);
-      assert.equal((await observeNative(next.panel)).userScripts.available, true);
-      await record('WHOLE_BROWSER_RESTART', {sameProfile:browser.metadata.profile===report.profile.path,
-        previousPid:report.profile.pid, pid:browser.metadata.pid, ...browser.metadata.restartObserved});
-      return next;
-    }});
     assert.equal(sha(await readFile(source)), candidateHash, 'Candidate must remain unchanged through the whole verification');
     assert.equal((await packageFingerprint(extension)).packageHash, fingerprint.packageHash,
       'Production build must remain unchanged through the whole verification');
-    report.status=persistenceOnly?'PERSISTENCE_PASS':'PASS';
+    report.status=siteAccessOnly?'SITE_ACCESS_PASS':persistenceOnly?'PERSISTENCE_PASS':'PASS';
     if (persistenceOnly&&holdAfterPersistence) {
       report.held={at:new Date().toISOString(), pid:browser.metadata.pid, profile:browser.metadata.profile, commands:['close']};
       await save();
@@ -300,7 +312,7 @@ try {
   if (error.cleanup) report.cleanup=error.cleanup;
   console.error(error);
   if (holdOnFailure && browser && driver) {
-    const commands=(browser.metadata.generation??1)===1 ? ['close','restart-once'] : ['close'];
+    const commands=!siteAccessOnly&&(browser.metadata.generation??1)===1 ? ['close','restart-once'] : ['close'];
     report.held = {at:new Date().toISOString(), pid:browser.metadata.pid, profile:browser.metadata.profile, commands};
     await browser.copyLog();
     await save();
@@ -312,7 +324,7 @@ try {
       for await (const line of input) {
         if (line.trim() === 'close') break;
         const request=line.trim().match(/^restart-once ([a-f0-9]{64}) (\/.*)$/);
-        if (request) {
+        if (request&&commands.includes('restart-once')) {
           try { await restartAfterHeldCore(request[2],request[1]); }
           catch(error) { console.error('Managed restart verification:',error); }
         }

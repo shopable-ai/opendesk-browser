@@ -145,10 +145,11 @@ export function mountPageModifier(tool, win = globalThis.window) {
       const top = make('div', undefined, 'pm-rule-top');
       const title = make('h3', undefined, 'pm-rule-name');
       title.append(make('span', String(index + 1).padStart(2, '0'), 'pm-rank'), make('bdi', ruleName(rule)));
+      const rowLabel = '第 ' + (index + 1) + ' 条规则 ' + ruleName(rule);
       const enabled = make('input');
       enabled.type = 'checkbox';
       enabled.setAttribute('role', 'switch');
-      enabled.setAttribute('aria-label', '启用规则：' + ruleName(rule));
+      enabled.setAttribute('aria-label', '启用：' + rowLabel);
       enabled.checked = rule.enabled;
       enabled.disabled = disabled;
       enabled.dataset.action = 'toggle';
@@ -164,7 +165,7 @@ export function mountPageModifier(tool, win = globalThis.window) {
         button.type = 'button';
         button.dataset.action = action;
         button.disabled = disabled || atEdge || (!!term && (action === 'up' || action === 'down'));
-        button.setAttribute('aria-label', label + '：' + ruleName(rule));
+        button.setAttribute('aria-label', label + '：' + rowLabel);
         actions.append(button);
       }
       row.append(top, meta, example, actions);
@@ -199,6 +200,9 @@ export function mountPageModifier(tool, win = globalThis.window) {
       ' B · 暂停网站 ' + config.pausedHosts.length + '/' + LIMITS.sites : '';
     $('library').hidden = !!draft;
     $('editor').hidden = !draft;
+    const feedback = $('write-feedback');
+    const feedbackSlot = $(draft ? 'editor-feedback' : 'library-feedback');
+    if (feedback.parentElement !== feedbackSlot) feedbackSlot.append(feedback);
     $('refresh').hidden = !(readError || uncertain);
     $('refresh').disabled = busy || !!activeRead;
     $('resume-writes').hidden = !uncertain?.checkedEtag;
@@ -407,7 +411,7 @@ export function mountPageModifier(tool, win = globalThis.window) {
     notice = '';
     updateExample();
     render();
-    fields.find.focus();
+    fields.name.focus();
   }
 
   function endDraft() {
@@ -632,9 +636,10 @@ export function mountPageModifier(tool, win = globalThis.window) {
     void persist(base, value => ({...value, rules: isNew ? withOrder([...value.rules, rule]) :
       value.rules.map(item => item.id === rule.id ? rule : item)}), '已保存规则。', endDraft, () => {
       if (!draft) focusRule(rule.id, 'edit');
-      else if (!$('save').disabled) $('save').focus();
-      else if (!$('rebase').hidden && !$('rebase').disabled) $('rebase').focus();
       else if (!$('refresh').hidden) $('refresh').focus();
+      else if (!$('review-conflict').hidden) $('review-conflict').focus();
+      else if (!$('action-error').hidden) $('action-error').focus();
+      else if (!$('save').disabled) $('save').focus();
     });
   });
   on($('rebase'), 'click', () => {

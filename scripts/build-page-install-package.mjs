@@ -12,7 +12,7 @@ import {digest,invariant} from '../src/platform/protocol.js';
 import {PAGE_INSTALL_FORMAT,validatePageInstallPackage} from '../src/scripting/user-scripts/page-install-package.js';
 import {SCROLL_CONFIG_PROGRAM_ID,SCROLL_SITE_REVISION_BASE} from '../src/scripting/user-scripts/scroll-config-contract.js';
 
-export async function buildPageInstallPackage(draft,{revision,title}={}){
+export async function buildPageInstallPackage(draft,{revision,title,siteAccess,companionToolId}={}){
   draft=await validateProgramDraft(draft);
   invariant(draft.runtimeKind==='page-userscript','E_PAGE_KIND','仅支持 Page 编译草稿');
   invariant(draft.project.id!==SCROLL_CONFIG_PROGRAM_ID||revision<SCROLL_SITE_REVISION_BASE,
@@ -25,8 +25,9 @@ export async function buildPageInstallPackage(draft,{revision,title}={}){
   const admission=assertUserScriptExecutable(parsed,{entryFormat,phase:'preview',dependenciesLocked:true});
   const pageRules=resolvePageProgramRules(parsed,admission);
   const payload={format:PAGE_INSTALL_FORMAT,programId:draft.project.id,version:draft.project.version,
-    title,revision,entryFormat,sourceUtf8,sourceHash:draft.build.sourceHash,pageRules};
-  return validatePageInstallPackage({...payload,packageHash:await digest(payload)});
+    title,revision,entryFormat,sourceUtf8,sourceHash:draft.build.sourceHash,pageRules,
+    ...(siteAccess===undefined?{}:{siteAccess})};
+  return validatePageInstallPackage({...payload,packageHash:await digest(payload)},{companionToolId});
 }
 
 async function main(){
