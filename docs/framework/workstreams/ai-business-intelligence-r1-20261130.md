@@ -31,9 +31,11 @@ Browser 精确目标：
 - `docs/research/ai-business-intelligence/MVP-VALIDATION.zh-CN.md`
 - `docs/research/ai-business-intelligence/EXPERT-REVIEW.zh-CN.md`
 - `docs/research/ai-business-intelligence/NEXT-ACTIONS.zh-CN.md`
+- `docs/research/ai-business-intelligence/SOURCE-REGISTER.json`
+- `docs/research/ai-business-intelligence/EXPERT-SCORES.json`
 - 本工作流登记文件。
 
-如证据索引或模型输入确需独立机器文件，将先在本登记补精确路径。Desktop 只在 `examples/ai-customer-support/BUSINESS-DECISION-R1.zh-CN.md` 补商业决定及主研究入口，不复制整套研究、不改既有路线或产品代码。
+新增上述两个机器文件分别保留来源/固定提交及90组机会评分，避免把关键证据只留在临时工作区。Desktop 只在 `examples/ai-customer-support/BUSINESS-DECISION-R1.zh-CN.md` 补商业决定及主研究入口，不复制整套研究、不改既有路线或产品代码。
 
 ## 资源与检查
 
