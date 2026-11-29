@@ -3,6 +3,42 @@ import assert from 'node:assert/strict';
 import {setImmediate as turn} from 'node:timers/promises';
 import {withWebflowTaskRunRecovery} from '../trusted/task-run-recovery.js';
 import {sidebarToolStorageKey} from '../../../src/ui/sidebar-tools/package.js';
+
+// Node 22 in CI does not expose the browser Web Locks API. Keep production on
+// native navigator.locks; this deterministic test adapter verifies the same
+// exclusive ordering, waiting and held-lock observations used by recovery.
+function createTestWebLocks(){
+  const tails=new Map(),held=new Map();
+  return Object.freeze({
+    request(name,callback){
+      if(typeof name!=='string'||typeof callback!=='function')
+        throw new TypeError('Web Locks test adapter expects request(name, callback)');
+      const previous=tails.get(name)||Promise.resolve();
+      let release;
+      const gate=new Promise(resolve=>{release=resolve;});
+      const tail=previous.then(()=>gate);
+      tails.set(name,tail);
+      return previous.then(async()=>{
+        held.set(name,(held.get(name)||0)+1);
+        try{return await callback({name,mode:'exclusive'});}
+        finally{
+          const remaining=(held.get(name)||1)-1;
+          if(remaining)held.set(name,remaining);else held.delete(name);
+          release();
+          if(tails.get(name)===tail)tails.delete(name);
+        }
+      });
+    },
+    async query(){
+      return {held:[...held.keys()].map(name=>({name,mode:'exclusive'})),pending:[]};
+    }
+  });
+}
+if(!globalThis.navigator?.locks){
+  const navigator=Object.create(globalThis.navigator??null);
+  Object.defineProperty(navigator,'locks',{value:createTestWebLocks(),enumerable:true});
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:navigator});
+}
 const key=sidebarToolStorageKey('webflow');
 const sheetKey='opendesk.shared-task-run-sheet.webflow.v1';
 const sheetLock='opendesk.shared-task-run-sheet.webflow.lock.v1';
