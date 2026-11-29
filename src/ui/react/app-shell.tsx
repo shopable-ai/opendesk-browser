@@ -13,7 +13,7 @@ import {WorkflowPage} from './tabs/workflow.tsx';
 import {SharedProviderSettingsSheet} from './components/provider-settings.tsx';
 import {ToolHost} from './tabs/tool-host.tsx';
 import {NotificationViewport} from './components/notifications.tsx';
-import {UpdateNoticeSlot,useUpdateNoticeController} from './components/update-notice.tsx';
+import {useUpdateNoticeController} from './components/update-notice.tsx';
 import {WebflowAutoControls} from '../../../projects/webflow/trusted/AutoSettings.tsx';
 import {DebugPage} from './tabs/debug.tsx';
 
@@ -49,10 +49,6 @@ export function SidebarAppShell({
       });
     }
   },{enabled:pageSurface!=='app'});
-  const openUpdateHistory=()=>{
-    updateNotice.setFilter('history');updateNotice.setOpened(true);
-    void updateNotice.refresh();
-  };
   // Release eligibility comes from the Worker, then matches the Controller's
   // source-pinned installed row. Only a projection can be reordered.
   const controls=extensionProps.toolbarModel||{};
@@ -83,10 +79,6 @@ export function SidebarAppShell({
     onReload:event=>{
       if(event?.isTrusted!==true)return;
       controls.onReload?.(event);void updateNotice.refresh({fresh:true});
-    },
-    onUpdateHistory:event=>{
-      if(event?.isTrusted!==true)return;
-      controls.onCloseMenu?.(false);openUpdateHistory();
     }};
   const uiLocale=React.useSyncExternalStore(localeController?.subscribe??subscribeEmptyTool,
     localeController?.getLocale??defaultUiLocale,localeController?.getLocale??defaultUiLocale);
@@ -152,10 +144,7 @@ export function SidebarAppShell({
                 rowsModel={inlineRowsModel} toolbarModel={inlineToolbarModel}
                 preinstallModel={toolSnapshot.fields['sidebar-tool-preinstall']?.hidden===false?
                   toolSnapshot.fields['sidebar-tool-preinstall'].data:null}
-                onPreinstallAction={(action,event)=>toolView?.dispatch('sidebar-tool-preinstall',action,event)}
-                updateCenter={<UpdateNoticeSlot controller={updateNotice}
-                  showTrigger={false} returnFocusSelector="#extension-center-more"
-                  onOpenReview={onOpenUpdateReview}/>}/>
+                onPreinstallAction={(action,event)=>toolView?.dispatch('sidebar-tool-preinstall',action,event)}/>
             </section>
           </div>
           {toolView&&<ToolHost view={toolView} renderNotifications={false} concealed={activeTab==='tools'&&(isPanelPreview||localeOpen)}
