@@ -21,7 +21,7 @@
 .ec-drop-surface:has(> #extension-center-toolbar:not([hidden])) > .ec-results{
   flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
 }
-.ec-search{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;height:36px;margin:0;padding:0 10px;border:1px solid var(--od-input-border);border-radius:var(--radius-control);background:var(--od-paper);color:var(--od-sub)}
+.ec-search{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;height:36px;margin:0;padding:0 10px;border:1px solid var(--od-line);border-radius:var(--radius-control);background:var(--od-paper);color:var(--od-sub)}
 .ec-search:focus-within{outline:2px solid var(--od-focus);outline-offset:-2px}
 .ec-search svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ec-search input{appearance:none;min-width:0;min-height:0;width:100%;height:100%;padding:0;border:0;outline:0;background:transparent;color:var(--od-ink);font:inherit;font-size:var(--od-body-size)}
