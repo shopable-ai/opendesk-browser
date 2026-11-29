@@ -72,3 +72,13 @@ Browser 精确目标：
 - 本次以CASE-STUDIES.json保存嵌套指标/多源证据，取代初始候选CSV；不同时创建重复CSV/XLSX/EXECUTIVE-SUMMARY等空壳。Desktop不写回；一份主研究入口仍是README.zh-CN.md。
 
 - 再次核对main至`49d3f4c2b9a06a95b45c687fd40286b6b6c4ab62`：保留新增并行登记条目和Web Flow提交；本次实际10路径与并行计划分开，其他产物不创建也不删除。README.zh-CN.md旧种子全文保留在折叠历史附录，新的结论与唯一下一步置于正文。
+
+## 2026-11-30并行成果整合：追加范围登记
+
+- 已读取 `13186ef8dc775caed4f0e225b3e28cf972b38e18` 的完整研究及工作流；保留其九份研究文件和全部历史附录，不以旧种子覆盖新报告。
+- 为避免同路径覆盖，本轮尚未发布的四份稿件及工作簿改用：`docs/research/ai-business-intelligence/REVENUE-AUDIT.zh-CN.md`、`CAPABILITY-AUDIT.zh-CN.md`、`UNIT-ECONOMICS.zh-CN.md`、`UNIT-ECONOMICS.xlsx`、`PAID-PILOT-PLAN.zh-CN.md`（均在同一研究目录）。
+- 其余精确新增范围沿上方原登记：README.md、EXECUTIVE-SUMMARY、CASE-STUDIES.csv、CASE-DEEP-DIVES、MARKET-OPPORTUNITIES、PRODUCT-PORTFOLIO、ARCHITECTURE、EXPERT-REVIEW、NEXT-ACTIONS、SOURCE-REGISTER.json、EXPERT-SCORES.json；均为有实质内容的研究，不创建空壳。
+- README.md作为整合索引；README.zh-CN.md保留最新全文，仅加导读。原CASE-STUDIES.json与CSV按各自样本、来源和财务口径使用，不把两个数量相加；两套评分不平均为所谓外部专家共识。
+- 299元/30日单机软件试点与并行499元/14日服务试点属于不同范围的未验证假设；首轮只选择一种报价，知识条目和存储限制必须明示。统一下一任务ID为`OD-AI-BUSINESS-VALIDATION-R2`。
+- Desktop仍按用户原始授权，仅写`examples/ai-customer-support/BUSINESS-DECISION-R1.zh-CN.md`的商业决定与主研究索引。并行报告“Desktop未写入”仅描述其提交范围，不撤销原授权。
+- 不修改并行的REVENUE-EVIDENCE、CAPABILITY-MAPPING、COMMERCIAL-MODEL、MVP-VALIDATION、OPEN-SOURCE-REVIEW、COMPETITOR-MATRIX、REVIEW-AND-STATE、CASE-STUDIES.json，不改业务代码、配置或版本。
