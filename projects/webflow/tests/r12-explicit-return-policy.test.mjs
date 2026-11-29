@@ -14,8 +14,17 @@ test('explicit no-return is separate from both B send values',()=>{
   }
 });
 test('unsupported explicit modes fail closed, never fall back to legacy send',()=>{
-  for(const returnMode of ['draft','send','',null,true,0])
+  for(const returnMode of ['',null,true,0,'auto'])
     assert.throws(()=>parse({...base,returnMode}),{code:'E_WEBFLOW_RETURN_MODE_UNSUPPORTED'});
+});
+test('explicit draft/send require executed B and exact reviewed provider',()=>{
+  for(const returnMode of ['draft','send']){
+    const intent=parse({...base,returnMode});
+    assert.equal(intent.returnMode,returnMode);
+    assert.deepEqual(webFlowV2ReviewedArgs(intent),base.args);
+    assert.throws(()=>webFlowV2ReviewedArgs(parse({...base,returnMode,args:{...base.args,send:false}})));
+    assert.throws(()=>webFlowV2ReviewedArgs(parse({...base,returnMode,taskId:'baidu.search.top3'})));
+  }
 });
 test('scope is narrow and requires actual boolean plus reviewed installation',()=>{
   for(const args of [{prompt:'x'},{prompt:'x',send:'true'},{prompt:'',send:false},{prompt:'x',send:true,phase:'prepare'}])

@@ -503,7 +503,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const ticket=revocationRevision,rows=await load(),row=rows[requestId];
         const final=()=>{
           if(!row?.site||!sameSource(row.source,source)||row.status!=='consumed'||!row.controllerSubmitted||
-            row.scope?.returnMode!==undefined||row.webDelivery!=='dispatching'||ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId)||
+            (row.scope?.returnMode!==undefined&&!['draft','send'].includes(row.scope.returnMode))||row.webDelivery!=='dispatching'||ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId)||
             revokedRequests.some(item=>item.requestId===requestId&&sameSource(source,item.source)))
             throw fail('E_BRIDGE_REVOKED','原网页请求已撤销或不再允许交付');
         };
@@ -570,7 +570,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       if(rows!==undefined&&!plain(rows))throw fail('E_BRIDGE_STORAGE','无法核验网页宿主保留状态');
       return Object.values(rows??{}).some(row=>row?.site&&(['approved','consumed'].includes(row.status)||
         row.status==='revoked'&&row.webSourceClosed===true&&independentSubmitted(row))&&
-        !['delivered','not-required'].includes(row.webDelivery)&&clock()<row.approvalExpiresAt);
+        !['delivered','drafted','not-required'].includes(row.webDelivery)&&clock()<row.approvalExpiresAt);
     },
     // One durable UI-activation tombstone per original Run. Never resumes or
     // recreates a task, even if Chrome's tab activation acknowledgement is lost.
@@ -689,7 +689,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
         if(!row?.site)throw fail('E_BRIDGE_REQUEST','没有对应的网页请求记录');
-        if(row.site.adapter==='chatgpt'&&['delivered','not-required'].includes(row.webDelivery)){
+        if(row.site.adapter==='chatgpt'&&['delivered','drafted','not-required'].includes(row.webDelivery)){
           // This row is the immutable original A result receipt. Observers
           // cannot replace its Run/Result, delivery or diagnostic evidence.
           if(Object.entries(patch).some(([key,value])=>
@@ -742,7 +742,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const rows=await load(),row=rows[requestId],observation=row?.webObservation;
         const ticket=revocationRevision;
         if(row?.site?.adapter!=='chatgpt'||row.status!=='consumed'||
-          !row.controllerSubmitted||row.scope?.returnMode!==undefined||row.webDelivery!=='dispatching'||
+          !row.controllerSubmitted||(row.scope?.returnMode!==undefined&&row.scope.returnMode!=='send')||row.webDelivery!=='dispatching'||
           !sameSource(row.source,source)||observation?.execution!=='completed'||
           observation.persistence!=='verified'||observation.release!=='released'||
           observation.runId!==runId||observation.resultId!==resultId||
@@ -764,6 +764,31 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         return {requestId,delivery:'delivered'};
       });
     },
+    // Draft receipt is independent of the send receipt and cannot be promoted
+    // by a later identical manual message. Only the original dispatch may ACK.
+    confirmWebTaskDraft(requestId,{source,runId,resultId,draftSha256,assertCurrent}={}){
+      requireRequestId(requestId);requireSource(source);
+      if(typeof draftSha256!=='string'||!/^[a-f0-9]{64}$/u.test(draftSha256)||typeof assertCurrent!=='function')
+        throw fail('E_CHAT_DELIVERY_PROOF','原草稿缺少精确读回证明');
+      return sequence(async()=>{
+        const ticket=revocationRevision,rows=await load(),row=rows[requestId],obs=row?.webObservation,intent=row?.webDispatchIntent;
+        if(row?.site?.adapter!=='chatgpt'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
+          row.scope?.returnMode!=='draft'||row.scope.installation?.version!=='0.2.2'||row.status!=='consumed'||
+          !row.controllerSubmitted||row.webDelivery!=='dispatching'||!sameSource(row.source,source)||
+          obs?.execution!=='completed'||obs.persistence!=='verified'||obs.release!=='released'||
+          obs.runId!==runId||obs.resultId!==resultId||intent?.runId!==runId||intent.resultId!==resultId||
+          intent.contentSha256!==draftSha256||!row.originalAAnchorMessageId||!requiresProof(row.scope))
+          throw fail('E_CHAT_DELIVERY_PROOF','草稿与冻结交付、来源或 Run/Result 不匹配');
+        proofPolicy.assertOriginalADispatchIntent(row,requestId,'dispatching',intent);
+        await checkAuto(row);
+        if(ticket!==revocationRevision)throw fail('E_BRIDGE_REVOKED','草稿确认期间原请求已撤销');
+        assertCurrent();
+        row.webDelivery='drafted';
+        row.webObservation={...obs,delivery:'drafted',draftSha256};
+        await save(rows);
+        return {requestId,delivery:'drafted'};
+      });
+    },
     armWebTask(requestId,source){
       requireRequestId(requestId);requireSource(source);source=structuredClone(source);
       return sequence(async()=>{
@@ -779,7 +804,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       requireRequestId(requestId);
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
-        if(!row?.site||row.status!=='consumed'||!row.controllerSubmitted||row.scope?.returnMode!==undefined||
+        if(!row?.site||row.status!=='consumed'||!row.controllerSubmitted||(row.scope?.returnMode!==undefined&&!['draft','send'].includes(row.scope.returnMode))||
           !(state==='dispatching'&&!row.webDelivery||state==='delivered'&&row.webDelivery==='dispatching'))
           throw fail('E_BRIDGE_REPLAY','交付已经开始或身份未知，禁止重复发送');
         if(row.site.adapter==='chatgpt'&&requiresProof(row.scope)){

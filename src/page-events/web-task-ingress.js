@@ -20,6 +20,10 @@ const sameSource=(a,b)=>a?.tabId===b?.tabId&&a?.documentId===b?.documentId&&a?.u
 const sameProfile=(a,b)=>['id','version','origin','adapter','adapterVersion','enabled'].every(key=>a?.[key]===b?.[key])&&
   JSON.stringify(a?.protocols)===JSON.stringify(b?.protocols);
 const sameProfiles=(a,b)=>a.length===b.length&&a.every((profile,index)=>sameProfile(profile,b[index]));
+const draftConfirmed=row=>row.scope?.returnMode==='draft'&&row.webDelivery==='drafted'&&
+  row.webObservation?.delivery==='drafted'&&/^[a-f0-9]{64}$/u.test(row.webObservation?.draftSha256??'')&&
+  row.webObservation.draftSha256===row.webDispatchIntent?.contentSha256&&
+  row.webObservation.runId===row.webDispatchIntent?.runId&&row.webObservation.resultId===row.webDispatchIntent?.resultId;
 const deliveryConfirmed=row=>{
   if(row.webDelivery!=='delivered')return false;
   if(row.site?.adapter!=='chatgpt'||!requiresChatGPTOriginalAProof(row.scope))return true;
@@ -111,7 +115,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if(Object.keys(row.scope.installation).some(key=>manifest.installation?.[key]!==row.scope.installation[key]))
       throw fail('E_REVISION','确认期间任务安装身份已改变');
     await assertTaskApproval(row,row.requestId);
-    const authorized=row.webDelivery==='delivered'?()=>{}:
+    const authorized=['delivered','drafted'].includes(row.webDelivery)?()=>{}:
       await ledger.assertWebTaskDelivery(row.requestId,row.source);
     const final=()=>{
       installedFinal();requestFinal();authorized();
@@ -233,17 +237,17 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       run?.state??(row.status==='consumed'?'UNKNOWN':row.status),
       runId:run?.runId??null,resultId:run?.resultId??null,
       delivery:row.webObservation?.delivery==='refused'?'refused':
-        row.webDelivery==='delivered'&&!deliveryConfirmed(row)?'unknown':row.webDelivery??'not-sent'};
+        (row.webDelivery==='delivered'&&!deliveryConfirmed(row)||row.webDelivery==='drafted'&&!draftConfirmed(row))?'unknown':row.webDelivery??'not-sent'};
   }
   async function settle(message,sender){
     const actual=await runner(sender),{row,broker,run}=await observation(message.requestId);
     if(row.webHostDocumentId!==actual.documentId)throw fail('E_WEB_TASK_OWNER','不能对账其他宿主请求');
     const isChatGPT=row.site.adapter==='chatgpt';
-    if(isChatGPT&&row.scope.returnMode===undefined&&row.webDelivery!=='delivered')await ledger.recordWebTaskObservation(message.requestId,
+    if(isChatGPT&&row.scope.returnMode!=='none'&&!['delivered','drafted'].includes(row.webDelivery))await ledger.recordWebTaskObservation(message.requestId,
       Object.fromEntries(Object.entries(receiptFor(row,run)).filter(([,value])=>value!==null)));
     if(!run)return {requestId:message.requestId,state:'UNKNOWN'};
     if(run.state!=='completed'||run.retirementState!=='released')return {requestId:message.requestId,state:run.state};
-    if(isChatGPT&&row.scope.returnMode!==undefined){
+    if(isChatGPT&&row.scope.returnMode==='none'){
       // Settle only the original submitted Run using Controller's durable
       // proof. No result bytes are disclosed to A and no A grant is revived.
       if(row.scope.returnMode!=='none'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
@@ -273,7 +277,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
         throw error;
       }
       return {requestId:message.requestId,state:'completed',runId:run.runId,resultId:run.resultId,
-        delivery:recovered||deliveryConfirmed(row)?'confirmed':'unknown'};
+        delivery:draftConfirmed(row)?'drafted':recovered||deliveryConfirmed(row)?'confirmed':'unknown'};
     }
     await verifySubmission(row,actual);
     const snapshot=await broker.authority.snapshotControllerRun({runId:run.runId},actual);
@@ -296,6 +300,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       sourceHash:durable.sourceHash,status:'completed',data:durable.value};
     // Same durable trigger row carries only a delivery fence, never a second Result.
     const approval=ledger.captureAutoPolicyEpoch();
+    const draftMode=isChatGPT&&row.scope.returnMode==='draft';
     const strictProof=isChatGPT&&requiresChatGPTOriginalAProof(row.scope);
     let outgoing,dispatchIntent;
     if(strictProof){
@@ -326,12 +331,17 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       reply=await api.tabs.sendMessage(row.source.tabId,outgoing,{documentId:row.source.documentId});
       if(isChatGPT&&reply?.ok===false&&typeof reply.error?.code==='string'&&typeof reply.error.message==='string')
         throw fail(reply.error.code.slice(0,128),reply.error.message.slice(0,2048));
-      if(reply?.ok!==true||isChatGPT&&(reply.data?.sent!==true||reply.data?.userObserved!==true))
+      if(reply?.ok!==true||isChatGPT&&(draftMode?
+        reply.data?.drafted!==true||reply.data?.sent!==false||Object.hasOwn(reply.data,'messageId')||Object.hasOwn(reply.data,'aiReplyObserved')||Object.hasOwn(reply.data,'userObserved'):
+        reply.data?.sent!==true||reply.data?.userObserved!==true))
         throw fail('E_WEB_TASK_UNKNOWN','结果交付回执未知，禁止自动重发');
       // Proof is accepted only when it binds an official observed A message ID
       // to the exact original Controller text. Reject incomplete or forged
       // evidence without ever re-opening the one-use send tombstone.
-      if(isChatGPT)observedMessageProof=await normalizeOriginalADeliveryProof(row,reply,outgoing);
+      if(draftMode){
+        if(!strictProof||reply.data.draftSha256!==await digestUtf8(outgoing.text))
+          throw fail('E_CHAT_DELIVERY_PROOF','原草稿读回 SHA-256 不匹配');
+      }else if(isChatGPT)observedMessageProof=await normalizeOriginalADeliveryProof(row,reply,outgoing);
       let assertCurrent;
       if(strictProof){
         const current=await receiptContext({...row,requestId:message.requestId},broker);
@@ -342,7 +352,10 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
         };
         assertCurrent();
       }
-      if(strictProof)await ledger.confirmWebTaskDelivery(message.requestId,{
+      if(draftMode)await ledger.confirmWebTaskDraft(message.requestId,{
+        source:row.source,runId:durable.runId,resultId:durable.resultId,draftSha256:reply.data.draftSha256,assertCurrent
+      });
+      else if(strictProof)await ledger.confirmWebTaskDelivery(message.requestId,{
         source:row.source,runId:durable.runId,resultId:durable.resultId,
         aiReplyObserved:reply.data.aiReplyObserved===true,...(observedMessageProof??{}),assertCurrent
       });
@@ -358,7 +371,8 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       });
       else await ledger.markWebTaskDelivery(message.requestId,'delivered');
     }
-    return {requestId:message.requestId,state:'completed',runId:durable.runId,resultId:durable.resultId};
+    return {requestId:message.requestId,state:'completed',runId:durable.runId,resultId:durable.resultId,
+      ...(row.scope.returnMode==='draft'?{delivery:'drafted'}:row.scope.returnMode==='send'?{delivery:'confirmed'}:{})};
   }
   function receiptFor(row,run){
     // Absence of a Run is only proof of no execution before any durable
@@ -370,7 +384,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       run?.state==='completed'?'completed':
       ['preparing','running','stopping','paused_unknown','failed','stopped','interrupted'].includes(run?.state)?run.state:notStarted?'not-started':'unknown',
     persistence:row.webObservation?.persistence??'not-confirmed',release:run?.retirementState??(notStarted?'not-started':'unknown'),
-    delivery:row.webDelivery==='not-required'?'not-required':deliveryConfirmed(row)?'confirmed':row.webDelivery?'unknown':
+    delivery:row.webDelivery==='not-required'?'not-required':draftConfirmed(row)?'drafted':deliveryConfirmed(row)?'confirmed':row.webDelivery?'unknown':
       row.webObservation?.delivery??'not-sent',runId:run?run.runId??null:row.webObservation?.runId??null,
     resultId:run?run.resultId??null:row.webObservation?.resultId??null};
   }
@@ -531,7 +545,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const source=await captureSource({...sender,url:(await api.webNavigation.getFrame({tabId:sender?.tab?.id,frameId:0}))?.url});
     const {row,broker,run}=await observation(message.requestId);
     if(row.site.adapter!=='chatgpt'||!sameSource(row.source,source)||row.webDelivery!=='dispatching'||
-      message.mode!=='auto'||run?.runId!==message.runId||run?.resultId!==message.resultId)
+      message.mode!=='auto'||message.returnMode!==row.scope.returnMode||run?.runId!==message.runId||run?.resultId!==message.resultId)
       throw fail('E_WEB_TASK_OWNER','没有此原聊天的后台交付记录');
     const ownerUrl=api.runtime.getURL(CLOUD_RUNNER_DOCUMENT_PATH);
     // Resolve the original owner from Chrome, never from the page's payload.

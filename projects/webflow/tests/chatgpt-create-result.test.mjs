@@ -245,3 +245,24 @@ test('completed B must match the Controller-retained URL, not just self-reported
   assert.throws(()=>verifyChatGPTTaskDurableResult(valid,'run-0001',
     wrongPin.installation,wrongPin),{code:'E_BRIDGE_RESULT'});
 });
+
+// Explicit formatting does not mutate the historical V1 envelope. A too-long
+// reply keeps the original bytes in Durable Result and sends only a reference.
+test('R12.1 explicit modes keep plain JSON and use an explicit long-result reference',()=>{
+  const body='中文 Markdown [link](https://example.org/a) \\ path\n  quoted "text"';
+  const r={...request(),installation:{...install,version:'0.2.2'},returnMode:'send'};
+  const d=verify(base(body));
+  for(const returnMode of ['draft','send']){
+    const text=formatChatGPTCreateDelivery({...r,returnMode},d);
+    assert.equal(deliveryPayload(text).data.replyText,body);
+    assert.equal(deliveryPayload(text).returnMode,returnMode);
+    assert.ok(!text.includes('[打开新对话 B]'));
+    const long=verify(base('长'.repeat(3000)));
+    const reference=deliveryPayload(formatChatGPTCreateDelivery({...r,returnMode},long));
+    assert.equal(reference.data.replyText,undefined);
+    assert.equal(reference.data.replyTextOmitted,true);
+    assert.deepEqual(reference.data.resultReference,{requestId:r.requestId,runId:long.runId,resultId:long.resultId,access:'webflow-trusted-history'});
+    assert.equal(long.value.replyText,'长'.repeat(3000));
+  }
+  assert.throws(()=>formatChatGPTCreateDelivery({...r,returnMode:'none'},d));
+});

@@ -137,9 +137,10 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     throw fail('E_BRIDGE_SCHEMA','未知后台操作');
   }
   function delivery(row,durable,requestId){
-    if(row.scope.returnMode!==undefined)throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','显式不回填任务不得生成 A 交付消息');
+    if(row.scope.returnMode!==undefined&&!['draft','send'].includes(row.scope.returnMode))throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','不回填或非法模式不得生成 A 交付消息');
     return {protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'deliver',requestId,mode:'auto',sourceUrl:row.source.url,
       turnKey:row.candidate.turnKey,answerKey:row.candidate.answerKey,runId:durable.runId,resultId:durable.resultId,
+      ...(row.scope.returnMode!==undefined?{returnMode:row.scope.returnMode}:{}),
       text:formatChatGPTInstalledResult({requestId,...row.scope},durable)};
   }
   return Object.freeze({handle,verify,delivery});

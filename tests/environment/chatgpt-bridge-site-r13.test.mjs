@@ -63,8 +63,8 @@ function fixture(){
   return {site,state,editor,form,send,doc,win,listeners,navigation};
 }
 
-test('adapter exposes only inspect/prepare/commit/confirm and has no independent program imports',async()=>{
-  assert.deepEqual(Object.keys(fixture().site),['inspect','prepare','commit','confirm']);
+test('adapter exposes only reviewed inspection, editing and proof methods and has no independent program imports',async()=>{
+  assert.deepEqual(Object.keys(fixture().site),['inspect','prepare','verifyPreparedDraft','commit','confirm','readUserMessagesAfter','readUserMessageById']);
   assert.deepEqual(Object.keys(compatibilityBridge),Object.keys(projectBridge));
   for(const name of Object.keys(projectBridge))assert.equal(compatibilityBridge[name],projectBridge[name]);
   const source=await readFile(new URL('../../projects/webflow/trusted/chatgpt-bridge-page.js',import.meta.url),'utf8');
@@ -90,6 +90,16 @@ test('prepare uses one focus and exact browser edit readback; lossy writes never
   const g=fixture();g.state.edit=()=> 'partial';
   assert.equal(g.site.prepare('result',g.site.inspect()).ok,false);
   assert.equal(g.state.clicks,0);
+});
+test('R12.1 prepared draft exact proof performs no click and rejects modified composer',()=>{
+  for(const change of [f=>{f.editor.value='human edit';},f=>{f.state.attachment={};},f=>{f.state.users.push(message('new user'));},f=>{f.win.location.pathname='/c/87654321';}]){
+    const f=fixture(),prepared=f.site.prepare('result',f.site.inspect());
+    assert.equal(prepared.ok,true);
+    assert.equal(f.site.verifyPreparedDraft(prepared.token),'result');
+    assert.equal(f.state.writes,1);assert.equal(f.state.clicks,0);
+    change(f);assert.equal(f.site.verifyPreparedDraft(prepared.token),null);
+    assert.equal(f.state.clicks,0);assert.equal(f.state.writes,1);
+  }
 });
 test('an empty official ProseMirror paragraph is empty while whitespace and multiline drafts remain exact',()=>{
   const f=fixture();

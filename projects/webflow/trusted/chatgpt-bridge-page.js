@@ -229,7 +229,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   // Native Navigation events also cover synchronous pushState/replaceState;
   // a route poll cannot observe a fast A -> B -> A round trip.
   for(const type of refreshNavigationEvents)refreshNavigation?.addEventListener(type,invalidateRefreshNavigation);
-  let state=null,composerClaim=null; // latest claim for navigation cleanup only
+  let state=null,composerClaim=null,acknowledgedDraft=null; // latest claim for navigation cleanup only
   let proposal=null,messageNotice=null,viewUrl=win.location.href;
   let conversationReady=null,loadingTasks=false;
   let conversationGrant=null,approvalUnknown=false,deferredDiscovery=null,deliveredTurn=null;
@@ -605,7 +605,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       }
       observe();note(state.pendingAuto?(v2?
         'V2 待独立批准：已绑定安装任务与固定入口；历史 V1 授权不适用。请在可信侧栏审阅并批准本候选一次。':
-        '待批准：本轮输入、目标或安装不在现有任务授权内；尚未执行。请在可信侧栏审阅任务范围；允许变化的关键词以后无需重复批准。'):state.backgroundOwner?(state.returnMode==='none'?'已交给框架后台；本次不向原对话回填。':'已交给框架后台；关闭侧栏仍会执行并向此聊天回传一次。'):persistentAuto?'已匹配可信侧栏中的任务授权规则，将自动执行新候选。':grant||activeGrant?'已匹配授权的新任务，将自动执行一次。':automatic?
+        '待批准：本轮输入、目标或安装不在现有任务授权内；尚未执行。请在可信侧栏审阅任务范围；允许变化的关键词以后无需重复批准。'):state.backgroundOwner?(state.returnMode==='none'?'已交给框架后台；本次不向原对话回填。':state.returnMode==='draft'?'已交给框架后台；完成后只填写本聊天草稿，不发送。':'已交给框架后台；关闭侧栏仍会执行并向此聊天回传一次。'):persistentAuto?'已匹配可信侧栏中的任务授权规则，将自动执行新候选。':grant||activeGrant?'已匹配授权的新任务，将自动执行一次。':automatic?
         '已自动识别待执行任务。请核对脚本、网址和参数，只需点击一次“执行”。':
         '已采用对话任务，尚未执行。请核对脚本、网址和参数，点击“执行”或批准本次自动执行。');
     }catch(error){
@@ -819,6 +819,18 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   control('run',runButton,()=>{void execute('manual');});
   let autoPollBusy=false;
   const observeDiscovery=snapshot=>{
+    // A manually sent unchanged returned draft is still result data, not a
+    // new task authority. Exact user edits may release the original claim.
+    if(acknowledgedDraft){
+      const {url,claim,token}=acknowledgedDraft;
+      if(url!==win.location.href||!claim.isHeld())acknowledgedDraft=null;
+      else if(site.confirm(token.before,token.text,snapshot)){
+        const node=snapshot.users.at(-1);
+        deliveredTurn={url,node,key:userKey(node),text:node.textContent};
+        claim.confirmed();
+        if(!claim.isHeld())acknowledgedDraft=null;
+      }
+    }
     const observed=discovery.observe(snapshot);
     if(discovery.status().stage==='cancelled'){
       messageNotice={url:win.location.href,stage:'cancelled',text:'本条未执行：官网已停止本轮回复，没有完整任务候选。需要执行时请正常提出新需求。'};
@@ -951,7 +963,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   // context after durable Controller result verification. This script cannot
   // inspect or forge the Foundation ledger and never authorizes another Run.
   const deliver=async message=>{
-    if(!state||state.returnMode!==undefined||state.cancelled||!state.attempted||state.deliveryStarted||message.requestId!==state.requestId||
+    if(!state||(state.returnMode!==undefined&&!['draft','send'].includes(state.returnMode))||message.returnMode!==state.returnMode||state.cancelled||!state.attempted||state.deliveryStarted||message.requestId!==state.requestId||
       message.sourceUrl!==state.url||message.mode!==state.mode||win.location.href!==state.url)
       throw fail('E_BRIDGE_DELIVERY','请求身份或会话已变化，禁止回填');
     const owner=state;
@@ -966,7 +978,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     let deliveryClaim=null; // loss permanently fences this delivery, never a later request
     const checkDelivery=async()=>{
       const permission=await send({kind:'check-delivery',requestId:state.requestId,mode:state.mode,
-        runId:message.runId,resultId:message.resultId,...(state.backgroundOwner?{backgroundOwner:true}:{})});
+        runId:message.runId,resultId:message.resultId,...(state.returnMode!==undefined?{returnMode:state.returnMode}:{}),...(state.backgroundOwner?{backgroundOwner:true}:{})});
       assertActive(owner);
       if(permission?.allowed!==true)throw fail('E_BRIDGE_DELIVERY','发送前未获得确定的交付许可');
       if(closed||win.location.href!==state.url||composition)
@@ -982,13 +994,28 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     const snap=site.inspect();
     if(!snap.ok||snap.busy||!snap.idle||snap.rich||snap.draft!=='')
       throw fail('E_CHAT_DRAFT','原会话有新草稿、附件或正在回复，未覆盖；结果需人工核对');
-    note('真实 Task 结果已核实。正在单次提交给原 ChatGPT 对话…');
+    note(state.returnMode==='draft'?'真实结果已核实。仅填入原对话草稿，不发送…':'真实 Task 结果已核实。正在单次提交给原 ChatGPT 对话…');
     deliveryClaim=claimChatGPTBridgeComposer({site,doc,win,snapshot:snap,text:message.text});
     composerClaim=deliveryClaim;
     let prepared;
     try{prepared=prepareChatGPTBridgeDraft(site,message.text,snap);}
     finally{deliveryClaim.written();} // browser insertText may emit trusted input synchronously
     if(!prepared?.ok)throw fail('E_CHAT_FILL',prepared?.reason||'原生输入框未接受真实结果');
+    if(owner.returnMode==='draft'){
+      // Never enter the sending loop. Keep the composer claim until a real
+      // user edit/manual submission or navigation releases it, so another
+      // automatic sender cannot treat this draft as its own.
+      await checkDelivery();
+      const exact=site.verifyPreparedDraft(prepared.token);
+      if(exact!==message.text)throw fail('E_CHAT_DRAFT','草稿读回或输入框身份已改变；不会重填');
+      const draftSha256=await digestUtf8(exact);
+      assertActive(owner);
+      if(composition||!deliveryClaim.isHeld()||site.verifyPreparedDraft(prepared.token)!==exact)
+        throw fail('E_CHAT_DRAFT','草稿确认期间输入框已改变；不会重填');
+      acknowledgedDraft={url:owner.url,claim:deliveryClaim,token:prepared.token};
+      note('原对话结果草稿已填入，未发送；可手动编辑、删除或发送。');
+      return {drafted:true,sent:false,draftSha256};
+    }
     let committed=false;
     for(let n=0;n<18;n++){
       await delay(250);
@@ -1027,7 +1054,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     // Official message IDs are optional for legacy delivery, but mandatory
     // evidence for independent WebFlow readA. Text observation alone is not
     // a durable receipt. Never turn a missing ID into a guessed message ID.
-    const observedId=resultUser?.getAttribute?.('data-message-id');
+    const observedId=resultUser?.getAttribute?.('data-message-id')||resultUser?.getAttribute?.('data-chatgpt-search-message-ids');
     const observedReadback=typeof observedId==='string'?
       site.readUserMessageById?.(observedId):null;
     const observedMessageProof=observedReadback?.messageId===observedId&&

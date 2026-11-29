@@ -46,6 +46,49 @@ function strictAFixture(returnMode){
   return h;
 }
 
+if(version==='0.2.2')test('R12.1 draft receipt is distinct from message send; no retries',async()=>{
+  const h=strictAFixture('draft');h.state.v2=true;
+  h.state.deliveryReplyFactory=async message=>({ok:true,data:{drafted:true,sent:false,draftSha256:await digestUtf8(message.text)}});
+  const row=await h.completed();
+  assert.equal((await h.handle('settle',{requestId:row.requestId})).delivery,'drafted');
+  const saved=await h.ledger.inspectWebTask(row.requestId);
+  assert.equal(saved.webDelivery,'drafted');assert.equal(saved.webObservation.delivery,'drafted');
+  assert.equal(saved.webObservation.draftSha256,saved.webDispatchIntent.contentSha256);
+  assert.equal(saved.webObservation.messageId,undefined);assert.equal(saved.webObservation.aiReplyObserved,undefined);
+  h.restart();
+  assert.equal((await h.handle('settle',{requestId:row.requestId})).delivery,'drafted');
+  assert.equal((await h.handle('history',{source},h.panel))[0].receipt.delivery,'drafted');
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,1);
+  assert.equal(h.sent.find(m=>m.message.kind==='deliver').message.returnMode,'draft');
+  assert.equal(h.sent.filter(m=>m.message.kind==='workflow-read-a').length,0);
+  assert.equal(h.runs.length,1);
+});
+if(version==='0.2.2')test('R12.1 draft lost ACK, wrong SHA or send receipt stays UNKNOWN, never refills',async()=>{
+  for(const failure of ['lost','sha','sent']){
+    const h=strictAFixture('draft');h.state.v2=true;
+    if(failure==='lost')h.state.deliveryError=true;
+    if(failure==='sha')h.state.deliveryReply={ok:true,data:{drafted:true,sent:false,draftSha256:'0'.repeat(64)}};
+    const row=await h.completed();
+    await assert.rejects(h.handle('settle',{requestId:row.requestId}));
+    h.restart();
+    assert.equal((await h.handle('settle',{requestId:row.requestId})).delivery,'unknown');
+    assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,1);
+    assert.equal(h.sent.filter(m=>m.message.kind==='workflow-read-a').length,0);
+    assert.equal((await h.handle('history',{source},h.panel))[0].receipt.value.replyText,'Complete B reply');
+  }
+});
+if(version==='0.2.2')test('R12.1 explicit send retains exact official A receipt and one dispatch',async()=>{
+  const h=strictAFixture('send');h.state.v2=true;
+  const row=await h.completed();
+  assert.equal((await h.handle('settle',{requestId:row.requestId})).delivery,'confirmed');
+  const saved=await h.ledger.inspectWebTask(row.requestId);
+  assert.equal(saved.webDelivery,'delivered');assert.equal(saved.webObservation.contentSha256,saved.webDispatchIntent.contentSha256);
+  assert.equal(saved.webObservation.messageId,'official-a-message-0001');
+  h.restart();assert.equal((await h.handle('settle',{requestId:row.requestId})).delivery,'confirmed');
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,1);
+  assert.equal(h.sent.find(m=>m.message.kind==='deliver').message.returnMode,'send');
+  assert.equal(h.runs.length,1);
+});
 if(version==='0.2.2')test('R12 no-return settles original B after A closes, without dispatch or replay',async()=>{
   const h=strictAFixture('none');h.state.v2=true;
   const row=await h.completed();

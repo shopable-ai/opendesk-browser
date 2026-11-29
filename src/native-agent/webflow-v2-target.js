@@ -2,8 +2,8 @@
 // This is target resolution only, never a permission grant or a Task dispatch.
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../platform/tasks/builtin-releases.js';
 import {validateTaskParams} from '../platform/tasks/contract.js';
-import {WEBFLOW_TASK_INTENT_V2_PROTOCOL,explicitNoReturn} from '../../projects/webflow/src/task-intent-contract.js';
-import {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs,assertWebFlowV2NoReturn} from './webflow-v2-entry.js';
+import {WEBFLOW_TASK_INTENT_V2_PROTOCOL,explicitReturnMode} from '../../projects/webflow/src/task-intent-contract.js';
+import {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs,assertWebFlowV2ReturnMode} from './webflow-v2-entry.js';
 export {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs} from './webflow-v2-entry.js';
 
 const fail=(code,message)=>Object.assign(new Error(message),{code});
@@ -14,11 +14,11 @@ const canonical=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='ob
 // installed-Task verifier. It cannot grant V2 automatic execution or inherit
 // any V1 approval. Unknown, current-page and dynamic targets fail closed.
 export function resolveWebFlowV2FixedTarget({intent,manifest,installation}={}){
-  const noReturn=explicitNoReturn(intent);
-  if(!intent||Object.keys(intent).sort().join(',')!==(noReturn?'args,candidateId,protocol,returnMode,taskId':'args,candidateId,protocol,taskId')||
+  const returnMode=explicitReturnMode(intent);
+  if(!intent||Object.keys(intent).sort().join(',')!==(returnMode!==undefined?'args,candidateId,protocol,returnMode,taskId':'args,candidateId,protocol,taskId')||
     intent.protocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
     typeof intent.taskId!=='string'||!intent.args||typeof intent.args!=='object'||Array.isArray(intent.args))
-    throw fail('E_WEBFLOW_V2_SCHEMA','需要严格四字段 V2 意图');
+    throw fail('E_WEBFLOW_V2_SCHEMA','需要严格 V2 意图（显式回填为五字段）');
   const entryUrl=webFlowV2ReviewedEntry(intent.taskId);
   const pin=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===intent.taskId&&row.version===manifest?.version);
   if(!pin||manifest?.taskId!==pin.taskId||manifest.version!==pin.version||
@@ -40,7 +40,7 @@ export function resolveWebFlowV2FixedTarget({intent,manifest,installation}={}){
   catch{throw fail('E_WEBFLOW_V2_SCHEMA','任务参数不符合可信安装的 Schema');}
   if(canonical(args)!==canonical(reviewedArgs))
     throw fail('E_WEBFLOW_V2_SCHEMA','V2 必须提供完整参数，不能隐式补齐');
-  if(noReturn)assertWebFlowV2NoReturn({...intent,args,installation},{installed:true});
+  assertWebFlowV2ReturnMode({...intent,args,installation},{installed:true});
   return Object.freeze({taskId:pin.taskId,targetUrl:entryUrl,
-    args:structuredClone(args),installation:structuredClone(installation),...(noReturn?{returnMode:'none'}:{})});
+    args:structuredClone(args),installation:structuredClone(installation),...(returnMode!==undefined?{returnMode}:{})});
 }

@@ -210,15 +210,15 @@ function ChatGPTConnection({tasks,scopes,disabled}:{tasks:AutoTask[];scopes:unkn
   'OpenDesk Web Flow：本项目的浏览器任务能力说明。本条首次接入只确认理解，不执行任务，不输出任务候选。',
   '这是本机扩展的受限 DOM 桥接说明，不是 ChatGPT 原生工具或 MCP。用户以后正常表达需求，不需要提供 JSON、Task ID 或候选身份。',
   '只有用户明确要求执行下列已安装任务且完整参数符合该任务 Schema 时，才输出一个语言标记为 opendesk-task 的 JSON 代码块。程序支持范围与已批准范围不同：Schema 支持的新参数也应生成候选，等待本机可信审阅；不能因为尚未批准就说程序不支持。',
-  '除下述明确的 R12 不回填例外，代码块严格只有五个字段：protocol 固定为 webflow.task.intent.v1；candidateId 每次由你新生成，使用 wf- 加至少 24 位随机英文数字（可用 UUID），绝不复用历史或结果里的身份；taskId、targetUrl、args 必须来自下列同一任务。',
+  '除下述明确的 R12.1 显式回填模式，代码块严格只有五个字段：protocol 固定为 webflow.task.intent.v1；candidateId 每次由你新生成，使用 wf- 加至少 24 位随机英文数字（可用 UUID），绝不复用历史或结果里的身份；taskId、targetUrl、args 必须来自下列同一任务。',
   '执行请求的回复分为两部分：第一部分用一小段中文说明准备执行的任务、关键词和结果数量，并注明等待本机结果，不声称已执行；第二部分是唯一的 opendesk-task JSON 代码块，专门交给本机脚本，说明文字不写进 JSON。',
   '使用可读的标准 JSON：网址、中文和普通标点直接显示，不做额外转义；引号、反斜杠和换行仅按 JSON 语法处理，编码与解码由程序内部负责，用户无需手工转码。',
   '百度 baidu.search.top3 与 Google google.search.top3 的搜索参数放在 args 内，执行时映射为 Task params，不增加外层字段。以当前已安装 Schema 为准：支持 showExecutionTab 时它是可选严格 boolean，省略默认 true，显示执行标签页，无需强制显式 true；用户明确要求后台搜索时使用 false，仍创建后台页、搜索并返回真实回执，只不置前。不能使用字符串或数字。安装或固定参数变化不继承旧批准；明确 false 可以直接请求，由本机核验或审阅，不要求先测试显式 true。',
-  ...(tasks.some(task=>task.taskId==='chatgpt.conversation.create'&&['0.2.0','0.2.1','0.2.2'].includes(task.version))?[
-   'ChatGPT 固定 Task 0.2.x：用户要求让一个新的普通 ChatGPT 对话执行任务并把结果返回本对话时，args.prompt 使用用户的实际任务，args.send 必须为 true，targetUrl 为 https://chatgpt.com/。这会请求独立 B 的单次发送和原 A 的单次结果回传，必须等待本机精确审阅；仅准备草稿时才用 send:false。不要发明模型或推理选项，不使用 0.3.0 的 PREPARE/SUBMIT；不能截断已生成的真实结果。'
+  ...(tasks.some(task=>task.taskId==='chatgpt.conversation.create'&&['0.2.0','0.2.1'].includes(task.version))?[
+   '历史 ChatGPT 固定 Task 0.2.0/0.2.1（仅旧安装）：用户要求让一个新的普通 ChatGPT 对话执行任务并把结果返回本对话时，args.prompt 使用用户的实际任务，args.send 必须为 true，targetUrl 为 https://chatgpt.com/。这会请求独立 B 的单次发送和原 A 的单次结果回传，必须等待本机精确审阅；仅准备草稿时才用 send:false。不要发明模型或推理选项，不使用 0.3.0 的 PREPARE/SUBMIT；不能截断已生成的真实结果。'
   ]:[]),
   ...(tasks.some(task=>task.taskId==='chatgpt.conversation.create'&&task.version==='0.2.2')?[
-   'R12 源码候选（仅在运行该新版且确认 0.2.2 安装时）：用户明确要求不回填、独立执行或仅准备新对话草稿时，使用 webflow.task.intent.v2，严格五字段 protocol、candidateId、taskId、args、returnMode。taskId=chatgpt.conversation.create；args={prompt:实际提示词,send:布尔值}；returnMode="none"；不含 targetUrl。send=false 只准备草稿，send=true 提交任务一次。此次不等待 A 的结果消息，查看 Web Flow 原请求记录。不要输出 draft/send 作为 returnMode，本候选尚未开放这两个显式模式；也不得把用户明确要求草稿回填变成旧自动发送。未明确是否回填时先向用户确认，不输出候选。'
+   'R12.1 显式模式（仅在运行该新版且确认 0.2.2 安装时）：新对话任务使用 webflow.task.intent.v2，严格五字段 protocol、candidateId、taskId、args、returnMode。taskId=chatgpt.conversation.create；args={prompt:实际提示词,send:布尔值}；不含 targetUrl。四种操作：只准备 B 草稿 send=false,returnMode="none"；B 独立执行不回填 send=true,returnMode="none"；执行 B 后仅填 A 草稿 send=true,returnMode="draft"；执行 B 后自动发送 A 结果 send=true,returnMode="send"。send=false 不得配 draft/send，不能伪造回答。超限结果以原 Run/Result 受控历史引用交付，不截断全文。未明确是否回填时先确认，不输出候选。历史 V1/V2 授权不自动扩大。'
   ]:[]),
   '当前已核验的已安装任务能力：'+JSON.stringify(tasks.map(task=>({taskId:task.taskId,name:task.name,
    description:task.description,targetUrl:task.siteOrigins[0].replace(/\/$/,'')+'/',paramsSchema:task.paramsSchema}))),

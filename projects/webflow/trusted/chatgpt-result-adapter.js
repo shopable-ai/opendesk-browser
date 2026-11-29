@@ -24,7 +24,7 @@ export function requiresChatGPTOriginalAProof(request){
 
 // The read-a correlation names reuse original ledger identities. They are not
 // a new workflow or authorization. Legacy rows without a frozen anchor stay unknown.
-export function originalAReadbackRequest(row){
+function originalADispatchBinding(row){
   if(!requiresChatGPTOriginalAProof(row?.scope)||!row.originalAAnchorMessageId)return null;
   const intent=row.webDispatchIntent,id=/^[A-Za-z0-9._:-]{8,128}$/u;
   if(!intent||![row.requestId,row.autoGrantId,row.originalAAnchorMessageId,intent.runId,intent.resultId]
@@ -35,6 +35,11 @@ export function originalAReadbackRequest(row){
     typeof intent.contentSha256!=='string'||!/^[a-f0-9]{64}$/u.test(intent.contentSha256))return null;
   return {workflowId:intent.workflowId,deliveryKey:intent.deliveryKey,authorizationRef:intent.authorizationRef,
     anchorMessageId:intent.anchorMessageId,contentSha256:intent.contentSha256,sourceUrl:row.source.url};
+}
+
+// A draft is not a sent message, even if the user later sends identical text.
+export function originalAReadbackRequest(row){
+  return row?.scope?.returnMode==='draft'?null:originalADispatchBinding(row);
 }
 
 export function originalADispatchIntent(row,requestId,durable,contentSha256){
@@ -50,12 +55,12 @@ export function assertOriginalADispatchIntent(row,requestId,state,intent){
     typeof intent.contentSha256!=='string'||!/^[a-f0-9]{64}$/u.test(intent.contentSha256)||
     intent.runId!==row.webObservation?.runId||intent.resultId!==row.webObservation?.resultId||
     typeof intent.runId!=='string'||!intent.runId||typeof intent.resultId!=='string'||!intent.resultId||
-    row.originalAAnchorMessageId&&!originalAReadbackRequest({...row,requestId,webDispatchIntent:intent}))
+    row.originalAAnchorMessageId&&!originalADispatchBinding({...row,requestId,webDispatchIntent:intent}))
     throw Object.assign(new Error('原 Run/Result、交付内容或锚点授权身份未冻结'),{code:'E_CHAT_DELIVERY_PROOF'});
 }
 
 export function assertOriginalAReceipt(row,requestId,{runId,resultId,messageId,contentSha256}){
-  if(typeof messageId!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/u.test(messageId)||
+  if(row.scope?.returnMode==='draft'||typeof messageId!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/u.test(messageId)||
     row.webDispatchIntent?.runId!==runId||row.webDispatchIntent?.resultId!==resultId||
     row.webDispatchIntent?.contentSha256!==contentSha256||messageId===row.originalAAnchorMessageId||
     row.originalAAnchorMessageId&&!originalAReadbackRequest({...row,requestId}))

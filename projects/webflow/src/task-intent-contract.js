@@ -29,14 +29,14 @@ const validTarget=isValidTaskTarget;
 export const TASK_CANDIDATE_TOKEN_PATTERN=/^[a-zA-Z0-9._:-]{8,128}$/u;
 const token=TASK_CANDIDATE_TOKEN_PATTERN;
 
-// Explicit R12 orchestration metadata. Only the independently implementable
-// no-return slice is enabled. Unsupported modes must not fall back to legacy send.
-export function explicitNoReturn(value){
-  if(!Object.hasOwn(value??{},'returnMode'))return false;
-  if(value.returnMode!=='none')
-    throw fail('E_WEBFLOW_RETURN_MODE_UNSUPPORTED','当前候选仅支持显式不回填；draft/send 不得回退为旧自动发送');
-  return true;
+// V2 orchestration metadata is separate from Task arguments and approval.
+export function explicitReturnMode(value){
+  if(!Object.hasOwn(value??{},'returnMode'))return undefined;
+  if(!['none','draft','send'].includes(value.returnMode))
+    throw fail('E_WEBFLOW_RETURN_MODE_UNSUPPORTED','回填模式必须明确为 none、draft 或 send');
+  return value.returnMode;
 }
+export function explicitNoReturn(value){return explicitReturnMode(value)==='none';}
 
 export function validateTaskIntent(text,protocol){
   if(typeof text!=='string'||text.length>4096)throw fail('E_BRIDGE_LIMIT','任务意图超出长度限制');
@@ -68,9 +68,9 @@ export function validateTaskIntent(text,protocol){
     (!v2&&!validTarget(value.targetUrl)))
     throw fail('E_BRIDGE_SCHEMA','任务意图字段、候选身份或目标不合法');
   const args=genericArgs(value.args);
-  const noReturn=v2&&explicitNoReturn({...value,args});
+  const returnMode=v2?explicitReturnMode(value):undefined;
   return Object.freeze({protocol:value.protocol,candidateId:value.candidateId,taskId:value.taskId,
-    ...(!v2?{targetUrl:value.targetUrl}:{}),args,...(noReturn?{returnMode:'none'}:{})});
+    ...(!v2?{targetUrl:value.targetUrl}:{}),args,...(returnMode!==undefined?{returnMode}:{})});
 }
 export function validateWebFlowTaskIntent(text){
   return validateTaskIntent(text,WEBFLOW_TASK_INTENT_PROTOCOL);

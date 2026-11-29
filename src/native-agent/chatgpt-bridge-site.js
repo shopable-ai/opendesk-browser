@@ -178,6 +178,15 @@ export function createChatGPTBridgeSite({doc = document, win = window} = {}) {
     return {ok:true,token};
   }
   const tokens=new WeakSet(),attempted=new WeakSet();
+  // Read-only exact composer proof: no click, no Enter, no token consumption.
+  function verifyPreparedDraft(token){
+    if(!tokens.has(token)||attempted.has(token))return null;
+    const fresh=inspect();
+    if(!fresh.ok||!fresh.idle||fresh.rich||fresh.route!==token.route||fresh.form!==token.form||
+      fresh.editor!==token.editor||fresh.draft!==token.text||fresh.users.length!==token.before.users.length||
+      fresh.users.some((node,i)=>node!==token.before.users[i]||messageText(node)!==token.before.userTexts[i]))return null;
+    return fresh.draft;
+  }
   function commit(token) {
     if(!tokens.has(token)||attempted.has(token))return {ok:false,reason:'未知或已尝试的发送，禁止重试'};
     // All checks are repeated on a separate poll to allow React to enable the
@@ -254,5 +263,5 @@ export function createChatGPTBridgeSite({doc = document, win = window} = {}) {
     if(typeof text!=='string'||!text||new TextEncoder().encode(text).byteLength>8192)return null;
     return {messageId,text,route:snap.route};
   }
-  return Object.freeze({inspect,prepare,commit,confirm,readUserMessagesAfter,readUserMessageById});
+  return Object.freeze({inspect,prepare,verifyPreparedDraft,commit,confirm,readUserMessagesAfter,readUserMessageById});
 }
