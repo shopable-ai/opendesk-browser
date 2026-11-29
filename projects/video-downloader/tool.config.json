@@ -1,7 +1,7 @@
 {
   "format": "opendesk.sidebar-tool.v2",
   "id": "video-downloader",
-  "version": "0.5.2",
+  "version": "0.5.4",
   "title": "视频下载",
   "description": "保存当前网页的视频，或按顺序处理至多 8 个网页。支持选择清晰度和编辑文件名。",
   "capabilities": ["page.mediaDownload", "browser.tabs"],

@@ -41,7 +41,9 @@ test('real ordered assembly with bounded concurrent requests and every segment S
 });
 test('403/expired, HTML, partial, truncated and invalid TS responses cannot be saved',async()=>{
   const cases=[
-    [()=>new Response('expired',{status:403}),'E_MEDIA_HTTP'],
+    [()=>new Response('unauthorized',{status:401}),'E_MEDIA_ACCESS_DENIED'],
+    [()=>new Response('forbidden',{status:403}),'E_MEDIA_ACCESS_DENIED'],
+    [()=>new Response('missing',{status:404}),'E_MEDIA_HTTP'],
     [()=>new Response('<html>',{headers:{'content-type':'text/html'}}),'E_MEDIA_CONTENT'],
     [()=>new Response(ts(1),{status:206}),'E_MEDIA_HTTP'],
     [()=>new Response(ts(1),{headers:{'content-length':'999'}}),'E_MEDIA_TRUNCATED'],
@@ -96,6 +98,64 @@ test('fMP4 init and media are validated as boxes and retain true mp4 extension',
     url.endsWith('init.mp4')?[box('ftyp'),box('moov')]:[box('moof'),box('mdat')]))});
   assert.equal(result.format,'mp4');assert.equal(result.bytes.length,32);
   assert.equal(result.playbackVerified,false,'box structure is not decode evidence');
+});
+
+const rangeManifest='#EXTM3U\n#EXT-X-MAP:URI="one.mp4",BYTERANGE="16@0"\n'+
+  '#EXTINF:2,\n#EXT-X-BYTERANGE:16@20\none.mp4\n'+
+  '#EXTINF:2,\n#EXT-X-BYTERANGE:16\n./one.mp4\n#EXT-X-ENDLIST\n';
+const rangeBox=type=>Uint8Array.of(0,0,0,8,...new TextEncoder().encode(type));
+const rangeSource=Uint8Array.of(...rangeBox('ftyp'),...rangeBox('moov'),9,9,9,9,
+  ...rangeBox('moof'),...rangeBox('mdat'),...rangeBox('moof'),...rangeBox('mdat'));
+function rangeResponse(first,last,body=rangeSource.slice(first,last+1),headers={}){
+  return new Response(body,{status:206,headers:{'content-range':'bytes '+first+'-'+last+'/'+rangeSource.length,
+    'content-type':'video/mp4',...headers}});
+}
+test('single-resource fMP4 reads only the requested ranges and joins them in playlist order',async()=>{
+  const calls=[];
+  const playlist=await readHls(source,{authorize,fetcher:async()=>new Response(rangeManifest)});
+  const result=await downloadHlsVod(source,playlist,{authorize,fetcher:async(url,options)=>{
+    assert.equal(url,'https://media.example/vod/one.mp4');
+    assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+    const range=new Headers(options.headers).get('range');calls.push(range);
+    const match=/^bytes=(\d+)-(\d+)$/.exec(range);assert.ok(match);
+    return rangeResponse(Number(match[1]),Number(match[2]));
+  }});
+  assert.deepEqual(calls,['bytes=0-15','bytes=20-35','bytes=36-51']);
+  assert.deepEqual(result.bytes,Uint8Array.of(...rangeSource.subarray(0,16),...rangeSource.subarray(20)));
+  assert.deepEqual(result.integrity.map(row=>row.status),[206,206]);
+});
+
+test('fMP4 range playlists fail closed for ambiguous offsets or a changing initialization segment',async()=>{
+  for(const input of [
+    rangeManifest.replace('16@20','16'),
+    rangeManifest.replace('./one.mp4','./other.mp4'),
+    rangeManifest.replace('16@20','0@20'),
+    rangeManifest.replace('16@20','16@9007199254740990'),
+    rangeManifest.replace('16@20\n','16@20\n#EXT-X-BYTERANGE:16@36\n'),
+    rangeManifest.replace('#EXT-X-ENDLIST','#EXT-X-BYTERANGE:16@52\n#EXT-X-ENDLIST')
+  ])await assert.rejects(readHls(source,{authorize,fetcher:async()=>new Response(input)}),coded('E_HLS_INVALID'));
+  const changed=rangeManifest.replace('#EXT-X-BYTERANGE:16\n','#EXT-X-MAP:URI="one.mp4",BYTERANGE="16@4"\n#EXT-X-BYTERANGE:16\n');
+  await assert.rejects(downloadHlsVod(source,parseHlsPlaylist(changed,source),{
+    authorize,fetcher:()=>assert.fail('a changing init must not fetch')
+  }),coded('E_HLS_UNSUPPORTED'));
+});
+
+test('fMP4 range responses reject ignored ranges, wrong bounds, encoded bytes and truncated bodies',async()=>{
+  const playlist=parseHlsPlaylist(rangeManifest,source);
+  const cases=[
+    [()=>new Response(rangeSource),'E_MEDIA_HTTP'],
+    [()=>rangeResponse(0,15,undefined,{'content-range':'bytes 1-16/52'}),'E_MEDIA_HTTP'],
+    [()=>rangeResponse(0,15,undefined,{'content-range':'bytes 0-15/15'}),'E_MEDIA_HTTP'],
+    [()=>rangeResponse(0,15,undefined,{'content-encoding':'gzip'}),'E_MEDIA_HTTP'],
+    [()=>rangeResponse(0,15,rangeSource.slice(0,15)),'E_MEDIA_TRUNCATED'],
+    [()=>rangeResponse(0,15,rangeSource.slice(0,17)),'E_MEDIA_TRUNCATED'],
+    [()=>new Response(null,{status:403}),'E_MEDIA_ACCESS_DENIED']
+  ];
+  for(const [response,code] of cases){
+    let attempts=0;
+    await assert.rejects(downloadHlsVod(source,playlist,{authorize,fetcher:async()=>{attempts++;return response();}}),coded(code));
+    assert.equal(attempts,1,'no full-file retry or media segment request after a failed init');
+  }
 });
 
 test('default TS output preserves media bytes in order without entering the MP4 step',async()=>{

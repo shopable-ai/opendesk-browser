@@ -125,8 +125,18 @@ test('no video and duplicate URL results',async()=>{
   const result=await same.request('media.detect');
   assert.equal(result.candidates.length,1);
   assert.equal(result.candidates[0].mode,'ready');
-  assert.deepEqual({title:result.title,url:result.url},{title:'Fixture',url:doc().url});
   assert.equal(JSON.stringify(result.candidates).includes('https://'),false,'media URL must not escape trusted host');
+});
+test('legacy media-only detection omits page metadata even when a video is found',async()=>{
+  const pageUrl='https://fixture.example/page?token=private#chapter';
+  for(const urls of [[],['https://fixture.example/tiny.mp4']]){
+    const r=rig({pageUrl,urls});
+    const legacy=await r.request('media.detect');
+    assert.deepEqual(Object.keys(legacy).sort(),['candidates','partial','state']);
+    assert.equal(legacy.candidates.length,urls.length);
+    const named=await r.request('media.detect',{},{tool:batchTool});
+    assert.deepEqual({title:named.title,url:named.url},{title:'Fixture',url:pageUrl});
+  }
 });
 test('owned detection requires a scoped capability and trusted proof, and returns only page metadata',async()=>{
   const r=rig({urls:[]});
@@ -263,6 +273,16 @@ test('status reports only the matching Chrome download basename, never the propo
     assert.equal(receipt.state,'complete');
   }
 });
+test('status keeps the original receipt shape for a download without a requested filename',async()=>{
+  const r=rig(),{id:candidateId}=(await r.request('media.detect')).candidates[0];
+  const {taskId}=await r.request('media.start',{candidateId});
+  r.api.downloads.search=async({id})=>[{id,filename:'/private/downloads/clip.mp4',
+    state:'complete',exists:true,bytesReceived:200,totalBytes:200}];
+  const receipt=await r.request('media.status',{taskId});
+  assert.equal(receipt.state,'complete');
+  assert.equal(receipt.filePresent,true);
+  assert.equal(Object.hasOwn(receipt,'filename'),false);
+});
 test('format defaults to original and persists across new Hosts without touching downloads',async()=>{
   const preferences=new Map(),first=rig({preferences});
   assert.deepEqual(await first.request('media.format.get'),{output:'original'});
@@ -363,7 +383,7 @@ test('clear complete HLS VOD is downloadable; 403 degrades without a download',a
   const missing=rig({urls:['https://fixture.example/expired.m3u8'],
     fetcher:async()=>new Response('Forbidden',{status:403})});
   const x=await missing.request('media.detect');
-  assert.equal(x.candidates[0].note,'E_HLS_HTTP');
+  assert.equal(x.candidates[0].note,'E_MEDIA_ACCESS_DENIED');
   assert.equal(x.candidates[0].mode,'detected_only');
   assert.equal(missing.calls,0);
 });
@@ -422,12 +442,13 @@ test('an incompatible declared TS audio codec blocks MP4 before any segments are
 test('a failed HLS segment interrupts without calling Chrome or retaining URL metadata in the UI receipt',async()=>{
   const r=streamRig({fetcher:async url=>new Response(url.endsWith('.m3u8')?clearVod:'expired',
     {status:url.endsWith('.m3u8')?200:403})});
-  const d=await r.request('media.detect');
+  const request=(operation,payload={})=>r.request(operation,payload,{tool:batchTool});
+  const d=await request('media.detect');
   assert.equal(d.url,doc().url);
   assert.equal(JSON.stringify(d.candidates).includes('https://fixture.example'),false);
-  const receipt=await r.request('media.start',{candidateId:d.candidates[0].id});
-  let status;await until(async()=>{status=await r.request('media.status',{taskId:receipt.taskId});return status.state==='interrupted';});
-  assert.equal(status.error,'E_MEDIA_HTTP');assert.equal(r.calls,0);
+  const receipt=await request('media.start',{candidateId:d.candidates[0].id});
+  let status;await until(async()=>{status=await request('media.status',{taskId:receipt.taskId});return status.state==='interrupted';});
+  assert.equal(status.error,'E_MEDIA_ACCESS_DENIED');assert.equal(r.calls,0);
   assert.equal(JSON.stringify(status).includes('https://fixture.example'),false);
 });
 test('a master session key cannot be bypassed by clear child playlists',async()=>{

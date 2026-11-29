@@ -118,6 +118,54 @@ test('extensionless element sources preserve bounded MIME and actual playback st
   ]);
 });
 
+test('a successful video response identifies a suffixless file without duplicating the player row', () => {
+  const name = 'https://page.example/media?id=42';
+  const denied = 'https://page.example/media?id=denied';
+  const result = inspect({
+    videos: [media({currentSrc: name}), media({src: denied, paused: true})],
+    entries: [
+      {...resource(name), contentType: ' Video/MP4 ; charset=binary',
+        initiatorType: 'video', responseStatus: 206},
+      {...resource('https://page.example/init'), contentType: 'video/mp4',
+        initiatorType: 'fetch', responseStatus: 200},
+      {...resource(denied), contentType: 'video/mp4',
+        initiatorType: 'video', responseStatus: 403},
+      {...resource('https://page.example/previous'), contentType: 'video/webm',
+        initiatorType: 'video', responseStatus: 200}
+    ]
+  });
+  assert.deepEqual(result.sources, [
+    {url: name, mime: 'video/mp4', playing: true, source: 'element', video: 0},
+    {url: denied, mime: '', playing: false, source: 'element', video: 1},
+    {url: 'https://page.example/previous', mime: 'video/webm', playing: false, source: 'resource'}
+  ]);
+});
+
+test('manifest MIME discovers suffixless HLS and DASH while keeping explicit denial paths', () => {
+  const result = inspect({
+    videos: [media({currentSrc: 'blob:https://page.example/player'})],
+    entries: [
+      {...resource('https://page.example/playlist', 1), contentType: 'audio/x-mpegurl',
+        initiatorType: 'fetch', responseStatus: 200},
+      {...resource('https://page.example/dash'), contentType: 'application/dash+xml',
+        initiatorType: 'xmlhttprequest', responseStatus: 200},
+      {...resource('https://page.example/denied'), contentType: 'application/vnd.apple.mpegurl',
+        initiatorType: 'fetch', responseStatus: 403},
+      {...resource('https://page.example/opaque'), contentType: 'application/dash+xml',
+        initiatorType: 'fetch', responseStatus: 0},
+      {...resource('https://page.example/denied.m3u8'), contentType: 'text/html',
+        initiatorType: 'fetch', responseStatus: 403}
+    ]
+  });
+  assert.deepEqual(result.sources.map(({url, mime}) => [url, mime]), [
+    ['https://page.example/denied.m3u8', 'application/vnd.apple.mpegurl'],
+    ['https://page.example/dash', 'application/dash+xml'],
+    ['https://page.example/playlist', 'application/vnd.apple.mpegurl']
+  ]);
+  assert.equal(result.diagnostics.recentManifestRequests, 2);
+  assert.equal(result.diagnostics.replaySuggested, false);
+});
+
 test('two players sharing a URL retain separate associations without a resource duplicate', () => {
   const result = inspect({videos: [
     media({src: '/clip.mp4', paused: true}),

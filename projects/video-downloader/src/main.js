@@ -8,6 +8,7 @@ const format=$('vd-output'),formatRetry=$('vd-format-retry'),formatFeedback=$('v
 const batchList=$('vd-batch-list'),addresses=$('vd-addresses'),jobPanel=$('vd-job');
 const {parseLinks,defaultName,createQueue}=VideoDownloaderBatch;
 const initialInfo=$('vd-info').textContent;
+const siteDownloadHelp='请使用网站提供的下载入口，或向内容方获取下载链接。';
 const finished=new Set(['complete','complete_unverified','cancelled','interrupted']);
 let phase='idle',taskId=null,candidateRef=null,jobEpoch=0,scanEpoch=0,readEpoch=0,closed=false,timer=null,scanning=false,checking=false,stopWanted=false,detached=false,controls=[];
 let output=null,formatBusy=false,detection=null;
@@ -104,7 +105,7 @@ function status(data){
  $('vd-info').textContent=phase==='complete'
   ?(data.filename?'已保存 '+data.filename+'。':'')+'已从 Chrome 下载记录核对：文件存在、收到数据；格式及独立播放仍需本机验证。'
   :phase==='complete_unverified'?'Chrome 认为下载完成，但文件存在性/大小未得到确认。'
-  :phase==='interrupted'?({E_MEDIA_CODEC_UNSUPPORTED:'当前音视频编码无法封装为 MP4。重新检测后可下载原分段。',E_MEDIA_AUDIO_CONFIG:'缺少 AAC 配置。请检测带编码信息的主清单，或下载原分段。',E_MEDIA_REMUX:'MP4 封装失败，未保存。重新检测后可下载原分段。',E_MEDIA_HTTP:'分段无法读取，可能已过期。请刷新播放器后重新检测。',E_MEDIA_TS:'有分段不是有效的 TS，未保存。请重新检测或换一个清晰度。',E_MEDIA_MP4:'有分段不是有效的 MP4，未保存。请重新检测或换一个清晰度。',E_MEDIA_PERMISSION:'网站访问权限已撤销。请检查权限后重新检测。'}[data.error]||'下载中断：'+String(data.error||'未知原因')+'。重新检测后可再试。')
+  :phase==='interrupted'?({E_MEDIA_ACCESS_DENIED:'网站拒绝了下载请求，未保存文件。'+siteDownloadHelp,E_MEDIA_CODEC_UNSUPPORTED:'当前音视频编码无法封装为 MP4。重新检测后可下载原分段。',E_MEDIA_AUDIO_CONFIG:'缺少 AAC 配置。请检测带编码信息的主清单，或下载原分段。',E_MEDIA_REMUX:'MP4 封装失败，未保存。重新检测后可下载原分段。',E_MEDIA_HTTP:'分段无法读取，可能已过期。请刷新播放器后重新检测。',E_MEDIA_TS:'有分段不是有效的 TS，未保存。请重新检测或换一个清晰度。',E_MEDIA_MP4:'有分段不是有效的 MP4，未保存。请重新检测或换一个清晰度。',E_MEDIA_PERMISSION:'网站访问权限已撤销。请检查权限后重新检测。'}[data.error]||'下载中断：'+String(data.error||'未知原因')+'。重新检测后可再试。')
   :phase==='unknown'?'下载结果未知，检查 Chrome 下载记录；不要直接重试。'
   :phase==='cancel_requested'?'正在停止分段请求或 Chrome 下载，等待状态回读。'
   :phase==='cancelled'?'下载已取消。重新检测后可选择媒体。'
@@ -154,10 +155,10 @@ function describe(item){
   if(p.kind==='master')return item.mode==='ready'?'可选清晰度':'没有支持下载的清晰度';
   return ['HLS',p.segments+' 段',item.mode==='ready'?'完整点播':!p.vod?'直播或点播未结束，无法下载':'清单结构暂不支持下载'].join(' · ');
  }
- if(item.mode==='ready')return '原文件直存';
  if(item.format==='dash')return '暂不支持合并 DASH 分段';
  if(item.note==='E_MEDIA_ORIGIN')return 'HLS 来源不受支持，无法下载';
  if(item.note==='E_MEDIA_PERMISSION')return '缺少 HLS 来源访问权限，请检查网站权限后重新检测';
+ if(item.note==='E_MEDIA_ACCESS_DENIED')return '网站拒绝了下载请求。'+siteDownloadHelp;
  if(item.note==='E_HLS_HTTP'||item.note==='E_MEDIA_TIMEOUT')return 'HLS 清单无法读取，请刷新播放器后重新检测';
  if(item.reason==='cross-origin'&&item.format!=='hls')return '原文件与当前网页不同源，无法下载';
  return 'HLS 结构不可确认（'+(item.note||'未知')+'）· 仅检测';
@@ -171,7 +172,7 @@ function downloadMethod(item,variantId){
   return {allowed:false,text:'WebM 暂不支持转为 MP4。请选择「原格式」下载。'};
  if(output==='mp4'&&block==='codecs')
   return {allowed:false,text:'此清晰度的编码无法封装为 MP4。请换一个清晰度，或选择「原格式」。'};
- if(!item.hls)return {allowed:true,text:describe(item)};
+ if(!item.hls)return {allowed:true,text:''};
  const container=variant?variant.container:item.hls.container;
  return {allowed:true,text:container==='ts'?(output==='mp4'?'自动封装为 MP4，无需重新编码。':'自动合并为 TS，需支持 TS 的播放器。'):
   container==='fmp4'?'自动合并分段，保存为 MP4。':describe(item)};

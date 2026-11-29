@@ -131,7 +131,7 @@ export function createVideoDownloaderHost({api,currentPageTarget,fetcher=globalT
       void cancel(old);
     }
   }
-  async function inspect(owned,assertCurrent,assertInstalled){
+  async function inspect(owned,includePageMetadata,assertCurrent,assertInstalled){
     if(!api?.scripting?.executeScript||!api?.webNavigation?.getAllFrames||
        !api?.permissions?.contains||!currentPageTarget?.capture)
       throw fail('E_MEDIA_UNAVAILABLE','Chrome 媒体读取能力不可用');
@@ -287,7 +287,8 @@ export function createVideoDownloaderHost({api,currentPageTarget,fetcher=globalT
     });
     assertScan();
     context=target;cache=fresh;
-    return {state:visible.length?'available':'no-video',partial,candidates:visible,title:target.title,url:target.url};
+    return {state:visible.length?'available':'no-video',partial,candidates:visible,
+      ...(includePageMetadata?{title:target.title,url:target.url}:{})};
   }
   async function start(payload,assertCurrent,assertInstalled){
     if(!isPlain(payload)||Object.keys(payload).some(x=>!['candidateId','variantId','output','filename'].includes(x))||
@@ -318,7 +319,8 @@ export function createVideoDownloaderHost({api,currentPageTarget,fetcher=globalT
     if(!sameDocument(target,selected.target))
       throw fail('E_DOCUMENT_STALE','网页已变化，请重新检测');
     const row={taskId:uuid(),candidateId:payload.candidateId,target,downloadId:null,stopRequested:false,abort:new AbortController(),
-      state:'starting',cancelUnknown:false,blobUrl:null,nativeUnknown:false};
+      state:'starting',cancelUnknown:false,blobUrl:null,nativeUnknown:false,
+      includeFilename:payload.filename!==undefined};
     task=row;cache.delete(payload.candidateId);const ticket=generation;
     try{await recheck(target,assertCurrent,assertInstalled);}
     catch(error){
@@ -426,7 +428,7 @@ export function createVideoDownloaderHost({api,currentPageTarget,fetcher=globalT
     else row.state='unknown';
     if(terminal.has(row.state))settledNative(row);
     return {taskId:row.taskId,downloadId:row.downloadId,state:row.state,
-      filename:downloadBasename(data.filename),
+      ...(row.includeFilename?{filename:downloadBasename(data.filename)}:{}),
       bytesReceived:bytes,totalBytes:total,
       filePresent:data.exists===true,playbackVerified:false,stream:row.detached?null:row.integrity||null,
       error:row.state==='interrupted'?String(data.error||'E_DOWNLOAD_INTERRUPTED').slice(0,80):null};
@@ -460,14 +462,16 @@ export function createVideoDownloaderHost({api,currentPageTarget,fetcher=globalT
       return formatPreference(operation,payload,assertCurrent,assertInstalled);
     if(operation==='media.detect'){
       const keys=Object.keys(payload);
-      if(!keys.length)return inspect(null,assertCurrent,assertInstalled);
+      // Only the separately granted tab workflow uses page metadata for naming.
+      const hasTabAccess=tool.capabilities.includes('browser.tabs');
+      if(!keys.length)return inspect(null,hasTabAccess,assertCurrent,assertInstalled);
       if(keys.length!==1||keys[0]!=='tabRef'||typeof payload.tabRef!=='string'||!ownedTabRef.test(payload.tabRef))
         throw fail('E_SCHEMA','检测仅接受有效的工具标签页引用');
-      if(!tool.capabilities.includes('browser.tabs'))
+      if(!hasTabAccess)
         throw fail('E_MEDIA_CAPABILITY','未获浏览器标签页权限');
       if(!isPlain(ownedTarget)||ownedTarget.tabRef!==payload.tabRef||!isPlain(ownedTarget.target))
         throw fail('E_TAB_REF_INVALID','无法核对工具标签页引用');
-      return inspect(ownedTarget.target,assertCurrent,assertInstalled);
+      return inspect(ownedTarget.target,true,assertCurrent,assertInstalled);
     }
     if(operation==='media.start')return start(payload,assertCurrent,assertInstalled);
     if(operation==='media.status')return status(payload,assertCurrent,assertInstalled);

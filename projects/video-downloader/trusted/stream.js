@@ -20,9 +20,14 @@ export function publicMediaUrl(value,base){
   return u.href;
 }
 export async function readMediaBytes(url,{fetcher=globalThis.fetch,signal,authorize,
-  maxBytes=STREAM_LIMITS.segmentBytes,timeoutMs=STREAM_LIMITS.timeoutMs,onBytes=()=>{},onResponse=()=>{},manifest=false}={}){
+  maxBytes=STREAM_LIMITS.segmentBytes,timeoutMs=STREAM_LIMITS.timeoutMs,onBytes=()=>{},onResponse=()=>{},
+  manifest=false,range=null}={}){
   url=publicMediaUrl(url);
   if(typeof authorize!=='function')throw mediaError('E_MEDIA_PERMISSION');
+  const {offset=0,length:rangeLength}=range||{};
+  if(range&&(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(rangeLength)||
+      rangeLength<=0||rangeLength>maxBytes||!Number.isSafeInteger(offset+rangeLength)))throw mediaError('E_MEDIA_SIZE');
+  const end=range?offset+rangeLength-1:null;
   signal?.throwIfAborted();await authorize(url);signal?.throwIfAborted();
   const abort=new AbortController();
   const stop=()=>abort.abort(signal.reason);
@@ -32,14 +37,24 @@ export async function readMediaBytes(url,{fetcher=globalThis.fetch,signal,author
   let reader,complete=false;
   try{
     const response=await fetcher(url,{credentials:'omit',redirect:'error',cache:'no-store',
-      referrerPolicy:'no-referrer',signal:abort.signal});
+      referrerPolicy:'no-referrer',signal:abort.signal,
+      ...(range?{headers:{Range:'bytes='+offset+'-'+end}}:{})});
     abort.signal.throwIfAborted();await authorize(url);abort.signal.throwIfAborted();
-    if(response?.status!==200||response.redirected||response.url&&response.url!==url)
+    if(!response||response.redirected||response.url&&response.url!==url)
       throw mediaError(manifest?'E_HLS_HTTP':'E_MEDIA_HTTP');
+    if(response.status===401||response.status===403)throw mediaError('E_MEDIA_ACCESS_DENIED');
+    if(response.status!==(range?206:200))throw mediaError(manifest?'E_HLS_HTTP':'E_MEDIA_HTTP');
     const encoding=response.headers?.get('content-encoding');
+    if(range){
+      const match=/^bytes ([0-9]{1,16})-([0-9]{1,16})\/([0-9]{1,16})$/i.exec(response.headers?.get('content-range')||'');
+      const total=Number(match?.[3]);
+      if(!match||Number(match[1])!==offset||Number(match[2])!==end||!Number.isSafeInteger(total)||total<=end||
+         encoding&&encoding.toLowerCase()!=='identity')throw mediaError('E_MEDIA_HTTP');
+    }
     const rawLength=response.headers?.get('content-length');
     const length=rawLength===null||rawLength===undefined?null:Number(rawLength);
     if(length!==null&&(!Number.isSafeInteger(length)||length<=0||length>maxBytes))throw mediaError('E_MEDIA_SIZE');
+    if(range&&length!==null&&length!==rangeLength)throw mediaError('E_MEDIA_TRUNCATED');
     const mime=(response.headers?.get('content-type')||'').toLowerCase();
     if(/(?:text\/html|application\/(?:json|problem\+json))/.test(mime))throw mediaError('E_MEDIA_CONTENT');
     onResponse({status:response.status,contentLength:length,mime:mime.slice(0,100)});
@@ -58,13 +73,14 @@ export async function readMediaBytes(url,{fetcher=globalThis.fetch,signal,author
       if(!(next.value instanceof Uint8Array))throw mediaError('E_MEDIA_BODY');
       size+=next.value.byteLength;
       if(size>maxBytes)throw mediaError('E_MEDIA_SIZE');
+      if(range&&size>rangeLength)throw mediaError('E_MEDIA_TRUNCATED');
       onBytes(next.value.byteLength);parts.push(next.value);
     }
     abort.signal.throwIfAborted();await authorize(url);abort.signal.throwIfAborted();
-    if(!size||length!==null&&(!encoding||encoding==='identity')&&length!==size)
+    if(!size||(range?size!==rangeLength:length!==null&&(!encoding||encoding==='identity')&&length!==size))
       throw mediaError('E_MEDIA_TRUNCATED');
-    const output=new Uint8Array(size);let offset=0;
-    for(const part of parts){output.set(part,offset);offset+=part.byteLength;}
+    const output=new Uint8Array(size);let cursor=0;
+    for(const part of parts){output.set(part,cursor);cursor+=part.byteLength;}
     complete=true;return output;
   }catch(error){
     // Never leak a signed URL from native fetch error messages.
@@ -72,13 +88,13 @@ export async function readMediaBytes(url,{fetcher=globalThis.fetch,signal,author
     throw mediaError(/^E_[A-Z_]+$/.test(error?.code||'')?error.code:'E_MEDIA_NETWORK');
   }finally{
     clearTimeout(timer);signal?.removeEventListener('abort',stop);
-    if(!complete&&reader)void reader.cancel().catch(()=>{});
+    if(!complete){abort.abort();if(reader)void reader.cancel().catch(()=>{});}
     try{reader?.releaseLock();}catch{}
   }
 }
 export async function readHls(url,options){
-  const bytes=await readMediaBytes(url,{...options,maxBytes:STREAM_LIMITS.manifestBytes,manifest:true});
-  try{return parseHlsPlaylist(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+  const bytes=await readMediaBytes(url,{...options,maxBytes:STREAM_LIMITS.manifestBytes,manifest:true,range:null});
+  try{return parseHlsPlaylist(new TextDecoder('utf-8',{fatal:true}).decode(bytes),url);}
   catch(error){throw mediaError(/^E_HLS_[A-Z_]+$/.test(error.message)?error.message:'E_HLS_INVALID');}
 }
 export function validateVod(playlist){
@@ -137,7 +153,7 @@ export async function downloadHlsVod(url,playlist,{signal,authorize,fetcher=glob
   }
     if(playlist.container==='fmp4'){
       if(!playlist.init)throw mediaError('E_MEDIA_MP4');
-      init=await readMediaBytes(publicMediaUrl(playlist.init,url),options);
+      init=await readMediaBytes(publicMediaUrl(playlist.init,url),{...options,range:playlist.initRange});
       const boxes=mp4Boxes(init);
       if(!boxes.includes('ftyp')||!boxes.includes('moov'))throw mediaError('E_MEDIA_MP4');
     }
@@ -147,7 +163,7 @@ export async function downloadHlsVod(url,playlist,{signal,authorize,fetcher=glob
           controller.signal.throwIfAborted();const i=index++;if(i>=parts.length)return;
           const segment=playlist.segmentList[i],source=publicMediaUrl(segment.uri,url);
           let response;
-          const bytes=await readMediaBytes(source,{...options,onResponse:value=>{response=value;}});
+          const bytes=await readMediaBytes(source,{...options,range:segment.range,onResponse:value=>{response=value;}});
           if(playlist.container==='ts')validateTs(bytes);
           else{
             const boxes=mp4Boxes(bytes);

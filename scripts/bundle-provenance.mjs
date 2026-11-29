@@ -353,13 +353,15 @@ function reviewedCompiledVideoSVIP(target,path,root){
 // R0.4.1 persists the two-value output preference and routes each user click;
 // packaging still runs only on a supported, unencrypted and authorized stream.
 // R1 binds batch detection to a verified owned Document and sanitizes the
-// optional filename before the existing single native save.
+// optional filename before the existing single native save. Page metadata
+// requires the separate tabs grant; the matching basename is returned only
+// when the download requested a filename.
 const compiledVideoDownloaderInputs=Object.freeze({
-  'projects/video-downloader/trusted/policy.js':'13ac2cab000a16c4da042df3a331319dfea21654',
-  'projects/video-downloader/trusted/hls.js':'e3eaebc20fc3dffb0884ef14d2f61164e7099ea0',
-  'projects/video-downloader/trusted/stream.js':'5bf116cf389bc31e55b544823aee437ad246f178',
-  'projects/video-downloader/trusted/discovery.js':'0bcda0001050402d9775485321835a4023cfede1',
-  'projects/video-downloader/trusted/host.js':'52042691bb6a2ad90f287069db7af954109d7611',
+  'projects/video-downloader/trusted/policy.js':'f8f6f18a2d0da199700840d692e29261acf447a4',
+  'projects/video-downloader/trusted/hls.js':'980f23c974f2bb4399b0e5d93a2d0e838001e8fd',
+  'projects/video-downloader/trusted/stream.js':'34028218c53517e472d036dba86ef6a2341f15c5',
+  'projects/video-downloader/trusted/discovery.js':'c1f32f90cb1ed33633f67448dfa51a051ea20d45',
+  'projects/video-downloader/trusted/host.js':'175ec289658a4d43b4855761c7d66f87fbf0feb7',
   'projects/video-downloader/trusted/admission.js':'9ff692570de52587d910adb3e8c526188f01b276',
   'projects/video-downloader/trusted/remux.js':'5fd2096bff70f909cd3be0406d214ff736c708a6',
   'projects/video-downloader/trusted/vendor/mux-transmuxer.js':'4c49d31aa7936c774f3c2d73e1bd2aa283dce7ae'

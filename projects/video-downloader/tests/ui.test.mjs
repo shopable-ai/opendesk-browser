@@ -250,6 +250,15 @@ test('recognized encrypted HLS and DRM are explained without offering a download
   assert.equal(app.find('button').length,0);
   assert.deepEqual(app.calls.map(row=>row.operation),['media.detect','media.format.get']);
 });
+test('a site refusing access offers the official download route without starting a task',async()=>{
+  const candidates=['E_MEDIA_ACCESS_DENIED','E_HLS_HTTP'].map(note=>({id:note,format:'hls',mode:'detected_only',note}));
+  const app=ui(()=>({candidates}));
+  await settle();
+  assert.match(app.find('span')[0].textContent,/网站拒绝了下载请求.*向内容方获取下载链接/);
+  assert.match(app.find('span')[1].textContent,/刷新播放器后重新检测/);
+  assert.equal(app.find('button').length,0);
+  assert.deepEqual(app.calls.map(row=>row.operation),['media.detect','media.format.get']);
+});
 test('choose a rendition and follow a segmented task through saving without a native download ID at start',async()=>{
   const states=[{state:'segments',segmentsCompleted:3,segmentsTotal:64,bytesReceived:1000},
     {state:'remuxing',segmentsCompleted:64,segmentsTotal:64,remuxBytes:50,remuxTotalBytes:100},

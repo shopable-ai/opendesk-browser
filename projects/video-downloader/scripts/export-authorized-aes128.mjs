@@ -122,29 +122,39 @@ export async function exportAuthorizedAes128({grantPath, keyPath, outputRoot, si
   try {
     const segments = [];
     let totalBytes = 0;
-    for (const [index, row] of plan.entries()) {
-      const {encryptedSha256, plainSha256} = grant.segments[index];
-      const bytes = await readMediaBytes(row.url, {...options, onBytes: count => {
-        totalBytes += count;
-        if (totalBytes > STREAM_LIMITS.totalBytes) throw mediaError('E_MEDIA_TOTAL_SIZE');
-      }});
-      if (sha(bytes) !== encryptedSha256) throw mediaError('E_EXPORT_SEGMENT_DIGEST');
-      let plain;
-      try {
-        const decrypted = await webcrypto.subtle.decrypt({name: 'AES-CBC', iv: row.iv}, key, bytes)
-          .catch(() => { throw mediaError('E_EXPORT_KEY_MISMATCH'); });
-        plain = new Uint8Array(decrypted);
-        if (sha(plain) !== plainSha256) throw mediaError('E_EXPORT_KEY_MISMATCH');
-        validateTs(plain);
-      } finally { plain?.fill(0); }
-      await assertGrant();
-      const file = String(index + 1).padStart(5, '0') + '.ts.enc';
-      await writeFile(join(staging, file), bytes, {flag: 'wx', mode: 0o600});
-      segments.push({index, sequence: row.sequence, duration: row.duration, iv: row.iv.toString('hex'),
-        file, bytes: bytes.length, sha256: encryptedSha256});
-    }
+    let videoBytes = 0;
+    const videoFile = 'video.ts';
+    const videoHash = createHash('sha256');
+    const video = await open(join(staging, videoFile), 'wx', 0o600);
+    try {
+      for (const [index, row] of plan.entries()) {
+        const {encryptedSha256, plainSha256} = grant.segments[index];
+        const bytes = await readMediaBytes(row.url, {...options, onBytes: count => {
+          totalBytes += count;
+          if (totalBytes > STREAM_LIMITS.totalBytes) throw mediaError('E_MEDIA_TOTAL_SIZE');
+        }});
+        if (sha(bytes) !== encryptedSha256) throw mediaError('E_EXPORT_SEGMENT_DIGEST');
+        let plain;
+        try {
+          const decrypted = await webcrypto.subtle.decrypt({name: 'AES-CBC', iv: row.iv}, key, bytes)
+            .catch(() => { throw mediaError('E_EXPORT_KEY_MISMATCH'); });
+          plain = new Uint8Array(decrypted);
+          if (sha(plain) !== plainSha256) throw mediaError('E_EXPORT_KEY_MISMATCH');
+          validateTs(plain);
+          await assertGrant();
+          await video.writeFile(plain);
+          videoHash.update(plain);
+          videoBytes += plain.byteLength;
+        } finally { plain?.fill(0); }
+        const file = String(index + 1).padStart(5, '0') + '.ts.enc';
+        await writeFile(join(staging, file), bytes, {flag: 'wx', mode: 0o600});
+        segments.push({index, sequence: row.sequence, duration: row.duration, iv: row.iv.toString('hex'),
+          file, bytes: bytes.length, sha256: encryptedSha256});
+      }
+    } finally { await video.close(); }
     const receipt = {kind: grant.kind, method: 'AES-128', manifestSha256: grant.manifestSha256,
-      segmentCount: segments.length, totalBytes, segments};
+      segmentCount: segments.length, totalBytes, segments,
+      video: {file: videoFile, bytes: videoBytes, sha256: videoHash.digest('hex')}};
     await writeFile(join(staging, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n', {flag: 'wx', mode: 0o600});
     const {bytes: finalGrant} = await readLocal(grantPath, maxGrantBytes, 'E_EXPORT_REVOKED');
     if (sha(finalGrant) !== grantHash) throw mediaError('E_EXPORT_REVOKED');
@@ -168,8 +178,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const stop = () => controller.abort(mediaError('E_MEDIA_STOPPED'));
     process.once('SIGINT', stop);
     try {
-      const {output, segmentCount, totalBytes} = await exportAuthorizedAes128({grantPath, keyPath, outputRoot, signal: controller.signal});
-      console.log(JSON.stringify({output, segmentCount, totalBytes}));
+      const {output, segmentCount, totalBytes, video} = await exportAuthorizedAes128({grantPath, keyPath, outputRoot, signal: controller.signal});
+      console.log(JSON.stringify({output, segmentCount, totalBytes, video: {...video, path: join(output, video.file)}}));
     } catch (error) {
       console.error(error?.code || 'E_EXPORT_FAILED');
       process.exitCode = 1;
