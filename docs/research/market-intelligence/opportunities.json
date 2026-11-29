@@ -1,0 +1,387 @@
+{
+  "schemaVersion": "1.0.0",
+  "observedAt": "2026-11-29",
+  "scope": "External evidence feed; existing OPP IDs reference canonical register, MI-CAND pending review; not a new opportunity ledger.",
+  "opportunities": [
+    {
+      "opportunityId": "OPP-024",
+      "problemStatement": "多项目标签页过载；需按主题保存、恢复与可靠备份",
+      "targetUsers": "重度浏览器工作者、研究者",
+      "marketEvidence": [
+        "两种产品的公开用户量；官方功能明确；评分口径冲突"
+      ],
+      "competitorIds": [
+        "chphlpgkkbolifaimnlloiipkdnihall",
+        "edacconmaakjimmfgnblocblbcdcpbko"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "chphlpgkkbolifaimnlloiipkdnihall",
+          "count": 2000000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall?gl=US&hl=en-US"
+        },
+        {
+          "extensionId": "edacconmaakjimmfgnblocblbcdcpbko",
+          "count": 1000000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/session-buddy-tab-bookmar/edacconmaakjimmfgnblocblbcdcpbko"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": [
+        {
+          "extensionId": "edacconmaakjimmfgnblocblbcdcpbko",
+          "offer": "Free core; cloud plan prospective only",
+          "source": "https://chromewebstore.google.com/detail/edacconmaakjimmfgnblocblbcdcpbko",
+          "verifiedRevenue": null
+        }
+      ],
+      "unmetNeeds": [
+        "本地恢复可靠性和跨设备备份；跨设备同步缺口来自 Session Buddy 公开功能说明"
+      ],
+      "risks": [
+        "Chrome 原生分组替代、会话隐私和恢复错误"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall?gl=US&hl=en-US",
+        "https://chromewebstore.google.com/detail/chphlpgkkbolifaimnlloiipkdnihall",
+        "https://chromewebstore.google.com/detail/session-buddy-tab-bookmar/edacconmaakjimmfgnblocblbcdcpbko",
+        "https://chromewebstore.google.com/detail/edacconmaakjimmfgnblocblbcdcpbko",
+        "https://www.chromeextensions.org/top/"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-022",
+      "problemStatement": "网页资料剪藏需要内容完整、出处可追溯及离线可用",
+      "targetUsers": "研究者、知识工作者",
+      "marketEvidence": [
+        "商店用户量和官方剪藏功能"
+      ],
+      "competitorIds": [
+        "knheggckgoiihginacbkhaalnibhilkk"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "knheggckgoiihginacbkhaalnibhilkk",
+          "count": 1000000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/publisher/notion-labs-inc/u2fd0ab1b7a73832e5e23f8a81f789e83"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "Notion 帮助承认内容不完整场景；MarkDownload issues 有图片/正文缺失报告"
+      ],
+      "risks": [
+        "页面权限、版权、图片持久化"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/publisher/notion-labs-inc/u2fd0ab1b7a73832e5e23f8a81f789e83",
+        "https://chromewebstore.google.com/detail/knheggckgoiihginacbkhaalnibhilkk",
+        "https://www.notion.com/help/web-clipper",
+        "https://github.com/deathau/markdownload/issues"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-033",
+      "problemStatement": "需将长网页转成可标注且带出处的截图",
+      "targetUsers": "运营、产品、设计与测试人员",
+      "marketEvidence": [
+        "11M 用户，独立产品提供付费编辑"
+      ],
+      "competitorIds": [
+        "fdpohaocaechififmbbbbbknoalclacl"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "fdpohaocaechififmbbbbbknoalclacl",
+          "count": 11000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/top/"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": [
+        {
+          "extensionId": "fdpohaocaechififmbbbbbknoalclacl",
+          "offer": "USD 12/year, optional editing",
+          "source": "https://gofullpage.com/faq",
+          "verifiedRevenue": null
+        }
+      ],
+      "unmetNeeds": [
+        "暂无代表性评论样本；滚动及复杂页面捕获需实测"
+      ],
+      "risks": [
+        "成熟竞品与浏览器截图能力"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/top/",
+        "https://chromewebstore.google.com/detail/fdpohaocaechififmbbbbbknoalclacl",
+        "https://gofullpage.com/faq"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-034",
+      "problemStatement": "在多个网页反复输入固定短语",
+      "targetUsers": "客服、销售、个人办公",
+      "marketEvidence": [
+        "公开用户量、个人与团队付费计划"
+      ],
+      "competitorIds": [
+        "idgadaccgipmpannjkmfddolnnhmeklj"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "idgadaccgipmpannjkmfddolnnhmeklj",
+          "count": 800000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj?hl=en"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": [
+        {
+          "extensionId": "idgadaccgipmpannjkmfddolnnhmeklj",
+          "offer": "USD 2.99/person/month annual Pro; 6.99/user/month annual Business",
+          "source": "https://blaze.today/plans/",
+          "verifiedRevenue": null
+        }
+      ],
+      "unmetNeeds": [
+        "尚未证明竞品缺口；本地无账户和可移植模板是待验假设"
+      ],
+      "risks": [
+        "文本框兼容、敏感数据及企业采购"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj?hl=en",
+        "https://chromewebstore.google.com/detail/idgadaccgipmpannjkmfddolnnhmeklj",
+        "https://blaze.today/plans/"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-050",
+      "problemStatement": "视频学习需要双语字幕及精准播放控制",
+      "targetUsers": "外语学习者",
+      "marketEvidence": [
+        "公开商店功能及 2M 用户"
+      ],
+      "competitorIds": [
+        "hoombieeljmmljlkjmnheibnpciblicm"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "hoombieeljmmljlkjmnheibnpciblicm",
+          "count": 2000000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "低评分只是筛选线索；缺少评论抽样"
+      ],
+      "risks": [
+        "字幕与内容权利、各站点维护"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+        "https://chromewebstore.google.com/detail/hoombieeljmmljlkjmnheibnpciblicm"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-078",
+      "problemStatement": "将授权网页的表格整理为结构化文件",
+      "targetUsers": "运营、研究员",
+      "marketEvidence": [
+        "1M 用户和表格导出产品功能"
+      ],
+      "competitorIds": [
+        "ofaokhiedipichpaobibbnahnkdoiiah"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "ofaokhiedipichpaobibbnahnkdoiiah",
+          "count": 1000000,
+          "metric": "store_reported_users",
+          "dataAsOf": null,
+          "observedAt": "2026-11-29",
+          "source": "https://chromewebstore.google.com/publisher/flavr-technology-lp/u6087b72c05a776d0c428ca46981597350"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "暂无验证的痛点样本；需核对分页、导出完整性和数据权利"
+      ],
+      "risks": [
+        "站点许可、数据隐私、稳定性"
+      ],
+      "sourceReferences": [
+        "https://chromewebstore.google.com/publisher/flavr-technology-lp/u6087b72c05a776d0c428ca46981597350",
+        "https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-008",
+      "problemStatement": "购物时缺乏历史价格参考",
+      "targetUsers": "网购消费者",
+      "marketEvidence": [
+        "5M 用户、官方价格历史功能；独立产品有联盟链接披露"
+      ],
+      "competitorIds": [
+        "neebplgakaahbhdphmkckjjcegoiijjo"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "neebplgakaahbhdphmkckjjcegoiijjo",
+          "count": 5000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/top/"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "低评分不直接证明缺口；价格覆盖与时效须核对"
+      ],
+      "risks": [
+        "历史数据授权、联盟披露和持续数据成本"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/top/",
+        "https://chromewebstore.google.com/detail/neebplgakaahbhdphmkckjjcegoiijjo",
+        "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "OPP-054",
+      "problemStatement": "亮色网页及复杂排版影响阅读",
+      "targetUsers": "夜间阅读、光敏用户",
+      "marketEvidence": [
+        "7M 用户；GitHub 问题报告涉及性能与站点兼容"
+      ],
+      "competitorIds": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "count": 7000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/top/"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": null,
+      "unmetNeeds": [
+        "性能/兼容问题有公开个案；其暗色功能仅邻近证据，不证明完整阅读模式需求"
+      ],
+      "risks": [
+        "CSS 动态处理、站点兼容、无障碍；须区分与原 OPP-054"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/top/",
+        "https://chromewebstore.google.com/detail/eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "https://github.com/darkreader/darkreader/issues/13814"
+      ],
+      "confidence": "low",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "existing-evidence-only",
+      "validationStatus": "market-demand-signal-only"
+    },
+    {
+      "opportunityId": "MI-CAND-audio-tab-control",
+      "problemStatement": "每个标签的媒体音量不一致；需要独立调节",
+      "targetUsers": "音视频重度用户",
+      "marketEvidence": [
+        "7M 用户；单用途免费产品"
+      ],
+      "competitorIds": [
+        "jghecgabfgfdldnmbfkhmffcabddioke"
+      ],
+      "observedUserCounts": [
+        {
+          "extensionId": "jghecgabfgfdldnmbfkhmffcabddioke",
+          "count": 7000000,
+          "metric": "store_reported_users",
+          "dataAsOf": "2026-11-28",
+          "observedAt": "2026-11-29",
+          "source": "https://www.chromeextensions.org/top/"
+        }
+      ],
+      "growthEvidence": null,
+      "monetizationEvidence": [
+        {
+          "extensionId": "jghecgabfgfdldnmbfkhmffcabddioke",
+          "offer": "Free, no ads per publisher",
+          "source": "https://chromewebstore.google.com/detail/jghecgabfgfdldnmbfkhmffcabddioke",
+          "verifiedRevenue": null
+        }
+      ],
+      "unmetNeeds": [
+        "不能据此认定有人愿付费；浏览器全屏提示限制由官方商店说明"
+      ],
+      "risks": [
+        "浏览器音频提示、听力安全、无明显收费证据"
+      ],
+      "sourceReferences": [
+        "https://www.chromeextensions.org/top/",
+        "https://chromewebstore.google.com/detail/jghecgabfgfdldnmbfkhmffcabddioke",
+        "https://chromewebstore.google.com/detail/volume-master/jghecgabfgfdldnmbfkhmffcabddioke"
+      ],
+      "confidence": "medium",
+      "observedAt": "2026-11-29",
+      "canonicalStatus": "candidate-pending-dedup",
+      "validationStatus": "market-demand-signal-only"
+    }
+  ]
+}

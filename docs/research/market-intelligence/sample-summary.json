@@ -1,0 +1,82 @@
+{
+  "sourceObservedAt": "2026-07-21T10:10:14.021Z",
+  "candidateCount": 603,
+  "inputRows": 575,
+  "uniqueRows": 575,
+  "invalid": 0,
+  "duplicates": 0,
+  "conflicts": 0,
+  "missingRating": 0,
+  "missingRatingCount": 3,
+  "categoryMembership": {
+    "productivity/workflow": 32,
+    "productivity/communication": 32,
+    "productivity/education": 32,
+    "make_chrome_yours/accessibility": 34,
+    "make_chrome_yours/privacy": 33,
+    "lifestyle/shopping": 32,
+    "lifestyle/entertainment": 32,
+    "productivity/tools": 33,
+    "lifestyle/fun": 32,
+    "productivity/developer": 33,
+    "lifestyle/social": 33,
+    "lifestyle/art": 32,
+    "make_chrome_yours/functionality": 34,
+    "lifestyle/games": 32,
+    "lifestyle/travel": 32,
+    "lifestyle/news": 32,
+    "lifestyle/well_being": 32,
+    "lifestyle/household": 26
+  },
+  "userBands": [
+    {
+      "min": 10000000,
+      "maxExclusive": null,
+      "count": 13
+    },
+    {
+      "min": 1000000,
+      "maxExclusive": 10000000,
+      "count": 106
+    },
+    {
+      "min": 100000,
+      "maxExclusive": 1000000,
+      "count": 240
+    },
+    {
+      "min": 10000,
+      "maxExclusive": 100000,
+      "count": 122
+    },
+    {
+      "min": 0,
+      "maxExclusive": 10000,
+      "count": 94
+    }
+  ],
+  "lowestUsers": 152,
+  "scope": "category-discovery sample, not complete global rank",
+  "sourceURL": "https://github.com/HughParry/chrome-extension-identifier/blob/57038598d9169f911fdc3fa0cf58d1ffd199118f/data/top-600.json",
+  "gitBlobSha": "8f54fe5d615572331b3c7ecd38f877dfe6623425",
+  "readAt": "2026-11-29",
+  "sourceAi": {
+    "sourceURL": "https://github.com/Crawlora-org/ai-browser-extensions-data/blob/4469194db8d6370e8cc2a45959be69afb9d0bb6a/data/top-extensions.csv",
+    "gitBlobSha": "c118653b2fd30b7e35a8482e7a9192d18e1a6f35",
+    "rows": 15,
+    "observedAt": "2026-07-14",
+    "license": "CC BY 4.0; Crawlora attribution"
+  },
+  "tests": {
+    "pinnedCount": true,
+    "bandsSum": true,
+    "descending": true,
+    "missingCount": true,
+    "duplicateAndInvalidFixture": true,
+    "conflictRejected": true,
+    "aiRowCount": true,
+    "opportunityIdUnique": true,
+    "foreignKeyCheck": true
+  },
+  "fullCurrentTop1000": false
+}
