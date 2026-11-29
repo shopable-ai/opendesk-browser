@@ -191,6 +191,11 @@ test('untrusted webpage or sandbox sender cannot spoof update center commands',a
     assert.equal(reply.error.code,'E_UPDATE_SENDER',url);
   }
   assert.equal((await f.service.replyList()).globalMode,'toast+inbox');
+  const trustedUi={id:extensionId,url:'chrome-extension://'+extensionId+'/sidepanel.html',frameId:0};
+  const removedPreference=await f.send({kind:'set-mode',mode:'silent'},trustedUi);
+  assert.equal(removedPreference.ok,false);
+  assert.equal(removedPreference.error.code,'E_UPDATE_OPERATION');
+  assert.equal((await f.service.replyList()).globalMode,'toast+inbox');
   const badPage=await f.send({kind:'list'},source());
   assert.equal(badPage.ok,false);
   assert.equal(badPage.error.code,'E_UPDATE_OPERATION');
@@ -318,7 +323,7 @@ test('revocation while visible ACK waits for the write lock cannot revive a live
   assert.equal((await action).error.code,'E_UPDATE_SITE_REVOKED');
 });
 
-test('Chrome Action badge survives view, follows ignore and preference, and restores after restart',async()=>{
+test('Chrome Action badge follows trusted update state and restores after restart',async()=>{
   const f=await fixture();await f.settled();await f.service.syncBadge();
   assert.equal(f.badgeWrites.at(-1),'1');
   assert.match(f.badgeTitles.at(-1),/1 项扩展待更新/);
@@ -329,12 +334,11 @@ test('Chrome Action badge survives view, follows ignore and preference, and rest
   assert.equal((await f.service.replyList()).newCount,0);
   assert.equal((await f.service.replyList()).actionableCount,1);
   assert.equal(f.badgeWrites.at(-1),'1');
-  assert.equal((await f.send({kind:'set-mode',mode:'silent'},sender)).ok,true);
+  const removedPreference=await f.send({kind:'set-mode',mode:'silent'},sender);
+  assert.equal(removedPreference.ok,false);
+  assert.equal(removedPreference.error.code,'E_UPDATE_OPERATION');
   await f.service.syncBadge();
-  assert.equal(f.badgeWrites.at(-1),'');
-  assert.equal((await f.send({kind:'set-mode',mode:'inbox-only'},sender)).ok,true);
-  await f.service.syncBadge();
-  assert.equal(f.badgeWrites.at(-1),'1');
+  assert.equal(f.badgeWrites.at(-1),'1','removed preference command cannot suppress verified updates');
   f.api.runtime.onStartup.emit();
   await f.service.reconcile();await f.service.syncBadge();
   assert.equal(f.badgeWrites.at(-1),'1');
