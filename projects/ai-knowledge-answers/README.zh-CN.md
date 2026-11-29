@@ -2,6 +2,10 @@
 
 独立 Sidebar Tool v2，ID `ai-knowledge-answers`，安装包版本 `0.1.7`。复用原 Tool Host、存储、Shared AI Provider 和唯一 React root。下方「本地 MVP 差量验证」记录 2026-10-28 的真实 Mac Chrome 客服链路。
 
+## 商业研究与外部项目参考（2026-11-30）
+
+[AI 客服、知识库与商业案例研究入口](../../docs/research/ai-business-intelligence/README.zh-CN.md)：营收案例及证据等级、闲鱼等电商客服源码参考、知识库候选、现有项目复用边界和续接任务。仅研究材料，不改变本工具功能、授权、版本与验收状态。
+
 ## AI 客服六页交互预览（2026-11-19）
 
 浏览器侧栏的设计参考采用桌面原型的六个业务页。各页保留原来的列表、详情和操作，设置从右上角进入。预览在桌面宽度同时展示模拟聊天和助手，在窄屏可切换两者。380px 和 320px 下六个标签均可直接点击。[OpenDesk 桌面版 380px 客服交互原型](https://github.com/shopable-ai/opendesk/tree/master/examples/ai-customer-support/preview)
