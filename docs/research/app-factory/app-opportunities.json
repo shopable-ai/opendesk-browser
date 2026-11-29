@@ -1,0 +1,6676 @@
+{
+  "schemaVersion": "opendesk.app-factory.research-view.v1",
+  "taskId": "OD-APP-OPPORTUNITY-FACTORY-R1",
+  "asOf": "2026-11-29",
+  "architectureCommit": "0a4f2c998f7a96a32c2188566fded8f029896f63",
+  "marketCommit": "261d8a1f64d0277cbf6c4b195a8e6d0c2c2a88bd",
+  "authority": "Derived research view only; legacy OPP remains authority, AF provisional.",
+  "legacySource": "docs/product/browser-extension-ecosystem/opportunity-register.json",
+  "marketSource": "docs/research/market-intelligence/opportunities.json",
+  "joinKey": "opportunityId",
+  "counts": {
+    "legacyOriginal": 84,
+    "aliasesMerged": 2,
+    "newAF": 51,
+    "marketProvisional": 1,
+    "candidateRows": 134,
+    "kindCounts": {
+      "PRODUCT_CANDIDATE": 55,
+      "FEATURE": 52,
+      "PLATFORM_OR_SERVICE": 1,
+      "EXISTING_PRODUCT": 23,
+      "PLATFORM_CAPABILITY": 3
+    },
+    "distinctProductFamilies": 76,
+    "marketJoins": 9,
+    "validatedIndependentProducts": null
+  },
+  "queueStatus": "HYPOTHESIS_RESEARCH_ORDER_NOT_MARKET_RANKING",
+  "queues": {
+    "traffic": [
+      "OPP-024",
+      "AF-MEDIA-SPEED",
+      "OPP-022",
+      "AF-AI-PROMPT",
+      "AF-MD-LIVE",
+      "AF-AI-NAV",
+      "AF-AI-QUEUE",
+      "AF-READ-TOC",
+      "AF-GESTURE",
+      "AF-FOCUS",
+      "AF-TAB-BOOKMARK",
+      "AF-COPY",
+      "AF-MEDIA-SKIP",
+      "OPP-054",
+      "OPP-051",
+      "AF-MD-WORK",
+      "AF-DEV-JSON",
+      "AF-MEDIA-PIP",
+      "AF-TIME-REVIEW",
+      "AF-PAGE-REPLACE"
+    ],
+    "business": [
+      "AF-WORKFLOW",
+      "OPP-083",
+      "OPP-028",
+      "OPP-015",
+      "OPP-018",
+      "OPP-037",
+      "OPP-036",
+      "OPP-060",
+      "OPP-076",
+      "OPP-005",
+      "AF-AI-PROMPT",
+      "AF-AI-QUEUE",
+      "AF-WORKFLOW-DATA",
+      "OPP-071",
+      "OPP-027",
+      "OPP-061",
+      "AF-DEV-ENV",
+      "AF-TEAM-RED",
+      "OPP-022",
+      "AF-KNOWLEDGE"
+    ],
+    "lowCost": [
+      "AF-MD-LIVE",
+      "AF-AI-NAV",
+      "AF-READ-TOC",
+      "AF-DEV-JSON",
+      "AF-AI-PROMPT",
+      "AF-MD-WORK",
+      "AF-NOTES",
+      "AF-MEDIA-SPEED",
+      "AF-COPY",
+      "OPP-030",
+      "OPP-024",
+      "AF-TAB-BOOKMARK",
+      "AF-GESTURE",
+      "OPP-022",
+      "AF-PAGE-REPLACE",
+      "OPP-051",
+      "AF-TIME-REVIEW",
+      "AF-FOCUS",
+      "OPP-001",
+      "AF-MEDIA-BOOKMARK"
+    ],
+    "reuse": [
+      "OPP-022",
+      "AF-AI-PROMPT",
+      "AF-WORKFLOW",
+      "AF-AI-QUEUE",
+      "AF-PAGE-REPLACE",
+      "OPP-024",
+      "AF-READ-TOC",
+      "AF-NOTES",
+      "AF-TAB-BOOKMARK",
+      "AF-MD-WORK",
+      "AF-MD-LIVE",
+      "AF-WORKFLOW-DATA",
+      "AF-KNOWLEDGE",
+      "AF-MEDIA-SPEED",
+      "AF-MEDIA-SKIP",
+      "OPP-028",
+      "OPP-083",
+      "AF-DEV-JSON",
+      "OPP-071",
+      "OPP-001"
+    ],
+    "comprehensive": [
+      "OPP-022",
+      "OPP-024",
+      "AF-MEDIA-SPEED",
+      "AF-MD-LIVE",
+      "AF-AI-PROMPT",
+      "AF-PAGE-REPLACE",
+      "AF-WORKFLOW",
+      "AF-AI-QUEUE",
+      "OPP-028",
+      "OPP-083",
+      "AF-AI-NAV",
+      "AF-READ-TOC",
+      "AF-TAB-BOOKMARK",
+      "AF-KNOWLEDGE",
+      "AF-WORKFLOW-DATA",
+      "OPP-015",
+      "OPP-018",
+      "OPP-037",
+      "OPP-036",
+      "OPP-060",
+      "AF-MEDIA-SKIP",
+      "AF-GESTURE",
+      "AF-FOCUS",
+      "AF-DEV-JSON",
+      "OPP-071",
+      "AF-MD-WORK",
+      "OPP-051",
+      "OPP-001",
+      "AF-DEV-ENV",
+      "OPP-061"
+    ]
+  },
+  "opportunities": [
+    {
+      "opportunityId": "OPP-001",
+      "authority": "legacy-register",
+      "name": "DOM 定位器检查",
+      "category": "开发者、测试与 QA",
+      "problem": "排查选择器不稳定、元素难以定位",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "developer-page-inspection",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C12",
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "排查选择器不稳定、元素难以定位",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-002",
+      "authority": "legacy-register",
+      "name": "Cookie / Storage 授权编辑",
+      "category": "开发者、测试与 QA",
+      "problem": "调试会话与本地状态耗时",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "cookie-editor",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C12",
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "调试会话与本地状态耗时",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": "projects/cookie-editor/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-003",
+      "authority": "legacy-register",
+      "name": "表单 QA 回放",
+      "category": "开发者、测试与 QA",
+      "problem": "重复填写测试表单效率低",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "webflow",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C08",
+        "C09",
+        "C13"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "重复填写测试表单效率低",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-004",
+      "authority": "legacy-register",
+      "name": "无障碍可用性现场检查",
+      "category": "开发者、测试与 QA",
+      "problem": "页面缺乏快速 a11y 提示",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "accessibility-audit",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "页面缺乏快速 a11y 提示",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-005",
+      "authority": "legacy-register",
+      "name": "API 请求差异对照",
+      "category": "开发者、测试与 QA",
+      "problem": "请求版本差异难以比较",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "network-qa",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C12",
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "Requestly公开HTTP调试与模拟",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "请求版本差异难以比较",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "TARGETED_REFERENCE",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-006",
+      "authority": "legacy-register",
+      "name": "页面截图差异检视",
+      "category": "开发者、测试与 QA",
+      "problem": "UI 回归难以发现",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "visual-regression",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "UI 回归难以发现",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-007",
+      "authority": "legacy-register",
+      "name": "HTTP 测试头配置",
+      "category": "开发者、测试与 QA",
+      "problem": "测试环境切换容易出错",
+      "targetUser": "前端工程师/测试工程师",
+      "family": "network-qa",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C12",
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://requestly.com/products/http-interceptor/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.selenium.dev/selenium-ide/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "测试环境切换容易出错",
+      "businessModelHypothesis": "免费核心 + 团队测试报告订阅",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-008",
+      "authority": "legacy-register",
+      "name": "商品历史价格",
+      "category": "电商购物与优惠",
+      "problem": "促销价缺乏历史依据",
+      "targetUser": "普通购物消费者",
+      "family": "price-research",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "促销价缺乏历史依据",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": "OPP-008",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-008",
+        "problemStatement": "购物时缺乏历史价格参考",
+        "targetUsers": "网购消费者",
+        "marketEvidence": [
+          "5M 用户、官方价格历史功能；独立产品有联盟链接披露"
+        ],
+        "competitorIds": [
+          "neebplgakaahbhdphmkckjjcegoiijjo"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "neebplgakaahbhdphmkckjjcegoiijjo",
+            "count": 5000000,
+            "metric": "store_reported_users",
+            "dataAsOf": "2026-11-28",
+            "observedAt": "2026-11-29",
+            "source": "https://www.chromeextensions.org/top/"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": null,
+        "unmetNeeds": [
+          "低评分不直接证明缺口；价格覆盖与时效须核对"
+        ],
+        "risks": [
+          "历史数据授权、联盟披露和持续数据成本"
+        ],
+        "sourceReferences": [
+          "https://www.chromeextensions.org/top/",
+          "https://chromewebstore.google.com/detail/neebplgakaahbhdphmkckjjcegoiijjo",
+          "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-009",
+      "authority": "legacy-register",
+      "name": "跨店同款比价",
+      "category": "电商购物与优惠",
+      "problem": "同款规格和物流费用难对齐",
+      "targetUser": "普通购物消费者",
+      "family": "price-research",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "同款规格和物流费用难对齐",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-010",
+      "authority": "legacy-register",
+      "name": "实际到手价计算器",
+      "category": "电商购物与优惠",
+      "problem": "税费、运费与优惠条件分散",
+      "targetUser": "普通购物消费者",
+      "family": "price-research",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "税费、运费与优惠条件分散",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-011",
+      "authority": "legacy-register",
+      "name": "手动优惠码核验",
+      "category": "电商购物与优惠",
+      "problem": "大量过期或无效优惠码",
+      "targetUser": "普通购物消费者",
+      "family": "price-research",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "大量过期或无效优惠码",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-012",
+      "authority": "legacy-register",
+      "name": "降价与到货提醒",
+      "category": "电商购物与优惠",
+      "problem": "人工反复打开商品页查看价格",
+      "targetUser": "普通购物消费者",
+      "family": "price-research",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "人工反复打开商品页查看价格",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-013",
+      "authority": "legacy-register",
+      "name": "购物清单与规格记录",
+      "category": "电商购物与优惠",
+      "problem": "跨网站决策信息容易丢失",
+      "targetUser": "普通购物消费者",
+      "family": "price-research",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "跨网站决策信息容易丢失",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-014",
+      "authority": "legacy-register",
+      "name": "商品来源和商家透明度提示",
+      "category": "电商购物与优惠",
+      "problem": "用户难判断标价及商家身份",
+      "targetUser": "普通购物消费者",
+      "family": "merchant-trust",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.joinhoney.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "用户难判断标价及商家身份",
+      "businessModelHypothesis": "可选 Pro 价格提醒；联盟合作须单独审核披露",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-015",
+      "authority": "legacy-register",
+      "name": "商品 Listing 完整性清单",
+      "category": "电商卖家与运营",
+      "problem": "上架标题、属性、图片检查易漏项",
+      "targetUser": "中小商家/运营分析师",
+      "family": "seller-listing-qa",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "上架标题、属性、图片检查易漏项",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-016",
+      "authority": "legacy-register",
+      "name": "SKU 表格人工导出",
+      "category": "电商卖家与运营",
+      "problem": "已授权表格复制整理复杂",
+      "targetUser": "中小商家/运营分析师",
+      "family": "seller-listing-qa",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "已授权表格复制整理复杂",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-017",
+      "authority": "legacy-register",
+      "name": "竞品 Listing 变更提醒",
+      "category": "电商卖家与运营",
+      "problem": "产品页面变化需定期复核",
+      "targetUser": "中小商家/运营分析师",
+      "family": "web-monitor",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "产品页面变化需定期复核",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-018",
+      "authority": "legacy-register",
+      "name": "平台费用与毛利试算",
+      "category": "电商卖家与运营",
+      "problem": "多项费用造成利润估算误差",
+      "targetUser": "中小商家/运营分析师",
+      "family": "seller-economics",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "多项费用造成利润估算误差",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-019",
+      "authority": "legacy-register",
+      "name": "评价客服答复模板",
+      "category": "电商卖家与运营",
+      "problem": "重复答复耗时",
+      "targetUser": "中小商家/运营分析师",
+      "family": "prompt-shortcuts",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://blaze.today/plans/",
+          "fact": "Text Blaze个人Pro $2.99/月、Business $6.99/人/月（年付）",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "重复答复耗时",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/prompt-shortcuts/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "TARGETED_REFERENCE",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-020",
+      "authority": "legacy-register",
+      "name": "商品信息一致性 QA",
+      "category": "电商卖家与运营",
+      "problem": "后台商品字段相互不一致",
+      "targetUser": "中小商家/运营分析师",
+      "family": "seller-listing-qa",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "后台商品字段相互不一致",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-021",
+      "authority": "legacy-register",
+      "name": "卖家后台操作台",
+      "category": "电商卖家与运营",
+      "problem": "多平台操作工作流分散",
+      "targetUser": "中小商家/运营分析师",
+      "family": "seller-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.helium10.com/tools/product-research/chrome-extension/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.junglescout.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "多平台操作工作流分散",
+      "businessModelHypothesis": "按账号/团队订阅与企业内部部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-022",
+      "authority": "legacy-register",
+      "name": "引用溯源网页剪藏",
+      "category": "AI 与知识研究",
+      "problem": "保存资料后原始 URL 与时间丢失",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "web-markdown-clipper",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C06",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://obsidian.md/help/web-clipper",
+          "fact": "Obsidian免费本地剪藏、高亮、模板",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "保存资料后原始 URL 与时间丢失",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": "projects/web-markdown-clipper/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": "OPP-022",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-022",
+        "problemStatement": "网页资料剪藏需要内容完整、出处可追溯及离线可用",
+        "targetUsers": "研究者、知识工作者",
+        "marketEvidence": [
+          "商店用户量和官方剪藏功能"
+        ],
+        "competitorIds": [
+          "knheggckgoiihginacbkhaalnibhilkk"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "knheggckgoiihginacbkhaalnibhilkk",
+            "count": 1000000,
+            "metric": "store_reported_users",
+            "dataAsOf": null,
+            "observedAt": "2026-11-29",
+            "source": "https://chromewebstore.google.com/publisher/notion-labs-inc/u2fd0ab1b7a73832e5e23f8a81f789e83"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": null,
+        "unmetNeeds": [
+          "Notion 帮助承认内容不完整场景；MarkDownload issues 有图片/正文缺失报告"
+        ],
+        "risks": [
+          "页面权限、版权、图片持久化"
+        ],
+        "sourceReferences": [
+          "https://chromewebstore.google.com/publisher/notion-labs-inc/u2fd0ab1b7a73832e5e23f8a81f789e83",
+          "https://chromewebstore.google.com/detail/knheggckgoiihginacbkhaalnibhilkk",
+          "https://www.notion.com/help/web-clipper",
+          "https://github.com/deathau/markdownload/issues"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "离线图片、production"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          45,
+          85
+        ],
+        "business": [
+          20,
+          70
+        ],
+        "fit": [
+          55,
+          85
+        ],
+        "overall": [
+          38,
+          79
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "流量/历史A",
+        "competitor": "Obsidian/Notion",
+        "mvp": "合法选区/AI图文→Markdown，图片完整离线；EXP-003",
+        "costDaysHypothesis": "4–12",
+        "business": "免费导出/同步批量",
+        "validation": "10研究员7天，80%完整结果",
+        "stop": "不足3复用或完整性失败"
+      }
+    },
+    {
+      "opportunityId": "OPP-023",
+      "authority": "legacy-register",
+      "name": "选区批注脚本",
+      "category": "AI 与知识研究",
+      "problem": "阅读时笔记脱离原文",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "web-annotation",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "阅读时笔记脱离原文",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-024",
+      "authority": "legacy-register",
+      "name": "研究标签会话保存",
+      "category": "AI 与知识研究",
+      "problem": "多项目上下文频繁切换",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "tab-shelf",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C03",
+        "C02",
+        "C01"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "多项目上下文频繁切换",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/tab-shelf/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": "OPP-024",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-024",
+        "problemStatement": "多项目标签页过载；需按主题保存、恢复与可靠备份",
+        "targetUsers": "重度浏览器工作者、研究者",
+        "marketEvidence": [
+          "两种产品的公开用户量；官方功能明确；评分口径冲突"
+        ],
+        "competitorIds": [
+          "chphlpgkkbolifaimnlloiipkdnihall",
+          "edacconmaakjimmfgnblocblbcdcpbko"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "chphlpgkkbolifaimnlloiipkdnihall",
+            "count": 2000000,
+            "metric": "store_reported_users",
+            "dataAsOf": null,
+            "observedAt": "2026-11-29",
+            "source": "https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall?gl=US&hl=en-US"
+          },
+          {
+            "extensionId": "edacconmaakjimmfgnblocblbcdcpbko",
+            "count": 1000000,
+            "metric": "store_reported_users",
+            "dataAsOf": null,
+            "observedAt": "2026-11-29",
+            "source": "https://chromewebstore.google.com/detail/session-buddy-tab-bookmar/edacconmaakjimmfgnblocblbcdcpbko"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": [
+          {
+            "extensionId": "edacconmaakjimmfgnblocblbcdcpbko",
+            "offer": "Free core; cloud plan prospective only",
+            "source": "https://chromewebstore.google.com/detail/edacconmaakjimmfgnblocblbcdcpbko",
+            "verifiedRevenue": null
+          }
+        ],
+        "unmetNeeds": [
+          "本地恢复可靠性和跨设备备份；跨设备同步缺口来自 Session Buddy 公开功能说明"
+        ],
+        "risks": [
+          "Chrome 原生分组替代、会话隐私和恢复错误"
+        ],
+        "sourceReferences": [
+          "https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall?gl=US&hl=en-US",
+          "https://chromewebstore.google.com/detail/chphlpgkkbolifaimnlloiipkdnihall",
+          "https://chromewebstore.google.com/detail/session-buddy-tab-bookmar/edacconmaakjimmfgnblocblbcdcpbko",
+          "https://chromewebstore.google.com/detail/edacconmaakjimmfgnblocblbcdcpbko",
+          "https://www.chromeextensions.org/top/"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "多选、读回、容量"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          60,
+          90
+        ],
+        "business": [
+          10,
+          55
+        ],
+        "fit": [
+          40,
+          75
+        ],
+        "overall": [
+          34,
+          72
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "流量/复用",
+        "competitor": "OneTab/Session Buddy",
+        "mvp": "当前/选中/窗口收纳、确认关闭、恢复",
+        "costDaysHypothesis": "6–15",
+        "business": "免费/可选同步",
+        "validation": "双端保存关闭恢复，10人至少5复用",
+        "stop": "误关丢页否决"
+      }
+    },
+    {
+      "opportunityId": "OPP-025",
+      "authority": "legacy-register",
+      "name": "来源证据核对",
+      "category": "AI 与知识研究",
+      "problem": "报告引文与原始文段难对应",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "research-source-verifier",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C10",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "报告引文与原始文段难对应",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-026",
+      "authority": "legacy-register",
+      "name": "明确授权 AI 摘要",
+      "category": "AI 与知识研究",
+      "problem": "长文快速概览占用时间",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "ai-knowledge-answers",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C10",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "长文快速概览占用时间",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": "projects/ai-knowledge-answers/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-027",
+      "authority": "legacy-register",
+      "name": "提示词与输出版本比较",
+      "category": "AI 与知识研究",
+      "problem": "AI 研究结论难追溯",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "ai-prompt-eval",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C10",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "AI 研究结论难追溯",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-028",
+      "authority": "legacy-register",
+      "name": "来源网页更新观察",
+      "category": "AI 与知识研究",
+      "problem": "重要原文修改后未察觉",
+      "targetUser": "研究人员/产品经理/分析师",
+      "family": "web-monitor",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://distill.io/pricing/",
+          "fact": "Distill免费及$15/$35月付档，非收入",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://glasp.co/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "重要原文修改后未察觉",
+      "businessModelHypothesis": "免费本地研究 + Pro 同步/协作",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "TARGETED_REFERENCE",
+      "marketIntelligence": null,
+      "missing": [
+        "误报、MV3休眠"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          35,
+          80
+        ],
+        "business": [
+          35,
+          80
+        ],
+        "fit": [
+          35,
+          70
+        ],
+        "overall": [
+          35,
+          77
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "商业",
+        "competitor": "Distill",
+        "mvp": "授权单页变化摘要本地提醒",
+        "costDaysHypothesis": "8–18",
+        "business": "免费少量/付费量",
+        "validation": "100变化误报<5%，10用户",
+        "stop": "无3复用或合规源"
+      }
+    },
+    {
+      "opportunityId": "OPP-029",
+      "authority": "legacy-register",
+      "name": "文章 SEO 片段预览",
+      "category": "内容创作与营销",
+      "problem": "标题/描述显示效果难预测",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "seo-inspector",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "标题/描述显示效果难预测",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-030",
+      "authority": "legacy-register",
+      "name": "UTM 链接生成校验",
+      "category": "内容创作与营销",
+      "problem": "推广链接参数容易配置错误",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "utm-builder",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "推广链接参数容易配置错误",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-031",
+      "authority": "legacy-register",
+      "name": "内容发布检查清单",
+      "category": "内容创作与营销",
+      "problem": "图片 alt/授权/出处等遗漏",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "content-publishing-qa",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "图片 alt/授权/出处等遗漏",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-032",
+      "authority": "legacy-register",
+      "name": "敏感声明合规检查清单",
+      "category": "内容创作与营销",
+      "problem": "广告披露与授权字段易漏",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "content-publishing-qa",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "广告披露与授权字段易漏",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-033",
+      "authority": "legacy-register",
+      "name": "截图注释素材整理",
+      "category": "内容创作与营销",
+      "problem": "需求说明需要重复圈注",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "screenshot-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "需求说明需要重复圈注",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": "OPP-033",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-033",
+        "problemStatement": "需将长网页转成可标注且带出处的截图",
+        "targetUsers": "运营、产品、设计与测试人员",
+        "marketEvidence": [
+          "11M 用户，独立产品提供付费编辑"
+        ],
+        "competitorIds": [
+          "fdpohaocaechififmbbbbbknoalclacl"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "fdpohaocaechififmbbbbbknoalclacl",
+            "count": 11000000,
+            "metric": "store_reported_users",
+            "dataAsOf": "2026-11-28",
+            "observedAt": "2026-11-29",
+            "source": "https://www.chromeextensions.org/top/"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": [
+          {
+            "extensionId": "fdpohaocaechififmbbbbbknoalclacl",
+            "offer": "USD 12/year, optional editing",
+            "source": "https://gofullpage.com/faq",
+            "verifiedRevenue": null
+          }
+        ],
+        "unmetNeeds": [
+          "暂无代表性评论样本；滚动及复杂页面捕获需实测"
+        ],
+        "risks": [
+          "成熟竞品与浏览器截图能力"
+        ],
+        "sourceReferences": [
+          "https://www.chromeextensions.org/top/",
+          "https://chromewebstore.google.com/detail/fdpohaocaechififmbbbbbknoalclacl",
+          "https://gofullpage.com/faq"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-034",
+      "authority": "legacy-register",
+      "name": "品牌短语模板",
+      "category": "内容创作与营销",
+      "problem": "跨网站重复使用固定术语",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "prompt-shortcuts",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "跨网站重复使用固定术语",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/prompt-shortcuts/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": "OPP-034",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-034",
+        "problemStatement": "在多个网页反复输入固定短语",
+        "targetUsers": "客服、销售、个人办公",
+        "marketEvidence": [
+          "公开用户量、个人与团队付费计划"
+        ],
+        "competitorIds": [
+          "idgadaccgipmpannjkmfddolnnhmeklj"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "idgadaccgipmpannjkmfddolnnhmeklj",
+            "count": 800000,
+            "metric": "store_reported_users",
+            "dataAsOf": null,
+            "observedAt": "2026-11-29",
+            "source": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj?hl=en"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": [
+          {
+            "extensionId": "idgadaccgipmpannjkmfddolnnhmeklj",
+            "offer": "USD 2.99/person/month annual Pro; 6.99/user/month annual Business",
+            "source": "https://blaze.today/plans/",
+            "verifiedRevenue": null
+          }
+        ],
+        "unmetNeeds": [
+          "尚未证明竞品缺口；本地无账户和可移植模板是待验假设"
+        ],
+        "risks": [
+          "文本框兼容、敏感数据及企业采购"
+        ],
+        "sourceReferences": [
+          "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj?hl=en",
+          "https://chromewebstore.google.com/detail/idgadaccgipmpannjkmfddolnnhmeklj",
+          "https://blaze.today/plans/"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-035",
+      "authority": "legacy-register",
+      "name": "站内链接检查",
+      "category": "内容创作与营销",
+      "problem": "文章发布后内部链接失效",
+      "targetUser": "内容运营/作者/市场团队",
+      "family": "link-health",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://www.grammarly.com/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "文章发布后内部链接失效",
+      "businessModelHypothesis": "个人 Pro + 品牌模板团队席位",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [
+        "OPP-074"
+      ],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-036",
+      "authority": "legacy-register",
+      "name": "CRM 页面上下文笔记",
+      "category": "CRM、销售与客服",
+      "problem": "客户资料需多窗口查看",
+      "targetUser": "销售/客户成功/客服",
+      "family": "crm-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "客户资料需多窗口查看",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-037",
+      "authority": "legacy-register",
+      "name": "工单与客户动作面板",
+      "category": "CRM、销售与客服",
+      "problem": "客户操作跨多个系统",
+      "targetUser": "销售/客户成功/客服",
+      "family": "support-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "客户操作跨多个系统",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-038",
+      "authority": "legacy-register",
+      "name": "客户答复快捷模板",
+      "category": "CRM、销售与客服",
+      "problem": "重复回复耗时",
+      "targetUser": "销售/客户成功/客服",
+      "family": "prompt-shortcuts",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "重复回复耗时",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/prompt-shortcuts/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-039",
+      "authority": "legacy-register",
+      "name": "CRM 重复记录提醒",
+      "category": "CRM、销售与客服",
+      "problem": "客户记录重复造成跟进混乱",
+      "targetUser": "销售/客户成功/客服",
+      "family": "crm-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "客户记录重复造成跟进混乱",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-040",
+      "authority": "legacy-register",
+      "name": "线索字段核验",
+      "category": "CRM、销售与客服",
+      "problem": "客户资料质量难保证",
+      "targetUser": "销售/客户成功/客服",
+      "family": "crm-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "客户资料质量难保证",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-041",
+      "authority": "legacy-register",
+      "name": "工单完成检查清单",
+      "category": "CRM、销售与客服",
+      "problem": "客服漏记解决步骤",
+      "targetUser": "销售/客户成功/客服",
+      "family": "support-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "客服漏记解决步骤",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-042",
+      "authority": "legacy-register",
+      "name": "SLA 时间提醒",
+      "category": "CRM、销售与客服",
+      "problem": "工单处理时间难跟踪",
+      "targetUser": "销售/客户成功/客服",
+      "family": "support-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.hubspot.com/products/sales/email-tracking",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "工单处理时间难跟踪",
+      "businessModelHypothesis": "团队席位 + SaaS 集成计费",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-043",
+      "authority": "legacy-register",
+      "name": "职位信息结构化阅读",
+      "category": "招聘与人力资源",
+      "problem": "职位职责和要求难速览",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "job-auto-apply",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "职位职责和要求难速览",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": "projects/job-auto-apply/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-044",
+      "authority": "legacy-register",
+      "name": "候选人阶段工作台",
+      "category": "招聘与人力资源",
+      "problem": "招聘流程在多个系统分散",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "recruiting-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "招聘流程在多个系统分散",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-045",
+      "authority": "legacy-register",
+      "name": "面试评价表单",
+      "category": "招聘与人力资源",
+      "problem": "多人评价维度不一致",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "recruiting-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "多人评价维度不一致",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-046",
+      "authority": "legacy-register",
+      "name": "候选人重名去重",
+      "category": "招聘与人力资源",
+      "problem": "资料重复和混淆风险",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "recruiting-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "资料重复和混淆风险",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-047",
+      "authority": "legacy-register",
+      "name": "简历使用同意审查",
+      "category": "招聘与人力资源",
+      "problem": "敏感个人信息处理需记录",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "recruiting-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "敏感个人信息处理需记录",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-048",
+      "authority": "legacy-register",
+      "name": "招聘进度后续提醒",
+      "category": "招聘与人力资源",
+      "problem": "跟进时间易遗漏",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "recruiting-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "跟进时间易遗漏",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-049",
+      "authority": "legacy-register",
+      "name": "JD 版本差异比较",
+      "category": "招聘与人力资源",
+      "problem": "岗位描述更新难追踪",
+      "targetUser": "招聘顾问/HRBP",
+      "family": "recruiting-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/text-blaze-templates-and/idgadaccgipmpannjkmfddolnnhmeklj",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://knowledge.apollo.io/hc/en-us/articles/4409226637453-Apollo-Chrome-Extension-Overview",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "岗位描述更新难追踪",
+      "businessModelHypothesis": "HR 团队席位/企业部署",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-050",
+      "authority": "legacy-register",
+      "name": "学习视频双语辅助",
+      "category": "教育与学习",
+      "problem": "跟读与翻译切换影响理解",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "language-video",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "跟读与翻译切换影响理解",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": "OPP-050",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-050",
+        "problemStatement": "视频学习需要双语字幕及精准播放控制",
+        "targetUsers": "外语学习者",
+        "marketEvidence": [
+          "公开商店功能及 2M 用户"
+        ],
+        "competitorIds": [
+          "hoombieeljmmljlkjmnheibnpciblicm"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "hoombieeljmmljlkjmnheibnpciblicm",
+            "count": 2000000,
+            "metric": "store_reported_users",
+            "dataAsOf": null,
+            "observedAt": "2026-11-29",
+            "source": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": null,
+        "unmetNeeds": [
+          "低评分只是筛选线索；缺少评论抽样"
+        ],
+        "risks": [
+          "字幕与内容权利、各站点维护"
+        ],
+        "sourceReferences": [
+          "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "https://chromewebstore.google.com/detail/hoombieeljmmljlkjmnheibnpciblicm"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-051",
+      "authority": "legacy-register",
+      "name": "划词词典及生词本",
+      "category": "教育与学习",
+      "problem": "阅读生词记录耗时",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "dictionary-study",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "阅读生词记录耗时",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [
+        "OPP-068"
+      ],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-052",
+      "authority": "legacy-register",
+      "name": "课程网页摘录笔记",
+      "category": "教育与学习",
+      "problem": "课堂资源与笔记分离",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "web-markdown-clipper",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "课堂资源与笔记分离",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": "projects/web-markdown-clipper/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-053",
+      "authority": "legacy-register",
+      "name": "学习笔记导出",
+      "category": "教育与学习",
+      "problem": "平台笔记难迁移",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "web-markdown-clipper",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "平台笔记难迁移",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": "projects/web-markdown-clipper/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-054",
+      "authority": "legacy-register",
+      "name": "网页无障碍阅读模式",
+      "category": "教育与学习",
+      "problem": "复杂排版干扰学习",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "reader-mode",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "复杂排版干扰学习",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": "OPP-054",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-054",
+        "problemStatement": "亮色网页及复杂排版影响阅读",
+        "targetUsers": "夜间阅读、光敏用户",
+        "marketEvidence": [
+          "7M 用户；GitHub 问题报告涉及性能与站点兼容"
+        ],
+        "competitorIds": [
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+            "count": 7000000,
+            "metric": "store_reported_users",
+            "dataAsOf": "2026-11-28",
+            "observedAt": "2026-11-29",
+            "source": "https://www.chromeextensions.org/top/"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": null,
+        "unmetNeeds": [
+          "性能/兼容问题有公开个案；其暗色功能仅邻近证据，不证明完整阅读模式需求"
+        ],
+        "risks": [
+          "CSS 动态处理、站点兼容、无障碍；须区分与原 OPP-054"
+        ],
+        "sourceReferences": [
+          "https://www.chromeextensions.org/top/",
+          "https://chromewebstore.google.com/detail/eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "https://github.com/darkreader/darkreader/issues/13814"
+        ],
+        "confidence": "low",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-055",
+      "authority": "legacy-register",
+      "name": "间隔复习同步",
+      "category": "教育与学习",
+      "problem": "学习卡片分布于多个软件",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "spaced-repetition",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "学习卡片分布于多个软件",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-056",
+      "authority": "legacy-register",
+      "name": "课程专注模式",
+      "category": "教育与学习",
+      "problem": "学习过程被无关界面打断",
+      "targetUser": "语言学习者/教师/学生",
+      "family": "stay-focus",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/language-reactor/hoombieeljmmljlkjmnheibnpciblicm",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/readlang-web-reader/odpdkefpnfejbfnmdilmfhephfffmfoh",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "学习过程被无关界面打断",
+      "businessModelHypothesis": "免费基础 + 学习记录同步 Pro",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": "projects/stay-focus/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-057",
+      "authority": "legacy-register",
+      "name": "企业表单辅助",
+      "category": "企业内部工作流",
+      "problem": "每周审批系统重复输入",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "webflow",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C08",
+        "C09",
+        "C13"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "每周审批系统重复输入",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-058",
+      "authority": "legacy-register",
+      "name": "内部系统快捷启动",
+      "category": "企业内部工作流",
+      "problem": "常用门户深链接难保存",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "enterprise-launcher",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "常用门户深链接难保存",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-059",
+      "authority": "legacy-register",
+      "name": "受控网页操作按钮",
+      "category": "企业内部工作流",
+      "problem": "系统工作流步骤过长",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "webflow",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C08",
+        "C09",
+        "C13"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "系统工作流步骤过长",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-060",
+      "authority": "legacy-register",
+      "name": "审批与操作审计",
+      "category": "企业内部工作流",
+      "problem": "重要流程需要留痕追责",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "enterprise-audit",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C08",
+        "C09",
+        "C13"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "重要流程需要留痕追责",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-061",
+      "authority": "legacy-register",
+      "name": "敏感字段发送提醒",
+      "category": "企业内部工作流",
+      "problem": "内部表单可能误传敏感数据",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "sensitive-send-guard",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "内部表单可能误传敏感数据",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-062",
+      "authority": "legacy-register",
+      "name": "内部仪表板健康查看",
+      "category": "企业内部工作流",
+      "problem": "跨系统状态检查手工反复",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "enterprise-audit",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "跨系统状态检查手工反复",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-063",
+      "authority": "legacy-register",
+      "name": "企业签名工具包投放",
+      "category": "企业内部工作流",
+      "problem": "工具升级和撤销缺统一治理",
+      "targetUser": "内部运营/流程负责人/IT 管理",
+      "family": "enterprise-distribution",
+      "kind": "PLATFORM_OR_SERVICE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "工具升级和撤销缺统一治理",
+      "businessModelHypothesis": "企业租户 + 内部分发 + 维护 SLA",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "PLATFORM_DISCOVERY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-064",
+      "authority": "legacy-register",
+      "name": "酒店预订条件比较",
+      "category": "旅行与日常生活",
+      "problem": "取消政策与含税价格不易比较",
+      "targetUser": "频繁出行者/家庭",
+      "family": "travel-comparison",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "取消政策与含税价格不易比较",
+      "businessModelHypothesis": "免费工具 + 可选行程同步",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-065",
+      "authority": "legacy-register",
+      "name": "行程网页一键剪藏",
+      "category": "旅行与日常生活",
+      "problem": "确认页面信息难整理",
+      "targetUser": "频繁出行者/家庭",
+      "family": "web-markdown-clipper",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "确认页面信息难整理",
+      "businessModelHypothesis": "免费工具 + 可选行程同步",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": "projects/web-markdown-clipper/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-066",
+      "authority": "legacy-register",
+      "name": "行程跨时区显示",
+      "category": "旅行与日常生活",
+      "problem": "航班/会议时间换算容易误差",
+      "targetUser": "频繁出行者/家庭",
+      "family": "time-zone-planner",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "航班/会议时间换算容易误差",
+      "businessModelHypothesis": "免费工具 + 可选行程同步",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-067",
+      "authority": "legacy-register",
+      "name": "机票价格告警",
+      "category": "旅行与日常生活",
+      "problem": "重复手动查价耗时",
+      "targetUser": "频繁出行者/家庭",
+      "family": "price-research",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "重复手动查价耗时",
+      "businessModelHypothesis": "免费工具 + 可选行程同步",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-069",
+      "authority": "legacy-register",
+      "name": "行前任务清单",
+      "category": "旅行与日常生活",
+      "problem": "出行证件和物品容易遗漏",
+      "targetUser": "频繁出行者/家庭",
+      "family": "travel-checklist",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "出行证件和物品容易遗漏",
+      "businessModelHypothesis": "免费工具 + 可选行程同步",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-070",
+      "authority": "legacy-register",
+      "name": "政策出处提醒",
+      "category": "旅行与日常生活",
+      "problem": "证件/签证变化信息需查官方源",
+      "targetUser": "频繁出行者/家庭",
+      "family": "research-source-verifier",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://docs.readwise.io/reader/docs/saving-content",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/keepa-amazon-price-tracke/neebplgakaahbhdphmkckjjcegoiijjo",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "证件/签证变化信息需查官方源",
+      "businessModelHypothesis": "免费工具 + 可选行程同步",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-071",
+      "authority": "legacy-register",
+      "name": "页面元标签即时审计",
+      "category": "网站运营与 SEO",
+      "problem": "title/meta/canonical 配置易遗漏",
+      "targetUser": "站长/SEO 顾问/前端运营",
+      "family": "seo-inspector",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://help.ahrefs.com/en/articles/79085-ahrefs-seo-toolbar-installation-and-usage",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/seoquake-on-page-seo-chec/akdgnmcogleenhbclghghlkkdndkjdjc",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "title/meta/canonical 配置易遗漏",
+      "businessModelHypothesis": "个人 Pro + 团队导出/持续监测",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-072",
+      "authority": "legacy-register",
+      "name": "结构化数据现场检测",
+      "category": "网站运营与 SEO",
+      "problem": "JSON-LD 字段错误难定位",
+      "targetUser": "站长/SEO 顾问/前端运营",
+      "family": "seo-inspector",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://help.ahrefs.com/en/articles/79085-ahrefs-seo-toolbar-installation-and-usage",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/seoquake-on-page-seo-chec/akdgnmcogleenhbclghghlkkdndkjdjc",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "JSON-LD 字段错误难定位",
+      "businessModelHypothesis": "个人 Pro + 团队导出/持续监测",
+      "risk": "仅当前文档/本地数据；仍需网站匹配与撤权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-073",
+      "authority": "legacy-register",
+      "name": "重定向链路检查",
+      "category": "网站运营与 SEO",
+      "problem": "301/302 跳转来源难追踪",
+      "targetUser": "站长/SEO 顾问/前端运营",
+      "family": "link-health",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://help.ahrefs.com/en/articles/79085-ahrefs-seo-toolbar-installation-and-usage",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/seoquake-on-page-seo-chec/akdgnmcogleenhbclghghlkkdndkjdjc",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "301/302 跳转来源难追踪",
+      "businessModelHypothesis": "个人 Pro + 团队导出/持续监测",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-075",
+      "authority": "legacy-register",
+      "name": "SERP 截图与注明",
+      "category": "网站运营与 SEO",
+      "problem": "搜索结果观察记录难存档",
+      "targetUser": "站长/SEO 顾问/前端运营",
+      "family": "seo-inspector",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://help.ahrefs.com/en/articles/79085-ahrefs-seo-toolbar-installation-and-usage",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/seoquake-on-page-seo-chec/akdgnmcogleenhbclghghlkkdndkjdjc",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "搜索结果观察记录难存档",
+      "businessModelHypothesis": "个人 Pro + 团队导出/持续监测",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-076",
+      "authority": "legacy-register",
+      "name": "Web Vitals 解释面板",
+      "category": "网站运营与 SEO",
+      "problem": "性能指标与页面原因脱节",
+      "targetUser": "站长/SEO 顾问/前端运营",
+      "family": "web-performance",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C12",
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://help.ahrefs.com/en/articles/79085-ahrefs-seo-toolbar-installation-and-usage",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/seoquake-on-page-seo-chec/akdgnmcogleenhbclghghlkkdndkjdjc",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "性能指标与页面原因脱节",
+      "businessModelHypothesis": "个人 Pro + 团队导出/持续监测",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-077",
+      "authority": "legacy-register",
+      "name": "排名和搜索量历史",
+      "category": "网站运营与 SEO",
+      "problem": "长期趋势无法靠浏览器页面获取",
+      "targetUser": "站长/SEO 顾问/前端运营",
+      "family": "seo-monitoring",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://help.ahrefs.com/en/articles/79085-ahrefs-seo-toolbar-installation-and-usage",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://chromewebstore.google.com/detail/seoquake-on-page-seo-chec/akdgnmcogleenhbclghghlkkdndkjdjc",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "长期趋势无法靠浏览器页面获取",
+      "businessModelHypothesis": "个人 Pro + 团队导出/持续监测",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-078",
+      "authority": "legacy-register",
+      "name": "授权表格复制与导出",
+      "category": "企业数据分析与报表",
+      "problem": "页面数据转为结构化表格费时",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "scrapyjs",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "ITERATION",
+      "userValue": "页面数据转为结构化表格费时",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": "projects/scrapyjs/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": "OPP-078",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketIntelligence": {
+        "opportunityId": "OPP-078",
+        "problemStatement": "将授权网页的表格整理为结构化文件",
+        "targetUsers": "运营、研究员",
+        "marketEvidence": [
+          "1M 用户和表格导出产品功能"
+        ],
+        "competitorIds": [
+          "ofaokhiedipichpaobibbnahnkdoiiah"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "ofaokhiedipichpaobibbnahnkdoiiah",
+            "count": 1000000,
+            "metric": "store_reported_users",
+            "dataAsOf": null,
+            "observedAt": "2026-11-29",
+            "source": "https://chromewebstore.google.com/publisher/flavr-technology-lp/u6087b72c05a776d0c428ca46981597350"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": null,
+        "unmetNeeds": [
+          "暂无验证的痛点样本；需核对分页、导出完整性和数据权利"
+        ],
+        "risks": [
+          "站点许可、数据隐私、稳定性"
+        ],
+        "sourceReferences": [
+          "https://chromewebstore.google.com/publisher/flavr-technology-lp/u6087b72c05a776d0c428ca46981597350",
+          "https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "existing-evidence-only",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-079",
+      "authority": "legacy-register",
+      "name": "网页数据图表叠层",
+      "category": "企业数据分析与报表",
+      "problem": "当前 BI 页面缺少特定视角",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "web-data-visualizer",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "当前 BI 页面缺少特定视角",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-080",
+      "authority": "legacy-register",
+      "name": "报表时点快照",
+      "category": "企业数据分析与报表",
+      "problem": "同一看板历史状态不易复现",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "report-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "同一看板历史状态不易复现",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-081",
+      "authority": "legacy-register",
+      "name": "报表字段口径核对",
+      "category": "企业数据分析与报表",
+      "problem": "不同报表字段不一致",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "report-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "不同报表字段不一致",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-082",
+      "authority": "legacy-register",
+      "name": "定时审计报告",
+      "category": "企业数据分析与报表",
+      "problem": "例行汇总需人工点击多页面",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "report-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "例行汇总需人工点击多页面",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "OPP-083",
+      "authority": "legacy-register",
+      "name": "多平台指标对账",
+      "category": "企业数据分析与报表",
+      "problem": "来源数据需要口径和权限治理",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "reconciliation-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "userValue": "来源数据需要口径和权限治理",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "涉及敏感数据、跨域/自动行为或账号集成；需独立安全审查",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "脱敏样本、口径、买方"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          10,
+          50
+        ],
+        "business": [
+          25,
+          80
+        ],
+        "fit": [
+          40,
+          75
+        ],
+        "overall": [
+          25,
+          70
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "商业/历史C",
+        "competitor": "历史账本，直接买方待核",
+        "mvp": "合法CSV→映射→差异报告；EXP-005",
+        "costDaysHypothesis": "8–20",
+        "business": "项目/团队",
+        "validation": "3合法样本、2买家、1付费或意向",
+        "stop": "无合法样本不开发"
+      }
+    },
+    {
+      "opportunityId": "OPP-084",
+      "authority": "legacy-register",
+      "name": "看板变化批注",
+      "category": "企业数据分析与报表",
+      "problem": "最新指标与上次差异难指出",
+      "targetUser": "运营分析师/财务分析人员",
+      "family": "report-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "marketEvidence": [
+        {
+          "url": "https://github.com/AutomaApp/automa",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        },
+        {
+          "url": "https://www.bardeen.ai/",
+          "fact": "该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿",
+          "checkedAt": "2026-10-12"
+        }
+      ],
+      "costClass": "MEDIUM",
+      "userValue": "最新指标与上次差异难指出",
+      "businessModelHypothesis": "团队订阅/连接器/企业本地部署",
+      "risk": "可能涉及用户内容、跨页范围或导出；逐功能授权",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "HISTORICAL_REFERENCE_ONLY",
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-TAB-DUP",
+      "authority": "provisional-id",
+      "name": "重复标签整理",
+      "category": "基础",
+      "targetUser": "重度用户",
+      "problem": "重复页面占内存",
+      "family": "tab-shelf",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C03",
+        "C02"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "确认关闭",
+      "businessModelHypothesis": "免费",
+      "userValue": "重复页面占内存",
+      "aliases": [],
+      "existingProject": "projects/tab-shelf/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-TAB-HISTORY",
+      "authority": "provisional-id",
+      "name": "浏览历史时间线",
+      "category": "基础",
+      "targetUser": "研究办公",
+      "problem": "找回未收藏网页",
+      "family": "history-search",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C04",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "授权历史本地索引",
+      "businessModelHypothesis": "高级索引",
+      "userValue": "找回未收藏网页",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-TAB-BOOKMARK",
+      "authority": "provisional-id",
+      "name": "书签去重迁移",
+      "category": "基础",
+      "targetUser": "重度用户",
+      "problem": "重复书签难整理",
+      "family": "bookmark-manager",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C04",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "Full独立授权备份",
+      "businessModelHypothesis": "高级整理",
+      "userValue": "重复书签难整理",
+      "aliases": [],
+      "existingProject": "projects/bookmark-manager/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-GESTURE",
+      "authority": "provisional-id",
+      "name": "鼠标手势导航",
+      "category": "基础",
+      "targetUser": "高频用户",
+      "problem": "返回切换耗时",
+      "family": "mouse-gestures",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C03"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "事件冲突可停用",
+      "businessModelHypothesis": "免费",
+      "userValue": "返回切换耗时",
+      "aliases": [],
+      "existingProject": "projects/mouse-gestures/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-COPY",
+      "authority": "provisional-id",
+      "name": "标准网页选区复制",
+      "category": "辅助",
+      "targetUser": "办公阅读",
+      "problem": "合法文字选择不便",
+      "family": "free-copy",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "不绕过访问控制",
+      "businessModelHypothesis": "免费",
+      "userValue": "合法文字选择不便",
+      "aliases": [],
+      "existingProject": "projects/free-copy/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-PAGE-REPLACE",
+      "authority": "provisional-id",
+      "name": "本地网页文字替换",
+      "category": "辅助",
+      "targetUser": "阅读办公",
+      "problem": "修改显示非网站数据",
+      "family": "page-modifier",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "撤权恢复保护编辑区",
+      "businessModelHypothesis": "规则管理",
+      "userValue": "修改显示非网站数据",
+      "aliases": [],
+      "existingProject": "projects/page-modifier/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "保留授权站停止"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          20,
+          65
+        ],
+        "business": [
+          10,
+          55
+        ],
+        "fit": [
+          35,
+          70
+        ],
+        "overall": [
+          21,
+          63
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "公共复用",
+        "competitor": "用户脚本替代，直接竞品待核",
+        "mvp": "普通/正则、暂停恢复、按站撤权",
+        "costDaysHypothesis": "4–10",
+        "business": "免费规则",
+        "validation": "双端两站撤权SPA恢复",
+        "stop": "撤权失败不得发行"
+      }
+    },
+    {
+      "opportunityId": "AF-PAGE-FOCUS",
+      "authority": "provisional-id",
+      "name": "网页元素隐藏布局",
+      "category": "辅助",
+      "targetUser": "阅读",
+      "problem": "干扰元素影响阅读",
+      "family": "page-modifier",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "可撤销",
+      "businessModelHypothesis": "免费",
+      "userValue": "干扰元素影响阅读",
+      "aliases": [],
+      "existingProject": "projects/page-modifier/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-FONT",
+      "authority": "provisional-id",
+      "name": "逐站字体对比度",
+      "category": "辅助",
+      "targetUser": "低视力",
+      "problem": "字号对比不适",
+      "family": "reader-mode",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "不覆盖辅助技术",
+      "businessModelHypothesis": "免费",
+      "userValue": "字号对比不适",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-PROMPT",
+      "authority": "provisional-id",
+      "name": "AI提示词快捷输入",
+      "category": "AI",
+      "targetUser": "AI专业",
+      "problem": "重复撰写指令",
+      "family": "prompt-shortcuts",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C02",
+        "C10"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "发送确认",
+      "businessModelHypothesis": "团队模板",
+      "userValue": "重复撰写指令",
+      "aliases": [],
+      "existingProject": "projects/prompt-shortcuts/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "TARGETED_REFERENCE",
+      "marketEvidence": [
+        {
+          "url": "https://blaze.today/plans/",
+          "fact": "Text Blaze邻近通用片段工具收费，不证明AI付费",
+          "checkedAt": "2026-11-29"
+        }
+      ],
+      "marketIntelligence": null,
+      "missing": [
+        "输入确认、团队同步"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          35,
+          80
+        ],
+        "business": [
+          25,
+          70
+        ],
+        "fit": [
+          55,
+          85
+        ],
+        "overall": [
+          37,
+          78
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "留存/团队",
+        "competitor": "Text Blaze邻近",
+        "mvp": "原项目快捷插入与片段管理",
+        "costDaysHypothesis": "4–10",
+        "business": "本地免费/团队模板",
+        "validation": "10用户每周3次、5团队访谈",
+        "stop": "不足3复用或无团队意愿"
+      }
+    },
+    {
+      "opportunityId": "AF-AI-QUEUE",
+      "authority": "provisional-id",
+      "name": "AI长任务发送队列",
+      "category": "AI",
+      "targetUser": "AI重度",
+      "problem": "多任务顺序输入",
+      "family": "ai-send-queue",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C08",
+        "C10"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "目标绑定停止确认条款",
+      "businessModelHypothesis": "高级组织",
+      "userValue": "多任务顺序输入",
+      "aliases": [],
+      "existingProject": "projects/ai-send-queue/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "站点条款、误投重放"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          20,
+          75
+        ],
+        "business": [
+          15,
+          65
+        ],
+        "fit": [
+          35,
+          70
+        ],
+        "overall": [
+          23,
+          70
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "留存/新兴",
+        "competitor": "直接竞品待核",
+        "mvp": "固定队列暂停取消、发送审阅与结果身份",
+        "costDaysHypothesis": "6–15",
+        "business": "免费/高级组织",
+        "validation": "10重度用户5天，0误投",
+        "stop": "误投否决或不足3复用"
+      }
+    },
+    {
+      "opportunityId": "AF-AI-NAV",
+      "authority": "provisional-id",
+      "name": "AI长对话按轮定位",
+      "category": "AI",
+      "targetUser": "AI重度",
+      "problem": "很长聊天难定位",
+      "family": "ai-scroll-navigation",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "DOM适配不上传",
+      "businessModelHypothesis": "免费",
+      "userValue": "很长聊天难定位",
+      "aliases": [],
+      "existingProject": "projects/ai-scroll-navigation/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-NEW",
+      "authority": "provisional-id",
+      "name": "项目内独立AI会话",
+      "category": "AI",
+      "targetUser": "AI重度",
+      "problem": "同项目开会话繁琐",
+      "family": "ai-new-chat-window",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C03"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "项目身份",
+      "businessModelHypothesis": "免费",
+      "userValue": "同项目开会话繁琐",
+      "aliases": [],
+      "existingProject": "projects/ai-new-chat-window/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-MINDMAP",
+      "authority": "provisional-id",
+      "name": "AI答案脑图",
+      "category": "AI",
+      "targetUser": "学生工程师",
+      "problem": "长回答难理解",
+      "family": "ai-reply-mindmap",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C10",
+        "C01"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "来源关联",
+      "businessModelHypothesis": "高级导出",
+      "userValue": "长回答难理解",
+      "aliases": [],
+      "existingProject": "projects/ai-reply-mindmap/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-EXPORT",
+      "authority": "provisional-id",
+      "name": "AI图文可移植归档",
+      "category": "AI",
+      "targetUser": "研究用户",
+      "problem": "答案及图无法完整保存",
+      "family": "web-markdown-clipper",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C06",
+        "C02"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "授权图片离线",
+      "businessModelHypothesis": "高级导出",
+      "userValue": "答案及图无法完整保存",
+      "aliases": [],
+      "existingProject": "projects/web-markdown-clipper/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-MODEL",
+      "authority": "provisional-id",
+      "name": "自有模型路由",
+      "category": "AI",
+      "targetUser": "开发者",
+      "problem": "质量成本不透明",
+      "family": "subagent",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C10",
+        "C08"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "官方API凭据成本",
+      "businessModelHypothesis": "订阅",
+      "userValue": "质量成本不透明",
+      "aliases": [],
+      "existingProject": "projects/subagent/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-PRIVACY",
+      "authority": "provisional-id",
+      "name": "AI输入敏感字段预检",
+      "category": "AI",
+      "targetUser": "企业",
+      "problem": "误发密钥PII",
+      "family": "sensitive-send-guard",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C10"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "本地扫描确认",
+      "businessModelHypothesis": "团队",
+      "userValue": "误发密钥PII",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AI-BENEFITS",
+      "authority": "provisional-id",
+      "name": "AI会员权益官方入口",
+      "category": "AI",
+      "targetUser": "AI用户",
+      "problem": "不同权益难辨",
+      "family": "ai-benefits",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C01",
+        "C10",
+        "C13"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "官方路线最终确认",
+      "businessModelHypothesis": "待验证",
+      "userValue": "不同权益难辨",
+      "aliases": [],
+      "existingProject": "projects/ai-benefits/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-READ-TOC",
+      "authority": "provisional-id",
+      "name": "网页章节目录定位",
+      "category": "知识",
+      "targetUser": "学生开发",
+      "problem": "长网页导航不便",
+      "family": "reading-toc",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "站点授权",
+      "businessModelHypothesis": "免费",
+      "userValue": "长网页导航不便",
+      "aliases": [],
+      "existingProject": "projects/reading-toc/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-NOTES",
+      "authority": "provisional-id",
+      "name": "网页上下文临时笔记",
+      "category": "知识",
+      "targetUser": "知识工作者",
+      "problem": "浏览时想法来源丢失",
+      "family": "quick-notes",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C02",
+        "C01"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "本地草稿导出",
+      "businessModelHypothesis": "可选同步",
+      "userValue": "浏览时想法来源丢失",
+      "aliases": [],
+      "existingProject": "projects/quick-notes/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-KNOWLEDGE",
+      "authority": "provisional-id",
+      "name": "知识收件箱归类",
+      "category": "知识",
+      "targetUser": "研究者",
+      "problem": "摘录积累难整理",
+      "family": "knowledge-inbox",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C02",
+        "C10"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "容量与同意",
+      "businessModelHypothesis": "订阅",
+      "userValue": "摘录积累难整理",
+      "aliases": [],
+      "existingProject": "projects/knowledge-inbox/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-MD-LIVE",
+      "authority": "provisional-id",
+      "name": "本地Markdown实时渲染",
+      "category": "文档",
+      "targetUser": "工程师写作者",
+      "problem": "编辑切换预览",
+      "family": "markdown-viewer",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C16",
+        "C01"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "file URL授权",
+      "businessModelHypothesis": "免费",
+      "userValue": "编辑切换预览",
+      "aliases": [],
+      "existingProject": "projects/markdown-viewer/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "TARGETED_REFERENCE",
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/markdown-viewer/ebjpbhdmamfighbdiagddohfmpodbbnd",
+          "fact": "同类Markdown Viewer公开实时重载；非代表市场",
+          "checkedAt": "2026-11-29"
+        }
+      ],
+      "marketIntelligence": null,
+      "missing": [
+        "原件/独立权限"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          25,
+          65
+        ],
+        "business": [
+          5,
+          40
+        ],
+        "fit": [
+          65,
+          90
+        ],
+        "overall": [
+          29,
+          63
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "低成本",
+        "competitor": "Markdown Viewer",
+        "mvp": "目标原件保存刷新、锚点",
+        "costDaysHypothesis": "2–6",
+        "business": "免费",
+        "validation": "10开发者原件操作",
+        "stop": "原件不支持或不足3复用"
+      }
+    },
+    {
+      "opportunityId": "AF-MD-WORK",
+      "authority": "provisional-id",
+      "name": "Markdown编辑转换",
+      "category": "文档",
+      "targetUser": "写作者",
+      "problem": "草稿离线编辑转换",
+      "family": "markdown-workbench",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C02",
+        "C01",
+        "C16"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "安全渲染备份",
+      "businessModelHypothesis": "批量",
+      "userValue": "草稿离线编辑转换",
+      "aliases": [],
+      "existingProject": "projects/markdown-workbench/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-PRINT",
+      "authority": "provisional-id",
+      "name": "网页打印分页整理",
+      "category": "文档",
+      "targetUser": "办公",
+      "problem": "打印干扰断页",
+      "family": "print-cleaner",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C06"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "主动打印版权",
+      "businessModelHypothesis": "免费",
+      "userValue": "打印干扰断页",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-IMAGE",
+      "authority": "provisional-id",
+      "name": "本地图片压缩转换",
+      "category": "文档",
+      "targetUser": "创作者",
+      "problem": "图片体积格式不符",
+      "family": "image-workbench",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C06",
+        "C01",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "内存上限",
+      "businessModelHypothesis": "批量",
+      "userValue": "图片体积格式不符",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-OCR",
+      "authority": "provisional-id",
+      "name": "选取截图OCR",
+      "category": "文档",
+      "targetUser": "办公",
+      "problem": "截图难复制搜索",
+      "family": "screenshot-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C06",
+        "C10"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "云单独同意",
+      "businessModelHypothesis": "按量",
+      "userValue": "截图难复制搜索",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-PDF-NOTES",
+      "authority": "provisional-id",
+      "name": "PDF引用定位笔记",
+      "category": "文档",
+      "targetUser": "研究",
+      "problem": "页码引用难管理",
+      "family": "pdf-notes",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C02",
+        "C16",
+        "C06"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "viewer限制合法文件",
+      "businessModelHypothesis": "导出",
+      "userValue": "页码引用难管理",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-MEDIA-SPEED",
+      "authority": "provisional-id",
+      "name": "HTML5媒体倍速",
+      "category": "媒体",
+      "targetUser": "学习视频用户",
+      "problem": "播放器无合适倍速",
+      "family": "video-speed-controller",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C07",
+        "C05"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "固定Host独立读回",
+      "businessModelHypothesis": "免费",
+      "userValue": "播放器无合适倍速",
+      "aliases": [],
+      "existingProject": "projects/video-speed-controller/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "TARGETED_REFERENCE",
+      "marketEvidence": [
+        {
+          "url": "https://chromewebstore.google.com/detail/video-speed-controller/nffaoalbilbmmfgbnbgppjihopabppdk",
+          "fact": "商店展示300万用户，非MAU",
+          "checkedAt": "2026-11-29"
+        }
+      ],
+      "marketIntelligence": null,
+      "missing": [
+        "原生最新版/独立权限"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          60,
+          90
+        ],
+        "business": [
+          5,
+          45
+        ],
+        "fit": [
+          55,
+          85
+        ],
+        "overall": [
+          37,
+          71
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "流量",
+        "competitor": "Video Speed Controller",
+        "mvp": "现有最新版安装、目标独立读回",
+        "costDaysHypothesis": "3–8",
+        "business": "免费",
+        "validation": "5类HTML5站点双端、10人7天",
+        "stop": "成功率低于95%且两轮无修复"
+      }
+    },
+    {
+      "opportunityId": "AF-MEDIA-SKIP",
+      "authority": "provisional-id",
+      "name": "片头片尾连续播放",
+      "category": "媒体",
+      "targetUser": "连续观看",
+      "problem": "重复跳片头",
+      "family": "video-auto-skip",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C07",
+        "C02",
+        "C05"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "不跳广告确认集",
+      "businessModelHypothesis": "规则",
+      "userValue": "重复跳片头",
+      "aliases": [],
+      "existingProject": "projects/video-auto-skip/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-MEDIA-PIP",
+      "authority": "provisional-id",
+      "name": "视频画中画",
+      "category": "媒体",
+      "targetUser": "学习办公",
+      "problem": "切换窗口仍需观看",
+      "family": "media-pip",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C07",
+        "C05"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "浏览器站点支持",
+      "businessModelHypothesis": "免费",
+      "userValue": "切换窗口仍需观看",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-MEDIA-BOOKMARK",
+      "authority": "provisional-id",
+      "name": "视频时间点笔记",
+      "category": "媒体",
+      "targetUser": "学习",
+      "problem": "难返回课程段",
+      "family": "video-notes",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C07",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "仅时间戳",
+      "businessModelHypothesis": "导出",
+      "userValue": "难返回课程段",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-MEDIA-DOWNLOAD",
+      "authority": "provisional-id",
+      "name": "授权视频下载命名",
+      "category": "媒体",
+      "targetUser": "内容方用户",
+      "problem": "合法文件难管理",
+      "family": "video-downloader",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C06",
+        "C07"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "不绕过访问拒绝DRM",
+      "businessModelHypothesis": "待授权",
+      "userValue": "合法文件难管理",
+      "aliases": [],
+      "existingProject": "projects/video-downloader/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-WORKFLOW",
+      "authority": "provisional-id",
+      "name": "自然语言触发固定任务",
+      "category": "自动化",
+      "targetUser": "专业企业",
+      "problem": "重复业务跨站串联",
+      "family": "webflow",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C08",
+        "C09",
+        "C10"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "固定任务确认unknown",
+      "businessModelHypothesis": "企业",
+      "userValue": "重复业务跨站串联",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "预算、确认、回程模式待证"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": [
+          15,
+          65
+        ],
+        "business": [
+          35,
+          85
+        ],
+        "fit": [
+          30,
+          65
+        ],
+        "overall": [
+          28,
+          73
+        ],
+        "status": "LOW_CONFIDENCE_HYPOTHESIS_INTERVAL"
+      },
+      "priority": "FIRST10_VALIDATION_CANDIDATE",
+      "pilot": {
+        "purpose": "商业/历史B",
+        "competitor": "Selenium IDE历史引用",
+        "mvp": "单授权业务流程固定任务与可核回程；EXP-001",
+        "costDaysHypothesis": "12–30",
+        "business": "付费试点/团队",
+        "validation": "5预算买家、2试点意向、1授权验收",
+        "stop": "无预算或授权不成立"
+      }
+    },
+    {
+      "opportunityId": "AF-WORKFLOW-RECORD",
+      "authority": "provisional-id",
+      "name": "授权操作记录回放",
+      "category": "自动化",
+      "targetUser": "QA办公",
+      "problem": "手写脚本成本高",
+      "family": "webflow",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C08",
+        "C05"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "不录密码回放审阅",
+      "businessModelHypothesis": "团队",
+      "userValue": "手写脚本成本高",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-WORKFLOW-DATA",
+      "authority": "provisional-id",
+      "name": "网页字段提取映射",
+      "category": "数据",
+      "targetUser": "分析员",
+      "problem": "重复复制合法表格",
+      "family": "scrapyjs",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C02",
+        "C08"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "授权条款频控",
+      "businessModelHypothesis": "团队",
+      "userValue": "重复复制合法表格",
+      "aliases": [],
+      "existingProject": "projects/scrapyjs/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-WORKFLOW-DIFF",
+      "authority": "provisional-id",
+      "name": "导入CSV字段差异",
+      "category": "数据",
+      "targetUser": "运营",
+      "problem": "来源表格结构不同",
+      "family": "reconciliation-workbench",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C02",
+        "C01"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "本地可解释",
+      "businessModelHypothesis": "批量",
+      "userValue": "来源表格结构不同",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-DEV-JSON",
+      "authority": "provisional-id",
+      "name": "JSON/XML结构检索",
+      "category": "开发",
+      "targetUser": "工程师",
+      "problem": "调试数据难读",
+      "family": "structured-data-viewer",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C16",
+        "C02",
+        "C01"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "本地大小限制",
+      "businessModelHypothesis": "免费",
+      "userValue": "调试数据难读",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-DEV-ENV",
+      "authority": "provisional-id",
+      "name": "开发站点环境标识",
+      "category": "开发",
+      "targetUser": "研发团队",
+      "problem": "生产测试相似易误操作",
+      "family": "environment-guard",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "精确域名",
+      "businessModelHypothesis": "团队",
+      "userValue": "生产测试相似易误操作",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-DEV-COLOR",
+      "authority": "provisional-id",
+      "name": "网页色值Token检视",
+      "category": "开发",
+      "targetUser": "设计前端",
+      "problem": "核对设计不便",
+      "family": "developer-page-inspection",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C06"
+      ],
+      "costClass": "SIMPLE",
+      "risk": "只读",
+      "businessModelHypothesis": "免费",
+      "userValue": "核对设计不便",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-DEV-CONSOLE",
+      "authority": "provisional-id",
+      "name": "授权测试页错误报告",
+      "category": "开发",
+      "targetUser": "QA",
+      "problem": "复现材料难收集",
+      "family": "developer-page-inspection",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C12",
+        "C06",
+        "C05"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "脱敏手动导出",
+      "businessModelHypothesis": "团队",
+      "userValue": "复现材料难收集",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-JOB-TRACK",
+      "authority": "provisional-id",
+      "name": "求职状态和面试记录",
+      "category": "办公",
+      "targetUser": "求职",
+      "problem": "投递难跟进",
+      "family": "job-auto-apply",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C02",
+        "C09"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "确认投递不刷量",
+      "businessModelHypothesis": "高级",
+      "userValue": "投递难跟进",
+      "aliases": [],
+      "existingProject": "projects/job-auto-apply/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-SOCIAL-DRAFT",
+      "authority": "provisional-id",
+      "name": "社媒草稿格式预检",
+      "category": "内容",
+      "targetUser": "运营",
+      "problem": "平台格式差异重写",
+      "family": "content-publishing-qa",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C05",
+        "C02",
+        "C10"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "不自动发布",
+      "businessModelHypothesis": "团队",
+      "userValue": "平台格式差异重写",
+      "aliases": [],
+      "existingProject": null,
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-SOCIAL-CALENDAR",
+      "authority": "provisional-id",
+      "name": "内容排期工作台",
+      "category": "内容",
+      "targetUser": "内容团队",
+      "problem": "多渠道排期难协调",
+      "family": "content-calendar",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C09",
+        "C02",
+        "C13"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "用户控制官方API",
+      "businessModelHypothesis": "团队",
+      "userValue": "多渠道排期难协调",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-SHOP-WARRANTY",
+      "authority": "provisional-id",
+      "name": "退换保修期限",
+      "category": "电商",
+      "targetUser": "消费者",
+      "problem": "错过期限",
+      "family": "purchase-reminders",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C09",
+        "C02",
+        "C05"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "手录授权订单",
+      "businessModelHypothesis": "免费",
+      "userValue": "错过期限",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-TEAM-RED",
+      "authority": "provisional-id",
+      "name": "网页敏感字段遮罩",
+      "category": "企业",
+      "targetUser": "客服",
+      "problem": "屏幕分享暴露数据",
+      "family": "privacy-screen",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C05",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "不保证所有捕获安全",
+      "businessModelHypothesis": "团队",
+      "userValue": "屏幕分享暴露数据",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-TIME-REVIEW",
+      "authority": "provisional-id",
+      "name": "本地网站用时回顾",
+      "category": "办公",
+      "targetUser": "个人团队",
+      "problem": "难判断时间分配",
+      "family": "time-review",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C04",
+        "C09",
+        "C02"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "授权默认不上传",
+      "businessModelHypothesis": "报告",
+      "userValue": "难判断时间分配",
+      "aliases": [],
+      "existingProject": "projects/time-review/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-FOCUS",
+      "authority": "provisional-id",
+      "name": "网站专注时段限额",
+      "category": "办公",
+      "targetUser": "学生办公",
+      "problem": "干扰影响工作",
+      "family": "stay-focus",
+      "kind": "EXISTING_PRODUCT",
+      "capabilityIds": [
+        "C05",
+        "C09",
+        "C12"
+      ],
+      "costClass": "MEDIUM",
+      "risk": "停用最小权限",
+      "businessModelHypothesis": "免费",
+      "userValue": "干扰影响工作",
+      "aliases": [],
+      "existingProject": "projects/stay-focus/",
+      "action": "IMPROVE_EXISTING",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AGENT-RECEIPT",
+      "authority": "provisional-id",
+      "name": "AI代理任务证据审阅",
+      "category": "Agent",
+      "targetUser": "专业",
+      "problem": "看不到真实结果",
+      "family": "webflow",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C08",
+        "C10",
+        "C15"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "审阅执行回执分离",
+      "businessModelHypothesis": "团队",
+      "userValue": "看不到真实结果",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-AGENT-HANDOFF",
+      "authority": "provisional-id",
+      "name": "批准跨工具任务交接",
+      "category": "Agent",
+      "targetUser": "专业",
+      "problem": "工具重复输入",
+      "family": "webflow",
+      "kind": "FEATURE",
+      "capabilityIds": [
+        "C08",
+        "C10",
+        "C13"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "来源pin用户控制",
+      "businessModelHypothesis": "团队",
+      "userValue": "工具重复输入",
+      "aliases": [],
+      "existingProject": "projects/webflow/",
+      "action": "MERGE_INTO_FAMILY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-PLATFORM-STORAGE",
+      "authority": "provisional-id",
+      "name": "大容量业务存储",
+      "category": "平台",
+      "targetUser": "开发者",
+      "problem": "32KiB限制",
+      "family": "host-storage",
+      "kind": "PLATFORM_CAPABILITY",
+      "capabilityIds": [
+        "C02",
+        "C13"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "命名空间CAS迁移",
+      "businessModelHypothesis": "非产品",
+      "userValue": "32KiB限制",
+      "aliases": [],
+      "existingProject": null,
+      "action": "PLATFORM_DISCOVERY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-PLATFORM-ADAPTER",
+      "authority": "provisional-id",
+      "name": "站点适配故障检测",
+      "category": "平台",
+      "targetUser": "开发者",
+      "problem": "多应用重复DOM维护",
+      "family": "site-adapter",
+      "kind": "PLATFORM_CAPABILITY",
+      "capabilityIds": [
+        "C05",
+        "C08"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "授权fixture版本",
+      "businessModelHypothesis": "非产品",
+      "userValue": "多应用重复DOM维护",
+      "aliases": [],
+      "existingProject": null,
+      "action": "PLATFORM_DISCOVERY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "AF-PLATFORM-BUILD",
+      "authority": "provisional-id",
+      "name": "按用途裁剪构建",
+      "category": "平台",
+      "targetUser": "开发者",
+      "problem": "独立产品不能复用全权限",
+      "family": "product-build",
+      "kind": "PLATFORM_CAPABILITY",
+      "capabilityIds": [
+        "C11",
+        "C14"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "两消费者后抽象",
+      "businessModelHypothesis": "非产品",
+      "userValue": "独立产品不能复用全权限",
+      "aliases": [],
+      "existingProject": null,
+      "action": "PLATFORM_DISCOVERY",
+      "marketIntelligenceId": null,
+      "marketEvidenceStatus": "PENDING",
+      "marketEvidence": [],
+      "marketIntelligence": null,
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    },
+    {
+      "opportunityId": "MI-CAND-audio-tab-control",
+      "authority": "market-provisional-id",
+      "name": "逐标签音量与静音控制",
+      "category": "媒体",
+      "problem": "每个标签的媒体音量不一致；需要独立调节",
+      "targetUser": "音视频重度用户",
+      "family": "media-volume",
+      "kind": "PRODUCT_CANDIDATE",
+      "capabilityIds": [
+        "C07",
+        "C03"
+      ],
+      "costClass": "CROSS_SITE_OR_SENSITIVE",
+      "risk": "音频权限、不录未授权内容",
+      "businessModelHypothesis": "免费，付费待验证",
+      "userValue": "每个标签的媒体音量不一致；需要独立调节",
+      "aliases": [],
+      "existingProject": null,
+      "action": "DISCOVERY_ONLY",
+      "marketIntelligenceId": "MI-CAND-audio-tab-control",
+      "marketEvidenceStatus": "MARKET_INTELLIGENCE_JOINED",
+      "marketEvidence": [],
+      "marketIntelligence": {
+        "opportunityId": "MI-CAND-audio-tab-control",
+        "problemStatement": "每个标签的媒体音量不一致；需要独立调节",
+        "targetUsers": "音视频重度用户",
+        "marketEvidence": [
+          "7M 用户；单用途免费产品"
+        ],
+        "competitorIds": [
+          "jghecgabfgfdldnmbfkhmffcabddioke"
+        ],
+        "observedUserCounts": [
+          {
+            "extensionId": "jghecgabfgfdldnmbfkhmffcabddioke",
+            "count": 7000000,
+            "metric": "store_reported_users",
+            "dataAsOf": "2026-11-28",
+            "observedAt": "2026-11-29",
+            "source": "https://www.chromeextensions.org/top/"
+          }
+        ],
+        "growthEvidence": null,
+        "monetizationEvidence": [
+          {
+            "extensionId": "jghecgabfgfdldnmbfkhmffcabddioke",
+            "offer": "Free, no ads per publisher",
+            "source": "https://chromewebstore.google.com/detail/jghecgabfgfdldnmbfkhmffcabddioke",
+            "verifiedRevenue": null
+          }
+        ],
+        "unmetNeeds": [
+          "不能据此认定有人愿付费；浏览器全屏提示限制由官方商店说明"
+        ],
+        "risks": [
+          "浏览器音频提示、听力安全、无明显收费证据"
+        ],
+        "sourceReferences": [
+          "https://www.chromeextensions.org/top/",
+          "https://chromewebstore.google.com/detail/jghecgabfgfdldnmbfkhmffcabddioke",
+          "https://chromewebstore.google.com/detail/volume-master/jghecgabfgfdldnmbfkhmffcabddioke"
+        ],
+        "confidence": "medium",
+        "observedAt": "2026-11-29",
+        "canonicalStatus": "candidate-pending-dedup",
+        "validationStatus": "market-demand-signal-only"
+      },
+      "missing": [
+        "逐方法权限与真实候选验收",
+        "真实用户频率、替代成本、付费、成本"
+      ],
+      "gate": "PENDING",
+      "scores": {
+        "traffic": null,
+        "business": null,
+        "fit": null,
+        "overall": null
+      },
+      "priority": "UNRANKED_PENDING_EVIDENCE"
+    }
+  ]
+}
