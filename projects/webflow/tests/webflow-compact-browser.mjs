@@ -448,9 +448,19 @@ try{
     await click('[data-page="scripts"]');
     await click('#wf-filter-toggle');
     await click('#wf-filter-options button:last-child');
-    await eventually('document.querySelectorAll(".wf-row-error[role=status]").length===2','permission errors visible');
-    assert.equal(await evaluate('document.querySelectorAll(".wf-task-row .wf-primary:disabled").length'),2);
-    await assertLayout(width,'Permission errors');
+    await eventually('document.querySelectorAll(".wf-task-row .wf-badge[role=status][data-state=unavailable]").length===2','permission states visible');
+    assert.equal(await evaluate('document.querySelectorAll(".wf-task-row .wf-primary:disabled").length'),2,
+      'permission denial disables both run actions');
+    const deniedTaskIds=await evaluate('[...document.querySelectorAll(".wf-task-name")].map(node=>node.dataset.wfTaskName)');
+    for(const taskId of deniedTaskIds){
+      await click('[data-wf-task-name="'+taskId+'"]');
+      const detailId='wf-details-'+taskId;
+      await eventually('document.getElementById('+JSON.stringify('wf-details-')+'+'+JSON.stringify(taskId)+')?.querySelector("[role=status]")?.textContent.includes("任务或网站授权不可用")',
+        'permission reason is available on demand for '+taskId);
+      await click('[data-wf-detail-close="'+taskId+'"]');
+      await eventually('!document.getElementById('+JSON.stringify(detailId)+')','permission details close for '+taskId);
+    }
+    await assertLayout(width,'Permission states and details');
     await screenshot('errors-'+width);
   }
   assert.equal((await (await fetch(fixtureUrl+'/counts')).json()).starts,0,'UI regression never dispatches a Task');
