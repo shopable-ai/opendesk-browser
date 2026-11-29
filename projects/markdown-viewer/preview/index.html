@@ -2662,7 +2662,7 @@ function language(value){
 const copyFailed={zh:'复制失败','zh-TW':'複製失敗',ja:'コピー失敗',en:'Copy failed'};
 const renderFailed={zh:'无法渲染此版本，可查看最新原文','zh-TW':'無法呈現此版本，可查看最新原文',
   ja:'この版は表示できません。最新の原文を確認できます。',en:'Cannot render this version; latest source is available'};
-function capture(viewport,article,headings){
+function capture(viewport,article,headings,preferred){
   const top=viewport.getBoundingClientRect().top+14;
   let candidate=null,position=-Infinity,below=null,belowPosition=Infinity,section=null;
   for(const node of article.querySelectorAll('[data-odmv-anchor]')){
@@ -2672,7 +2672,7 @@ function capture(viewport,article,headings){
     else if(r.top<belowPosition){below=node;belowPosition=r.top;}
   }
   for(const h of headings)if(h.element.getBoundingClientRect().top<=top+8)section=h;
-  const anchor=candidate||below;
+  const anchor=preferred||candidate||below;
   return {key:anchor?.dataset.odmvAnchor,offset:anchor?anchor.getBoundingClientRect().top-top:0,
     section:section?.id,sectionOffset:section?section.element.getBoundingClientRect().top-top:0,pixel:viewport.scrollTop};
 }
@@ -2720,6 +2720,7 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
   const viewport=el('main','viewport'),article=el('article','article'),raw=el('pre','raw');raw.hidden=true;
   viewport.append(article,raw);body.append(toc,viewport);shell.append(toolbar,body);shadow.append(style,shell);
   let headings=[],rawMode=false,rawFallback=false,tocOpen=true,reading=null,renderCount=0,scrollFrame=0,interaction=0,closed=false,rawScroll=0;
+  let clampedJump=null;
   const renderStatus=state=>{
     const time=state.last===null?'':new Date(state.last).toLocaleTimeString(locale);
     const message=state.state==='live'?L[4]:state.state==='checking'?L[5]:state.state==='paused'?L[6]:state.state==='hidden'?L[7]:
@@ -2747,9 +2748,22 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
     win.clearTimeout(copyTimers.get(feedback));feedback.textContent=notice;
     copyTimers.set(feedback,win.setTimeout(()=>{feedback.textContent='';copyTimers.delete(feedback);},1800));
   };
+  function clampedHeading(){
+    if(!clampedJump)return null;
+    const target=headings.find(h=>h.id===clampedJump.id);
+    const bounds=target?.element.getBoundingClientRect(), visible=viewport.getBoundingClientRect();
+    if(viewport.scrollTop===clampedJump.pixel&&bounds&&bounds.top>=visible.top&&bounds.top<visible.bottom)return target;
+    clampedJump=null;return null;
+  }
+  const captureReading=()=>capture(viewport,article,headings,clampedHeading()?.element);
+  function restoreReading(snapshot){
+    restore(viewport,article,headings,snapshot);
+    if(clampedJump)clampedJump.pixel=viewport.scrollTop;
+  }
   function syncToc(){
     const top=viewport.getBoundingClientRect().top+36;
     let active=headings[0];for(const h of headings){if(h.element.getBoundingClientRect().top<=top)active=h;else break;}
+    active=clampedHeading()||active;
     for(const link of tocLinks.querySelectorAll('a')){
       if(link.dataset.heading===active?.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');
     }
@@ -2757,6 +2771,8 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
   function jump(id,writeHash=false){
     const h=headings.find(h=>h.id===id);if(!h||rawMode)return false;
     interaction++;viewport.scrollTop+=h.element.getBoundingClientRect().top-viewport.getBoundingClientRect().top-16;
+    // A heading near the end can be visible even when it cannot reach the top.
+    clampedJump=h.element.getBoundingClientRect().top>viewport.getBoundingClientRect().top+36?{id,pixel:viewport.scrollTop}:null;
     if(writeHash&&!preview){try{win.history.pushState(null,'','#'+encodeURIComponent(id));}catch{win.location.hash=encodeURIComponent(id);}}
     syncToc();return true;
   }
@@ -2768,7 +2784,7 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
   }
   function render(next){
     if(new Blob([next]).size>MAX_BYTES)throw Object.assign(Error('File too large'),{code:'E_TOO_LARGE'});
-    const snapshot=rawMode?reading:capture(viewport,article,headings);
+    const snapshot=rawMode?reading:captureReading();
     const oldRawPixel=viewport.scrollTop;
     const result=renderMarkdown(doc,next,base,{copyLabel:L[11],copy,remoteImageLabel:L[14]});
     // Build off-screen, then commit only the successfully constructed view.
@@ -2785,16 +2801,16 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
     tocLinks.replaceChildren(links);renderCount++;host.dataset.renderCount=String(renderCount);
     if(rawMode){viewport.scrollTop=oldRawPixel;reading=snapshot;}
     else{
-      restore(viewport,article,headings,snapshot);
+      restoreReading(snapshot);
       let imageAnchor=snapshot;
-      if(renderCount===1&&win.location.hash){hashJump();imageAnchor=capture(viewport,article,headings);}
+      if(renderCount===1&&win.location.hash){hashJump();imageAnchor=captureReading();}
       const stamp=interaction;
       // A newly decoded local image can reflow content above the anchor.
       // Only correct while the reader has not interacted since this render.
       const rev=renderCount;
       if(imageAnchor&&(renderCount>1||win.location.hash))for(const img of article.querySelectorAll('img')){
         if(!img.complete)img.addEventListener('load',()=>{
-          if(!closed&&!rawMode&&stamp===interaction&&rev===renderCount)restore(viewport,article,headings,imageAnchor);
+          if(!closed&&!rawMode&&stamp===interaction&&rev===renderCount)restoreReading(imageAnchor);
         },{once:true});
       }
     }
@@ -2808,12 +2824,12 @@ function mountReader({doc,base,initial=null,read,preview=false,preferences={},sa
     }catch{}
   });
   function updateToc(){toc.hidden=rawMode||rawFallback||!tocOpen;tocToggle.setAttribute('aria-expanded',String(!toc.hidden));tocToggle.disabled=rawMode||rawFallback;}
-  tocToggle.addEventListener('click',()=>{interaction++;const anchor=capture(viewport,article,headings);tocOpen=!tocOpen;updateToc();restore(viewport,article,headings,anchor);});
+  tocToggle.addEventListener('click',()=>{interaction++;const anchor=captureReading();tocOpen=!tocOpen;updateToc();restoreReading(anchor);syncToc();});
   sourceToggle.addEventListener('click',()=>{
-    interaction++;if(!rawMode){reading=capture(viewport,article,headings);rawMode=true;article.hidden=true;raw.hidden=false;viewport.scrollTop=rawScroll;}
+    interaction++;if(!rawMode){reading=captureReading();rawMode=true;article.hidden=true;raw.hidden=false;viewport.scrollTop=rawScroll;}
     else {rawScroll=viewport.scrollTop;rawMode=false;article.hidden=false;raw.hidden=true;}
     sourceToggle.textContent=rawMode?L[2]:L[1];sourceToggle.setAttribute('aria-pressed',String(rawMode));updateToc();
-    if(!rawMode)restore(viewport,article,headings,reading);syncToc();
+    if(!rawMode){restoreReading(reading);syncToc();}
   });
   for(const type of ['wheel','pointerdown','touchstart','keydown'])viewport.addEventListener(type,()=>{interaction++;},{passive:true});
   viewport.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=win.requestAnimationFrame(()=>{scrollFrame=0;if(!rawMode)syncToc();});},{passive:true});

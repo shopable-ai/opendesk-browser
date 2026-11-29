@@ -995,7 +995,7 @@ const MARKDOWN_VIEWER_SOURCE_PINS=Object.freeze({
     ]
   },
   "projects/markdown-viewer/src/view.js": {
-    "blob": "b3d133dc5b8abc5bb4e5d899cea4409a04e23a9c",
+    "blob": "11b6c7a1b85065135e6d22f9c1b26cd0da7637a3",
     "targets": [
       "markdown-viewer/markdown-viewer.js"
     ]

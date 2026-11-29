@@ -36,6 +36,39 @@ test('loose task list renders one checkbox per task',()=>{
   }finally{window.close();}
 });
 
+test('a visible heading near the end stays selected and anchored after a save',async()=>{
+  const {window}=new JSDOM('',{url:'file:///tmp/guide.md',pretendToBeVisual:true});
+  const doc=window.document;
+  let finish, reader, pixel=0;
+  const initial='# Guide\n\n## Previous\n\n## Final\n';
+  const updated=initial.replace('## Final','New paragraphs\n\n## Final');
+  try{
+    reader=mountReader({doc,base:window.location.href,initial,preview:true,read:()=>new Promise(resolve=>{finish=resolve;})});
+    const shadow=reader.host.shadowRoot, viewport=shadow.querySelector('.viewport');
+    const selected=()=>shadow.querySelector('.toc [aria-current="location"]')?.textContent;
+    const inserted=()=>shadow.querySelector('.article p')?200:0;
+    Object.defineProperty(viewport,'scrollTop',{
+      get:()=>pixel,set:value=>{pixel=Math.min(500+inserted(),Math.max(0,value));}
+    });
+    const positions={guide:20,previous:530,final:700};
+    window.HTMLElement.prototype.getBoundingClientRect=function(){
+      const top=Object.hasOwn(positions,this.id)?positions[this.id]+(this.id==='final'?inserted():0)-pixel:0;
+      return {top,bottom:top+(this===viewport?400:28)};
+    };
+    shadow.querySelector('.toc [data-heading="final"]').click();
+    assert.equal(pixel,500);
+    assert.equal(selected(),'Final');
+    finish({ok:true,text:updated});
+    await Promise.resolve();
+    assert.equal(shadow.querySelector('#final').getBoundingClientRect().top,200);
+    assert.equal(selected(),'Final');
+    viewport.scrollTop=490;
+    viewport.dispatchEvent(new window.Event('scroll'));
+    await new Promise(resolve=>window.requestAnimationFrame(resolve));
+    assert.notEqual(selected(),'Final');
+  }finally{reader?.dispose();window.close();}
+});
+
 const expandedTable='| name '.repeat(350)+'|\n'+'| --- '.repeat(350)+'|\n'+'| cell |\n'.repeat(350);
 
 test('over-budget table leaves the original visible until a readable version arrives',async()=>{
