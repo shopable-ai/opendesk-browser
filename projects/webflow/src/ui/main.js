@@ -16,9 +16,9 @@
       manifestHash:'f49e274aadfeed12540aff028ff267b3772ebe35a2f16c154008542b76a5bf38',
       contentHash:'2b0f31c0d485355576cac11968170bb9eb41c9076df5bb6659f93d0173286181',
       title:'百度搜索 · 前三条自然结果',site:'https://www.baidu.com',icon:'百'}),
-    Object.freeze({taskId:'google.search.top3',version:'1.0.3',
-      manifestHash:'e1d6b92ac83fc3eb9b21a9b7b420e808e69326f4764fdb8c6d4ee88bef7271b3',
-      contentHash:'241575bb72dccd1106132fc5561c7322fcb11b927e1940e30eda66bec38a09ee',
+    Object.freeze({taskId:'google.search.top3',version:'1.0.7',
+      manifestHash:'16f2dc3e1349d232d3a7ff2b51f3155d636d8f0550741cd52ac44bc686041f06',
+      contentHash:'3a4b7a55e459e675e7cd3b741af2bf35da27a3054598aedd6ff168e1c19df356',
       title:'Google 搜索 · 前三条自然结果',site:'https://www.google.com',icon:'G'})
   ]);
   // Local presentation glyphs; neither these icons nor the preview grant abilities.
@@ -960,6 +960,20 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
             h('p',{key:'hint',className:'wf-sub'},'可清除筛选，或在宿主任务目录核对安装。'),
             Btn('清除筛选',()=>{setSearch('');setFilter('all');})
           ]}),
+        h(Card,{extra:'wf-dependency-card',children:h('div',{className:'wf-stack'},
+          h('div',{className:'wf-line wf-between'},
+            h('strong',null,'工作流依赖（非可直接运行脚本）'),
+            h('span',{className:'wf-badge'},'内部依赖')),
+          h('strong',null,'ChatGPT 新建对话'),
+          h('p',{className:'wf-sub'},'chatgpt.conversation.create · R12.1 固定兼容版本 0.2.2（可选发行，需显式安装）'),
+          detailList([
+            ['安装状态','本页不读取此 Task 的安装身份；当前未核验（不代表未安装）。'],
+            ['授权状态','逐候选由原 Task Authority 审阅；不存在可据此显示的全局“已批准”状态。'],
+            ['创建 B 条件','必须精确安装并启用 0.2.2、通过 ChatGPT 站点权限及本次可信审阅；本页不判定当前是否就绪。'],
+            ['依赖工作流','R12.1：ChatGPT A → 创建 B → 完整结果 → none / draft / send 交付。']
+          ]),
+          h('p',{className:'wf-sub'},'GitHub Issue 与 Markdown 历史配方仍固定依赖 0.2.0，尚未完成真实执行接线；与 0.2.2 不可静默互换。0.3.0 是独立 PREPARE / SUBMIT 合同，不属于 R12.1。')
+        })),
         h('p',{className:'wf-sub'},'任务安装、更新与停用仍由宿主可信任务目录负责。'));
     }
     function records(){

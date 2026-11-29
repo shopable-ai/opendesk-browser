@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {validateSidebarToolPackage} from '../../../src/ui/sidebar-tools/package.js';
 import {verifyTaskPackage,validateTaskParams} from '../../../src/platform/tasks/contract.js';
+import {BUILTIN_TASK_RELEASES,REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
 import {readReviewedSearchTask} from './fixtures/reviewed-search-tasks.mjs';
 
 const project=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -108,6 +109,7 @@ test('v2 package preserves reviewed scripts and pins without a sandbox runner',(
   const tool=validateSidebarToolPackage(JSON.parse(readFileSync(process.env.WEBFLOW_PACKAGE_PATH||resolve(project,'webflow.opendesk-tool.json'),'utf8')));
   assert.equal(tool.id,config.id);
   assert.equal(tool.version,config.version);
+  assert.equal(tool.js,uiCode,'packaged JavaScript must be the exact reviewed UI source');
   assert.equal(tool.uiRuntime,'opendesk.react-ui.v1');
   assert.deepEqual(tool.scripts.map(asset=>asset.name),config.files.dependencies);
   assert.deepEqual(tool.delegatedTasks,config.delegatedTasks);
@@ -157,4 +159,35 @@ test('manifest metadata supplies arbitrary parameter counts without manufacturin
   assert.equal(metadata.parameterCount,2);
   assert.equal(M.taskMetadata({}).parameterCount,null);
   assert.equal(M.taskMetadata({paramsSchema:{type:'object',properties:{}}}).parameterCount,0);
+});
+
+
+test('fixed script pins follow the explicit compatibility policy and exact reviewed releases',()=>{
+  const baidu=config.delegatedTasks.find(row=>row.taskId==='baidu.search.top3');
+  const google=config.delegatedTasks.find(row=>row.taskId==='google.search.top3');
+  assert.deepEqual(config.delegatedTasks.map(row=>row.taskId).sort(),['baidu.search.top3','google.search.top3']);
+  assert.equal(config.delegatedTasks.some(row=>row.taskId==='chatgpt.conversation.create'),false,
+    'ChatGPT create is an internal workflow dependency, not a directly delegated script');
+  const googleDefault=BUILTIN_TASK_RELEASES.find(row=>row.taskId==='google.search.top3');
+  assert.ok(googleDefault);
+  assert.deepEqual({taskId:google.taskId,version:google.version,manifestHash:google.manifestHash,contentHash:google.contentHash},
+    {taskId:googleDefault.taskId,version:googleDefault.version,manifestHash:googleDefault.manifestHash,contentHash:googleDefault.sourceHash});
+  // Keep Baidu 1.1.5 until the live installed generation is re-read; do not silently advance it to default 1.1.6.
+  const baiduLegacy=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId==='baidu.search.top3'&&row.version==='1.1.5');
+  const baiduDefault=BUILTIN_TASK_RELEASES.find(row=>row.taskId==='baidu.search.top3');
+  assert.ok(baiduLegacy&&baiduDefault);
+  assert.equal(baidu.version,'1.1.5');
+  assert.equal(baidu.manifestHash,baiduLegacy.manifestHash);
+  assert.equal(baidu.contentHash,baiduLegacy.sourceHash);
+  assert.equal(baiduDefault.version,'1.1.6');
+});
+
+test('scripts page explains the internal ChatGPT dependency without granting direct execution or inventing install state',()=>{
+  assert.ok(uiCode.includes('工作流依赖（非可直接运行脚本）'));
+  assert.ok(uiCode.includes('chatgpt.conversation.create'));
+  assert.ok(uiCode.includes('R12.1 固定兼容版本 0.2.2'));
+  assert.ok(uiCode.includes('本页不读取此 Task 的安装身份'));
+  assert.ok(uiCode.includes('逐候选由原 Task Authority 审阅'));
+  assert.ok(uiCode.includes('尚未完成真实执行接线'));
+  assert.equal(config.delegatedTasks.some(row=>row.taskId==='chatgpt.conversation.create'),false);
 });
