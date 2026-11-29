@@ -973,7 +973,7 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
             ['依赖工作流','R12.1：ChatGPT A → 创建 B → 完整结果 → none / draft / send 交付。']
           ]),
           h('p',{className:'wf-sub'},'GitHub Issue 与 Markdown 历史配方仍固定依赖 0.2.0，尚未完成真实执行接线；与 0.2.2 不可静默互换。0.3.0 是独立 PREPARE / SUBMIT 合同，不属于 R12.1。')
-        })),
+        )}),
         h('p',{className:'wf-sub'},'任务安装、更新与停用仍由宿主可信任务目录负责。'));
     }
     function records(){
