@@ -138,3 +138,19 @@ chrome.contextMenus.create({
 **当前状态：** POC 源码已创建；Node `--check` 的两个 JS 文件语法检查通过，Manifest JSON 解析通过。当前桌面连接返回 429 / 本地 Codex 工作区连接失败，无法访问用户本机 Chrome，因此 Chrome 150+ 的实际菜单显示、多选行为、Edge 兼容性仍为 `NOT_TESTED`。静态检查不等于浏览器验收。
 
 POC 不包含快捷键、Side Panel 打开或 TabShelf 保存/关闭逻辑。先确认原生标签栏菜单与真实目标选择成立，再接入正式收纳业务。
+
+## 2026-11-30 · R1.4 预览先行与正式业务实现入口
+
+用户已实际加载独立 POC，并确认 Chrome 顶部标签栏自定义右键菜单项成功出现。该事实记录为 `USER_CONFIRMED_CHROME_TAB_CONTEXT_MENU_VISIBLE`，不代表多选、Side Panel 打开、标签范围、关闭、恢复或 Edge 已通过。
+
+**下一阶段不再重复 POC。** 唯一目标是先完成并提交正式 `preview/index.html`，实际离线浏览器交互验收后，再按同一交互合同实现正式 Sidebar Tool 与固定受信任 Host 服务。完整任务合同见 [R1.4 Codex Preview-to-Production Prompt](CODEX-R1.4-PREVIEW-IMPLEMENTATION-PROMPT.zh-CN.md)。
+
+重要现有架构边界：
+
+- 当前 `browser.contextMenu.*` 是网页正文 `page/selection/link` 菜单路径，不等同浏览器标签栏 `tab` context；不得简单扩展现有第三方菜单 schema 并复用网页 documentId/selection ticket。
+- 当前 `browser.tabs.*Owned` 只操作工具持有的 TabRef，不可用来枚举或关闭用户原有标签页。
+- TabShelf UI 继续处于 Sidebar Tool sandbox；任意用户标签页的快照/保存/关闭必须通过 TabShelf 专属固定受审 Host 服务，不向通用动态工具开放任意 tabId/Chrome API。
+- `contextMenus` 当前是根 Manifest optional permission，最低 Chrome 版本为 138。不得把全局最低版本提高到 150；按用户明确启用、真实权限、tab-context 注册结果及兼容回退处理。
+- 只保留一个顶层 tab 菜单项；侧栏内选择当前窗口、左侧、右侧、原生多选或当前页。
+- 保存默认不关闭；关闭前必须持久化写入、独立读回、重新核验原 Tab ID/URL/windowId/pinned 状态。写入失败/unknown 时关闭数量必须为 0。
+- 恢复默认普通标签页；恢复为同名原生 Chrome Group 是用户主动选择，不是保存前置条件。

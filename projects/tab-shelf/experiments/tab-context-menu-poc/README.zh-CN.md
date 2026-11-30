@@ -65,3 +65,17 @@
 ## 当前验证边界
 
 已完成 JavaScript 语法检查和 Manifest JSON 解析。当前执行环境无法连接用户本机 Chrome / Desktop Runtime，因此**尚未在 Chrome 150+ 实际加载或点击**。不能把静态检查说成浏览器通过。Chrome Canary / Stable 的实际菜单显示、多选保留行为，以及 Edge 兼容性都仍需真实浏览器验证。
+
+## 2026-11-30 · 用户实际加载 POC 的补充反馈
+
+用户已下载此 POC ZIP 并在其浏览器中实际加载，反馈**浏览器顶部标签栏成功出现自定义右键菜单项**。此记录来源为用户实际操作反馈，证据级别为 `USER_CONFIRMED_CHROME_TAB_CONTEXT_MENU_VISIBLE`；本仓库未取得该次浏览器的版本号、截图、控制台记录或本机自动化回执，因此不冒充 Codex 独立 `CHROME_RUNTIME_PASS`。
+
+该反馈只确认菜单可见/注册这一点，不自动证明：
+
+- 原生多选 highlighted 集合与 UI 完全一致；
+- 右键未选中标签页时多选集合的变化；
+- Side Panel 能从菜单点击直接打开；
+- 标签范围解析、保存、关闭、恢复或 Chrome Group；
+- Edge 兼容性。
+
+后续 TabShelf R1.4 应直接进入“正式交互预览 HTML → 真实预览验收 → 正式 Sidebar Tool 与固定可信 Host 实现”，不再重复制作独立菜单 POC。未有用户或 Codex 实测证据的项目仍保持 `NOT_TESTED`。
