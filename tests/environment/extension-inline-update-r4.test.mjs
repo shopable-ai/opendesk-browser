@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {projectTrustedInlineUpdates} from '../../src/ui/extension-center-model.js';
 
 const hash='a'.repeat(64);
@@ -105,4 +106,25 @@ test('a historical not-listed candidate does not hide the single current online 
   const projected=projectTrustedInlineUpdates([installed],state(historical,current))[0];
   assert.equal(projected.inlineUpdate.record.version,'1.1.0');
   assert.equal(projected.inlineUpdate.disabled,false);
+});
+
+
+test('update history UI is removed while verified update status remains available',async()=>{
+  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
+  const [tools,shell,notice,service,state,main]=await Promise.all([
+    read('../../src/ui/react/tabs/tools.tsx'),
+    read('../../src/ui/react/app-shell.tsx'),
+    read('../../src/ui/react/components/update-notice.tsx'),
+    read('../../src/platform/chrome/update-notice-service.js'),
+    read('../../src/platform/chrome/update-notice-state.js'),
+    read('../../src/ui/react/main.tsx')
+  ]);
+  assert.doesNotMatch(tools,/extension-center-update-history|更新记录与提醒设置|updateCenter/);
+  assert.doesNotMatch(shell,/UpdateNoticeSlot|openUpdateHistory|onUpdateHistory|updateCenter=/);
+  assert.doesNotMatch(notice,/UpdateNoticeSlot|提醒设置|更新历史/);
+  assert.match(notice,/export function useUpdateNoticeController/);
+  assert.doesNotMatch(service,/message\\.kind===['"]set-mode['"]/);
+  assert.doesNotMatch(state,/export function setNoticePreference/);
+  assert.match(state,/export function updateNoticeSnapshot/);
+  assert.doesNotMatch(main,/update-notice\\.css|updateNoticeCSS/);
 });
