@@ -10,6 +10,22 @@
 
 当前产品功能、优先级和具体待验收业务链统一转入 [REQUIREMENTS.zh-CN.md](../REQUIREMENTS.zh-CN.md)，本文件只维护参考来源与可借鉴思路。下文 P0/P1 候选表与 R1 研究续接保留作为历史参考，以新需求的阶段顺序为准；商业试点延期至最小产品路径得到验证及用户另行决定。Desktop 继续原路线，不复制其六页数据模型到 Browser。
 
+## R1.1 研究转化的实际产品决策（2026-11-30）
+
+已对照原 [案例 CSV](../../../docs/research/ai-business-intelligence/CASE-STUDIES.csv)、[竞品矩阵](../../../docs/research/ai-business-intelligence/COMPETITOR-MATRIX.zh-CN.md)、[能力审计](../../../docs/research/ai-business-intelligence/CAPABILITY-AUDIT.zh-CN.md)、[架构](../../../docs/research/ai-business-intelligence/ARCHITECTURE.zh-CN.md) 及固定源码审计；此处仅记录本扩展采用的业务设计，不新增研究数据或声称代码已落地。细化需求、验收及待实现状态统一见 [REQUIREMENTS R1.1](../REQUIREMENTS.zh-CN.md)。
+
+| 已有参考 | 用户问题 → 现有实现 → 实际缺口 / 决策 → 优先级与证据 |
+| --- | --- |
+| Chatbase / DocsBot（S01/S02） | 重复查政策 → 当前 20 条/8KiB FAQ、scope、来源 ID → 不先建设企业 RAG，先让客服看到本轮引用原文及条件 → P0，固定零 AI、冲突不产生可采纳答案 |
+| Jetwriter / eesel（E01/S04） | 在原工作页准备答复 → 现有手动 question/scope 与共享 Provider → 在原结果卡审核、编辑、复制；不另建聊天窗口/自动写网页 → P0，实际剪贴板等于最终稿 |
+| Text Blaze / 快易回 | 高重复文字 → FAQ 固定回答、既有 prompt-shortcuts 参考 → 先实现一键采纳，变量/模板独立于政策事实 → P0 复制，P1 模板（有真实高频需求才做） |
+| Chatwoot（S12） | 客服接管、不误发 → 原 fixture 接待、暂停、人工确认和 UNKNOWN 核对 → 保留现有机制，不扩建多渠道收件箱 → P0 旧链定向回归 |
+| XY-01 XianyuAutoAgent | 根据意图和商品处理咨询/议价 → 原多问题路由、FAQ → 后续确定性价格规则、商品来源与人工核对，不以提示词代替限制 → P1，低于下限拒绝、未获准不改价 |
+| XY-02 xianyu-auto-reply | 店铺、商品、账号和消息组织 → Browser 六页仅演示，Desktop 有业务模型 → 按需读取获准商品/客户/订单，同名跨店隔离 → P1，来源/店铺/对象匹配，不复制整后台 |
+| EC-01 Customer-Agent | 商品事实与客服政策分工 → 现有 FAQ → 分开业务真相与措辞，未来按 SKU/时效检索，不将订单状态写成 FAQ → P1，有真实源才实现、缺资料需澄清 |
+
+固定源码许可采用 [统一开源审计](../../../docs/research/ai-business-intelligence/OPEN-SOURCE-REVIEW.zh-CN.md) 的核查而不是下方早期线索：XY-01 `540bbc26cf02ee6348d997843942776a9be9460b` 根 GPL-3.0；XY-02 `89cfe973954e1ecd3b0dd6c93b1ae8d4a12716a5` 根 AGPL-3.0；EC-01 `172f67867bcf2bc2d2d41400009655fd813f001c` README 称 MIT 但固定树无根 LICENSE，直接复用仍阻塞许可核查。只采用产品设计思路，无第三方代码复制、运行或新授权。Desktop 路线只读，CHANNEL-R4、QUERY-Q1 不重复。
+
 ## 1. 原始目标与产品定位
 
 利用已有浏览器扩展与桌面客户端，在客服原有工作环境内完成客户问题理解、业务知识查询、可信回复生成、人工审核和获准的回复操作。研究知识库、AI 客服、智能话术、销售助手和垂直电商产品已经验证的付费需求，先选择一类客户、一个高频任务和一个最小可收费闭环，再决定是否独立商业化知识库。
