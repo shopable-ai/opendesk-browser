@@ -1,8 +1,14 @@
 # AI 客服（AI 知识问答）· 产品、商业案例与开源参考
 
 > 2026-11-30 · 状态：参考资料已保存 / 产品研究未关闭。
-> 本文是 ai-knowledge-answers 的产品级研究入口和需求候选清单，不是已批准的实现合同。商业证据、收入时间及证据分级以[统一商业研究主文档](../../../docs/research/ai-business-intelligence/README.zh-CN.md)为准（首次研究提交 038b0d2449093fa6c8f2dba1aba15e4f1fa0baa4）；不另建营收账本。
+> 本文是 ai-knowledge-answers 的产品级研究入口和需求候选清单，不是已批准的实现合同。商业证据、收入时间及证据分级以[统一商业研究主文档](../../../docs/research/ai-business-intelligence/README.md)为准（首次研究提交 038b0d2449093fa6c8f2dba1aba15e4f1fa0baa4）；不另建营收账本。
 > 桌面端对应产品：[AI Customer Support](https://github.com/shopable-ai/opendesk/tree/master/examples/ai-customer-support)，[已有产品路线与架构](https://github.com/shopable-ai/opendesk/blob/master/examples/ai-customer-support/PRODUCT-ROADMAP.md)。
+
+## 当前接续与资料归属（2026-11-30）
+
+研究阶段的 63 对象 CSV、51 产品族 JSON、来源索引、固定源码许可审计及财务工作簿均保留在[跨产品研究目录](../../../docs/research/ai-business-intelligence/README.md)，不迁移、不复制进产品，也不注册为扩展。收入与许可细节以[收入审计](../../../docs/research/ai-business-intelligence/REVENUE-AUDIT.zh-CN.md)、[原并行收入证据](../../../docs/research/ai-business-intelligence/REVENUE-EVIDENCE.zh-CN.md)、[固定版本开源审计](../../../docs/research/ai-business-intelligence/OPEN-SOURCE-REVIEW.zh-CN.md)为准，下文早期参考线索保持历史口径。两个数据集不相加，商业研究的候选定价不是已批准产品功能。
+
+当前产品功能、优先级和具体待验收业务链统一转入 [REQUIREMENTS.zh-CN.md](../REQUIREMENTS.zh-CN.md)，本文件只维护参考来源与可借鉴思路。下文 P0/P1 候选表与 R1 研究续接保留作为历史参考，以新需求的阶段顺序为准；商业试点延期至最小产品路径得到验证及用户另行决定。Desktop 继续原路线，不复制其六页数据模型到 Browser。
 
 ## 1. 原始目标与产品定位
 

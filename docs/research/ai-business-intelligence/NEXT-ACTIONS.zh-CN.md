@@ -1,8 +1,14 @@
-# 下一轮唯一执行目标
+# 商业实验 R2 执行计划（暂缓）
 
 日期：2026-11-30。承接OD-AI-BUSINESS-INTELLIGENCE-R1。
 
-## 目标与先后顺序
+## 当前研发接续（2026-11-30 用户纠偏）
+
+本目录是跨产品研究证据库，不是扩展、没有独立业务逻辑和安装身份。原始 CSV/JSON、来源、财务模型及历史提示词不移动、不重复复制。Browser 产品研发回归唯一已有 [AI 知识问答 / AI 客服](../../../projects/ai-knowledge-answers/README.zh-CN.md)，产品需求、实现差距、验收与下一条实际操作见 [REQUIREMENTS.zh-CN.md](../../../projects/ai-knowledge-answers/REQUIREMENTS.zh-CN.md)。Desktop 保留已有客服 owner 与路线。
+
+当前执行顺序以产品核心路径为先：`OD-AI-KNOWLEDGE-ANSWERS-PRODUCT-EVOLUTION-R1.1-MANUAL-REPLY`（在真实现有入口验证手动问答、审核编辑、复制；只修已确认缺口）。下文 R2 付费方案及完整提示词为保留的后续商业实验，状态 DEFERRED，非本轮研发 GOAL；不自动开始客户联系/收款，不新建 AI Reply 或 AI Business Intelligence 产品，不改变原收入/评分口径。待产品核心路径验证后，再根据真实需求与用户决定启动商业试点。
+
+## 原商业实验目标与先后顺序（历史计划）
 
 **目标：用既有AI Reply客服副驾取得首批三家非关联客户的真实付款，并留下质量、净省时、支持成本与续费观察证据。** 30日为规划周期，不是已承诺交付日期。允许结果为“没有足够付款意愿，停止该方向”，不靠虚构成交完成目标。
 
