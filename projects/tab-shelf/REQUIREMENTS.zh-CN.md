@@ -79,3 +79,62 @@ python projects/tab-shelf/preview/test_preview.py /tmp/tab-shelf-preview-evidenc
 | 平均 | **93.5** | 算术平均，未达到 95 且并非每项 ≥95 |
 
 结论：已完成可实际点击的设计候选和离线回归，可用于产品反馈；正式 R1.1 交互设计 gate 未通过，不批准进入正式实现验收或安装包阶段。没有新建其他框架、分支或 PR。
+
+
+## 2026-11-30 · 原生标签栏右键菜单官方接口核验与最小 POC
+
+### 结论
+
+**Chrome 官方存在真实接口：`chrome.contextMenus` 的 `tab` context，从 Chrome 150 起可把扩展菜单项加入浏览器顶部标签栏的原生右键菜单。** 不是网页内容右键菜单，也不是扩展工具栏图标右键菜单。
+
+官方资料：
+
+- Chrome 150 更新说明：https://developer.chrome.com/docs/extensions/whats-new?hl=en
+- Context Menus API：https://developer.chrome.com/docs/extensions/reference/api/contextMenus
+- Tabs API：https://developer.chrome.com/docs/extensions/reference/api/tabs
+- Side Panel API：https://developer.chrome.com/docs/extensions/reference/api/sidePanel
+- Permissions API：https://developer.chrome.com/docs/extensions/reference/api/permissions
+- Chromium Extensions 团队关于 tab context 的说明与限制：https://groups.google.com/a/chromium.org/g/chromium-extensions/c/RReE8dtY4Ok/m/hOQaYDNYAwAJ
+
+### 正确 API 与边界
+
+```js
+chrome.contextMenus.create({
+  id: "tabshelf-tab-menu",
+  title: "TabShelf · 收纳标签页",
+  contexts: ["tab"]
+});
+```
+
+关键区别：
+
+1. `contexts: ["tab"]` 才是浏览器标签栏中的标签页右键菜单。
+2. `contexts: ["action"]` 指扩展工具栏图标右键菜单，不是标签栏。
+3. `contexts: ["all"]` 不包含 `tab`，不能用它代替。
+4. `contextMenus.onClicked` 的公开签名是 `(info, tab)`，其中 `tab` 是右键目标 Tab；不能臆造 `info.selectedTabs` 或 `tab.selectedTabs`。
+5. 多选集合使用真实 Tabs API 查询：`chrome.tabs.query({ windowId: tab.windowId, highlighted: true })`。读取 `highlighted`，不要继续依赖已弃用的 `selected`。
+6. `tabs` 权限主要控制 URL、title、favIconUrl 等敏感字段；本 POC 只读取 ID、index、windowId、highlighted、pinned 等非敏感字段，不额外申请 `tabs` 权限。
+7. 新的 `tab` context 不应使用 `documentUrlPatterns` 过滤网页 URL；这是标签栏 UI 上的菜单，不是网页文档上下文。
+8. Chrome 官方 Side Panel 文档明确允许在用户触发的 context-menu 事件中调用 `chrome.sidePanel.open({ windowId })`。但先单独证明菜单可见与回调有效，再把打开侧栏接入第二阶段。
+
+### OpenDesk 当前兼容性事实
+
+本次读取的根 `manifest.json`：
+
+- `minimum_chrome_version` 当前为 138。
+- `tabs` 是现有必需权限。
+- `contextMenus` 位于 `optional_permissions`，不是默认已授权。
+
+因此正式产品不应把根扩展最低版本直接提高到 150，也不能假定菜单权限已授权。正确路线是：在 TabShelf 设置/引导中由用户主动启用；通过用户手势调用 `chrome.permissions.request({ permissions: ["contextMenus"] })`；获准后再尝试注册 `contexts: ["tab"])。注册失败或浏览器版本不支持时，保留侧栏/扩展图标入口，不影响其他功能。
+
+### 最小验证扩展
+
+新增独立 POC：[`experiments/tab-context-menu-poc/`](experiments/tab-context-menu-poc/README.zh-CN.md)。
+
+它只有一个顶层菜单项，不创建子菜单、不保存、不关闭、不移动、不分组真实标签页。点击后记录右键目标 Tab，并查询同一窗口当前 highlighted 标签页。仅使用 `contextMenus` 与 `storage` 权限，最低 Chrome 150。
+
+验证方法：Chrome 150+ 的 `chrome://extensions` → 开发者模式 → 加载已解压的 POC 目录；多选标签页后在其中一个已选标签上右键，点击 POC 项；检查结果页的右键目标与 highlighted 列表；再对未选中标签页做对照测试。
+
+**当前状态：** POC 源码已创建；Node `--check` 的两个 JS 文件语法检查通过，Manifest JSON 解析通过。当前桌面连接返回 429 / 本地 Codex 工作区连接失败，无法访问用户本机 Chrome，因此 Chrome 150+ 的实际菜单显示、多选行为、Edge 兼容性仍为 `NOT_TESTED`。静态检查不等于浏览器验收。
+
+POC 不包含快捷键、Side Panel 打开或 TabShelf 保存/关闭逻辑。先确认原生标签栏菜单与真实目标选择成立，再接入正式收纳业务。

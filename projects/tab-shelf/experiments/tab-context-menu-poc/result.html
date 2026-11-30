@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabShelf · 标签栏右键验证</title>
+  <link rel="stylesheet" href="result.css">
+  <script src="result.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">TAB STRIP CONTEXT MENU · POC</p>
+      <h1>标签栏原生右键菜单验证</h1>
+      <p class="intro">这个页面只显示测试证据，不会收纳或关闭任何真实标签页。</p>
+    </header>
+    <section class="panel">
+      <h2>API 注册状态</h2>
+      <p id="registration" role="status">正在读取注册结果…</p>
+    </section>
+    <section class="panel">
+      <h2>最近一次右键事件</h2>
+      <p id="event-status">还没有触发测试菜单。请在浏览器顶部标签页上点击右键。</p>
+      <div id="clicked-tab"></div>
+      <h3>同一窗口当前 highlighted 标签页</h3>
+      <p id="selected-count" class="muted">尚无数据</p>
+      <ol id="selected-tabs"></ol>
+    </section>
+    <section class="panel instructions">
+      <h2>测试步骤</h2>
+      <ol>
+        <li>打开多个普通网页标签页。</li>
+        <li>按住 Ctrl（macOS 可用 Command）点击多个标签页进行多选。</li>
+        <li>在其中一个已选中的标签页上点击右键。</li>
+        <li>选择“TabShelf POC · 测试标签栏右键菜单”。</li>
+        <li>查看本页记录的右键目标和 highlighted 数量。</li>
+      </ol>
+      <p class="muted">再做一次对照：先多选标签页，然后右键一个未选中的标签页，观察浏览器是否改变选择集合。</p>
+    </section>
+  </main>
+</body>
+</html>
