@@ -498,3 +498,31 @@ Prompt Shortcuts 的合法历史版本页已确认存在：`http://127.0.0.1:431
 较宽交互文件当前为 58/59（exit 1），失败是并行 `app-shell.tsx` 新增无 `document` 时访问 `document.activeElement` 的 SSR 路径；本任务未修改该文件。ToolShell 完整文件还有两个既存 preview 失败，专项手动更新路径通过；不以跳过或修改无关断言制造全组 PASS。未重复历史全量构建，没有启动第二个开发 writer。
 
 **实际运行边界。** 日常开发 writer PID `35698` 仍监听 `43119/43120`，沿用 `dist/development`。精确绑定 Chrome 的只读 AX 观察看到真实 Side Panel `ccfcjegpkdlgbclopjmadlcjedelidmf` 当前停在导入窗口并显示 `E_TOOL_RUNTIME_MISMATCH`；本任务没有取消其他 owner 的审阅或强制刷新。两次 `ui-acquire` 均因另一 owner 占用返回 busy。当前运行 revision 未重验，修复后的持久实机生效为 `NOT_TESTED`；真实更新未执行，版本/来源/SHA 未读回。原生取消、权限拒绝、冲突、中断/UNKNOWN、同候选完整视觉/焦点矩阵及六维评分继续 `NOT_TESTED`，不计算综合分，不宣布最终 PASS。下一条实机操作仍是取得 UI 资源后核实运行版本，从提示词快捷按钮行内入口进入原 Installer 完成更新与读回。
+
+## 9 2026-11-30：移除低频更新历史与提醒设置入口（用户最终决策）
+
+**本节覆盖并取代 R3 中“低频历史与提醒设置：原「⋯」菜单”以及此前所有要求用户打开独立更新历史/偏好面板的建议。** 历史章节保留为决策背景，不再代表当前产品要求。
+
+### 当前有效产品决策
+
+- 删除 Side Panel「扩展」工具栏「⋯」菜单中的「更新记录与提醒设置…」入口。
+- 删除独立更新历史/提醒设置面板、对应 UI 样式、打开/关闭/焦点管理与 React 挂载链路。
+- 不增加新的更新按钮、更新中心页面、一级导航或设置入口。
+- 更新仍直接显示在现有扩展列表对应工具行，使用原有「更新」/「审阅」入口，并继续调用原可信 Installer。
+- 现有 Chrome Action / Side Panel 更新数字角标继续保留；可信更新检测、版本/来源/SHA 核验、Toast 必要提醒与安装回执核验继续由现有 Worker 和状态服务负责。
+- 已有更新状态记录仍作为内部状态与审计依据，不再承诺提供用户可浏览的完整历史页面。
+- 移除用户可修改全局/逐工具提醒模式的界面与 `set-mode` 消息写入接口；既有 v1 状态字段继续兼容读取，避免破坏旧 Profile 数据。已有用户设置不在本次静默重置，后续如需迁移必须单独评估通知行为与兼容性。
+- 「查看更新」等已有通知动作继续导航到现有 Side Panel「扩展」列表并定位相关工具，不得导航到已删除的历史面板。
+
+### 当前代码边界
+
+- `src/ui/react/tabs/tools.tsx`：不再渲染更新历史菜单项或独立面板 Slot。
+- `src/ui/react/app-shell.tsx`：只消费更新状态投影，用于角标、列表排序与通知导航；不再持有历史面板打开状态。
+- `src/ui/react/components/update-notice.tsx`：保留轻量状态读取 Hook，不再导出历史面板组件。
+- `src/platform/chrome/update-notice-service.js`：保留可信发行核验、Toast 生命周期、Badge 同步与状态动作；不再接受 `set-mode` 偏好写入。
+- `src/platform/chrome/update-notice-state.js`：保留历史状态数据结构与旧 Profile 字段兼容，不再提供用户偏好写入函数。
+- 原 `src/ui/react/components/update-notice.css` 独立面板样式已删除。
+
+### 验收要求与当前状态
+
+本轮已将上述产品边界写入 `main` 的源码与回归测试。源码变更已写入不等于测试已通过：必须继续执行 `node --test tests/environment/extension-inline-update-r4.test.mjs tests/environment/update-notice-state.test.mjs tests/environment/update-notice-service.test.mjs`、`npm run check`、`npm run build`，并在真实 Chrome 确认菜单入口消失、更新角标和行内审阅仍可用。未取得执行回执前，Node/构建/真实 Chrome 状态均不得标记 PASS。
