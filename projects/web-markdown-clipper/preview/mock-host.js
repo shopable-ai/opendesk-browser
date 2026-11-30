@@ -60,7 +60,7 @@ const heading=document.createElement('strong');
 heading.textContent='UI_PREVIEW_ONLY · 模拟 AI 对话网页';
 demo.append(heading);
 const guide=document.createElement('p');
-guide.textContent='在上方选择「区域」→「点选网页区域」，单击替换，Ctrl/Cmd + 单击追加；↑/↓ 调整，Esc 取消。';
+guide.textContent='在上方选择「区域」→「点选网页区域」，移动鼠标高亮内容。点击正文替换，点击左侧「＋ 追加」可连续剪藏；↑/↓ 调整范围，Esc 结束。';
 demo.append(guide);
 const cases=document.createElement('div');cases.style.cssText='display:flex;flex-wrap:wrap;gap:5px';
 let regionCase='normal',pendingRegion=null;
@@ -73,6 +73,13 @@ for(const [id,label] of [['normal','正常'],['streaming','流式'],['denied','�
 }
 demo.append(cases);
 const userPrompt=document.createElement('p');userPrompt.textContent='用户：请输出详细方案与代码示例。';demo.append(userPrompt);
+const replyLayout=document.createElement('div');
+replyLayout.style.cssText='position:relative;display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px';
+const appendButton=document.createElement('button');
+appendButton.type='button';appendButton.textContent='＋ 追加';appendButton.hidden=true;appendButton.disabled=true;
+appendButton.style.cssText='position:absolute;left:0;width:72px;padding:7px 4px;border:1px solid #0369a1;border-radius:6px;background:#0369a1;color:white;font-weight:650;white-space:nowrap';
+const replies=document.createElement('div');replies.style.gridColumn='2';
+replyLayout.append(appendButton,replies);demo.append(replyLayout);
 function mockReply(id,chapters){
  const article=document.createElement('article');article.dataset.demoReply=id;article.tabIndex=0;
  article.style.cssText='margin:10px 0;padding:10px;border:1px solid #94a3b8;border-radius:8px';
@@ -83,7 +90,7 @@ function mockReply(id,chapters){
   const p=document.createElement('p');p.textContent='已加载在 DOM 内的第 '+i+' 章，包含技术方案、注意事项和验证步骤。无需纵向拖动长文本选区。';
   section.append(title,p);article.append(section);
  }
- demo.append(article);return article;
+ replies.append(article);
 }
 mockReply('A',36);mockReply('B',4);
 document.body.append(demo);
@@ -102,29 +109,32 @@ function demoMarkdown(reply,section){
 function previewPick(id){
  if(pendingRegion)pendingRegion.cancel('已开始新的点选');
  return new Promise((resolve,reject)=>{
-  let active=null,done=false,append=false;
+  let active=null,done=false;
+  appendButton.style.top='10px';
+  appendButton.hidden=false;
   const clear=()=>{
-   document.removeEventListener('mousemove',hover,true);
-   document.removeEventListener('pointermove',hover,true);
+   document.removeEventListener('pointermove',highlight,true);
+   document.removeEventListener('focusin',highlight,true);
    document.removeEventListener('click',click,true);
    document.removeEventListener('keydown',key,true);
-   document.removeEventListener('keyup',keyUp,true);
-   window.removeEventListener('blur',blur);
+   appendButton.hidden=true;appendButton.disabled=true;
    if(active?.node)active.node.style.outline='';
    if(pendingRegion?.id===id)pendingRegion=null;
   };
   const finish=(error,result)=>{if(done)return;done=true;clear();error?reject(error):resolve(result);};
-  const paint=()=>{if(active?.node)active.node.style.outline='2px solid '+(append?'#0ea5e9':'#2563eb');};
-  const hover=e=>{
+  const paint=()=>{
+   active.node.style.outline='2px solid #2563eb';
+   appendButton.style.top=active.node.offsetTop+'px';
+  };
+  const highlight=e=>{
    const article=e.target.closest?.('[data-demo-reply]');
-   append=Boolean(e.ctrlKey||e.metaKey);
-   if(!article){if(active?.node)active.node.style.outline='';active=null;return;}
-   if(active?.target===e.target){paint();return;}
+   if(!article||active?.target===e.target)return;
    if(active?.node)active.node.style.outline='';
    const nodes=[];for(let n=e.target;n;n=n.parentElement){nodes.push(n);if(n===article)break;}
-   active={article,target:e.target,nodes,index:0,node:nodes[0]};paint();
+   active={article,target:e.target,nodes,index:0,node:nodes[0]};
+   appendButton.disabled=false;paint();
   };
-  const deliver=()=>{
+  const deliver=append=>{
    if(!active?.article)return;
    if(regionCase==='oversize')return finish(reason('E_BODY_LIMIT','演示：内容超过 160,000 字节，未截断保存'));
    if(regionCase==='failure')return finish(reason('E_CLIP_READ','演示：网页区域读取失败'));
@@ -137,28 +147,27 @@ function previewPick(id){
     mode:'clip.region',loadedOnly:true,streaming:regionCase==='streaming',append});
   };
   const click=e=>{
+   if(e.target===appendButton){e.preventDefault();deliver(true);return;}
    if(!e.target.closest?.('[data-demo-reply]'))return;
-   e.preventDefault();e.stopImmediatePropagation();hover(e);deliver();
+   e.preventDefault();e.stopImmediatePropagation();highlight(e);deliver(false);
   };
   const key=e=>{
-   append=Boolean(e.ctrlKey||e.metaKey||e.key==='Control'||e.key==='Meta');paint();
-   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(reason('E_CANCELLED','演示：Esc 取消区域点选'));return;}
-   if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();deliver();return;}
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(reason('E_CANCELLED','已取消区域点选'));return;}
+   if(e.target===appendButton)return;
+   if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('[data-demo-reply]')){
+    e.preventDefault();e.stopPropagation();deliver(false);return;
+   }
    if(['ArrowUp','ArrowDown'].includes(e.key)&&active){
     active.node.style.outline='';
     active.index=Math.max(0,Math.min(active.nodes.length-1,active.index+(e.key==='ArrowUp'?1:-1)));
     active.node=active.nodes[active.index];paint();e.preventDefault();e.stopPropagation();
    }
   };
-  const keyUp=e=>{append=Boolean(e.ctrlKey||e.metaKey);paint();};
-  const blur=()=>{append=false;paint();};
   pendingRegion={id,cancel:message=>finish(reason('E_CANCELLED',message))};
-  document.addEventListener('mousemove',hover,true);
-  document.addEventListener('pointermove',hover,true);
+  document.addEventListener('pointermove',highlight,true);
+  document.addEventListener('focusin',highlight,true);
   document.addEventListener('click',click,true);
   document.addEventListener('keydown',key,true);
-  document.addEventListener('keyup',keyUp,true);
-  window.addEventListener('blur',blur);
   send('正在模拟区域点选，UI_PREVIEW_ONLY');
  });
 }
@@ -295,7 +304,7 @@ window.addEventListener('message',({source:sender,origin,data})=>{
  if(data.reset===true){
    source=source.includes('next-page')?'https://example.com/articles/markdown-clipper':'https://example.org/next-page';
    document.querySelector('.clip').dispatchEvent(new Event('opendesk-page-changed'));
-   send('模拟切换网页（四种模式旧缓存全部失效）');
+   send('模拟切换网页（非真实 Chrome）');
   }
 });
 })();
