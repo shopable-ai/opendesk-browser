@@ -78,7 +78,7 @@ import {VIDEO_SPEED_ID,VIDEO_SPEED_CAPABILITY,VIDEO_SPEED_OPERATIONS,VIDEO_SPEED
 import {requestVideoSpeed,notifyVideoSpeed} from '../../projects/video-speed-controller/trusted/host.js';
 import {admitsOfficialVideoSpeed} from '../../projects/video-speed-controller/trusted/admission.js';
 import {VIDEO_SVIP_ID,VIDEO_SVIP_CAPABILITY,VIDEO_SVIP_OPERATIONS,VIDEO_SVIP_WATCH_PORT} from '../../projects/video-svip/trusted/policy.js';
-import {requestVideoSVIP} from '../../projects/video-svip/trusted/host.js';
+import {openVideoSVIPOfficial,requestVideoSVIP} from '../../projects/video-svip/trusted/host.js';
 import {admitsOfficialVideoSVIP} from '../../projects/video-svip/trusted/admission.js';
 import {MEDIA_ID,MEDIA_CAPABILITY,MEDIA_OPERATIONS} from '../../projects/video-downloader/trusted/policy.js';
 import {createVideoDownloaderHost} from '../../projects/video-downloader/trusted/host.js';
@@ -1282,7 +1282,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   // Only the active, officially admitted iframe has a keyboard session.
   // Page key listeners never receive direct media/Chrome mutation authority.
   let videoShortcutSession=null,videoShortcutBusy=false,videoShortcutEpoch=0,videoShortcutPreferenceOff=false;
-  let videoSVIPWatchSession=null;
+  let videoSVIPWatchSession=null,videoSVIPPageRevision=0;
   let mediaPageRevision=0;
   const videoDownloader=createVideoDownloaderHost({api,currentPageTarget,fetcher});
   function assertMediaDocument({target,revision}){
@@ -1294,6 +1294,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   function stopVideoSVIPWatch(){
     const previous=videoSVIPWatchSession;videoSVIPWatchSession=null;
     try{previous?.port?.disconnect();}catch{}
+    ++videoSVIPPageRevision;
   }
   // Active sessions live through final delivery; bounded replay records never
   // consume admission slots or retain a document/cleanup promise.
@@ -2330,7 +2331,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           }
           const id=Number(message?.requestId);
           if(!(message?.kind==='open-ai-settings'&&Object.keys(message).length===5||
-             message?.kind==='request'&&['browser.clipboard.writeText','browser.downloads.text','localTasks.export','browser.cookies.observe.start','ai.generate','tool.page.open','tasks.configure','ui.confirm'].includes(message.operation))||
+             message?.kind==='request'&&['browser.clipboard.writeText','browser.downloads.text','localTasks.export','browser.cookies.observe.start','ai.generate','tool.page.open','tasks.configure','ui.confirm','videoSVIP.openOfficial'].includes(message.operation))||
              typeof message.requestId!=='string'||!/^[1-9]\d{0,15}$/.test(message.requestId)||
              !Number.isSafeInteger(id)||id<=lastRequest)return;
           lastRequest=id;
@@ -4654,6 +4655,27 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       try{
         if(tool.id!==MEDIA_ID||!tool.capabilities.includes(MEDIA_CAPABILITY)||getDisplaySurface()!=='sidebar')
           throw Object.assign(new Error('所属标签页的媒体检测需要可信侧栏'),{code:'E_OWNER'});
+    if(message.operation==='videoSVIP.openOfficial'){
+      if(rateExceeded||!exportPort||Object.keys(message).length!==7||tool.id!==VIDEO_SVIP_ID||
+         readOnlyPreview||getDisplaySurface()!=='sidebar'){
+        reply(false,null,Object.assign(new Error('原站观看需要当前视频会员侧栏的真实点击'),{code:'E_USER_GESTURE_REQUIRED'}));
+        return;
+      }
+      const revision=videoSVIPPageRevision,deadline=Date.now()+6000;
+      const assertCurrent=()=>{
+        assertSession(source,token);
+        if(!visible||toolParked||active!==tool||frameExportPort!==exportPort||
+           frameRevocationEpoch!==revocationEpoch||revision!==videoSVIPPageRevision||Date.now()>=deadline)
+          throw Object.assign(new Error('视频页面或打开请求已变化，请重新识别'),{code:'E_DOCUMENT_STALE'});
+      };
+      const assertInstalled=async()=>{
+        if(!await admittedOfficialVideoSVIP(tool,revocationEpoch))
+          throw Object.assign(new Error('视频会员安装状态或授权已变化'),{code:'E_VIDEO_TRUST'});
+      };
+      void openVideoSVIPOfficial({api,tool,currentPageTarget,assertCurrent,assertInstalled},message.payload)
+        .then(result=>reply(true,result),error=>reply(false,null,error));
+      return;
+    }
         const {tabRef}=normalizeBrowserOperation('browser.tabs.getOwned',message.payload);
         if(!currentPageTarget?.capture||!currentPageTarget?.revalidate)throw mediaDocumentChanged();
         ownedMediaCapture={tabRef,target:currentPageTarget.capture(),revision:mediaPageRevision};
@@ -4877,7 +4899,11 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       catch(error){notice(error.message,true);return;}
       if(active&&!readOnlyPreview&&frameRevocationEpoch!==(revocationEpochs[active.id]??null)){
         navigationAllowed=false;toolNavigation=null;clipPage=null;
-        if(active.id===VIDEO_SVIP_ID)stopVideoSVIPWatch();
+        if(active.id===VIDEO_SVIP_ID){
+          stopVideoSVIPWatch();
+          frame?.contentWindow?.postMessage({protocol:SIDEBAR_TOOL_PROTOCOL,
+            kind:'page-changed',instance,toolId:VIDEO_SVIP_ID},'*');
+        }
         if(nativeUI||nativePending){
           destroyFrame();tocSettingsOpen=true;render();
           notice('可信工具安装代际已撤销；请重新打开已核验工具。',true);
@@ -6630,6 +6656,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   // Optional discovery/preinstallation may wait for the network. Existing
   // installed apps need only local admission state; later results render normally.
   void loadOfficial();
+      ++videoSVIPPageRevision;
   void runDefaultPreinstall();
   const ready=Promise.all([enableReady,installedReady,sitesReady,menuReady,tocVisibilityReady,tocPagesReady,clipSitesReady,captureSitesReady]);
   const menuPermissionsChanged=(details,removed=false)=>{

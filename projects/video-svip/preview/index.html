@@ -24,17 +24,14 @@
 #tool-root .vp-pill,#tool-root .vp-episode{padding:4px 8px;border-radius:7px;font-size:11px;font-weight:650}#tool-root .vp-pill{color:var(--od-ink);background:var(--od-soft)}#tool-root .vp-episode{background:var(--od-accent-bg);color:var(--od-brand)}
 #tool-root .vp-state{font-size:11.5px;line-height:1.5;display:flex;align-items:flex-start;gap:7px;color:var(--od-sub)}#tool-root .vp-state:before{content:"";width:7px;height:7px;flex:none;margin-top:5px;border-radius:50%;background:#a9b4c6}#tool-root .vp-state[data-kind=ready]:before{background:#239268}#tool-root .vp-state[data-kind=warn]:before{background:#d3a14c}#tool-root .vp-state[data-kind=error]:before{background:#d1636a}
 #tool-root .demo-guidance,#tool-root .demo-stop-note{font-size:11.5px;line-height:1.5;margin:0;color:var(--od-sub)}#tool-root .demo-guidance{padding:8px 10px;border-radius:8px;background:var(--od-soft)}#tool-root .demo-guidance[hidden],#tool-root .demo-stop-note[hidden]{display:none}
-#tool-root .vp-main-actions{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}#tool-root #vp-open{flex:1;min-width:0;min-height:36px;gap:7px;font-weight:650;font-size:12px}#tool-root #vp-open svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#tool-root .vp-main-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#tool-root #vp-open{flex:1;min-width:0;min-height:36px;gap:7px;font-weight:650;font-size:12px}#tool-root #vp-open svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #tool-root .vp-main-actions .vp-icon{width:36px;min-width:36px;height:36px;min-height:36px;flex:none;display:grid;place-items:center;border-radius:8px;border:1px solid var(--od-line);background:var(--od-paper);color:var(--od-ink);padding:0}#tool-root .vp-main-actions .vp-icon:hover:not(:disabled){background:var(--od-soft)}#tool-root .vp-main-actions .vp-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#tool-root #vp-stop{color:var(--od-negative)}#tool-root #vp-open[hidden]{display:none}
 #tool-root .vp-help{border-top:1px solid var(--od-line);padding-top:9px}#tool-root .vp-help summary{font-size:11.5px;color:var(--od-sub)}#tool-root .vp-help p{font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 #tool-root #vp-watch{order:2;display:flex!important;flex-direction:column;gap:10px;border:1px solid var(--od-line);border-radius:12px;padding:15px;background:var(--od-paper)}#tool-root #vp-watch[hidden]{display:none!important}#tool-root #vp-member{order:2;border:1px solid var(--od-line);border-radius:12px;padding:15px;background:var(--od-paper);display:flex;flex-direction:column;gap:12px}#tool-root #vp-member[hidden]{display:none}#tool-root:has([data-vp-tab=member][aria-pressed=true]) .vp-current{display:none}
 #tool-root .vp-section-title{font-size:13px}#tool-root .vp-section-title span{font-size:10.5px}#tool-root .vp-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#tool-root .vp-form input,#tool-root .vp-form select{min-height:37px;border-radius:8px}#tool-root .vp-form label{font-size:11px;gap:5px}#tool-root .vp-form button{grid-column:1/-1;width:100%;height:36px;font-weight:650}
 #tool-root .vp-member-row{border-color:var(--od-line);border-radius:9px;min-height:43px}#tool-root .vp-member-row span{font-variant-numeric:tabular-nums}#tool-root .vp-member-row button{font-size:19px;border-radius:7px}#tool-root .vp-flash{order:3;font-size:11px;overflow-wrap:anywhere}
-#tool-root[data-demo=youtube] #vp-episode,#tool-root[data-demo=unsupported] #vp-episode,#tool-root[data-demo=permission] #vp-episode,#tool-root[data-demo=changing] #vp-episode,#tool-root[data-paused=true] #vp-episode{display:none}
 .fixture[data-theme=dark]{--preview-back:#121b2a;--preview-line:#324159;--od-ink:#edf3ff;--od-sub:#a8b6ce;--od-paper:#1d293b;--od-line:#36475e;--od-soft:#29384e;--od-accent-bg:#293e62;--od-brand:#9fb6ff;--od-on-brand:#fff;--od-positive:#81d6b1;--od-warning:#e4ba76;--od-negative:#ff9ca7}.fixture[data-theme=dark] #tool-root .demo-live{background:#463721;color:#f1ce9c}
 .demo-probes{display:grid;gap:6px;margin:10px 0;min-width:0}.demo-probes .demo-case{white-space:normal;min-width:0;width:100%;overflow-wrap:anywhere}.demo-probes p{margin:0;font-size:11px;color:#5d6d84;overflow-wrap:anywhere}.demo-probes summary{cursor:pointer}.demo-probes .demo-sizing{flex-wrap:wrap}
-/* Preserve R0.4A markup and opt-in scenes; R0.3.2 keeps the original-page action primary. */
-#tool-root:not([data-demo^="r04a-"]) #vp-watch{display:none!important}
 @media(max-width:720px){.preview-shell{display:flex;flex-direction:column;gap:14px;padding:12px}.demo-controls{padding:12px;width:100%}.demo-scenarios{display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}.demo-case{width:auto;min-width:max-content;padding:7px 10px}.demo-case i{display:none}.demo-label{margin:8px 0 5px}.demo-note{margin-top:8px}.preview-stage{width:100%}}
 @media(max-width:360px){#tool-root .vp{padding:9px;gap:9px}#tool-root .vp-current,#tool-root #vp-member{padding:11px;gap:10px}#tool-root .vp-title{font-size:16px}#tool-root .vp-main-actions .vp-icon{width:32px;min-width:32px;height:34px;min-height:34px}#tool-root .vp-form{grid-template-columns:1fr}}
 </style></head>
@@ -42,7 +39,7 @@
 <aside class="demo-controls" aria-label="演示场景控制区"><div class="demo-controls-head"><strong>交互预览</strong><span class="demo-badge">演示数据</span></div>
 <p class="demo-caption">原有识别场景使用模拟 Host；R0.4A 测试使用真实 HTML5 video 与自制媒体事件，不代表商业站点播放通过。</p>
 <div class="demo-label">视频与异常场景</div><div class="demo-scenarios"><button class="demo-case" type="button" data-demo="tencent" aria-pressed="true"><i aria-hidden="true"></i>腾讯视频 · 已识别</button><button class="demo-case" type="button" data-demo="bilibili" aria-pressed="false"><i aria-hidden="true"></i>B 站 · 番剧</button><button class="demo-case" type="button" data-demo="youtube" aria-pressed="false"><i aria-hidden="true"></i>YouTube · 普通视频</button><button class="demo-case" type="button" data-demo="switch" aria-pressed="false"><i aria-hidden="true"></i>同 URL 换片</button><button class="demo-case" type="button" data-demo="total" aria-pressed="false"><i aria-hidden="true"></i>只有总集数</button><button class="demo-case" type="button" data-demo="changing" aria-pressed="false"><i aria-hidden="true"></i>页面切换中</button><button class="demo-case" type="button" data-demo="unsupported" aria-pressed="false"><i aria-hidden="true"></i>不支持页面</button><button class="demo-case" type="button" data-demo="permission" aria-pressed="false"><i aria-hidden="true"></i>网站权限不足</button><button class="demo-case" type="button" data-demo="watchfail" aria-pressed="false"><i aria-hidden="true"></i>自动监听不可用</button><button class="demo-case" type="button" data-demo="iframe" aria-pressed="false"><i aria-hidden="true"></i>iframe 不完整</button><button class="demo-case" type="button" data-demo="storagefail" aria-pressed="false"><i aria-hidden="true"></i>本机记录读取失败</button></div>
-<details class="demo-probes"><summary>已有 R0.4A 授权媒体演示（本轮未验收）</summary>
+<details class="demo-probes"><summary>授权样片与故障恢复</summary>
 <div class="demo-label">R0.4A · 授权播放（实际视频元素）</div>
 <div class="demo-scenarios">
 <button class="demo-case" type="button" data-demo="r04a-success" aria-pressed="false"><i aria-hidden="true"></i>真实媒体播放</button>
@@ -76,7 +73,9 @@
     <strong id="vp-title" class="vp-title">正在识别…</strong>
     <div class="vp-subline"><span id="vp-provider" class="vp-pill">待检测</span><span id="vp-episode" class="vp-episode">集数未知</span></div>
     <p id="vp-page-state" class="vp-state" role="status" aria-live="polite">正在读取活动文档</p>
-    <div class="vp-actions vp-main-actions"><a id="vp-open" class="vp-primary" href="#" target="_blank" rel="noopener noreferrer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>原站观看</span></a><button id="vp-copy" class="vp-icon" type="button" disabled title="复制当前视频链接" aria-label="复制当前视频链接"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><button id="vp-refresh" class="vp-icon" type="button" title="重新识别／恢复自动识别" aria-label="重新识别／恢复自动识别"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg></button><button id="vp-stop" class="vp-icon" type="button" title="停止自动识别，不会暂停网站视频" aria-label="停止自动识别，不会暂停网站视频"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
+    <div class="vp-actions vp-main-actions"><button id="vp-open" class="vp-primary" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>原站观看</span></button><button id="vp-copy" class="vp-icon" type="button" disabled title="复制当前视频链接" aria-label="复制当前视频链接"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><button id="vp-refresh" class="vp-icon" type="button" title="重新识别／恢复自动识别" aria-label="重新识别／恢复自动识别"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg></button><button id="vp-stop" class="vp-icon" type="button" title="停止自动识别和授权样片" aria-label="停止自动识别和授权样片"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
+    <button id="vp-recheck" class="vp-secondary" type="button" hidden>重新识别</button>
+    <p id="vp-copy-feedback" class="vp-state" role="status" hidden></p>
     <label id="vp-manual-wrap" class="vp-manual" hidden>手动复制链接<input id="vp-manual" readonly aria-label="手动复制的视频网页链接"></label>
     <details id="vp-evidence" class="vp-help"><summary>识别依据</summary><p id="vp-evidence-text">等待 Host 识别结果。</p></details>
   </section>
@@ -95,7 +94,7 @@
       <details class="vp-help"><summary>其他候选来源与手动切换</summary><div id="vp-source-list" class="vp-source-list">尚无候选来源</div></details>
       <details class="vp-help"><summary>播放验证及独立读回</summary><p id="vp-source-evidence">尚无播放测试记录。</p></details>
     </div>
-    <details class="vp-help"><summary>识别失败或视频已切换？</summary><p>检查 Chrome 网站访问权限，或重新识别活动视频页面。跨站 iframe 不可据此确认播放；不提供第三方解析。</p><button id="vp-recheck" class="vp-secondary" type="button">重新识别</button></details>
+    <details class="vp-help"><summary>识别失败或视频已切换？</summary><p>检查 Chrome 网站访问权限，或重新识别活动视频页面。跨站 iframe 不可据此确认播放；不提供第三方解析。</p></details>
   </section>
   <section id="vp-member" class="vp-section" aria-label="会员记录" hidden>
     <div class="vp-section-title">到期日期<span>手工登记 · 仅本机</span></div>
@@ -105,8 +104,8 @@
       <button id="vp-member-save" class="vp-primary" type="button" disabled>保存</button>
     </form>
     <div id="vp-member-list" class="vp-members" aria-live="polite">正在读取本机记录…</div>
+    <p id="vp-flash" class="vp-flash" role="status" aria-live="polite" hidden></p>
   </section>
-  <p id="vp-flash" class="vp-flash" role="status" aria-live="polite" hidden></p>
 </main><p id="demo-guidance" class="demo-guidance" hidden></p><p id="demo-stop-note" class="demo-stop-note" hidden>Stop 只停止识别和自有测试播放器，不会暂停原站视频。</p>
 </div></div>
 <div class="preview-foot">模拟 Host · 复用正式 src/main.js 与 src/style.css · 无真实会员权益</div></div></div>
@@ -193,6 +192,12 @@ window.OpenDeskTool={root,demoMode:"R04A_AUTHORIZED_MEDIA",demoScene:scene,setSt
  await Promise.resolve();
  if(op==='videoSVIP.watch'){watching=!['permission','watchfail'].includes(scene);return {watching};}
  if(op==='videoSVIP.stop'){watching=false;return {stopped:true};}
+ if(op==='videoSVIP.openOfficial'){
+  const current=page[scene];
+  if(paused||scene==='permission'||current?.recognitionState!=='recognized'||args.revision!==current.contentRevision)
+   throw Object.assign(Error('原站地址已失效'),{code:'E_DOCUMENT_STALE'});
+  return {preview:true};
+ }
  if(op==='videoSVIP.inspect'){
   if(scene==='permission')throw Object.assign(Error('模拟：网站访问权限不足'),{code:'E_VIDEO_SITE_ACCESS'});
   if(scene==='inspectfail')throw Error('模拟：网页读取失败，请打开视频页面后重新识别');

@@ -19,6 +19,17 @@
 .vp-current .vp-help{font-size:11px}
 .vp-current .vp-help p{overflow-wrap:anywhere}
 .vp-evidence{min-width:0}
+#vp-recheck{justify-self:start}
+#vp-recheck[hidden]{display:none}
+.vp #vp-copy[hidden],.vp #vp-copy-feedback[hidden]{display:none}
+.vp-route,.vp-section-title,.vp-member-row{flex-wrap:wrap}
+.vp-route>div,.vp-section-title span,.vp-form label{min-width:0;overflow-wrap:anywhere}
+.vp-member-row span{overflow-wrap:anywhere}
+.vp-tabs button{min-width:0;overflow-wrap:anywhere}
+@media(max-width:220px){
+ .vp .vp-form{grid-template-columns:minmax(0,1fr)}
+ .vp .vp-main-actions #vp-open{flex-basis:100%}
+}
 @media(max-width:320px){.vp{padding:8px;gap:10px}.vp-current{padding:10px}.vp-title{font-size:15px}.vp-subline{gap:6px}}
 @media(prefers-color-scheme:dark){.vp-state[data-kind=ready]{color:#7bd3ad}.vp-state[data-kind=warn]{color:#e4bb77}}
 

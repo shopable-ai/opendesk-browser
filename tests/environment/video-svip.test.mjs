@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {pageVideoSVIP,requestVideoSVIP} from '../../projects/video-svip/trusted/host.js';
+import {openVideoSVIPOfficial,pageVideoSVIP,requestVideoSVIP} from '../../projects/video-svip/trusted/host.js';
 import {VIDEO_SVIP_CAPABILITY,VIDEO_SVIP_ID,VIDEO_SVIP_SITES,
-  VIDEO_SVIP_VERSION,videoSVIPSiteFor} from '../../projects/video-svip/trusted/policy.js';
+  videoSVIPSiteFor} from '../../projects/video-svip/trusted/policy.js';
 import {admitsOfficialVideoSVIP,VIDEO_SVIP_MARKET_ID} from '../../projects/video-svip/trusted/admission.js';
 import {createSidebarToolPackage,encodeSidebarToolPackage} from '../../scripts/build-sidebar-tool.mjs';
 import {describeBundle} from '../../scripts/bundle-provenance.mjs';
@@ -81,7 +81,7 @@ function fixture(url=urls.tencent,doc=mockDocument()){
 test('R0.3 package capability and official catalog are bound to one source',async()=>{
  const config=JSON.parse(await read('tool.config.json'));
  assert.equal(config.id,VIDEO_SVIP_ID);
- assert.equal(config.version,VIDEO_SVIP_VERSION);
+ assert.equal((await createSidebarToolPackage('projects/video-svip')).version,config.version);
  assert.deepEqual(config.capabilities,['currentPage.read','page.videoContext','storage.local']);
  assert.deepEqual(config.files,{html:'src/index.html',css:'src/style.css',js:'src/main.js'});
  const catalog=JSON.parse(await readFile(new URL('../../official-tools/catalog.json',import.meta.url),'utf8'));
@@ -90,6 +90,22 @@ test('R0.3 package capability and official catalog are bound to one source',asyn
  assert.equal(entries[0].project,'projects/video-svip');
  assert.equal(officialSourceProjectPath(VIDEO_SVIP_ID),'projects/video-svip');
  assert.equal(catalog.tools.some(row=>row.id==='video-pass'),false);
+});
+
+test('opening uses a freshly recognized official URL and refuses stale or revoked reads',async()=>{
+ const url='https://www.bilibili.com/zh-Hans/bangumi/play/ep3854821?from_spmid=example#player';
+ const options=fixture(url,mockDocument({title:'示例作品'}));
+ const {options:env,state}=options,tabs=[];
+ env.api.tabs={create:async params=>{tabs.push(params);return {id:7};}};
+ const {contentRevision:revision}=await requestVideoSVIP({...env,operation:'videoSVIP.inspect'});
+ await assert.rejects(openVideoSVIPOfficial(env,{revision,url:'https://example.org/'}),{code:'E_SCHEMA'});
+ assert.deepEqual(await openVideoSVIPOfficial(env,{revision}),{opened:true});
+ assert.deepEqual(tabs,[{url:'https://www.bilibili.com/zh-Hans/bangumi/play/ep3854821',windowId:2,active:true}]);
+ state.doc=mockDocument({title:'同一地址的新作品'});
+ await assert.rejects(openVideoSVIPOfficial(env,{revision}),{code:'E_DOCUMENT_STALE'});
+ state.allowed=false;
+ await assert.rejects(openVideoSVIPOfficial(env,{revision}),{code:'E_VIDEO_SITE_ACCESS'});
+ assert.equal(tabs.length,1);
 });
 
 test('all five domestic fixtures plus YouTube and Netflix use reviewed DOM adapters',async()=>{
@@ -277,11 +293,11 @@ test('video SVIP admission follows the reviewed installation without a current r
  const bytes=encodeSidebarToolPackage(tool);
  const sha256=createHash('sha256').update(bytes).digest('hex');
  const release={id:VIDEO_SVIP_MARKET_ID,toolId:VIDEO_SVIP_ID,
-   version:VIDEO_SVIP_VERSION,packagePath:'official-tools/video-svip/video-svip.opendesk-tool.json',
+   version:tool.version,packagePath:'official-tools/video-svip/video-svip.opendesk-tool.json',
    sha256,bytes:bytes.length,capabilities:tool.capabilities};
  const expectedEpoch='video-svip-epoch';
  const good={tool,release,installed:[tool],
-   provenance:{[VIDEO_SVIP_ID]:{marketId:VIDEO_SVIP_MARKET_ID,version:VIDEO_SVIP_VERSION,sha256}},
+   provenance:{[VIDEO_SVIP_ID]:{marketId:VIDEO_SVIP_MARKET_ID,version:tool.version,sha256}},
    enableRecords:{},epochs:{[VIDEO_SVIP_ID]:expectedEpoch},expectedEpoch};
  assert.equal(await admitsOfficialVideoSVIP(good),true);
  const older={...tool,version:'0.0.1'},local={...tool,js:tool.js+'/* reviewed local edit */'};

@@ -135,7 +135,7 @@ async function main(){
 
   await scene('tencent');
   const official=await observation();
-  assert.match(official.status,/OFFICIAL_LINK_AVAILABLE/);
+  assert.match(official.status,/可打开原站.*权益未知.*播放未核验/);
   assert.equal(official.src,'');
   report('official_link_only',{status:official.status,srcEmpty:true});
 
@@ -148,13 +148,11 @@ async function main(){
   await scene('r04a-fallback');
   await cdp.click('#vp-source-play');
   let recovery=await eventually(observation,
-   value=>/视频帧|再次点击播放|均明确失败|结果不可确认/.test(value?.status||''),
+   value=>/视频帧|新的播放操作|均明确失败|结果不可确认/.test(value?.status||''),
    '404 fallback outcome');
   const initial=recovery.status;
-  if(/再次点击播放/.test(initial)){
-   // An explicit fresh gesture must select the *backup*, not replay the broken first source.
-   await cdp.click('#vp-watch .vp-source-card details summary');
-   await cdp.click('#vp-source-list button');
+  if(/新的播放操作/.test(initial)){
+   await cdp.click('#vp-source-play');
    recovery=await eventually(observation,value=>/视频帧/.test(value?.status||''),
     'manual gesture for backup');
   }
@@ -167,6 +165,7 @@ async function main(){
   const failed=await eventually(observation,
    value=>/均明确失败|结果不可确认/.test(value?.status||''),'both broken sources');
   assert.match(failed.status,/均明确失败/);
+  assert.match(failed.status,/媒体文件无法加载|视频加载中断|视频解码失败/);
   report('all_failed',{status:failed.status,proof:failed.proof});
 
   for(const name of ['r04a-unauthorized','r04a-region','r04a-entitlement']){
@@ -176,7 +175,7 @@ async function main(){
   }
   await scene('r04a-unknown');
   const unknown=await observation();
-  assert.match(unknown.status,/UNKNOWN/);assert.equal(unknown.src,'');
+  assert.match(unknown.status,/无法观测跨站媒体/);assert.equal(unknown.src,'');
   report('unobservable_iframe',{status:unknown.status});
 
   await scene('r04a-manual');

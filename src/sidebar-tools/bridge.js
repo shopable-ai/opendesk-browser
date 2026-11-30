@@ -213,7 +213,7 @@ export function initSidebarToolSandbox() {
       apply(currentTargetGetter,aiKey,[])!==null?aiKey:exportClick;
     const clickTimeStamp=gesture&&timeStampGetter?apply(timeStampGetter,gesture,[]):null;
     const direct=exportPort&&!disposed&&timeStampGetter&&
-      (operation==='browser.clipboard.writeText'||operation==='browser.downloads.text'||operation==='localTasks.export'||operation==='browser.cookies.observe.start'||operation==='ai.generate'||operation==='ai.settings.open'||operation==='tool.page.open'||operation==='tasks.configure')&&
+      (operation==='browser.clipboard.writeText'||operation==='browser.downloads.text'||operation==='localTasks.export'||operation==='browser.cookies.observe.start'||operation==='ai.generate'||operation==='ai.settings.open'||operation==='tool.page.open'||operation==='tasks.configure'||operation==='videoSVIP.openOfficial'&&toolId==='video-svip')&&
       gesture&&apply(trustedGetter,gesture,[])===true&&
       apply(currentTargetGetter,gesture,[])!==null&&
       finite(clickTimeStamp)&&!apply(setHas,consumedClickTimeStamps,[clickTimeStamp]);
@@ -230,7 +230,7 @@ export function initSidebarToolSandbox() {
       const exporting=operation==='browser.clipboard.writeText'||operation==='browser.downloads.text'||operation==='localTasks.export';
       // Companion handlers can write their own storage. Their effects, like
       // those of other writes outside the Browser catalog, can be unknown.
-      const browserWrite=exporting||operation==='storage.set'||operation==='page.request'||operation==='tool.page.open'||browserOperation(operation)?.effectClass==='write'||
+      const browserWrite=exporting||operation==='storage.set'||operation==='page.request'||operation==='tool.page.open'||operation==='videoSVIP.openOfficial'||browserOperation(operation)?.effectClass==='write'||
         toolId==='cookie-editor'&&operation==='cookieAccount.switch';
       const timeoutMs=sidebarToolRequestTimeout(operation,toolId);
       const timeout=later(()=>{
@@ -362,6 +362,8 @@ export function initSidebarToolSandbox() {
     const port=consumeRequestGesture(operation);
     if(operation==='tasks.configure'&&!port)
       return rejected(exportError('E_USER_GESTURE_REQUIRED','请实际点击脚本的运行按钮'));
+    if(operation==='videoSVIP.openOfficial'&&!port)
+      return rejected(exportError('E_USER_GESTURE_REQUIRED','请点击「原站观看」打开当前视频'));
     return sendRequest(operation,payload,port);
   };
   const prepareRequest=(operation,factory)=>{

@@ -359,3 +359,32 @@ export async function requestVideoSVIP({api,tool,operation,payload={},currentPag
   return {siteId:site.id,siteName:site.name,domain:new URL(target.url).hostname,
     canonicalPageUrl:canonical(target.url),...second,partial};
 }
+
+// The host admits a single user click. The caller supplies only the revision
+// it displayed; the fixed document reader supplies the destination.
+export async function openVideoSVIPOfficial(options,payload){
+  if(!payload||Object.keys(payload).length!==1||typeof payload.revision!=='string'||
+     !/^[a-f0-9]{8}$/.test(payload.revision))
+    throw fail('E_SCHEMA','需要当前视频的识别版本');
+  const {api,currentPageTarget,assertCurrent,assertInstalled}=options;
+  if(typeof api?.tabs?.create!=='function')
+    throw fail('E_VIDEO_UNAVAILABLE','此浏览器无法打开原站标签页');
+  const target=currentPageTarget.capture();
+  const result=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+  const site=videoSVIPSiteFor(result.canonicalPageUrl);
+  if(result.recognitionState!=='recognized'||!result.title||result.contentRevision!==payload.revision||
+     !site||site.id==='fixture'||!result.canonicalPageUrl.startsWith('https://'))
+    throw fail('E_DOCUMENT_STALE','视频已变化或原站地址尚未确认，请重新识别');
+  const origin=new URL(result.canonicalPageUrl).origin;
+  await assertInstalled();
+  if(!await api.permissions.contains({origins:[origin+'/*']}))
+    throw fail('E_VIDEO_SITE_ACCESS','网站访问权限已撤销');
+  await currentPageTarget.revalidate(target);
+  assertCurrent();
+  let tab;
+  try{tab=await api.tabs.create({url:result.canonicalPageUrl,windowId:target.windowId,active:true});}
+  catch{throw fail('E_OUTCOME_UNKNOWN','原站打开结果未知，请核对 Chrome 标签页');}
+  if(!Number.isSafeInteger(tab?.id))
+    throw fail('E_OUTCOME_UNKNOWN','Chrome 未确认原站标签页，请核对实际结果');
+  return {opened:true};
+}

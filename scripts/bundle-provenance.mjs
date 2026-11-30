@@ -324,10 +324,10 @@ function reviewedCompiledVideoSpeed(target,path,root){
 
 // R0.3 Video SVIP: exactly three first-party, immutable source blobs may
 // enter ONLY the existing Side Panel Host; never the SW, sandbox or Page Relay.
-// Runtime admission independently checks official package SHA and revoke epoch.
+// Runtime admission independently checks the installed package and revoke epoch.
 const compiledVideoSVIPInputs=Object.freeze({
   'projects/video-svip/trusted/policy.js':'d4e15a9ef998a4d2e0c28fdf63accfdd0b081484',
-  'projects/video-svip/trusted/host.js':'a395a0b0a3453993627890cf580061f96e2a8fb5',
+  'projects/video-svip/trusted/host.js':'c95a0229ff592d33131198d81b89754a334b490e',
   'projects/video-svip/trusted/admission.js':'6f28e8a0892dc2057c1110827c5da093c7d618e5'
 });
 function reviewedCompiledVideoSVIP(target,path,root){

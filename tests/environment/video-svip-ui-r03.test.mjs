@@ -19,7 +19,7 @@ function harness(request){
  const ids=['vp-flash','vp-title','vp-provider','vp-episode','vp-page-state','vp-route-state',
    'vp-open','vp-copy','vp-stop','vp-manual-wrap','vp-evidence-text','vp-member-provider',
    'vp-member-save','vp-member-list','vp-member-form','vp-member-expiry','vp-watch',
-   'vp-member','vp-refresh','vp-recheck','vp-manual'];
+   'vp-member','vp-refresh','vp-recheck','vp-manual','vp-copy-feedback'];
  const nodes=new Map(ids.map(id=>[id,element(id)]));
  const tabs=['watch','member'].map(mode=>{
    const button=element('tab-'+mode);button.dataset.vpTab=mode;return button;

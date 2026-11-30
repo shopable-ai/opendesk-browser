@@ -116,7 +116,11 @@ async function harness(scene = 'tencent', {clipboard = true, product = true, int
   let timerId = 0;
   const sandbox = {document, window, location, URL, URLSearchParams, structuredClone,
     console, queueMicrotask, AbortController, Event: class { constructor(type) { this.type = type; } },
-    navigator: {clipboard: {writeText: async text => { if (!clipboard) throw Error('clipboard denied'); copied.push(text); }}},
+    navigator: {clipboard: {writeText: async text => {
+      if (typeof clipboard === 'function') await clipboard(text);
+      else if (!clipboard) throw Error('clipboard denied');
+      copied.push(text);
+    }}},
     setTimeout(fn, delay = 0) { const id = ++timerId; timers.set(id, {fn, delay}); return id; },
     clearTimeout(id) { timers.delete(id); }};
   // Browser window and globalThis share properties; preserve that for the bridge.
@@ -194,15 +198,14 @@ test('all original scenes execute actual Host + UI and expose only safe official
     const h = await harness(scene);
     for (const original of originalScenes) assert.ok(h.document.querySelectorAll('button').some(button => button.dataset.demo === original));
     const open = h.node('vp-open');
-    if (['permission', 'unsupported'].includes(scene)) {
+    if (['permission', 'unsupported', 'changing'].includes(scene)) {
       assert.equal(open.hidden, true); assert.equal(h.node('vp-copy').disabled, true);
     } else {
       assert.equal(open.hidden, false);
-      const url = new URL(open.href);
+      const url = new URL(open.title);
       assert.equal(url.protocol, 'https:');
       assert.ok(['v.qq.com', 'www.bilibili.com', 'www.youtube.com'].includes(url.hostname));
-      assert.equal(open.getAttribute('target'), '_blank');
-      assert.equal(open.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(open.getAttribute('type'), 'button');
     }
     if (scene === 'permission') assert.match(h.node('vp-page-state').textContent, /权限不足/);
     if (scene === 'tencent') {
@@ -290,6 +293,34 @@ test('unrecognized supplies no invented title or episode', async () => {
   assert.equal(value.recognitionState, 'unrecognized');
   assert.equal(h.node('vp-title').textContent, '未识别影片');
   assert.equal(h.node('vp-episode').textContent, '集数未知');
+  assert.equal(h.node('vp-open').hidden, true);
+  assert.equal(h.node('vp-copy').disabled, true);
+  assert.equal(h.node('vp-recheck').hidden, false);
+});
+
+test('a delayed clipboard failure cannot reveal the previous link after a page change', async () => {
+  let denyClipboard;
+  const h = await harness('tencent', {clipboard: () => new Promise((_, reject) => { denyClipboard = reject; })});
+  await h.click('vp-copy');
+  await h.choose('bilibili');
+  denyClipboard(Error('clipboard denied'));
+  await h.flush();
+  assert.match(h.node('vp-open').title, /bilibili/);
+  assert.equal(h.node('vp-manual-wrap').hidden, true);
+  assert.equal(h.node('vp-manual').value, '');
+  assert.equal(h.node('vp-copy-feedback').hidden, true);
+});
+
+test('a video change cannot replace the provider of a membership draft', async () => {
+  const h = await harness('tencent');
+  const provider = h.node('vp-member-provider');
+  provider.value = 'iqiyi';
+  provider.fire('change');
+  h.node('vp-member-expiry').value = '2032-01-02';
+  h.node('vp-member-expiry').fire('input');
+  await h.choose('bilibili');
+  await h.click('vp-member-save');
+  assert.equal((await reads(h)).value.find(row => row.expiry === '2032-01-02').id, 'iqiyi');
 });
 
 test('YouTube demo uses an explicit demo title and a watch URL with unknown episode', async () => {
@@ -304,15 +335,28 @@ test('copy succeeds through clipboard and fallback selects the same official lin
   for (const clipboard of [true, false]) {
     const h = await harness('youtube', {clipboard}); await h.click('vp-copy');
     if (clipboard) {
-      assert.deepEqual(h.copied, [h.node('vp-open').href]);
+      assert.deepEqual(h.copied, [h.node('vp-open').title]);
       assert.equal(h.node('vp-manual-wrap').hidden, true);
     } else {
       assert.equal(h.node('vp-manual-wrap').hidden, false);
-      assert.equal(h.node('vp-manual').value, h.node('vp-open').href);
+      assert.equal(h.node('vp-manual').value, h.node('vp-open').title);
       assert.equal(h.node('vp-manual').focused, true);
       assert.equal(h.node('vp-manual').selected, true);
     }
   }
+});
+
+test('the official link sends only the displayed revision and discards a stale receipt',async()=>{
+  let finish;
+  const h=await harness('bilibili',{intercept(op,args,request){
+    if(op==='videoSVIP.openOfficial')return new Promise(resolve=>{finish=resolve;});
+    return request(op,args);
+  }});
+  await h.click('vp-open');
+  assert.deepEqual(h.calls.find(row=>row.op==='videoSVIP.openOfficial')?.args,{revision:'00000002'});
+  await h.choose('tencent');
+  finish({opened:true});await h.flush();
+  assert.equal(h.node('vp-copy-feedback').hidden,true);
 });
 
 test('document Escape closes details/manual copy and restores summary/copy focus in the manual DOM', async () => {
