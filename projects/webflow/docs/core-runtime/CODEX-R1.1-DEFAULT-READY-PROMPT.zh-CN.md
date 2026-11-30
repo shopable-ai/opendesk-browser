@@ -9,7 +9,7 @@ GrayDove 安装后 Web Flow 自动提供并默认启用，不另装应用、不�
 默认启用不是执行授权；保留 Chrome 权限、用户停用/撤权、安装及任务身份、防重放与 UNKNOWN 围栏。
 
 ## 2. 已完成（禁止跨对话重复）
-真实仓库主要源码审计、内置交付/生命周期/状态机/事件协议/测试矩阵与 S1–S12 设计已经提交；并行 Observability R1.1 补强及独立评审入口已保存，R12.1 三种回填业务已有实现，历史验证及未验收项见原执行卡，不重新开发。新增独立 HTML 交互预览（projects/webflow/preview/core-runtime-diagnostics-r1.html），154 个模拟布局组合及主要交互通过，不重复设计 UI。当前产品仍 NOT_ACCEPTED；设计与模拟预览不等于产品验收。
+真实仓库主要源码审计、内置交付/生命周期/状态机/事件协议/测试矩阵与 S1–S12 设计已经提交；并行 Observability R1.1 补强及独立评审入口已保存，R12.1 三种回填业务已有实现，历史验证及未验收项见原执行卡，不重新开发。已有交互预览在原主入口 projects/webflow/preview/index.html 上增量整合诊断；原三页及业务交互保留，JS 模拟 DOM 回归已通过，整合候选真实 Chromium 布局待测。原独立 preview/core-runtime-diagnostics-r1.html 只作历史参考，其154个布局组合不能替代整合预览验收；用户上一版诊断评分约85，不重复设计原有 UI。当前产品仍 NOT_ACCEPTED；设计与模拟预览不等于产品验收。
 先读根与项目 AGENTS、README、原产品合同和执行计划；本目录 ARCHITECTURE-AUDIT.zh-CN.md、CORE-RUNTIME-DESIGN.zh-CN.md（特别文末框架先行合同及 R1.1 Observability 补强）、ACCEPTANCE-MATRIX.zh-CN.md。核对基线以来相关差量及已有证据，仅针对未通过、未验证、实现变化或证据失效的事项继续。不得再写全量架构报告或将独立 Observability 设计复核任务混入本批实施。
 
 ## 3. 本轮优先级：真实底层框架，不是 UI

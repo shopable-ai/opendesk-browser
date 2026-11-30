@@ -12,6 +12,8 @@
 
 ## 并行专题设计入口：Web Flow 核心默认可用与诊断 R1（2026-11-30）
 
+> 2026-11-30 原页面增量：用户对独立诊断页评分约85，要求保留原页面。已将诊断增量并入 [原主预览](../preview/index.html)，旧独立 HTML 留作历史对照；原三页及业务函数保留。JS 语法与模拟 DOM 交互通过，真实整合预览 Chromium/产品验收未测。后续仍先完善 F1–F5 底层框架，不重复实现原三页及 R12.1。
+
 - 这是独立核心运行体系设计交接，不替代下面 R12.1 执行卡，不宣称旧 goal 已暂停或已验收。唯一产品 owner 仍为 projects/webflow。
 - [源码审计](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [运行体系设计](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [测试与评分门禁](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [R1.1 接续执行提示词](core-runtime/CODEX-R1.1-DEFAULT-READY-PROMPT.zh-CN.md)。
 - 本轮已完成主要源码审计与设计候选。Web Flow 随包预装声明已证实，核心任务默认供应、独立就绪及诊断尚未完成验证；实际产品 NOT_ACCEPTED，设计初评 90.5/100。无新构建、Node、Chrome或性能实测；仅写文档。
