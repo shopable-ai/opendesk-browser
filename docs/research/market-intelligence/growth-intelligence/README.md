@@ -1,0 +1,22 @@
+# OpenDesk Growth Intelligence — R1-E seed (2026-11-30)
+
+状态 PARTIAL / NOT_ACCEPTED。此子目录是原 docs/research/market-intelligence/ 的运营与商业化证据层，不是新扩展、独立应用或另一套 canonical 机会账本。
+
+## 目标
+1. 找到 2024—2026 年仍有效的低成本获客方式：商店搜索、SEO、场景内容、达人/联盟、社区、邮件及产品自传播；用真实案例而非平台流量推测。
+2. 找到有真实需求、可收费、可低成本开发和维护的扩展产品，分别评估流量价值与利润机会，形成下一轮实际开发排序。OneTab 仅是历史参照。
+3. 将公开增长/收入证据、渠道、工具和验证实验持续沉淀，可追溯、可增量、不重复立项。
+
+## 已有基线
+先读 ../RESEARCH-STATE.zh-CN.md、../R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md、../DATA-SOURCES.zh-CN.md；复用既有机会记录及 docs/product/browser-extension-ecosystem 的 canonical register（以当前仓库为准）。R1-D 下载/校验/Parquet Top1000 仍待实际完成。本轮核对 Extension Tracker 2026-11-29 发布目录：312469 扩展记录（含非 live）、1223647 历史、707552 变更。文件未下载，不能称已入库；历史从 2026-09-26 起，精确 90 日基期可能缺失。
+
+## 本次新增实质成果
+- data/case-evidence.csv：6 个产品的 12 条来源明确的规模/增长/收入/渠道证据。并非 6 个都确认盈利。OneTab WIPO PDF 第2页已查；Immersive Translate/Sider 官网合作条款已查；Pretty Prompt 公司时间线和 Tailscan 访谈已查；Superpower 访谈直接访问受限，仅以索引原文摘录作为自述线索。
+- data/tool-register.csv：13 个工具/来源候选，包含权限、许可及验收限制；无安装或生产集成。
+- data/channel-register.csv：8 条渠道路线，已验证案例证据与假设严格分离；没有声称真实获客成本或收入贡献。
+
+下一轮逐条补 product_id/store_id、地区、观测日期、来源等级、指标口径、原始链接、独立交叉证据。收入、MRR、利润、GMV、定价、累计下载、商店用户、WAU 不可混用；缺失留空，不以假设补值。查证真实失败案例，避免幸存者偏差。推广及收入信息与现有 OPP 去重后关联，不新增重复账本。
+
+## 下一轮执行
+P0：读并审计 Marketing Skills 的 reverse-engineer-marketing / competitor-profiling / customer-research / influencer-marketing / pricing 等实际 SKILL.md，记录 commit、许可、权限和输入输出。首批 20 个新案例（以 2024—2026 证据为主），至少 5 个有收入自述或更强证据、30 条近期真实推广内容/合作证据、20 个合规公开创作者候选；此为目标而非已实现数字。若 R1-D 全量尚未完成，并行使用公开榜候选、标明样本偏差；交给本地 Codex 完成数据下载、哈希校验和排名，禁止重复基础数据源搜索。
+P1：形成流量型/盈利型/战略型候选 Top20，给出目标客户、付费动机、竞品价格、差异、开发/维护成本、单位经济模型及最低成本验证实验，排名只能作为研究假设。按证据评分，未确认收入不得伪造。渠道推广适用性需区分国内外、B2C/B2B；不自动发帖、不私信、不采集非公开个人数据、不绕过平台访问限制、不未经授权商业使用受限代码或数据。没有批准不得购买服务、安装第三方 Skill 或启动任务。
