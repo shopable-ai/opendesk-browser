@@ -1,3 +1,12 @@
+## 并行专题设计入口：Web Flow 核心默认可用与诊断 R1（2026-11-30）
+
+- 这是独立核心运行体系设计交接，不替代下面 R12.1 执行卡，不宣称旧 goal 已暂停或已验收。唯一产品 owner 仍为 projects/webflow。
+- [源码审计](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [运行体系设计](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [测试与评分门禁](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [R1.1 接续执行提示词](core-runtime/CODEX-R1.1-DEFAULT-READY-PROMPT.zh-CN.md)。
+- 本轮已完成主要源码审计与设计候选。Web Flow 随包预装声明已证实，核心任务默认供应、独立就绪及诊断尚未完成验证；实际产品 NOT_ACCEPTED，设计初评 90.5/100。无新构建、Node、Chrome或性能实测；仅写文档。
+- 下一条独立操作：全新真实 Chrome 配置安装扩展、侧栏关闭，检查核心注册与 ChatGPT 监听/必要Task，采集原始基线，再修复真实阻塞。优先本地核心路径、任务供应与升级兼容，不重复研发 R12.1 回填。完整 UI/日志及最终性能留后续批次。证据与进度仍登记本执行计划。
+
+---
+
 ## 最新接续执行卡：R12.1 三种回填模式（2026-11-29）
 
 - **任务 ID：** OD-WEBFLOW-R12.1-OPTIONAL-RETURN-COMPLETION。
