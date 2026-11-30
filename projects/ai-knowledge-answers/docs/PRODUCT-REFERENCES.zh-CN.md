@@ -26,6 +26,18 @@
 
 固定源码许可采用 [统一开源审计](../../../docs/research/ai-business-intelligence/OPEN-SOURCE-REVIEW.zh-CN.md) 的核查而不是下方早期线索：XY-01 `540bbc26cf02ee6348d997843942776a9be9460b` 根 GPL-3.0；XY-02 `89cfe973954e1ecd3b0dd6c93b1ae8d4a12716a5` 根 AGPL-3.0；EC-01 `172f67867bcf2bc2d2d41400009655fd813f001c` README 称 MIT 但固定树无根 LICENSE，直接复用仍阻塞许可核查。只采用产品设计思路，无第三方代码复制、运行或新授权。Desktop 路线只读，CHANNEL-R4、QUERY-Q1 不重复。
 
+## 新增：人工客服回复副驾驶交互研究（2026-11-30）
+
+本轮新增的独立研究文档：[REPLY-COPILOT-INTERACTION-RESEARCH.zh-CN.md](REPLY-COPILOT-INTERACTION-RESEARCH.zh-CN.md)。
+
+该文档专门保存：
+- Intercom Copilot、Zendesk Agent Copilot / Suggested first replies、Freshdesk / Freshservice Freddy AI 的官方交互模式和生命周期注意事项。
+- Chatwoot、Konversio、FusterAI、SupportLoop 的实际核验源码路径、可借鉴点与许可证边界。
+- A/B/C 三种回复编辑模式的比较，以及 320px / 380px 跨应用侧栏的设计建议。
+- 唯一草稿编辑区、建议切换、知识引用、AI 改写、外部草稿覆盖保护、填入失败和人工发送边界。
+
+**归属约束：** 该研究的共享草稿 C 方案主要面向 Desktop `examples/ai-customer-support/` 的跨应用侧栏原型验证。Browser `projects/ai-knowledge-answers/` 不因此新增第二个客服产品、第二编辑器或新 Tab；其现有 R1.1 手动问答核心链和权限/Host 合同仍由 [REQUIREMENTS.zh-CN.md](../REQUIREMENTS.zh-CN.md) 管理。跨产品商业数据与完整许可证审计仍留在统一研究目录，不复制到本产品目录。
+
 ## 1. 原始目标与产品定位
 
 利用已有浏览器扩展与桌面客户端，在客服原有工作环境内完成客户问题理解、业务知识查询、可信回复生成、人工审核和获准的回复操作。研究知识库、AI 客服、智能话术、销售助手和垂直电商产品已经验证的付费需求，先选择一类客户、一个高频任务和一个最小可收费闭环，再决定是否独立商业化知识库。
