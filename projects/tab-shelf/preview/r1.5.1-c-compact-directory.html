@@ -54,14 +54,13 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .tab-title{font-size:12px}.domain{margin-top:2px;color:#96a0ad;font-size:10px}
 .tab-restore{flex:none;color:#6d7e96;font-size:10px;white-space:nowrap}
 .rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
-.rename input{width:100%;min-width:0;height:27px;padding:0 7px;border:1px solid #b9c9e6;border-radius:5px}
+.rename input{flex:1;width:1px;min-width:0;height:27px;padding:0 7px;border:1px solid #b9c9e6;border-radius:5px}
 .rename button{height:27px;padding:0 7px;border:1px solid #dce4ef;border-radius:5px;background:white;color:#52637b;font-size:10px;white-space:nowrap}
 .rename .save{border-color:#315fca;background:#315fca;color:white}
 .create{display:flex;gap:5px;margin:0 0 9px;padding:8px;border:1px solid #e7ebf1;border-radius:7px;background:#fafbfd}
 .create input{flex:1;min-width:0;height:31px;padding:0 8px;border:1px solid #dbe1e9;border-radius:6px}
 .create button{padding:0 9px;border:1px solid #315fca;border-radius:6px;background:#315fca;color:white;font-size:11px}
 .create .cancel{border-color:#e1e6ed;background:white;color:#788596}
-.empty{padding:18px 10px;color:#8994a3;text-align:center;font-size:11px}
 .toast{position:fixed;left:50%;bottom:18px;z-index:30;max-width:calc(100vw - 28px);transform:translateX(-50%);padding:9px 13px;border-radius:8px;background:#263447;color:white;font-size:12px;opacity:0;pointer-events:none;transition:opacity .15s}
 .toast.show{opacity:1}
 .modal-bg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:15px;background:#18243855}
@@ -129,7 +128,6 @@ var openTabs=12,expandedFolder=2,creating=false,editing=null,dialogAction=null,m
 function folderName(id){var f=folders.find(function(x){return x.id===id});return f?f.name:'未分类'}
 function formatTime(s){var d=new Date(s);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function groupName(g){return g.userName||formatTime(g.createdAt)}
-function totalTabs(){return groups.reduce(function(n,g){return n+g.tabs.length},0)}
 function stats(id){var a=groups.filter(function(g){return g.folder===id});return{groups:a.length,tabs:a.reduce(function(n,g){return n+g.tabs.length},0)}}
 function toast(s){var n=$('toast');n.textContent=s;n.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){n.classList.remove('show')},1900)}
 function tabHtml(t){return '<button class="tab" data-action="restore-one" data-tab="'+esc(t.id)+'" aria-label="恢复网页：'+esc(t.title)+'"><span class="favicon">'+esc(t.mark)+'</span><span class="tab-info"><span class="tab-title">'+esc(t.title)+'</span><span class="domain">'+esc(t.host)+'</span></span><span class="tab-restore">恢复</span></button>'}
@@ -151,7 +149,7 @@ function batchHtml(g){
 function folderHtml(f){
  var opened=f.id===expandedFolder,s=stats(f.id),isEditing=editing==='folder:'+f.id;
  var batches=groups.filter(function(g){return g.folder===f.id}).sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});
- var body=opened?(batches.length?batches.map(batchHtml).join(''):'<div class="empty">空目录</div>'):'';
+ var body=opened&&batches.length?batches.map(batchHtml).join(''):'';
  var folderLabel='<span class="folder-name">'+esc(f.name)+'</span>';
  var rename=isEditing?renameForm('folder',f.id,f.name):'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称">'+editSvg+'</button>';
  var meta=s.groups?s.groups+' 次收纳 · '+s.tabs+' 个网页':'空目录';
@@ -160,7 +158,7 @@ function folderHtml(f){
  '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info">'+folderLabel+
  '<span class="folder-meta">'+meta+
  '</span></span><span class="chevron" aria-hidden="true">›</span></button>'+rename+'</div>'+
- (opened?'<div class="folder-body">'+body+'</div>':'')+'</section>';
+ (opened&&batches.length?'<div class="folder-body">'+body+'</div>':'')+'</section>';
 }
 function render(){
  $('openCount').textContent=openTabs;
