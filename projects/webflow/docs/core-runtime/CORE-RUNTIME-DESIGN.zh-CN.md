@@ -28,7 +28,7 @@ Worker 在同步入口注册必要 listeners；核心配置/本地资源/原账�
 候选比较：放设置不易找到；概览全量过载；记录混淆业务历史和技术诊断；推荐 Web Flow 内增加第4页诊断，保持宿主顶层导航、现有运行与授权。概览=能否使用；脚本=可用任务；记录=业务结果；诊断=为何不运行。禁止重复统计或第五页。
 概览只显示内置/启用、核心 Runtime、当前页、监听、任务可执行性/审阅、最近健康与结果、未解异常入口。故障时宿主最小提示仍可访问。
 诊断上方紧凑状态：扩展/注册、Runtime、当前 Tab、Content/Observer、Trigger、Scheduler、最近结果；错误优先显示原因及合法下一步。时间线按一次 correlationId 查看；列表展示时间、事件、级别；详情展开来源/阶段/ID/耗时/error/upstream/downstream；筛选级别/阶段/事件，搜索、复制、导出脱敏 JSON、清理（不影响业务）、单次执行全链。Standard 基础全链及导出，Developer 可按需详细协议/受控测试注入；核心一致。
-320/380 宽度、4语言、长错误折行、键盘 Tab/箭头/焦点、虚拟或分页列表（按实测选择）、连续日志有界刷新、关闭重开读回。保留原三页行为，诊断操作不授予任务权限。交互示例（模拟，不是真实事件）：核心已注册/base Runtime ready/ChatGPT Observer 正常/目标 Task 未注册 → 总体 DEGRADED → 检查安装绑定而非重发候选。原对话交互预览未保存为产品 HTML；下一轮 UI 实施需提供正式可交互候选并做 Chrome 验证，不在本次文档提交中创建第二个产品。
+320/380 宽度、4语言、长错误折行、键盘 Tab/箭头/焦点、虚拟或分页列表（按实测选择）、连续日志有界刷新、关闭重开读回。保留原三页行为，诊断操作不授予任务权限。交互示例（模拟，不是真实事件）：核心已注册/base Runtime ready/ChatGPT Observer 正常/目标 Task 未注册 → 总体 DEGRADED → 检查安装绑定而非重发候选。本专题已有独立交互 HTML 候选（见文末最新实施顺序）；正式 UI 实施仍需按真实框架数据接入并做 Chrome 验证，不创建第二个产品。
 ## 6. 反方审计
 P0 否决：默认启用扩权、历史回复/返回结果递归触发、丢ACK重发、第二执行权威、静默升级授权、虚假READY、敏感日志。P1：远程非核心依赖、DOM高频扫描、日志写入竞争、正常休眠误报、无宿主入口、edition分叉、旧版本被错误拒绝。P2：UI过度设计。所有风险须有对应负例；单个事件/单次最终成功不能证明整链。优先完成核心默认可用，再快速就绪/恢复、诊断事件、UI与最终验收。
 
@@ -214,3 +214,19 @@ Edition 实现前置：
 - Trace/Log 数据模型参考：[OpenTelemetry Logs Data Model](https://opentelemetry.io/docs/specs/otel/logs/data-model/)；[OpenTelemetry Trace Data Model](https://opentelemetry.io/docs/specs/otel/trace/data-model/)。
 
 采用标准的数据语义，不代表引入对应 SDK、Collector、云端服务或第三方遥测。
+
+## 核心默认可用实施顺序（框架先行，2026-11-30）
+用户最新要求优先完善真实底层框架；不是重写整套宿主，也不是先在界面增加状态或日志。本节针对 R1.1-DEFAULT-READY 实施批次；前述 Observability R1.1 补强与独立设计复核卡继续保留，详细诊断以该合同为准，不重复造一份事件 Schema。
+| 顺序 | 框架职责与复用点 | 必须产生的可验证事实 |
+|---|---|---|
+| F1 核心交付与注册 | 官方目录、原安装事务与锁；核心本地资源与无关远程更新解耦；必要任务供应遵守原审阅合同 | 新装、升级时独立注册读回、实际应用/Task identity；不破坏停用/撤权 |
+| F2 启动与就绪协调 | SW 同步事件入口、原 Foundation 初始化、single-flight；非关键 UI 不参与 | 当前 boot 的真实 ready/degraded/failure，侧栏关闭也可验证；必要任务未注册不得总体 READY |
+| F3 页面监听 | 静态 ChatGPT 入口、原 adapter、native submission witness、Observer、当前文档身份；必要时受控补注入 | CONTENT_READY 与 OBSERVER_ATTACHED 独立回执；历史回复不能成为新请求 |
+| F4 任务接入与可靠执行 | 原 webTaskIngress、Trigger Ledger、Task Authority、RunHost、Durable Result | 原候选、消息发送/接收、来源/Task核验、原 Ledger 持久 ACK、可信批准、原 run/result 与业务读回；未授权不派发、UNKNOWN 只读核对 |
+| F5 最小诊断读取证据 | 从以上真实生产者投影状态及关键故障；不另建业务账本；仅经可信读取接口 | UI 未打开时可核对最小健康快照和失败阶段，明确来源与证据，不用模拟值 |
+最小读取语义：core health 含应用注册、baseRuntime、taskCapability、bootId、checkedAt、failureReason；page health 含 tabId/frameId/documentRef、permission、content、observer、checkedAt；request evidence 含 traceId、原 candidate/request/run/result 身份、既有权威状态及必要 ACK。优先组合现有 SDK/可信读取路径；必要新增接口遵守前述 diagnostics.snapshot/query 合同、可信 Edition 和 tool scope，禁止再建立同义 API。原权威写入/授权只能走原路径。健康和诊断读操作不创建任务。SDK gap 未证实时不重构框架。
+R1.1 只补首个真实任务所需 F1–F5 最小缺口；R1.2 完整恢复、R1.3 全链路诊断事件及有界存储、R1.4 UI/最终验收。已有有效原生证据的环节不重复改动；只处理实际剩余阻塞，保留 R12.1 与 Observability 独立执行卡。
+### 独立交互设计预览
+[core-runtime-diagnostics-r1.html](../../preview/core-runtime-diagnostics-r1.html) 为本专题独立静态候选，不覆盖原 preview/index.html，不是正式 UI 源码。Git blob SHA aa44bfbec8808897b4be1b0d72443ed00ef32d3c。
+Standard 保留概览/脚本/记录三页与简明状态，Developer 增加第四页诊断；预览可切换版本（仅模拟，不代表可信 Edition gate）。故障原因优先，12 个运行环节按需展开，事件时间线最新在前，支持级别/阶段/链路筛选、搜索、详情、复制、导出和二次确认清理。外部场景选择、宽度控制只属于预览工具，不进入正式产品侧栏。脚本/记录页只模拟状态，不替换原功能。预览事件是代表性示例，不是完整事件 Schema/生产采集链。
+实际检查：Linux Debian 13 Chromium 144.0.7559.96 / Playwright，使用 page.set_content 载入精确 HTML（环境策略阻止 file:// 导航，不声称已直接打开 file URL）。11 种场景 × 320/380px × Developer 4 页及 Standard 3 页，共 154 个布局组合，无横向溢出、无 pageerror；版本切换、Standard 不显示诊断入口、键盘 Tab 页切换、筛选、搜索、链路选择、详情展开、JSON 下载及内容、二次清理不改变业务状态、重置、正常及 UNKNOWN 记录检查通过。系统剪贴板复制未实测。仅模拟 HTML 证据，不是已安装扩展、真实 ChatGPT、性能基线、真实 Edition gate 或正式 UI 验收。360/400px、明暗主题、完整键盘/焦点、长列表性能等正式矩阵仍待测。

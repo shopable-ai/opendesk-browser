@@ -16,6 +16,7 @@
 - [源码审计](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [运行体系设计](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [测试与评分门禁](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [R1.1 接续执行提示词](core-runtime/CODEX-R1.1-DEFAULT-READY-PROMPT.zh-CN.md)。
 - 本轮已完成主要源码审计与设计候选。Web Flow 随包预装声明已证实，核心任务默认供应、独立就绪及诊断尚未完成验证；实际产品 NOT_ACCEPTED，设计初评 90.5/100。无新构建、Node、Chrome或性能实测；仅写文档。
 - 下一条独立操作：全新真实 Chrome 配置安装扩展、侧栏关闭，检查核心注册与 ChatGPT 监听/必要Task，采集原始基线，再修复真实阻塞。优先本地核心路径、任务供应与升级兼容，不重复研发 R12.1 回填。完整 UI/日志及最终性能留后续批次。证据与进度仍登记本执行计划。
+- **最新优先级（2026-11-30）：先完善真实底层框架，不先开发诊断 UI。** 按核心交付与注册 → Runtime 就绪 → 页面监听 → 原任务接入与执行 → 最小真实诊断读取证据推进；详细职责及边界见 [运行体系设计文末框架先行合同](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md)；原 R1.1 提示词已原位更新，避免竞争合同。新增 [独立交互预览 HTML](../preview/core-runtime-diagnostics-r1.html)，Standard 三页 / Developer 四页切换，154 个模拟布局组合和主要交互通过，系统剪贴板未测；未改业务、未运行真实扩展与 ChatGPT 验收，不升级产品评分。原 preview/index.html 保持不变。Observability 专项独立审查仍保留。
 
 ---
 
