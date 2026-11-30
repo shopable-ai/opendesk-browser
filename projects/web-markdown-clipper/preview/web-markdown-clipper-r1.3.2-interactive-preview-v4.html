@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Web Markdown Clipper R1.3.2 · 半透明追加区交互预览 V4</title>
+<style>
+:root{color-scheme:light;--blue:#2687e8;--sky:#43b9f5;--ink:#17202b;--muted:#718091;--line:#e2e8ef}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,select,textarea,input{font:inherit}
+button{cursor:pointer}
+.topbar{height:58px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:11px;padding:0 20px;position:sticky;top:0;z-index:10}
+.logo{width:30px;height:30px;border-radius:9px;background:#e8f4ff;color:#1675c7;display:grid;place-items:center;font-weight:800;font-size:18px}
+.topbar strong{font-size:15px}
+.tag{font-size:11px;color:#815814;background:#fff4dc;border:1px solid #f2dfb8;padding:3px 8px;border-radius:20px}
+.topnote{margin-left:auto;color:#84909d;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;max-width:1600px;margin:16px auto;padding:0 16px;align-items:start}
+.leftcol{min-width:0}
+.toolbar{background:#fff;border:1px solid var(--line);border-radius:11px;padding:9px 12px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar label{font-size:12px;color:var(--muted)}
+.toolbar select{height:31px;border:1px solid #dce2e9;border-radius:7px;background:#fff;padding:0 8px;color:#344253}
+.toolbtn{height:31px;border:1px solid #dce2e9;border-radius:7px;background:#fff;color:#344253;padding:0 10px;font-size:12px}
+.toolbtn:hover{background:#f5f9fd}
+.stage{background:#e9edf2;border:1px solid #dce2e9;border-radius:11px;overflow:auto;min-height:760px;padding:20px}
+.page{width:var(--page-width,800px);min-width:var(--page-width,800px);margin:0 auto;background:#fff;min-height:900px;padding:29px 36px 60px;box-shadow:0 2px 12px #1d2d3d0d;border:1px solid #e9edf2}
+.page-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #edf0f3;padding-bottom:14px;margin-bottom:24px}
+.page-head .crumb{font-size:12px;color:#8a96a4}
+.page-head .avatar{width:28px;height:28px;border-radius:50%;background:#e6efff;color:#3972c8;display:grid;place-items:center;font-size:12px}
+.page h1{font-size:25px;line-height:1.35;margin:0 0 10px;letter-spacing:-.4px}
+.page .sub{color:#8a96a4;font-size:12px;margin-bottom:25px}
+.demo-target{position:relative;margin:16px 0;padding:17px 20px;border:1px solid #e6eaf0;border-radius:10px;background:#fff}
+.demo-target h2{font-size:17px;margin:0 0 10px}
+.demo-target p{margin:8px 0;color:#364252;line-height:1.85}
+.demo-target ul{margin:8px 0 8px 20px;padding:0;color:#364252;line-height:1.8}
+.demo-target pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;border:1px solid #e9edf2;border-radius:7px;padding:12px;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#32445b}
+.demo-target table{border-collapse:collapse;width:100%;font-size:12px;margin:10px 0}
+.demo-target td,.demo-target th{border:1px solid #dfe5ec;padding:7px 9px;text-align:left}
+.demo-target th{background:#f5f7fa}
+.demo-target a{color:#1679c8;text-decoration:none}
+.demo-target a:hover{text-decoration:underline}
+.demo-target button.native{border:1px solid #d5dce5;background:#f7f9fb;padding:5px 9px;border-radius:6px;font-size:12px}
+.demo-target input.native{width:130px;border:1px solid #d5dce5;border-radius:5px;padding:5px 7px;margin-left:7px}
+.demo-target.small{min-height:34px;padding:5px 12px;font-size:12px;color:#5d6b79}
+.demo-target.too-narrow{width:30px;height:70px;overflow:hidden;padding:0;margin:12px 0}
+.page-footer{font-size:11px;color:#9aa4af;border-top:1px solid #edf0f3;margin-top:28px;padding-top:12px}
+.side{position:sticky;top:74px;min-width:0}
+.panel{background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:0 2px 10px #20304008}
+.panel-head{padding:15px 16px 12px;border-bottom:1px solid #edf0f3}
+.panel-head strong{font-size:15px}
+.panel-head p{margin:4px 0 0;color:#8994a1;font-size:12px}
+.panel-body{padding:14px 16px}
+.statebar{display:flex;align-items:center;gap:8px;padding:9px 10px;background:#f5f8fb;border-radius:8px;margin-bottom:12px;font-size:12px;color:#566474}
+.mode-badge{margin-left:auto;font-size:10px;color:#718091;background:#e9eef4;border-radius:20px;padding:3px 7px;white-space:nowrap}
+.mode-badge.append{color:#0878b7;background:#e2f5ff}
+.dot{width:7px;height:7px;border-radius:50%;background:#aab4c0;flex:none}
+.dot.live{background:#22a06b;box-shadow:0 0 0 3px #22a06b1c}
+.primary{width:100%;height:41px;border:0;border-radius:8px;background:#197ed1;color:#fff;font-weight:650}
+.primary:hover{background:#126fbd}
+.primary.cancel{background:#eef5fb;color:#176fae;border:1px solid #d6e8f7}
+.secondary{height:33px;border:1px solid #dce3eb;background:#fff;border-radius:7px;padding:0 10px;color:#465465}
+.secondary:hover{background:#f7f9fb}
+.section-label{font-size:11px;color:#8994a1;margin:14px 0 7px;font-weight:650;letter-spacing:.25px}
+#markdown{width:100%;min-height:250px;resize:vertical;border:1px solid #dce3eb;border-radius:8px;padding:10px 11px;line-height:1.65;color:#344253;background:#fff;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
+.meta{font-size:11px;color:#8a96a4;display:flex;justify-content:space-between;margin-top:5px}
+.notice{font-size:11px;line-height:1.55;color:#718091;background:#f7f9fb;border:1px solid #edf0f3;border-radius:7px;padding:8px 9px;margin-top:10px}
+.notice.warn{color:#98651a;background:#fff9eb;border-color:#f3e2bc}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.metric{border:1px solid #edf0f3;border-radius:7px;padding:7px 8px}
+.metric span{display:block;color:#8b96a3;font-size:10px}
+.metric b{font-size:12px;color:#3b4858}
+.footer-actions{display:flex;gap:8px;margin-top:12px}
+.footer-actions button{flex:1}
+.status{font-size:11px;min-height:38px;color:#657487;padding:8px 1px 0}
+.status.error{color:#bd4c3d}
+kbd{font:10px ui-monospace,monospace;background:#f0f2f5;border:1px solid #dfe4ea;border-radius:4px;padding:1px 4px}
+.hint{font-size:11px;color:#84909d;margin-top:8px}
+@media(max-width:1020px){.layout{grid-template-columns:minmax(0,1fr) 340px}.page{padding:24px}}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.side{position:static}.stage{min-height:580px}.page{margin:0}}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="logo">+</div>
+ <strong>Web Markdown Clipper</strong>
+ <span class="tag">R1.3.2 · 半透明追加区预览 V4</span>
+ <span class="topnote">首次追加后保持模式；Esc 退出，不撤销已追加内容</span>
+</header>
+<div class="layout">
+ <section class="leftcol">
+  <div class="toolbar">
+   <label for="widthSelect">模拟网页宽度</label>
+   <select id="widthSelect"><option value="600">600 px</option><option value="800" selected>800 px</option><option value="1200">1200 px</option></select>
+   <button class="toolbtn" id="measureBtn">检测网页布局偏移</button>
+   <button class="toolbtn" id="stressBtn">测试 100 次清理</button>
+   <span id="measureResult" style="font-size:11px;color:#748191">布局偏移：尚未检测</span>
+  </div>
+  <div class="stage">
+   <main class="page" id="page">
+    <div class="page-head"><span class="crumb">示例网页　/　AI 产品研究</span><span class="avatar">AI</span></div>
+    <h1>关于 AI 协作机制的研究与实践</h1>
+    <div class="sub">示例网页 · 2026年11月27日 · 已加载内容</div>
+    <article class="demo-target" data-clip-target data-id="answer-a" data-title="回答 A">
+     <h2>回答 A：核心结论</h2>
+     <p>将有限资源拆分为更细的选择单位，可以让参与者拥有更多自主选择空间。这里展示的是一个可被独立剪藏的 DOM 区域。</p>
+     <p>普通点击正文会<strong>替换</strong>当前 Markdown；点击矩形内部左侧的纵向追加区，则提取同样的 Markdown，只是由侧栏将结果追加到现有编辑稿。</p>
+     <a href="#reference" id="nativeLink">查看网页原始链接</a>
+     <span style="font-size:11px;color:#8994a1;margin-left:8px">（用于原生点击验收）</span>
+     <div style="margin-top:10px">
+      <button type="button" class="native" id="nativeButton">网页原有按钮</button>
+      <label style="font-size:11px;color:#82909e">输入框 <input class="native" id="nativeInput" value="可正常编辑"></label>
+     </div>
+    </article>
+    <article class="demo-target" data-clip-target data-id="answer-b" data-title="回答 B">
+     <h2>回答 B：另一个不相邻区域</h2>
+     <p>追加回答 A 后，追加模式会保持开启。继续点击回答 B、C 左侧纵向追加区即可连续追加，不需要重新启动选择器。</p>
+     <ul><li>点击追加区：提取并立即返回</li><li>侧栏收到结果后直接追加</li><li>下一次重新启动原有区域选择即可</li></ul>
+    </article>
+    <article class="demo-target" data-clip-target data-id="answer-c" data-title="回答 C · 代码和表格">
+     <h2>回答 C：Markdown 格式保真</h2>
+     <p>代码块、列表、标题和表格仍由原来的 DOM 转 Markdown 流程处理。</p>
+     <pre>function allocate(resources, participants) {
+  return chooseInTurns(resources, participants);
+}</pre>
+     <table><thead><tr><th>项目</th><th>结果</th></tr></thead><tbody><tr><td>提取</td><td>沿用原逻辑</td></tr><tr><td>追加</td><td>侧栏负责</td></tr></tbody></table>
+    </article>
+    <article class="demo-target" data-clip-target data-id="answer-d" data-title="回答 D · 父级">
+     <h2>回答 D：嵌套 DOM 区域</h2>
+     <p>如果目标节点过小，则优先选择可容纳操作区的上层有效 DOM，而不是把操作区放到矩形外面。</p>
+     <section class="demo-target" data-clip-target data-id="nested-d" data-title="回答 D · 子区域" style="margin:12px 0 0;background:#fbfcfe">
+      <h2 style="font-size:14px">嵌套子区域</h2><p>这是父级内部的独立子区域。</p>
+     </section>
+    </article>
+    <div class="demo-target small" data-clip-target data-id="small-target" data-title="窄高度区域">这是高度较小的区域：追加区仍然占满矩形高度，图标按空间缩小。</div>
+    <div class="demo-target too-narrow" data-clip-target data-id="too-narrow" data-title="过窄区域" aria-label="过窄区域"></div>
+    <div class="page-footer">页面示例内容结束 · 覆盖层不应改变原始网页元素的位置和尺寸</div>
+   </main>
+  </div>
+ </section>
+ <aside class="side">
+  <div class="panel">
+   <div class="panel-head"><strong>网页剪藏 · 区域选择</strong><p>原有提取流程 + 侧栏追加分支</p></div>
+   <div class="panel-body">
+    <div class="statebar"><span class="dot" id="stateDot"></span><span id="stateText">尚未开始区域选择</span><span class="mode-badge" id="modeBadge">普通选择</span></div>
+    <button class="primary" id="mainAction">点选网页区域</button>
+    <div class="section-label">Markdown 编辑稿（始终可编辑）</div>
+    <textarea id="markdown" spellcheck="false"># 原有编辑稿
+
+这部分是用户开始选择之前已经存在的 Markdown 内容。
+
+- 原有内容必须保留
+- 点击网页矩形正文时会替换
+- 点击左侧纵向追加区时会追加</textarea>
+    <div class="meta"><span id="byteCount">0 / 160,000 字节</span><span id="draftState">可编辑</span></div>
+    <div class="notice" id="notice">开始点选后，悬停目标矩形会出现左侧纵向追加区。整条色带都可以点击，不是只有加号图标可以点击。</div>
+    <div class="metrics">
+     <div class="metric"><span>左侧追加区</span><b id="railMetric">82 px × 100%</b></div>
+     <div class="metric"><span>网页布局偏移</span><b id="layoutMetric">未检测</b></div>
+     <div class="metric"><span>原生链接 / 按钮</span><b id="nativeMetric">0 / 0 次</b></div>
+     <div class="metric"><span>会话监听器</span><b id="listenerMetric">0</b></div>
+    </div>
+    <div class="footer-actions">
+     <button class="secondary" id="resetBtn">重置演示稿</button>
+     <button class="secondary" id="clearBtn">清空 Markdown</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite">等待操作。按 <kbd>Esc</kbd> 可以取消当前点选。</div>
+    <div class="hint">本原型不读取真实网页、不修改正式扩展源码。追加区自身不可选中文本，也不会接收网页编辑操作。</div>
+   </div>
+  </div>
+ </aside>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),page=$('page'),markdown=$('markdown'),status=$('status');
+const enc=new TextEncoder(),bytes=s=>enc.encode(s).length;
+let active=false,appendMode=false,hoverNode=null,host=null,shadow=null,layer=null,listeners=[];
+let beforeRects=new Map(),nativeLinkClicks=0,nativeButtonClicks=0,appendedNodes=new Set(),appendCount=0;
+const targets=()=>[...page.querySelectorAll('[data-clip-target]')];
+const rectOf=node=>{const r=node.getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};};
+const diff=(a,b)=>Math.max(Math.abs(a.left-b.left),Math.abs(a.top-b.top),Math.abs(a.width-b.width),Math.abs(a.height-b.height));
+function rememberRects(){beforeRects=new Map(targets().map(node=>[node,rectOf(node)]));}
+function layoutDelta(){let max=0;for(const [node,rect] of beforeRects)if(node.isConnected)max=Math.max(max,diff(rect,rectOf(node)));return max;}
+function reportLayout(){
+ const delta=layoutDelta(),label=delta<.1?'0 px · 通过':delta.toFixed(2)+' px · 失败';
+ $('layoutMetric').textContent=label;$('measureResult').textContent='布局偏移：'+label;return delta;
+}
+function say(message,error=false){status.textContent=message;status.classList.toggle('error',error);$('notice').textContent=message;$('notice').classList.toggle('warn',error);}
+function makeMarkdown(node){
+ const text=(node.innerText||'').trim().replace(/\n{3,}/g,'\n\n');
+ return `## ${node.dataset.title||node.dataset.id}\n\n${text}`;
+}
+function join(a,b){if(!a)return b;if(!b)return a;const t=(a.match(/\n*$/)||[''])[0].length,l=(b.match(/^\n*/)||[''])[0].length;return a+'\n'.repeat(Math.max(0,2-t-l))+b;}
+function sourceFooter(){return '来源：[示例网页](https://example.com/article)';}
+function appendMarkdown(fragment){
+ const current=markdown.value,footer=sourceFooter();
+ // Keep exactly one generated source footer, while preserving the user's other edits.
+ const body=current.split(footer).join('').replace(/\n+$/,'');
+ const next=join(join(body,fragment),footer)+'\n';
+ if(bytes(next)>160000){say('追加后超过 160,000 字节，已拒绝；原编辑稿保持不变，没有截断。',true);return false;}
+ markdown.value=next;updateBytes();$('draftState').textContent='已追加 · 仍可编辑';return true;
+}
+function replaceMarkdown(fragment){
+ const next=fragment+'\n\n'+sourceFooter()+'\n';
+ if(bytes(next)>160000){say('单个区域超过 160,000 字节，拒绝替换；原编辑稿保持不变。',true);return false;}
+ markdown.value=next;updateBytes();$('draftState').textContent='已替换 · 仍可编辑';return true;
+}
+function updateBytes(){$('byteCount').textContent=bytes(markdown.value).toLocaleString()+' / 160,000 字节';}
+function syncModeUI(){
+ $('stateDot').classList.toggle('live',active);
+ $('stateText').textContent=!active?'尚未开始区域选择':
+  appendMode?`持续追加模式 · 已追加 ${appendCount} 个区域`:'正在选择目标 DOM 区域';
+ $('modeBadge').textContent=appendMode?'持续追加':'普通选择';
+ $('modeBadge').classList.toggle('append',appendMode);
+ $('mainAction').textContent=!active?'点选网页区域':
+  appendMode?'退出追加模式（Esc）':'取消点选（Esc）';
+ $('mainAction').classList.toggle('cancel',active);
+}
+function ensureOverlay(){
+ if(host)return;
+ host=document.createElement('div');host.id='opendesk-region-picker';
+ shadow=host.attachShadow({mode:'open'});
+ const style=document.createElement('style');
+ style.textContent=`
+ :host{all:initial;position:fixed;inset:0;z-index:2147483000;pointer-events:none}
+ .layer{position:fixed;inset:0;pointer-events:none}
+ .outline{position:fixed;box-sizing:border-box;border:2px solid #2687e8;border-radius:7px;background:rgba(38,135,232,.025);pointer-events:none}
+ .rail{position:absolute;left:1px;top:1px;bottom:1px;width:82px;min-width:82px;box-sizing:border-box;
+  display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:7px;
+  padding:0 7px;border:0;border-right:1px solid rgba(255,255,255,.35);border-radius:5px 0 0 5px;
+  background:rgba(67,185,245,.22);color:#126b9e;pointer-events:auto;cursor:pointer;
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:manipulation;
+  white-space:nowrap;overflow:hidden;text-wrap:nowrap;
+  -webkit-tap-highlight-color:transparent;box-shadow:1px 0 4px rgba(20,110,165,.07);
+  transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}
+ .rail:hover{background:rgba(33,143,210,.94);color:#fff;box-shadow:1px 0 7px rgba(20,110,165,.24)}
+ .rail:active{background:#147cbf;color:#fff}
+ .rail:focus-visible{outline:3px solid #174f83;outline-offset:2px;background:rgba(33,143,210,.96);color:#fff}
+ .rail .plus{width:18px;height:18px;display:block;flex:none;pointer-events:none}
+ .rail .plus svg{width:100%;height:100%;display:block;stroke:currentColor;stroke-width:2.5;fill:none;stroke-linecap:round}
+ .rail .label{font:650 12px/1 system-ui,sans-serif;letter-spacing:.5px;writing-mode:horizontal-tb;white-space:nowrap;flex:none;pointer-events:none;color:inherit;text-shadow:0 1px 1px rgba(255,255,255,.78)}
+ .rail:hover .label,.rail:focus-visible .label{ text-shadow:none }
+ @media(prefers-reduced-motion:reduce){.rail{transition:none}}
+ .rail.compact .plus{width:14px;height:14px}
+ .rail.compact .label{font-size:10px}
+ `;
+ layer=document.createElement('div');layer.className='layer';shadow.append(style,layer);document.documentElement.append(host);
+}
+function icon(){
+ const wrap=document.createElement('span');wrap.className='plus';
+ wrap.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>';
+ return wrap;
+}
+function candidateFor(target){
+ if(!(target instanceof Element))return null;
+ let node=target.closest('[data-clip-target]');
+ if(!node||!page.contains(node))return null;
+ const suitable=n=>{const r=n.getBoundingClientRect();return r.width>=98&&r.height>=24;};
+ if(suitable(node))return node;
+ let parent=node.parentElement?.closest('[data-clip-target]');
+ while(parent&&page.contains(parent)){if(suitable(parent))return parent;parent=parent.parentElement?.closest('[data-clip-target]');}
+ return null;
+}
+function isOverlayEvent(event){return (event.composedPath?.()||[]).includes(host);}
+function interactivePath(event){return (event.composedPath?.()||[event.target]).some(node=>
+ node instanceof Element&&node.matches('a,button,input,textarea,select,[contenteditable="true"],[role="button"]'));}
+function addListener(target,type,fn,options){target.addEventListener(type,fn,options);listeners.push([target,type,fn,options]);}
+function clearListeners(){for(const [target,type,fn,options] of listeners)target.removeEventListener(type,fn,options);listeners=[];$('listenerMetric').textContent='0';}
+function draw(){
+ if(!active||!layer)return;
+ layer.replaceChildren();
+ if(!hoverNode)return;
+ const targetNode=hoverNode,r=targetNode.getBoundingClientRect();
+ const outline=document.createElement('div');outline.className='outline';
+ outline.style.left=r.left+'px';outline.style.top=r.top+'px';outline.style.width=r.width+'px';outline.style.height=r.height+'px';
+ const rail=document.createElement('button');rail.type='button';rail.className='rail'+(r.height<40?' compact':'');
+ rail.setAttribute('aria-label','追加当前区域到 Markdown');
+ rail.title='点击左侧整条区域：提取当前 DOM，并在侧栏追加 Markdown';
+ const plus=icon(),label=document.createElement('span');label.className='label';label.textContent='追加';
+ rail.append(plus,label);
+ // The full 82px strip is one button. Its label is always horizontal and cannot wrap.
+ rail.addEventListener('pointerdown',event=>{event.preventDefault();event.stopPropagation();});
+ rail.addEventListener('mousedown',event=>{event.preventDefault();event.stopPropagation();});
+ rail.addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  if(active)extractAndDeliver(targetNode,'append');
+ });
+ outline.append(rail);layer.append(outline);
+}
+function onPointerMove(event){
+ if(!active||isOverlayEvent(event))return;
+ const next=candidateFor(document.elementFromPoint(event.clientX,event.clientY));
+ if(next!==hoverNode){hoverNode=next;draw();}
+}
+function onPageClick(event){
+ if(!active||isOverlayEvent(event)||interactivePath(event))return;
+ const node=candidateFor(event.target);if(!node)return;
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+ extractAndDeliver(node,'replace');
+}
+function onKey(event){
+ if(active&&event.key==='Escape'){
+  event.preventDefault();event.stopPropagation();
+  stopPicker(appendMode
+   ?`已退出持续追加模式。此前已追加的 ${appendCount} 个区域及编辑稿全部保留。`
+   :'已取消区域点选。Markdown 编辑稿没有被改动。');
+ }
+}
+function reposition(){if(active)draw();}
+function startPicker(){
+ if(active)return;
+ active=true;appendMode=false;appendCount=0;appendedNodes.clear();hoverNode=null;
+ rememberRects();ensureOverlay();
+ addListener(document,'pointermove',onPointerMove,true);
+ addListener(document,'click',onPageClick,true);
+ addListener(document,'keydown',onKey,true);
+ addListener(window,'scroll',reposition,true);
+ addListener(window,'resize',reposition,true);
+ syncModeUI();$('listenerMetric').textContent=String(listeners.length);
+ say('选择器已启动。点击矩形左侧整条追加区会进入持续追加模式；点击正文仍按原逻辑替换。按 Esc 退出。');
+ reportLayout();
+}
+function stopPicker(message){
+ if(!active)return;
+ const hadAppended=appendCount;
+ active=false;appendMode=false;appendCount=0;appendedNodes.clear();hoverNode=null;clearListeners();
+ if(host){host.remove();host=null;shadow=null;layer=null;}
+ syncModeUI();
+ if(message)say(message);
+ if(hadAppended)$('draftState').textContent='追加内容已保留 · 仍可编辑';
+}
+function extractAndDeliver(node,mode){
+ // One original extraction/conversion path. The receiving Sidebar chooses append or replace.
+ const markdownSnapshot=makeMarkdown(node);
+ if(!markdownSnapshot.trim()){say('区域提取为空，未修改侧栏内容。',true);return;}
+ if(mode==='append'){
+  const conflict=[...appendedNodes].find(previous=>
+   previous===node||previous.contains(node)||node.contains(previous));
+  if(conflict){
+   say(conflict===node?'这个区域已经追加过，已阻止重复追加。':
+    '这个区域与本次已追加的父级或子级区域重叠，已阻止重复内容。',true);
+   return;
+  }
+  if(!appendMarkdown(markdownSnapshot))return;
+  appendedNodes.add(node);appendCount++;appendMode=true;
+  syncModeUI();$('listenerMetric').textContent=String(listeners.length);
+  say(`已追加「${node.dataset.title||node.dataset.id}」。持续追加模式保持开启；继续点击其他矩形左侧的「＋ 追加」即可。按 Esc 退出，已追加内容不会撤销。`);
+  return;
+ }
+ if(!replaceMarkdown(markdownSnapshot))return;
+ stopPicker(`已完成「${node.dataset.title||node.dataset.id}」的 Markdown 转换，侧栏内容已按原逻辑替换。`);
+}
+$('mainAction').addEventListener('click',()=>active?
+ stopPicker(appendMode?`已退出持续追加模式。此前已追加的 ${appendCount} 个区域及编辑稿全部保留。`:
+ '已取消区域点选。Markdown 编辑稿没有被改动。')
+ :startPicker());
+$('widthSelect').addEventListener('change',()=>{page.style.setProperty('--page-width',$('widthSelect').value+'px');if(active)draw();});
+$('measureBtn').addEventListener('click',()=>{
+ if(!active){
+  rememberRects();$('layoutMetric').textContent='基线已记录';$('measureResult').textContent='布局偏移：基线已记录';
+  say('已记录当前网页元素的 left、top、width、height。启动选择器后再次点击本按钮即可对比。');return;
+ }
+ const delta=reportLayout();
+ say(delta<.1?'布局检查通过：目标元素 left、top、width、height 均未变化。':'发现网页元素布局偏移。',delta>=.1);
+});
+$('stressBtn').addEventListener('click',()=>{
+ if(active)stopPicker('已停止当前选择会话。');
+ let peak=0;
+ for(let i=0;i<100;i++){startPicker();peak=Math.max(peak,listeners.length);stopPicker();}
+ const pass=listeners.length===0&&!host;
+ $('listenerMetric').textContent=String(listeners.length);
+ say(`100 次启动 / 退出：每次最多 ${peak} 个监听器；结束后残留 ${listeners.length} 个。${pass?'清理检查通过。':'清理检查失败。'}`,!pass);
+});
+$('resetBtn').addEventListener('click',()=>{
+ if(active)stopPicker('已重置选择会话。');
+ markdown.value='# 原有编辑稿\n\n这部分是用户开始选择之前已经存在的 Markdown 内容。\n\n- 原有内容必须保留\n- 点击网页矩形正文时会替换\n- 点击左侧纵向追加区时会追加';
+ $('draftState').textContent='可编辑';updateBytes();say('已恢复演示稿。');
+});
+$('clearBtn').addEventListener('click',()=>{markdown.value='';$('draftState').textContent='已清空';updateBytes();say('Markdown 编辑稿已清空。');});
+markdown.addEventListener('input',()=>{$('draftState').textContent='已编辑';updateBytes();});
+$('nativeLink').addEventListener('click',event=>{event.preventDefault();nativeLinkClicks++;updateNative();});
+$('nativeButton').addEventListener('click',()=>{nativeButtonClicks++;updateNative();});
+function updateNative(){$('nativeMetric').textContent=nativeLinkClicks+' / '+nativeButtonClicks+' 次';}
+updateBytes();rememberRects();reportLayout();
+})();
+</script>
+</body>
+</html>
