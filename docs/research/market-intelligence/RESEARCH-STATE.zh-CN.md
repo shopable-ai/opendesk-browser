@@ -1,3 +1,9 @@
+# R1-D 最新执行状态 — 2026-11-30
+
+PARTIAL / NOT_ACCEPTED。先读 [R1-D 执行记录](R1-D-EXECUTION.zh-CN.md)。官方 2026-11-29 latest、schema、coverage 网页内容已核；CodexPro/备用本机连接失败、容器 DNS 失败、DuckDB 未安装，3 个 Parquet 实际取得 0 字节，0/3 SHA 实际校验，0 行入库、无真实排行榜。已新增校验/计算/导出程序和7项合成测试（7/7），原 SQLite 引擎合成3扩展9窗口交叉验证通过；14个现有商店ID/16条现有OPP/GI引用索引已生成，未关联全量数据。下一步在网络可达环境安全同步并实际执行脚本；原始大文件和数据库不进Git。90日基期不足。未验收，不重复来源基础调查。
+
+---
+
 # Research State — 2026-11-29 / R1-C
 状态 PARTIAL / NOT_ACCEPTED。先读 [R1-C 实证、开放数据和测试](R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md)。R1原始目标不变。
 - 新主路线 Extension Tracker CC BY 4.0，11月22日固定发布306857扩展/1117619历史/626028变化，已查清单和许可；DNS失败未下载全量、未取得Top1000。未购买服务。

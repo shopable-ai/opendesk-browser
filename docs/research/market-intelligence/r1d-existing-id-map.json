@@ -1,0 +1,148 @@
+{
+  "status": "existing-evidence-only; not joined to any Parquet",
+  "baseline": "da399a75db45f11f8b2ad47331f5e77eeecf719f",
+  "inputBlobs": {
+    "opportunities": "296b056a7b0c394695fab65cd32f59d7cedbaffe",
+    "productCases": "0f49cb641e5dbc2384f13d629283590cdc9a79a6"
+  },
+  "counts": {
+    "extensions": 14,
+    "links": 16
+  },
+  "links": [
+    {
+      "extensionId": "bjcngahpcjeililljmfegmlanlpgibdi",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-059"
+        }
+      ]
+    },
+    {
+      "extensionId": "chphlpgkkbolifaimnlloiipkdnihall",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-024"
+        }
+      ]
+    },
+    {
+      "extensionId": "cnjifjpddelmedmihgijeibhnjfabmlf",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-022"
+        }
+      ]
+    },
+    {
+      "extensionId": "edacconmaakjimmfgnblocblbcdcpbko",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-024"
+        }
+      ]
+    },
+    {
+      "extensionId": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-054"
+        }
+      ]
+    },
+    {
+      "extensionId": "fdpohaocaechififmbbbbbknoalclacl",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-033"
+        }
+      ]
+    },
+    {
+      "extensionId": "gdocioajfidpnaejbgmbnkflgmppibfe",
+      "links": [
+        {
+          "kind": "GI-adjacent-OPP",
+          "ref": "OPP-022"
+        },
+        {
+          "kind": "GI-adjacent-OPP",
+          "ref": "OPP-027"
+        },
+        {
+          "kind": "GI",
+          "ref": "GI-008"
+        }
+      ]
+    },
+    {
+      "extensionId": "ggacghlcchiiejclfdajbpkbjfgjhfol",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-033"
+        }
+      ]
+    },
+    {
+      "extensionId": "hgeljhfekpckiiplhkigfehkdpldcggm",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-028"
+        }
+      ]
+    },
+    {
+      "extensionId": "hoombieeljmmljlkjmnheibnpciblicm",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-050"
+        }
+      ]
+    },
+    {
+      "extensionId": "idgadaccgipmpannjkmfddolnnhmeklj",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-034"
+        }
+      ]
+    },
+    {
+      "extensionId": "knheggckgoiihginacbkhaalnibhilkk",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-022"
+        }
+      ]
+    },
+    {
+      "extensionId": "neebplgakaahbhdphmkckjjcegoiijjo",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-008"
+        }
+      ]
+    },
+    {
+      "extensionId": "ofaokhiedipichpaobibbnahnkdoiiah",
+      "links": [
+        {
+          "kind": "OPP",
+          "ref": "OPP-078"
+        }
+      ]
+    }
+  ]
+}
