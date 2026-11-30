@@ -123,8 +123,8 @@ test('update history UI is removed while verified update status remains availabl
   assert.doesNotMatch(shell,/UpdateNoticeSlot|openUpdateHistory|onUpdateHistory|updateCenter=/);
   assert.doesNotMatch(notice,/UpdateNoticeSlot|提醒设置|更新历史/);
   assert.match(notice,/export function useUpdateNoticeController/);
-  assert.doesNotMatch(service,/message\\.kind===['"]set-mode['"]/);
+  assert.doesNotMatch(service,/set-mode/);
   assert.doesNotMatch(state,/export function setNoticePreference/);
   assert.match(state,/export function updateNoticeSnapshot/);
-  assert.doesNotMatch(main,/update-notice\\.css|updateNoticeCSS/);
+  assert.doesNotMatch(main,/update-notice\.css|updateNoticeCSS/);
 });
