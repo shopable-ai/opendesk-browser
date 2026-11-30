@@ -1,3 +1,15 @@
+## Web Flow Observability / Diagnostics R1.1 专项接续（2026-11-30）
+
+- **任务 ID：** OD-WEBFLOW-OBSERVABILITY-R1.1-DESIGN-CLOSURE。
+- **目标：** 让 ChatGPT 页面发现、Observer、回复识别、协议、Runtime Messaging、Service Worker、原 Ledger、原 Run/Result、原交付形成可追踪、可诊断、可独立测试的事件链。
+- **本轮已完成：** 基于最新 main 4d4e3eba57bbde5cb3e1715980b14779ff18fb5a 核对原源码审计基线；补充了真实调用链、局部诊断边界、三页 UI、SDK 缺口、宿主 Debug 与 Web Flow 诊断区分，以及 Standard/Developer Edition 现状。
+- **文档：** [源码差量与缺口](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [R1.1 诊断架构补强](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [事件链与 UI 验收矩阵](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [新对话独立审计提示词](core-runtime/OBSERVABILITY-R1.1-REVIEW-PROMPT.zh-CN.md)。
+- **状态：** 仅更新设计文档；没有修改生产代码、Manifest、权限、Task、Ledger、Authority、Runner；没有执行 Node、构建、真实 Chrome 或 ChatGPT 测试。产品仍 NOT_ACCEPTED。
+- **评分：** R1 初始设计自评 90.5/100；R1.1 补强后的多角色桌面评审估分 95.8/100。该分数仅代表设计文档的内部模拟评审，不是外部独立专家签署，也不是产品实测评分。真实实现和产品评分 NOT_SCORED。
+- **下一步：** 在新对话复制 OBSERVABILITY-R1.1-REVIEW-PROMPT.zh-CN.md，要求独立反方复核最新 main、SDK、存储、Edition gate 和完整事件链；先收敛设计与评分，再生成独立的最小实施提示词。不得与 R1.1-DEFAULT-READY 的核心默认可用执行卡混为一项，也不得重复 R12.1。
+
+---
+
 ## 并行专题设计入口：Web Flow 核心默认可用与诊断 R1（2026-11-30）
 
 - 这是独立核心运行体系设计交接，不替代下面 R12.1 执行卡，不宣称旧 goal 已暂停或已验收。唯一产品 owner 仍为 projects/webflow。
