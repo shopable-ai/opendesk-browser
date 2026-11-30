@@ -96,7 +96,8 @@ const compiledWebFlowInputs=Object.freeze({
   // 2026-11-09 reviewed UNKNOWN diagnostics and before-click cancellation;
   // exact Host/SW ownership, after-click no-replay and safe-refresh fences remain.
   // Reviewed optional display adapter init/dispose; Task bridge is unchanged.
-  'projects/webflow/trusted/chatgpt-bridge-page.js':'49549d30431917d92b06a32421a7e6d07ae98168',
+  // R1.1 reviewed read-only Worker probe and isolation of optional file intent startup.
+  'projects/webflow/trusted/chatgpt-bridge-page.js':'6ed35a5d2b7a1a1524ceea33c7140bd569f07b8d',
   'projects/webflow/trusted/legacy-chatgpt-panel.js':'c25df281a5df633afad53c94c8dc1ad04ba1d0da',
   // Reviewed read-only display preference; no Task dispatch or grant writes.
   'projects/webflow/trusted/page-panel-ui.js':'4ba1e76028ed9afee2692e5853d08df5d360af87',

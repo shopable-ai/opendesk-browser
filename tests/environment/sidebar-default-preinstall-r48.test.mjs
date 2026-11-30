@@ -13,6 +13,7 @@ import {officialFixtures,officialFixtureFetch,officialToolFixture} from '../help
 import {matchesOfficialRelease} from '../../src/sidebar-tools/official-catalog.js';
 import {sidebarToolPackageHash} from '../../src/ui/sidebar-tools/package.js';
 import {WEBFLOW_AUTO_GRANTS_KEY} from '../../projects/webflow/src/auto-grants.js';
+import {SIDEBAR_TOOL_ENABLE_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
 
 const sidebarOnly=['web-markdown-clipper','quick-notes','cookie-editor','prompt-shortcuts','webflow'];
 const companions=['reading-toc','ai-send-queue','ai-new-chat-window'];
@@ -73,17 +74,18 @@ test('first install commits exact Sidebar releases before the trusted host insta
   assert.deepEqual(fixtures.catalog.apps.filter(a=>a.installationPolicy==='preinstalled').map(a=>a.toolId),
     preinstalled);
   const f=browser();
-  assert.deepEqual(await registerDefaultPreinstall({...f.options,reason:'update'}),{state:'not-new-install'});
+  assert.deepEqual(await registerDefaultPreinstall({...f.options,reason:'chrome_update'}),{state:'not-requested'});
   assert.equal(f.storage.has(DEFAULT_PREINSTALL_STORE),false);
   assert.equal((await registerDefaultPreinstall({...f.options,reason:'install'})).state,'pending');
   assert.equal(f.storage.has(SIDEBAR_TOOL_STORE),false,'marking intent does not install');
   const result=await resumeDefaultPreinstall(f.options);
   assert.deepEqual(result,{state:'pending',reason:'host-required',installed:sidebarOnly.length});
-  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(a=>a.id),sidebarOnly);
+  const coreFirst=['webflow',...sidebarOnly.filter(id=>id!=='webflow')];
+  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(a=>a.id),coreFirst);
   const pageClient=companionHost();
   assert.equal((await resumeDefaultPreinstall({...f.options,pageClient})).state,'complete');
   const installed=f.storage.get(SIDEBAR_TOOL_STORE);
-  assert.deepEqual(installed.map(a=>a.id),[...sidebarOnly,...companions]);
+  assert.deepEqual(installed.map(a=>a.id),[...coreFirst,...companions]);
   assert.deepEqual(Object.keys(f.storage.get(MARKET_PROVENANCE_STORE)).sort(),[...preinstalled].sort());
   for(const tool of installed){
     const release=fixtures.catalog.apps.find(row=>row.toolId===tool.id);
@@ -119,13 +121,53 @@ for(const code of ['E_PERMISSION','E_USER_SCRIPTS_UNAVAILABLE'])test('companion 
   assert.equal((await resumeDefaultPreinstall(options)).state,'complete');
   assert.equal(pageClient.calls.filter(([op,id])=>op==='importAppPage'&&id==='ai-send-queue').length,1);
 });
-test('R4.8 old profile, existing choices and update events never trigger automatic installation',async()=>{
+test('upgrade provisions only a never-installed Web Flow and preserves unrelated choices',async()=>{
   const f=browser([[SIDEBAR_TOOL_STORE,[]],[TOOL_REVOCATION_EPOCHS_STORE,{'reading-toc':'previous-epoch'}]]);
-  assert.equal((await registerDefaultPreinstall({...f.options,reason:'update'})).state,'not-new-install');
   assert.equal((await resumeDefaultPreinstall(f.options)).state,'not-requested');
-  assert.equal((await registerDefaultPreinstall({...f.options,reason:'install'})).state,'skipped-existing');
+  assert.equal((await registerDefaultPreinstall({...f.options,reason:'update'})).state,'skipped-existing');
   assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE),[]);
   assert.equal((await resumeDefaultPreinstall(f.options)).state,'skipped-existing');
+  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(tool=>tool.id),['webflow']);
+  assert.equal(f.storage.get(TOOL_REVOCATION_EPOCHS_STORE)['reading-toc'],'previous-epoch');
+});
+test('missing Web Flow respects disabled, uninstall, and unresolved operation history',async()=>{
+  for(const [key,value,attention] of [
+    [SIDEBAR_TOOL_ENABLE_STORE,{webflow:false},false],
+    [TOOL_REVOCATION_EPOCHS_STORE,{webflow:'uninstall-epoch'},false],
+    [MARKET_OPERATIONS_STORE,{[crypto.randomUUID()]:{toolId:'webflow',state:'outcome-unknown'}},true],
+    [MARKET_PROVENANCE_STORE,{webflow:{version:'1.0.0'}},true],
+  ]){
+    const f=browser([[SIDEBAR_TOOL_STORE,[]],[key,value]]);
+    await registerDefaultPreinstall({...f.options,reason:'update'});
+    const before=structuredClone(f.storage);
+    assert.deepEqual(await resumeDefaultPreinstall(f.options),attention?
+      {state:'attention',toolId:'webflow'}:{state:'skipped-existing'});
+    assert.deepEqual(f.storage,before);
+  }
+});
+test('restart resumes exact reviewed Web Flow install before commit but never replays committing',async()=>{
+  const {catalog}=await officialFixtures();
+  const {version,sha256}=catalog.apps.find(row=>row.toolId==='webflow');
+  for(const state of ['reviewed','committing']){
+    const f=browser();
+    await registerDefaultPreinstall({...f.options,reason:'update'});
+    const operationId=crypto.randomUUID(),toolId='webflow';
+    const marker=f.storage.get(DEFAULT_PREINSTALL_STORE);
+    f.storage.set(DEFAULT_PREINSTALL_STORE,{...marker,corePlan:{toolId,version,sha256,operationId}});
+    f.storage.set(MARKET_OPERATIONS_STORE,{[operationId]:{
+      toolId,marketId:'opendesk/webflow',version,sha256,installEpoch:crypto.randomUUID(),state,updatedAt:Date.now()}});
+    const result=await resumeDefaultPreinstall(f.options);
+    assert.deepEqual(Object.keys(f.storage.get(MARKET_OPERATIONS_STORE)),[operationId]);
+    if(state==='reviewed'){
+      assert.equal(result.state,'skipped-existing');
+      assert.equal(f.storage.get(MARKET_OPERATIONS_STORE)[operationId].state,'succeeded');
+      assert.equal(f.storage.get(SIDEBAR_TOOL_STORE).filter(tool=>tool.id===toolId).length,1);
+    }else{
+      assert.deepEqual(result,{state:'attention',toolId});
+      assert.equal(f.storage.get(MARKET_OPERATIONS_STORE)[operationId].state,'committing');
+      assert.equal(f.storage.has(SIDEBAR_TOOL_STORE),false);
+    }
+  }
 });
 test('pending queue companion cleanup persists attention without retrying the package',async()=>{
   const f=browser();
@@ -152,7 +194,7 @@ test('R4.8 a newer bundled Reading TOC never silently replaces an earlier review
     if(pending)await registerDefaultPreinstall({...f.options,reason:'install'});
     f.storage.set(SIDEBAR_TOOL_STORE,[existing]);
     f.storage.set(MARKET_PROVENANCE_STORE,provenance);
-    assert.equal((await registerDefaultPreinstall({...f.options,reason:'update'})).state,'not-new-install');
+    assert.equal((await registerDefaultPreinstall({...f.options,reason:'update'})).state,pending?'pending':'skipped-existing');
     if(!pending)assert.equal((await registerDefaultPreinstall({...f.options,reason:'install'})).state,'skipped-existing');
     await resumeDefaultPreinstall(f.options);
     assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).find(tool=>tool.id==='reading-toc'),existing);
@@ -168,19 +210,23 @@ test('R4.8 concurrent install event and first boot commit each exact package onl
   assert.equal(f.storage.get(SIDEBAR_TOOL_STORE).length,preinstalled.length);
   assert.equal(f.writes.filter(a=>a.includes(SIDEBAR_TOOL_STORE)).length,preinstalled.length);
 });
-test('R4.8 unavailable Web Markdown Clipper package leaves a pinned, recoverable partial first install',async()=>{
+test('missing non-core resource leaves Web Flow registered without a remote catalog request',async()=>{
   const f=browser();
   const options={...f.options,pageClient:companionHost()};
   await registerDefaultPreinstall({...f.options,reason:'install'});
   let unavailable=true;
-  const flaky=async url=>unavailable&&String(url).includes('/web-markdown-clipper/web-markdown-clipper.')?
-    new Response('missing',{status:404}):officialFixtureFetch(url);
+  const flaky=async url=>{
+    if(new URL(url).protocol==='https:')
+      assert.ok(f.storage.get(SIDEBAR_TOOL_STORE).some(tool=>tool.id==='webflow'),'any unrelated remote lookup follows the core commit');
+    return unavailable&&String(url).includes('/web-markdown-clipper/web-markdown-clipper.')?
+      new Response('missing',{status:404}):officialFixtureFetch(url);
+  };
   await assert.rejects(resumeDefaultPreinstall({...options,fetcher:flaky}),error=>error.code==='E_PACKAGE_MISSING');
-  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(x=>x.id),['reading-toc']);
-  assert.deepEqual(f.storage.get(DEFAULT_PREINSTALL_STORE).completed,['reading-toc']);
+  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(x=>x.id),['webflow','reading-toc']);
+  assert.deepEqual(f.storage.get(DEFAULT_PREINSTALL_STORE).completed,['webflow','reading-toc']);
   unavailable=false;
   assert.equal((await resumeDefaultPreinstall(options)).state,'complete');
-  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(x=>x.id),preinstalled);
+  assert.deepEqual(f.storage.get(SIDEBAR_TOOL_STORE).map(x=>x.id),['webflow',...preinstalled.filter(id=>id!=='webflow')]);
 });
 test('R4.8 uninstalled Web Markdown Clipper is never restored after worker restart',async()=>{
   const f=browser();

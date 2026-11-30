@@ -281,6 +281,26 @@ export async function ensureBuiltinTasks({storage,namespace,environment:current,
   }
 }
 
+// The fixed Worker stages the same catalog as the trusted Task UI. Optional
+// releases remain Available until the original installation review succeeds.
+const workerTaskCatalog=new WeakMap();
+export async function initializeWorkerTaskCatalog({api,storage,current}) {
+  const running=workerTaskCatalog.get(storage);
+  if(running)return running;
+  const initialize=async()=>ensureBuiltinTasks({storage,namespace:'tool:'+api.runtime.id,
+    environment:current??builtinIdentity(await loadBuiltinWorkerSource({runtime:api.runtime}))});
+  const pending=initialize();
+  workerTaskCatalog.set(storage,pending);
+  try{
+    const result=await pending;
+    if(result.status!=='ready')workerTaskCatalog.delete(storage);
+    return result;
+  }catch(error){
+    workerTaskCatalog.delete(storage);
+    throw error;
+  }
+}
+
 export function taskMethods({storage,api,assertHost,currentHost,clock={now:()=>Date.now()},loadBuiltin=loadBuiltinWorkerSource,
   loadBuiltinTask=loadPackagedTask,defaultReleases,optionalReleases}) {
   async function scoped(sender,stores,mode,run) {

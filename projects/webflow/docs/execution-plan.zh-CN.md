@@ -4,6 +4,25 @@
 - [源码审计](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [运行体系设计](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [测试与评分门禁](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [R1.1 接续执行提示词](core-runtime/CODEX-R1.1-DEFAULT-READY-PROMPT.zh-CN.md)。
 - 本轮已完成主要源码审计与设计候选。Web Flow 随包预装声明已证实，核心任务默认供应、独立就绪及诊断尚未完成验证；实际产品 NOT_ACCEPTED，设计初评 90.5/100。无新构建、Node、Chrome或性能实测；仅写文档。
 - 下一条独立操作：全新真实 Chrome 配置安装扩展、侧栏关闭，检查核心注册与 ChatGPT 监听/必要Task，采集原始基线，再修复真实阻塞。优先本地核心路径、任务供应与升级兼容，不重复研发 R12.1 回填。完整 UI/日志及最终性能留后续批次。证据与进度仍登记本执行计划。
+### R1.1 实施进度 · OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY（2026-11-30）
+
+- **状态 · NOT_ACCEPTED。** 源码与隔离 production 构建已通过验证。首次 ChatGPT 执行仍待已登录的独占测试配置。旧版真实 Chrome 新配置中，Web Flow 最终可在侧栏关闭时注册为 1.0.1，固定脚本能注入。首轮读取时任务目录尚无 ChatGPT 0.2.2，旧包也没有独立 Observer 回执。
+- **实际差量。** Worker 与可信侧栏复用原安装器及事务日志，从随包目录先提交 Web Flow。升级只补装可证实从未安装的 Web Flow。原操作停在提交前的精确 `reviewed` 阶段时继续同一事务及安装代次。已提交包只按原事务核对，无法确认的提交保留原状态。Worker 提前准备既有 Task Catalog，按原 0.2.2 包身份提供 `Available`；缺安装或版本冲突可在可信「运行与授权 → 当前任务」读取原因，再从「我的 → 任务目录」审阅 0.2.2。Task 安装审阅与当前候选执行批准分别保留。ChatGPT 固定脚本独立启动核心监听，回执分别报告 Content、Observer 和站点状态。
+- **Chrome 实读。** Apple M2 Max、macOS 26.5.1、Chrome for Testing 155.0.8059.39。使用隔离目录的 Standard production 静态候选及临时新配置，侧栏始终关闭。原包来自 `cfffe8a79`，构建 SHA-256 `428b2742e467a82b615e47c34367ad8572d23f1ada937d6ec14c667115ad033a`，扩展 ID `celponomjeggjobpchlckpaahlebmipl`。改后包由该基线叠加本卡代码差量构建，SHA-256 `52e425d319fc62c0559fbaec65fc2088e403198bdb074e4c9097123f4872f29a`，扩展 ID `eepocnihlaogikdbjeefkakdeoebkokm`。官网访问触发验证页，实读已启用 Web Flow 1.0.1、Task 0.2.2 为 Available、contentReady 与 observerAttached 为 true、siteReady 为 false。隔离本地测试页三项均为 true。
+- **性能样本。** 同设备、同 Chrome、每组 5 个全新配置，交替加载原包与改后包，同一固定本地页面响应保持 ChatGPT 匹配地址，去除网站响应差异。下表为毫秒，p50/p95 采用最近秩，5 个样本的 p95 为最大值。正式计时各 5/5 返回所需回执，零超时；早期直接 CDP 探针曾超时，先启用 Worker Runtime domain 后完成正式样本。存储就绪只代表 session 与 IndexedDB 可读。真实已登录页面监听、升级及首次执行耗时为 NOT_TESTED。
+
+| 计时点 | 改前 p50 / p95 | 改后 p50 / p95 |
+|---|---:|---:|
+| 启动 Chrome 到发现 Worker | 878 / 1268 | 852 / 1054 |
+| 启动 Chrome 到 Foundation 存储可读 | 1345 / 1815 | 1233 / 1433 |
+| 启动 Chrome 到 Web Flow 注册启用 | 1862 / 2874 | 1231 / 1433 |
+| 启动 Chrome 到 ChatGPT 0.2.2 Available | NOT_TESTED | 1233 / 1433 |
+| 导航到固定 Content Script 注入 | 65 / 97 | 64 / 78 |
+| 导航到 Worker 收到 Observer 回执 | NOT_TESTED | 271 / 318 |
+
+- **回归。** 隔离快照的初轮定向回归 155/155；补齐事务中断及目录复用后，相关预装、后台 Task 校验和监听复跑 32/32。Task 初始化与市场可信安装检查通过；外部市场动态安装 9 个失败在原包源码复现同名断言。本轮源码检查、production 构建及包校验通过。覆盖了停用、卸载保留、版本、提交不明、防重放等源码保护；真实已登录撤权及原结果核对待验。
+- **只接续未完成验收。** 使用同一冻结改后候选和可独占的已登录 Chrome 测试配置，在隔离新配置按原入口审阅 0.2.2。关闭侧栏，在独立 A 手动发送含唯一测试标记的新需求并确认合法 V2 候选已被发现。打开可信侧栏批准一次 `send:true`、`returnMode:"none"`，核对唯一候选、原 Request、Run、B 和 Durable Result。比较 B 完整正文与已保存正文的 UTF-8 字节和 SHA-256，确认 A 无回填。补录该链路耗时及受影响权限、防重保护的原生读回。若结果不明，按原身份对账。伴随的历史 R12.1 用例继续使用各自证据。
+
 
 ---
 

@@ -1,5 +1,5 @@
 // Self-contained and size-limited MV3 install intent; no installer/UI imports.
-// Only chrome.runtime.onInstalled(reason='install') may invoke registration.
+// Only the trusted onInstalled event may create an install or upgrade intent.
 export const DEFAULT_PREINSTALL_STORE='opendesk.sidebar-tools.bootstrap.v1';
 export const DEFAULT_PREINSTALL_LOCK='opendesk.sidebar-tools:bootstrap';
 const REGISTRY='opendesk.sidebar-tools.installed.v1';
@@ -13,19 +13,22 @@ export function validDefaultPreinstallMarker(row){
     typeof row.extensionVersion!=='string'||!Array.isArray(row.completed)||
     !row.completed.every(id=>typeof id==='string')||
     !(row.plan===null||Array.isArray(row.plan))||
+    (row.corePlan!==undefined&&(!row.corePlan||row.corePlan.toolId!=='webflow'||
+      !/^\d+\.\d+\.\d+$/.test(row.corePlan.version)||!/^[a-f0-9]{64}$/.test(row.corePlan.sha256)||
+      !/^[a-f0-9-]{36}$/.test(row.corePlan.operationId)))||
     (row.pageState!==undefined&&!['pending','complete','attention'].includes(row.pageState)))
     throw error('默认预装标记损坏，已停止自动恢复');
   return row;
 }
 export async function registerDefaultPreinstall({api,lockManager,reason}){
-  if(reason!=='install')return {state:'not-new-install'};
+  if(!['install','update'].includes(reason))return {state:'not-requested'};
   if(!lockManager?.request)throw error('缺少可信浏览器存储锁');
   return lockManager.request(DEFAULT_PREINSTALL_LOCK,async()=>{
     const saved=await api.storage.local.get([DEFAULT_PREINSTALL_STORE,...historyKeys]);
     if(saved[DEFAULT_PREINSTALL_STORE]!==undefined)
       return {state:validDefaultPreinstallMarker(saved[DEFAULT_PREINSTALL_STORE]).state};
     // Any previous registry, including an empty or malformed value, is user state.
-    const historical=historyKeys.some(key=>saved[key]!==undefined&&
+    const historical=reason==='update'||historyKeys.some(key=>saved[key]!==undefined&&
       (key===REGISTRY||saved[key]&&typeof saved[key]==='object'&&Object.keys(saved[key]).length>0));
     const marker={schema:DEFAULT_PREINSTALL_STORE,state:historical?'skipped-existing':'pending',
       extensionVersion:api.runtime.getManifest().version,plan:null,completed:[],

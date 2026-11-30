@@ -22,11 +22,13 @@ export function webFlowV2ReviewedEntry(taskId){
 export function assertWebFlowV2ReturnMode(value,{installed=false}={}){
   const mode=explicitReturnMode(value);
   if(mode===undefined)return undefined;
+  if(installed&&value.taskId==='chatgpt.conversation.create'&&value.installation?.version!=='0.2.2')
+    throw Object.assign(new Error('此任务模式需要 ChatGPT 新建对话 0.2.2。请在「我的 → 任务目录」审阅这个版本的安装。'),
+      {code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
   if(value.taskId!=='chatgpt.conversation.create'||typeof value.args?.send!=='boolean'||
     typeof value.args?.prompt!=='string'||!value.args.prompt.trim()||
     Object.keys(value.args).sort().join(',')!=='prompt,send'||
-    (mode!=='none'&&value.args.send!==true)||
-    (installed&&value.installation?.version!=='0.2.2'))
+    (mode!=='none'&&value.args.send!==true))
     throw Object.assign(new Error('显式回填仅适用于已审核 ChatGPT 0.2.2 的完整 prompt/send；draft/send 必须执行 B'),
       {code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
   return mode;

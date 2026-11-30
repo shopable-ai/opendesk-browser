@@ -237,8 +237,10 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   // Deny-only diagnostics, never input to admission. No prompt/result bytes.
   const discovery=createChatGPTTaskDiscovery({onStatus:value=>root.setAttribute('data-webflow-discovery',JSON.stringify(value))});
   discovery.reset(site.inspect());
-  const conversationAdapter=createConversationAdapter?.({api,doc,win,site,
-    retireObservation:()=>{discovery.reset(site.inspect());deferredDiscovery=null;}});
+  let conversationAdapter;
+  try{conversationAdapter=createConversationAdapter?.({api,doc,win,site,
+    retireObservation:()=>{discovery.reset(site.inspect());deferredDiscovery=null;}});}
+  catch(error){console.warn('Web Flow file intent did not initialize',error?.code||'E_CHAT_FILE_INIT');}
   // Native form submissions are witnessed by their initiating click/Enter.
   // requestSubmit() can create a trusted SubmitEvent without either gesture;
   // never let that event alone create or re-arm a consumed witness.
@@ -1147,6 +1149,13 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     return {allowed:true,reason:'idle'};
   };
   const onMessage=(message,sender,reply)=>{
+    if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&message.kind==='runtime-readiness'){
+      if(closed||sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js')||
+        message.sourceUrl!==win.location.href)return false;
+      reply({ok:true,data:{contentReady:true,observerAttached:discoveryObserver!==null,
+        siteReady:site.inspect()?.ok===true}});
+      return false;
+    }
     if(message?.protocol!==CHATGPT_BRIDGE_PROTOCOL||!['deliver','progress','sidebar-read','sidebar-control','sidebar-probe','sidebar-refresh','workflow-read-a'].includes(message.kind))return false;
     const recoveryMessage=message.kind==='sidebar-probe'||message.kind==='sidebar-refresh';
     if(sender?.id!==(recoveryMessage?listenerRuntimeId:currentRuntimeId())||sender?.tab)return false;

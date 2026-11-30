@@ -21,6 +21,7 @@ import {handlePromptRailOpen} from '../projects/prompt-shortcuts/trusted/rail-op
 import {installAnalyticsHost} from './analytics/host.js';
 import {readAnalyticsAuthorityProjection} from './analytics/authority-projection.js';
 import {installedKey as taskInstalledKey} from './platform/tasks/contract.js';
+import {initializeWorkerTaskCatalog} from './platform/tasks/service.js';
 import {installChatGPTBridgeTriggerGate} from './native-agent/chatgpt-bridge-trigger-gate.js';
 import {requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}
   from '../projects/webflow/trusted/chatgpt-result-adapter.js';
@@ -234,6 +235,9 @@ globalThis.__opendeskBrowserSchedule=async(operation,args,owner,intent)=>{
 };
 registerDownloadEvents(chrome,foundation);
 let readyFoundation;
+void foundation.then(({storage})=>initializeWorkerTaskCatalog({api:chrome,storage})).then(status=>{
+  if(status.status==='failed')console.warn('[packaged task catalog]',status.taskId,status.causeCode);
+}).catch(error=>console.warn('[packaged task catalog]',error?.code||'E_TASK_INITIALIZATION'));
 foundation.then(async broker=>{
   readyFoundation=broker;
   if(broker.authority.cloud)globalThis.__opendeskCloudConnection({service:broker.authority.cloud,api:chrome});

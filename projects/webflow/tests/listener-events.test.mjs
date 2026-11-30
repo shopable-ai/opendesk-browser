@@ -95,6 +95,17 @@ test('a complete witnessed reply reaches background admission from DOM changes w
  }finally{h.page.dispose();}
 });
 
+test('the Worker can distinguish attached observer and site readiness without an open Sidebar',async()=>{
+ const h=fixture();try{
+  const worker={id:'extension',url:'chrome-extension://extension/sw.js'};
+  const probe={kind:'runtime-readiness'};
+  assert.deepEqual((await h.receive(probe,worker)).data,{contentReady:true,observerAttached:true,siteReady:true});
+  h.snapshot.ok=false;
+  assert.deepEqual((await h.receive(probe,worker)).data,{contentReady:true,observerAttached:true,siteReady:false});
+  assert.equal(h.sends.length,0,'readiness does not submit anything');
+ }finally{h.page.dispose();}
+});
+
 test('streaming mutations and untrusted sends cannot admit; completion can admit the witnessed turn once',async()=>{
  for(const trusted of [false,true]){
   const h=fixture();try{

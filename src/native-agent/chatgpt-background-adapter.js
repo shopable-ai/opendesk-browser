@@ -4,8 +4,8 @@ import {validateWebFlowTaskIntent,validateWebFlowTaskIntentV2,WEBFLOW_TASK_INTEN
 import {webFlowV2ReviewedEntry,resolveWebFlowV2FixedTarget} from './webflow-v2-target.js';
 import {CHATGPT_TASK_PROFILE} from '../page-events/web-task-contract.js';
 import {formatChatGPTInstalledResult} from './chatgpt-fixed-bridge-host.js';
-import {assertInstalledTask,ensureBuiltinTasks} from '../platform/tasks/service.js';
-import {BUILTIN_TASK_RELEASES,taskRemovalKey} from '../platform/tasks/builtin-releases.js';
+import {assertInstalledTask,initializeWorkerTaskCatalog} from '../platform/tasks/service.js';
+import {BUILTIN_TASK_RELEASES,OPTIONAL_TASK_RELEASES,taskRemovalKey} from '../platform/tasks/builtin-releases.js';
 import {installedKey,taskKey,validateTaskParams} from '../platform/tasks/contract.js';
 import {loadBuiltinWorkerSource} from '../libs/loader.js';
 import {builtinIdentity} from '../libs/identity.js';
@@ -31,8 +31,8 @@ const invalidTaskCodes=new Set(['E_BRIDGE_INSTALL','E_BRIDGE_UNSUPPORTED_SCOPE',
 // creates no execution approval, Host or Run and preserves removal decisions.
 export async function verifyChatGPTBackgroundTask({api,broker,scope}){
   const namespace='tool:'+api.runtime.id,current=builtinIdentity(await loadBuiltinWorkerSource({runtime:api.runtime}));
-  const builtin=BUILTIN_TASK_RELEASES.some(row=>row.taskId===scope.taskId);
-  const initialization=builtin?await ensureBuiltinTasks({storage:broker.storage,namespace,environment:current}):null;
+  const builtin=[...BUILTIN_TASK_RELEASES,...OPTIONAL_TASK_RELEASES].some(row=>row.taskId===scope.taskId);
+  const initialization=builtin?await initializeWorkerTaskCatalog({api,storage:broker.storage,current}):null;
   return broker.storage.transaction(['frameworkKV','scriptRevisions'],'readonly',async tx=>{
     const installed=await tx.get('frameworkKV',installedKey(namespace,scope.taskId));
     if(!installed){
@@ -40,6 +40,8 @@ export async function verifyChatGPTBackgroundTask({api,broker,scope}){
         throw fail('E_TASK_REMOVED','此脚本已卸载，不会自动装回。请在 Web Flow 脚本列表打开安装审阅。');
       if(initialization?.status==='failed')throw fail('E_TASK_INITIALIZATION',
         '内置脚本初始化失败：'+initialization.message+'。请在脚本列表重试初始化。');
+      if(scope.taskId==='chatgpt.conversation.create')throw fail('E_TASK_NOT_INSTALLED',
+        'ChatGPT 新建对话 0.2.2 已随扩展提供，尚未通过安装权限审阅。请打开「我的 → 任务目录」，选择 0.2.2 并确认安装，再在 ChatGPT 提出一条新需求。');
       throw fail('E_TASK_NOT_INSTALLED','此任务尚未安装。请在 Web Flow 脚本列表打开安装审阅。');
     }
     if(!installed.enabled)throw fail('E_TASK_DISABLED','此脚本已停用。请从 Web Flow 脚本列表打开任务管理恢复。');

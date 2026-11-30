@@ -10,13 +10,13 @@ export default defineUnlistedScript(()=>{
   const resume=()=>resumeDefaultPreinstall(options)
     .catch(error=>console.error('Official preinstall recovery',error));
   chrome.runtime.onInstalled?.addListener(details=>{
-    if(details.reason==='install'){
+    if(['install','update'].includes(details.reason)){
       void registerDefaultPreinstall({...options,reason:details.reason})
-        .then(result=>result.state==='pending'?resume():null)
-        .catch(error=>console.error('Official first-install intent',error));
+        .then(resume)
+        .catch(error=>console.error('Official bootstrap intent',error));
     }
   });
-  // A SW restart resumes only a persisted first-install intent; updates and
-  // past user choices can never create or widen that intent.
+  // A Worker restart can resume persisted intent. The installer still
+  // validates history and preserves user choices before any write.
   void resume();
 });

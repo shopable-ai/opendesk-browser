@@ -633,6 +633,7 @@ async function verifyConcurrentPreinstall(api,tool,pageClient){
 }
 export async function installReviewedSidebarTool({api,lockManager,candidate,baseline=null,
   market=null,reviewApproved=false,approveUpdate=()=>true,approveSourceChange=null,commitIntent=null,
+  resumeReviewedOperation=null,
   fetcher=globalThis.fetch,pageClient=null,repairMissingPageModule=false,baselineInstallEpoch=undefined,
   baselineProvenance=undefined,verifyMarketCandidate=verifyOnlineMarketCandidate}){
   if(reviewApproved!==true)throw error('必须先经过用户明确安装审阅','E_REVIEW_REQUIRED');
@@ -835,10 +836,20 @@ export async function installReviewedSidebarTool({api,lockManager,candidate,base
     // User review and lock waits cannot carry an old/withdrawn candidate across
     // the commit boundary. This only reads the original Worker and package.
     await verifyOnline();
-    const {rawEpochs,epochs}=await readFreshInstallationState(),nextEpoch=crypto.randomUUID();
+    const {rawEpochs,epochs}=await readFreshInstallationState();
     const ops=identity?recoverableOperations((await api.storage.local.get(MARKET_OPERATIONS_STORE))[MARKET_OPERATIONS_STORE]):null;
-    if(identity&&ops[identity.operationId])
+    const journal=identity&&ops[identity.operationId];
+    // The bootstrap may continue its acknowledged pre-commit review under the
+    // same locks. The journal must still match before any registry mutation.
+    const resumeReview=resumeReviewedOperation&&identity&&!existing&&!tool.pageModule&&
+      !hasOnlineSource(identity)&&!hasOnlineSource(journal)&&typeof commitIntent==='function'&&
+      journal?.state==='reviewed'&&journal.toolId===tool.id&&journal.version===tool.version&&
+      journal.marketId===identity.marketId&&journal.sha256===identity.sha256&&
+      opPattern.test(journal.installEpoch)&&!journal.legacyFocusUpgrade&&!journal.scopeTransfer&&
+      sameStorageValue(journal,resumeReviewedOperation);
+    if((journal||resumeReviewedOperation)&&!resumeReview)
       throw error('事务已存在，请先恢复核对，不能再次提交','E_OUTCOME_UNKNOWN');
+    const nextEpoch=resumeReview?journal.installEpoch:crypto.randomUUID();
     const prior=provenance[tool.id];
     const previousProvenance=identity&&existing&&validMarketProvenance(prior)&&prior.marketId===identity.marketId&&
       prior.version===existing.version&&
