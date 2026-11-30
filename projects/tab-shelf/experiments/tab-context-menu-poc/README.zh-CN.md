@@ -2,7 +2,7 @@
 
 **目的：** 用最小、独立的 Manifest V3 扩展，验证 Chrome 是否允许扩展把自定义菜单项添加到浏览器顶部标签栏的原生右键菜单，并读取右键所在窗口的多选标签页。
 
-**状态：** `SOURCE_READY / STATIC_CHECK_PASS / CHROME_RUNTIME_NOT_TESTED`
+**状态：** `USER_CONFIRMED_CHROME_TAB_CONTEXT_MENU_VISIBLE / MULTI_SELECTION_NOT_TESTED / SIDE_PANEL_NOT_TESTED / EDGE_NOT_TESTED`
 
 这不是 TabShelf 正式功能，也不保存、关闭、移动或分组任何真实标签页。
 
