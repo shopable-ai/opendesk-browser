@@ -94,3 +94,61 @@ L1 Node（局部逻辑）→ L2 原真实接口集成 → L3 真正安装的 Chr
 设计已给出 S1主要链及S2–S12候选；本轮未执行产品测试。实际分批：①核心默认可用+baseline ②就绪恢复 ③真实可观测 ④诊断UI及正式验收。
 ## 评分
 初步设计自评（非独立专家/实测）：产品定位95、模块架构90、生命周期90、消息恢复90、安全95、可观测90、UI95、测试设计95、升级85、性能80；平均90.5。最终每维100分，等权平均≥95；评分必须引用对应提交、断言、实测证据及扣分，不给无证据项虚分；独立反方审查，真实产品评分当前不可评定。P0一票否决：需手动另装核心应用/核心供应策略不成立、侧栏关闭不能工作、越权/错回填/重复执行、关键环节无法独立验证、失败原因不可见、敏感泄露、无真实Chrome或无性能前后对比。达不到即记录缺口，不改变门禁。
+
+
+## R1.1 新增：事件链、诊断 API 与 Edition 验收
+
+原 I01–I12 主要验证诊断 UI 表现；以下 O/J 项补足跨上下文事件、可信读取、生命周期和版本隔离。所有项目初始状态均为 NOT_TESTED，不能从源码存在推断 PASS。
+
+| ID | 场景 | 预期与关键断言 |
+|---|---|---|
+| O01 | 事件 Schema 正常/缺字段/未知字段/超大字段 | 合法事件通过；非法事件拒绝；无任意对象落盘 |
+| O02 | Content Script 伪造 tabId、documentId、requestId 或 severity | 后台忽略 payload 自报来源；使用 Chrome sender 重新绑定；不能授权 |
+| O03 | traceId 在原生提交、候选、后台、Ledger、Run、Result 之间关联 | 一次用户提交只有一个 trace；requestId/runId/resultId 来自原权威；缺前序事件标记 PARTIAL |
+| O04 | 多 producer sequence、Worker 重启、跨上下文时间差 | producerEpoch/sequence 正确；不按不同 performance.now() 强行排序 |
+| O05 | 目标站权限拒绝、非目标页、无 ChatGPT Tab | 分别显示 PERMISSION_REQUIRED / NOT_APPLICABLE；不显示虚假健康或 ERROR |
+| O06 | Content Script 未注入、初始化失败、初始化超时 | 明确定位在 CONTENT 阶段；Observer 不得显示 ATTACHED |
+| O07 | Observer attach、重复初始化、DOM 替换、SPA 导航、BFCache、pagehide | 真实 attach/detach/恢复事件；实例唯一；旧 document/route 不串线 |
+| O08 | 无原生提交见证、历史回复、普通 DOM 变化、Stop | 不产生有效候选；记录拒绝原因；不回扫历史消息授权 |
+| O09 | 流式未完成、完整回复、重新生成、重复 Mutation | 完整性和候选身份正确；单候选；不记录每条 DOM mutation |
+| O10 | 格式不匹配、非法字段、合法 V1/V2 | 解析结果准确；解析不等于授权；正常普通聊天不记系统错误 |
+| O11 | Bridge 消息发送成功但后台未收到、后台收到但 ACK 丢失 | SENT/RECEIVED/ACK 分离；丢 ACK 后查询原 requestId，不重复准入 |
+| O12 | Ledger 持久化成功/失败、持久化后 Worker 重启 | ACK 只在持久化后发出；失败不虚报接收；重启从原账本恢复 |
+| O13 | 待批准、拒绝、批准、撤权、任务停用、版本变化 | 诊断准确投影原状态；不创建授权、不绕过原拒绝 |
+| O14 | Run 排队、启动、失败、UNKNOWN、Result 持久化与读回 | 只引用原 Run/Result；未知结果保持 UNKNOWN；不自动重放 |
+| O15 | none/draft/send 交付 | not-required、drafted、sent、unknown 区分准确；不将准备回传显示为已发送 |
+| O16 | 诊断存储满、写失败、损坏、淘汰 | 业务继续按原合同运行；drop/gap 可见；trace 标记 PARTIAL |
+| O17 | 高频 MutationObserver、轮询、并发 Tab、长时间使用 | 有界采集/渲染；无事件风暴；无明显业务性能回归 |
+| O18 | 导出、复制、搜索、错误详情 | 无提示词/回复正文/token/cookie/URL query/原始 DOM；导出 JSON 可解析 |
+| J01 | Web Flow 沙箱尝试直接访问 chrome.runtime / Foundation / IndexedDB | 被架构边界阻止；仅允许受信公开 SDK 投影 |
+| J02 | 可信诊断 API sender、toolId、scope、分页参数校验 | 仅当前 Web Flow 受限范围可读；不能读取其他应用或全局数据 |
+| J03 | Standard 构建和安装 | 仍是三主页；仅展示简化健康摘要；无详细事件、协议和注入工具 |
+| J04 | Developer 构建和安装 | Web Flow 出现第四个“诊断”主 Tab；能读真实事件；无模拟数据冒充运行状态 |
+| J05 | 顶层 Browser debug/app-debug 与 Web Flow 诊断 | 两者职责和路由独立；不会因打开宿主 Debug 就误认为 Web Flow 已有诊断 |
+| J06 | 诊断页只读行为 | 查询/筛选/导出/清理不能批准、重发、执行、发送或释放 UNKNOWN |
+| J07 | 关闭侧栏、Worker 休眠/重启、重新打开 | 持久事件可读；正常休眠不报错；缺失事件明确提示 |
+| J08 | 320/360/400 CSS px、键盘、焦点、长错误、明暗主题 | 无溢出、可操作、焦点正确；列表有界刷新 |
+| P02 | 无诊断基线与诊断开启候选对比 | 同设备同 Chrome 同场景测 p50/p95、CPU、内存、存储、Observer 延迟、漏检/重复；预算由真实基线确定 |
+
+### R1.1 质量门禁与评分更新
+
+- O01–O15、J01–J06 是诊断能力的核心 P0 门禁；任何一项失败，不得宣称完整事件链可用。
+- O16–O18、J07–J08、P02 是上线前必须关闭的 P1 门禁；性能与存储数据缺失时不得给产品验收 95+。
+- L1/L2 通过不能代替 L3 真实安装 Chrome；L3 不能代替 L4 真实 ChatGPT 端到端。
+- 诊断事件完整性必须独立报告：事件覆盖率、trace 完整率、drop/gap、错误定位成功率；不能只报告测试通过数量。
+- 本节评分只评价设计文档，不代表代码实现、真实浏览器或产品质量。
+
+| 设计评审维度 | 分数 / 10 | 依据 |
+|---|---:|---|
+| 范围与职责边界 | 9.6 | Web Flow、宿主 Debug、业务 Ledger、诊断平面明确分离 |
+| 源码与事件映射 | 9.5 | 逐段映射页面观察、消息、准入、Run、Result、交付 |
+| Trace/因果与时序 | 9.6 | trace/span、producer sequence、跨上下文时钟边界、缺失标记 |
+| MV3 生命周期与恢复 | 9.6 | Worker 休眠/重启、document/route/BFCache、持久恢复 |
+| 安全与可信边界 | 9.8 | sender 重新核验、诊断不授权、原 Authority 单一 |
+| 隐私与数据治理 | 9.8 | 本地、白名单、脱敏、限额、导出、清理隔离 |
+| 存储与性能设计 | 9.4 | 单一 Foundation owner、有界环形记录、基线对比；参数待实测 |
+| UI/Edition/SDK 架构 | 9.5 | 第四页、Standard 摘要、可信 Edition gate、公开只读接口缺口 |
+| 测试与证据体系 | 9.6 | O/J/P 新增矩阵、L1–L4 分层、负例与故障注入 |
+| 维护、渐进交付与回退 | 9.4 | 先差量审计、再 API、埋点、存储、UI、真实验收 |
+
+**R1.1 设计桌面评审估分：95.8/100。** 这是基于当前源码与文档的跨职能角色模拟评审，不是外部独立专家签署，也不是实测产品评分。独立反方复核仍待下一轮完成。生产实现、Node/集成测试、真实 Chrome、真实 ChatGPT、性能对比均保持 NOT_TESTED / NOT_SCORED；不得把 95.8 解释为产品已达到 95 分。
