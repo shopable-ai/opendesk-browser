@@ -21,6 +21,8 @@
 
 [当前产品需求与研发接续（R1）](REQUIREMENTS.zh-CN.md)：研究成果归入原扩展，区分现有业务、静态缺口、仅预览功能及后续条件；先验证「手动问答→审核编辑→复制」真实核心链，商业试点延期。无新增产品、目录迁移或运行时改动。
 
+[AI 客服回复副驾驶交互研究](docs/REPLY-COPILOT-INTERACTION-RESEARCH.zh-CN.md)：保存 Intercom / Zendesk / Freshworks 官方交互参考，以及 Chatwoot、Konversio、FusterAI、SupportLoop 的源码定位、许可证边界、A/B/C 编辑模式比较、320/380px 侧栏建议与草稿保护规则。该研究主要服务 Desktop 跨应用 Copilot；Browser 本项目仍以 R1.1 手动问答→依据→审核/编辑→复制为当前范围，不因研究新增运行时能力。
+
 ## AI 客服六页交互预览（2026-11-19）
 
 浏览器侧栏的设计参考采用桌面原型的六个业务页。各页保留原来的列表、详情和操作，设置从右上角进入。预览在桌面宽度同时展示模拟聊天和助手，在窄屏可切换两者。380px 和 320px 下六个标签均可直接点击。[OpenDesk 桌面版 380px 客服交互原型](https://github.com/shopable-ai/opendesk/tree/master/examples/ai-customer-support/preview)

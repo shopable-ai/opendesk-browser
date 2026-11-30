@@ -1,9 +1,25 @@
+## Web Flow Observability / Diagnostics R1.1 专项接续（2026-11-30）
+
+- **任务 ID：** OD-WEBFLOW-OBSERVABILITY-R1.1-DESIGN-CLOSURE。
+- **目标：** 让 ChatGPT 页面发现、Observer、回复识别、协议、Runtime Messaging、Service Worker、原 Ledger、原 Run/Result、原交付形成可追踪、可诊断、可独立测试的事件链。
+- **本轮已完成：** 基于最新 main 4d4e3eba57bbde5cb3e1715980b14779ff18fb5a 核对原源码审计基线；补充了真实调用链、局部诊断边界、三页 UI、SDK 缺口、宿主 Debug 与 Web Flow 诊断区分，以及 Standard/Developer Edition 现状。
+- **文档：** [源码差量与缺口](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [R1.1 诊断架构补强](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [事件链与 UI 验收矩阵](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [新对话独立审计提示词](core-runtime/OBSERVABILITY-R1.1-REVIEW-PROMPT.zh-CN.md)。
+- **状态：** 仅更新设计文档；没有修改生产代码、Manifest、权限、Task、Ledger、Authority、Runner；没有执行 Node、构建、真实 Chrome 或 ChatGPT 测试。产品仍 NOT_ACCEPTED。
+- **评分：** R1 初始设计自评 90.5/100；R1.1 补强后的多角色桌面评审估分 95.8/100。该分数仅代表设计文档的内部模拟评审，不是外部独立专家签署，也不是产品实测评分。真实实现和产品评分 NOT_SCORED。
+- **下一步：** 在新对话复制 OBSERVABILITY-R1.1-REVIEW-PROMPT.zh-CN.md，要求独立反方复核最新 main、SDK、存储、Edition gate 和完整事件链；先收敛设计与评分，再生成独立的最小实施提示词。不得与 R1.1-DEFAULT-READY 的核心默认可用执行卡混为一项，也不得重复 R12.1。
+
+---
+
 ## 并行专题设计入口：Web Flow 核心默认可用与诊断 R1（2026-11-30）
+
+> 2026-11-30 原页面增量：用户对独立诊断页评分约85，要求保留原页面。已将诊断增量并入 [原主预览](../preview/index.html)，旧独立 HTML 留作历史对照；原三页及业务函数保留。JS 语法与模拟 DOM 交互通过，真实整合预览 Chromium/产品验收未测。后续仍先完善 F1–F5 底层框架，不重复实现原三页及 R12.1。
 
 - 这是独立核心运行体系设计交接，不替代下面 R12.1 执行卡，不宣称旧 goal 已暂停或已验收。唯一产品 owner 仍为 projects/webflow。
 - [源码审计](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [运行体系设计](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [测试与评分门禁](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md) · [R1.1 接续执行提示词](core-runtime/CODEX-R1.1-DEFAULT-READY-PROMPT.zh-CN.md)。
 - 本轮已完成主要源码审计与设计候选。Web Flow 随包预装声明已证实，核心任务默认供应、独立就绪及诊断尚未完成验证；实际产品 NOT_ACCEPTED，设计初评 90.5/100。无新构建、Node、Chrome或性能实测；仅写文档。
 - 下一条独立操作：全新真实 Chrome 配置安装扩展、侧栏关闭，检查核心注册与 ChatGPT 监听/必要Task，采集原始基线，再修复真实阻塞。优先本地核心路径、任务供应与升级兼容，不重复研发 R12.1 回填。完整 UI/日志及最终性能留后续批次。证据与进度仍登记本执行计划。
+- **最新优先级（2026-11-30）：先完善真实底层框架，不先开发诊断 UI。** 按核心交付与注册 → Runtime 就绪 → 页面监听 → 原任务接入与执行 → 最小真实诊断读取证据推进；详细职责及边界见 [运行体系设计文末框架先行合同](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md)；原 R1.1 提示词已原位更新，避免竞争合同。新增 [独立交互预览 HTML](../preview/core-runtime-diagnostics-r1.html)，Standard 三页 / Developer 四页切换，154 个模拟布局组合和主要交互通过，系统剪贴板未测；未改业务、未运行真实扩展与 ChatGPT 验收，不升级产品评分。原 preview/index.html 保持不变。Observability 专项独立审查仍保留。
+
 ### R1.1 实施进度 · OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY（2026-11-30）
 
 - **状态 · NOT_ACCEPTED。** 源码与隔离 production 构建已通过验证。首次 ChatGPT 执行仍待已登录的独占测试配置。旧版真实 Chrome 新配置中，Web Flow 最终可在侧栏关闭时注册为 1.0.1，固定脚本能注入。首轮读取时任务目录尚无 ChatGPT 0.2.2，旧包也没有独立 Observer 回执。
