@@ -20,3 +20,7 @@
 ## 下一轮执行
 P0：读并审计 Marketing Skills 的 reverse-engineer-marketing / competitor-profiling / customer-research / influencer-marketing / pricing 等实际 SKILL.md，记录 commit、许可、权限和输入输出。首批 20 个新案例（以 2024—2026 证据为主），至少 5 个有收入自述或更强证据、30 条近期真实推广内容/合作证据、20 个合规公开创作者候选；此为目标而非已实现数字。若 R1-D 全量尚未完成，并行使用公开榜候选、标明样本偏差；交给本地 Codex 完成数据下载、哈希校验和排名，禁止重复基础数据源搜索。
 P1：形成流量型/盈利型/战略型候选 Top20，给出目标客户、付费动机、竞品价格、差异、开发/维护成本、单位经济模型及最低成本验证实验，排名只能作为研究假设。按证据评分，未确认收入不得伪造。渠道推广适用性需区分国内外、B2C/B2B；不自动发帖、不私信、不采集非公开个人数据、不绕过平台访问限制、不未经授权商业使用受限代码或数据。没有批准不得购买服务、安装第三方 Skill 或启动任务。
+
+## 2026-11-30 增量：Growth Intelligence R1
+
+状态仍为 **PARTIAL / NOT_ACCEPTED**。先看 [RESEARCH-STATE.zh-CN.md](RESEARCH-STATE.zh-CN.md)（覆盖、反证、缺口及后续任务），再看 [产品优先级](PRODUCT-PRIORITY.zh-CN.md)、[推广渠道](MODERN-GROWTH-CHANNELS.zh-CN.md)、[收费与单位经济](MONETIZATION-MODELS.zh-CN.md)、[源码审计](OPEN-SOURCE-TOOLS.zh-CN.md)。机器可读增量位于 data/。保留原有GI/GC/GT，原账本未改；研究排序不是正式立项。

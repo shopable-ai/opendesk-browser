@@ -7,3 +7,6 @@
 "GC-006","store_search","global","Chrome/Edge/Firefox","","research hypothesis","Validate official policy, listing impressions, click and install metrics; avoid fake reviews","P0"
 "GC-007","vertical_community","CN and global","Reddit/Discord/V2EX/微信社群","","research hypothesis","Use opt-in or permitted community contribution; no automated spam","P1"
 "GC-008","paid_search_social","CN and global","Google Ads/Meta/小红书/巨量引擎","","research hypothesis","Only approved capped tests after unit economics; public ad libraries do not prove spend or sales","P2"
+"GC-009","AI-search discovery","global","scenario answers; citation-worthy tools","https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/ai-seo","hypothesis","Track qualified visits + self-report; no proof of incremental users","P2"
+"GC-010","partner marketplace","global","Floto AppSumo","https://appsumo.com/products/floto-ai/","observed-listing","Track net receipts after marketplace share/refunds; no sales claim","P1"
+"GC-011","product-led sharing/free tool","global","customer-triggered shareable output","https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/free-tools","hypothesis","Test permitted sharing and activated referral; no hidden tracking","P2"
