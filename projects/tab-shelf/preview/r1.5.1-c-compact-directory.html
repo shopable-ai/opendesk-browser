@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TabShelf R1.5.1 · 精简目录预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8fa;color:#202b3b;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #315fca;outline-offset:2px}
+.app{width:min(100%,460px);margin:auto;min-height:680px;background:white;border:1px solid #edf0f4}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;border-bottom:1px solid #e7ebf1}
+.brand strong{display:block;font-size:16px;letter-spacing:.1px}
+.collect{border:0;border-radius:7px;background:#315fca;color:white;padding:10px 11px;font-weight:650;font-size:11px;white-space:nowrap}
+.collect:hover{background:#274fae}
+.main{padding:12px 12px 24px}
+.list-toolbar{display:flex;justify-content:flex-end;margin:0 1px 8px}
+.add{min-height:30px;padding:0 9px;border:1px solid #e7ebf1;border-radius:6px;background:#fff;color:#52647b;font-size:11px}
+.add:hover{background:#f7f9fc;border-color:#dce3ec}
+.folder-list{display:grid;gap:8px}
+.folder{border:1px solid #e7ebf1;border-radius:8px;background:white;overflow:hidden}
+.folder-head{display:flex;align-items:center;gap:5px;min-height:52px;padding:6px 8px}
+.folder-toggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:36px;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.folder-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid #e8edf4;border-radius:8px;background:#f7f9fc;color:#63748a}
+.folder-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.folder-info{flex:1;min-width:0}
+.folder-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.folder-meta{display:block;margin-top:3px;color:#8994a3;font-size:10px}
+.chevron{color:#a5afbc;transition:transform .15s}
+.folder[aria-expanded=true] .chevron{transform:rotate(90deg)}
+.icon-action{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#8491a2}
+.icon-action:hover{background:#f3f6fa;color:#40536b}
+.icon-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.folder-body{border-top:1px solid #e7ebf1;padding:3px 0}
+.batch{padding:4px 0 5px;border-bottom:1px solid #edf0f4}
+.batch:last-child{border-bottom:0}
+.batch-head{display:flex;align-items:center;gap:5px;min-height:34px;padding:3px 8px;background:#fbfcfe}
+.batch-icon{flex:none;color:#71819a;font-size:12px}
+.batch-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#47566a;font-size:11px;font-weight:680}
+.batch-created{flex:none;color:#9aa4b1;font-size:9px;white-space:nowrap}
+.batch-count{flex:none;color:#8a96a6;font-size:10px;white-space:nowrap}
+.batch-actions{display:flex;align-items:center;gap:2px;flex:none}
+.batch-actions button{min-height:25px;padding:0 5px;border:0;border-radius:5px;background:transparent;color:#60718a;font-size:10px;white-space:nowrap}
+.batch-actions button:hover{background:#f0f4fa}
+.batch-actions .edit-name{display:grid;place-items:center;width:25px;padding:0;color:#8491a2}
+.batch-actions .edit-name svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.batch-actions .restore{background:#f1f5ff;color:#3158ad;font-weight:650}
+.batch-actions .delete:hover{background:#fff2f2;color:#a84752}
+.tab{display:flex;align-items:center;gap:8px;width:100%;min-height:35px;padding:5px 10px;border:0;border-bottom:1px solid #f0f2f5;background:white;color:inherit;text-align:left}
+.tab:last-child{border-bottom:0}.tab:hover{background:#f8faff}
+.favicon{display:grid;place-items:center;flex:none;width:19px;height:19px;border:1px solid #e7ebf1;border-radius:5px;background:#f7f9fc;color:#596a7f;font-size:9px;font-weight:700}
+.tab-info{flex:1;min-width:0}.tab-title,.domain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-title{font-size:12px}.domain{margin-top:2px;color:#96a0ad;font-size:10px}
+.tab-restore{flex:none;color:#6d7e96;font-size:10px;white-space:nowrap}
+.rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
+.rename input{width:100%;min-width:0;height:27px;padding:0 7px;border:1px solid #b9c9e6;border-radius:5px}
+.rename button{height:27px;padding:0 7px;border:1px solid #dce4ef;border-radius:5px;background:white;color:#52637b;font-size:10px;white-space:nowrap}
+.rename .save{border-color:#315fca;background:#315fca;color:white}
+.create{display:flex;gap:5px;margin:0 0 9px;padding:8px;border:1px solid #e7ebf1;border-radius:7px;background:#fafbfd}
+.create input{flex:1;min-width:0;height:31px;padding:0 8px;border:1px solid #dbe1e9;border-radius:6px}
+.create button{padding:0 9px;border:1px solid #315fca;border-radius:6px;background:#315fca;color:white;font-size:11px}
+.create .cancel{border-color:#e1e6ed;background:white;color:#788596}
+.empty{padding:18px 10px;color:#8994a3;text-align:center;font-size:11px}
+.toast{position:fixed;left:50%;bottom:18px;z-index:30;max-width:calc(100vw - 28px);transform:translateX(-50%);padding:9px 13px;border-radius:8px;background:#263447;color:white;font-size:12px;opacity:0;pointer-events:none;transition:opacity .15s}
+.toast.show{opacity:1}
+.modal-bg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:15px;background:#18243855}
+.modal{width:min(100%,310px);padding:14px;border:1px solid #e7ebf1;border-radius:10px;background:white;box-shadow:0 15px 45px #101b2b30}
+.modal-title{font-weight:700}.modal-copy{margin:7px 0 13px;color:#8490a0;font-size:11px;line-height:1.6}
+.modal-actions{display:flex;justify-content:flex-end;gap:6px}
+.modal-actions button{min-height:30px;padding:0 10px;border:1px solid #e1e6ed;border-radius:6px;background:white;color:#788596;font-size:11px}
+.modal-actions .primary{border-color:#315fca;background:#315fca;color:white}
+@media(max-width:350px){.head{padding-inline:8px}.main{padding-inline:8px}.folder-head{padding-inline:5px}.batch-head{padding-inline:5px}.batch-actions button{padding-inline:3px}.tab{gap:6px;padding-inline:8px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="head">
+  <div class="brand"><strong>TabShelf</strong></div>
+  <button class="collect" id="collect">收纳当前窗口 <span id="openCount">12</span></button>
+</header>
+<main class="main" id="main"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="modal"></div>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var folderSvg='<svg viewBox="0 0 24 24"><path d="M3 6.5h7l2 2H21v10H3z"/></svg>';
+var editSvg='<svg viewBox="0 0 24 24"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM14.5 6l3.5 3.5"/></svg>';
+var groups=[],folders=[
+{id:1,name:'AI 研发'},
+{id:2,name:'OpenDesk'},
+{id:3,name:'技术资料'},
+{id:0,name:'未分类'},
+{id:4,name:'待整理'}
+];
+var hosts=['github.com','developer.chrome.com','react.dev','figma.com','docs.example.com','web.dev','developer.mozilla.org','typescriptlang.org','notion.so','google.com'];
+var defs=[
+['g1',1,'2026-11-30T16:30:00',8],
+['g2',1,'2026-11-30T11:08:00',20],
+['g3',1,'2026-11-29T18:20:00',100],
+['g4',2,'2026-11-30T15:45:00',1],
+['g5',2,'2026-11-29T14:10:00',3],
+['g6',2,'2026-11-28T10:20:00',8],
+['g7',3,'2026-11-30T13:10:00',20],
+['g8',3,'2026-11-29T09:30:00',1],
+['g9',3,'2026-11-27T16:40:00',3],
+['g10',0,'2026-11-30T09:50:00',1],
+['g11',0,'2026-11-29T17:00:00',3],
+['g12',0,'2026-11-26T08:15:00',8]
+];
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function makeTabs(gid,n){
+ var out=[];
+ for(var i=0;i<n;i++){
+  var title=(gid==='g3'&&i<2)?'重复标题 · OpenDesk 官方文档':
+   (gid==='g1'&&i===0)?'OpenDesk Browser · TabShelf R1.5 目录与时间线整合设计评审':
+   (gid==='g2'&&i===0)?'Chrome Extensions API：Tabs、TabGroups、Sessions 完整开发文档':
+   '参考网页 '+(i+1)+' · '+gid.toUpperCase();
+  var host=(gid==='g2'&&i===0)?'very-long-documentation-subdomain.developer.chrome.com':hosts[(i+Number(gid.replace('g','')))%hosts.length];
+  out.push({id:gid+'-t'+(i+1),title:title,host:host,mark:host[0].toUpperCase()});
+ }
+ return out;
+}
+defs.forEach(function(d){groups.push({id:d[0],folder:d[1],createdAt:d[2],userName:null,tabs:makeTabs(d[0],d[3])})});
+var openTabs=12,expandedFolder=2,creating=false,editing=null,dialogAction=null,modalReturnFocus=null,toastTimer=null,nextGroup=100;
+function folderName(id){var f=folders.find(function(x){return x.id===id});return f?f.name:'未分类'}
+function formatTime(s){var d=new Date(s);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function groupName(g){return g.userName||formatTime(g.createdAt)}
+function totalTabs(){return groups.reduce(function(n,g){return n+g.tabs.length},0)}
+function stats(id){var a=groups.filter(function(g){return g.folder===id});return{groups:a.length,tabs:a.reduce(function(n,g){return n+g.tabs.length},0)}}
+function toast(s){var n=$('toast');n.textContent=s;n.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){n.classList.remove('show')},1900)}
+function tabHtml(t){return '<button class="tab" data-action="restore-one" data-tab="'+esc(t.id)+'" aria-label="恢复网页：'+esc(t.title)+'"><span class="favicon">'+esc(t.mark)+'</span><span class="tab-info"><span class="tab-title">'+esc(t.title)+'</span><span class="domain">'+esc(t.host)+'</span></span><span class="tab-restore">恢复</span></button>'}
+function renameForm(kind,id,name){
+ return '<form class="rename" data-form="'+kind+'" data-id="'+esc(id)+'"><input maxlength="'+(kind==='folder'?32:48)+'" value="'+esc(name)+'" aria-label="修改名称"><button class="save" type="submit">保存</button><button type="button" data-action="cancel-rename">取消</button></form>';
+}
+function batchHtml(g){
+ var isEditing=editing==='group:'+g.id;
+ var name=esc(groupName(g));
+ var title=isEditing?renameForm('group',g.id,groupName(g)):'<span class="batch-name" title="'+name+'">'+name+'</span>';
+ var created=!isEditing&&g.userName?'<time class="batch-created" datetime="'+esc(g.createdAt)+'" title="真实创建时间">'+esc(formatTime(g.createdAt))+'</time>':'';
+ var editButton=isEditing?'':'<button class="edit-name" data-action="rename-group" data-id="'+esc(g.id)+'" aria-label="修改收纳批次名称" title="修改名称">'+editSvg+'</button>';
+ var tabs=g.tabs.map(tabHtml).join('');
+ return '<section class="batch" data-batch="'+esc(g.id)+'" data-created-at="'+esc(g.createdAt)+'"><div class="batch-head"><span class="batch-icon" aria-hidden="true">▱</span>'+title+created+
+ '<span class="batch-count">'+g.tabs.length+' 页</span><div class="batch-actions">'+editButton+
+ '<button class="restore" data-action="restore-group" data-id="'+esc(g.id)+'">恢复整批</button>'+
+ '<button class="delete" data-action="delete-group" data-id="'+esc(g.id)+'" aria-label="删除收纳批次">删除</button></div></div>'+tabs+'</section>';
+}
+function folderHtml(f){
+ var opened=f.id===expandedFolder,s=stats(f.id),isEditing=editing==='folder:'+f.id;
+ var batches=groups.filter(function(g){return g.folder===f.id}).sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});
+ var body=opened?(batches.length?batches.map(batchHtml).join(''):'<div class="empty">空目录</div>'):'';
+ var folderLabel='<span class="folder-name">'+esc(f.name)+'</span>';
+ var rename=isEditing?renameForm('folder',f.id,f.name):'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称">'+editSvg+'</button>';
+ var meta=s.groups?s.groups+' 次收纳 · '+s.tabs+' 个网页':'空目录';
+ return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+
+ '<button class="folder-toggle" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录：':'展开目录：')+esc(f.name)+'">'+
+ '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info">'+folderLabel+
+ '<span class="folder-meta">'+meta+
+ '</span></span><span class="chevron" aria-hidden="true">›</span></button>'+rename+'</div>'+
+ (opened?'<div class="folder-body">'+body+'</div>':'')+'</section>';
+}
+function render(){
+ $('openCount').textContent=openTabs;
+ $('main').innerHTML='<div class="list-toolbar"><button class="add" data-action="new-folder">＋ 新建目录</button></div>'+
+ (creating?'<form class="create" data-form="create"><input id="new-folder-name" maxlength="32" placeholder="新目录名称" aria-label="新目录名称" required><button type="submit">创建</button><button type="button" class="cancel" data-action="cancel-create">取消</button></form>':'')+
+ '<div class="folder-list">'+folders.map(folderHtml).join('')+'</div>';
+}
+function openModal(title,copy,label,fn){
+ dialogAction=fn;modalReturnFocus=document.activeElement;
+ $('modal').innerHTML='<div class="modal-bg"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-title" id="modal-title">'+esc(title)+'</div><div class="modal-copy">'+esc(copy)+'</div><div class="modal-actions"><button data-action="cancel-modal">取消</button><button class="primary" data-action="confirm-modal">'+esc(label)+'</button></div></section></div>';
+ $('modal').querySelector('[data-action="cancel-modal"]').focus();
+}
+function closeModal(restoreFocus){
+ var target=modalReturnFocus;dialogAction=null;modalReturnFocus=null;$('modal').innerHTML='';
+ if(restoreFocus!==false&&target&&target.isConnected)target.focus();
+}
+function restoreOne(id){
+ for(var i=0;i<groups.length;i++){
+  var g=groups[i],index=g.tabs.findIndex(function(t){return t.id===id});
+  if(index>=0){
+   var t=g.tabs.splice(index,1)[0],folderId=g.folder,batchId=g.id;openTabs++;
+   if(!g.tabs.length)groups=groups.filter(function(x){return x.id!==g.id});
+   render();
+   var next=document.querySelector('[data-batch="'+batchId+'"] [data-action="restore-one"]')||document.querySelector('.folder-toggle[data-id="'+folderId+'"]');
+   if(next)next.focus();
+   toast('已恢复：'+t.title);return;
+  }
+ }
+}
+function restoreGroup(id){
+ var g=groups.find(function(x){return x.id===id});if(!g)return;
+ var n=g.tabs.length,folderId=g.folder;groups=groups.filter(function(x){return x.id!==id});openTabs+=n;render();
+ var target=document.querySelector('.folder-toggle[data-id="'+folderId+'"]');if(target)target.focus();
+ toast('已恢复整批 '+n+' 个网页');
+}
+function deleteGroup(id){
+ var g=groups.find(function(x){return x.id===id});if(!g)return;
+ var folderId=g.folder;
+ openModal('删除这批收纳？','将删除「'+groupName(g)+'」的 '+g.tabs.length+' 条收纳记录，不会关闭任何已打开的网页。','删除记录',function(){
+  groups=groups.filter(function(x){return x.id!==id});render();
+  var target=document.querySelector('.folder-toggle[data-id="'+folderId+'"]');if(target)target.focus();
+  toast('已删除收纳记录');
+ });
+}
+function collect(){
+ if(!openTabs){toast('当前没有可收纳的标签页');return}
+ var dest=expandedFolder===null?0:expandedFolder,n=openTabs,id='g'+nextGroup++;
+ groups.unshift({id:id,folder:dest,createdAt:new Date().toISOString(),userName:null,tabs:makeTabs(id,n)});
+ openTabs=0;expandedFolder=dest;render();toast('已收纳 '+n+' 个网页 · '+folderName(dest));
+}
+document.addEventListener('click',function(e){
+ var el=e.target.closest('[data-action]');if(!el)return;
+ var a=el.dataset.action,id=el.dataset.id;
+ if(a==='toggle-folder'){var n=Number(id);expandedFolder=expandedFolder===n?null:n;render()}
+ else if(a==='restore-one')restoreOne(el.dataset.tab);
+ else if(a==='restore-group')restoreGroup(id);
+ else if(a==='delete-group')deleteGroup(id);
+ else if(a==='new-folder'){creating=true;render();$('new-folder-name')&&$('new-folder-name').focus()}
+ else if(a==='cancel-create'){creating=false;render();var addButton=document.querySelector('[data-action="new-folder"]');if(addButton)addButton.focus()}
+ else if(a==='rename-folder'){editing='folder:'+id;render();var x=document.querySelector('[data-form="folder"] input');if(x)x.focus()}
+ else if(a==='rename-group'){editing='group:'+id;render();var y=document.querySelector('[data-form="group"] input');if(y)y.focus()}
+ else if(a==='cancel-rename'){
+  var form=el.closest('form'),kind=form&&form.dataset.form,renameId=form&&form.dataset.id;
+  editing=null;render();
+  var renameAction=kind==='folder'?'rename-folder':'rename-group';
+  var renameTarget=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(renameTarget)renameTarget.focus();
+ }
+ else if(a==='cancel-modal')closeModal();
+ else if(a==='confirm-modal'){var fn=dialogAction;closeModal(false);if(fn)fn()}
+});
+document.addEventListener('submit',function(e){
+ var f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
+ var input=f.querySelector('input'),name=input.value.trim();if(!name){toast('名称不能为空');return}
+ if(f.dataset.form==='create'){
+  if(folders.some(function(x){return x.name.toLowerCase()===name.toLowerCase()})){toast('目录名称已存在');return}
+  var id=Math.max.apply(null,folders.map(function(x){return x.id}))+1;
+  folders.push({id:id,name:name});expandedFolder=id;creating=false;render();
+  var newFolder=document.querySelector('.folder-toggle[data-id="'+id+'"]');if(newFolder)newFolder.focus();
+  toast('已创建目录');return;
+ }
+ var renameKind=f.dataset.form,renameId=f.dataset.id;
+ if(renameKind==='folder'){var folder=folders.find(function(x){return x.id===Number(renameId)});if(folder)folder.name=name}
+ if(renameKind==='group'){var group=groups.find(function(x){return x.id===renameId});if(group)group.userName=name}
+ editing=null;render();
+ var renameAction=renameKind==='folder'?'rename-folder':'rename-group';
+ var renameTarget=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(renameTarget)renameTarget.focus();
+ toast('名称已更新');
+});
+$('collect').addEventListener('click',collect);
+document.addEventListener('keydown',function(e){
+ if(e.key!=='Escape')return;
+ if(dialogAction){closeModal();return}
+ if(editing){
+  var parts=editing.split(':'),renameAction=parts[0]==='folder'?'rename-folder':'rename-group',renameId=parts.slice(1).join(':');
+  editing=null;render();
+  var target=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(target)target.focus();
+  return;
+ }
+ if(creating){creating=false;render();var addButton=document.querySelector('[data-action="new-folder"]');if(addButton)addButton.focus();return}
+ if(expandedFolder!==null){var folderId=expandedFolder;expandedFolder=null;render();var folderButton=document.querySelector('.folder-toggle[data-id="'+folderId+'"]');if(folderButton)folderButton.focus()}
+});
+render();
+})();
+</script>
+</body>
+</html>
