@@ -1,0 +1,58 @@
+:host { display: block; height: 100%; min-height: 0; }
+.tab-shelf {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 12px;
+  gap: 8px;
+  color: var(--od-text, #172033);
+  font: 13px/1.5 system-ui, sans-serif;
+}
+.tab-shelf [hidden] { display: none !important; }
+.tab-shelf header, .menu-settings, .batch-header, .pages li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tab-shelf h2 { margin: 0; font-size: 16px; }
+.tab-shelf button {
+  box-sizing: border-box;
+  flex: none;
+  min-height: 32px;
+  border: 1px solid var(--od-border, #d9e0ea);
+  border-radius: 6px;
+  padding: 4px 9px;
+  background: var(--od-surface, #fff);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.tab-shelf button:focus-visible { outline: 2px solid var(--od-primary, #2563eb); outline-offset: 2px; }
+.tab-shelf button:disabled { opacity: .55; cursor: default; }
+.tab-shelf .primary { background: var(--od-primary, #2563eb); color: #fff; border-color: transparent; }
+.tab-shelf p { margin: 0; }
+.tab-shelf .status:empty { display: none; }
+.tab-shelf .error { color: var(--od-danger, #b42318); }
+.menu-settings, .limit, .tab-shelf small { color: var(--od-muted, #54637a); font-size: 12px; }
+.batches { min-height: 0; overflow: auto; padding: 2px; }
+.limit { margin-bottom: 6px !important; }
+.empty { border: 1px dashed var(--od-border, #d9e0ea); border-radius: 8px; padding: 12px; }
+.batch { border: 1px solid var(--od-border, #d9e0ea); border-radius: 8px; margin-bottom: 8px; padding: 5px; }
+.tab-shelf .batch-toggle {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  column-gap: 4px;
+  text-align: left;
+  border-color: transparent;
+}
+.batch-toggle::before { content: '›'; grid-row: span 2; }
+.batch-toggle[aria-expanded='true']::before { transform: rotate(90deg); }
+.tab-shelf small { display: block; overflow-wrap: anywhere; }
+.pages { list-style: none; margin: 4px 0 0; padding: 0 4px; }
+.pages li { border-top: 1px solid var(--od-border, #d9e0ea); padding: 7px 0; }
+.pages li div { min-width: 0; overflow-wrap: anywhere; }

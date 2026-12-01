@@ -18,7 +18,7 @@ export const SIDEBAR_TOOL_SHARED_UI_RUNTIME='opendesk.react-ui.v1';
 export const SIDEBAR_TOOL_BACKGROUND_KIND='opendesk.app-service.v1';
 export const SIDEBAR_TOOL_DATA_LIMITS=Object.freeze({itemBytes:8192,totalBytes:32768,maxKeys:32});
 const LIMITS = Object.freeze({title:80,description:300});
-const CAPABILITIES = Object.freeze(['ai.generate','storage.local','currentPage.read','tasks.open','page.toc','page.clip','page.videoSpeed','page.videoContext','page.mediaDownload','user.export','page.capture','knowledge.store','time.review','focus.control','ai.access','adblock.control']);
+const CAPABILITIES = Object.freeze(['ai.generate','storage.local','currentPage.read','tasks.open','page.toc','page.clip','page.videoSpeed','page.videoContext','page.mediaDownload','user.export','page.capture','knowledge.store','time.review','focus.control','ai.access','adblock.control','tabs.shelf']);
 const V2_CAPABILITIES = Object.freeze([...new Set([...CAPABILITIES,'page.module','localTasks','browser.page.environment.read','browser.fingerprint.control','tasks.run','controllers.run','page.prompts','browser.contextMenu','browser.tabs','browser.sidePanel','network',
   'browser.network.observe','browser.events','browser.operations','browser.screenshot','browser.bookmarks','browser.bookmarks.full','browser.scheduler',
   'browser.cookies.read','browser.cookies.values','browser.cookies.write','browser.cookies.observe','browser.cookies.clear','browser.storage','browser.proxy.managed',MANAGED_SITE_BUDGET_CAPABILITY,
@@ -98,6 +98,8 @@ export function validateSidebarToolPackageMetadata(value) {
   if (value.capabilities.length>supportedCapabilities.length) fail('工具能力声明数量超出当前支持范围');
   if (!value.capabilities.every(item=>typeof item==='string')) fail('工具能力声明的每一项必须是字符串');
   if (new Set(value.capabilities).size!==value.capabilities.length) fail('工具能力声明包含重复项');
+  if (value.capabilities.includes('tabs.shelf') && value.id!=='tab-shelf')
+    fail('tabs.shelf 仅用于 TabShelf 的固定可信界面','E_TOOL_CAPABILITY_UNSUPPORTED');
   const unsupportedCapabilities=value.capabilities.filter(item=>!supportedCapabilities.includes(item));
   if (unsupportedCapabilities.length) {
     const names=unsupportedCapabilities.slice(0,4).map(item=>item.length>80?item.slice(0,80)+'…':item).join('、');

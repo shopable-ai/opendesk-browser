@@ -14,6 +14,7 @@ import {reportBrowserCleanupError} from './platform/chrome/lifecycle-errors.js';
 import {installStayFocusService} from '../projects/stay-focus/trusted/service.js';
 import {installManagedSiteBudgetService} from './platform/chrome/browser-managed-site-budget.js';
 import {installAdblockService} from '../projects/adblock/trusted/service.js';
+import {installTabShelfService} from '../projects/tab-shelf/trusted/service.js';
 import {installAiAccessService} from '../projects/ai-vip-share/trusted/service.js';
 import {installCookieAccountService} from '../projects/cookie-editor/trusted/account-service.js';
 import {reconcileManagedProxy,MANAGED_PROXY_ALARM} from './platform/chrome/browser-managed-proxy.js';
@@ -63,6 +64,7 @@ try{importScripts('platform/context-menus.js');}catch(e){console.warn('E_BROWSER
 try{installManagedSiteBudgetService({api:chrome});}catch(e){console.warn('E_SITE_BUDGET_HOST_LOAD',e);}
 try{installStayFocusService({api:chrome});}catch(e){console.warn('E_STAY_FOCUS_HOST_LOAD',e);}
 try{installAdblockService({api:chrome});}catch(e){console.warn('E_ADBLOCK_HOST_LOAD',e);}
+try{installTabShelfService({api:chrome});}catch(e){console.warn('E_TAB_SHELF_HOST_LOAD',e);}
 try{installAiAccessService({api:chrome});}catch(e){console.warn('E_AI_ACCESS_HOST_LOAD',e);}
 let cookieAccounts;
 try{cookieAccounts=installCookieAccountService({api:chrome,

@@ -282,6 +282,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         {code:'E_TOOL_RUNTIME_UNAVAILABLE'});
   }
   const nativeTimeReview=globalThis.__opendeskTrustedTimeReviewUI||null;
+  const nativeTabShelf=globalThis.__opendeskTrustedTabShelfUI||null;
   // React owns presentation fields; only the existing iframe Host receives DOM.
   const backButton=view.fields['sidebar-tool-back'];
   const display=view.fields['sidebar-tool-display'],frameRoot=view.runtime.frameRoot;
@@ -548,6 +549,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     'page.capture':'安装后在支持的 ChatGPT 网站显示保存按钮，按点击保存回答、选区或下载图片',
     'knowledge.store':'管理此工具的本机知识收件箱（200 条 / 4 MiB）',
     'time.review':'明确开始后在后台记录聚焦、非空闲网站的域名与时长（仅本机）',
+    'tabs.shelf':'主动保存普通窗口的网页标题及地址到本机，恢复标签页，可选启用 Chrome 标签栏右键菜单',
     'focus.control':'按单独批准的网站执行每日额度、时段与专注限制，Chrome DNR 拦截（仅本机）',
     'adblock.control':'经可信 Chrome 授权启停第三方广告过滤，仅管理本工具规则',
     'ai.access':'仅由可信按钮管理 AI 网站自动代理，需要 Chrome 代理权限；其余网站直连',
@@ -1996,6 +1998,26 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     developmentStorage=readOnly?developmentSession:null;
     pendingAnalyticsOpen=carryOpen?instance:null;
     const token=instance;
+    if(!forceSandbox&&!readOnly&&!launchGate&&getDisplaySurface()==='sidebar'&&nativeTabShelf?.matches(tool)){
+      const epoch=frameRevocationEpoch;
+      const current=()=>!disposed&&active===tool&&instance===token&&frameRevocationEpoch===epoch;
+      nativePending=true;render();requestToolFieldEffect(view,backButton,'focus',{preventScroll:true});
+      void (async()=>{
+        const admitted=epoch&&admitsInstalledSidebarTool({tool,expectedEpoch:epoch,...await installedAdmissionState()});
+        const packageHash=admitted?await sidebarToolPackageHash(tool):null;
+        if(!current())return;
+        if(!admitted){mountTool(tool,{forceSandbox:true});return;}
+        const dispose=nativeTabShelf.mount({api,container:frameRoot,packageHash,epoch,current,
+          confirmClose:(options,client)=>requestToolConfirmation(tool,token,epoch,options,client)});
+        nativeUI={dispose,kind:'tab-shelf'};nativePending=false;
+        render();reportReadyOpen(token);
+      })().catch(()=>{
+        if(!current())return;
+        mountTool(tool,{forceSandbox:true});
+        notice('TabShelf 固定界面启动失败。',true);
+      });
+      return;
+    }
     // Full replacement components only render the UI version they implement.
     // Other installed versions keep their own sandbox UI and runtime rights.
     if(!forceSandbox&&!readOnly&&!launchGate&&tool.id===TIME_REVIEW_ID&&

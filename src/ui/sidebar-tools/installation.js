@@ -318,6 +318,7 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
     // Delete private bookmark ownership IDs but do not silently remove user bookmarks.
     await removeVerifiedKey(api,BOOKMARK_OWNED_STORE_PREFIX+id);
     if(id==='time-review')await removeVerifiedKey(api,TIME_REVIEW_KEY);
+    if(id==='tab-shelf')await removeVerifiedKey(api,'opendesk.tab-shelf.local.v1');
     await stopManagedSiteBudgetForTool(api,id,{cleanup:true});
     await cleanupUninstalledStayFocus(api,id,removeVerifiedKey,
       key=>removeVerifiedStorageKey(api.storage.session,key,'卸载专注会话'));

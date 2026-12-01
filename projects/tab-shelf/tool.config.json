@@ -1,0 +1,1 @@
+{"id":"tab-shelf","version":"0.1.2","title":"TabShelf · 标签收纳","description":"将普通窗口的网页收纳到本机目录。可新建、改名和删除目录，逐页恢复或打开整个目录。收纳设置提供明确的关页入口和可选的 Chrome 标签栏右键菜单。","capabilities":["tabs.shelf"],"files":{"html":"src/compatibility.html","css":"src/style.css","js":"src/compatibility.js"}}

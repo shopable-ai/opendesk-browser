@@ -1029,6 +1029,36 @@ function reviewedCompiledMarkdownViewer(target,path,root){
   return hash;
 }
 
+// Reviewed TabShelf sources may enter only the fixed worker and sidebar host.
+const tabShelfSidebar = ['ui/sidebar-tool-host.js'];
+const tabShelfWorker = ['sw.js'];
+const tabShelfPins = Object.freeze({
+  'trusted/contract.js': ['c5e558e4e8b2906caee25e6cca7a8fc94c0db367', [...tabShelfWorker, ...tabShelfSidebar]],
+  'trusted/service.js': ['e33f5d46fb4668787a6d5668b397bc100bd879b8', tabShelfWorker],
+  'trusted/tab-menu.js': ['e77e57a86e80cf4ba11c7c298a06177b87c010c3', tabShelfWorker],
+  'trusted/close-tabs.js': ['3102c9aaeedeaccb0ef48db8b30c75f1712f24f0', tabShelfWorker],
+  'trusted/tool-host.js': ['2974490a5231baa0689e452db3088fb32ebaea3d', tabShelfSidebar],
+  'src/compatibility.html': ['d7bcc1274dc4abfd6b16e9addef39d2b9c054708', tabShelfSidebar],
+  'src/compatibility.js': ['29435cc62659859033612d2f3d5eee9e0a66ac3e', tabShelfSidebar],
+  'src/main.js': ['542273c39057e907d34668717f1ce04cb13d543e', tabShelfSidebar],
+  'src/style.css': ['29de296ae59fea126bbb2206eefcaa8466c33541', tabShelfSidebar],
+  'src/directory.css': ['84606e6ebf3dc822d817d596715ece3ad518c61c', tabShelfSidebar],
+});
+function reviewedCompiledTabShelf(target,path,root){
+  const prefix='projects/tab-shelf/';
+  if(!path.startsWith(prefix))return null;
+  const key=path.slice(prefix.length);
+  if(!Object.hasOwn(tabShelfPins,key))return null;
+  const [blob,targets]=tabShelfPins[key];
+  if(!targets.includes(target))return null;
+  const file=resolve(root,path);
+  if(realpathSync(file)!==file)throw Error('TabShelf source cannot be a symlink: '+path);
+  const bytes=readFileSync(file);
+  const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+  if(hash!==blob)throw Error('Reviewed TabShelf source changed: '+path);
+  return hash;
+}
+
 export function modulePath(id,root) {
   if(id.startsWith('\0'))return 'virtual:'+id.slice(1).split(root).join('<root>');
   const file=id.split('?')[0];
@@ -1066,6 +1096,7 @@ export function describeBundle({chunk,root=process.cwd(),lock}) {
       reviewedCompiledWebClipper(chunk.fileName,path,root)||
       reviewedCompiledReadingToc(chunk.fileName,path,root)||
       reviewedCompiledMarkdownViewer(chunk.fileName,path,root)||
+      reviewedCompiledTabShelf(chunk.fileName,path,root)||
       reviewedCompiledAIProxy(chunk.fileName,path,root)||
       reviewedCompiledHostStyle(chunk.fileName,path,root);
     // Moving an independent app into projects/ never grants privileged access.
