@@ -5,6 +5,8 @@
 ## 市场盘点与商店数据
 
 - [TabOverview：66 个 Chrome 标签管理扩展，2026-11-08](https://taboverview.com/compare/chrome-tab-manager-report-2026)（B；作者经营同类产品，数据源为 CWS 页面）
+- [StoreTally](https://storetally.com/)（B；Edge/Chrome 商店快照与趋势，不能替代官方活跃用户数据）
+- [ChromeExtensions.org](https://chromeextensions.org/)（B；第三方扩展安装量和历史快照）
 - [OneTab 官方网站/帮助中心](https://www.one-tab.com/)（A/C；当前版本功能与 Backup & Sync 订阅说明）
 - [OneTab Chrome Web Store](https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall?gl=US&hl=en-US)（A）
 - [Session Buddy 官方网站](https://sessionbuddy.com/)（C）
