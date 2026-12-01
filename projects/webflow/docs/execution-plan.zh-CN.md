@@ -46,9 +46,30 @@
 - **本候选单次用时。** 官网从 Chrome 启动到注册、Task Available 为 1123、1126 ms，从导航到 Observer 回执为 689 ms。夹具对应为 1165、1166、295 ms。上表五组配对数据仍归属先前两个摘要。本候选全链性能和登录后首次执行耗时待测。
 - **状态与评分。** `NOT_ACCEPTED`。四个已登记的登录测试配置仍由其他对话持有。首个真实 V2 执行、实际撤权、结果字节核对和可信侧栏健康接口的原生读回待验。六项独立产品评分（核心交付、Runtime、监听、实际执行、兼容安全恢复、测试性能）及算术平均均为 `NOT_SCORED`。
 
+#### 2026-12-01 · 首候选准入修复与同包 Chrome 复验
+
+- **根因与修改。** R12.1 本地验收曾记录实站合法显式 V2 候选被拒为 `E_CHAT_FORMAT`。R1.1 冻结包中的同一个序列化读取器只接受旧四字段，导致页面在向后台发送前终止。当前改动精确接受原四字段与含 `returnMode` 的新五字段，并复用原严格协议和最终提交身份校验。新增回归覆盖旧格式、三种显式模式、额外字段、非法值及重复字段。Task 安装和候选执行分别保留原可信审阅。
+- **候选身份。** 从 `5dd7559201ab54a9b722547a6de215573713d85a` 加本卡读取器和回归差量隔离构建 Standard production 静态包，151 文件，SHA-256 `fec02e53533e9275f40beb7026034ba3d9c247d8ac23fbb203be37fd311398ae`，构建输入无漂移。Chrome for Testing 155.0.8059.39 实际加载 ID `dhpjcddlbnmjmbekcjhlbdpafhgalkdc`。临时配置和构建输出独立于日常开发环境。
+- **F1–F3 · 侧栏关闭。** 新配置自动注册并启用 Web Flow 1.0.1，Task 0.2.2 自动出现在 Available。本地夹具读回 Content、Observer、站点均就绪。SPA 保持 documentId 并拒绝旧路由，刷新生成新 documentId 并拒绝旧文档，受控重启 Worker 后仍能核对注册、Task 和当前文档。自然休眠等待 39 秒未观察到 Worker 停止。官网同包实读 Content 和 Observer 已就绪，浏览器出现人机验证，站点就绪为 false。
+- **F4 · 候选前后对照。** 两组新配置使用同一 Chrome 和本地夹具，均通过浏览器可信点击提交并生成完整五字段回复。旧包 Worker 观测到 0 条候选，新包观测到 1 条来自顶层文档的 `auto-task`，参数为 `send:true`、`returnMode:"none"`。两次均只供应 Task，原账本均为 0 条。持久 ACK 丢失、去重和提交栅栏有定向回归。官网持久 ACK、单次批准、真实 B、Durable Result 字节核对及 A 零回填仍待已登录配置。
+- **F5 · 原生只读回执。** 真实 Chrome `SIDE_PANEL` 从 `diagnostics.snapshot` 读回 application=registered@1.0.1、baseRuntime=ready、taskCapability=review-required@0.2.2、总体 not-ready。首个阻塞为 `taskCapability/E_TASK_NOT_INSTALLED`。同地址的普通扩展标签调用被拒为 `E_WEB_TASK_SENDER`。Task 审阅后的原生 READY 转换待验。
+- **检查和性能。** 修复前定向回归重现 `E_CHAT_FORMAT`，修复后 10 个定向测试文件共 271/271。源码检查核对 1462 文件，Standard production 构建及包校验通过。新包从 Chrome 启动到核心注册、Task Available 分别为官网 1028/1029 ms、夹具 1134/1152 ms，从导航到 Observer 回执分别为 764/208 ms，各为单样本。先前五组 p50/p95 仍归属上表两个旧摘要。登录后的执行耗时待测。
+- **F1 恢复待续。** 独立源码复核确认，旧 reviewed 事务只能用原可信摘要对应的字节续接，替换包需原审阅。缺注册行且只有安装历史或 epoch 时，证据可能不足以区分卸载和注册行丢失，当前健康投影可能将仅剩 epoch 报为已卸载。待核对原事务、来源、同一安装代次和包字节后，再评估通过原安装器恢复。现有登记的登录配置均由其他对话持有，本次未在官网发出任务。
+
+| 独立评分维度 | 当前证据 | 产品评分 |
+|---|---|---|
+| 核心交付与自动注册 | 新配置无侧栏自动注册、Task Available | NOT_SCORED |
+| Runtime 初始化与生命周期 | Chrome 受控重启、可信侧栏 Foundation 就绪，待原生 READY 和自然唤醒 | NOT_SCORED |
+| 页面识别与监听 | 官网注入和 Observer、夹具 SPA 与刷新，待已登录页面 | NOT_SCORED |
+| 消息与实际执行 | Chrome 原生提交至 Worker、Node 持久回执保护，待批准后官网执行和 Durable Result | NOT_SCORED |
+| 兼容、安全与恢复 | 旧协议、拒绝非法候选、Sender 及身份回归，待原生撤权和异常历史核对 | NOT_SCORED |
+| 测试证据与性能 | Chrome、构建和定向 Node，待官网全链和同包分位数 | NOT_SCORED |
+
+综合平均仍为 `NOT_SCORED`，产品为 `NOT_ACCEPTED`。
+
 **只接续未完成验收的提示词**
 
-> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY。使用本卡冻结包，在可独占且已登录的 Chrome 测试配置按原入口审阅 ChatGPT Task 0.2.2。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求。等完整 V2 候选持久接收后，从可信入口批准一次 `send:true`、`returnMode:"none"`。读回原账本、RunHost 和 Durable Result，确认各只有一个 Request、Run、B 和 Result。比较 B 完整回复与 `replyText` 的 UTF-8 字节和 SHA-256，确认 A 无草稿或发送。补录实测耗时、自然休眠唤醒、可信侧栏健康读取及受影响的原生撤权和防重保护，再按六项独立验收证据评分。出现 UNKNOWN 时仅核对原身份。仍缺可用登录配置或可信批准时记录阻塞，保留未评分。核心链验收通过后再接续完整健康恢复与诊断事件，优先解决本卡两种安装历史待核对情况。沿用本卡注册、监听、持久确认和 R12.1 的既有证据。
+> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `fec02e53533e` 候选或经核对的同源重建。取得独占且已登录的 Chrome 测试配置，从原任务目录审阅安装 ChatGPT Task 0.2.2，核对可信侧栏健康转为 READY。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条原 Request、一次 Run、一个 B 和一个 Durable Result，逐字节比对 B 完整回复与 `replyText` 并记录 SHA-256，确认 A 无草稿及发送。补自然休眠唤醒、原生撤权、全链耗时及独立六项评分。UNKNOWN 仅对账原身份。核心链通过后再进入完整健康恢复与诊断事件，优先核实两种安装历史。复用本卡已有启动、候选准入、原生诊断和定向回归证据。
 
 
 ---

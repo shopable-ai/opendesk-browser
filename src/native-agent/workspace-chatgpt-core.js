@@ -197,9 +197,12 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
     if(value.protocol==='webflow.task.intent.v1'&&
       (Object.keys(value).length!==5||!['protocol','candidateId','taskId','targetUrl','args'].every(key=>Object.hasOwn(value,key))))
       return error('E_CHAT_FORMAT','Web Flow V1 任务必须严格包含五个意图字段。');
-    if(value.protocol==='webflow.task.intent.v2'&&
-      (Object.keys(value).length!==4||!['protocol','candidateId','taskId','args'].every(key=>Object.hasOwn(value,key))))
-      return error('E_CHAT_FORMAT','Web Flow V2 任务必须严格包含四个意图字段，不包含 targetUrl。');
+    if(value.protocol==='webflow.task.intent.v2'){
+      const fields=['protocol','candidateId','taskId','args'];
+      if(Object.hasOwn(value,'returnMode'))fields.push('returnMode');
+      if(Object.keys(value).length!==fields.length||!fields.every(key=>Object.hasOwn(value,key)))
+        return error('E_CHAT_FORMAT','Web Flow V2 任务必须严格包含原四个意图字段，或增加 returnMode，不包含 targetUrl。');
+    }
   }
   if(!taskIntent&&!ids.some(id=>id&&blocks[0].includes(id)))return error('E_REQUEST_CONTEXT','回答的请求身份已过期，未执行。');
   return {ok:true,url,turnKey,answerKey,blocks,...userIdentity,assistantFragments:answer.length,resultObserved:!!resultId&&userText.includes(resultId)};

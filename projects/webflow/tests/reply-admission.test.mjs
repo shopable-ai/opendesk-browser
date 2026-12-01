@@ -113,7 +113,7 @@ function harness({taskScope=scope,taskIntent=intent}={}){
       await afterRead();return [{frameId:0,documentId:source.documentId,result}];
     }}};
   const gate=installChatGPTBridgeTriggerGate({api});
-  const read=()=>readChatGPTEdit(api,source,undefined,readOptions);
+  const read=(options={})=>readChatGPTEdit(api,source,undefined,{...readOptions,...options});
   const candidate=async()=>{
     const observed=await read();return {candidateId:taskIntent.candidateId,text:observed.blocks[0],
       turnKey:observed.turnKey,answerKey:observed.answerKey};
@@ -134,6 +134,29 @@ function harness({taskScope=scope,taskIntent=intent}={}){
     revokePermission:()=>removedPermission.emit({origins:['https://chatgpt.com/*']}),
     revokeSource:()=>committed.emit({tabId:source.tabId,frameId:0})};
 }
+
+test('serialized ChatGPT reader and original submission fence accept exactly the legacy and explicit V2 fields',async()=>{
+  const v2={protocol:'webflow.task.intent.v2',candidateId:'webflow-v2-reader-candidate',
+    taskId:'chatgpt.conversation.create',args:{prompt:'只输出一行测试结果。',send:true}};
+  const options={protocols:[v2.protocol]};
+  const h=harness({taskIntent:v2});
+  h.$('[data-message-author-role="user"]').text('请让独立的新 ChatGPT 对话执行任务。');
+  for(const [send,returnMode] of [[true,undefined],[false,'none'],[true,'none'],[true,'draft'],[true,'send']]){
+    const text=JSON.stringify({...v2,args:{...v2.args,send},returnMode});
+    h.$('code').text(text);
+    const {blocks,turnKey,answerKey}=await h.read(options);
+    assert.deepEqual(Array.from(blocks),[text]);
+    await assertWebFlowReplyCandidate(h.api,source,{candidateId:v2.candidateId,text,turnKey,answerKey});
+  }
+  for(const fields of [{targetUrl:'https://chatgpt.com/'},{returnMode:'none',extra:true}]){
+    h.$('code').text(JSON.stringify({...v2,...fields}));
+    await assert.rejects(h.read(options),{code:'E_CHAT_FORMAT'});
+  }
+  h.$('code').text(JSON.stringify({...v2,returnMode:'bogus'}));
+  await assert.rejects(h.read(options),{code:'E_WEBFLOW_RETURN_MODE_UNSUPPORTED'});
+  h.$('code').text(JSON.stringify({...v2,returnMode:'none'}).replace(/}$/,',"returnMode":"send"}'));
+  await assert.rejects(h.read(options),{code:'E_BRIDGE_FORMAT'});
+});
 
 test('answer edited during durable controllerSubmitted save never reaches original submission',async()=>{
   const h=harness(),admitted=await h.admit();let changed=false,starts=0;
