@@ -1,47 +1,283 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="od-preview-kind" content="DESIGN_ONLY_CANONICAL_SUBSET"><meta name="od-preview-base" content="87baf7eb68ca40aedec03a753c4f18e00f895a8c"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-opendesk-preview'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>标签收纳 · TabShelf R1.1 离线交互预览</title>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="od-preview-kind" content="R1.5.1-INTERACTIVE-OFFLINE">
+<meta name="od-preview-source" content="projects/tab-shelf/preview/r1.5.1-c-compact-directory.html">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-opendesk-preview'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TabShelf R1.5.1 · 收纳目录交互预览</title>
 <style>
-/* Current OpenDesk canonical light tokens and primitives (selected rules); layout below is prototype-only. */
-:root{--od-ink:#1b2c49;--od-sub:#5b6e86;--od-line:#dfe6ef;--od-brand:#365eda;--od-paper:#fff;--od-bg:#fff;--od-input-border:#7f8da1;--od-focus:var(--od-brand);--od-muted:#f5f7fb;--od-negative:#ae3d4b;--od-negative-bg:#fff0f1;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--radius-control:8px;--radius-surface:12px;--od-icon-size:34px;--od-body-size:13px;--od-note-size:12px;--od-meta-size:11px;--od-on-brand:#fff;--od-action-bg:var(--od-muted);--od-action-border:var(--od-input-border);--od-action-ink:var(--od-ink);--od-page-gutter:12px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;font-size:13px;line-height:1.5;color:var(--od-ink);background:var(--od-bg);color-scheme:light}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}p,h2{margin:0}button{cursor:pointer}input,select{width:100%;min-width:0;border:1px solid var(--od-input-border);border-radius:var(--radius-control);background:var(--od-paper);color:var(--od-ink);font:inherit;padding:8px;min-height:36px}input[type=checkbox]{width:16px;min-height:16px;flex:none;accent-color:var(--od-brand)}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--od-focus);outline-offset:2px}
-.od-page-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--od-icon-size);min-width:0}.od-page-title{min-width:0;margin:0;color:var(--od-ink);font-size:var(--od-note-size);font-weight:600;line-height:1.5;overflow-wrap:anywhere}.od-stack{display:grid;gap:var(--space-2);min-width:0}.od-surface{min-width:0;background:var(--od-paper);border:1px solid var(--od-line);border-radius:var(--radius-surface)}.od-surface--padded{padding:var(--space-3)}
-.od-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);max-width:100%;min-height:36px;padding:var(--space-2) var(--space-3);font:inherit;font-weight:650;border:1px solid var(--od-brand);border-radius:var(--radius-control);background:var(--od-brand);color:var(--od-on-brand);text-align:center}.od-button--secondary{background:var(--od-action-bg);border-color:var(--od-action-border);color:var(--od-action-ink)}.od-button--danger{background:var(--od-negative-bg);border-color:var(--od-negative);color:var(--od-negative)}.od-button--quiet{background:transparent;border-color:transparent;color:var(--od-ink)}.od-icon-button{position:relative;display:inline-grid;place-items:center;flex:none;width:var(--od-icon-size);height:var(--od-icon-size);min-width:var(--od-icon-size);min-height:var(--od-icon-size);padding:0;border:1px solid var(--od-line);border-radius:var(--radius-control);background:var(--od-paper);color:var(--od-sub)}.od-icon-button--quiet{border-color:transparent;background:transparent}.od-button:disabled,.od-icon-button:disabled{opacity:.48;cursor:not-allowed}.od-icon-button:hover:not(:disabled){background:var(--od-muted)}.od-icon-button svg{width:18px;height:18px;display:block;pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.od-note{color:var(--od-sub);font-size:var(--od-note-size);line-height:1.55;font-weight:400}.od-title{color:var(--od-ink);font-size:var(--od-body-size);line-height:1.5;font-weight:650}.od-alert{margin:0;padding:var(--space-3);border:1px solid var(--od-line);border-radius:var(--radius-control);color:var(--od-ink);background:var(--od-muted)}.od-alert--error{background:var(--od-negative-bg);border-color:var(--od-negative);color:var(--od-negative)}
-.workbench-nav{--od-nav-active:var(--od-brand);flex:none;display:flex;gap:0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:var(--od-page-gutter);scrollbar-width:thin;padding:0 var(--od-page-gutter);border-bottom:1px solid var(--od-line);background:color-mix(in srgb,var(--od-paper) 60%,var(--od-muted))}.workbench-nav button{flex:1 0 0;min-width:max-content;min-height:40px;padding:10px 6px 9px;white-space:nowrap;scroll-snap-align:start;background:transparent;color:var(--od-sub);border:0;border-bottom:2px solid transparent;border-radius:0;font-size:var(--od-meta-size);font-weight:500}.workbench-nav button[aria-selected=true]{color:var(--od-nav-active);border-bottom-color:var(--od-nav-active);background:transparent;font-weight:700}.sidebar-tool-view-head{position:relative;z-index:3;display:flex;align-items:center;gap:var(--space-2);min-width:0;min-height:53px;padding:var(--space-2) var(--od-page-gutter);border-bottom:1px solid var(--od-line);background:var(--od-paper)}#sidebar-tool-title{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-/* Geometry only: single inset, flat collection, safe wrapping. */
-.lab{max-width:760px;margin:12px auto;padding:0 8px}.device{width:360px;max-width:100%;margin:12px auto;border:1px solid var(--od-line);border-radius:var(--radius-surface);overflow:hidden;background:var(--od-paper)}.device[data-width="320"]{width:320px}.device[data-width="400"]{width:400px}.device[data-width="pc"]{width:760px}.app{padding:12px;display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}.row{display:flex;align-items:center;gap:8px;min-width:0}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.actions{display:flex;gap:4px;align-items:center;flex:none}.scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.scope button{padding:6px 2px;white-space:nowrap;font-size:12px}.entry{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 6px;border-bottom:1px solid var(--od-line)}.entry:last-child{border-bottom:0}.entry .name{flex:1;min-width:0;text-align:left;justify-content:flex-start;padding:5px 2px;font-weight:500;overflow:hidden}.entry .name span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.entry .name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.entry .name{display:block}.topic-entry .name{display:flex;align-items:center;gap:6px}.topic-entry .name span{flex:1}.topic-entry .name small{flex:none}.entry-title{flex:1;min-width:0}.entry-title span,.entry-title small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.glyph svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.impact-line{display:block}.entry-title small{font-size:12px}.menu .od-icon-button{flex:none}.glyph{flex:none;display:grid;place-items:center;width:26px;height:26px;color:var(--od-sub);border:1px solid var(--od-line);border-radius:6px;font-size:12px}.menu{padding:8px;border-bottom:1px solid var(--od-line)}.menu .od-button{flex:1;padding:6px}.choice{display:grid;grid-template-columns:1fr 1fr;gap:6px}.choice button{padding:6px}.choice [aria-pressed=true]{border-color:var(--od-brand);color:var(--od-brand);background:var(--od-paper)}.lab select{width:auto;max-width:100%}.lab details{padding:10px}.lab summary{cursor:pointer}.status{overflow-wrap:anywhere}.section-label{font-weight:600}.device[data-width="pc"] .app{max-width:700px;margin:auto}.count{font-variant-numeric:tabular-nums}.meta{color:var(--od-sub);font-size:12px}.details-line{display:flex;justify-content:space-between;gap:8px}.details-line span{min-width:0}.scroll-list{max-height:480px;overflow:auto;overscroll-behavior:contain}.danger-line{color:var(--od-negative)}
-</style></head><body>
-<div class="device" id="device" data-width="360"><nav class="workbench-nav" role="tablist" aria-label="工作台"><button type="button" role="tab" aria-selected="false">我的</button><button type="button" role="tab" aria-selected="true">扩展</button><button type="button" role="tab" aria-selected="false">工作流</button><button type="button" role="tab" aria-selected="false">开发</button><button type="button" role="tab" aria-selected="false">云控</button></nav><header class="sidebar-tool-view-head"><button class="od-icon-button od-icon-button--quiet" id="back" aria-label="返回" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h14"/></svg></button><strong id="sidebar-tool-title" role="heading" aria-level="2">标签收纳</strong></header><main id="od-preview-app" class="app" aria-label="标签收纳交互预览"><div id="status" role="status" aria-live="polite" class="od-note status" hidden></div><div id="view" class="od-stack"></div></main></div>
-<aside class="lab" aria-label="外部模拟辅助区"><details class="od-surface" open><summary>离线模拟 · 非真实扩展</summary><div class="od-stack"><div class="row wrap"><label for="width">宽度</label><select id="width"><option>320</option><option selected>360</option><option>400</option><option value="pc">PC 管理页</option></select><label for="fixture">场景</label><select id="fixture"><option value="normal">正常数据</option><option value="empty">首次使用</option><option value="long">长标题 / 100 条</option></select></div><div class="row wrap"><label for="fault">下次操作故障</label><select id="fault"><option value="none">正常</option><option value="partial">部分保存失败</option><option value="write">存储写入失败</option><option value="unknown">保存结果未知</option><option value="changed">页面发生变化</option><option value="restore">部分恢复失败</option></select><button id="reset" type="button" class="od-button od-button--secondary">重置</button></div><div class="row wrap"><label for="selection">原生多选模拟</label><select id="selection"><option value="multi">前 3 页</option><option value="single">仅当前页</option><option value="all">全部</option></select><label for="active-tab">当前页模拟</label><select id="active-tab"></select></div><p class="od-note" id="mock-info" aria-live="polite"></p><p class="od-note">所有数据仅在本页内存；打开/关闭不触及真实网页。预览未调用正式生成器。</p></div></details></aside>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8fa;color:#202b3b;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #315fca;outline-offset:2px}
+.app{width:min(100%,460px);margin:auto;min-height:680px;background:white;border:1px solid #edf0f4}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;border-bottom:1px solid #e7ebf1}
+.brand strong{display:block;font-size:16px;letter-spacing:.1px}
+.collect{border:0;border-radius:7px;background:#315fca;color:white;padding:10px 11px;font-weight:650;font-size:11px;white-space:nowrap}
+.collect:hover{background:#274fae}
+.main{padding:12px 12px 24px}
+.list-toolbar{display:flex;justify-content:flex-end;margin:0 1px 8px}
+.add{min-height:30px;padding:0 9px;border:1px solid #e7ebf1;border-radius:6px;background:#fff;color:#52647b;font-size:11px}
+.add:hover{background:#f7f9fc;border-color:#dce3ec}
+.folder-list{display:grid;gap:8px}
+.folder{border:1px solid #e7ebf1;border-radius:8px;background:white;overflow:hidden}
+.folder-head{display:flex;align-items:center;gap:5px;min-height:52px;padding:6px 8px}
+.folder-toggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:36px;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.folder-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid #e8edf4;border-radius:8px;background:#f7f9fc;color:#63748a}
+.folder-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.folder-info{flex:1;min-width:0}
+.folder-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.folder-meta{display:block;margin-top:3px;color:#8994a3;font-size:10px}
+.chevron{color:#a5afbc;transition:transform .15s}
+.folder[aria-expanded=true] .chevron{transform:rotate(90deg)}
+.icon-action{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#8491a2}
+.icon-action:hover{background:#f3f6fa;color:#40536b}
+.icon-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.folder-body{border-top:1px solid #e7ebf1;padding:3px 0}
+.batch{padding:4px 0 5px;border-bottom:1px solid #edf0f4}
+.batch:last-child{border-bottom:0}
+.batch-head{display:flex;align-items:center;gap:5px;min-height:38px;padding:4px 8px;background:#fbfcfe;flex-wrap:wrap}
+.batch-icon{flex:none;color:#71819a;font-size:12px}
+.batch-title-block{display:flex;flex:1 1 112px;flex-direction:column;gap:1px;min-width:0}
+.batch-title-line{display:flex;align-items:center;gap:2px;min-width:0}
+.batch-name{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#47566a;font-size:11px;font-weight:680}
+.batch-created{display:block;color:#9aa4b1;font-size:9px;line-height:1.25;white-space:nowrap}
+.batch-title-block>.rename{width:100%}
+.batch-title-line .edit-name{display:grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:#8491a2}
+.batch-title-line .edit-name:hover{background:#f0f4fa}
+.batch-title-line .edit-name svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.batch-count{flex:none;color:#8a96a6;font-size:10px;white-space:nowrap}
+.batch-actions{display:flex;align-items:center;gap:2px;flex:none}
+.batch-actions button{min-height:25px;padding:0 5px;border:0;border-radius:5px;background:transparent;color:#60718a;font-size:10px;white-space:nowrap}
+.batch-actions button:hover{background:#f0f4fa}
+.batch-actions .restore{background:#f1f5ff;color:#3158ad;font-weight:650}
+.batch-actions .delete:hover{background:#fff2f2;color:#a84752}
+.tab{display:flex;align-items:center;gap:8px;width:100%;min-height:35px;padding:5px 10px;border:0;border-bottom:1px solid #f0f2f5;background:white;color:inherit;text-align:left}
+.tab:last-child{border-bottom:0}.tab:hover{background:#f8faff}
+.favicon{display:grid;place-items:center;flex:none;width:19px;height:19px;border:1px solid #e7ebf1;border-radius:5px;background:#f7f9fc;color:#596a7f;font-size:9px;font-weight:700}
+.tab-info{flex:1;min-width:0}.tab-title,.domain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-title{font-size:12px}.domain{margin-top:2px;color:#96a0ad;font-size:10px}
+.tab-restore{flex:none;color:#6d7e96;font-size:10px;white-space:nowrap}
+.rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
+.rename input{flex:1;width:1px;min-width:0;height:27px;padding:0 7px;border:1px solid #b9c9e6;border-radius:5px}
+.rename button{height:27px;padding:0 7px;border:1px solid #dce4ef;border-radius:5px;background:white;color:#52637b;font-size:10px;white-space:nowrap}
+.rename .save{border-color:#315fca;background:#315fca;color:white}
+.create{display:flex;gap:5px;margin:0 0 9px;padding:8px;border:1px solid #e7ebf1;border-radius:7px;background:#fafbfd}
+.create input{flex:1;min-width:0;height:31px;padding:0 8px;border:1px solid #dbe1e9;border-radius:6px}
+.create button{padding:0 9px;border:1px solid #315fca;border-radius:6px;background:#315fca;color:white;font-size:11px}
+.create .cancel{border-color:#e1e6ed;background:white;color:#788596}
+.toast{position:fixed;left:50%;bottom:18px;z-index:30;max-width:calc(100vw - 28px);transform:translateX(-50%);padding:9px 13px;border-radius:8px;background:#263447;color:white;font-size:12px;opacity:0;pointer-events:none;transition:opacity .15s}
+.toast.show{opacity:1}
+.modal-bg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:15px;background:#18243855}
+.modal{width:min(100%,310px);padding:14px;border:1px solid #e7ebf1;border-radius:10px;background:white;box-shadow:0 15px 45px #101b2b30}
+.modal-title{font-weight:700}.modal-copy{margin:7px 0 13px;color:#8490a0;font-size:11px;line-height:1.6}
+.modal-actions{display:flex;justify-content:flex-end;gap:6px}
+.modal-actions button{min-height:30px;padding:0 10px;border:1px solid #e1e6ed;border-radius:6px;background:white;color:#788596;font-size:11px}
+.modal-actions .primary{border-color:#315fca;background:#315fca;color:white}
+@media(max-width:350px){.head{padding-inline:8px}.main{padding-inline:8px}.folder-head{padding-inline:5px}.batch-head{padding-inline:5px}.batch-actions button{padding-inline:3px}.tab{gap:6px;padding-inline:8px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="head">
+  <div class="brand"><strong>TabShelf</strong></div>
+  <button class="collect" id="collect">收纳当前窗口 <span id="openCount">12</span></button>
+</header>
+<main class="main" id="main"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="modal"></div>
 <script nonce="opendesk-preview">
-(()=>{'use strict';
-const $=id=>document.getElementById(id),view=$('view'),status=$('status');let topics,storedTopics,tabs,next,active,selected,page,topicId,query,marked,menu,draft,pending,confirmation,notice,origin,other;
-const sites=['chatgpt.com','github.com','developer.mozilla.org','react.dev','web.dev','example.invalid'];const names=['AI 原生研发','OpenDesk 开发','浏览器扩展研究','技术资料','临时任务'];const lengths=[8,12,6,15,3];
-const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const domain=u=>{try{return new URL(u).hostname||'浏览器页面'}catch{return '未知页面'}};const valid=u=>/^https?:\/\//.test(u);const copy=x=>JSON.parse(JSON.stringify(x));const topic=()=>topics.find(t=>t.id===topicId);const icon={add:'M12 5v14M5 12h14',open:'M7 17 17 7M7 7h10v10',more:'M5 12h.01M12 12h.01M19 12h.01',folder:'M3 6h7l2 2h9v12H3z',up:'m6 14 6-6 6 6',down:'m6 10 6 6 6-6'};
-const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon[k]+'"/></svg>';const ib=(a,k,label,disabled=false)=>'<button type="button" class="od-icon-button od-icon-button--quiet" data-a="'+a+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(disabled?'disabled':'')+'>'+svg(k)+'</button>';const btn=(a,label,variant='secondary',disabled=false)=>'<button type="button" class="od-button '+(variant==='primary'?'':'od-button--'+variant)+'" data-a="'+a+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
-function seed(){next=1000;topics=names.map((name,i)=>({id:i+1,name,entries:Array.from({length:lengths[i]},(_,j)=>({id:next++,title:['AI 项目方案','代码仓库','开发文档','前端参考','浏览器研究','任务记录'][j%6]+' · '+(j+1),url:'https://'+sites[j%6]+'/topic-'+i+'/'+j}))}));tabs=Array.from({length:12},(_,i)=>({id:i+1,title:['当前 AI 对话','固定的 GitHub 仓库','技术文档','React 组件参考','搜索结果','项目笔记'][i%6]+' '+(i+1),url:i===2?topics[0].entries[0].url:i===11?'chrome://settings/':'https://'+sites[i%6]+'/working/'+i,pinned:i===1}));active=1;selected=[1,2,3];if($('fixture').value==='empty')topics=[];if($('fixture').value==='long'){topics[0].name='非常长的主题名称 · '+'OpenDesk 研发资料 '.repeat(10);topics[0].entries=Array.from({length:100},(_,i)=>({id:next++,title:'极长网页标题 '+i+' '+('研究文档与交互设计 '.repeat(10)),url:'https://'+('long-domain-'.repeat(8))+'example.invalid/'+i}));}page='home';topicId=null;query='';marked=new Set();menu=null;draft=null;pending=null;confirmation=null;notice='';origin=null;other='';storedTopics=copy(topics);$('fault').value='none';$('selection').value='multi';setNav(1);render();}
-function say(s,error=false){notice=s;status.textContent=s;status.className=error?'od-alert od-alert--error status':'od-note status';status.hidden=!s;}
-function focusAction(a){if(a)view.querySelector('[data-a="'+a+'"]')?.focus();}
-function goHome(){setNav(1);page='home';topicId=null;marked.clear();menu=null;render();}
-function openTopic(id){topicId=id;page='detail';marked.clear();menu=null;render();focusAction('scope:current');}
-function lock(){let locked=!!(draft||confirmation||pending);for(let id of ['fixture','fault','reset','selection','active-tab'])$(id).disabled=locked;}
-function scopes(){let multi=selected.filter(id=>tabs.some(t=>t.id===id));return '<div class="od-stack"><div class="section-label">收纳标签页</div><div class="scope">'+btn('scope:current','当前页',multi.length>1?'secondary':'primary',!tabs.length)+btn('scope:selected','选中页 '+multi.length,multi.length>1?'primary':'secondary',multi.length<2)+btn('scope:window','当前窗口 '+tabs.length,'secondary',!tabs.length)+'</div></div>';}
-function render(){let h='';$('sidebar-tool-title').textContent=page==='detail'&&topic()?topic().name:page==='save'?'收纳标签页':page==='name'?(draft?.edit?'重命名主题':'新建主题'):page==='confirm'?'确认操作':'标签收纳';$('back').disabled=!!pending;$('back').setAttribute('aria-label',page==='home'?'返回扩展列表':page==='host'?'返回标签收纳':'返回上一页');if(pending){h='<div class="od-surface od-surface--padded od-stack"><strong>保存结果待核对</strong><p class="od-note">未关闭任何原标签页。请先读回模拟记录，不会再次执行关闭。</p>'+btn('reconcile','核对保存结果','primary')+'</div>';}else if(page==='host'){h='<p class="od-note">扩展列表（模拟）</p>'+btn('home','打开标签收纳','primary');}else if(page==='other'){h='<p class="od-note">'+esc(other)+' · 宿主页面占位</p>'+btn('home','返回标签收纳','primary');}else if(page==='home'){h=scopes()+'<div class="row"><input id="search" class="od-field grow" aria-label="搜索主题" placeholder="搜索主题" value="'+esc(query)+'">'+ib('new','add','新建主题')+'</div><div class="od-page-head"><h2 class="od-page-title">我的主题</h2><span class="od-note">'+topics.length+' 个主题</span></div><div id="list" class="od-surface scroll-list"></div>';}else if(page==='detail'){let t=topic();if(!t){goHome();return;}let n=marked.size;h='<div class="row"><span class="od-note grow">'+t.entries.length+' 个网页</span>'+btn('scope:current','追加当前页','quiet',!tabs.length)+ib('topicmenu','more','主题更多操作')+'</div>'+(menu==='topic'?'<div class="row wrap">'+btn('rename:'+t.id,'重命名')+btn('deleteTopic:'+t.id,'删除主题','danger')+'</div>':'')+'<div class="row wrap"><label class="row grow"><input id="all" class="od-field" type="checkbox" '+(n===t.entries.length&&n?'checked':'')+' '+(!t.entries.length?'disabled':'')+'>全选'+(n?' '+n:'')+'</label>'+btn(n?'restoreMarked':'restoreAll',n?'打开选中 '+n:'打开全部','primary',!t.entries.length)+(n?btn('deleteMarked','删除','quiet'):'')+'</div>'+(t.entries.length?'<div class="od-surface scroll-list">'+t.entries.map((e,i)=>'<div class="entry"><input type="checkbox" class="od-field" data-mark="'+e.id+'" aria-label="选择 '+esc(e.title)+'" '+(marked.has(e.id)?'checked':'')+'><span class="glyph" aria-hidden="true">'+esc(domain(e.url).slice(0,1).toUpperCase())+'</span><div class="entry-title" title="'+esc(e.title)+'"><span>'+esc(e.title)+'</span><small class="od-note">'+esc(domain(e.url))+'</small></div><div class="actions">'+ib('restore:'+e.id,'open','打开 '+e.title)+ib('entrymenu:'+e.id,'more','更多 '+e.title)+'</div></div>'+(menu===e.id?'<div class="menu row">'+ib('moveup:'+e.id,'up','上移 '+e.title,i===0)+ib('movedown:'+e.id,'down','下移 '+e.title,i===t.entries.length-1)+(tabs.some(t=>t.url===e.url)?btn('forceRestore:'+e.id,'仍然打开','quiet'):'')+btn('deleteEntry:'+e.id,'删除','danger')+'</div>':'')).join('')+'</div>':'<p class="od-note">还没有网页，追加当前页开始收纳。</p>');}else if(page==='name'){h='<form id="name-form" class="od-surface od-surface--padded od-stack"><label for="name">主题名称</label><input id="name" class="od-field" maxlength="80" value="'+esc(draft.name)+'" required><p id="name-error" class="danger-line" role="alert" hidden></p><div class="row">'+btn('cancel','取消')+'<button type="submit" class="od-button">保存</button></div></form>';}else if(page==='save'){let plan=makePlan();h='<div class="od-surface od-surface--padded od-stack"><strong>'+esc(draft.label)+' · '+draft.source.length+' 个标签页</strong><label for="dest">收纳到</label><select id="dest" class="od-field"><option value="new">新主题</option>'+topics.map(t=>'<option value="'+t.id+'" '+(String(t.id)===draft.dest?'selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select>'+(draft.dest==='new'?'<label for="new-name">主题名称</label><input id="new-name" class="od-field" maxlength="80" placeholder="输入主题名称" value="'+esc(draft.name)+'">':'')+'<div class="choice"><button type="button" class="od-button od-button--secondary" data-a="mode:save" aria-pressed="'+(!draft.close)+'">仅保存</button><button type="button" class="od-button od-button--secondary" data-a="mode:close" aria-pressed="'+draft.close+'">保存并关闭</button></div><div id="impact" class="od-note">'+impact(plan,draft.close).map(x=>'<span class="impact-line">'+esc(x)+'</span>').join('')+'</div><p id="save-error" class="danger-line" role="alert" hidden></p><div class="row">'+btn('cancel','取消')+btn('save',draft.close?'继续确认':'保存','primary',!plan.add.length)+'</div></div>';}else if(page==='confirm'){h='<div class="od-surface od-surface--padded od-stack"><strong>'+esc(confirmation.title)+'</strong><p>'+esc(confirmation.text)+'</p><div class="row wrap">'+btn('cancelConfirm','取消')+btn('confirm',confirmation.kind==='close'?'确认保存并关闭':'确认删除','danger')+'</div></div>';}view.innerHTML=h;if(page==='home'&&!pending)renderList();if($('all'))$('all').indeterminate=marked.size>0&&marked.size<topic().entries.length;$('active-tab').innerHTML=tabs.map(t=>'<option value="'+t.id+'" '+(t.id===active?'selected':'')+'>'+esc(t.title)+(t.pinned?' · 固定':'')+'</option>').join('');lock();$('mock-info').textContent='当前窗口 '+tabs.length+' 页 · 原生多选 '+selected.filter(id=>tabs.some(t=>t.id===id)).length+' 页 · 固定 '+tabs.filter(t=>t.pinned).length+' 页 · 主题 '+topics.length+' 个';}
-function renderList(){let list=$('list');if(!list)return;$('empty')?.remove();let filtered=topics.filter(t=>t.name.toLowerCase().includes(query.toLowerCase()));list.hidden=!filtered.length;if(!filtered.length){list.insertAdjacentHTML('afterend','<p id="empty" class="od-note">'+(topics.length?'没有匹配的主题。':'还没有主题。收纳当前页，或新建主题开始。')+'</p>');return;}list.innerHTML=filtered.map(t=>'<div class="entry topic-entry"><span class="glyph" aria-hidden="true">'+svg('folder')+'</span><button class="od-button od-button--quiet name" type="button" data-a="topic:'+t.id+'" title="'+esc(t.name)+'"><span>'+esc(t.name)+'</span><small class="od-note">'+t.entries.length+' 页</small></button><div class="actions">'+ib('restoreTopic:'+t.id,'open','打开全部 '+t.name,!t.entries.length)+ib('menu:'+t.id,'more','更多 '+t.name)+'</div></div>'+(menu===t.id?'<div class="menu row">'+btn('rename:'+t.id,'重命名')+btn('deleteTopic:'+t.id,'删除','danger')+'</div>':'')).join('');}
-function begin(scope){let ids=scope==='current'?[active]:scope==='selected'?selected:tabs.map(t=>t.id);let source=copy(tabs.filter(t=>ids.includes(t.id)));if(!source.length)return;origin={page,topicId,action:'scope:'+scope};draft={source,dest:page==='detail'?String(topicId):'new',name:'',close:false,label:{current:'当前页',selected:'选中页',window:'当前窗口'}[scope]};page='save';menu=null;say('');render();($('new-name')||$('dest')).focus();}
-function makePlan(){let target=topics.find(t=>String(t.id)===draft.dest);let seen=new Set((target?.entries||[]).map(e=>e.url)),add=[],dupes=[],invalid=[];for(let t of draft.source){if(!valid(t.url)){invalid.push(t);continue;}if(seen.has(t.url)){dupes.push(t);continue;}seen.add(t.url);add.push(t);}return {add,dupes,invalid,close:add.filter(t=>!t.pinned),pinned:draft.source.filter(t=>t.pinned)};}
-function impact(p,close){let a='将保存 '+p.add.length+' · '+(close?'将关闭 '+p.close.length+' · ':'')+'保留 '+(draft.source.length-(close?p.close.length:0));let reason=[p.dupes.length?'重复 '+p.dupes.length:'',p.invalid.length?'不可恢复 '+p.invalid.length:''].filter(Boolean).join('，');let b='跳过 '+(p.dupes.length+p.invalid.length)+(reason?'（'+reason+'）':'')+(p.pinned.length?' · 固定 '+p.pinned.length+' 保留':'');return [a,b];}
-function fault(){let f=$('fault').value;$('fault').value='none';return f;}
-function finish(s,error=false){let prev=origin;draft=null;confirmation=null;page=prev?.page||'home';topicId=prev?.topicId??null;menu=null;render();say(s,error);focusAction(prev?.action);origin=null;}
-function commitSave(close){let p=makePlan(),f=fault();if(f==='write'){page='save';confirmation=null;render();say('存储写入失败：未保存，也未关闭任何标签页。',true);$('dest').focus();return;}if(f==='changed'){let t=tabs.find(t=>t.id===draft.source[0].id);if(t){t.url='https://example.invalid/changed/'+t.id;t.title='已变化的网页';}finish('标签页在保存期间发生变化：未保存、未关闭，请重新收纳。',true);return;}let add=p.add.slice();if(f==='partial')add.pop();let nextTopics=copy(topics),target=nextTopics.find(t=>String(t.id)===draft.dest);if(!target&&add.length){target={id:next++,name:draft.name.trim(),entries:[]};nextTopics.push(target);}if(target)target.entries.push(...add.map(t=>({id:next++,title:t.title,url:t.url})));storedTopics=copy(nextTopics);if(f==='unknown'){pending={targetId:target?.id,urls:add.map(t=>t.url),count:add.length};draft=null;confirmation=null;page='home';render();say('保存结果未知，所有原标签页保留。',true);focusAction('reconcile');return;}topics=copy(storedTopics);let readBack=target&&topics.find(t=>t.id===target.id);let verified=!!readBack&&add.every(t=>readBack.entries.some(e=>e.url===t.url));let closed=0;if(close&&verified&&f!=='partial'){let ids=new Set(p.close.filter(t=>tabs.some(x=>x.id===t.id&&x.url===t.url&&!x.pinned)).map(t=>t.id));closed=ids.size;tabs=tabs.filter(t=>!ids.has(t.id));selected=selected.filter(id=>!ids.has(id));if(!tabs.some(t=>t.id===active))active=tabs[0]?.id;}finish('已保存 '+add.length+' · 已关闭 '+closed+' · 保留 '+(draft.source.length-closed)+' · 跳过 '+(p.dupes.length+p.invalid.length)+(f==='partial'?' · 1 页保存失败：'+p.add.at(-1).title+'；未关闭任何标签页':''),f==='partial');}
-function restore(entries,force=false,action){let f=fault(),seen=new Set(tabs.map(t=>t.url)),opened=0,dupes=0,failed=[];for(let e of entries){if(!force&&seen.has(e.url)){dupes++;continue;}if(!valid(e.url)||f==='restore'&&!failed.length){failed.push(e.title);continue;}seen.add(e.url);tabs.push({id:next++,title:e.title,url:e.url,pinned:false});opened++;}menu=null;render();say('已打开 '+opened+' · 已在窗口 '+dupes+' · 失败 '+failed.length+'。主题记录保留。'+(failed.length?' 未打开：'+failed.join('、'):''),!!failed.length);focusAction(action);}
-function nameForm(edit,id){say('');let t=topics.find(x=>x.id===id);origin={page,topicId,action:edit?(page==='detail'?'topicmenu':'menu:'+id):'new'};draft={edit,id,name:t?.name||''};page='name';render();$('name').focus();}
-function askDelete(kind,ids,title,text){say('');origin={page,topicId,action:page==='detail'?'topicmenu':'new'};confirmation={kind,ids,title,text};page='confirm';render();focusAction('cancelConfirm');}
-function cancel(){if(confirmation?.kind==='close'){confirmation=null;page='save';render();focusAction('save');return;}let prev=origin;draft=null;confirmation=null;page=prev?.page||'home';topicId=prev?.topicId??null;menu=null;origin=null;render();focusAction(prev?.action);}
-function back(){if(pending)return;if(draft||confirmation){cancel();return;}if(page==='detail'){let id=topicId;goHome();focusAction('topic:'+id);}else if(page==='home'){page='host';render();focusAction('home');}else goHome();}
-view.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;$('empty')?.remove();renderList();}else if(e.target.id==='new-name'||e.target.id==='name'){draft.name=e.target.value;}});
-view.addEventListener('change',e=>{let el=e.target;if(el.id==='dest'){draft.dest=el.value;render();$('dest').focus();}else if(el.id==='all'){marked=new Set(el.checked?topic().entries.map(x=>x.id):[]);render();$('all').focus();}else if(el.dataset.mark){let id=+el.dataset.mark;el.checked?marked.add(id):marked.delete(id);render();view.querySelector('[data-mark="'+id+'"]')?.focus();}});
-view.addEventListener('submit',e=>{e.preventDefault();if(!draft?.name.trim()){let x=$('name-error');x.textContent='请输入主题名称。';x.hidden=false;$('name').focus();return;}if(draft.edit)topics.find(t=>t.id===draft.id).name=draft.name.trim();else topics.push({id:next++,name:draft.name.trim(),entries:[]});finish('主题已保存。');});
-view.addEventListener('click',e=>{let b=e.target.closest('[data-a]');if(!b||b.disabled)return;let [a,v]=b.dataset.a.split(':'),id=+v,t=topic();if(a==='home'){goHome();focusAction('new');return;}if(a==='scope'){begin(v);return;}if(a==='new'){nameForm(false);return;}if(a==='topic'){openTopic(id);return;}if(a==='menu'||a==='entrymenu'||a==='topicmenu'){menu=menu===(a==='topicmenu'?'topic':id)?null:a==='topicmenu'?'topic':id;render();focusAction(b.dataset.a);return;}if(a==='rename'){nameForm(true,id);return;}if(a==='mode'){draft.close=v==='close';render();focusAction(b.dataset.a);return;}if(a==='cancel'||a==='cancelConfirm'){cancel();return;}if(a==='save'){if(draft.dest==='new'&&!draft.name.trim()){let el=$('save-error');el.hidden=false;el.textContent='请输入主题名称。';$('new-name').focus();return;}if(draft.close){confirmation={kind:'close',title:'保存并关闭原标签页？',text:impact(makePlan(),true).join('；')+'。仅在保存读回确认后关闭；固定、重复和不支持的网页保留。'};page='confirm';render();focusAction('cancelConfirm');}else commitSave(false);return;}if(a==='reconcile'){topics=copy(storedTopics);let target=topics.find(t=>t.id===pending.targetId);let verified=!!target&&pending.urls.every(u=>target.entries.some(e=>e.url===u));let n=verified?pending.count:0;pending=null;goHome();say('已核对：保存 '+n+' 页。原标签页全部保留。',!verified);focusAction('new');return;}if(a==='restoreTopic'){restore(topics.find(x=>x.id===id).entries,false,b.dataset.a);return;}if(a==='restoreAll'||a==='restoreMarked'||a==='restore'||a==='forceRestore'){restore(a==='restoreAll'?t.entries:a==='restoreMarked'?t.entries.filter(x=>marked.has(x.id)):t.entries.filter(x=>x.id===id),a==='forceRestore',a==='forceRestore'?'entrymenu:'+id:b.dataset.a);return;}if(a==='moveup'||a==='movedown'){let i=t.entries.findIndex(x=>x.id===id),j=i+(a==='moveup'?-1:1);if(j>=0&&j<t.entries.length)[t.entries[i],t.entries[j]]=[t.entries[j],t.entries[i]];render();focusAction('entrymenu:'+id);return;}if(a==='deleteTopic'){let target=topics.find(x=>x.id===id);askDelete('topic',[id],'删除主题？',target.name+' · '+target.entries.length+' 个网页记录将移除；不会关闭任何标签页。');return;}if(a==='deleteEntry'||a==='deleteMarked'){let ids=a==='deleteEntry'?[id]:[...marked];askDelete('entries',ids,'删除网页记录？','移除 '+ids.length+' 条收纳记录；不会关闭任何标签页。');return;}if(a==='confirm'){let c=confirmation;if(c.kind==='close'){commitSave(true);return;}if(c.kind==='topic'){topics=topics.filter(x=>x.id!==c.ids[0]);confirmation=null;origin=null;goHome();say('主题已删除。');focusAction('new');}else{t.entries=t.entries.filter(x=>!c.ids.includes(x.id));marked.clear();finish('网页记录已删除。');}}});
-$('back').addEventListener('click',back);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&(draft||confirmation||menu)){e.preventDefault();if(draft||confirmation)cancel();else{menu=null;render();}}});$('width').addEventListener('change',e=>$('device').dataset.width=e.target.value);$('fixture').addEventListener('change',seed);$('reset').addEventListener('click',seed);$('selection').addEventListener('change',e=>{selected=e.target.value==='single'?[active]:e.target.value==='all'?tabs.map(t=>t.id):tabs.slice(0,3).map(t=>t.id);render();});$('active-tab').addEventListener('change',e=>{active=+e.target.value;if($('selection').value==='single')selected=[active];render();});const nav=[...document.querySelectorAll('.workbench-nav button')];function setNav(i){nav.forEach((x,j)=>{x.setAttribute('aria-selected',String(i===j));x.tabIndex=i===j?0:-1;});}function activateNav(i){if(draft||confirmation||pending)return;setNav(i);if(i===1)goHome();else{other=nav[i].textContent;page='other';render();}nav[i].focus();}nav.forEach((b,i)=>{b.addEventListener('click',()=>activateNav(i));b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();activateNav(e.key==='Home'?0:e.key==='End'?nav.length-1:(i+(e.key==='ArrowLeft'?-1:1)+nav.length)%nav.length);});});seed();
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var folderSvg='<svg viewBox="0 0 24 24"><path d="M3 6.5h7l2 2H21v10H3z"/></svg>';
+var editSvg='<svg viewBox="0 0 24 24"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM14.5 6l3.5 3.5"/></svg>';
+var groups=[],folders=[
+{id:1,name:'AI 研发'},
+{id:2,name:'OpenDesk'},
+{id:3,name:'技术资料'},
+{id:0,name:'未分类'},
+{id:4,name:'待整理'}
+];
+var hosts=['github.com','developer.chrome.com','react.dev','figma.com','docs.example.com','web.dev','developer.mozilla.org','typescriptlang.org','notion.so','google.com'];
+var defs=[
+['g1',1,'2026-11-30T16:30:00',8],
+['g2',1,'2026-11-30T11:08:00',20],
+['g3',1,'2026-11-29T18:20:00',100],
+['g4',2,'2026-11-30T15:45:00',1],
+['g5',2,'2026-11-29T14:10:00',3],
+['g6',2,'2026-11-28T10:20:00',8],
+['g7',3,'2026-11-30T13:10:00',20],
+['g8',3,'2026-11-29T09:30:00',1],
+['g9',3,'2026-11-27T16:40:00',3],
+['g10',0,'2026-11-30T09:50:00',1],
+['g11',0,'2026-11-29T17:00:00',3],
+['g12',0,'2026-11-26T08:15:00',8]
+];
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function makeTabs(gid,n){
+ var out=[];
+ for(var i=0;i<n;i++){
+  var title=(gid==='g3'&&i<2)?'重复标题 · OpenDesk 官方文档':
+   (gid==='g1'&&i===0)?'OpenDesk Browser · TabShelf R1.5 目录与时间线整合设计评审':
+   (gid==='g2'&&i===0)?'Chrome Extensions API：Tabs、TabGroups、Sessions 完整开发文档':
+   '参考网页 '+(i+1)+' · '+gid.toUpperCase();
+  var host=(gid==='g2'&&i===0)?'very-long-documentation-subdomain.developer.chrome.com':hosts[(i+Number(gid.replace('g','')))%hosts.length];
+  out.push({id:gid+'-t'+(i+1),title:title,host:host,mark:host[0].toUpperCase()});
+ }
+ return out;
+}
+defs.forEach(function(d){groups.push({id:d[0],folder:d[1],createdAt:d[2],userName:null,tabs:makeTabs(d[0],d[3])})});
+var openTabs=12,expandedFolder=2,creating=false,editing=null,dialogAction=null,modalReturnFocus=null,toastTimer=null,nextGroup=100;
+function folderName(id){var f=folders.find(function(x){return x.id===id});return f?f.name:'未分类'}
+function formatTime(s){var d=new Date(s);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function groupName(g){return g.userName||formatTime(g.createdAt)}
+function stats(id){var a=groups.filter(function(g){return g.folder===id});return{groups:a.length,tabs:a.reduce(function(n,g){return n+g.tabs.length},0)}}
+function toast(s){var n=$('toast');n.textContent=s;n.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){n.classList.remove('show')},1900)}
+function tabHtml(t){return '<button class="tab" data-action="restore-one" data-tab="'+esc(t.id)+'" aria-label="恢复网页：'+esc(t.title)+'"><span class="favicon">'+esc(t.mark)+'</span><span class="tab-info"><span class="tab-title">'+esc(t.title)+'</span><span class="domain">'+esc(t.host)+'</span></span><span class="tab-restore">恢复</span></button>'}
+function renameForm(kind,id,name){
+ return '<form class="rename" data-form="'+kind+'" data-id="'+esc(id)+'"><input maxlength="'+(kind==='folder'?32:48)+'" value="'+esc(name)+'" aria-label="修改名称"><button class="save" type="submit">保存</button><button type="button" data-action="cancel-rename">取消</button></form>';
+}
+function batchHtml(g){
+ var isEditing=editing==='group:'+g.id;
+ var name=esc(groupName(g));
+ var title;
+ if(isEditing){
+  title='<div class="batch-title-block">'+renameForm('group',g.id,groupName(g))+
+   '<time class="batch-created" datetime="'+esc(g.createdAt)+'" title="真实创建时间">创建于 '+esc(formatTime(g.createdAt))+'</time></div>';
+ }else{
+  var visibleName=g.userName?
+   '<span class="batch-name" title="'+name+'">'+name+'</span>':
+   '<time class="batch-name" datetime="'+esc(g.createdAt)+'" title="收纳创建时间">'+esc(formatTime(g.createdAt))+'</time>';
+  title='<div class="batch-title-block"><div class="batch-title-line">'+visibleName+
+   '<button class="edit-name" data-action="rename-group" data-id="'+esc(g.id)+'" aria-label="修改收纳批次名称" title="修改名称">'+editSvg+'</button></div>'+
+   (g.userName?'<time class="batch-created" datetime="'+esc(g.createdAt)+'" title="真实创建时间">创建于 '+esc(formatTime(g.createdAt))+'</time>':'')+'</div>';
+ }
+ var tabs=g.tabs.map(tabHtml).join('');
+ return '<section class="batch" data-batch="'+esc(g.id)+'" data-created-at="'+esc(g.createdAt)+'"><div class="batch-head"><span class="batch-icon" aria-hidden="true">▱</span>'+title+
+ '<span class="batch-count">'+g.tabs.length+' 页</span><div class="batch-actions">'+
+ '<button class="restore" data-action="restore-group" data-id="'+esc(g.id)+'">恢复整批</button>'+
+ '<button class="delete" data-action="delete-group" data-id="'+esc(g.id)+'" aria-label="删除收纳批次">删除</button></div></div>'+tabs+'</section>';
+}
+function folderHtml(f){
+ var opened=f.id===expandedFolder,s=stats(f.id),isEditing=editing==='folder:'+f.id;
+ var batches=groups.filter(function(g){return g.folder===f.id}).sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});
+ var body=opened&&batches.length?batches.map(batchHtml).join(''):'';
+ var folderLabel='<span class="folder-name">'+esc(f.name)+'</span>';
+ var rename=isEditing?renameForm('folder',f.id,f.name):'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称">'+editSvg+'</button>';
+ var meta=s.groups?s.groups+' 次收纳 · '+s.tabs+' 个网页':'空目录';
+ return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+
+ '<button class="folder-toggle" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录：':'展开目录：')+esc(f.name)+'">'+
+ '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info">'+folderLabel+
+ '<span class="folder-meta">'+meta+
+ '</span></span><span class="chevron" aria-hidden="true">›</span></button>'+rename+'</div>'+
+ (opened&&batches.length?'<div class="folder-body">'+body+'</div>':'')+'</section>';
+}
+function render(){
+ $('openCount').textContent=openTabs;
+ $('main').innerHTML='<div class="list-toolbar"><button class="add" data-action="new-folder">＋ 新建目录</button></div>'+
+ (creating?'<form class="create" data-form="create"><input id="new-folder-name" maxlength="32" placeholder="新目录名称" aria-label="新目录名称" required><button type="submit">创建</button><button type="button" class="cancel" data-action="cancel-create">取消</button></form>':'')+
+ '<div class="folder-list">'+folders.map(folderHtml).join('')+'</div>';
+}
+function openModal(title,copy,label,fn){
+ dialogAction=fn;modalReturnFocus=document.activeElement;
+ $('modal').innerHTML='<div class="modal-bg"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-title" id="modal-title">'+esc(title)+'</div><div class="modal-copy">'+esc(copy)+'</div><div class="modal-actions"><button data-action="cancel-modal">取消</button><button class="primary" data-action="confirm-modal">'+esc(label)+'</button></div></section></div>';
+ $('modal').querySelector('[data-action="cancel-modal"]').focus();
+}
+function closeModal(restoreFocus){
+ var target=modalReturnFocus;dialogAction=null;modalReturnFocus=null;$('modal').innerHTML='';
+ if(restoreFocus!==false&&target&&target.isConnected)target.focus();
+}
+function restoreOne(id){
+ for(var i=0;i<groups.length;i++){
+  var g=groups[i],index=g.tabs.findIndex(function(t){return t.id===id});
+  if(index>=0){
+   var t=g.tabs.splice(index,1)[0],folderId=g.folder,batchId=g.id;openTabs++;
+   if(!g.tabs.length)groups=groups.filter(function(x){return x.id!==g.id});
+   render();
+   var next=document.querySelector('[data-batch="'+batchId+'"] [data-action="restore-one"]')||document.querySelector('.folder-toggle[data-id="'+folderId+'"]');
+   if(next)next.focus();
+   toast('已恢复：'+t.title);return;
+  }
+ }
+}
+function restoreGroup(id){
+ var g=groups.find(function(x){return x.id===id});if(!g)return;
+ var n=g.tabs.length,folderId=g.folder;groups=groups.filter(function(x){return x.id!==id});openTabs+=n;render();
+ var target=document.querySelector('.folder-toggle[data-id="'+folderId+'"]');if(target)target.focus();
+ toast('已恢复整批 '+n+' 个网页');
+}
+function deleteGroup(id){
+ var g=groups.find(function(x){return x.id===id});if(!g)return;
+ var folderId=g.folder;
+ openModal('删除这批收纳？','将删除「'+groupName(g)+'」的 '+g.tabs.length+' 条收纳记录，不会关闭任何已打开的网页。','删除记录',function(){
+  groups=groups.filter(function(x){return x.id!==id});render();
+  var target=document.querySelector('.folder-toggle[data-id="'+folderId+'"]');if(target)target.focus();
+  toast('已删除收纳记录');
+ });
+}
+function collect(){
+ if(!openTabs){toast('当前没有可收纳的标签页');return}
+ var dest=expandedFolder===null?0:expandedFolder,n=openTabs,id='g'+nextGroup++;
+ groups.unshift({id:id,folder:dest,createdAt:new Date().toISOString(),userName:null,tabs:makeTabs(id,n)});
+ openTabs=0;expandedFolder=dest;render();toast('已收纳 '+n+' 个网页 · '+folderName(dest));
+}
+document.addEventListener('click',function(e){
+ var el=e.target.closest('[data-action]');if(!el)return;
+ var a=el.dataset.action,id=el.dataset.id;
+ if(a==='toggle-folder'){var n=Number(id);expandedFolder=expandedFolder===n?null:n;render()}
+ else if(a==='restore-one')restoreOne(el.dataset.tab);
+ else if(a==='restore-group')restoreGroup(id);
+ else if(a==='delete-group')deleteGroup(id);
+ else if(a==='new-folder'){creating=true;render();$('new-folder-name')&&$('new-folder-name').focus()}
+ else if(a==='cancel-create'){creating=false;render();var addButton=document.querySelector('[data-action="new-folder"]');if(addButton)addButton.focus()}
+ else if(a==='rename-folder'){editing='folder:'+id;render();var x=document.querySelector('[data-form="folder"] input');if(x)x.focus()}
+ else if(a==='rename-group'){editing='group:'+id;render();var y=document.querySelector('[data-form="group"] input');if(y)y.focus()}
+ else if(a==='cancel-rename'){
+  var form=el.closest('form'),kind=form&&form.dataset.form,renameId=form&&form.dataset.id;
+  editing=null;render();
+  var renameAction=kind==='folder'?'rename-folder':'rename-group';
+  var renameTarget=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(renameTarget)renameTarget.focus();
+ }
+ else if(a==='cancel-modal')closeModal();
+ else if(a==='confirm-modal'){var fn=dialogAction;closeModal(false);if(fn)fn()}
+});
+document.addEventListener('submit',function(e){
+ var f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
+ var input=f.querySelector('input'),name=input.value.trim();if(!name){toast('名称不能为空');return}
+ if(f.dataset.form==='create'){
+  if(folders.some(function(x){return x.name.toLowerCase()===name.toLowerCase()})){toast('目录名称已存在');return}
+  var id=Math.max.apply(null,folders.map(function(x){return x.id}))+1;
+  folders.push({id:id,name:name});expandedFolder=id;creating=false;render();
+  var newFolder=document.querySelector('.folder-toggle[data-id="'+id+'"]');if(newFolder)newFolder.focus();
+  toast('已创建目录');return;
+ }
+ var renameKind=f.dataset.form,renameId=f.dataset.id;
+ if(renameKind==='folder'){var folder=folders.find(function(x){return x.id===Number(renameId)});if(folder)folder.name=name}
+ if(renameKind==='group'){var group=groups.find(function(x){return x.id===renameId});if(group)group.userName=name}
+ editing=null;render();
+ var renameAction=renameKind==='folder'?'rename-folder':'rename-group';
+ var renameTarget=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(renameTarget)renameTarget.focus();
+ toast('名称已更新');
+});
+$('collect').addEventListener('click',collect);
+document.addEventListener('keydown',function(e){
+ if(e.key!=='Escape')return;
+ if(dialogAction){closeModal();return}
+ if(editing){
+  var parts=editing.split(':'),renameAction=parts[0]==='folder'?'rename-folder':'rename-group',renameId=parts.slice(1).join(':');
+  editing=null;render();
+  var target=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(target)target.focus();
+  return;
+ }
+ if(creating){creating=false;render();var addButton=document.querySelector('[data-action="new-folder"]');if(addButton)addButton.focus();return}
+ if(expandedFolder!==null){var folderId=expandedFolder;expandedFolder=null;render();var folderButton=document.querySelector('.folder-toggle[data-id="'+folderId+'"]');if(folderButton)folderButton.focus()}
+});
+render();
 })();
-</script></body></html>
+</script>
+</body>
+</html>

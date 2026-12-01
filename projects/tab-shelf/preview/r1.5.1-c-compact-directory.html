@@ -35,16 +35,20 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .folder-body{border-top:1px solid #e7ebf1;padding:3px 0}
 .batch{padding:4px 0 5px;border-bottom:1px solid #edf0f4}
 .batch:last-child{border-bottom:0}
-.batch-head{display:flex;align-items:center;gap:5px;min-height:34px;padding:3px 8px;background:#fbfcfe}
+.batch-head{display:flex;align-items:center;gap:5px;min-height:38px;padding:4px 8px;background:#fbfcfe;flex-wrap:wrap}
 .batch-icon{flex:none;color:#71819a;font-size:12px}
-.batch-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#47566a;font-size:11px;font-weight:680}
-.batch-created{flex:none;color:#9aa4b1;font-size:9px;white-space:nowrap}
+.batch-title-block{display:flex;flex:1 1 112px;flex-direction:column;gap:1px;min-width:0}
+.batch-title-line{display:flex;align-items:center;gap:2px;min-width:0}
+.batch-name{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#47566a;font-size:11px;font-weight:680}
+.batch-created{display:block;color:#9aa4b1;font-size:9px;line-height:1.25;white-space:nowrap}
+.batch-title-block>.rename{width:100%}
+.batch-title-line .edit-name{display:grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:#8491a2}
+.batch-title-line .edit-name:hover{background:#f0f4fa}
+.batch-title-line .edit-name svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .batch-count{flex:none;color:#8a96a6;font-size:10px;white-space:nowrap}
 .batch-actions{display:flex;align-items:center;gap:2px;flex:none}
 .batch-actions button{min-height:25px;padding:0 5px;border:0;border-radius:5px;background:transparent;color:#60718a;font-size:10px;white-space:nowrap}
 .batch-actions button:hover{background:#f0f4fa}
-.batch-actions .edit-name{display:grid;place-items:center;width:25px;padding:0;color:#8491a2}
-.batch-actions .edit-name svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .batch-actions .restore{background:#f1f5ff;color:#3158ad;font-weight:650}
 .batch-actions .delete:hover{background:#fff2f2;color:#a84752}
 .tab{display:flex;align-items:center;gap:8px;width:100%;min-height:35px;padding:5px 10px;border:0;border-bottom:1px solid #f0f2f5;background:white;color:inherit;text-align:left}
@@ -137,12 +141,21 @@ function renameForm(kind,id,name){
 function batchHtml(g){
  var isEditing=editing==='group:'+g.id;
  var name=esc(groupName(g));
- var title=isEditing?renameForm('group',g.id,groupName(g)):'<span class="batch-name" title="'+name+'">'+name+'</span>';
- var created=!isEditing&&g.userName?'<time class="batch-created" datetime="'+esc(g.createdAt)+'" title="真实创建时间">'+esc(formatTime(g.createdAt))+'</time>':'';
- var editButton=isEditing?'':'<button class="edit-name" data-action="rename-group" data-id="'+esc(g.id)+'" aria-label="修改收纳批次名称" title="修改名称">'+editSvg+'</button>';
+ var title;
+ if(isEditing){
+  title='<div class="batch-title-block">'+renameForm('group',g.id,groupName(g))+
+   '<time class="batch-created" datetime="'+esc(g.createdAt)+'" title="真实创建时间">创建于 '+esc(formatTime(g.createdAt))+'</time></div>';
+ }else{
+  var visibleName=g.userName?
+   '<span class="batch-name" title="'+name+'">'+name+'</span>':
+   '<time class="batch-name" datetime="'+esc(g.createdAt)+'" title="收纳创建时间">'+esc(formatTime(g.createdAt))+'</time>';
+  title='<div class="batch-title-block"><div class="batch-title-line">'+visibleName+
+   '<button class="edit-name" data-action="rename-group" data-id="'+esc(g.id)+'" aria-label="修改收纳批次名称" title="修改名称">'+editSvg+'</button></div>'+
+   (g.userName?'<time class="batch-created" datetime="'+esc(g.createdAt)+'" title="真实创建时间">创建于 '+esc(formatTime(g.createdAt))+'</time>':'')+'</div>';
+ }
  var tabs=g.tabs.map(tabHtml).join('');
- return '<section class="batch" data-batch="'+esc(g.id)+'" data-created-at="'+esc(g.createdAt)+'"><div class="batch-head"><span class="batch-icon" aria-hidden="true">▱</span>'+title+created+
- '<span class="batch-count">'+g.tabs.length+' 页</span><div class="batch-actions">'+editButton+
+ return '<section class="batch" data-batch="'+esc(g.id)+'" data-created-at="'+esc(g.createdAt)+'"><div class="batch-head"><span class="batch-icon" aria-hidden="true">▱</span>'+title+
+ '<span class="batch-count">'+g.tabs.length+' 页</span><div class="batch-actions">'+
  '<button class="restore" data-action="restore-group" data-id="'+esc(g.id)+'">恢复整批</button>'+
  '<button class="delete" data-action="delete-group" data-id="'+esc(g.id)+'" aria-label="删除收纳批次">删除</button></div></div>'+tabs+'</section>';
 }
