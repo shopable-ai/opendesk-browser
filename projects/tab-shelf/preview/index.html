@@ -73,8 +73,9 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .rename button:hover{background:#f5f7fb}
 .rename .save{border-color:#315fca;background:#315fca;color:white}
 .rename .save:hover{background:#274fae}
-.folder-toggle-editing{cursor:default}
-.folder-toggle-editing .folder-info{display:flex;flex-direction:column;justify-content:center;gap:3px}
+.folder-toggle-editing{flex:1;max-width:none;cursor:default}
+.folder-toggle-editing .folder-info{display:flex;flex:1;flex-direction:column;justify-content:center;gap:3px}
+.folder-toggle-editing .rename{width:100%}
 .folder-toggle-editing .folder-meta{margin-top:0}
 .create{display:flex;gap:5px;margin:0 0 9px;padding:8px;border:1px solid #e7ebf1;border-radius:7px;background:#fafbfd}
 .create input{flex:1;min-width:0;height:31px;padding:0 8px;border:1px solid #dbe1e9;border-radius:6px}
@@ -202,7 +203,7 @@ function folderHtml(f){
    '<span class="folder-meta">'+meta+'</span></span></button>';
  }
  var rename=isEditing?'':'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称" title="修改名称">'+editSvg+'</button>';
- var chevron='<button class="icon-action folder-chevron" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录':'展开目录')+'" title="'+(opened?'收起目录':'展开目录')+'">'+chevronSvg+'</button>';
+ var chevron='<button class="icon-action folder-chevron chevron" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录':'展开目录')+'" title="'+(opened?'收起目录':'展开目录')+'">'+chevronSvg+'</button>';
  return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+folderTitle+rename+chevron+'</div>'+
   (opened&&batches.length?'<div class="folder-body">'+body+'</div>':'')+'</section>';
 }
