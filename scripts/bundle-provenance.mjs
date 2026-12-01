@@ -75,7 +75,7 @@ function reviewedPackagedTask(target,path,root){
 // Web Flow's trigger policy is pure data validation; only its compiled settings
 // component enters the trusted shell. Installed sandbox JSON cannot replace either.
 const compiledWebFlowInputs=Object.freeze({
-  'projects/webflow/trusted/core-runtime-health.js':'1977b3984801434f5de585e7abea52cb4cd80fb7',
+  'projects/webflow/trusted/core-runtime-health.js':'65a81edc7bd53afb639b3736309f48184bc5cb8a',
   // Reviewed compatibility fence: read old AppStorage under the original
   // lifecycle lock before Authority admission; no execution or data writes.
   // Reviewed original shared-sheet lock/UNKNOWN guard; no migration or replay.

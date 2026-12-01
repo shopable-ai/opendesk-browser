@@ -54,7 +54,8 @@
 - **F4 · 候选前后对照。** 两组新配置使用同一 Chrome 和本地夹具，均通过浏览器可信点击提交并生成完整五字段回复。旧包 Worker 观测到 0 条候选，新包观测到 1 条来自顶层文档的 `auto-task`，参数为 `send:true`、`returnMode:"none"`。两次均只供应 Task，原账本均为 0 条。随后在真实任务目录审阅安装 0.2.2，关闭侧栏，以夹具新提交重复该场景。原账本读回唯一一条 prepared/pendingAuto 请求，绑定 0.2.2、顶层文档与原对话，请求 ID 为 dc88e526-5bec-4f5d-b6fa-f29464e072aa，Run 为 0，ChatGPT 标签为 1。夹具从点击提交到读到持久行用时 244 ms。持久 ACK 丢失、去重和提交栅栏有定向回归。官网持久 ACK、单次批准、真实 B、Durable Result 字节核对及 A 零回填仍待已登录配置。
 - **F5 · 原生只读回执。** 真实 Chrome `SIDE_PANEL` 从 `diagnostics.snapshot` 读回 application=registered@1.0.1、baseRuntime=ready、taskCapability=review-required@0.2.2、总体 not-ready。首个阻塞为 `taskCapability/E_TASK_NOT_INSTALLED`。同地址的普通扩展标签调用被拒为 `E_WEB_TASK_SENDER`。在原任务目录核对 0.2.2 和站点范围并点击安装后，原生侧栏读回总体 ready、taskCapability=ready@0.2.2、failureReason=null。另一独立配置走「我的 → 管理任务 → 确认卸载」后，读回应用仍注册、Foundation ready、Task removed、总体 not-ready，首个阻塞为 taskCapability/E_TASK_REMOVED。此证据覆盖 Task 安装授权撤销。Chrome 站点权限撤销及已有请求被撤销后的官网行为待验。
 - **检查和性能。** 修复前定向回归重现 `E_CHAT_FORMAT`，修复后 10 个定向测试文件共 271/271。源码检查核对 1462 文件，Standard production 构建及包校验通过。新包从 Chrome 启动到核心注册、Task Available 分别为官网 1028/1029 ms、夹具 1134/1152 ms，从导航到 Observer 回执分别为 764/208 ms，各为单样本。先前五组 p50/p95 仍归属上表两个旧摘要。本机同包回执为 native-task-ready.json、native-pending.json、native-revoke.json 和 chrome-natural-detached.json，位于 artifacts/webflow-r11-first-task.PDJRbM。登录后的执行耗时待测。
-- **F1 恢复待续。** 独立源码复核确认，旧 reviewed 事务只能用原可信摘要对应的字节续接，替换包需原审阅。缺注册行且只有安装历史或 epoch 时，证据可能不足以区分卸载和注册行丢失，当前健康投影可能将仅剩 epoch 报为已卸载。待核对原事务、来源、同一安装代次和包字节后，再评估通过原安装器恢复。现有登记的登录配置均由其他对话持有，本次未在官网发出任务。
+- **F1 安装历史与恢复。** Chrome 隔离夹具故障注入移除注册行但保留原来源时，新旧候选均读回 `E_WEBFLOW_REGISTRY_MISSING`。继续移除来源且保留原安装 epoch，旧候选误报 `E_TOOL_UNINSTALLED`，新候选读回 `attention / E_WEBFLOW_INSTALL_HISTORY_UNKNOWN`。Task 仍就绪，核心健康停止在 application，诊断读回后注册行、来源与 epoch 均符合夹具预期。原事务只有在来源、同一安装代次和原包字节可核对时才可评估恢复。现有登记的四个登录配置均被占用，本次未在官网发出任务。
+- **安装历史修复候选。** 从 `632e177f5` 加健康判定、回归和固定源码 pin 构建。Standard production 包 SHA-256 `c955e8cfba3d617463d71265c86e371fc8a28dfb22d48f6d44f9f6a94de99bad`，151 文件，构建输入无漂移。Chrome for Testing 155.0.8059.39 实载 ID `hacpififpjddopgmolfhkechkcfiloak`。定向 26/26，源码检查 1462 文件，构建及包校验通过。旧包和新包分别交错跑五次新配置、侧栏关闭的同机夹具，十次均完成。核心注册 p50/p95 从 1154/1296 到 1075/1254 ms，Task Available 从 1157/1330 到 1078/1256 ms，导航至 Observer 回执从 271/396 到 249/337 ms。原生站点权限控件未应用两种定向键盘输入，未取得 Chrome 站点撤权证据。回执见 `artifacts/webflow-r11-history.Bq51aS` 的 native-before.json、native-after.json、startup-samples.json 和 build-evidence。
 
 | 独立评分维度 | 当前证据 | 产品评分 |
 |---|---|---|
@@ -62,14 +63,14 @@
 | Runtime 初始化与生命周期 | Chrome 受控重启，原生 Task 审阅后总体 READY，待自然唤醒 | NOT_SCORED |
 | 页面识别与监听 | 官网注入和 Observer、夹具 SPA 与刷新，待已登录页面 | NOT_SCORED |
 | 消息与实际执行 | Chrome 夹具单条持久请求待批准且零 Run，Node 持久回执保护，待官网执行和 Durable Result | NOT_SCORED |
-| 兼容、安全与恢复 | 协议和身份回归，原生 Task 卸载，待 Chrome 站点撤权和异常历史核对 | NOT_SCORED |
-| 测试证据与性能 | Chrome、构建和定向 Node，待官网全链和同包分位数 | NOT_SCORED |
+| 兼容、安全与恢复 | 协议和身份回归，原生 Task 卸载，Chrome 夹具区分缺注册和历史不明，待站点撤权与原事务恢复 | NOT_SCORED |
+| 测试证据与性能 | Chrome、构建、定向 Node 与同机夹具 5+5 冷启动分位数，待官网全链 | NOT_SCORED |
 
 综合平均仍为 `NOT_SCORED`，产品为 `NOT_ACCEPTED`。
 
 **只接续未完成验收的提示词**
 
-> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `fec02e53533e` 候选或经核对的同源重建。取得独占且已登录的 Chrome 测试配置，准备验收时，从原任务目录审阅安装 ChatGPT Task 0.2.2 并读回当前配置的 READY。复用已有 Chrome 夹具的安装、待批准落盘及卸载证据。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条原 Request、一次 Run、一个 B 和一个 Durable Result，逐字节比对 B 完整回复与 `replyText` 并记录 SHA-256，确认 A 无草稿及发送。补自然休眠唤醒、Chrome 站点权限撤销、官网全链耗时及独立六项评分。UNKNOWN 仅对账原身份。核心链通过后再进入完整健康恢复与诊断事件，优先核实两种安装历史。复用本卡已有启动、候选准入、原生诊断和定向回归证据。
+> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `c955e8cfba3d` 候选或经核对的同源重建。取得独占且已登录的 Chrome 测试配置，准备验收时，从原任务目录审阅安装 ChatGPT Task 0.2.2 并读回当前配置的 READY。复用已有 Chrome 夹具的安装、待批准落盘及卸载证据。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条原 Request、一次 Run、一个 B 和一个 Durable Result，逐字节比对 B 完整回复与 `replyText` 并记录 SHA-256，确认 A 无草稿及发送。补自然休眠唤醒、Chrome 站点权限撤销、官网全链耗时及独立六项评分。UNKNOWN 仅对账原身份。核心链通过后再进入完整健康恢复与诊断事件，依据原事务核实仍不明确的安装历史。复用本卡已有启动、候选准入、原生诊断和定向回归证据。
 
 
 ---

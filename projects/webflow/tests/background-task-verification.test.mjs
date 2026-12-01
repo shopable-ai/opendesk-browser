@@ -188,8 +188,13 @@ test('trusted core health distinguishes boot, registration and a separately revi
   assert.equal((await read()).application.state,'removal-pending');
   delete local[TOOL_CLEANUP_STORE];
   delete local[MARKET_PROVENANCE_STORE];
-  local[TOOL_REVOCATION_EPOCHS_STORE]={webflow:'removed-epoch'};
-  assert.equal((await read()).application.state,'removed');
+  for(const epoch of ['installed-epoch','removed-epoch']){
+    local[TOOL_REVOCATION_EPOCHS_STORE]={webflow:epoch};
+    const before=structuredClone(local),result=await read();
+    assert.deepEqual(result.application,{state:'attention',code:'E_WEBFLOW_INSTALL_HISTORY_UNKNOWN'});
+    assert.deepEqual(result.failureReason,{stage:'application',code:'E_WEBFLOW_INSTALL_HISTORY_UNKNOWN'});
+    assert.deepEqual(local,before);
+  }
   assert.equal(f.storesByName.get('runs').size,0);
 });
 

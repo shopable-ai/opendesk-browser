@@ -26,15 +26,15 @@ async function readApplication(api){
       return {state:'removal-pending',code:'E_TOOL_CLEANUP_PENDING'};
     if(!enabled)return {state:'disabled',...(tool?{version:tool.version}:{}),code:'E_TOOL_DISABLED'};
     if(tool)return {state:'registered',version:tool.version};
-    // An install also establishes an epoch. Provenance without its matching
-    // registry row needs reconciliation and does not prove user removal.
+    // The installer and remover both establish epochs. Only the cleanup
+    // record above proves a pending removal.
     const provenance=saved[MARKET_PROVENANCE_STORE];
     if(provenance!==undefined&&(!provenance||typeof provenance!=='object'||Array.isArray(provenance)))
       return {state:'failed',code:'E_STORAGE_CORRUPT'};
     if(Object.hasOwn(provenance??{},appId))
       return {state:'attention',code:'E_WEBFLOW_REGISTRY_MISSING'};
     if(Object.hasOwn(requireToolRevocationEpochs(saved[TOOL_REVOCATION_EPOCHS_STORE]),appId))
-      return {state:'removed',code:'E_TOOL_UNINSTALLED'};
+      return {state:'attention',code:'E_WEBFLOW_INSTALL_HISTORY_UNKNOWN'};
     const value=saved[DEFAULT_PREINSTALL_STORE];
     const marker=value===undefined?null:validDefaultPreinstallMarker(value);
     return {state:'missing',code:'E_WEBFLOW_NOT_REGISTERED',bootstrap:marker?.state??'not-requested'};
