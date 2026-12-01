@@ -69,12 +69,19 @@
 
 - **F4 · 原生批准后的本地夹具。** 同一候选以禁用外部 DNS 的临时 Chrome 配置验证。侧栏关闭时原请求落盘，通过原生侧栏可信点击「批准 B 单次执行 · 不回填」后，同一请求转为 consumed，原 Authority 创建一个绑定相同 requestId 的 Run 并分配独立目标标签 ID。批准后 85,579 ms 时 Run 仍为 preparing、目标未绑定、Durable Result 为零。B 根页面拦截命中为零，需先核实夹具路由和 Chrome 原生导航，再判断是否为产品问题。期间未向官网发送请求。保留原身份，不补点或重跑。本地复现回执见 artifacts/webflow-r11-idle.OARRFH/native-approved.err。
 
+#### 2026-12-01 · F4 离线单次执行与持久结果
+
+- **夹具预检。** main 起始为 `ef13ca3d1`，实际运行上述 `648f37d62` 源码基线的原 Standard production 候选。逐文件重算得到同一 SHA-256 `57e23cdb6e1429afddcdba8238ff3fa068fdc69c9cddbd47ae38e68dde9ef2d7`，共 151 文件。Chrome for Testing 155.0.8059.39、扩展 ID `efcgmahgkilhmcjkjagefeljamoaghgi`。独立新配置下，Chrome 新建标签并加载由 HTTPS 回环服务提供的 B 根文档，服务端仅见一次主文档 GET，Chrome 实读顶层文档为 active。外部对照域名返回 `ERR_NAME_NOT_RESOLVED`。预检回执为 `artifacts/webflow-r11-idle.OARRFH/loopback-preflight.json`。旧拦截夹具的原请求仍为 UNKNOWN，仅可按原身份对账。
+- **单次执行。** 另一新配置中，原目录审阅 ChatGPT Task 0.2.2 后读回 READY。关闭侧栏，在 A 提交新 V2 候选。从提交到原账本唯一 `prepared / pendingAuto` 行可读为 213 ms，批准前零 Run、仅 A。原生侧栏可信点击一次「批准 B 单次执行 · 不回填」。同一请求 `8d40724d-aa9b-4def-a48b-0ba8a72d1579` 转为 `consumed`，唯一 Run `ad7e1918-2be2-4232-95f3-bd5b5612b11e` 创建另一个 Chrome 标签，创建与导航各记账一次。B 仅触发一次可信发送，原 Run 完成为 `completed / released`，唯一 Durable Result 为 `8a651d9a-3d2b-4762-83ac-c384271439e2`。按原账本、Run、Result 及 B 的标签和顶层文档身份核对。
+- **逐字节核对和时延。** B 完整回复与已持久化 `replyText` 均为 71 字节，两侧 SHA-256 均为 `6513ff26c488e25b678a6eda0c2c5bec500960ac61b2359d48aebb491624c915`。A 草稿为空，仍仅有初始提交。原账本以同一 Run/Result 记入 `persistence:verified`、`delivery:not-required`。批准至读回已释放 Run 与 Durable Result 为 8,723 ms，A 提交至账本结算为 10,454 ms。夹具首轮的取证字段断言以及带非 UUID B 消息引用的负例均已留存，后者被原侧栏以 `E_BRIDGE_RESULT` 拒绝结算。通过回执为 `artifacts/webflow-r11-idle.OARRFH/loopback-approved.json`。本轮无需修改产品源码。
+- **官网阻塞。** 复查四个已登记的测试 Profile，均归其他对话租用，其中一个仍运行。没有本对话可用的已登录测试 Profile，官网发送为零。已登录官网的首个 B、完整结果对账、A 零回填、全链耗时和站点撤权均待测。六项独立产品评分及平均仍为 `NOT_SCORED`。
+
 | 独立评分维度 | 当前证据 | 产品评分 |
 |---|---|---|
 | 核心交付与自动注册 | 新配置断网、无侧栏自动注册及 Task Available | NOT_SCORED |
 | Runtime 初始化与生命周期 | Chrome 受控重启、真实自然休眠和新 Worker 文档唤醒；原生 Task 审阅后总体 READY | NOT_SCORED |
 | 页面识别与监听 | 官网注入和 Observer、夹具 SPA 与刷新，待已登录页面 | NOT_SCORED |
-| 消息与实际执行 | Chrome 夹具单条持久请求、可信批准及唯一 Run；待可验证的 B、Durable Result 和官网执行 | NOT_SCORED |
+| 消息与实际执行 | Chrome 回环夹具单条持久请求、可信批准、唯一 B 与 Run/Result、回复逐字节匹配、A 零回填；待已登录官网实测 | NOT_SCORED |
 | 兼容、安全与恢复 | 协议和身份回归；原生 Task 卸载；Chrome 原生权限撤回使夹具原请求失效；待官网撤权与原事务恢复 | NOT_SCORED |
 | 测试证据与性能 | Chrome、构建、定向 Node 与同机夹具 5+5 冷启动分位数，待官网全链 | NOT_SCORED |
 
@@ -82,7 +89,7 @@
 
 **只接续未完成验收的提示词**
 
-> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `57e23cdb6e14` 候选或经核对的同源重建。先用能证明独立 B 根导航确由本地供应的离线夹具定位 Run preparing，保持未知请求原身份。取得独占且已登录的 Chrome 测试配置后，从原任务目录审阅安装 ChatGPT Task 0.2.2 并读回当前配置的 READY。复用已有 Chrome 夹具的安装、待批准落盘及卸载证据。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条原 Request、一次 Run、一个 B 和一个 Durable Result，逐字节比对 B 完整回复与 `replyText` 并记录 SHA-256，确认 A 无草稿及发送。记录官网全链耗时。复用现有自然休眠唤醒、断网启动、Chrome 站点权限撤回与原请求失效证据，补已登录官网撤权。由独立评审人按六项证据评分并计算平均值。UNKNOWN 仅对账原身份。核心链通过后再进入完整健康恢复与诊断事件，依据原事务核实仍不明确的安装历史。复用本卡已有启动、候选准入、原生诊断和定向回归证据。
+> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `57e23cdb6e14` 候选或经核对的同源重建。取得本对话拥有或明确移交的已登录独占 Chrome 测试配置后，从原任务目录审阅 ChatGPT Task 0.2.2 并读回 READY。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从原可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条 Request、一次 Run、一个 B 和唯一 Durable Result，逐字节比对官网 B 完整回复与 `replyText` 并记录两侧 SHA-256 及全链耗时，确认 A 无新增草稿或发送。补已登录官网撤权。按本卡六项由独立评审人给分、列证据和扣分，计算算术平均。复用本卡断网启动、自然休眠唤醒和回环 F4 的已有回执。历史 UNKNOWN 仅按原身份对账。F1–F5 核心链通过后再接续完整健康恢复与诊断事件，按原事务核实不明确的安装历史。诊断 UI、最终性能矩阵及 R12.1 重做仍延期。
 
 
 ---
