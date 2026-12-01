@@ -3,6 +3,7 @@ import {verifyWorkflowLinkBusinessProof} from './analytics/workflow-business-pro
 import {PROTOCOL as FOUNDATION_PROTOCOL, projectFoundationError} from './platform/protocol.js';
 import {createFoundationBroker} from './platform/host/broker.js';
 import {withWebflowTaskRunRecovery} from '../projects/webflow/trusted/task-run-recovery.js';
+import {createWebFlowRuntimeHealth} from '../projects/webflow/trusted/core-runtime-health.js';
 import {createWebflowMediaVault} from '../projects/webflow/trusted/media-vault.js';
 import {projectSubagentPageTaskResult} from '../projects/subagent/trusted/page-task-result.js';
 import {registerDownloadEvents} from './platform/downloads/events.js';
@@ -21,7 +22,6 @@ import {handlePromptRailOpen} from '../projects/prompt-shortcuts/trusted/rail-op
 import {installAnalyticsHost} from './analytics/host.js';
 import {readAnalyticsAuthorityProjection} from './analytics/authority-projection.js';
 import {installedKey as taskInstalledKey} from './platform/tasks/contract.js';
-import {initializeWorkerTaskCatalog} from './platform/tasks/service.js';
 import {installChatGPTBridgeTriggerGate} from './native-agent/chatgpt-bridge-trigger-gate.js';
 import {requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}
   from '../projects/webflow/trusted/chatgpt-result-adapter.js';
@@ -200,6 +200,8 @@ webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,
 // Compile-time first-party business registration. No sandbox or AI-provided
 // registry entry can acquire the SW's privileged approval boundary.
 const reviewedWebTaskBusinessHandlers=Object.freeze([
+  createWebFlowRuntimeHealth({api:chrome,foundation,
+    requireSettingsSender:sender=>webTaskIngress.verifySettingsSender(sender)}),
   createIssueWorkflowAuthorizationHost({api:chrome,loadFoundation:()=>foundation,
     requireSettingsSender:sender=>webTaskIngress.verifySettingsSender(sender)})
 ]);
@@ -235,9 +237,6 @@ globalThis.__opendeskBrowserSchedule=async(operation,args,owner,intent)=>{
 };
 registerDownloadEvents(chrome,foundation);
 let readyFoundation;
-void foundation.then(({storage})=>initializeWorkerTaskCatalog({api:chrome,storage})).then(status=>{
-  if(status.status==='failed')console.warn('[packaged task catalog]',status.taskId,status.causeCode);
-}).catch(error=>console.warn('[packaged task catalog]',error?.code||'E_TASK_INITIALIZATION'));
 foundation.then(async broker=>{
   readyFoundation=broker;
   if(broker.authority.cloud)globalThis.__opendeskCloudConnection({service:broker.authority.cloud,api:chrome});

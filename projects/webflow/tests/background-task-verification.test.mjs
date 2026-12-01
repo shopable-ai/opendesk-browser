@@ -10,6 +10,11 @@ import {PACKAGED_TASK_RESOURCES,taskRemovalKey} from '../../../src/platform/task
 import {loadBuiltinWorkerSource} from '../../../src/libs/loader.js';
 import {builtinIdentity} from '../../../src/libs/identity.js';
 import {BUILTIN_ABI,BUILTIN_RUNTIME_CATALOG as catalog,BUILTIN_RESOURCE_PATHS as paths} from '../../../src/libs/runtime-contract.js';
+import {createWebFlowRuntimeHealth} from '../trusted/core-runtime-health.js';
+import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
+import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_CLEANUP_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
+import {MARKET_PROVENANCE_STORE} from '../../../src/ui/sidebar-tools/installation.js';
+import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
 
 // Component fixture: exercise the real loader and installed Task verifier,
 // with local resources and the storage boundary's real error projection.
@@ -63,7 +68,7 @@ async function fixture(t){
     candidateId:'wf-11111111-1111-4111-8111-111111111111',taskId,targetUrl:'https://www.baidu.com/',
     args:{query:'OpenDesk Browser',limit:3}}));
   const verify=value=>verifyChatGPTBackgroundTask({api:{runtime},broker,scope:value??scope});
-  return {verify,scope,installed,rows,namespace,storesByName,manifest:pkg.manifest};
+  return {verify,scope,installed,rows,namespace,storesByName,manifest:pkg.manifest,broker,runtime,environment};
 }
 
 test('a complete new candidate verifies its installed Task regardless of parameter key order',async t=>{
@@ -129,4 +134,71 @@ test('a fresh ordinary candidate initializes both real packaged Tasks before adm
   const identities=installed.map(row=>row.authorization);
   await f.verify();
   assert.deepEqual([...f.rows.values()].filter(row=>row.tag==='task-installed-v1').map(row=>row.authorization),identities);
+});
+
+const healthQuery={protocol:WEB_TASK_PROTOCOL,kind:'diagnostics.snapshot',scope:'webflow'};
+
+test('trusted core health distinguishes boot, registration and a separately reviewed Task',async t=>{
+  const f=await fixture(t),boot=Promise.withResolvers(),sender={documentId:'verified-panel'};
+  const app=JSON.parse(await readFile(new URL('../webflow.opendesk-tool.json',import.meta.url),'utf8'));
+  const local={[SIDEBAR_TOOL_STORE]:[app]};
+  const api={runtime:f.runtime,storage:{local:{get:async()=>structuredClone(local)}}};
+  const host=createWebFlowRuntimeHealth({api,foundation:boot.promise,requireSettingsSender:async value=>{
+    if(value!==sender)throw Object.assign(Error('Invalid sender'),{code:'E_OWNER'});
+  }});
+  const read=()=>host.handle(healthQuery,sender);
+  assert.equal(host.accepts(healthQuery),true);
+  await assert.rejects(host.handle(healthQuery,{tab:{id:3}}),{code:'E_OWNER'});
+  await assert.rejects(host.handle({...healthQuery,scope:'another-app'},sender),{code:'E_WEB_TASK_SCHEMA'});
+  const starting=await read();
+  assert.equal(starting.application.state,'registered');
+  assert.equal(starting.baseRuntime.state,'starting');
+  assert.equal(starting.state,'not-ready');
+  boot.resolve(f.broker);
+  const release=PACKAGED_TASK_RESOURCES.find(row=>row.taskId==='chatgpt.conversation.create'&&row.version==='0.2.2');
+  const key=taskKey(f.namespace,release.taskId,release.version);
+  for(let i=0;i<100&&!f.rows.has(key);i++)await new Promise(setImmediate);
+  const before=structuredClone(f.rows),available=await read();
+  assert.deepEqual(available.taskCapability,{state:'review-required',version:'0.2.2',code:'E_TASK_NOT_INSTALLED'});
+  assert.equal(available.baseRuntime.state,'ready');
+  assert.equal(available.state,'not-ready');
+  assert.equal(available.bootId,starting.bootId);
+  assert.deepEqual(f.rows,before);
+  const manifest=f.rows.get(key).package.manifest;
+  const installationKey=installedKey(f.namespace,release.taskId);
+  const installed={...f.installed,taskId:release.taskId,version:release.version,manifestHash:release.manifestHash,
+    scriptId:taskScriptId(release.taskId,release.version),authorization:{...f.installed.authorization,
+      scope:{capabilities:manifest.permissions,siteOrigins:manifest.siteOrigins,networkOrigins:[]}}};
+  f.rows.set(installationKey,installed);
+  assert.equal((await read()).state,'ready');
+  f.rows.set(installationKey,{...installed,enabled:false});
+  assert.deepEqual((await read()).failureReason,{stage:'taskCapability',code:'E_TASK_DISABLED'});
+  f.rows.delete(installationKey);
+  f.rows.set(taskRemovalKey(f.namespace,release.taskId),{tag:'task-removed-v1'});
+  assert.equal((await read()).taskCapability.state,'removed');
+  local[SIDEBAR_TOOL_ENABLE_STORE]={webflow:false};
+  assert.equal((await read()).application.state,'disabled');
+  delete local[SIDEBAR_TOOL_STORE];
+  assert.equal((await read()).application.state,'disabled');
+  delete local[SIDEBAR_TOOL_ENABLE_STORE];
+  local[MARKET_PROVENANCE_STORE]={webflow:{version:app.version}};
+  local[TOOL_REVOCATION_EPOCHS_STORE]={webflow:'installed-epoch'};
+  assert.deepEqual((await read()).application,{state:'attention',code:'E_WEBFLOW_REGISTRY_MISSING'});
+  local[TOOL_CLEANUP_STORE]={webflow:{version:app.version,createdAt:1}};
+  assert.equal((await read()).application.state,'removal-pending');
+  delete local[TOOL_CLEANUP_STORE];
+  delete local[MARKET_PROVENANCE_STORE];
+  local[TOOL_REVOCATION_EPOCHS_STORE]={webflow:'removed-epoch'};
+  assert.equal((await read()).application.state,'removed');
+  assert.equal(f.storesByName.get('runs').size,0);
+});
+
+test('a failed Foundation boot reports the actual error and cannot yield READY',async()=>{
+  const foundation=Promise.reject(Object.assign(Error('storage unavailable'),{code:'E_STORAGE'}));
+  const api={storage:{local:{get:async()=>({})}}};
+  const host=createWebFlowRuntimeHealth({api,foundation,requireSettingsSender:async()=>{}});
+  const result=await host.handle(healthQuery,{});
+  assert.deepEqual(result.baseRuntime,{state:'failed',code:'E_STORAGE'});
+  assert.deepEqual(result.taskCapability,{state:'unconfirmed'});
+  assert.equal(result.state,'not-ready');
 });

@@ -37,7 +37,18 @@
 | 导航到 Worker 收到 Observer 回执 | NOT_TESTED | 271 / 318 |
 
 - **回归。** 隔离快照的初轮定向回归 155/155；补齐事务中断及目录复用后，相关预装、后台 Task 校验和监听复跑 32/32。Task 初始化与市场可信安装检查通过；外部市场动态安装 9 个失败在原包源码复现同名断言。本轮源码检查、production 构建及包校验通过。覆盖了停用、卸载保留、版本、提交不明、防重放等源码保护；真实已登录撤权及原结果核对待验。
-- **只接续未完成验收。** 使用同一冻结改后候选和可独占的已登录 Chrome 测试配置，在隔离新配置按原入口审阅 0.2.2。关闭侧栏，在独立 A 手动发送含唯一测试标记的新需求并确认合法 V2 候选已被发现。打开可信侧栏批准一次 `send:true`、`returnMode:"none"`，核对唯一候选、原 Request、Run、B 和 Durable Result。比较 B 完整正文与已保存正文的 UTF-8 字节和 SHA-256，确认 A 无回填。补录该链路耗时及受影响权限、防重保护的原生读回。若结果不明，按原身份对账。伴随的历史 R12.1 用例继续使用各自证据。
+#### 2026-12-01 · R1.1 冻结候选与验收边界
+
+- **实现。** 安装事件仅在持锁且读回证实标记未写入时重试一次。ChatGPT 0.2.2 候选能独立于默认任务批次失败进入 Available，旧安装和授权保持原身份。可信侧栏通过现有 Web Task 入口的 `diagnostics.snapshot` 读取 Worker boot、应用注册、Foundation、Task 能力和首个阻塞。应用启用、Foundation 就绪、Task 经审阅且通过 Authority 校验时才报告核心 READY。固定页面探针及原账本继续提供文档与请求状态。页面根节点替换时重绑同一 Observer。候选 ACK 15 秒未回时标记 UNKNOWN，保留原请求查询入口并忽略迟到确认。回归验证持久后超时只有一条待批准请求，零重发、零 Run。
+- **异常注册。** 来源仍在但注册行缺失时报告 `E_WEBFLOW_REGISTRY_MISSING`。主动停用和待完成卸载分别显示。旧 `reviewed` 事务的随包版本或摘要变化，以及成功事务只剩来源历史，两种情形仍需按原安装记录核对，自动修复待续。Worker 与页面探针已验证可在侧栏关闭时工作，核心健康快照目前限可信侧栏读取。
+- **冻结产物。** 从 `15d107e87` 加本卡差量构建的 Standard production 静态包共 151 文件，SHA-256 `6f4a1a189847d1b59ff707a533e1b6bfb2174dc6a07a3fee5fcc9b78cf169e0d`。构建输入无漂移，包校验通过，`npm run check` 核对了 1462 个源码、测试与构建文件，15 个定向测试文件共 331/331 通过。
+- **真实 Chrome。** Chrome for Testing 155.0.8059.39，扩展 ID `hobncopbmnnkcbehehjkgglhmjjgbecl`。新配置、侧栏关闭时，官网与夹具的启动实读均显示 Web Flow 1.0.1 启用、Task 0.2.2 Available、Content 和 Observer 已就绪。官网触发人机验证，`siteReady:false`。夹具 `siteReady:true`。夹具 SPA 保留 documentId 并拒绝旧路由探针，刷新替换 documentId 并拒绝旧文档探针。Chrome 受控 Worker 重启后仍可读取注册、Available 和活动文档回执。另一次自然休眠观察 39 秒内未看到 Worker 停止，自然唤醒待验。
+- **本候选单次用时。** 官网从 Chrome 启动到注册、Task Available 为 1123、1126 ms，从导航到 Observer 回执为 689 ms。夹具对应为 1165、1166、295 ms。上表五组配对数据仍归属先前两个摘要。本候选全链性能和登录后首次执行耗时待测。
+- **状态与评分。** `NOT_ACCEPTED`。四个已登记的登录测试配置仍由其他对话持有。首个真实 V2 执行、实际撤权、结果字节核对和可信侧栏健康接口的原生读回待验。六项独立产品评分（核心交付、Runtime、监听、实际执行、兼容安全恢复、测试性能）及算术平均均为 `NOT_SCORED`。
+
+**只接续未完成验收的提示词**
+
+> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY。使用本卡冻结包，在可独占且已登录的 Chrome 测试配置按原入口审阅 ChatGPT Task 0.2.2。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求。等完整 V2 候选持久接收后，从可信入口批准一次 `send:true`、`returnMode:"none"`。读回原账本、RunHost 和 Durable Result，确认各只有一个 Request、Run、B 和 Result。比较 B 完整回复与 `replyText` 的 UTF-8 字节和 SHA-256，确认 A 无草稿或发送。补录实测耗时、自然休眠唤醒、可信侧栏健康读取及受影响的原生撤权和防重保护，再按六项独立验收证据评分。出现 UNKNOWN 时仅核对原身份。仍缺可用登录配置或可信批准时记录阻塞，保留未评分。核心链验收通过后再接续完整健康恢复与诊断事件，优先解决本卡两种安装历史待核对情况。沿用本卡注册、监听、持久确认和 R12.1 的既有证据。
 
 
 ---

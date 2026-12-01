@@ -69,6 +69,30 @@ function browser(initial=[]){
   const options={api,lockManager,fetcher:officialFixtureFetch};
   return {api,options,storage,writes};
 }
+test('the trusted install event retries once only after the failed marker write is confirmed absent',async()=>{
+  const f=browser(),local=f.api.storage.local,write=local.set;
+  let attempts=0;
+  local.set=async value=>{
+    if(++attempts===1)throw Error('transient write failure');
+    return write(value);
+  };
+  assert.deepEqual(await registerDefaultPreinstall({...f.options,reason:'install'}),{state:'pending'});
+  assert.equal(attempts,2);
+  assert.equal(f.storage.get(DEFAULT_PREINSTALL_STORE).state,'pending');
+});
+
+test('an unreadable outcome never retries the install marker write',async()=>{
+  const f=browser(),local=f.api.storage.local,read=local.get;
+  let attempts=0;
+  local.set=async()=>{attempts++;throw Error('write response lost');};
+  local.get=keys=>{
+    if(keys===DEFAULT_PREINSTALL_STORE)throw Error('readback unavailable');
+    return read(keys);
+  };
+  await assert.rejects(registerDefaultPreinstall({...f.options,reason:'install'}),{code:'E_OUTCOME_UNKNOWN'});
+  assert.equal(attempts,1);
+});
+
 test('first install commits exact Sidebar releases before the trusted host installs their authorized companions',async()=>{
   const fixtures=await officialFixtures();
   assert.deepEqual(fixtures.catalog.apps.filter(a=>a.installationPolicy==='preinstalled').map(a=>a.toolId),

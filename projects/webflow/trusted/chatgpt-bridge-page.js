@@ -378,6 +378,17 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       throw fail('E_CHAT_TARGET',CONVERSATION_HELP);
     if(state&&state.url!==win.location.href)throw fail('E_CHAT_TARGET','会话已更换，请重新建立请求');
   };
+  const sendToRuntime=async message=>{
+    const response=api.runtime.sendMessage(message);
+    if(message.kind!=='auto-task')return response;
+    let timer;
+    try{
+      return await Promise.race([response,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(fail('E_BRIDGE_OUTCOME_UNKNOWN',
+          '候选提交回执超时；请在运行与授权查询原请求，不要重新发送')),15000);
+      })]);
+    }finally{clearTimeout(timer);}
+  };
   const send=async message=>{
     const owner=message.requestId&&message.requestId===state?.requestId?state:null;
     // Persistent candidates belong to the SW; legacy panel requests keep their exact Host.
@@ -396,7 +407,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         throw fail('E_BRIDGE_HOST','未找到确定的可信侧栏宿主，尚未提交；请保持同窗口侧栏打开');
       bridgeHostId=located.bridgeHostId;
     }
-    const reply=await api.runtime.sendMessage({protocol:CHATGPT_BRIDGE_PROTOCOL,...message,
+    const reply=await sendToRuntime({protocol:CHATGPT_BRIDGE_PROTOCOL,...message,
       ...(panelRequest&&bridgeHostId?{bridgeHostId}:{})});
     if(reply?.ok!==true)throw fail(reply?.error?.code||'E_BRIDGE_TRANSPORT',
       reply?.error?.message||(state?.backgroundOwner||message.kind==='auto-task'?
@@ -849,18 +860,32 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     queueMicrotask(()=>{checkQueued=false;if(!closed)checkPage();});
   };
   const discoveryObserver=win.MutationObserver?new win.MutationObserver(records=>{
-    if(closed||!records.some(record=>record.target!==root&&!root.contains(record.target)))return;
+    if(closed)return;
+    const replaced=observedRoot!==doc.documentElement;
+    if(replaced)observeCurrentRoot();
+    if(!replaced&&!records.some(record=>record.target!==doc&&record.target!==root&&!root.contains(record.target)))return;
     // Capture the optimistic first user immediately, before its formal /c/
     // route can replace the provisional one. Delayed checks revalidate it.
     observeDiscovery(site.inspect());scheduleCheck();
   }):null;
-  // The website can replace body during navigation. Observe its stable parent
-  // and all attributes that change native message/composer eligibility.
-  discoveryObserver?.observe(doc.documentElement,{subtree:true,childList:true,
+  // Observe document children for root replacement and the current root for
+  // native composer and message mutations. Both belong to the same observer.
+  let observedRoot=null;
+  function observeCurrentRoot(){
+    if(!discoveryObserver)return;
+    discoveryObserver.disconnect();
+    discoveryObserver.observe(doc,{childList:true});
+    observedRoot=doc.documentElement;
+    if(!observedRoot)return;
+    discoveryObserver.observe(observedRoot,{subtree:true,childList:true,
     characterData:true,attributes:true,attributeFilter:['data-talvt-turn-state','data-is-streaming','aria-busy',
       'hidden','inert','aria-hidden','style','class','aria-label','title','data-testid',
       'data-message-author-role','data-message-role','data-chatgpt-search-unit-key','data-content-search-unit-key',
       'disabled','readonly','contenteditable']});
+  }
+  observeCurrentRoot();
+  const collectorAttached=()=>!closed&&discoveryObserver!==null&&win.document===doc&&
+    observedRoot!==null&&doc.documentElement===observedRoot;
   const checkPage=()=>{
     if(closed)return;
     const snapshot=site.inspect();
@@ -1152,7 +1177,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&message.kind==='runtime-readiness'){
       if(closed||sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js')||
         message.sourceUrl!==win.location.href)return false;
-      reply({ok:true,data:{contentReady:true,observerAttached:discoveryObserver!==null,
+      reply({ok:true,data:{contentReady:true,observerAttached:collectorAttached(),
         siteReady:site.inspect()?.ok===true}});
       return false;
     }

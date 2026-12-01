@@ -33,18 +33,22 @@ export async function registerDefaultPreinstall({api,lockManager,reason}){
     const marker={schema:DEFAULT_PREINSTALL_STORE,state:historical?'skipped-existing':'pending',
       extensionVersion:api.runtime.getManifest().version,plan:null,completed:[],
       pageState:historical?'complete':'pending'};
-    let failure=null;
-    try{await api.storage.local.set({[DEFAULT_PREINSTALL_STORE]:marker});}
-    catch(e){failure=e;}
-    let actual;
-    try{actual=(await api.storage.local.get(DEFAULT_PREINSTALL_STORE))[DEFAULT_PREINSTALL_STORE];}
-    catch(e){throw error('无法确认默认初始化状态写入','E_OUTCOME_UNKNOWN');}
-    // Confirm semantic state, independent of Chrome's object-key reordering.
-    if(actual?.schema===marker.schema&&actual?.state===marker.state&&
-      actual?.extensionVersion===marker.extensionVersion&&actual.pageState===marker.pageState&&actual.plan===null&&
-      Array.isArray(actual.completed)&&actual.completed.length===0)
-      return {state:marker.state};
-    throw error(failure?'默认初始化状态写入失败':'默认初始化状态写入结果未知',
-      failure?'E_HOST_STORAGE_WRITE':'E_OUTCOME_UNKNOWN');
+    for(let attempt=0;attempt<2;attempt++){
+      let failure=false;
+      try{await api.storage.local.set({[DEFAULT_PREINSTALL_STORE]:marker});}
+      catch{failure=true;}
+      let actual;
+      try{actual=(await api.storage.local.get(DEFAULT_PREINSTALL_STORE))[DEFAULT_PREINSTALL_STORE];}
+      catch{throw error('无法确认默认初始化状态写入','E_OUTCOME_UNKNOWN');}
+      // Confirm semantic state, independent of Chrome's object-key reordering.
+      if(actual?.schema===marker.schema&&actual?.state===marker.state&&
+        actual?.extensionVersion===marker.extensionVersion&&actual.pageState===marker.pageState&&actual.plan===null&&
+        Array.isArray(actual.completed)&&actual.completed.length===0)
+        return {state:marker.state};
+      // Only retry a confirmed absent write while the trusted install event
+      // and bootstrap lock still own the intent.
+      if(!failure||actual!==undefined)throw error('默认初始化状态写入结果未知','E_OUTCOME_UNKNOWN');
+    }
+    throw error('默认初始化状态写入失败','E_HOST_STORAGE_WRITE');
   });
 }

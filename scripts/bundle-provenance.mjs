@@ -75,6 +75,7 @@ function reviewedPackagedTask(target,path,root){
 // Web Flow's trigger policy is pure data validation; only its compiled settings
 // component enters the trusted shell. Installed sandbox JSON cannot replace either.
 const compiledWebFlowInputs=Object.freeze({
+  'projects/webflow/trusted/core-runtime-health.js':'1977b3984801434f5de585e7abea52cb4cd80fb7',
   // Reviewed compatibility fence: read old AppStorage under the original
   // lifecycle lock before Authority admission; no execution or data writes.
   // Reviewed original shared-sheet lock/UNKNOWN guard; no migration or replay.
@@ -97,7 +98,7 @@ const compiledWebFlowInputs=Object.freeze({
   // exact Host/SW ownership, after-click no-replay and safe-refresh fences remain.
   // Reviewed optional display adapter init/dispose; Task bridge is unchanged.
   // R1.1 reviewed read-only Worker probe and isolation of optional file intent startup.
-  'projects/webflow/trusted/chatgpt-bridge-page.js':'6ed35a5d2b7a1a1524ceea33c7140bd569f07b8d',
+  'projects/webflow/trusted/chatgpt-bridge-page.js':'c0266d2e39514a00beff7d6a5dba40a1778eee8d',
   'projects/webflow/trusted/legacy-chatgpt-panel.js':'c25df281a5df633afad53c94c8dc1ad04ba1d0da',
   // Reviewed read-only display preference; no Task dispatch or grant writes.
   'projects/webflow/trusted/page-panel-ui.js':'4ba1e76028ed9afee2692e5853d08df5d360af87',
@@ -121,11 +122,13 @@ const compiledWebFlowInputs=Object.freeze({
 });
 function reviewedCompiledWebFlow(target,path,root){
   if(!Object.hasOwn(compiledWebFlowInputs,path))return null;
+  const workerOnly=path==='projects/webflow/trusted/core-runtime-health.js'||
+    path==='projects/webflow/trusted/issue-workflow-auth-host.js';
   const siteAdapter=path==='projects/webflow/trusted/chatgpt-bridge-page.js'||
     path==='projects/webflow/trusted/legacy-chatgpt-panel.js'||
     path==='projects/webflow/trusted/page-panel-ui.js';
   const taskIntent=path==='projects/webflow/src/task-intent-contract.js';
-  const allowed=path==='projects/webflow/trusted/issue-workflow-auth-host.js'?target==='sw.js':
+  const allowed=workerOnly?target==='sw.js':
     path==='projects/webflow/trusted/issue-workflow-authorization.js'?
     ['sw.js','ui/tool-shell.js'].includes(target):
     taskIntent?['sw.js','ui/tool-shell.js','agents/web-task-content.js',

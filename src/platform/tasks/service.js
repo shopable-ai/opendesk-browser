@@ -176,7 +176,7 @@ async function installInTransaction(tx,ns,request,current,clock) {
  * ready tasks may be installed, removed or available (legacy recovery).
  * No task is run, no website permission is granted and no native proof is made.
  */
-export async function ensureBuiltinTasks({storage,namespace,environment:current,
+async function ensureBuiltinTaskBatch({storage,namespace,environment:current,
   loadBuiltinTask=loadPackagedTask,clock={now:()=>Date.now()},
   defaultReleases=BUILTIN_TASK_RELEASES,optionalReleases=OPTIONAL_TASK_RELEASES}) {
   invariant(typeof namespace==='string'&&namespace.length>0,'E_SCHEMA','Task namespace required');
@@ -189,8 +189,14 @@ export async function ensureBuiltinTasks({storage,namespace,environment:current,
       // Snapshot before mutating anything: absence of one taskId never proves
       // that an existing Task namespace is a fresh installation.
       const priorRows=(await tx.all(TASK_STORE)).filter(row=>row?.namespace===ns);
-      const firstTaskInitialization=!priorRows.some(row=>['task-installed-v1',
-        'task-candidate-v1','task-builtin-state-v1','task-removed-v1'].includes(row.tag));
+      const optionalIds=new Set(optionalReleases.map(row=>row.taskId));
+      const firstTaskInitialization=!priorRows.some(row=>{
+        // A catalog-only batch may have succeeded while the default batch
+        // failed. Its discovery rows are not a prior user installation.
+        if(optionalIds.has(row.taskId)&&(row.tag==='task-builtin-state-v1'&&row.status==='available'||
+          row.tag==='task-candidate-v1'&&row.stage==='available'&&row.verification?.kind==='builtin-release'))return false;
+        return ['task-installed-v1','task-candidate-v1','task-builtin-state-v1','task-removed-v1'].includes(row.tag);
+      });
       const defaultIds=new Set(defaultReleases.map(row=>row.taskId));
       for(const release of [...defaultReleases,...optionalReleases]){
         const {taskId,version}=release;
@@ -202,8 +208,8 @@ export async function ensureBuiltinTasks({storage,namespace,environment:current,
           const existing=await tx.get(TASK_STORE,key);
           // Refresh only the exact shipped candidate's packaged evidence. The
           // installation and its authorization still require explicit review.
-          const rebind=installed.version===version&&installed.manifestHash===release.manifestHash&&
-            existing?.stage==='available'&&existing.verification?.kind==='builtin-release'&&
+          const rebind=existing?.package?.manifestHash===release.manifestHash&&
+            existing.stage==='available'&&existing.verification?.kind==='builtin-release'&&
             !runtimeCurrent(existing,current);
           // A newer immutable builtin version must be discoverable for an
           // explicit reviewed upgrade; never replace an existing installation
@@ -279,6 +285,18 @@ export async function ensureBuiltinTasks({storage,namespace,environment:current,
     if(error.code==='E_OWNER')throw error;
     return {status:'failed',code:'E_TASK_INITIALIZATION',taskId:initializingTaskId,causeCode:error.code??'E_STORAGE',message:error.message};
   }
+}
+
+export async function ensureBuiltinTasks(options){
+  const {defaultReleases=BUILTIN_TASK_RELEASES,optionalReleases=OPTIONAL_TASK_RELEASES}=options;
+  const result=await ensureBuiltinTaskBatch(options);
+  if(result.status==='failed'&&optionalReleases.length&&defaultReleases.some(row=>row.taskId===result.taskId)){
+    // The failed default transaction stays rolled back. Independently expose
+    // reviewed catalog-only releases without replacing any installed Task.
+    const optional=await ensureBuiltinTaskBatch({...options,defaultReleases:[]});
+    if(optional.status==='ready')return {...result,tasks:optional.tasks};
+  }
+  return result;
 }
 
 // The fixed Worker stages the same catalog as the trusted Task UI. Optional

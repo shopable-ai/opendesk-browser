@@ -184,9 +184,31 @@ test('bad second package aborts first install and all revisions, exposes failure
   const f=fixture();f.loader(r=>{const p=loadPackagedTask(r);if(r.taskId===google.taskId)p.sourceUtf8+='tampered';return p;});
   const result=await catalog(f);assert.equal(result.initialization.status,'failed');assert.equal(result.initialization.code,'E_TASK_INITIALIZATION');
   assert.equal(result.initialization.taskId,google.taskId);assert.equal(result.installed.length,0);
+  const optional=OPTIONAL_TASK_RELEASES[0];
+  assert.equal((await f.candidate(optional)).stage,'available');
+  assert.equal(await f.installed(optional.taskId),undefined);
   assert.equal((await f.tx.all('scriptRevisions')).length,0);
   await assert.rejects(resolve(f,google.taskId),{code:'E_TASK_INITIALIZATION'});
   f.loader(loadPackagedTask);assert.equal((await catalog(f)).installed.length,BUILTIN_TASK_RELEASES.length);
+});
+
+test('a staged immutable ChatGPT update remains reviewable after a runtime upgrade',async()=>{
+  const f=fixture(),next=OPTIONAL_TASK_RELEASES[0];
+  await f.ensure();
+  // Exercise the older installation and current candidate together. The
+  // catalog may refresh packaged evidence but must preserve the old grant.
+  const old=PACKAGED_TASK_RESOURCES.find(row=>row.taskId===next.taskId&&row.version==='0.2.0');
+  const key=installedKey(namespace,next.taskId);
+  const previous={tag:'task-installed-v1',namespace,taskId:old.taskId,version:old.version,
+    manifestHash:old.manifestHash,enabled:true,authorization:{installationId:'previous-install',generation:5}};
+  await f.tx.put('frameworkKV',previous,key);
+  const current={...environment,bundleSha256:'c'.repeat(64)};
+  await ensureBuiltinTasks({storage:f.storage,namespace,environment:current,loadBuiltinTask:loadPackagedTask});
+  const candidate=await f.candidate(next);
+  assert.deepEqual(candidate.builtinIdentity,current);
+  assert.deepEqual(candidate.verification.builtinIdentity,current);
+  assert.deepEqual(await f.tx.get('frameworkKV',key),previous);
+  assert.deepEqual(await f.tx.all('runs'),[]);
 });
 
 test('aborted commit is retryable without leaking any installation',async()=>{

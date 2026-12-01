@@ -38,7 +38,7 @@ export async function verifyChatGPTBackgroundTask({api,broker,scope}){
     if(!installed){
       if(await tx.get('frameworkKV',taskRemovalKey(namespace,scope.taskId)))
         throw fail('E_TASK_REMOVED','此脚本已卸载，不会自动装回。请在 Web Flow 脚本列表打开安装审阅。');
-      if(initialization?.status==='failed')throw fail('E_TASK_INITIALIZATION',
+      if(initialization?.status==='failed'&&!initialization.tasks?.some(row=>row.taskId===scope.taskId&&row.status==='available'))throw fail('E_TASK_INITIALIZATION',
         '内置脚本初始化失败：'+initialization.message+'。请在脚本列表重试初始化。');
       if(scope.taskId==='chatgpt.conversation.create')throw fail('E_TASK_NOT_INSTALLED',
         'ChatGPT 新建对话 0.2.2 已随扩展提供，尚未通过安装权限审阅。请打开「我的 → 任务目录」，选择 0.2.2 并确认安装，再在 ChatGPT 提出一条新需求。');

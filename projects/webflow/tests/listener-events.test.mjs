@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {parseHTML} from 'linkedom';
 import {initChatGPTFixedBridgePage} from '../trusted/chatgpt-bridge-page.js';
+import {createChatGPTBackgroundAdapter} from '../../../src/native-agent/chatgpt-background-adapter.js';
+import {createChatGPTBridgeTriggerLedger} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
+import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
 
 const url='https://chatgpt.com/c/listener-events-12345678';
 const settle=async()=>{for(let n=0;n<8;n++)await new Promise(setImmediate);};
 
 // Keep discovery/admission real; replace Chrome transport and native gesture
 // delivery, which Node cannot supply. The interval is deliberately not fired.
-function fixture({background=true,visiblePanel=false,sendHook,commitHook}={}){
+function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=false,intentFields}={}){
  const {document,window}=parseHTML('<html><body><main></main><form></form></body></html>');
  const docEvents=new Map(),winEvents=new Map(),sends=[];
  const add=document.addEventListener.bind(document);
@@ -31,6 +36,8 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook}={}){
   sendButton:{disabled:false,getAttribute:()=>null}};
  const intent={protocol:'webflow.task.intent.v1',candidateId:'wf-events-123456789012345678901234',
   taskId:'baidu.search.top3',targetUrl:'https://www.baidu.com/',args:{query:'OpenDesk Browser',limit:3}};
+ if(v2){intent.protocol='webflow.task.intent.v2';intent.returnMode='none';delete intent.targetUrl;}
+ Object.assign(intent,intentFields);
  const identity=()=>({ok:true,turnKey:snapshot.users.at(-1)?.getAttribute('data-message-id')??'turn',
   answerKey:snapshot.assistants.at(-1)?.getAttribute('data-message-id')??'answer',blocks:[JSON.stringify(intent)]});
  const prepared=message=>({requestId:'77777777-7777-4777-8777-'+String(turn).padStart(12,'0'),taskId:intent.taskId,
@@ -115,6 +122,66 @@ test('streaming mutations and untrusted sends cannot admit; completion can admit
    assert.equal(h.sends.filter(row=>row.kind==='auto-task').length,trusted?1:0);
   }finally{h.page.dispose();}
  }
+});
+
+test('replacing the entire document root preserves live discovery without accepting history',async()=>{
+ const h=fixture();try{
+  const replacement=h.document.documentElement.cloneNode(true);
+  h.document.replaceChild(replacement,h.document.documentElement);
+  h.snapshot.form=replacement.querySelector('form');
+  await settle();
+  const before=h.inspections();
+  replacement.querySelector('main').append('fresh DOM');
+  await settle();
+  assert.ok(h.inspections()>before,'the fixed listener still observes the active document');
+  assert.equal(h.sends.filter(row=>row.kind==='auto-task').length,0);
+  h.reply();await settle();
+  assert.equal(h.sends.filter(row=>row.kind==='auto-task').length,1);
+ }finally{h.page.dispose();}
+});
+
+test('an admission ACK deadline leaves one durable original request and never starts or retries it',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const source={tabId:9,documentId:'events-document',url};
+ const sender={id:'extension',frameId:0,documentId:source.documentId,url,tab:{id:source.tabId}};
+ const taskId='chatgpt.conversation.create',version='0.2.2',args={prompt:'Local fixture',send:true};
+ const {manifest}=JSON.parse(await readFile(new URL('../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.2.opendesk-task.json',import.meta.url),'utf8'));
+ const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===version);
+ const installation={version,manifestHash:release.manifestHash,contentHash:release.sourceHash,
+  scriptId:'task:'+taskId+':'+version,revision:manifest.program.revision,installationId:randomUUID(),generation:1};
+ const committed=Promise.withResolvers(),delayedAck=Promise.withResolvers();
+ const stored={};let runnerCalls=0,writes=0;
+ const ledger=createChatGPTBridgeTriggerLedger({storage:{
+  async get(key){return {[key]:structuredClone(stored[key])};},
+  async set(value){writes++;Object.assign(stored,structuredClone(value));}
+ }});
+ const adapter=createChatGPTBackgroundAdapter({ledger,
+  api:{webNavigation:{getFrame:async()=>({url,documentId:source.documentId})}},captureSource:async()=>source,
+  ensureRunner:async()=>{runnerCalls++;},verifyTaskScope:async()=>({...manifest,installation}),
+  verifyCandidate:async()=>({officialUserMessageId:'official-test-user'})});
+ const h=fixture({v2:true,intentFields:{taskId,args},sendHook:async message=>{
+  if(message.kind!=='auto-task')return;
+  const admitted=await adapter.handle(message,sender);
+  committed.resolve(admitted);
+  return delayedAck.promise;
+ }});try{
+  h.reply();
+  const admitted=await committed.promise;
+  assert.equal(admitted.pendingApproval,true);
+  const original=await ledger.inspectWebTask(admitted.requestId);
+  assert.equal(original.status,'prepared');
+  assert.equal(original.scope.returnMode,'none');
+  t.mock.timers.tick(15000);
+  await settle();
+  assert.match((await h.read()).data.status,/E_BRIDGE_OUTCOME_UNKNOWN/u);
+  delayedAck.resolve({ok:true,data:admitted});
+  h.poll();h.emitWin('focus');await settle();
+  assert.equal((await ledger.listWebTasks({source})).length,1);
+  assert.deepEqual(await ledger.inspectWebTask(admitted.requestId),original);
+  assert.deepEqual(h.sends.map(row=>row.kind),['auto-task']);
+  assert.equal(writes,1);
+  assert.equal(runnerCalls,0);
+ }finally{h.page.dispose();}
 });
 
 test('the existing Side Panel execution owner also consumes an event-driven candidate only once',async()=>{
