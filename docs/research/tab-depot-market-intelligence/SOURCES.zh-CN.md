@@ -5,18 +5,22 @@
 ## 市场盘点与商店数据
 
 - [TabOverview：66 个 Chrome 标签管理扩展，2026-11-08](https://taboverview.com/compare/chrome-tab-manager-report-2026)（B；作者经营同类产品，数据源为 CWS 页面）
+- [OneTab 官方网站/帮助中心](https://www.one-tab.com/)（A/C；当前版本功能与 Backup & Sync 订阅说明）
 - [OneTab Chrome Web Store](https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall?gl=US&hl=en-US)（A）
+- [Session Buddy 官方网站](https://sessionbuddy.com/)（C）
 - [Session Buddy Chrome Web Store 搜索](https://chromewebstore.google.com/search/Session%20Buddy)（A）
 - [Toby 定价](https://www.gettoby.com/pricing)（C）
 - [Workona 订阅与计费](https://workona.com/help/subscriptions-billing/)（C）
-- [Tab Manager Plus for Chrome](https://chromewebstore.google.com/detail/tab-manager-plus-for-chro/cnkdjjdmfiffagllbiiilooaoofcoeff)（A）
+- [Tab Manager Plus for Chrome 官方商店搜索](https://chromewebstore.google.com/search/Tab%20Manager%20Plus)（A）
 - [Tabox 官方网站](https://www.tabox.co/)（C）
+- [Tabox 官方 GitHub](https://github.com/gilgold/tabox)（A；核对许可和源码说明）
 - [Tab Session Manager GitHub](https://github.com/sienori/Tab-Session-Manager)（A）
 - [Tab Session Manager Releases](https://github.com/sienori/Tab-Session-Manager/releases)（A）
 - [Tab Session Manager Issues](https://github.com/sienori/Tab-Session-Manager/issues)（A）
-- [Tab Manager Plus GitHub](https://github.com/stefanXO/Tab-Manager-Plus)（A）
+- [Tab Manager Plus GitHub](https://github.com/stefanXO/Tab-Manager-Plus)（A；源码仓库地址需与商店开发者再次核对）
 - [TabXpert 定价](https://tabxpert.com/pricing)（C）
 - [TabXpert FAQ](https://tabxpert.com/faq)（C）
+- [Workona Affiliate Program](https://workona.com/partners/affiliate/)（C；渠道机制，不代表收入）
 - [TABLERONE 隐私与安全](https://tabler.one/help-and-support/permissions-security-privacy/)（C）
 - [Tabs Outliner](https://tabsoutliner.com/)（C）
 
@@ -24,7 +28,7 @@
 
 - [Tab Manager AI for Chrome](https://chromewebstore.google.com/detail/tab-manager-ai-for-chrome/kjgadldkkfhbhpcbckghhocekgcgklbh)（A）
 - [Tabme](https://chromewebstore.google.com/detail/tabme-%E2%80%94-tab-bookmark-mana/jnhiookaaldadiimlgncedhkpmhlmmip)（A）
-- [Smart Sessions](https://chromewebstore.google.com/detail/smart-sessions-tab-manage/hhfefdiablijkjnbkmdfbopiimjilchh)（B：第三方页面索引）
+- [Smart Sessions 官方商店搜索](https://chromewebstore.google.com/search/Smart%20Sessions)（A；具体条目需人工核对）
 - [Tab Keeper](https://chromewebstore.google.com/detail/tab-keeper-chrome-tab-man/gpibgniomobngodpnikhheifblbpbbah)（A）
 - [SeshTab](https://chromewebstore.google.com/detail/seshtab/defgijmmbdfmjmmimlnpoijbohacbcbf)（A；当前商店用户数样本极小）
 - [TabMan](https://chromewebstore.google.com/detail/tabman/kdehcdfclkbdgkkkeomlkelaamphcgni)（A）
