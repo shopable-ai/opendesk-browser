@@ -2,8 +2,26 @@
 export function createCloudConnection({service,api,Socket=globalThis.WebSocket,clock={now:()=>Date.now()},random=Math.random}){
   let socket,timer,heartbeat,generation=0,attempt=0,lastPong=0,connecting=false,ticking,pullLeaseUntil=0;
   const alarm='opendesk.cloud.recover.v1';
+  let alarmUpdate=Promise.resolve();
   const pullLeaseActive=()=>pullLeaseUntil>clock.now();
-  function stop(){generation++;clearTimeout(timer);clearInterval(heartbeat);socket?.close();socket=null;connecting=false;ticking=null;pullLeaseUntil=0;service.connection('offline');}
+  function reconcileRecoveryAlarm(needed,epoch){
+    if(!api.alarms?.get)return;
+    alarmUpdate=alarmUpdate.then(async()=>{
+      if(epoch!==generation)return;
+      const current=await api.alarms.get(alarm);
+      if(epoch!==generation)return;
+      if(needed&&!current)await api.alarms.create(alarm,{periodInMinutes:0.5});
+      if(!needed&&current)await api.alarms.clear(alarm);
+    }).catch(error=>console.warn('[cloud recovery alarm]',error?.code||error?.message));
+    return alarmUpdate;
+  }
+  function stop(){
+    const epoch=++generation;
+    clearTimeout(timer);clearInterval(heartbeat);socket?.close();socket=null;connecting=false;ticking=null;pullLeaseUntil=0;
+    service.connection('offline');
+    if(api.alarms?.get)void service.read().then(config=>reconcileRecoveryAlarm(Boolean(config?.unpairing),epoch))
+      .catch(error=>console.warn('[cloud recovery alarm]',error?.code||error?.message));
+  }
   // Reuse the SW's WSS recovery owner; HTTPS Pull is only another delivery transport.
   async function fallback(epoch){
     const current=()=>epoch===generation;
@@ -69,7 +87,10 @@ export function createCloudConnection({service,api,Socket=globalThis.WebSocket,c
     if(socket||connecting)return;connecting=true;clearTimeout(timer);const epoch=++generation;
     try{
       await service.retryRevocation?.();if(epoch!==generation)return;
-      let c=await service.read();if(epoch!==generation)return;if(!c?.enabled){connecting=false;return;}
+      let c=await service.read();if(epoch!==generation)return;
+      if(api.alarms?.get)await reconcileRecoveryAlarm(Boolean(c?.enabled||c?.unpairing),epoch);
+      if(epoch!==generation)return;
+      if(!c?.enabled){connecting=false;return;}
       if(!pullLeaseActive())service.connection('connecting');const fresh=service.captureAuthentication?.()??(()=>true),currentAuth=()=>epoch===generation&&fresh();
       const auth=await service.post(c,'auth',{}, {isCurrent:currentAuth});if(!currentAuth()){if(epoch===generation)retry(epoch);return;}
       if(auth.providerId!==c.providerId||auth.expiresAt<=clock.now())throw Error('Provider connection identity differs');
@@ -100,6 +121,6 @@ export function createCloudConnection({service,api,Socket=globalThis.WebSocket,c
   }
   service.attachConnection({start:()=>{void start();},stop});
   api.alarms?.onAlarm.addListener(a=>{if(a.name===alarm)void start();});
-  api.alarms?.create(alarm,{periodInMinutes:0.5});void start();
+  void start();
   return {start,stop};
 }

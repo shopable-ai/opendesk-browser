@@ -27,10 +27,24 @@ const promptJSON=value=>JSON.stringify(value).replace(/"(?:\\.|[^"\\])*"/g,quote
 
 // The page adapter owns no Native authority. The service validates every task;
 // only the packaged review document can establish or revoke disclosure grants.
-export function createChatGPTFilesController({api,files,readAnswer=readChatGPTEdit,fillComposer=fillChatGPTComposer,clock=()=>Date.now()}={}){
+export function createChatGPTFilesController({api,files,readAnswer=readChatGPTEdit,fillComposer=fillChatGPTComposer,clock=()=>Date.now(),onPollingNeeded}={}){
   const sessions=new Map(),pendingOperations=new Set(),invalidatedTabs=new Set(),stoppedSources=new Set();
-  let sequence=Promise.resolve(),disposed=false,restored=false,storageFailed=false,activeTicket;
-  const enqueue=fn=>{const next=sequence.then(fn);sequence=next.catch(()=>{});return next;};
+  let sequence=Promise.resolve(),disposed=false,restored=false,storageFailed=false,activeTicket,pollingDirty=false;
+  const pollProject=s=>s.project?.grantId&&s.request&&!s.paused&&!s.unknown;
+  const pollFixed=s=>s.fixed&&s.request&&!s.paused&&!s.completed&&['accepted','result-ready'].includes(s.fixed.phase);
+  const enqueue=fn=>{
+    const next=sequence.then(async()=>{
+      try{return await fn();}
+      finally{
+        // Intermediate checkpoints fence side effects but do not decide when to wake.
+        if(pollingDirty){
+          pollingDirty=false;
+          await onPollingNeeded(!admissionClosed&&[...sessions.values()].some(s=>pollProject(s)||pollFixed(s)));
+        }
+      }
+    });
+    sequence=next.catch(()=>{});return next;
+  };
   const projectKey=source=>'project:'+source.tabId;
   const stored=async key=>{const value=(await api.storage.local.get(key))[key];return value&&typeof value==='object'&&!Array.isArray(value)?value:{};};
   let stopGeneration=0,admissionClosed=false,configuration=Promise.resolve();
@@ -136,6 +150,7 @@ export function createChatGPTFilesController({api,files,readAnswer=readChatGPTEd
         await api.storage.session.set({[FIXED_SESSIONS]:{version:1,rows:fixed}});
       }else if(api.storage.session)await api.storage.session.set({[FIXED_SESSIONS]:{version:1,rows:[]}});
     }catch(error){storageFailed=true;pauseAll();throw error;}
+    pollingDirty=Boolean(onPollingNeeded);
   }
   async function restore(){
     if(restored)return;
@@ -797,10 +812,10 @@ export function createChatGPTFilesController({api,files,readAnswer=readChatGPTEd
   async function tick(){
     await restore();
     try{await enabled();}catch(error){pauseAll();await persist();throw error;}
-    for(const s of sessions.values())if(s.project?.grantId&&s.request&&!s.paused&&!s.unknown){
+    for(const s of sessions.values())if(pollProject(s)){
       try{await authority(s,s.authority);await run({action:'poll'},null,s);}catch(error){s.paused=true;s.message=error.message;conversationError(s,error);}
     }
-    for(const s of sessions.values())if(s.fixed&&s.request&&!s.paused&&!s.completed&&['accepted','result-ready'].includes(s.fixed.phase)){
+    for(const s of sessions.values())if(pollFixed(s)){
       try{await sourceLive(s);await run({action:'poll'},null,s);}catch(error){s.paused=true;s.pauseReason=s.pauseReason||'failure';s.message=error.message;}
     }
     await persist();
@@ -1007,6 +1022,7 @@ export function createChatGPTFilesController({api,files,readAnswer=readChatGPTEd
       if(s.project?.grantId){try{await projectAuthority(s);}catch{return {message:'停止请求已接收；项目授权不可用，文件详情已隐藏；已派发副作用仍须核对真实回执。',automation:{phase:'paused'}};}}
       return snapshot(s);});},
     tick(){return enqueue(tick);},
+    restorePolling(){return enqueue(async()=>{await restore();pollingDirty=Boolean(onPollingNeeded);});},
     drop(tabId){
       invalidatedTabs.add(tabId);
       for(const ticket of pendingOperations)if(ticket.senderTab===tabId)ticket.stopped=true;

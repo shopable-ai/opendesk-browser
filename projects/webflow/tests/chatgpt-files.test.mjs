@@ -734,7 +734,9 @@ test('K7 real alarm and page wake routes share one dispatch queue and release id
   Object.assign(h.api.runtime,{onMessage:messages});
   Object.assign(h.api.webNavigation,{onCommitted:committed,onHistoryStateUpdated:history});
   Object.assign(h.api.tabs,{onRemoved:removed});
-  h.api.alarms={onAlarm:alarms,create:async(...args)=>{created.push(args);}};
+  let scheduled;
+  h.api.alarms={onAlarm:alarms,get:async()=>scheduled,
+    create:async(...args)=>{created.push(args);scheduled={name:args[0]};},clear:async()=>{scheduled=undefined;}};
   const composerCalls=[];
   h.api.scripting={executeScript:async options=>{
     assert.deepEqual(options.target,{tabId:source.tabId,documentIds:[source.documentId]});assert.equal(options.world,'ISOLATED');
@@ -769,6 +771,21 @@ test('K7 real alarm and page wake routes share one dispatch queue and release id
     assert.deepEqual(created,[['opendesk.chatgpt.files.tasks',{periodInMinutes:0.5}]]);
   }finally{service.dispose();}
   for(const listeners of [messages,alarms,committed,history,removed])assert.equal(listeners.listeners.size,0);
+});
+
+test('an empty File Task ledger clears a periodic alarm left by an older Worker',async()=>{
+  const h=setup();h.controller.dispose();
+  const event={addListener(){},removeListener(){}};
+  const name='opendesk.chatgpt.files.tasks';let alarm={name};
+  Object.assign(h.api.runtime,{onMessage:event});
+  Object.assign(h.api.webNavigation,{onCommitted:event,onHistoryStateUpdated:event});
+  Object.assign(h.api.tabs,{onRemoved:event});
+  const operations=[];
+  h.api.alarms={onAlarm:event,async get(key){assert.equal(key,name);return alarm;},
+    async create(){operations.push('create');},async clear(key){assert.equal(key,name);operations.push('clear');alarm=undefined;}};
+  const service=installChatGPTFilesService({api:h.api,files:h.files});
+  try{await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(operations,['clear']);}
+  finally{service.dispose();}
 });
 
 function conversationHarness(options={}){

@@ -60,10 +60,17 @@
 - **Chrome 站点权限撤销。** 同一候选先在原目录审阅安装 Task 0.2.2，再以 Chrome 可信点击提交本地 ChatGPT DOM 夹具。249 ms 后原账本只有一条待批准请求。通过 Chrome 设置的 Site Access 控件选择 `ON_CLICK`，使用自动化派发 change（`isTrusted:false`），随后独立读回控件值和 `chrome.permissions.contains` 从 `true` 变为 `false`。刷新前同一请求从 `prepared` 转为 `revoked`，Run 仍为 0，ChatGPT 标签仍为 1。刷新后当前文档没有 Observer 回执。回执为 `native-site-pending.json`。已登录官网撤权和真人操作原生设置菜单未测。
 - **Worker 自然休眠对照。** 同机 Chrome 155、`about:blank`、无页面/Worker 调试器，仅连接 Browser 根。最小 MV3 对照在 30,202 ms 观察到 Worker 停止并收到 `Target.targetDestroyed`。R1.1 前基线 `cfffe8a79` 和本卡 `c955e8cfba3d` 候选在 62,049/62,006 ms 后仍列出原 Worker，均未看到销毁事件。另在一次性配置清除唯一实读的 30 秒 `opendesk.chatgpt.files.tasks` 闹钟，清除组和未清除组仍分别存活 57,014/57,049 ms。现象在 R1.1 前已存在，根因及自然唤醒仍待验证。回执为 `idle-browser-root-{reference,before-r11,product}.json` 和 `idle-alarms-{control,unchanged}.json`。
 
+#### 2026-12-01 · 自然休眠修复与断网复验
+
+- **复现与定位。** Browser 根 trace 记录旧候选在第 30、60 秒发出后台 API 请求。只清除文件闹钟仍有定时请求，候选副本的调用栈定位到文件任务轮询和云控恢复。Chrome 回读确认两个闹钟都已清除后，原 Worker 约 30.5 秒自然停止，目标页唤醒后读回真实 Observer。对照回执在 `artifacts/webflow-r11-history.Bq51aS`，包括 `idle-api-callers.jsonl`、`idle-trace-clear-both-receipt.json` 和 `natural-wake-control.json`。
+- **实现。** 原文件任务按已持久化、仍可轮询的任务状态，在原串行队列结算后更新 30 秒闹钟，避免中间检查点反复创建。原云控连接根据托管启用或待确认解绑保留恢复闹钟，更新串行且核对连接代次。空闲时清理旧版闹钟，同时保留原活动任务唤醒、撤权、身份和不重放保护。
+- **同包 Chrome 复验。** Standard production SHA-256 `57e23cdb6e1429afddcdba8238ff3fa068fdc69c9cddbd47ae38e68dde9ef2d7`，151 文件、构建输入无漂移。Chrome for Testing 155.0.8059.39 实载 `efcgmahgkilhmcjkjagefeljamoaghgi`。临时新配置未清闹钟、休眠期只连接 Browser 根，31,065 ms 后确认原 Worker 被销毁。随后目标页夹具 84 ms 启动新 Worker，111 ms 读到 Web Flow 1.0.1 和当前文档 Observer。禁用外部 DNS 时，官网访问实读 `ERR_NAME_NOT_RESOLVED`，侧栏关闭仍完成应用注册、Task Available 和夹具监听。原目录审阅后健康为 `READY`。关闭侧栏再次提交，378 ms 持久化唯一待批准请求，零 Run。另一次同包站点撤回使原夹具请求变为 `revoked`，零 Run、无 B、新文档无 Observer 回执。
+- **回归与性能。** 文件任务 114/114、云控 31/31，源码检查 1462 文件。与上一候选同机交错各 5 次，新旧样本均在侧栏关闭时读到注册、Task Available 和 Observer。旧→新 p50/p95（ms）为注册 1016/1115→1027/1190，Task Available 1018/1111→1032/1195，导航到 Observer 185/228→231/270。样本显示轻度延后，官网全链及最终性能预算待测。回执位于 `artifacts/webflow-r11-idle.OARRFH` 的 `build-evidence`、`natural-wake.json`、`native-offline-pending.json`、`native-site-pending.json` 和 `startup-samples.json`。当前仍无可用的独占已登录 ChatGPT Profile，本次未发送官网任务。
+
 | 独立评分维度 | 当前证据 | 产品评分 |
 |---|---|---|
-| 核心交付与自动注册 | 新配置无侧栏自动注册、Task Available | NOT_SCORED |
-| Runtime 初始化与生命周期 | Chrome 受控重启；原生 Task 审阅后总体 READY；前后包在同一空闲环境均未休眠，自然唤醒待验 | NOT_SCORED |
+| 核心交付与自动注册 | 新配置断网、无侧栏自动注册及 Task Available | NOT_SCORED |
+| Runtime 初始化与生命周期 | Chrome 受控重启、真实自然休眠和新 Worker 文档唤醒；原生 Task 审阅后总体 READY | NOT_SCORED |
 | 页面识别与监听 | 官网注入和 Observer、夹具 SPA 与刷新，待已登录页面 | NOT_SCORED |
 | 消息与实际执行 | Chrome 夹具单条持久请求待批准且零 Run，Node 持久回执保护，待官网执行和 Durable Result | NOT_SCORED |
 | 兼容、安全与恢复 | 协议和身份回归；原生 Task 卸载；Chrome 原生权限撤回使夹具原请求失效；待官网撤权与原事务恢复 | NOT_SCORED |
@@ -73,7 +80,7 @@
 
 **只接续未完成验收的提示词**
 
-> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `c955e8cfba3d` 候选或经核对的同源重建。取得独占且已登录的 Chrome 测试配置，准备验收时，从原任务目录审阅安装 ChatGPT Task 0.2.2 并读回当前配置的 READY。复用已有 Chrome 夹具的安装、待批准落盘及卸载证据。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条原 Request、一次 Run、一个 B 和一个 Durable Result，逐字节比对 B 完整回复与 `replyText` 并记录 SHA-256，确认 A 无草稿及发送。记录官网全链耗时。用最小 MV3 和旧 GrayDove 对照继续定位 Worker 未自然休眠的触发源并验证唤醒；复用现有 Chrome 站点权限撤回与原请求失效证据，补已登录官网撤权。由独立评审人按六项证据评分并计算平均值。UNKNOWN 仅对账原身份。核心链通过后再进入完整健康恢复与诊断事件，依据原事务核实仍不明确的安装历史。复用本卡已有启动、候选准入、原生诊断和定向回归证据。
+> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `57e23cdb6e14` 候选或经核对的同源重建。取得独占且已登录的 Chrome 测试配置，准备验收时，从原任务目录审阅安装 ChatGPT Task 0.2.2 并读回当前配置的 READY。复用已有 Chrome 夹具的安装、待批准落盘及卸载证据。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条原 Request、一次 Run、一个 B 和一个 Durable Result，逐字节比对 B 完整回复与 `replyText` 并记录 SHA-256，确认 A 无草稿及发送。记录官网全链耗时。复用现有自然休眠唤醒、断网启动、Chrome 站点权限撤回与原请求失效证据，补已登录官网撤权。由独立评审人按六项证据评分并计算平均值。UNKNOWN 仅对账原身份。核心链通过后再进入完整健康恢复与诊断事件，依据原事务核实仍不明确的安装历史。复用本卡已有启动、候选准入、原生诊断和定向回归证据。
 
 
 ---

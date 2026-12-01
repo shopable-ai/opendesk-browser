@@ -233,9 +233,8 @@ function reviewedIndependentTaskResult(target,path,root){
 }
 
 const compiledChatGPTFilesInputs=Object.freeze({
-  'projects/webflow/trusted/chatgpt-files-service.js':'65a9aee1d533a85bc9bbf5c529a7993859a657a5',
-  // Reviewed generic-reader import separation; Stop/dispatch behavior unchanged.
-  'projects/webflow/trusted/chatgpt-files-controller.js':'f6cc7f0a10bbc47654bf9f614a1cd768680d0f85',
+  'projects/webflow/trusted/chatgpt-files-service.js':'f9f9ad7f2e8883181eb86e694e874a9f4246c3d3',
+  'projects/webflow/trusted/chatgpt-files-controller.js':'dc12c02718031350a6170aac73f95655a7218efb',
   'projects/webflow/trusted/chatgpt-project-policy.js':'647fcd233f662e9239c46d348205329b39db15e9',
   'projects/webflow/trusted/chatgpt-file-intent-page.js':'5de3861f877efc97235f1831c7d6826c16ac8c80',
   'projects/webflow/trusted/chatgpt-files-settings-ui.js':'2553160d9625c694a3ea77537daa4e83aac8a558',

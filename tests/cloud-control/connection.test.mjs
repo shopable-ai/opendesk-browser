@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import {createCloudConnection} from '../../src/cloud-control/connection.js';
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+test('cloud recovery reuses its alarm only while hosting or unpairing needs it',async t=>{
+  const name='opendesk.cloud.recover.v1',calls=[];
+  let config,alarm={name};
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  const api={alarms:{onAlarm:{addListener(){}},async get(key){assert.equal(key,name);return alarm;},
+    async create(key,options){assert.equal(key,name);calls.push(['create',options]);alarm={name};},
+    async clear(key){assert.equal(key,name);calls.push(['clear']);alarm=undefined;}}};
+  class Socket{close(){this.onclose?.();}}
+  const service={read:async()=>config,attachConnection(){},connection(){},
+    async post(){assert.equal(config.enabled,true);return {providerId:'p',expiresAt:Date.now()+30000,ticket:'ticket'};}};
+  const connection=createCloudConnection({api,service,Socket});t.after(()=>connection.stop());
+  await settle();
+  assert.deepEqual(calls,[['clear']]);
+  config={enabled:false,unpairing:{revocationId:'old'}};
+  await connection.start();await connection.start();
+  assert.deepEqual(calls,[['clear'],['create',{periodInMinutes:0.5}]]);
+  connection.stop();await settle();assert.ok(alarm,'a pending unpair still needs recovery after Stop');
+  config=undefined;await connection.start();assert.equal(alarm,undefined);
+  config={enabled:true,url:'https://provider.example',providerId:'p'};await connection.start();assert.ok(alarm);
+  config={enabled:false};connection.stop();await settle();assert.equal(alarm,undefined);
+});
 function fixture({capabilitiesGate}={}){
   const sockets=[],sync=[],pending=[];let state='offline';
   class Socket{constructor(url){this.url=url;sockets.push(this);}send(){}close(){this.onclose?.();}}

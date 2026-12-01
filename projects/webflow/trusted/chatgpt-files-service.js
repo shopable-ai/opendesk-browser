@@ -4,7 +4,18 @@ import {createChatGPTFilesController,CHATGPT_FILES_PROTOCOL,CHATGPT_FILES_PAGE,C
 // Fixed first-party feature over the original Native workspace transport.
 // A Web Flow sandbox installation cannot replace this source or grant file access.
 export function installChatGPTFilesService({api,files,development}){
-  const controller=createChatGPTFilesController({api,files});
+  const alarmName='opendesk.chatgpt.files.tasks';
+  let disposed=false;
+  async function onPollingNeeded(needed){
+    if(disposed||!api.alarms?.get)return;
+    try{
+      const current=await api.alarms.get(alarmName);
+      if(disposed)return;
+      if(needed&&!current)await api.alarms.create(alarmName,{periodInMinutes:0.5});
+      if(!needed&&current)await api.alarms.clear(alarmName);
+    }catch(error){console.warn('[ChatGPT files recovery alarm]',error?.code||error?.message);}
+  }
+  const controller=createChatGPTFilesController({api,files,onPollingNeeded});
   const gate=installChatGPTFileIntentGate({api,targetPage:CHATGPT_FILES_PAGE,onClaim:controller.claim});
   const summary=data=>({needsConnection:data.needsConnection??data.projectConnection?.needsConnection??false,
     message:data.message,phase:data.automation?.phase,delivery:data.delivery,observed:data.observed,
@@ -59,7 +70,6 @@ export function installChatGPTFilesService({api,files,development}){
   };
   const onNavigation=event=>{if(event.frameId===0)controller.drop(event.tabId);};
   const onRemoved=tabId=>controller.drop(tabId);
-  const alarmName='opendesk.chatgpt.files.tasks';
   const wake=()=>{
     if(development?.held)return;
     const finish=development?.nativeStarted();
@@ -67,14 +77,14 @@ export function installChatGPTFilesService({api,files,development}){
   };
   const onAlarm=alarm=>{if(alarm.name===alarmName)wake();};
   api.alarms?.onAlarm.addListener(onAlarm);
-  // Chrome alarms wake this service even with all settings documents closed.
-  // Recreating the alarm on installation also repairs browser-restart loss.
-  Promise.resolve(api.alarms?.create(alarmName,{periodInMinutes:0.5})).catch(()=>{});
+  // Rebuild the wake hint from the original task state after a Worker restart.
+  if(api.alarms?.get)void controller.restorePolling()
+    .catch(error=>console.warn('[ChatGPT files polling restore]',error?.code||error?.message));
   api.runtime.onMessage.addListener(onMessage);
   api.webNavigation.onCommitted.addListener(onNavigation);
   api.webNavigation.onHistoryStateUpdated?.addListener(onNavigation);
   api.tabs.onRemoved.addListener(onRemoved);
-  return {dispose(){gate.dispose();controller.dispose();api.runtime.onMessage.removeListener(onMessage);
+  return {dispose(){disposed=true;gate.dispose();controller.dispose();api.runtime.onMessage.removeListener(onMessage);
     api.alarms?.onAlarm.removeListener(onAlarm);
     api.webNavigation.onCommitted.removeListener(onNavigation);api.webNavigation.onHistoryStateUpdated?.removeListener(onNavigation);
     api.tabs.onRemoved.removeListener(onRemoved);}};
