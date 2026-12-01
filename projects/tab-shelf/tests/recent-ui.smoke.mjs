@@ -95,8 +95,26 @@ try {
 
   await page.click(collect);
   await contains('.folder-count', '7 页');
-  await page.click('.settings summary');
-  await page.click('button:has-text("启用右键菜单")');
+  const settings = '.settings-trigger';
+  const blank = '[role="switch"]';
+  assert.ok(await page.evaluate(() => document.querySelector('.settings').hidden));
+  await page.click(settings);
+  await contains('header h2', '设置');
+  await page.waitForSelector('.settings-back:focus');
+  await page.waitForFunction(selector => document.querySelector(selector).checked, blank);
+  await page.focus(blank);
+  await page.keyboard.press('Space');
+  await contains('.status', '已保存设置');
+  assert.ok(await page.evaluate(selector => !document.querySelector(selector).checked, blank));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(settings + ':focus');
+  await page.reload();
+  await contains('.folder-count', '7 页');
+  await page.click(settings);
+  await page.waitForFunction(selector => !document.querySelector(selector).disabled, blank);
+  assert.ok(await page.evaluate(selector => !document.querySelector(selector).checked, blank));
+  await contains('.menu-settings:not([role])', 'Chrome 右键菜单权限未授予');
+  await page.click('button:has-text("授予 Chrome 权限")');
   await contains('.menu-settings:not([role])', '已启用');
   await page.evaluate(() => window.fixture.addMenuBatch());
   await contains('.folder-list', '2 页');
@@ -132,6 +150,7 @@ try {
   assert.equal(await batchCount(), afterCurrent);
   await contains(receipt, '已关闭 3');
 
+  await page.click(settings);
   await page.focus(all);
   await page.keyboard.press('Enter');
   await contains('dialog h2', '全部普通窗口');
@@ -176,6 +195,7 @@ try {
   const beforeRead = await operations();
   await page.click('button:has-text("停用右键菜单")');
   await contains('.menu-settings:not([role])', '未启用');
+  await page.click('.settings-back');
   await page.click('.folder-body:not([hidden]) li:first-child button');
   await contains('.status', '已恢复 1 个网页');
   await settled();
@@ -197,7 +217,7 @@ try {
   assert.ok(await page.evaluate(() => document.activeElement.matches('.primary')));
 
   await page.reload();
-  await page.click('.settings summary');
+  await page.click(settings);
   await contains(receipt, '已核对，部分操作结果仍未确认');
   assert.equal(await batchCount(), afterAll + 1);
   assert.deepEqual(await operations(), []);
@@ -206,6 +226,7 @@ try {
   await page.evaluate(() => window.fixture.breakNextClose('transport'));
   await page.click(current);
   await contains('.error:not([hidden])', '关页回执中断');
+  await page.click('.settings-back');
   await page.click(collect);
   await contains('.status', '已收纳 7 个网页');
   await contains('.error:not([hidden])', '关页回执中断');

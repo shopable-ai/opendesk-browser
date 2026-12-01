@@ -6,7 +6,8 @@ import {mountTabShelf} from '../src/main.js';
 import {TAB_SHELF_ID, TAB_SHELF_CAPABILITY, TAB_SHELF_PROTOCOL, TAB_SHELF_STORE, TAB_SHELF_CLOSE_RECEIPT,
   TAB_SHELF_FOLDER_OPEN_RECEIPT, menuFeedbackKey, restoreReceiptKey} from './contract.js';
 
-const writes = new Set(['collect', 'close', 'restore', 'openFolder', 'createFolder', 'renameFolder', 'deleteFolder', 'menu']);
+const writes = new Set(['collect', 'close', 'restore', 'openFolder', 'createFolder', 'renameFolder', 'deleteFolder', 'menu',
+  'setOpenBlankAfterMenu']);
 
 export const trustedTabShelfUI = Object.freeze({
   matches(tool) {

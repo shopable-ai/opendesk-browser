@@ -9,7 +9,7 @@ import {TAB_SHELF_ID, TAB_SHELF_CAPABILITY, TAB_SHELF_PROTOCOL, TAB_SHELF_STORE,
   TAB_SHELF_FOLDER_OPEN_RECEIPT, FOLDER_NAME_LIMIT, RECENT_LIMIT, SCOPE_LABELS, folderName,
   menuFeedbackKey, restoreReceiptKey} from './contract.js';
 import {createTabShelfTabMenu} from './tab-menu.js';
-import {observeTabShelfChanges, snapshotTabShelfTabs, createTabShelfWindow, workWindowIsCurrent,
+import {observeTabShelfChanges, snapshotTabShelfTabs, createTabShelfBlankTab, createTabShelfWindow, workTabIsCurrent,
   originalTabIsCurrent, removeTabShelfTab} from './close-tabs.js';
 
 const keys = [SIDEBAR_TOOL_STORE, SIDEBAR_TOOL_ENABLE_STORE, TOOL_REVOCATION_EPOCHS_STORE, TAB_SHELF_STORE];
@@ -31,10 +31,11 @@ function pageForTab(tab) {
   return url ? {title: (tab.title || '').trim().slice(0, 512) || new URL(url).hostname, url} : null;
 }
 
-function readArchive(raw) {
-  if (raw === undefined) return {batches: [], menuEpoch: null};
+function readArchive(raw, epoch) {
+  if (raw === undefined) return {batches: [], menuEpoch: epoch};
   if (!raw || !Array.isArray(raw.batches) || raw.batches.length > RECENT_LIMIT ||
       !(raw.menuEpoch === null || typeof raw.menuEpoch === 'string') ||
+      (raw.openBlankAfterMenu !== undefined && typeof raw.openBlankAfterMenu !== 'boolean') ||
       raw.batches.some(batch => typeof batch?.id !== 'string' || !Number.isFinite(batch.at) ||
         !Object.hasOwn(SCOPE_LABELS, batch.scope) || !Array.isArray(batch.pages) ||
         (!batch.pages.length && !Object.hasOwn(batch, 'name')) ||
@@ -80,7 +81,7 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
     const enabled = requireToolEnableRecords(saved[SIDEBAR_TOOL_ENABLE_STORE])[TAB_SHELF_ID] !== false;
     const epoch = requireToolRevocationEpochs(saved[TOOL_REVOCATION_EPOCHS_STORE])[TAB_SHELF_ID] ?? null;
     const raw = saved[TAB_SHELF_STORE];
-    const archive = readArchive(raw);
+    const archive = readArchive(raw, epoch);
     return {tool: enabled ? tool : null, epoch, raw, archive,
       menuEnabled: Boolean(enabled && tool && epoch && archive.menuEpoch === epoch)};
   }
@@ -222,6 +223,8 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
 
   async function runClose(state, plan, previous, source) {
     const fromMenu = source.menuRevision !== undefined;
+    const createWork = fromMenu ? state.archive.openBlankAfterMenu !== false && createTabShelfBlankTab : createTabShelfWindow;
+    const workLabel = fromMenu ? '空白标签页' : '新工作窗口';
     const permissionCurrent = () => !fromMenu || source.menuRevision === menuPermissionRevision;
     const assertAuthority = async () => {
       const current = await readState();
@@ -260,7 +263,7 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
       return finish(cause.code ? cause.message : '无法核实本次收纳写入。', unknown || !cause.code,
         unknown || !cause.code ? {} : {saved: 0, batchId: null});
     }
-    await checkpoint({...receipt, saved: plan.pages.length, reason: '新窗口及关页结果待核对。'});
+    await checkpoint({...receipt, saved: plan.pages.length, reason: (createWork ? workLabel + '及' : '') + '关页结果待核对。'});
 
     const remaining = [];
     try {
@@ -274,35 +277,39 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
     }
 
     let work;
-    try {
-      work = await createTabShelfWindow(api, source.windowId, async () => {
-        await assertAuthority();
-        if (remaining.every(tab => plan.changes.changed.has(tab.id) || plan.changes.removedWindows.has(tab.windowId))) {
-          throw error('没有可关闭的原标签页。', 'E_TAB_CHANGED');
-        }
-      });
-    } catch (cause) {
-      if (['E_TOOL_CHANGED', 'E_TAB_CHANGED'].includes(cause.code)) return finish(cause.message);
-      return finish('Chrome 未确认新窗口是否创建。请核对浏览器窗口。', true);
-    }
-    if (!work) return finish('Chrome 未返回可用的新普通窗口和空白标签页。请核对浏览器窗口。', true);
-    const workTabVersion = plan.changes.changed.get(work.tabId);
+    let panelFallback = fromMenu;
+    let workTabVersion;
+    if (createWork) {
+      try {
+        work = await createWork(api, source.windowId, async () => {
+          await assertAuthority();
+          if (remaining.every(tab => plan.changes.changed.has(tab.id) || plan.changes.removedWindows.has(tab.windowId))) {
+            throw error('没有可关闭的原标签页。', 'E_TAB_CHANGED');
+          }
+        });
+      } catch (cause) {
+        if (['E_TOOL_CHANGED', 'E_TAB_CHANGED'].includes(cause.code)) return finish(cause.message);
+        return finish('Chrome 未确认' + workLabel + '是否创建。请核对浏览器窗口和标签页。', true);
+      }
+      if (!work) return finish('Chrome 未返回可用的' + workLabel + '。请核对浏览器窗口和标签页。', true);
+      workTabVersion = plan.changes.changed.get(work.tabId);
 
-    // Chrome may no longer carry the native gesture after verified storage
-    // and window creation. The same receipt and batch are available on manual open.
-    await checkpoint({...receipt, workWindowId: work.windowId, panelFallback: true, reason: '原标签页关闭结果待核对。'});
-    try { await assertAuthority(); }
-    catch { return finish('TabShelf 安装状态或右键权限已失效，已停止关闭。'); }
-    const panelFallback = !await routeToWorkWindow(work);
+      // Chrome may drop the gesture after tab or window creation. The same
+      // receipt and batch are available through a manual open.
+      await checkpoint({...receipt, workWindowId: work.windowId, panelFallback: true, reason: '原标签页关闭结果待核对。'});
+      try { await assertAuthority(); }
+      catch { return finish('TabShelf 安装状态或右键权限已失效，已停止关闭。'); }
+      panelFallback = !await routeToWorkWindow(work);
+    }
     const stop = (reason, unknown = false) => finish(reason, unknown, {panelFallback});
     for (const original of remaining) {
       try {
         await assertAuthority();
-        if (!await workWindowIsCurrent(api, work, plan.changes)) return stop('新工作窗口已不可用，已停止继续关闭。');
+        if (work && !await workTabIsCurrent(api, work, plan.changes)) return stop(workLabel + '已不可用，已停止继续关闭。');
         if (!await originalTabIsCurrent(api, original, plan.changes)) continue;
         if (!permissionCurrent()) return stop('Chrome 右键菜单权限已失效，已停止继续关闭。');
-        if (plan.changes.removedWindows.has(work.windowId) || plan.changes.changed.get(work.tabId) !== workTabVersion) {
-          return stop('新工作窗口已变化，已停止继续关闭。');
+        if (work && (plan.changes.removedWindows.has(work.windowId) || plan.changes.changed.get(work.tabId) !== workTabVersion)) {
+          return stop(workLabel + '已变化，已停止继续关闭。');
         }
       } catch (cause) {
         return stop(cause.code === 'E_TOOL_CHANGED' ? cause.message : '无法核对窗口或标签页，已停止继续关闭。');
@@ -464,7 +471,16 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
           const windowCount = await currentTabs(windowId).then(tabs => tabs.filter(pageForTab).length, () => null);
           return {batches: state.archive.batches, windowCount,
             menuError: feedback?.epoch === state.epoch ? feedback.message : state.archive.menuError ?? null,
-            menuEnabled: state.menuEnabled, restoreReceipt: restoreReceipts[0] ?? null, closeReceipt};
+            menuEnabled: state.menuEnabled, openBlankAfterMenu: state.archive.openBlankAfterMenu ?? true,
+            restoreReceipt: restoreReceipts[0] ?? null, closeReceipt};
+        }
+        case 'setOpenBlankAfterMenu': {
+          const openBlankAfterMenu = message.payload?.enabled;
+          if (typeof openBlankAfterMenu !== 'boolean') throw error('请选择是否在右键收纳后打开空白标签页。');
+          if (openBlankAfterMenu !== (state.archive.openBlankAfterMenu ?? true)) {
+            await writeVerifiedLocalValue(api, TAB_SHELF_STORE, {...state.archive, openBlankAfterMenu}, state.raw, '收纳设置');
+          }
+          return {openBlankAfterMenu};
         }
         case 'collect': return collect(state, windowId, message.payload);
         case 'createFolder':

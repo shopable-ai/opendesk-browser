@@ -8,6 +8,8 @@ const icons = {
   open: ['M3 7.5h7l2 2H21l-2 9H4l-1-11Z', 'M3 7.5V5a1 1 0 0 1 1-1h5l2 2h4'],
   delete: ['M4 7h16', 'M10 11v6M14 11v6', 'm6 7 1 13h10l1-13M9 7V4h6v3'],
   chevron: ['m9 18 6-6-6-6'],
+  back: ['m15 18-6-6 6-6'],
+  settings: ['M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z', 'M9.5 3h5l.6 2.6 2 .9 2.4-.9 2 3.5-1.9 1.8v2.2l1.9 1.8-2 3.5-2.4-.9-2 .9-.6 2.6h-5l-.6-2.6-2-.9-2.4.9-2-3.5 1.9-1.8v-2.2L2.5 9.1l2-3.5 2.4.9 2-.9z'],
 };
 
 export function mountTabShelf({root, request, requestMenuPermission, subscribe, confirmClose}) {
@@ -41,14 +43,20 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   };
   const header = element('header');
   const heading = element('h2', 'TabShelf');
+  const back = iconButton('back', '返回标签收纳', 'settings-back');
+  const settingsButton = iconButton('settings', '收纳设置', 'settings-trigger');
+  const headerTitle = element('div', null, 'header-title');
+  const headerActions = element('div', null, 'header-actions');
   const collect = element('button', '收纳当前窗口', 'primary');
   const count = element('span', null, 'open-count');
   collect.append(count);
   collect.title = '保存本窗口的网页链接，原标签页继续打开';
-  header.append(heading, collect);
+  headerTitle.append(back, heading);
+  headerActions.append(collect, settingsButton);
+  header.append(headerTitle, headerActions);
 
-  const settings = element('details', null, 'settings');
-  settings.append(element('summary', '收纳设置'));
+  const settings = element('section', null, 'settings directory-main');
+  settings.hidden = back.hidden = true;
   const closeActions = element('div', null, 'menu-settings');
   closeActions.setAttribute('role', 'group');
   closeActions.setAttribute('aria-label', '收纳并关闭');
@@ -60,9 +68,18 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
 
   const menu = element('div', null, 'menu-settings');
   const menuStatus = element('span');
+  menuStatus.setAttribute('role', 'status');
+  const grantMenu = element('button', '授予 Chrome 权限');
   const menuButton = element('button', '启用右键菜单');
-  menu.append(menuStatus, menuButton);
-  settings.append(closeActions, menu);
+  menu.append(menuStatus, grantMenu, menuButton);
+  const blankSetting = element('label', null, 'blank-setting');
+  const blankControl = element('span', null, 'setting-switch');
+  const blankSwitch = element('input');
+  blankSwitch.type = 'checkbox';
+  blankSwitch.setAttribute('role', 'switch');
+  blankControl.append(blankSwitch, element('span', null, 'switch-track'));
+  blankSetting.append(element('span', '右键收纳后打开空白标签页'), blankControl);
+  settings.append(closeActions, menu, blankSetting);
   const status = element('p', null, 'status');
   status.setAttribute('role', 'status');
   const error = element('p', null, 'error');
@@ -85,14 +102,15 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   const add = element('button', '＋ 新建目录');
   const createSlot = element('div');
   const list = element('div', null, 'folder-list');
-  toolbar.append(settings, add);
+  toolbar.append(add);
   const notices = element('div', null, 'notices');
   notices.append(error, closeError, refresh);
   main.append(toolbar, createSlot, receipt, list);
-  app.append(header, notices, main, status);
+  app.append(header, notices, main, settings, status);
   root.append(app);
 
   let batches = [], menuEnabled = false, menuState = 'disabled', disposed = false;
+  let openBlankAfterMenu = true;
   let loaded = false, busy = false, pendingRead = false, suspended = false, queued = false;
   let expanded = null, menuError = null, restoreReceiptId = null;
   let closeReceipt = null, recoverError = false, closeReadRequired = false;
@@ -124,6 +142,8 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
       button.setAttribute('aria-disabled', String(collect.disabled || awaitingCloseRead));
     }
     menuButton.disabled = collect.disabled || changingMenu || (!menuEnabled && awaitingCloseRead);
+    grantMenu.disabled = collect.disabled || changingMenu;
+    blankSwitch.disabled = collect.disabled;
     refresh.disabled = busy || pendingRead;
     refresh.hidden = !recoverError && !awaitingCloseRead;
     main.querySelectorAll('button[data-write]').forEach(button => {
@@ -175,6 +195,16 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     };
     menuStatus.textContent = statuses[menuState];
     menuButton.textContent = menuEnabled ? '停用右键菜单' : '启用右键菜单';
+    grantMenu.hidden = !menuEnabled || menuState !== 'permission-required';
+  }
+
+  function showSettings(open) {
+    settings.hidden = back.hidden = !open;
+    settingsButton.hidden = collect.hidden = main.hidden = open;
+    heading.textContent = open ? '设置' : 'TabShelf';
+    if (open) settings.append(receipt);
+    else main.insertBefore(receipt, list);
+    (open ? back : settingsButton).focus();
   }
 
   async function readMenu() {
@@ -468,6 +498,8 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
         closeError.textContent = '';
       }
       if (!changingMenu) menuEnabled = result.menuEnabled;
+      openBlankAfterMenu = result.openBlankAfterMenu;
+      blankSwitch.checked = openBlankAfterMenu;
       if (explicit || result.menuError !== menuError) showError(result.menuError);
       menuError = result.menuError;
       if (result.restoreReceipt) {
@@ -603,10 +635,14 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   }));
   closeWindow.addEventListener('click', () => void closeTabs('window', closeWindow));
   closeAll.addEventListener('click', () => void closeTabs('all', closeAll));
-  receiptBatch.addEventListener('click', () => setExpanded(closeReceipt.batchId)?.focus());
-  menuButton.addEventListener('click', async event => {
-    if (disposed || changingMenu || menuButton.disabled) return;
-    const enabled = !menuEnabled;
+  settingsButton.addEventListener('click', () => showSettings(true));
+  back.addEventListener('click', () => showSettings(false));
+  receiptBatch.addEventListener('click', () => {
+    if (!settings.hidden) showSettings(false);
+    setExpanded(closeReceipt.batchId)?.focus();
+  });
+  async function changeMenu(event, enabled) {
+    if (disposed || changingMenu || event.currentTarget.disabled) return;
     changingMenu = true;
     menuRevision++;
     updateButtons();
@@ -618,11 +654,23 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     } finally {
       changingMenu = false;
       if (!disposed) {
+        const grantHadFocus = (root.activeElement ?? doc.activeElement) === grantMenu;
         renderMenu();
         updateButtons();
+        if (grantHadFocus && grantMenu.hidden) menuButton.focus();
       }
     }
-  });
+  }
+  menuButton.addEventListener('click', event => void changeMenu(event, !menuEnabled));
+  grantMenu.addEventListener('click', event => void changeMenu(event, true));
+  blankSwitch.addEventListener('change', () => void run(async () => {
+    try {
+      ({openBlankAfterMenu} = await request('setOpenBlankAfterMenu', {enabled: blankSwitch.checked}));
+      if (!disposed) announce('已保存设置。');
+    } finally {
+      blankSwitch.checked = openBlankAfterMenu;
+    }
+  }));
   refresh.addEventListener('click', async () => {
     await read({explicit: true});
     const active = root.activeElement ?? doc.activeElement;
@@ -632,9 +680,9 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   });
   app.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || busy) return;
-    if (editing) finishRename(editing.batchId);
+    if (!settings.hidden) showSettings(false);
+    else if (editing) finishRename(editing.batchId);
     else if (creating) { toggleCreate(false); add.focus(); }
-    else if (settings.open) { settings.open = false; settings.querySelector('summary').focus(); }
     else if (expanded) { const id = expanded; setExpanded(null); focusFolder(id); }
     else return;
     event.stopPropagation();

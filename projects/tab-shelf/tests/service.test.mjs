@@ -88,7 +88,7 @@ function mockEvent() {
 
 function fixture({tabs = tabStrip, archive, granted = true, supportsTabContext, contextWindowId = windowId, permissionError,
   writeMode, removeHook, sessionFault, openPanel = async () => {}, openTab = (_options, count) => ({id: count, windowId}),
-  createWindow, afterCreate, afterRemove, windowOverrides = {}} = {}) {
+  createMenuTab, afterCreate, afterRemove, windowOverrides = {}} = {}) {
   const store = new Map([
     [SIDEBAR_TOOL_STORE, [tool]],
     [TOOL_REVOCATION_EPOCHS_STORE, {[TAB_SHELF_ID]: epoch}],
@@ -179,7 +179,6 @@ function fixture({tabs = tabStrip, archive, granted = true, supportsTabContext, 
       },
       async create(options) {
         calls.push(['create window', options]);
-        if (createWindow) return createWindow(browser);
         liveWindows.set(workWindowId, {id: workWindowId, type: 'normal', incognito: false, focused: true});
         liveTabs.set(workTabId, tab(workTabId, 0, {windowId: workWindowId, url: 'about:blank', active: true}));
         await afterCreate?.(browser);
@@ -208,7 +207,25 @@ function fixture({tabs = tabStrip, archive, granted = true, supportsTabContext, 
         }
         await afterRemove?.(id, browser);
       },
-      async create(options) { opens.push(options); return openTab(options, opens.length); },
+      async create(options) {
+        if (options.index === undefined) {
+          opens.push(options);
+          return openTab(options, opens.length);
+        }
+        calls.push(['create tab', options]);
+        if (createMenuTab) return createMenuTab(browser);
+        assert.ok(liveWindows.has(options.windowId));
+        const inWindow = [...liveTabs.values()].filter(row => row.windowId === options.windowId);
+        const index = Math.max(options.index, inWindow.filter(row => row.pinned).length);
+        for (const row of inWindow) {
+          if (row.index >= index) row.index++;
+          if (options.active) row.active = false;
+        }
+        const blank = tab(workTabId, index, {...options, index});
+        liveTabs.set(blank.id, blank);
+        await afterCreate?.(browser);
+        return {...blank};
+      },
     },
     webNavigation,
   };
@@ -223,15 +240,16 @@ function fixture({tabs = tabStrip, archive, granted = true, supportsTabContext, 
   const dispatch = (operation, payload, {from = sender, installationEpoch = epoch, target = service, hostWindowId} = {}) =>
     target.dispatch({protocol: TAB_SHELF_PROTOCOL, operation, payload, packageHash, epoch: installationEpoch, hostWindowId}, from);
   const click = (scope, anchor, target = service) => target.onMenuClicked({menuItemId: menuId + '.' + scope}, anchor);
-  return {store, session, queries, opens, menu, service, start, dispatch, click, browser, calls,
-    usePanelIn(id) { context.windowId = id; }};
+  return {store, session, queries, opens, menu, service, start, dispatch, click, browser, calls};
 }
 
 const effects = ({calls}) => calls.filter(([method]) =>
-  ['write archive', 'read archive', 'create window', 'remove tab'].includes(method));
+  ['write archive', 'read archive', 'create window', 'create tab', 'remove tab'].includes(method));
 const removals = ({calls}) => calls.filter(([method]) => method === 'remove tab').map(([, id]) => id);
 const creations = ({calls}) => calls.filter(([method]) => method === 'create window').map(([, options]) => options);
+const menuTabCreations = ({calls}) => calls.filter(([method]) => method === 'create tab').map(([, options]) => options);
 const workWindowOptions = {url: 'about:blank', type: 'normal', focused: true, incognito: false};
+const menuTabOptions = {windowId, url: 'about:blank', index: 0, active: true};
 
 async function prepareClose(f, scope = 'window') {
   const plan = await f.dispatch('prepareClose', {scope});
@@ -249,32 +267,31 @@ test('menu saves and closes only the right-clicked window in tab-strip order', a
   assert.equal(batch.scope, 'window');
   assert.deepEqual(batch.pages.map(page => page.url), [10, 11, 22, 33].map(urlFor));
   assert.deepEqual(removals(f), [10, 11, 22, 33]);
-  assert.equal(f.browser.liveWindows.has(otherWindow), true);
+  assert.deepEqual([...f.browser.liveWindows.keys()], [windowId, otherWindow]);
   assert.deepEqual(f.browser.liveTabs.get(other.id), other);
 });
 
-test('the last original tab closes after the batch read-back and new window verification', async () => {
+test('the last original tab closes after batch read-back and activation of the leftmost tab in the same window', async () => {
   const anchor = tab(7, 0);
   const f = fixture({tabs: [anchor], archive: menuArchive});
   await f.click('window', anchor);
   assert.deepEqual(effects(f), [
-    ['write archive'], ['read archive'], ['create window', workWindowOptions], ['remove tab', anchor.id],
+    ['write archive'], ['read archive'], ['create tab', menuTabOptions], ['remove tab', anchor.id],
   ]);
-  const createAt = f.calls.findIndex(([method]) => method === 'create window');
+  const createAt = f.calls.findIndex(([method]) => method === 'create tab');
   const removeAt = f.calls.findIndex(([method]) => method === 'remove tab');
-  assert.deepEqual(f.calls.slice(0, createAt).find(([method]) => method === 'get all windows'),
-    ['get all windows', {windowTypes: ['normal']}]);
-  assert.ok(f.calls.slice(createAt + 1, removeAt).some(([method, id]) => method === 'get window' && id === workWindowId));
-  assert.deepEqual(f.queries, [{windowId}, {windowId: workWindowId, active: true}]);
-  assert.deepEqual([...f.browser.liveWindows.keys()], [workWindowId]);
-  assert.equal(f.browser.liveTabs.get(workTabId).url, 'about:blank');
-  f.usePanelIn(workWindowId);
+  assert.ok(f.calls.slice(createAt + 1, removeAt).some(([method, id]) => method === 'get tab' && id === workTabId));
+  assert.deepEqual(f.queries, [{windowId}]);
+  assert.deepEqual([...f.browser.liveWindows.keys()], [windowId]);
+  const blank = f.browser.liveTabs.get(workTabId);
+  assert.deepEqual([blank.windowId, blank.url, blank.index, blank.active], [windowId, 'about:blank', 0, true]);
   const {closeReceipt, batches} = await f.dispatch('read');
   assert.equal(closeReceipt.batchId, batches[0].id);
+  assert.equal(closeReceipt.workWindowId, windowId);
   assert.deepEqual([closeReceipt.scope, closeReceipt.saved, closeReceipt.closed, closeReceipt.retained], ['window', 1, 1, 0]);
 });
 
-test('the menu hands off the batch to the new window for viewing and explicit restore', async () => {
+test('the menu hands off to TabShelf in the same window for viewing and explicit restore', async () => {
   const anchor = tab(10, 0);
   const panelCalls = [];
   const f = fixture({tabs: [anchor], archive: menuArchive,
@@ -282,32 +299,55 @@ test('the menu hands off the batch to the new window for viewing and explicit re
     openTab: ({windowId}) => ({id: 1001, windowId})});
   await f.service.syncMenu();
   await f.click('window', anchor);
-  assert.deepEqual(panelCalls, [{windowId: workWindowId}]);
-  assert.equal(f.session.has(panelToolIntentKey(windowId)), false);
-  const route = f.session.get(panelToolIntentKey(workWindowId));
-  assert.deepEqual([route.windowId, route.tabId, route.toolId], [workWindowId, workTabId, TAB_SHELF_ID]);
-  f.usePanelIn(workWindowId);
+  assert.deepEqual(panelCalls, [{windowId}]);
+  const route = f.session.get(panelToolIntentKey(windowId));
+  assert.deepEqual([route.windowId, route.tabId, route.toolId], [windowId, workTabId, TAB_SHELF_ID]);
   const {batches, closeReceipt} = await f.dispatch('read');
   assert.equal(batches.length, 1);
   assert.equal(closeReceipt.batchId, batches[0].id);
   assert.deepEqual(f.opens, []);
   await f.dispatch('restore', {batchId: closeReceipt.batchId, pageIndex: 0});
-  assert.deepEqual(f.opens, [{windowId: workWindowId, url: anchor.url, active: false}]);
+  assert.deepEqual(f.opens, [{windowId, url: anchor.url, active: false}]);
   assert.equal(f.store.get(TAB_SHELF_STORE).batches.length, 1);
 });
 
-test('a rejected panel open leaves the completed batch accessible from the new window', async () => {
+test('the persisted blank-tab switch skips creating a tab or window for the right-click action', async () => {
+  const anchor = tab(7, 0);
+  const other = tab(8, 0, {windowId: windowId + 1});
+  const f = fixture({tabs: [anchor, other], contextWindowId: other.windowId});
+  assert.equal((await f.dispatch('read')).openBlankAfterMenu, true);
+  assert.deepEqual(await f.dispatch('setOpenBlankAfterMenu', {enabled: false}), {openBlankAfterMenu: false});
+  const worker = f.start();
+  assert.equal((await f.dispatch('read', undefined, {target: worker})).openBlankAfterMenu, false);
+  f.calls.length = 0;
+  await f.click('window', anchor, worker);
+  assert.deepEqual(effects(f), [['write archive'], ['read archive'], ['remove tab', anchor.id]]);
+  assert.deepEqual([...f.browser.liveWindows.keys()], [other.windowId]);
+  assert.deepEqual(f.browser.liveTabs.get(other.id), other);
+  const {batches, closeReceipt} = await f.dispatch('read', undefined, {target: worker});
+  assert.equal(closeReceipt.batchId, batches[0].id);
+  assert.deepEqual([closeReceipt.saved, closeReceipt.closed, closeReceipt.unknown], [1, 1, false]);
+});
+
+test('the blank-tab switch is specific to the right-click action', async () => {
+  const f = fixture({tabs: [tab(7, 0)], archive: {...menuArchive, openBlankAfterMenu: false}});
+  const plan = await prepareClose(f);
+  await f.dispatch('close', {id: plan.id});
+  assert.deepEqual(creations(f), [workWindowOptions]);
+  assert.deepEqual(menuTabCreations(f), []);
+});
+
+test('a rejected panel open leaves the completed batch accessible from the same window', async () => {
   const anchor = tab(10, 0);
   const f = fixture({tabs: [anchor], archive: menuArchive,
     openPanel: async () => { throw Error('Chrome rejected the gesture'); }});
   await f.click('window', anchor);
-  f.usePanelIn(workWindowId);
   const {closeReceipt, batches} = await f.dispatch('read');
   assert.equal(batches.length, 1);
   assert.equal(closeReceipt.batchId, batches[0].id);
   assert.equal(closeReceipt.closed, 1);
   assert.ok(closeReceipt.panelFallback);
-  assert.equal(f.browser.liveWindows.has(workWindowId), true);
+  assert.equal(f.browser.liveWindows.has(windowId), true);
 });
 
 test('menu clicks for retired scopes do not save tabs', async () => {
@@ -318,10 +358,11 @@ test('menu clicks for retired scopes do not save tabs', async () => {
   assert.deepEqual(store.get(TAB_SHELF_STORE), archive);
 });
 
-test('enabling the menu with permission creates one top-level tab action', async () => {
-  const {dispatch, menu} = fixture();
-  assert.deepEqual(await dispatch('menu', {enabled: true}), {menuEnabled: true, menuStatus: 'ready'});
+test('startup registers one top-level tab action by default when Chrome permission has been granted', async () => {
+  const {service, menu, store} = fixture();
+  assert.equal(await service.syncMenu(), 'ready');
   assert.deepEqual([...menu.items], [windowMenu]);
+  assert.equal(store.has(TAB_SHELF_STORE), false);
 });
 
 test('syncing an existing menu updates the registered items without creating duplicates', async () => {
@@ -334,9 +375,10 @@ test('syncing an existing menu updates the registered items without creating dup
 });
 
 test('disabling the menu removes the top-level action', async () => {
-  const {dispatch, menu} = fixture();
-  await dispatch('menu', {enabled: true});
+  const {dispatch, menu, service, start} = fixture();
+  await service.syncMenu();
   assert.deepEqual(await dispatch('menu', {enabled: false}), {menuEnabled: false, menuStatus: 'disabled'});
+  assert.equal(await start().syncMenu(), 'disabled');
   assert.equal(menu.items.size, 0);
 });
 
@@ -354,15 +396,16 @@ test('sync replaces the legacy submenu for an already enabled installation', asy
   assert.deepEqual(store.get(TAB_SHELF_STORE), archive);
 });
 
-test('enabling the menu without optional permission leaves Chrome menus untouched', async () => {
-  const {dispatch, menu} = fixture({granted: false});
-  assert.deepEqual(await dispatch('menu', {enabled: true}), {menuEnabled: false, menuStatus: 'permission-required'});
+test('startup leaves Chrome menus untouched and reports that optional permission is needed', async () => {
+  const {dispatch, menu, service} = fixture({granted: false});
+  assert.equal(await service.syncMenu(), 'permission-required');
+  assert.deepEqual(await dispatch('menuStatus'), {menuEnabled: true, menuStatus: 'permission-required'});
   assert.deepEqual(menu.calls, []);
 });
 
 test('reports unsupported when Chrome rejects the tab context', async () => {
   const {dispatch, menu} = fixture({supportsTabContext: false});
-  assert.deepEqual(await dispatch('menu', {enabled: true}), {menuEnabled: false, menuStatus: 'unsupported'});
+  assert.deepEqual(await dispatch('menuStatus'), {menuEnabled: true, menuStatus: 'unsupported'});
   assert.equal(menu.items.size, 0);
 });
 
@@ -507,7 +550,7 @@ for (const [scenario, writeMode] of [['Missing write', 'drop'], ['Rejected write
     const f = fixture({tabs: [anchor, tab(7, 1)], archive: menuArchive, writeMode});
     await f.click('window', anchor);
     assert.ok(f.calls.some(([method]) => method === 'write archive'));
-    assert.deepEqual(creations(f), []);
+    assert.deepEqual(menuTabCreations(f), []);
     assert.deepEqual(removals(f), []);
     const {closeReceipt} = await f.dispatch('read');
     assert.deepEqual([closeReceipt.closed, closeReceipt.retained], [0, 2]);
@@ -516,29 +559,28 @@ for (const [scenario, writeMode] of [['Missing write', 'drop'], ['Rejected write
   });
 }
 
-test('a new window with no usable blank tab leaves the original window open', async () => {
+test('an unusable blank tab leaves the original tab open', async () => {
   const anchor = tab(1, 0);
   const f = fixture({tabs: [anchor], archive: menuArchive, afterCreate({liveTabs}) {
     liveTabs.get(workTabId).url = 'https://example.test/not-blank';
   }});
   await f.click('window', anchor);
-  assert.deepEqual(creations(f), [workWindowOptions]);
+  assert.deepEqual(menuTabCreations(f), [menuTabOptions]);
   assert.deepEqual(removals(f), []);
   assert.equal(f.browser.liveTabs.has(anchor.id), true);
   assert.equal((await f.dispatch('read')).closeReceipt.unknown, true);
 });
 
-for (const [scenario, createWindow] of Object.entries({
+for (const [scenario, createMenuTab] of Object.entries({
   missing: () => undefined,
-  rejected: () => { throw Error('Window creation response lost'); },
-  malformed: () => ({id: windowId, type: 'normal', incognito: false, focused: true,
-    tabs: [tab(workTabId, 0, {url: 'about:blank', active: true})]}),
+  rejected: () => { throw Error('Tab creation response lost'); },
+  malformed: () => tab(workTabId, 0, {windowId: workWindowId, url: 'about:blank', active: true}),
 })) {
-  test('a ' + scenario + ' new window receipt leaves the original tabs open', async () => {
+  test('a ' + scenario + ' blank tab receipt leaves the original tabs open', async () => {
     const anchor = tab(1, 0);
-    const f = fixture({tabs: [anchor, tab(7, 1)], archive: menuArchive, createWindow});
+    const f = fixture({tabs: [anchor, tab(7, 1)], archive: menuArchive, createMenuTab});
     await f.click('window', anchor);
-    assert.deepEqual(creations(f), [workWindowOptions]);
+    assert.deepEqual(menuTabCreations(f), [menuTabOptions]);
     assert.deepEqual(removals(f), []);
     const {batches, closeReceipt} = await f.dispatch('read');
     assert.equal(closeReceipt.batchId, batches[0].id);
@@ -547,12 +589,31 @@ for (const [scenario, createWindow] of Object.entries({
   });
 }
 
+test('menu waits for the new blank tab to finish loading before closing an original tab', async () => {
+  const anchor = tab(1, 0);
+  const f = fixture({tabs: [anchor], archive: menuArchive, afterCreate({liveTabs, tabEvents}) {
+    const blank = liveTabs.get(workTabId);
+    blank.status = 'loading';
+    blank.pendingUrl = blank.url;
+    blank.url = '';
+    setImmediate(() => {
+      assert.deepEqual(removals(f), []);
+      blank.status = 'complete';
+      blank.url = blank.pendingUrl;
+      delete blank.pendingUrl;
+      tabEvents.onUpdated.emit(workTabId, {status: 'complete'}, {...blank});
+    });
+  }});
+  await f.click('window', anchor);
+  assert.deepEqual(menuTabCreations(f), [menuTabOptions]);
+  assert.deepEqual(removals(f), [anchor.id]);
+});
+
 for (const [scenario, interrupt] of Object.entries({
   'optional menu permission is revoked': browser => browser.revokeMenu(),
-  'the work window vanishes': ({liveTabs, liveWindows, windowEvents}) => {
+  'the blank tab disappears': ({liveTabs, tabEvents}) => {
     liveTabs.delete(workTabId);
-    liveWindows.delete(workWindowId);
-    windowEvents.onRemoved.emit(workWindowId);
+    tabEvents.onRemoved.emit(workTabId, {windowId, isWindowClosing: false});
   },
 })) {
   test('a native close stops after the first removal when ' + scenario, async () => {
@@ -579,12 +640,14 @@ test('overlapping native clicks cannot queue a second save-and-close operation',
     await release.promise;
   }});
   const first = f.click('window', anchor);
-  await Promise.race([entered.promise, Promise.resolve(first).then(() => assert.fail('The first click never created a work window'))]);
+  await Promise.race([entered.promise, Promise.resolve(first).then(() => assert.fail('The first click never created a blank tab'))]);
   const second = f.click('window', anchor);
   release.resolve();
   await Promise.all([first, second]);
-  assert.deepEqual(creations(f), [workWindowOptions]);
+  assert.deepEqual(menuTabCreations(f), [menuTabOptions]);
   assert.deepEqual(removals(f), [8]);
+  assert.equal(f.browser.liveTabs.get(anchor.id).index, 0);
+  assert.equal(f.browser.liveTabs.get(workTabId).index, 1);
   assert.equal(f.store.get(TAB_SHELF_STORE).batches.length, 1);
 });
 
@@ -619,7 +682,7 @@ test('a lost remove acknowledgement survives restart and prevents another remova
   const {closeReceipt} = await f.dispatch('read', undefined, {target: restarted});
   assert.deepEqual([closeReceipt.closed, closeReceipt.retained, closeReceipt.unknown], [0, 2, true]);
   await f.click('window', remaining, restarted);
-  assert.deepEqual(creations(f), [workWindowOptions]);
+  assert.deepEqual(menuTabCreations(f), [menuTabOptions]);
   assert.deepEqual(removals(f), [1]);
   assert.equal(f.browser.liveTabs.has(remaining.id), true);
   assert.equal(f.store.get(TAB_SHELF_STORE).batches.length, 1);
@@ -639,7 +702,7 @@ test('a failed optional menu status check leaves collection and restoration avai
 test('an optional Chrome callback can stay pending while the archive is read, saved and restored', {timeout: 2000}, async () => {
   const held = Promise.withResolvers();
   let first = true;
-  const {dispatch, opens, service} = fixture({removeHook(_id, remove) {
+  const {dispatch, opens, service} = fixture({archive: {batches: [], menuEpoch: null}, removeHook(_id, remove) {
     if (first) { first = false; held.resolve(remove); }
     else remove();
   }});
@@ -663,7 +726,7 @@ test('an optional Chrome callback can stay pending while the archive is read, sa
 test('a transient menu cleanup failure is diagnosed and can be retried', async t => {
   const log = t.mock.method(console, 'warn', () => {});
   let first = true;
-  const {dispatch} = fixture({removeHook(_id, remove, fail) {
+  const {dispatch} = fixture({archive: {batches: [], menuEpoch: null}, removeHook(_id, remove, fail) {
     if (first) { first = false; fail('Chrome context menu service temporarily unavailable'); }
     else remove();
   }});

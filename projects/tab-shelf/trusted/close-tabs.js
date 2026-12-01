@@ -85,7 +85,32 @@ export async function createTabShelfWindow(api, sourceWindowId, beforeCreate) {
   return tab ? {windowId: window.id, tabId: tab.id} : null;
 }
 
-export async function workWindowIsCurrent(api, work, changes) {
+export async function createTabShelfBlankTab(api, windowId, beforeCreate) {
+  await beforeCreate();
+  // Chrome places index 0 after any pinned tabs.
+  const created = await awaitBrowserEffect(api.tabs.create({windowId, url: 'about:blank', index: 0, active: true}));
+  if (!validId(created?.id) || created.windowId !== windowId) return null;
+  const tabId = created.id;
+  const loaded = Promise.withResolvers();
+  const update = (id, change) => { if (id === tabId && change.status === 'complete') loaded.resolve(true); };
+  const remove = id => { if (id === tabId) loaded.resolve(false); };
+  api.tabs.onUpdated.addListener(update);
+  api.tabs.onRemoved.addListener(remove);
+  try {
+    let tab = await awaitBrowserEffect(getTab(api, tabId));
+    if (tab?.active && tab.windowId === windowId && (tab.pendingUrl === 'about:blank' ||
+        tab.status === 'loading' && !tab.pendingUrl)) {
+      if (!await awaitBrowserEffect(loaded.promise)) return null;
+      tab = await awaitBrowserEffect(getTab(api, tabId));
+    }
+    return tab?.id === tabId && usableBlank(tab, windowId) ? {windowId, tabId} : null;
+  } finally {
+    api.tabs.onUpdated.removeListener(update);
+    api.tabs.onRemoved.removeListener(remove);
+  }
+}
+
+export async function workTabIsCurrent(api, work, changes) {
   if (changes.removedWindows.has(work.windowId)) return false;
   const tab = await getTab(api, work.tabId);
   return Boolean(tab && usableBlank(tab, work.windowId) && !changes.removedWindows.has(work.windowId));

@@ -39,7 +39,10 @@
   const dialog = document.querySelector('dialog');
   const opened = [];
   const calls = [];
-  let failSave = false, breakRestore = false, menuEnabled = false, notify = null;
+  let failSave = false, breakRestore = false, notify = null;
+  let menuEnabled = true, menuGranted = false;
+  let openBlankAfterMenu = sessionStorage.getItem(storage + ':blank') !== 'false';
+  const menuState = () => ({menuEnabled, menuStatus: !menuEnabled ? 'disabled' : menuGranted ? 'ready' : 'permission-required'});
   let closeReceipt = JSON.parse(sessionStorage.getItem(storage + ':receipt') ?? 'null');
   let preview, nextCloseUnknown, nextConfirmation;
   let windowCount = Number(sessionStorage.getItem(storage + ':windowCount') ?? pages.length);
@@ -63,7 +66,7 @@
     calls, opened,
   };
   mountTabShelf({root: document.getElementById('root'), subscribe: callback => { notify = callback; return () => {}; },
-    requestMenuPermission: event => event.isTrusted,
+    requestMenuPermission: event => { if (event.isTrusted) menuGranted = true; return event.isTrusted; },
     async confirmClose(options, {signal}) {
       calls.push({operation: 'confirmClose', payload: options});
       if (!(signal instanceof AbortSignal)) throw Error('Expected a confirmation signal');
@@ -89,12 +92,17 @@
           closeReceipt = {...closeReceipt, acknowledged: true, status: 'complete'};
           writeCloseReceipt(closeReceipt);
         }
-        return {batches: batches(), windowCount, menuEnabled, menuError: null, closeReceipt, restoreReceipt};
+        return {batches: batches(), windowCount, menuEnabled, openBlankAfterMenu, menuError: null, closeReceipt, restoreReceipt};
       }
-      if (operation === 'menuStatus') return {menuEnabled, menuStatus: menuEnabled ? 'ready' : 'disabled'};
+      if (operation === 'menuStatus') return menuState();
       if (operation === 'menu') {
         menuEnabled = payload.enabled;
-        return {menuEnabled, menuStatus: menuEnabled ? 'ready' : 'disabled'};
+        return menuState();
+      }
+      if (operation === 'setOpenBlankAfterMenu') {
+        openBlankAfterMenu = payload.enabled;
+        sessionStorage.setItem(storage + ':blank', openBlankAfterMenu);
+        return {openBlankAfterMenu};
       }
       if (operation === 'collect') {
         if (failSave) {
