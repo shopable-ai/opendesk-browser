@@ -227,6 +227,49 @@ test('A to B transition cancels only the original tab and document',async t=>{
   assert.equal(f.response('pick').ok,false);
 });
 
+test('only an accepted append can admit a new pick and its wire predecessor stays on the original document',async t=>{
+  const f=await regionFixture(t);
+  f.ask('clip.region',{pickId:'invalid_next',previousPickId:'never_picked'},'invalid');
+  await settle(()=>f.response('invalid'));
+  assert.equal(f.response('invalid').ok,false);
+  assert.equal(f.calls.length,0);
+
+  f.ask('clip.region',{pickId:'append_first'},'first');
+  await settle(()=>f.calls.length===1);
+  f.gate.resolve({ok:true,data:{...validData(),append:true}});
+  await settle(()=>f.response('first'));
+  assert.equal(f.response('first').ok,true);
+
+  f.ask('clip.region',{pickId:'append_second',previousPickId:'append_first'},'second');
+  await settle(()=>f.response('second'));
+  assert.equal(f.response('second').ok,true);
+  const [first,second]=f.calls;
+  assert.equal(second.message.previousPickId,first.message.pickId);
+  assert.notEqual(second.message.pickId,first.message.pickId);
+  assert.equal(second.tabId,first.tabId);
+  assert.deepEqual(second.address,first.address);
+
+  f.ask('clip.region',{pickId:'replayed_chain',previousPickId:'append_first'},'replay');
+  await settle(()=>f.response('replay'));
+  assert.equal(f.response('replay').ok,false);
+  assert.equal(f.calls.length,2);
+});
+
+test('a same-URL document change between append rounds cannot start a picker in a replacement document',async t=>{
+  const f=await regionFixture(t);
+  f.ask('clip.region',{pickId:'append_first'},'first');
+  await settle(()=>f.calls.length===1);
+  f.gate.resolve({ok:true,data:{...validData(),append:true}});
+  await settle(()=>f.response('first'));
+  assert.equal(f.response('first').ok,true);
+
+  f.target.snapshot={...f.target.snapshot,documentId:'replacement-same-url'};
+  f.ask('clip.region',{pickId:'append_second',previousPickId:'append_first'},'second');
+  await settle(()=>f.response('second'));
+  assert.equal(f.response('second').ok,false);
+  assert.equal(f.calls.length,1);
+});
+
 test('unknown cancel is no-op and prevents a later start with the same ID',async t=>{
   const f=await regionFixture(t);
   assert.equal((await f.request('clip.region.cancel','cancel_first','cancel')).ok,true);

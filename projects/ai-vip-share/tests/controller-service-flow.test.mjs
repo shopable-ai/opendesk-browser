@@ -47,15 +47,14 @@ function noBrowserEffects(e){
 function noSecrets(e){
   const saved=JSON.stringify([...e.store]);
   for(const secret of [CODE,ACTIVATION,...cookies.map(row=>row.value)])assert.ok(!saved.includes(secret));
-  assert.deepEqual(e.store.get(CONNECTION),choice);
 }
 async function settle(e,predicate){
   for(let i=0;i<100&&!predicate();i++)await e.flush();
   assert.ok(predicate(),'controller operation settles');
 }
-async function connect(e,url=SERVICE_URL,trusted=true){
-  e.get('service-link').value=url;
-  await e.click('connect',trusted);
+async function openActivation(e,url=ACTIVATION){
+  e.setPage({status:'available',url});
+  await e.checkPage();
 }
 async function create(options={}){
   return runtime({reviewedService:service,productionNetwork,developmentProfile:null,...options});
@@ -72,99 +71,71 @@ async function assigned(options={}){
   return create({fixture,store:new Map([[CONNECTION,choice]]),...options});
 }
 
-test('unconfigured and unsupported links cause no network or persistent writes',async()=>{
-  for(const reviewedService of [null,service]){
-    const e=await create({reviewedService});
-    const before=JSON.stringify([...e.store]);
-    assert.deepEqual(e.calls,[]);
-    for(const url of [TARGET,'https://unknown.example.com/',SERVICE_URL+'other',
-      SERVICE_URL+'activate?activation_code='+CODE+'&redirect='+TARGET])await connect(e,url);
-    if(reviewedService===null)await connect(e,SERVICE_URL);
-    await e.preview();await e.click('redeem-confirm');await e.click('site-receive');
-    assert.deepEqual(e.calls,[]);
-    assert.deepEqual(writes(e),[]);
-    assert.equal(JSON.stringify([...e.store]),before);
-    noBrowserEffects(e);
-  }
+test('unconfigured status accepts no service address and sends no network request',async()=>{
+  const e=await create({reviewedService:null,currentPage:{status:'available',url:ACTIVATION}});
+  assert.equal(e.get('service-link'),undefined);
+  assert.equal(e.get('member-state').textContent,'服务未配置');
+  assert.equal(e.get('usage-card').hidden,true);
+  await e.preview();await e.click('redeem-confirm');await e.click('site-receive');
+  assert.deepEqual(e.calls,[]);
+  assert.deepEqual(writes(e),[]);
+  noBrowserEffects(e);
 });
 
-test('trusted service selection verifies a fresh member GET and reopen restores by GET only',async()=>{
+test('first open and reopen read the reviewed member endpoint without persisting a service choice',async()=>{
   const gate=deferred();
   const e=await create({productionNetwork:async(args,fixture)=>{
-    if(args.method==='GET')await gate.promise;
+    await gate.promise;
     return productionNetwork(args,fixture);
   }});
-  assert.deepEqual(e.calls,[]);
-  await connect(e,SERVICE_URL,false);
-  assert.deepEqual(e.calls,[]);assert.deepEqual(writes(e),[]);
-  await connect(e);
   assert.deepEqual(requests(e),[['GET','/api/member']]);
   assert.equal(e.get('member-card').attributes['data-view'],'loading');
-  assert.equal(e.get('redeem-confirm').disabled,true);
+  assert.equal(e.get('redeem-code').disabled,true);
   noBrowserEffects(e);
   gate.resolve();
   await settle(e,()=>e.get('member-card').attributes['data-view']==='empty');
   assert.equal(e.get('account-name').textContent,'l***@fixture.test');
-  assert.deepEqual([...e.store],[[CONNECTION,choice]]);
-  assert.deepEqual(writes(e).map(row=>row.key),[CONNECTION]);
-  noSecrets(e);noBrowserEffects(e);
-  const reopened=await create({store:e.store,fixture:e.fixture});
+  assert.equal(e.get('redeem-code').disabled,false);
+  assert.deepEqual(writes(e),[]);
+
+  const oldChoice={...choice,url:'https://previous.example.com/'};
+  const store=new Map([[CONNECTION,oldChoice]]);
+  const reopened=await create({store,fixture:e.fixture});
   assert.deepEqual(requests(reopened),[['GET','/api/member']]);
-  assert.equal(reopened.get('member-card').attributes['data-view'],'empty');
+  assert.equal(reopened.calls[0].url,service.endpoints.member);
   assert.deepEqual(writes(reopened),[]);
-  assert.deepEqual([...reopened.store],[[CONNECTION,choice]]);
+  assert.deepEqual([...store],[[CONNECTION,oldChoice]]);
   noBrowserEffects(reopened);
 });
 
-test('cancelling a replacement link clears only its draft and keeps the connected service without effects',async()=>{
-  const e=await assigned();
-  const saved=JSON.stringify([...e.store]),count=e.calls.length;
-  await e.click('connection-change');
-  e.get('service-link').value=ACTIVATION;
-  assert.equal(e.get('connection-form').hidden,false);
-  assert.equal(e.get('connection-cancel').hidden,false);
-  await e.click('connection-cancel',false);
-  assert.equal(e.get('connection-form').hidden,false);
-  await e.click('connection-cancel');
-  assert.equal(e.get('connection-form').hidden,true);
-  assert.equal(e.get('service-link').value,'');
-  assert.equal(e.get('connection-change').hidden,false);
-  assert.equal(JSON.stringify([...e.store]),saved);
-  assert.equal(e.calls.length,count);
-  assert.deepEqual(writes(e),[]);noBrowserEffects(e);
+test('unapproved current pages cannot set endpoints or preflight a voucher',async()=>{
+  const e=await create();
+  for(const url of [TARGET,'https://unknown.example.com/',SERVICE_URL+'other',
+    ACTIVATION+'&redirect='+TARGET])await openActivation(e,url);
+  assert.deepEqual(requests(e),[['GET','/api/member']]);
+  assert.equal(e.get('redeem-code').value,'');
+  assert.deepEqual(writes(e),[]);
+  noBrowserEffects(e);
 });
 
-test('reconnecting an activation link with usable rights only refreshes; explicit activation remains available',async()=>{
+test('a current activation link with usable rights never preflights or replaces a manual draft',async()=>{
   const e=await assigned();
-  const count=e.calls.length,ledger=e.fixture.ledger.size;
-  await e.click('connection-change');await connect(e,ACTIVATION);
-  assert.deepEqual(requests(e).slice(count),[['GET','/api/member']]);
+  const ledger=e.fixture.ledger.size;
+  await openActivation(e);
+  assert.deepEqual(requests(e),[['GET','/api/member']]);
   assert.equal(e.get('redeem-preview').hidden,true);
   assert.match(e.get('redeem-status').textContent,/已有有效权益.*无需重复激活/);
   assert.equal(e.get('redeem-code').value,'');
   assert.equal(e.get('site-open').disabled,false);
   assert.equal(e.fixture.ledger.size,ledger);
   noBrowserEffects(e);noSecrets(e);
-  await e.preview(CODE);
-  assert.equal(e.calls.at(-1).url,service.endpoints.voucherPreview);
-  assert.equal(e.fixture.ledger.size,ledger);
-});
 
-test('a replacement connection in progress cannot be cancelled as an unsent draft',async()=>{
-  const gate=deferred();let waiting=false;
-  const e=await assigned({productionNetwork:async(args,fixture)=>{
-    if(waiting&&args.method==='GET')await gate.promise;
-    return productionNetwork(args,fixture);
-  }});
-  await e.click('connection-change');waiting=true;await connect(e);
-  assert.equal(e.get('connection-cancel').disabled,true);
-  const notice=e.get('connection-status').textContent;
-  await e.click('connection-cancel');
-  assert.equal(e.get('connection-status').textContent,notice);
-  gate.resolve();await settle(e,()=>!e.get('connect').disabled);
-  assert.equal(e.get('connection-form').hidden,true);
-  assert.equal(e.get('member-card').attributes['data-view'],'active');
-  noBrowserEffects(e);noSecrets(e);
+  const first=await create();
+  first.get('redeem-code').value='MY-DRAFT';
+  first.get('redeem-code').listeners.input();
+  await openActivation(first);
+  assert.equal(first.get('redeem-code').value,'MY-DRAFT');
+  assert.deepEqual(requests(first),[['GET','/api/member']]);
 });
 
 test('expired or exhausted rights do not suppress activation-link preflight',async()=>{
@@ -178,21 +149,19 @@ test('expired or exhausted rights do not suppress activation-link preflight',asy
       return result;
     }});
     const count=e.calls.length;
-    await connect(e,ACTIVATION);
-    assert.deepEqual(requests(e).slice(count),[['GET','/api/member'],['POST','/api/preview']]);
+    await openActivation(e);
+    assert.deepEqual(requests(e).slice(count),[['POST','/api/preview']]);
     noBrowserEffects(e);
   }
 });
 
 test('activation link preflights without redeeming; confirmation prepares its assigned login without writing',async()=>{
-  const e=await create();
-  await connect(e,ACTIVATION);
+  const e=await create({currentPage:{status:'available',url:ACTIVATION}});
   assert.deepEqual(requests(e),[['GET','/api/member'],['POST','/api/preview']]);
   assert.equal(e.get('redeem-preview').hidden,false);
   assert.equal(e.get('redeem-confirm').disabled,false);
   assert.equal(e.fixture.ledger.size,0);
-  assert.equal(e.get('service-link').value,'');
-  assert.deepEqual([...e.store],[[CONNECTION,choice]]);
+  assert.deepEqual([...e.store],[]);
   noBrowserEffects(e);noSecrets(e);
   await e.click('redeem-confirm',false);
   assert.equal(e.fixture.ledger.size,0);
@@ -222,7 +191,7 @@ test('first activation continues through the original Cookie confirmation before
     return {saved:args.cookies.length,verified:args.cookies.length,
       results:args.cookies.map((_,index)=>({index,saved:true,verified:true}))};
   }});
-  await connect(e,ACTIVATION);
+  await openActivation(e);
   assert.equal(e.fixture.ledger.size,0);assert.equal(sessions(e).length,0);
   await e.click('redeem-confirm');
   await settle(e,()=>!e.get('cookie-install').hidden&&!e.get('cookie-install').disabled);
@@ -245,7 +214,7 @@ test('first activation continues through the original Cookie confirmation before
 
 test('first activation with an unknown Cookie outcome never replays or reports website login',async()=>{
   const e=await create({cookieSetMany:async()=>{throw Object.assign(Error('lost acknowledgement'),{code:'E_CANCELLED'});}});
-  await connect(e,ACTIVATION);await e.click('redeem-confirm');
+  await openActivation(e);await e.click('redeem-confirm');
   await settle(e,()=>!e.get('cookie-install').hidden&&!e.get('cookie-install').disabled);
   await e.click('cookie-install');
   await settle(e,()=>e.store.get(JOURNAL)?.attempts.at(-1)?.state==='unknown'&&!e.get('site-select').disabled);
@@ -267,7 +236,7 @@ test('activation followed by a failed rights refresh does not acquire or write a
     if(args.method==='GET'&&++reads===3)throw Error('rights refresh offline');
     return productionNetwork(args,fixture);
   }});
-  await connect(e,ACTIVATION);await e.click('redeem-confirm');
+  await openActivation(e);await e.click('redeem-confirm');
   await settle(e,()=>e.fixture.ledger.size===1&&!e.get('refresh').disabled);
   assert.equal(sessions(e).length,0);noBrowserEffects(e);
   assert.match(e.get('redeem-status').textContent,/兑换成功.*权益刷新失败/);
@@ -285,7 +254,7 @@ test('activation continuation cannot acquire another account or redemption retur
       }
       return result;
     }});
-    await connect(e,ACTIVATION);await e.click('redeem-confirm');
+    await openActivation(e);await e.click('redeem-confirm');
     await settle(e,()=>e.fixture.ledger.size===1&&!e.get('refresh').disabled);
     assert.equal(e.get('member-card').attributes['data-view'],'active','changed response remains schema-valid');
     assert.equal(sessions(e).length,0,changed+' change cancels automatic preparation');
@@ -303,7 +272,7 @@ test('closing during the post-activation rights refresh prevents late session pr
     if(args.method==='GET'&&++reads===3){waiting=true;await gate.promise;}
     return result;
   }});
-  await connect(e,ACTIVATION);await e.click('redeem-confirm');
+  await openActivation(e);await e.click('redeem-confirm');
   await settle(e,()=>waiting);
   e.release();gate.resolve();await e.flush();
   assert.equal(e.fixture.ledger.size,1);assert.equal(sessions(e).length,0);
@@ -410,7 +379,7 @@ test('schema 3 activation lock from another origin cannot be cleared, queried ag
   }});
   assert.equal(e.get('recovery-check').disabled,true);
   const saved=JSON.stringify([...store]);
-  await e.click('recovery-check');await connect(e,ACTIVATION);
+  await e.click('recovery-check');await openActivation(e);
   await e.preview();await e.click('redeem-confirm');await e.click('code-clear');
   assert.deepEqual(requests(e),[['GET','/api/member']]);
   assert.deepEqual(writes(e),[]);
@@ -421,15 +390,15 @@ test('schema 3 activation lock from another origin cannot be cleared, queried ag
 });
 
 
-test('control-free trusted Demo discovery waits for saved HTTPS service restoration and never replaces it',async()=>{
-  const gate=deferred(),store=new Map([[CONNECTION,choice]]);
-  const e=await create({developmentProfile:profile,shippedDom:true,store,
+test('a reviewed HTTPS service takes precedence over automatic development-page discovery',async()=>{
+  const gate=deferred();
+  const e=await create({developmentProfile:profile,shippedDom:true,
     currentPage:{status:'available',url:'http://127.0.0.1:7898/activate?activation_code=DEMO-VIP-01'},
-    beforeStorageGet:payload=>payload.key===CONNECTION?gate.promise:undefined});
+    beforeStorageGet:payload=>payload.key===RECOVERY?gate.promise:undefined});
   await e.checkPage();assert.deepEqual(e.calls,[]);
   gate.resolve();await settle(e,()=>e.calls.length===1&&!e.toolStates.at(-1)?.busy);
   await e.checkPage();
   assert.deepEqual(requests(e),[['GET','/api/member']]);
-  assert.ok(e.calls.every(row=>row.url.startsWith(SERVICE_URL)));
-  assert.deepEqual([...store],[[CONNECTION,choice]]);noBrowserEffects(e);
+  assert.equal(e.calls[0].url,service.endpoints.member);
+  assert.deepEqual(writes(e),[]);noBrowserEffects(e);
 });

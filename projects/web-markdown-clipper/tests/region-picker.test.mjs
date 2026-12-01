@@ -5,11 +5,19 @@ import {beginRegionPick,regionCandidates,preferredRegionIndex} from '../trusted/
 function fixture(){
  const doc={events:new Map(),addEventListener(name,fn){(this.events.get(name)||this.events.set(name,new Set()).get(name)).add(fn);},
   removeEventListener(name,fn){this.events.get(name)?.delete(fn);},
-  createElement(tag){return new Element(tag,doc);},async fire(name,event){for(const fn of [...this.events.get(name)||[]])fn(event);}};
+  createElement(tag){return new Element(tag,doc);},createTextNode(text){const node=new Element('#text',doc);node.text=text;return node;},async fire(name,event){for(const fn of [...this.events.get(name)||[]])fn(event);}};
  class Element{
   constructor(tag,doc){this.tagName=tag.toUpperCase();this.nodeType=1;this.doc=doc;this.children=[];this.parentElement=null;this.attributes={};
    this.style={cssText:'',setProperty(name,value){this[name]=value;}};this.text='';}
   append(...children){for(const child of children){child.parentElement=this;this.children.push(child);}}
+  attachShadow({mode}){
+   const shadow=new Element('#shadow',doc);
+   shadow.mode=mode;
+   this.testShadow=shadow;
+   return shadow;
+  }
+  addEventListener(name,fn){(this.events??=new Map()).set(name,fn);}
+  removeEventListener(name,fn){if(this.events?.get(name)===fn)this.events.delete(name);}
   remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;}
   setAttribute(name,value){this.attributes[name]=value;}
   getAttribute(name){return this.attributes[name]??null;}
@@ -25,6 +33,7 @@ function fixture(){
     if(s==='[aria-busy="true"]')return this.attributes['aria-busy']==='true';
     if(s==='[data-streaming="true"]')return this.attributes['data-streaming']==='true';
     if(s==='[data-state="streaming"]')return this.attributes['data-state']==='streaming';
+    if(s==='a[href]')return this.tagName==='A'&&Boolean(this.attributes.href);
     if(s.startsWith('[data-message-')||s.startsWith('[data-turn-'))return false;
     if(s==='[inert]')return false;
     if(s==='[aria-hidden="true"]')return this.attributes['aria-hidden']==='true';
@@ -70,17 +79,17 @@ test('small hit is preferred; conversation containing multiple articles is exclu
  assert.ok(!nodes.includes(b));
  assert.equal(nodes[preferredRegionIndex(nodes)],p);
 });
-test('one trusted click extracts one connected region, prevents page activation and releases listeners',async()=>{
+test('one trusted click extracts one connected region while leaving ordinary clicks unconsumed',async()=>{
  const {doc,win,p,a,event}=fixture();let calls=0;
  const pick=beginRegionPick({doc,win,extract:node=>{calls++;assert.equal(node,p);return '## A\n\nBody\n';}});
- await doc.fire('mousemove',event(p));
+ await doc.fire('pointermove',event(p));
  const click=event(p);
  await doc.fire('click',click);
  const result=await pick.promise;
  assert.equal(result.markdown,'## A\n\nBody\n');
  assert.equal(result.loadedOnly,true);
  assert.equal(calls,1);
- assert.equal(click.defaultPrevented,true);
+ assert.equal(click.defaultPrevented,false);
  assert.equal(doc.events.get('click').size,0);
  assert.equal(win.timer,null);
  assert.equal(win.monitor,null);
@@ -89,7 +98,7 @@ test('one trusted click extracts one connected region, prevents page activation 
 test('inserting an editor invalidates an enlarged region before the next commit',async()=>{
  const {doc,win,p,a,event}=fixture();const extracted=[];
  const pick=beginRegionPick({doc,win,extract:node=>{extracted.push(node);return node.textContent;}});
- await doc.fire('mousemove',event(p));
+ await doc.fire('pointermove',event(p));
  await doc.fire('keydown',event(p,{key:'ArrowUp'}));
  a.append(doc.createElement('textarea'));
  await doc.fire('click',event(p));
@@ -102,7 +111,7 @@ test('inserting an editor invalidates an enlarged region before the next commit'
 test('scrolling retargets the highlight under the pointer before pressing Enter',async()=>{
  const {doc,win,p,q,event}=fixture();
  const pick=beginRegionPick({doc,win,extract:node=>node.textContent});
- await doc.fire('mousemove',event(p,{clientX:30,clientY:120}));
+ await doc.fire('pointermove',event(p,{clientX:30,clientY:120}));
  doc.elementFromPoint=(x,y)=>{assert.deepEqual([x,y],[30,120]);return q;};
  for(const scroll of win.events.get('scroll'))scroll();
  await doc.fire('keydown',event(p,{key:'Enter'}));
@@ -112,7 +121,7 @@ test('scrolling retargets the highlight under the pointer before pressing Enter'
 test('a same-document route change refuses extraction before reading the DOM',async()=>{
  const {doc,win,p,event}=fixture();let calls=0;
  const pick=beginRegionPick({doc,win,extract:()=>{calls++;return 'STALE';}});
- await doc.fire('mousemove',event(p));
+ await doc.fire('pointermove',event(p));
  win.location.href='https://example.test/conversation/b';
  await doc.fire('click',event(p));
  await assert.rejects(pick.promise,/网页已变化/);
@@ -130,15 +139,15 @@ test('route monitoring cancels pushState without another pointer event',async()=
  assert.equal(doc.events.get('click').size,0);
 });
 
-for(const key of ['Enter',' '])test(`route invalidation consumes ${JSON.stringify(key)} before cleanup`,async()=>{
+for(const key of ['Enter',' '])test(`route invalidation preserves focused link key ${JSON.stringify(key)} before cleanup`,async()=>{
  const {doc,win,p,event}=fixture();let calls=0;
- const anchor=doc.createElement('a');anchor.textContent='Read link';p.append(anchor);doc.activeElement=anchor;
+ const anchor=doc.createElement('a');anchor.textContent='Read link';anchor.setAttribute('href','/destination');p.append(anchor);doc.activeElement=anchor;
  const pick=beginRegionPick({doc,win,extract:()=>{calls++;return 'STALE';}});
- await doc.fire('mousemove',event(anchor));
+ await doc.fire('pointermove',event(anchor));
  win.location.href='https://example.test/conversation/b';
  const confirmation=event(anchor,{key});await doc.fire('keydown',confirmation);
  await assert.rejects(pick.promise,/网页已变化/);
- assert.equal(confirmation.defaultPrevented,true);assert.equal(calls,0);
+ assert.equal(confirmation.defaultPrevented,false);assert.equal(calls,0);
  assert.equal(win.monitor,null);assert.equal(doc.events.get('keydown').size,0);
 });
 
@@ -152,7 +161,7 @@ test('switching away from the target tab cancels the one-shot session',async()=>
 test('Escape rejects without extraction and leaves no click handlers',async()=>{
  const {doc,win,p,event}=fixture();let calls=0;
  const pick=beginRegionPick({doc,win,extract:()=>{calls++;return 'LEAK';}});
- await doc.fire('mousemove',event(p));
+ await doc.fire('pointermove',event(p));
  await doc.fire('keydown',event(p,{key:'Escape'}));
  await assert.rejects(pick.promise,/取消/);
  assert.equal(calls,0);assert.equal(doc.events.get('click').size,0);
@@ -160,7 +169,7 @@ test('Escape rejects without extraction and leaves no click handlers',async()=>{
 test('streaming flag is included without claiming missing virtualized content',async()=>{
  const {doc,win,a,p,event}=fixture();a.setAttribute('aria-busy','true');
  const pick=beginRegionPick({doc,win,extract:()=> 'partial'});
- await doc.fire('mousemove',event(p));await doc.fire('click',event(p));
+ await doc.fire('pointermove',event(p));await doc.fire('click',event(p));
  const result=await pick.promise;
  assert.equal(result.streaming,true);assert.equal(result.loadedOnly,true);
 });
@@ -171,49 +180,75 @@ test('interactive input and password regions are not selectable',()=>{
  assert.deepEqual(regionCandidates(input,doc,win),[]);
 });
 
-test('Enter on a focused link uses the exact link and suppresses page navigation',async()=>{
- const {doc,win,p,a,event}=fixture();let captured=null;
- const anchor=doc.createElement('a');anchor.textContent='Read link';p.append(anchor);
- doc.activeElement=anchor;
+test('native controls keep pointer, click, keyboard and context-menu behavior while picking',async()=>{
+ const {doc,win,p,event}=fixture();let captured=null;
+ const anchor=doc.createElement('a');anchor.textContent='Read link';anchor.setAttribute('href','/destination');p.append(anchor);
+ const button=doc.createElement('button');doc.body.append(button);
  const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return '# keyboard\n';}});
- await doc.fire('mousemove',event(anchor));
- const enter=event(anchor,{key:'Enter'});
- await doc.fire('keydown',enter);
- const result=await pick.promise;
- assert.equal(result.markdown,'# keyboard\n');
- assert.equal(captured,anchor);
- assert.equal(enter.defaultPrevented,true);
+ await doc.fire('pointermove',event(anchor));
+ for(const target of [anchor,button])for(const type of ['pointerdown','mousedown','pointerup','mouseup','contextmenu','click','keydown']){
+  const activation=event(target,{key:'Enter'});
+  await doc.fire(type,activation);
+  assert.equal(activation.defaultPrevented,false,type);
+  assert.equal(captured,null,type);
+ }
+ pick.cancel();await assert.rejects(pick.promise,/取消/);
 });
 
-test('keyboard confirmation keeps the highlighted child instead of stale launch focus',async()=>{
+test('keyboard confirmation keeps the highlighted region without overriding focused page controls',async()=>{
  const {doc,win,p,a,event}=fixture();let captured=null;
- const launch=doc.createElement('button');doc.body.append(launch);doc.activeElement=launch;
+ const launch=doc.createElement('button');doc.body.append(launch);
  const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return 'child';}});
- await doc.fire('mousemove',event(p));
+ await doc.fire('pointermove',event(p));
  await doc.fire('keydown',event(a,{key:'ArrowUp'}));
  await doc.fire('keydown',event(a,{key:'ArrowDown'}));
  await doc.fire('keydown',event(launch,{key:'Enter'}));
+ assert.equal(captured,null);
+ await doc.fire('keydown',event(doc.body,{key:'Enter'}));
  assert.equal((await pick.promise).markdown,'child');assert.equal(captured,p);
 });
 
-test('tiny text region is selectable and Ctrl/Cmd changes the returned intent',async()=>{
+test('append activation recognizes a shadow child and fits a narrow hit to its nearest eligible parent',async()=>{
  const {doc,win,p,event}=fixture();
  const tiny=doc.createElement('span');tiny.textContent='短';
  tiny.getBoundingClientRect=()=>({left:5,top:30,right:14,bottom:39,width:9,height:9});p.append(tiny);
- assert.equal(regionCandidates(tiny,doc,win)[0],tiny);
- for(const modifier of ['ctrlKey','metaKey']){
-  let captured;
-  const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return node.textContent;}});
-  await doc.fire('mousemove',event(tiny,{[modifier]:true}));
-  await doc.fire('click',event(tiny,{[modifier]:true}));
-  const result=await pick.promise;
-  assert.equal(captured,tiny);assert.equal(result.markdown,'短');assert.equal(result.append,true);
- }
- const pick=beginRegionPick({doc,win,extract:node=>node.textContent});
- await doc.fire('mousemove',event(p,{ctrlKey:true}));
- await doc.fire('keyup',event(p,{key:'Control',ctrlKey:false}));
- await doc.fire('click',event(p));
- assert.equal((await pick.promise).append,false);
+ const pick=beginRegionPick({doc,win,extract:node=>{assert.equal(node,p);return node.textContent;}});
+ await doc.fire('pointermove',event(tiny));
+ const overlay=doc.documentElement.querySelector('[data-opendesk-clip-root]');
+ const shadow=overlay.testShadow;
+ assert.equal(shadow.mode,'closed');
+ const [button]=shadow.children;
+ assert.equal(overlay.style.width,'395px');
+ const activation=event(overlay,{composedPath:()=>[button.children[0],button,shadow,overlay]});
+ await doc.fire('click',event(overlay));
+ assert.equal(overlay.isConnected,true);
+ shadow.events.get('click')(activation);
+ assert.equal((await pick.promise).append,true);
+ assert.equal(activation.defaultPrevented,true);
+ assert.equal(shadow.events.size,0);
+ const normal=beginRegionPick({doc,win,extract:node=>node.textContent});
+ await doc.fire('click',event(p,{ctrlKey:true,metaKey:true}));
+ assert.equal((await normal.promise).append,false);
+});
+test('append revalidates an expanded region from the live hit after a child is replaced',async()=>{
+ const {doc,win,p,a,event}=fixture();
+ const pick=beginRegionPick({doc,win,extract:node=>{
+  assert.equal(node,a);
+  return node.textContent;
+ }});
+ await doc.fire('pointermove',event(p,{clientX:30,clientY:50}));
+ await doc.fire('keydown',event(p,{key:'ArrowUp'}));
+ const overlay=doc.documentElement.querySelector('[data-opendesk-clip-root]');
+ const shadow=overlay.testShadow;
+ const [button]=shadow.children;
+ p.remove();
+ const replacement=doc.createElement('p');replacement.textContent='Updated answer';a.append(replacement);
+ doc.elementFromPoint=()=>replacement;
+ shadow.events.get('click')(event(overlay,{detail:1,clientX:30,clientY:50,
+  composedPath:()=>[button,shadow,overlay]}));
+ const result=await pick.promise;
+ assert.equal(result.markdown,'Updated answer');
+ assert.equal(result.append,true);
 });
 test('stationary pointer refreshes an invalidated outline before capture and coalesces DOM mutations',async()=>{
  const {doc,win,p,a,event}=fixture();let captured=null,hits=0;
@@ -221,16 +256,17 @@ test('stationary pointer refreshes an invalidated outline before capture and coa
  p.getBoundingClientRect=()=>({left:5,top:30,right:64,bottom:50,width:59,height:20});
  const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return node.textContent;}});
  const overlay=doc.documentElement.querySelector('[data-opendesk-clip-root]');
- await doc.fire('mousemove',event(p,{clientX:10,clientY:40}));
+ await doc.fire('pointermove',event(p,{clientX:10,clientY:40}));
  await doc.fire('keydown',event(p,{key:'ArrowUp'}));
  assert.equal(overlay.style.width,'395px');
+ hits=0;
  a.append(doc.createElement('textarea'));
  for(let i=0;i<5;i++)win.notifyMutations?.([{target:a}]);
  assert.equal(hits,0,'mutation callbacks must not rescan synchronously');
  win.monitor();
  assert.equal(overlay.style.width,'59px');
  assert.equal(captured,null,'refresh must not commit');
- win.notifyMutations?.([{target:overlay},{target:overlay.children[0]}]);
+ win.notifyMutations?.([{target:overlay}]);
  win.monitor();
  assert.equal(hits,1,'picker overlay updates must not trigger another rescan');
  await doc.fire('keydown',event(p,{key:'Enter'}));
@@ -241,12 +277,27 @@ test('stationary pointer refreshes an invalidated outline before capture and coa
 test('a click on a new descendant cannot commit stale parent highlight',async()=>{
  const {doc,win,p,a,event}=fixture();let captured;
  const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return 'hit';}});
- await doc.fire('mousemove',event(a));await doc.fire('click',event(p));
+ await doc.fire('pointermove',event(a));await doc.fire('click',event(p));
  await pick.promise;assert.equal(captured,p);
 });
 test('ArrowUp intentionally expands to full answer before click',async()=>{
  const {doc,win,p,a,event}=fixture();let captured;
  const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return 'whole answer';}});
- await doc.fire('mousemove',event(p));await doc.fire('keydown',event(p,{key:'ArrowUp'}));
+ await doc.fire('pointermove',event(p));await doc.fire('keydown',event(p,{key:'ArrowUp'}));
  await doc.fire('click',event(p));await pick.promise;assert.equal(captured,a);
+});
+
+test('100 consecutive starts and exits release all overlays, timers, listeners and observers',async()=>{
+ const {doc,win,p,event}=fixture();
+ for(let i=0;i<100;i++){
+  const pick=beginRegionPick({doc,win,extract:()=>{throw Error('must not read');}});
+  await doc.fire('pointermove',event(p));
+  if(i%2)await doc.fire('keydown',event(p,{key:'Escape'}));else win.timer();
+  await assert.rejects(pick.promise,i%2?/取消/:/超时/);
+  assert.equal(doc.documentElement.querySelector('[data-opendesk-clip-root]'),null);
+  assert.ok([...doc.events.values(),...win.events.values()].every(group=>group.size===0));
+  assert.equal(win.timer,null);
+  assert.equal(win.monitor,null);
+  assert.equal(win.notifyMutations,null);
+ }
 });

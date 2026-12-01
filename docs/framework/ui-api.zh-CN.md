@@ -33,7 +33,8 @@ export default async function main() {
 | `ui.getAsset(path)` | 获取声明资产：CSS 为字符串、JSON 为解析后的值、图片为 data URL | `E_UI_RESOURCE`；未声明的路径会拒绝 |
 | `ui.on(target,event,handler,options?)` | 注册有实例归属的监听器，返回主动解绑函数 | `E_UI_LISTENER`；销毁或文档失效后不再调用回调 |
 | `ui.onDispose(fn)` | 注册一次性清理回调，返回取消登记函数 | `E_UI_CLEANUP`；回调只在销毁时触发 |
-| `ui.toast({message,variant='info',duration=2000,position='top',dismissible=false,countdown=false})` | 在当前网页指定位置显示纯文本提示，返回 `{shown:true}`；连续调用更新同一条、调整位置并重新计时 | `E_UI_TOAST`；message 1～240 字符且不可全为空白，duration 为 0 或 1000～10000 毫秒；两个新选项须为布尔值；duration 0 不允许 countdown true；非法选项不改变当前提示；已 Stop 拒绝 |
+| `ui.toast({title?,message,variant='info',duration=2000,position='top',offset=16,dismissible=false,countdown=false,copyable=false})` | 在当前网页指定位置显示纯文本提示，返回 `{shown:true}`；连续调用更新同一条、调整位置并重新计时 | `E_UI_TOAST`；可选 title 1～80 字符，message 1～240 字符，均不可全为空白；duration 为 0 或 1000～10000 毫秒；offset 为 0～128 的整数；dismissible、countdown、copyable 须为布尔值；duration 0 不允许 countdown true；非法选项不改变当前提示；已 Stop 拒绝 |
+| `ui.dismissToast()` | 关闭当前实例的提示，返回 `{shown:false}` | 已 Stop 拒绝 |
 | `ui.setTimeout(fn,ms)`、`ui.setInterval(fn,ms)` | 注册受管定时器，返回原生计时器句柄 | `E_UI_TIMER`；销毁时取消未结束计时器 |
 | `ui.observe(target,fn,options?)` | 创建并登记 `MutationObserver`，返回 observer | `E_UI_OBSERVER`；销毁时 disconnect |
 | `ui.objectURL(blob)` | 创建 Blob URL，返回字符串；销毁时 revoke | `E_UI_RESOURCE`；小图片默认内联，无须使用 |
@@ -48,7 +49,13 @@ export default async function main() {
 
 网页增强在已获得的 `ui` 上调用 `ui.toast({message:'已完成',variant:'success'})` 即可，无需手写提示 DOM 或安装组件库。`variant` 支持 `info / success / warning / error`；`message` 只按纯文本显示，不接受 HTML、链接或自定义按钮。默认 2000 毫秒自动消失，无倒计时、关闭按钮或入场动画；不抢焦点、不拦截鼠标与快捷键，以 `role="status"` 礼貌播报。浅色/暗色跟随系统。
 
-`dismissible:true` 增加框架自有的「关闭提示」原生按钮，可用 Tab 聚焦、Enter/Space 激活，有可见焦点且不自动聚焦。只有这个按钮可接收鼠标，其余提示区域仍可穿透。`duration:0` 表示持续显示直至关闭、被新提示替换或生命周期清理；不创建自动关闭计时器，并强制显示关闭按钮，即使显式传入 `dismissible:false`。
+`dismissible:true` 增加框架自有的「关闭提示」原生按钮，可用 Tab 聚焦、Enter/Space 激活，有可见焦点且不自动聚焦。提示中的操作控件可接收鼠标，消息正文可穿透。`duration:0` 表示持续显示直至关闭、被新提示替换或生命周期清理。常驻提示强制显示关闭按钮且不创建自动关闭计时器。
+
+可用 `offset` 调整提示与指定视口边缘的距离，单位为 CSS 像素，默认 16。角落位置对两条边应用相同距离，`center` 始终居中。例如网页有固定页眉时可使用 `{position:'top',offset:64}` 给页眉控件留出空间。
+
+可选的 `title` 适合需要说明原因或提供下一步的提示。标题与操作同排，正文在下方使用整行宽度并保留换行。左侧状态色边线对应 `variant`，屏幕阅读器会播报类型。标题使用能独立传达结果的短句。
+
+`copyable:true` 增加图标按钮，悬停提示及辅助技术名称均为「复制提示内容」。用户激活后会把原始纯文本写入剪贴板；提供标题时，复制内容为标题、一个换行及正文。成功时显示「已复制」。剪贴板不可用时显示同一份只读全文，并从此时重新计时，留出手动复制的时间。焦点位于可复制提示或有关闭按钮的带标题提示内时，可按 Escape 关闭。`ui.dismissToast()` 只关闭由当前 Page UI 实例标识显示的提示。
 
 `countdown:true` 在消息旁显示向上取整的剩余秒数（如 `3s → 2s → 1s`），到期自动关闭；剩余时间按单调时钟计算，延迟回调不会延长原到期时间。倒计时位于 live status 之外并对辅助技术隐藏，避免每秒重新播报消息。它默认关闭；与 `duration:0` 同用会抛出 `E_UI_TOAST`，保留已有提示不变。例如：
 
@@ -57,7 +64,7 @@ ui.toast({message:'已保存，稍后自动关闭',duration:5000,countdown:true,
 ui.toast({message:'请确认页面结果后关闭提示',duration:0});
 ```
 
-上述新增选项已接入唯一源码 `showPageToast`、直接源码构建的 Page UI 及固定 ISOLATED 适配器。固定离线快照 `src/libs/page-frameworks/page-ui-helper-r243.js` 也已通过现有 `scripts/build-page-ui-helper-r243.mjs` 重新生成，并同步原 `contract.js` 的字节数和 SHA-256；使用该快照的编译入口具有相同选项、替换和清理语义。未构建或覆盖 dist，运行中的扩展是否已加载本次字节须另行核实。
+Page UI 的源码入口和固定离线 helper 都使用 `showPageToast`，具备相同的选项、替换和清理语义。更新 helper 时通过 `scripts/build-page-ui-helper-r243.mjs` 生成快照，并在 `contract.js` 同步字节数及 SHA-256。
 
 `position` 支持 `top-left / top / top-right / left / center / right / bottom-left / bottom / bottom-right`，默认顶部居中 `top`；边缘间距 16px。例如 `ui.toast({message:'已保存',variant:'success',position:'bottom-right',duration:5000})`。可调位置、类型、时长和内容的真实 Page 项目见 [page-toast-demo](../../examples/programs/page-toast-demo/README.zh-CN.md)：从扩展的既有开发入口在当前已授权网站显式运行，不需要专门的测试 HTML。
 

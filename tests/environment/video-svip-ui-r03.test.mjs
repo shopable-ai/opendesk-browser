@@ -19,7 +19,7 @@ function harness(request){
  const ids=['vp-flash','vp-title','vp-provider','vp-episode','vp-page-state','vp-route-state',
    'vp-open','vp-copy','vp-stop','vp-manual-wrap','vp-evidence-text','vp-member-provider',
    'vp-member-save','vp-member-list','vp-member-form','vp-member-expiry','vp-watch',
-   'vp-member','vp-refresh','vp-recheck','vp-manual','vp-copy-feedback'];
+   'vp-member','vp-refresh','vp-recheck','vp-manual','vp-copy-feedback','vp-open-unknown','vp-open-recover'];
  const nodes=new Map(ids.map(id=>[id,element(id)]));
  const tabs=['watch','member'].map(mode=>{
    const button=element('tab-'+mode);button.dataset.vpTab=mode;return button;
@@ -72,18 +72,23 @@ test('late recognition for A can never replace B after a same-URL DOM invalidati
 
 test('Stop invalidates all pending work and only explicit recheck resumes it',async()=>{
  const pending=[];
+ let finishStop;
  const request=name=>{
    if(name==='videoSVIP.watch')return Promise.resolve({watching:true});
    if(name==='videoSVIP.inspect')return new Promise(resolve=>pending.push(resolve));
    if(name==='storage.get')return Promise.resolve({value:[],etag:'0'.repeat(64)});
-   if(name==='videoSVIP.stop')return Promise.resolve({stopped:true});
+   if(name==='videoSVIP.stop')return new Promise(resolve=>{finishStop=resolve;});
    throw Error('unexpected operation '+name);
  };
  const h=harness(request);
  await h.run();assert.equal(pending.length,1);
  h.nodes.get('vp-stop').fire('click');
- assert.equal(h.nodes.get('vp-title').textContent,'已停止识别');
+ assert.equal(h.nodes.get('vp-title').textContent,'正在停止识别');
  pending[0](context('不允许恢复的旧影片',1));await ticks();
+ assert.equal(h.nodes.get('vp-title').textContent,'正在停止识别');
+ h.nodes.get('vp-refresh').fire('click');await ticks();
+ assert.equal(pending.length,1,'a refresh cannot resume while the stop receipt is pending');
+ finishStop({stopped:true});await ticks();
  assert.equal(h.nodes.get('vp-title').textContent,'已停止识别');
  h.root.fire('opendesk-page-changed');h.fireTimers();await ticks();
  assert.equal(pending.length,1);

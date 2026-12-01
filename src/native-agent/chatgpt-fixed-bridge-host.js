@@ -1,6 +1,6 @@
 import {readChatGPTEdit,assertChatGPTTarget,chatGPTConversationId} from './workspace-chatgpt.js';
 import {assertChatGPTTaskRoute} from '../../projects/webflow/trusted/chatgpt-conversation-route.js';
-import {CHATGPT_BRIDGE_PROTOCOL,validChatGPTBridgeSource} from './chatgpt-bridge-trigger-gate.js';
+import {CHATGPT_BRIDGE_PROTOCOL,CHATGPT_BRIDGE_LEDGER_KEY,validChatGPTBridgeSource} from './chatgpt-bridge-trigger-gate.js';
 import {validateChatGPTTaskRequest,FIXED_PAGE_TASK_ID,BAIDU_TASK_ID,
   FIXED_PAGE_URL,baiduSearchTarget,CHATGPT_TASK_REQUEST_PROTOCOL,CHATGPT_TASK_INTENT_PROTOCOL,validateChatGPTTaskIntent,
   WEBFLOW_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_V2_PROTOCOL,
@@ -10,6 +10,8 @@ import {WEB_TASK_PROTOCOL} from '../page-events/web-task-contract.js';
 import {registeredSiteRegistry} from '../page-events/site-catalog.js';
 import {permissionPattern} from '../environment.js';
 import {issueWorkflowScope} from '../../projects/webflow/trusted/issue-workflow-authorization.js';
+import {diagnosticCode,diagnosticId,DIAGNOSTIC_PROOF_MS}
+  from '../../projects/webflow/trusted/chatgpt-trigger-diagnostics.js';
 
 // This is a locator for the existing verified Host, never an authorization.
 // Chrome can retain more than one Side Panel document in the same window.
@@ -82,7 +84,7 @@ export function verifyChatGPTTaskDurableResult(snapshot,runId,resolved,request){
   // The 0.2.x installed Task and its Subagent consumer use ONE original
   // Controller/retained-B result validator. A-delivery stays in WebFlow.
   if(request?.taskId==='chatgpt.conversation.create'&&
-    ['0.2.0','0.2.1','0.2.2'].includes(request?.installation?.version))
+    ['0.2.0','0.2.1','0.2.2','0.2.3'].includes(request?.installation?.version))
     return verifyInstalledChatGPTDurableResult(snapshot,runId,resolved,request);
   const task=request?.installation?{sourceHash:request.installation.contentHash}:TASKS[request?.taskId];
   if(!task)throw fail('E_BRIDGE_REQUEST','不是明确允许的任务');
@@ -232,6 +234,7 @@ export function formatChatGPTInstalledResult(request,durable){
 export function createChatGPTFixedBridgeHost({api=chrome,client,host,
   currentPageTarget,isVerifiedSidePanel=()=>false,bridgeHostId,
   canRefresh=()=>false,acquireRefresh=()=>null,refreshIdle=()=>false,
+  diagnosticRuntimeCurrent=()=>undefined,
   readReply=readChatGPTEdit,checkTarget=assertChatGPTTarget}={}){
   if(!client?.request||!client?.controller?.snapshotControllerRun||!host?.start)
     throw fail('E_BRIDGE_HOST','既有可信任务执行能力没有连接');
@@ -241,15 +244,27 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
   let bridgeSource=null,bridgeReceipt=null;
   let bridgeContextEpoch=0,bridgeReadSequence=0,refreshPending=false,bridgeObservedTabId=null;
   const bridgeSubscribers=new Set();
+  const diagnosticSubscribers=new Set();
+  const diagnosticApprovals=new Map();
+  let diagnosticEpoch=0,diagnosticProof=null,diagnosticTabId=null;
+  const invalidateDiagnostic=()=>{
+    diagnosticEpoch++;diagnosticProof=null;
+    for(const subscriber of diagnosticSubscribers)subscriber();
+  };
   const bridgeContextChanged=()=>{
     bridgeContextEpoch++;bridgeReadSequence++;bridgeSource=null;
+    invalidateDiagnostic();
     for(const listener of bridgeSubscribers)listener();
   };
-  const changedTab=tabId=>{if(tabId===bridgeObservedTabId)bridgeContextChanged();};
+  const changedTab=tabId=>{
+    if(tabId===bridgeObservedTabId)bridgeContextChanged();
+    else if(tabId===diagnosticTabId)invalidateDiagnostic();
+  };
   const navigationChanged=details=>{if(details?.frameId===0)changedTab(details.tabId);};
   const contextEvents=[
     [api.tabs?.onActivated,info=>{if(info.windowId===currentPageTarget?.snapshot?.windowId)bridgeContextChanged();}],
     [api.tabs?.onUpdated,(tabId,changes)=>{if(changes.url||changes.status)changedTab(tabId);}],
+    [api.tabs?.onAttached,changedTab],[api.tabs?.onDetached,changedTab],
     [api.tabs?.onRemoved,changedTab],[api.webNavigation?.onCommitted,navigationChanged],
     [api.webNavigation?.onHistoryStateUpdated,navigationChanged],[api.webNavigation?.onReferenceFragmentUpdated,navigationChanged]
   ];
@@ -277,12 +292,20 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     return {state:unknown?'unknown':running?'running':'idle',reason:unknown?
       '原请求的执行或回传尚未确认。请先查看原记录，不要重复发送。':running?'任务或回传正在进行，请等待原请求结束。':''};
   };
-  const invalidate=()=>{globalEpoch++;};
-  const autoSettingsChanged=(changes,area)=>{if(area==='local'&&changes[WEBFLOW_AUTO_GRANTS_KEY])autoPolicyEpoch++;};
+  const invalidate=()=>{globalEpoch++;invalidateDiagnostic();};
+  const autoSettingsChanged=(changes,area)=>{
+    if(area==='local'&&changes[WEBFLOW_AUTO_GRANTS_KEY]){autoPolicyEpoch++;invalidateDiagnostic();}
+    const ledgerChange=changes[CHATGPT_BRIDGE_LEDGER_KEY];
+    if(area==='session'&&(ledgerChange||changes[WEBFLOW_AUTO_GRANTS_KEY]))invalidateDiagnostic();
+    if(area==='local'&&ledgerChange&&Object.entries(ledgerChange.oldValue??{}).some(([id,row])=>
+      row?.source?.tabId===diagnosticTabId&&(!ledgerChange.newValue?.[id]||
+        row.status!=='revoked'&&ledgerChange.newValue[id].status==='revoked')))invalidateDiagnostic();
+  };
   api.storage?.onChanged?.addListener(autoSettingsChanged);
   const unsubscribeTasks=client.subscribeInstalledTasks?.(event=>{
     autoCatalog={...autoCatalog,catalogVerified:false};
     catalogEpoch++;
+    invalidateDiagnostic();
     if(typeof event?.taskId==='string'&&event.taskId.trim())
       taskEpochs.set(event.taskId,(taskEpochs.get(event.taskId)||0)+1);
     else invalidate();
@@ -390,6 +413,8 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     catalog??=await client.request('listTaskCatalog',{});
     const row=catalog?.installed?.find(item=>item.taskId===taskId);
     const candidate=catalog?.catalog?.find(item=>item.taskId===taskId&&item.version===row?.version);
+    if(candidate?.manifest?.paramsSchemaVersion===2)
+      throw fail('E_BRIDGE_UNSUPPORTED_SCOPE','此固定桥入口暂不支持 v2 任务参数，请使用「我的 → 参数与运行」');
     if(Array.isArray(candidate?.manifest?.siteOrigins)&&candidate.manifest.siteOrigins.length>1)
       throw fail('E_BRIDGE_UNSUPPORTED_SCOPE','此固定桥入口暂不支持多 origin Task；请使用明确目标的原 Task 运行入口');
     if(!row||!candidate||row.enabled!==true||candidate.stage!=='available'||
@@ -498,6 +523,114 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     if(disposed||!isVerifiedSidePanel()||event&&event.isTrusted!==true)
       throw fail('E_WEBFLOW_GESTURE','仅真实可信侧栏中的用户操作可修改持续批准');
   };
+  const diagnosticScope=async()=>{
+    trustedSettings();
+    const windowId=currentPageTarget?.snapshot?.windowId;
+    if(!Number.isSafeInteger(windowId))throw fail('E_BRIDGE_WINDOW','当前侧栏窗口未确认');
+    const tabs=await bounded(api.tabs.query({active:true,windowId}));
+    const tab=tabs[0];
+    if(tabs.length!==1||!tab||tab.incognito||tab.pendingUrl)
+      throw fail('E_BRIDGE_CONTEXT','活动页面无法核实');
+    diagnosticTabId=tab.id;
+    if(!officialURL(tab.url)||!chatGPTConversationId(tab.url))return {windowId,tabId:tab.id,source:null};
+    const frame=await bounded(api.webNavigation.getFrame({tabId:tab.id,frameId:0}));
+    const source={tabId:tab.id,documentId:frame?.documentId,url:tab.url};
+    await bounded(assertSource(source));
+    return {windowId,tabId:tab.id,source};
+  };
+  const sameDiagnosticScope=(a,b)=>a.windowId===b.windowId&&a.tabId===b.tabId&&
+    (a.source&&b.source?sameSource(a.source,b.source):a.source===b.source);
+  const diagnosticFailure=error=>({ok:false,error:{code:diagnosticCode(error?.code)||'E_BRIDGE_DIAGNOSTIC_STALE'}});
+  const approvalFact=(source,requestId,stage,status)=>{
+    if(!diagnosticId(requestId))return;
+    const now=Date.now();
+    for(const [id,entry] of diagnosticApprovals)if(now-entry.at>=24*60*60*1000)diagnosticApprovals.delete(id);
+    const current=diagnosticApprovals.get(requestId);
+    const facts=current?.documentId===source.documentId?current.facts:{};
+    diagnosticApprovals.set(requestId,{documentId:source.documentId,at:now,facts:{...facts,[stage]:{status,time:now}}});
+    if(diagnosticApprovals.size>50)diagnosticApprovals.delete(diagnosticApprovals.keys().next().value);
+  };
+  const readDiagnostics=async({requestId}={})=>{
+    const epoch=diagnosticEpoch,started=Date.now();
+    const assertCurrent=()=>{
+      trustedSettings();
+      if(epoch!==diagnosticEpoch)throw fail('E_BRIDGE_DIAGNOSTIC_STALE','当前读取范围已改变');
+    };
+    try{
+      if(requestId!==undefined&&!diagnosticId(requestId))throw fail('E_BRIDGE_DIAGNOSTIC_STALE','原请求身份无法核实');
+      const scope=await diagnosticScope();assertCurrent();
+      const source=scope.source,nonce=crypto.randomUUID();
+      if(!source){
+        const validUntil=started+DIAGNOSTIC_PROOF_MS;
+        diagnosticProof={fence:nonce,epoch,scope,validUntil};
+        return {ok:true,data:{fence:nonce,checkedAt:started,probe:{state:'not-applicable',checkedAt:started},
+          events:[],requests:[],targetUnavailable:!!requestId}};
+      }
+      const [read,page]=await Promise.all([
+        bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'diagnostic-read',source,windowId:scope.windowId,requestId})),
+        bounded(api.tabs.sendMessage(source.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'sidebar-probe',
+          sourceUrl:source.url,nonce,diagnosticOnly:true},{documentId:source.documentId})).then(
+          reply=>({reply,checkedAt:Date.now()}),error=>({error,checkedAt:Date.now()}))]);
+      if(read?.ok!==true||!diagnosticId(read.data?.fence))return diagnosticFailure(read?.error);
+      const checked=await diagnosticScope();assertCurrent();
+      if(!sameDiagnosticScope(scope,checked)||Date.now()>=read.data.validUntil)
+        return diagnosticFailure();
+      const {fence,validUntil,events,requests,documentAlias,coverage,targetUnavailable}=read.data;
+      const observed=page.reply?.data;
+      const connected=page.reply?.ok===true&&observed?.url===source.url&&observed?.nonce===nonce&&
+        observed?.runtimeId===api.runtime.id&&observed?.contentReady===true;
+      const ready=connected&&observed.observerAttached===true&&observed.siteReady===true;
+      // A generic transport failure or a mismatched reply cannot attest to
+      // this listener. Chrome's no-receiver error is for the exact document
+      // addressed above, whose scope has just been checked again.
+      const disconnected=connected?observed.observerAttached===false:
+        page.error?.message==='Could not establish connection. Receiving end does not exist.';
+      const reason=ready?undefined:disconnected?'E_BRIDGE_DISCONNECTED':
+        page.error?.code==='E_BRIDGE_TIMEOUT'?'E_BRIDGE_TIMEOUT':'E_BRIDGE_PROBE_UNCONFIRMED';
+      const collector=ready?observed.collector:null;
+      const continuous=collector&&coverage&&collector.collectorKey===coverage.collectorKey&&
+        collector.sequence>=coverage.sequence&&coverage.observedAt<=page.checkedAt&&page.checkedAt-coverage.observedAt<DIAGNOSTIC_PROOF_MS;
+      const recoveryAllowed=connected&&observed.recovery?.allowed===true&&requests.every(row=>
+        !['approved','consumed','dispatch-blocked'].includes(row.state)||row.resultState==='confirmed')&&
+        !busy&&!operation&&!host.currentRun&&!host.executionPending&&
+        await bounded(Promise.resolve().then(canRefresh)).catch(()=>false)===true;
+      assertCurrent();
+      const probe={state:ready?'ready':disconnected?'disconnected':'unknown',
+        checkedAt:page.checkedAt,sourceAlias:'ChatGPT',documentAlias,reason,
+        coverage:continuous?'continuous':coverage||collector?'interrupted':'unknown',
+        ...(continuous?{coverageThrough:coverage.observedAt}:{}),runtimeCurrent:diagnosticRuntimeCurrent(),
+        recoveryAllowed,recoveryReason:recoveryAllowed?undefined:connected?'E_BRIDGE_REFRESH_BLOCKED':reason};
+      const recent=events.filter(event=>Date.now()-event.time<24*60*60*1000);
+      let sequence=recent.reduce((max,event)=>Math.max(max,event.sequence),0);
+      const projected=requests.map(row=>{
+        const entry=diagnosticApprovals.get(row.requestId);
+        if(row.historical||entry?.documentId!==source.documentId||Date.now()-entry.at>=24*60*60*1000)return row;
+        for(const [stage,fact] of Object.entries(entry.facts))recent.push({...fact,sequence:++sequence,
+          stage,evidence:'host',requestId:row.requestId,roundAlias:row.roundAlias,candidateAlias:row.candidateAlias});
+        return {...row,...(row.approvedAt&&row.webReady!==true&&entry.facts['handoff-ack']?.status==='unconfirmed'?
+          {webReady:undefined}:{})};
+      });
+      diagnosticProof={fence,epoch,scope,validUntil};
+      return {ok:true,data:{fence,probe,checkedAt:Date.now(),events:recent.sort((a,b)=>a.time-b.time||a.sequence-b.sequence)
+        .slice(-50).map((event,index)=>({...event,sequence:index+1})),requests:projected,targetUnavailable}};
+    }catch(error){return diagnosticFailure(error);}
+  };
+  const verifyDiagnostics=async fence=>{
+    try{
+      const proof=diagnosticProof;
+      if(!proof||proof.fence!==fence||Date.now()>=proof.validUntil)return diagnosticFailure();
+      const scope=await diagnosticScope();
+      if(!sameDiagnosticScope(proof.scope,scope))return diagnosticFailure();
+      if(scope.source){
+        const checked=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'diagnostic-verify',
+          source:scope.source,windowId:scope.windowId,fence}));
+        if(checked?.ok!==true||checked.data?.validUntil!==proof.validUntil)return diagnosticFailure(checked?.error);
+      }
+      trustedSettings();
+      if(proof!==diagnosticProof||proof.epoch!==diagnosticEpoch||Date.now()>=proof.validUntil)return diagnosticFailure();
+      return {ok:true,data:{validUntil:proof.validUntil}};
+    }catch(error){return diagnosticFailure(error);}
+  };
   // Fixed trusted UI projection. It is never registered on the page/sandbox
   // runtime listener. Actions require the original native Side Panel gesture.
   const readBridgeState=async()=>{
@@ -522,7 +655,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     }
     if(!source){checked();bridgeSource=null;return {session:null,receipt:null,history:[],listener:notCurrent,work:{state:'idle'}};}
     await bounded(assertSource(source));trustedSettings();
-    const historyReply=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'history'}));
+    const historyReply=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'history',sourceUrl:source.url}));
     if(historyReply?.ok!==true||!Array.isArray(historyReply.data))
       throw fail(historyReply?.error?.code||'E_WEB_TASK_UNKNOWN',historyReply?.error?.message||'原后台请求记录未确认，请查询后再处理');
     // Restored tabs can have a new tab/document ID. Historical rows remain
@@ -643,16 +776,24 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
         throw fail('E_BRIDGE_CONTEXT','当前候选与审阅参数或安装身份不符');
       await assertSource(source);checked();
       await assertIntent(source,message);checked();
-      await autoGate({kind:v2?'v2-approve-pending':'auto-grant',scope:review,
-        pendingRequest:{source,requestId:value.requestId,candidate}});
+      try{
+        await autoGate({kind:v2?'v2-approve-pending':'auto-grant',scope:review,
+          pendingRequest:{source,requestId:value.requestId,candidate}});
+        approvalFact(source,value.requestId,'approval-ack','confirmed');
+      }catch(error){
+        approvalFact(source,value.requestId,'approval-ack','unconfirmed');
+        throw error;
+      }
       checked();
       await assertSource(source);checked();
       await assertIntent(source,message);checked();
     }
     checked();
-    const reply=await api.tabs.sendMessage(source.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'sidebar-control',
+    let reply;
+    try{reply=await api.tabs.sendMessage(source.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'sidebar-control',
       sourceUrl:source.url,requestId:value.requestId,action:value.action,
-      ...(value.action==='fields'?{fields:value.fields}:{})},{documentId:source.documentId});
+      ...(value.action==='fields'?{fields:value.fields}:{})},{documentId:source.documentId});}
+    finally{if(value.action==='approve-range')approvalFact(source,value.requestId,'handoff-ack',reply?.ok===true?'confirmed':'unconfirmed');}
     if(reply?.ok!==true)throw fail(reply?.error?.code||'E_BRIDGE_OUTCOME_UNKNOWN',
       reply?.error?.message||'操作回执未知；请查询原请求，不自动重试');
     return readBridgeState();
@@ -1197,9 +1338,13 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     }finally{await returnToSource();delivery=null;if(operation===active)operation=null;busy=false;}
   }
   return Object.freeze({handle,cancel,checkDelivery,listTasks,prepareTask,adoptTask,authorizeTask,approveConversationTask,preapproveNextTask,bindPreapprovedTask,showExecutionPage,
-    readBridgeState,refreshBridge,activateBackgroundRun,readIssueWorkflowScope,prepareIssueWorkflow,approveIssueWorkflow,revokeIssueWorkflow,subscribeBridgeContext(listener){bridgeSubscribers.add(listener);return ()=>bridgeSubscribers.delete(listener);},controlBridge,readAutoSettings,prepareAutoGrant,approveAutoTask,setAutoEnabled,revokeAutoTask,admitAutoTask,dispose(){
+    readBridgeState,readDiagnostics,verifyDiagnostics,diagnosticContextChanged:invalidateDiagnostic,
+    subscribeDiagnostics(listener){diagnosticSubscribers.add(listener);return ()=>diagnosticSubscribers.delete(listener);},
+    refreshBridge,activateBackgroundRun,readIssueWorkflowScope,prepareIssueWorkflow,approveIssueWorkflow,revokeIssueWorkflow,subscribeBridgeContext(listener){bridgeSubscribers.add(listener);return ()=>bridgeSubscribers.delete(listener);},controlBridge,readAutoSettings,prepareAutoGrant,approveAutoTask,setAutoEnabled,revokeAutoTask,admitAutoTask,dispose(){
     disposed=true;invalidate();delivery=null;
     bridgeContextChanged();bridgeSubscribers.clear();for(const [event,listener] of contextEvents)event?.removeListener(listener);
+    diagnosticSubscribers.clear();
+    diagnosticApprovals.clear();
     unsubscribeTasks?.();unsubscribeConnection?.();api.permissions?.onRemoved?.removeListener(invalidate);
     api.storage?.onChanged?.removeListener(autoSettingsChanged);
   }});

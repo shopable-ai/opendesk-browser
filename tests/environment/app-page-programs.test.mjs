@@ -815,6 +815,51 @@ test('request native failure is unknown and never automatically redispatched',as
   await fails(()=>f.service.requestAppPage({...f.owner,target:f.target,operation:'mutate',payload:{}},{}),'E_EFFECT_UNKNOWN');
   assert.equal(vm.runInContext('effects',context),1);
 });
+test('a lost App Page context read repeats the same binding with the new worker',async t=>{
+  for(const rejected of [false,true])await t.test(rejected?'port rejected':'empty Chrome response',async()=>{
+  const binding={receiptNonce:'nonce',executionKey:'original-document',worldId:'original-world'};
+  const messages=[];
+  const managed={enroll(){},isRetiring:()=>false};
+  const send=async message=>{
+    messages.push(message);
+    if(messages.length===1){
+      if(rejected)throw Error('Message port closed');
+      return undefined;
+    }
+    return {ok:true,data:{locale:'en',data:{}}};
+  };
+  const bridge=vm.runInNewContext('('+installAppPageRuntime.toString()+')(binding,managed,send);OpenDeskAppPage',
+    {binding,managed,send,setTimeout:queueMicrotask});
+  assert.deepEqual(await bridge.readContext(),{locale:'en',data:{}});
+  const expected={...binding,operation:'readContext',payload:{}};
+  assert.deepEqual(structuredClone(messages),[expected,expected]);
+  });
+});
+test('App Page context recovery respects disposal, denial and unknown writes',async t=>{
+  for(const scenario of [
+    {name:'repeated port failure',operation:'readContext',expected:/Message port closed/,attempts:2},
+    {name:'repeated empty response',operation:'readContext',empty:true,expected:{code:'E_EFFECT_UNKNOWN'},attempts:2},
+    {name:'explicit denial',operation:'readContext',deniedOn:1,expected:{code:'E_PERMISSION'},attempts:1},
+    {name:'denial on retry',operation:'readContext',deniedOn:2,expected:{code:'E_PERMISSION'},attempts:2},
+    {name:'retirement before retry',operation:'readContext',retire:true,expected:{code:'E_DISPOSED'},attempts:1},
+    {name:'write with lost response',operation:'storage.set',expected:/Message port closed/,attempts:1}
+  ])await t.test(scenario.name,async()=>{
+    let attempts=0,retiring=false;
+    const binding={receiptNonce:'nonce'},managed={enroll(){},isRetiring:()=>retiring};
+    const send=async()=>{
+      attempts++;
+      if(attempts===scenario.deniedOn)return {ok:false,error:{code:'E_PERMISSION',message:'Site access removed'}};
+      retiring=scenario.retire===true;
+      if(scenario.empty)return undefined;
+      throw Error('Message port closed');
+    };
+    const bridge=vm.runInNewContext('('+installAppPageRuntime.toString()+')(binding,managed,send);OpenDeskAppPage',
+      {binding,managed,send,setTimeout:queueMicrotask});
+    const run=scenario.operation==='readContext'?()=>bridge.readContext():()=>bridge.storage.set({key:'draft',value:'value'});
+    await assert.rejects(run,scenario.expected);
+    assert.equal(attempts,scenario.attempts);
+  });
+});
 test('managed retirement waits for an already running request before confirming cleanup',async()=>{
   const context=vm.createContext({setTimeout,clearTimeout});
   const result=await vm.runInContext('(async()=>{const managed=('+installManagedUILifecycle.toString()+')("nonce");'+

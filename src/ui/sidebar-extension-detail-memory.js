@@ -2,6 +2,14 @@
 export const SIDEBAR_LAST_EXTENSION_DETAIL_KEY='opendesk.sidebar.last-extension-detail.v1';
 export const DETAIL_MEMORY_PREFERENCE_PREFIX='opendesk.sidebar.extension-detail-memory.v1:';
 export const isExtensionDetailKey=value=>typeof value==='string'&&/^(app|page):[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(value);
+export function extensionNavigationKey(value){
+  if(isExtensionDetailKey(value))return value;
+  if(value?.kind==='app-use'&&typeof value.key==='string'&&/^app:[a-z][a-z0-9-]{1,39}$/.test(value.key)&&
+     (value.installEpoch===null||typeof value.installEpoch==='string'))return value.key;
+  return null;
+}
+export const sameExtensionNavigation=(a,b)=>a===b||
+  (a?.kind==='app-use'&&b?.kind==='app-use'&&a.key===b.key&&a.installEpoch===b.installEpoch);
 export function detailMemoryPreferenceKey(key){
   if(!isExtensionDetailKey(key))throw Error('E_DETAIL_MEMORY_KEY');
   return DETAIL_MEMORY_PREFERENCE_PREFIX+key;
@@ -36,13 +44,13 @@ export function createExtensionDetailMemory({storage,locks}){
   return {
     async readLast(){return (await read(last))[last];},
     async readPreference(key){return enabledFrom((await read(detailMemoryPreferenceKey(key)))[detailMemoryPreferenceKey(key)]);},
-    record(key){
-      const preference=detailMemoryPreferenceKey(key),intent=++navigation;
+    record(value,canRecord=()=>true){
+      const preference=detailMemoryPreferenceKey(extensionNavigationKey(value)),intent=++navigation;
       return locked(async()=>{
         const enabled=enabledFrom((await read(preference))[preference]);
-        if(intent!==navigation)return false;
+        if(intent!==navigation||!canRecord())return false;
         // Visiting an opted-out detail also replaces the previous navigation.
-        await storage.set({[last]:enabled?key:null});
+        await storage.set({[last]:enabled?value:null});
         return true;
       });
     },
@@ -52,7 +60,7 @@ export function createExtensionDetailMemory({storage,locks}){
       const preference=detailMemoryPreferenceKey(key);
       return locked(async()=>{
         const saved=(await read(last))[last];
-        const clearCurrent=!enabled&&saved===key;
+        const clearCurrent=!enabled&&extensionNavigationKey(saved)===key;
         await storage.set({[preference]:enabled,...(clearCurrent?{[last]:null}:{})});
         const confirmed=await read(clearCurrent?[preference,last]:[preference]);
         if(confirmed[preference]!==enabled||(clearCurrent&&confirmed[last]!==null))
@@ -61,11 +69,11 @@ export function createExtensionDetailMemory({storage,locks}){
         return enabled;
       });
     },
-    restore(key,canRestore,open){
-      const preference=detailMemoryPreferenceKey(key);
+    restore(value,canRestore,open){
+      const preference=detailMemoryPreferenceKey(extensionNavigationKey(value));
       return locked(async()=>{
         const saved=await read([last,preference]);
-        if(saved[last]!==key)return false;
+        if(!sameExtensionNavigation(saved[last],value))return false;
         const eligibility=canRestore();
         if(eligibility==='invalid'){
           // Keep authoritative invalidation and cleanup in this transaction.
@@ -80,13 +88,13 @@ export function createExtensionDetailMemory({storage,locks}){
         }
         // Synchronous navigation while holding the lock: no late startup read
         // can open a superseded key or overwrite a newer document's selection.
-        open();return true;
+        return open()!==false;
       });
     },
     forget(key){
       const preference=detailMemoryPreferenceKey(key);
       return locked(async()=>{
-        if((await read(last))[last]===key)await storage.set({[last]:null});
+        if(extensionNavigationKey((await read(last))[last])===key)await storage.set({[last]:null});
         await storage.remove(preference);
       });
     }

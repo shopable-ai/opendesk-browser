@@ -46,8 +46,8 @@ export function verifyLocaleCatalogs(){
   for(const locale of SUPPORTED_LOCALES){
     const catalog=CATALOGS[locale];
     missing[locale]=canonical.filter(key=>typeof catalog[key]!=='string'||!catalog[key].trim());
-    extras[locale]=Object.keys(catalog).filter(key=>!Object.hasOwn(en,key));
-    placeholders[locale]=canonical.filter(key=>typeof catalog[key]==='string'&&signature(catalog[key])!==signature(en[key]));
+    extras[locale]=Object.keys(catalog).filter(key=>!Object.hasOwn(CATALOGS.en,key));
+    placeholders[locale]=canonical.filter(key=>typeof catalog[key]==='string'&&signature(catalog[key])!==signature(CATALOGS.en[key]));
   }
   return {missing,extras,placeholders,valid:SUPPORTED_LOCALES.every(locale=>!missing[locale].length&&!extras[locale].length&&!placeholders[locale].length)};
 }

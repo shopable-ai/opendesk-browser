@@ -192,7 +192,9 @@ const SHARE_KEYS=new Set(['vid','v','id','ep','episode','episode_number','p','bv
 let page=null,memberRecords=[],etag=null,storageReady=false,writing=false;
 let memberDirty=false,memberDraftRevision=0;
 let closed=false,stopped=false,pageEpoch=0,copyEpoch=0,eventTimer=null;
-let openingOfficial=false,uncertainOfficialRevision=null;
+let stopState=null;
+let openingOfficial=false;
+const uncertainOfficial=new Set();
 function reportMemberState(){bridge.setState?.({dirty:memberDirty,busy:writing});}
 function flash(text='',kind=''){
  const node=el('vp-flash');node.textContent=text;node.dataset.kind=kind;node.hidden=!text;
@@ -210,6 +212,15 @@ function shareUrl(u){
 }
 function paintLinkFeedback(text=''){
  const feedback=el('vp-copy-feedback');feedback.textContent=text;feedback.hidden=!text;
+}
+function paintOfficialState(){
+ const destination=page?.url?.href,uncertain=uncertainOfficial.has(destination);
+ const open=el('vp-open');
+ open.setAttribute('aria-disabled',String(!destination||!page?.context?.contentRevision||page?.watchProblem||
+   openingOfficial||uncertain));
+ el('vp-route-state').textContent=uncertain?'待核对':page?.watchProblem?'等待重新识别':destination?'可打开原站':'不可用';
+ el('vp-open-unknown').hidden=!uncertain;
+ el('vp-open-recover').hidden=!uncertain;
 }
 
 const previewMode=bridge.demoMode==='R04A_AUTHORIZED_MEDIA'&&
@@ -379,20 +390,24 @@ function paintPage(){
  const site=siteId?{id:siteId,name:ctx.siteName}:null;
  const url=page?.url;
  const recognized=ctx?.recognitionState==='recognized'&&Boolean(ctx.title);
- el('vp-title').textContent=stopped?'已停止识别':recognized?ctx.title:'未识别影片';
+ el('vp-title').textContent=stopState==='pending'?'正在停止识别':stopState==='unconfirmed'?'停止待核对':
+  stopped?'已停止识别':recognized?ctx.title:'未识别影片';
  el('vp-provider').textContent=site?.name||'未识别';
  el('vp-episode').textContent=recognized&&ctx.episode!=='unknown'?
   String(ctx.episode.label||'集数未知').slice(0,50):'集数未知';
- el('vp-page-state').textContent=stopped?'自动识别已停止':
+ el('vp-page-state').textContent=stopState==='pending'?'正在停止识别并等待在途的原站操作':
+  stopState==='unconfirmed'?'停止未确认，请重试停止并核对 Chrome 标签页':stopped?'自动识别已停止':
   page?.pending?'等待当前网页加载':page?.error||
   [statusText(ctx),recognized&&page?.watchProblem?'自动监听不可用，切集后请手动重新识别':''].filter(Boolean).join(' · ');
- el('vp-page-state').dataset.kind=page?.error?'error':
+ el('vp-page-state').dataset.kind=page?.error||stopState==='unconfirmed'?'error':
   ctx?.recognitionState==='recognized'?'ready':
   ctx?.recognitionState==='needs-confirmation'||ctx?.recognitionState==='changing'?'warn':'neutral';
- el('vp-route-state').textContent=site&&url?'可打开原站':'不可用';
  const open=el('vp-open');open.hidden=!site||!url;open.title=site&&url?url.href:'';
+ paintOfficialState();
  const copy=el('vp-copy');copy.hidden=copy.disabled=!site||!url||stopped;
- el('vp-stop').disabled=stopped||closed;
+ el('vp-stop').disabled=stopped&&stopState!=='unconfirmed'||closed;
+ el('vp-refresh').setAttribute('aria-disabled',String(stopState==='pending'));
+ el('vp-recheck').setAttribute('aria-disabled',String(stopState==='pending'));
  el('vp-recheck').hidden=closed||!(stopped||page&&(!recognized||page.watchProblem));
  el('vp-manual-wrap').hidden=true;
  el('vp-manual').value='';paintLinkFeedback();
@@ -416,9 +431,9 @@ function classify(error){
  return code?code+'：'+message:message;
 }
 async function refresh({resume=false}={}){
- if(closed||stopped&&!resume)return;
+ if(closed||stopState==='pending'||stopped&&!resume)return;
  if(eventTimer!==null){clearTimeout(eventTimer);eventTimer=null;}
- if(resume)stopped=false;
+ if(resume){stopped=false;stopState=null;}
  const ticket=++pageEpoch;
  orchestrator.cancel('DOCUMENT_CHANGE');page=null;paintPage();
  let watchProblem=false;
@@ -447,33 +462,39 @@ function invalidateAndSchedule(){
  if(eventTimer!==null)clearTimeout(eventTimer);
  eventTimer=setTimeout(()=>{eventTimer=null;void refresh();},230);
 }
-function stop(){
- if(stopped||closed)return;
- stopped=true;++pageEpoch;orchestrator.cancel('STOPPED');
+async function stop(){
+ if(closed||stopped&&stopState!=='unconfirmed')return;
+ stopped=true;stopState='pending';++pageEpoch;orchestrator.cancel('STOPPED');
  if(eventTimer!==null){clearTimeout(eventTimer);eventTimer=null;}
  const hadFocus=document.activeElement===el('vp-stop');
  page=null;paintPage();
  if(hadFocus)el('vp-recheck').focus();
- // The trusted Host releases its MutationObserver port; this response must
- // never turn an already stopped UI back on.
- void request('videoSVIP.stop',{}).catch(()=>{});
+ try{stopState=(await request('videoSVIP.stop',{}))?.stopped===true?null:'unconfirmed';}
+ catch{stopState='unconfirmed';}
+ if(!closed)paintPage();
 }
 async function openOfficial(){
- const revision=page?.context?.contentRevision,epoch=pageEpoch;
- if(!page?.url||!revision||openingOfficial||stopped||closed)return;
- if(uncertainOfficialRevision===revision){
-  paintLinkFeedback('上次打开结果未知，请先核对 Chrome 标签页。');return;
- }
- openingOfficial=true;
+ const destination=page?.url?.href,revision=page?.context?.contentRevision,epoch=pageEpoch;
+ if(!destination||!revision||page.watchProblem||openingOfficial||uncertainOfficial.has(destination)||stopped||closed)return;
+ openingOfficial=true;paintOfficialState();
  try{
   const result=await request('videoSVIP.openOfficial',{revision});
-  if(result?.opened!==true&&result?.preview!==true)
+  if(result?.targetObserved!==true&&result?.preview!==true)
    throw Object.assign(Error('Chrome 未确认原站标签页，请核对实际结果。'),{code:'E_OUTCOME_UNKNOWN'});
-  if(epoch===pageEpoch&&!closed)paintLinkFeedback(result.opened===true?'已打开原站标签页。':'预览已核对原站地址。');
+  if(epoch===pageEpoch&&!closed)paintLinkFeedback(result.targetObserved===true?'已检测到同一剧集的原站标签页。':'预览已核对原站地址。');
  }catch(error){
-  if(error?.code==='E_OUTCOME_UNKNOWN')uncertainOfficialRevision=revision;
-  if(epoch===pageEpoch&&!closed)paintLinkFeedback('无法确认打开原站。'+classify(error));
- }finally{openingOfficial=false;}
+  if(error?.code==='E_OUTCOME_UNKNOWN')uncertainOfficial.add(destination);
+  else if(epoch===pageEpoch&&!closed){
+   if(error?.code==='E_VIDEO_WATCH_UNAVAILABLE'){
+    page.watchProblem=true;
+    paintPage();
+   }
+   paintLinkFeedback('无法打开原站。'+classify(error));
+  }
+ }finally{
+  openingOfficial=false;
+  if(!closed)paintOfficialState();
+ }
 }
 async function share(){
  if(!page?.context?.siteId||!page.url||stopped)return;
@@ -570,9 +591,18 @@ for(const tab of root.querySelectorAll('[data-vp-tab]'))tab.addEventListener('cl
  el('vp-watch').hidden=mode!=='watch';el('vp-member').hidden=mode!=='member';
 });
 el('vp-refresh').addEventListener('click',()=>void refresh({resume:true}));
-el('vp-recheck').addEventListener('click',()=>void refresh({resume:true}));
+el('vp-recheck').addEventListener('click',()=>{
+ if(stopState==='pending')return;
+ if(document.activeElement===el('vp-recheck'))el('vp-refresh').focus();
+ void refresh({resume:true});
+});
 el('vp-stop').addEventListener('click',stop);
 el('vp-open').addEventListener('click',()=>void openOfficial());
+el('vp-open-recover').addEventListener('click',()=>{
+ if(!uncertainOfficial.delete(page?.url?.href))return;
+ paintOfficialState();
+ el('vp-refresh').focus({preventScroll:true});
+});
 el('vp-copy').addEventListener('click',()=>void share());
 el('vp-source-play')?.addEventListener('click',()=>{
  const state=orchestrator.readback();
@@ -581,7 +611,9 @@ el('vp-source-play')?.addEventListener('click',()=>{
  if(row)startOwned(row.source.sourceId,{allowFallback:!recover});
 });
 root.addEventListener('opendesk-page-changed',invalidateAndSchedule);
-window.addEventListener('focus',()=>{if(!stopped)invalidateAndSchedule();});
+window.addEventListener('focus',()=>{
+ if(page?.pending||page?.error)invalidateAndSchedule();
+});
 window.addEventListener('pagehide',()=>{
  closed=true;stopped=true;++pageEpoch;orchestrator.cancel('CLOSED');
  void request('videoSVIP.stop',{}).catch(()=>{});

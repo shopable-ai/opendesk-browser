@@ -265,7 +265,7 @@ test('authored and imported source stays in its slot; busy and untrusted switche
   await f.click('script-stop');await f.editor.host.completion;
 });
 
-test('Standard seeds JavaScript without exposing unavailable JSX/SFC modes',async t=>{
+test('The JavaScript-only acceptance editor keeps unavailable JSX/SFC modes hidden',async t=>{
   const f=await fixture(undefined,undefined,{initialSource:'',browserCompilerEnabled:false});t.after(()=>f.dispose());
   const initial=f.find('script-source').value;assert.match(initial,/page.title/);
   assert.equal(f.find('page-component-editor-tools').hidden,true);

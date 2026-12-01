@@ -182,7 +182,11 @@ const tabMemory=createSidebarTabMemory({
   storage:chrome.storage.local,
   debugEnabled,
   getActiveTab:()=>document.documentElement.dataset.opendeskTab,
-  selectTab:view=>taskWorkbench.navigate(view),
+  selectTab(view){
+    // Set the native startup presentation before React exposes the saved tab.
+    if(verifiedSidePanel&&view==='tools'&&!hasToolLocator)extensionCenter?.prepareDetailRestore();
+    return taskWorkbench.navigate(view);
+  },
   onError:error=>console.warn('Sidebar tab preference unavailable',error)
 });
 let scheduleUI=null,scheduleHost=null;
@@ -213,6 +217,9 @@ const nativeConnection=Object.freeze({
 // Create the complete interface before controllers attach their real hosts.
 const webflowAuto=Object.freeze({
   readBridgeState:()=>fixedPageChatBridge.readBridgeState(),
+  readDiagnostics:options=>fixedPageChatBridge.readDiagnostics(options),
+  verifyDiagnostics:fence=>fixedPageChatBridge.verifyDiagnostics(fence),
+  subscribeDiagnostics:listener=>fixedPageChatBridge.subscribeDiagnostics(listener),
   refreshBridge:(value,event)=>fixedPageChatBridge.refreshBridge(value,event),
   subscribeBridgeContext:listener=>fixedPageChatBridge.subscribeBridgeContext(listener),
   controlBridge:(value,event)=>fixedPageChatBridge.controlBridge(value,event),
@@ -263,9 +270,16 @@ const openTrustedUpdateReview=row=>{
       return sidebarTools.openOfficialReview(row.id,current)===true;
     })();
   };
+const hasToolLocator=Boolean(requestedToolId(hostUrl.href)||requestedPreviewId(hostUrl.href));
+const startupMount=hostUrl.pathname===`/${SIDEPANEL_DOCUMENT_PATH}`&&!hasToolLocator
+  ?document.getElementById('opendesk-react-app'):null;
+// Chrome still has to classify this document and read the last tab. Keep the
+// default Tasks page out of sight and out of the tab order until then.
+if(startupMount)startupMount.hidden=true;
 extensionList=mountSidebarApp(document,{debugEnabled,developerView,myView,toolView,providerSettings,
   nativeConnection,localeController,webflowAuto,
-  openNativeSettings:()=>chrome.tabs.create({url:chrome.runtime.getURL('native-agent/settings.html')}),
+  openNativeSettings:section=>chrome.tabs.create({url:chrome.runtime.getURL('native-agent/settings.html')+
+    (section==='local-agent'?'#local-agent':'')}),
   onNavigate:view=>reactNavigationRequest?.(view)??false,
   onOpenUpdateReview:openTrustedUpdateReview,
   onStopAppDebug:()=>void stopPanelDevelopment()});
@@ -285,6 +299,7 @@ extensionList.renderNavigation(pendingReactTab);
 // Only the positively verified Side Panel in the source tab's window responds.
 const fixedPageChatBridge=createChatGPTFixedBridgeHost({api:chrome,client:foundationClient,
   host:scriptEditor.host,currentPageTarget,bridgeHostId:hostInstanceId,
+  diagnosticRuntimeCurrent:()=>typeof developmentStatus?.runtimeCurrent==='boolean'?developmentStatus.runtimeCurrent:undefined,
   acquireRefresh:()=>{
     if(webflowRefreshHeld||!providerRuntime.developmentIdle()||!nativeAgentHost.developmentIdle())return null;
     webflowRefreshHeld=true;
@@ -328,9 +343,9 @@ const fixedPageChatBridgeListener=(message,sender,sendResponse)=>{
 chrome.runtime.onMessage.addListener(fixedPageChatBridgeListener);
 // Installed extensions retain their existing sandbox and SDK Hosts.
 let workflowView=null,promptConversation=null,bookmarkDisplayCache=null;
-const hasToolLocator=Boolean(requestedToolId(hostUrl.href)||requestedPreviewId(hostUrl.href));
 let currentToolSurface=initialToolSurface(hostUrl.pathname,hasToolLocator);
 const sidebarTools=createSidebarTools({displaySurface:()=>currentToolSurface,
+  onReturnToExtensionList:id=>extensionCenter?.exitAppUse(id),
   validateOwnPageTarget:(id,target)=>resolveAppPageTarget(id,target)!==null,providerRuntime,openAIProviderSettings:()=>extensionList?.openProviderSettings?.(),api:chrome,currentPageTarget,taskWorkbench,foundationClient,runHost:sharedRunHost,localeController,toolLocaleService,view:toolView,
   trustedAIProxyPilot:{enabled:true,version:TRUSTED_AI_PROXY_VERSION,mount:args=>extensionList.mountAIProxyPilot(args)},
   trustedKnowledgePilot:{enabled:true,mount:args=>{
@@ -512,7 +527,12 @@ async function startOfflineAcceptance(event){
     next?.disconnect();acceptanceError=error.message||'无法打开离线验收';
   }finally{acceptanceOpening=false;if(!shellClosed)renderDevelopment();}
 }
-const disposeDevelopment=installDevelopment?.({api:chrome,onStatus:value=>{developmentStatus=value;renderDevelopment();},
+const disposeDevelopment=installDevelopment?.({api:chrome,onStatus:value=>{
+  const changed=developmentStatus?.appliedRevision!==value?.appliedRevision||developmentStatus?.runtimeCurrent!==value?.runtimeCurrent;
+  developmentStatus=value;
+  if(changed)fixedPageChatBridge.diagnosticContextChanged();
+  renderDevelopment();
+},
   canReload:()=>!offlineAcceptance&&!acceptanceOpening&&providerRuntime.developmentIdle(),prepareReload:async()=>
   !sidebarTools.isDirty()&&nativeAgentHost.developmentIdle()&&await scriptEditor.prepareDevelopmentReload()&&nativeAgentHost.developmentIdle()});
 let sidebarSurface=false, draftImportAttached=false;
@@ -629,7 +649,7 @@ async function attachPanelPreview(windowId){
  * A tab is the complete local catalog; the Side Panel stays lightweight.
  * No new document allowlist, authority, or storage instance is introduced.
  */
-Promise.resolve(chrome.tabs.getCurrent?.()).then(async tab => {
+Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
   if(shellClosed)return;
   // Native Chrome context identity wins over tab-like heuristics; this keeps
   // the visible Developer/Tools tabs in a genuine Side Panel and prevents
@@ -637,6 +657,7 @@ Promise.resolve(chrome.tabs.getCurrent?.()).then(async tab => {
   const actualSidePanel=await isActualSidePanelContext({api:chrome,href:hostUrl.href});
   if(shellClosed)return;
   verifiedSidePanel=actualSidePanel;
+  extensionCenter?.onPanelContextResolved();
   if(openAcceptance)renderDevelopment();
   // Only the native Side Panel context can reinterpret a saved toolId
   // locator as a compact panel; legacy tab links stay PC presentation.
@@ -644,7 +665,6 @@ Promise.resolve(chrome.tabs.getCurrent?.()).then(async tab => {
   if(actualSidePanel||!tab?.id){
     sidebarSurface=true;
     if(actualSidePanel){
-      extensionCenter.onSidePanelVerified();
       // Count a verified Side Panel document, never React renders or SW wakeups.
       // The trusted collector deduplicates this canonical hostInstanceId on reload.
       try{void Promise.resolve(chrome.runtime.sendMessage({
@@ -667,6 +687,7 @@ Promise.resolve(chrome.tabs.getCurrent?.()).then(async tab => {
     startScheduledHost();
     await tabMemory.restore().catch(error=>console.warn('Sidebar tab restoration unavailable',error));
     if(shellClosed)return;
+    if(startupMount)startupMount.hidden=false;
     if(actualSidePanel){
       await sidebarTools.ready;
       if(shellClosed)return;
@@ -844,7 +865,12 @@ Promise.resolve(chrome.tabs.getCurrent?.()).then(async tab => {
     return;
   }
   sidebarTools.openTool(toolId,{initialPage:page});
-}).catch(error => console.warn('Tool tab surface unavailable',error));
+}).catch(error=>{
+  extensionCenter?.cancelDetailRestore();
+  console.warn('Tool tab surface unavailable',error);
+}).finally(()=>{
+  if(startupMount&&!shellClosed)startupMount.hidden=false;
+});
 // Native menu launch context is never posted to the sandbox. The trusted host
 // binds a one-shot ticket to the exact iframe instance first.
 async function receiveMenuLaunch(){

@@ -1,5 +1,34 @@
 # AI VIP Share 网站登录验收账本
 
+<a id="manual-7904-native-20261129"></a>
+
+## 2026-11-29 · 7904 原生侧栏复测
+
+在 ego「AI VIP Share Test 20261106」（Profile 1、TaskSpace 28）执行。实读扩展路径为仓库 `dist/development`，Origin 为 `chrome-extension://ccfcjegpkdlgbclopjmadlcjedelidmf`。「调试 → 本地开发服务」显示已连接，已应用 revision 为 `c5a1bb681ea09f027352527b1288949aff3cc7c0306be0e92d5a3fcbef60da1b`，与构建回执一致。「扩展 → AI VIP Share → 设置」实读已安装 1.4.44。仓库和开发产物内的发行包 SHA-256 均为 `a17b43ce0f9487cc2ddf4a5699849006d3e44453b3bcd599624295b88bcef9d7`。
+
+开始时 7898、7903、7904 均无监听。按项目原命令绑定实读 Origin 启动 7904（PID 55903），从「扩展 → AI VIP Share → 连接本机手测服务」进入新内存账本 `manual-303A3A0E`。服务健康检查通过，目标页为 [7904 模拟 VIP 工作台](http://127.0.0.1:7904/manual-session/)。
+
+| 用户操作 | 本轮原生观察 |
+| --- | --- |
+| 确认基线，预检并取消 | 目标站显示未登录。预检时服务端兑换数为 0，取消后仍为 0。 |
+| 再次预检并确认激活 | 服务端只记入 1 笔 `8354d3ee-0625-4e42-b65c-b79c0905c64b`，分配 `shared-a`、`a***@fixture.test`，模拟权益截至北京时间 18:55:47。普通刷新目标站仍未登录。 |
+| 继续登录并取消可信审阅 | 审阅显示精确的 7904 Origin 和两条 Cookie。取消回执为 `not-submitted`，标签数保持 1，原目标页刷新后仍未登录，兑换计数保持 1。 |
+| 主动再次登录并确认写入 | 可信回执为成功，两条均已写入并核验。新开的模拟站独立显示受控会话有效、公司共享账号 A、`a***@fixture.test`、模拟 VIP 有效。普通刷新后身份相同，服务端核验时间由 17:57:11 更新至 17:57:12。 |
+| 重开工具、直接开站，再关闭并重开原生侧栏 | 在目标站再次看到同一账号和有效模拟 VIP。兑换 ID、分配、20 次额度和两份会话日志的 ETag 均保持。原非 7904 日志 39 条、7960 字节，ETag 与操作前完全一致。7904 日志的原 6 条记录重算 ETag 与操作前一致，只追加一次取消和一次成功回执。 |
+| 等待另一次尚未提交的会话交付自然过期 | 18:01:23 实读「会话交付已过期，请重新获取」。继续写入入口撤下，原生审阅未出现，标签数、兑换数和会话日志 ETag 均未变。已建立的 7904 会话仍有效。 |
+
+主链通过，业务源码和安装包沿用现有版本。现有定向回归 14 项通过，覆盖 7904 隔离和只读切换、撤权阻止提交、过期批次停止、回应未知仅查询原兑换、会话未知拦截重放和旧回执保留。本机证据位于 `artifacts/sidebar-tools/ai-vip-share/manual-7904-20261129/`。
+
+收尾从「调试」切回应用时曾显示恢复记录暂不可核对。只读回查两份日志 ETag 一致，从扩展列表重开后恢复原权益和成功回执。收尾时原 watcher（PID 2073）已无进程，调试面板仍显示已连接和同一指纹。未验证后续热更新。7904 服务及本轮账本继续运行。
+
+### ChatGPT 实站接入条件与本轮结果
+
+当前 `REVIEWED_SERVICE` 为空。正式接入需有经审阅的固定 HTTPS 服务及同源的会员、预检、确认兑换、原笔状态四个端点。服务方本轮未提供可审阅的测试入口、当笔分配引用、获授权的认证方式或可对照的脱敏身份。现行续接代码处理服务端会话交付。官方网页登录和工作区邀请仍需与当笔分配建立接续。本轮未从侧栏发起 ChatGPT 实站登录。1.4.32 的历史登录记录未核验分配匹配或 Plus。[服务声明](../../src/service-links.js) · [当前接续代码](../../src/main.js)
+
+- 测试账号需要服务方确认账号使用授权、原登录方式及预期脱敏身份。从原侧栏发起后，在官网完成原认证，并用官网账号菜单对照同笔分配、在普通刷新后复核。承诺个人 Plus 时再从 ChatGPT 套餐或账单设置独立取证。[官方登录说明](https://help.openai.com/en/articles/7426629-why-cant-i-log-in-to-chatgpt) · [ChatGPT 账单设置](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
+- 工作区资格需要服务方提供官方邀请或目标工作区允许的认证入口、受邀账号及可对照的工作区标识。先核对已登录时的个人空间，再从 ChatGPT 账号菜单切换到目标空间，刷新后复核账号和当前空间。[Business 成员与工作区切换](https://help.openai.com/en/articles/8542216-managing-members-seat-types-and-roles-in-chatgpt-business) · [托管工作区身份与访问](https://help.openai.com/en/articles/9047883-getting-started-with-openai-identity-and-access-for-managed-workspaces)
+- API Platform Administration API 的文档范围是 API 组织资源。ChatGPT 网页会话和当前工作区以官网菜单实读取证。三秒内自动读取身份缺少已验证的接口和时延依据。[API Administration 文档](https://developers.openai.com/api/reference/administration/overview)
+
 <a id="manual-7904-native-1444"></a>
 
 ## 2026-11-20 本机模拟站手测与换码复验

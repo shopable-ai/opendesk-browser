@@ -22,7 +22,8 @@ test('two real Side Panel responders route a candidate execution to only its pre
    'an already bound Host keeps ownership while its Side Panel is temporarily hidden');
  assert.equal(routeChatGPTBridgeMessage({kind:'check-delivery',requestId:'same-request',bridgeHostId:'prepared-host'},'other-host'),null);
 });
-function harness({profiles=[],requestPermission=true,saveError=null,grantError=null,history=[],historyError=null,canRefresh=()=>true,acquireRefresh=()=>()=>{},refreshIdle=()=>true}={}){
+function harness({profiles=[],requestPermission=true,saveError=null,grantError=null,history=[],historyError=null,
+  diagnosticProbe,canRefresh=()=>true,acquireRefresh=()=>()=>{},refreshIdle=()=>true}={}){
   const installation={version:'1.1.1',manifestHash:'a'.repeat(64),contentHash:'b'.repeat(64),
     scriptId:'task:baidu.search.top3:1.1.1',revision:1,installationId:'real-install',generation:1};
   const scope={taskId:'baidu.search.top3',args:{query:'OpenDesk Browser',limit:3},targetUrl:'https://www.baidu.com/',installation};
@@ -43,6 +44,11 @@ function harness({profiles=[],requestPermission=true,saveError=null,grantError=n
   const api={runtime:{id:'extension',async sendMessage(msg){
     events.order.push(msg.kind);
     if(msg.protocol==='opendesk.web-task.v1'){
+      if(msg.kind==='diagnostic-read'){
+        assert.equal(msg.windowId,sender.tab.windowId);assert.deepEqual(msg.source,source);
+        return {ok:true,data:{fence:'40000000-0000-4000-8000-000000000001',validUntil:Date.now()+5000,
+          documentAlias:'fixture-document',events:[],requests:[]}};
+      }
       if(msg.kind==='history')return historyError?{ok:false,error:{code:'E_WEB_TASK_UNKNOWN',message:historyError}}:
         {ok:true,data:structuredClone(history)};
       if(msg.kind==='profiles-read')return {ok:true,data:{profiles:structuredClone(profiles)}};
@@ -63,6 +69,8 @@ function harness({profiles=[],requestPermission=true,saveError=null,grantError=n
   }},tabs:{onActivated:{addListener:fn=>{contextListener=fn;},removeListener(){}},
     query:async()=>[{...sender.tab}],get:async()=>({...sender.tab}),async sendMessage(tab,msg,options){
     assert.equal(tab,source.tabId);assert.equal(options.documentId,source.documentId);
+    if(msg.kind==='sidebar-probe'&&msg.diagnosticOnly===true)return diagnosticProbe({url:source.url,nonce:msg.nonce,
+      runtimeId:'extension',contentReady:true,observerAttached:true,siteReady:true,recovery:{allowed:true}});
     if(msg.kind==='sidebar-probe')return {ok:true,data:{url:source.url,nonce:msg.nonce,runtimeId:'extension',session:session(),recovery:{allowed:true,reason:'当前对话空闲且没有草稿'}}};
     if(msg.kind==='sidebar-refresh'){events.controls.push(msg);return {ok:true,data:{refreshing:true,nonce:msg.nonce}};}
     if(msg.kind==='sidebar-read')return {ok:true,data:session()};
@@ -110,6 +118,46 @@ function harness({profiles=[],requestPermission=true,saveError=null,grantError=n
     async approve(){const review=await bridge.prepareAutoGrant(scope);await bridge.approveAutoTask(review,{isTrusted:true});
       await bridge.setAutoEnabled(true,{isTrusted:true});}};
 }
+test('diagnostic Host requires matching listener evidence and leaves recovery to the original guard',async()=>{
+  let responder,refreshAllowed=true,throwGuard=false,guardCalls=0;
+  const h=harness({diagnosticProbe:probe=>responder(probe),canRefresh:()=>{
+    guardCalls++;if(throwGuard)throw Error('guard unavailable');return refreshAllowed;
+  }});
+  const reply=data=>({ok:true,data});
+  const transportError=(message,code)=>()=>{throw Object.assign(Error(message),{code});};
+  const cases=[
+    {response:reply,state:'ready',recovery:true,guards:1},
+    {response:transportError('The message port closed before a response was received.'),
+      state:'unknown',reason:'E_BRIDGE_PROBE_UNCONFIRMED',recovery:false,guards:0},
+    {response:probe=>reply({...probe,nonce:'another-probe',observerAttached:false}),
+      state:'unknown',reason:'E_BRIDGE_PROBE_UNCONFIRMED',recovery:false,guards:0},
+    {response:()=>({ok:false,error:{code:'E_BRIDGE_CONTEXT'}}),
+      state:'unknown',reason:'E_BRIDGE_PROBE_UNCONFIRMED',recovery:false,guards:0},
+    {response:transportError('test timeout','E_BRIDGE_TIMEOUT'),state:'unknown',reason:'E_BRIDGE_TIMEOUT',recovery:false,guards:0},
+    {response:transportError('Could not establish connection. Receiving end does not exist.'),
+      state:'disconnected',reason:'E_BRIDGE_DISCONNECTED',recovery:false,guards:0},
+    {response:probe=>reply({...probe,observerAttached:false}),state:'disconnected',reason:'E_BRIDGE_DISCONNECTED',
+      recovery:true,guards:1},
+  ];
+  for(const {response,state,reason,recovery,guards} of cases){
+    responder=response;guardCalls=0;
+    const checked=await h.bridge.readDiagnostics();
+    assert.equal(checked.ok,true);
+    const probe=checked.data.probe;
+    assert.deepEqual([probe.state,probe.reason,probe.recoveryAllowed,guardCalls],[state,reason,recovery,guards]);
+  }
+  refreshAllowed=false;
+  for(const unavailable of [false,true]){
+    throwGuard=unavailable;
+    const {data:{probe}}=await h.bridge.readDiagnostics();
+    assert.equal(probe.state,'disconnected');
+    assert.equal(probe.recoveryAllowed,false);
+    assert.equal(probe.recoveryReason,'E_BRIDGE_REFRESH_BLOCKED');
+  }
+  assert.deepEqual(h.events.controls,[]);assert.deepEqual(h.events.starts,[]);
+  assert.deepEqual(h.events.gates,[]);assert.deepEqual(h.events.profileWrites,[]);
+  h.bridge.dispose();
+});
 test('trusted approval then two independent candidates use original Host, durable result and original-chat delivery once each',async()=>{
   const h=harness();await h.approve();
   const a=await h.run(h.next('wf-host-first1')),b=await h.run(h.next('wf-host-second'));

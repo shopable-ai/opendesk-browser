@@ -235,7 +235,7 @@ function ToolHeaderActions({view,field,available}) {
 
 
 export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,locale='zh-CN',
-  trustedControls=null,active=true,showListBack=true,renderNotifications=true}) {
+  trustedControls=null,trustedSettingsControls=null,active=true,showListBack=true,renderNotifications=true}) {
   const snapshot = React.useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
   const previewStatus=snapshot.fields['sidebar-tool-readonly-banner'];
   const marketReview = snapshot.market?.review ?? null;
@@ -784,6 +784,7 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
 </ToolField>
 <ToolField as="section" id="sidebar-tool-settings-view" aria-label="工具设置" hidden={true}>
 <section className="sidebar-tool-settings-product" aria-label={snapshot.labels.extensionSettings}>
+{trustedSettingsControls}
 <ToolField as="button" type="button" id="sidebar-tool-adblock-product-settings"
   className="od-button od-button--secondary" hidden={true}>{"广告拦截设置"}</ToolField>
 <ToolField as="div" id="sidebar-tool-toc-language" className="sidebar-tool-language-row" hidden={true}>

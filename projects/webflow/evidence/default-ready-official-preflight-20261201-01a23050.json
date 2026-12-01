@@ -1,0 +1,89 @@
+{
+  "taskId": "OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY",
+  "threadId": "01a23050-6471-7030-bf5d-36ea68797654",
+  "checkpointAt": "2026-12-01T07:51:17.098473+00:00",
+  "productStatus": "NOT_ACCEPTED",
+  "goalStatus": "active",
+  "phase": "User requested new chat for goal and critical UI test refinement; no further product operations by source owner",
+  "official": {
+    "surface": "logged-in eGo shared Profile / dist/development",
+    "aSends": 2,
+    "approvalClicks": 1,
+    "bSends": 0,
+    "firstCandidate": "webflow-r11-ego-2709c1f0-84dc-43a1-8a83-5e7a56488cc5",
+    "firstOutcome": "no durable Ledger/Run/Result; fenced as unwitnessed/historical; exact failure branch not recorded",
+    "candidate": "webflow-r11-plain-3b34e137-57c0-4056-9542-5ab3714dc289",
+    "requestId": "dc0417cd-359f-4820-aa5b-782bf6642248",
+    "runId": "ac8072ae-0592-436c-b0a2-f26a78f9122e",
+    "resultId": "11153006-5524-46d1-a00c-f781f7526c31",
+    "outcome": "E_ACTION_STATE_NOT_REACHED at fill; committed=true,stateReached=false,effect_unknown; no Send command; B released",
+    "replay": "PROHIBITED; query exact original request only",
+    "aSideEffects": "two original requests total, empty draft, no added backfill",
+    "runEvidence": "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-r11-official-ego.HQ4JnU/15-plain-run-failure.json",
+    "screenshot": "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-r11-official-ego.HQ4JnU/14-official-run-failed-private.png",
+    "runtimeAtApproval": {
+      "grayDove": "2.0.6",
+      "webflow": "1.0.0",
+      "task": "0.2.2",
+      "extensionId": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+      "appliedRevision": "98e16e62f036fbfa843a57303873ca3db61cf1f8497965114f1be075c6a6108e"
+    },
+    "currentAppliedRevision": "NOT_RECHECKED after source changes",
+    "revocation": "NOT_TESTED"
+  },
+  "repair": {
+    "reproduction": "modern ProseMirror P/BR paragraphs render five innerText newlines for two input newlines",
+    "sdk": "strict plain paragraph contenteditable fill/inputValue through original packaged Locator; no extra USER_SCRIPT permission",
+    "task": "new immutable 0.2.3, explicit optional install only, Web Flow none only; shared eGo Task not upgraded",
+    "sourceHash": "05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c",
+    "manifestHash": "fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b",
+    "liveSourceDiagnostic": "official unsent p4 only, exact blank lines and emoji readback; not actual installed Controller execution",
+    "diagnosticEvidence": [
+      "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-r11-official-ego.HQ4JnU/18-fill-fix-live.json",
+      "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-r11-official-ego.HQ4JnU/22-live-plain-input-value.json"
+    ],
+    "nodeEvidence": [
+      {
+        "path": "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-r11-official-ego.HQ4JnU/23-wiring-regression.tap",
+        "pass": 110,
+        "fail": 0
+      },
+      {
+        "path": "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-r11-official-ego.HQ4JnU/25-review-regression.tap",
+        "pass": 128,
+        "fail": 0
+      }
+    ],
+    "knownEarlierTestFailure": "24-admission health fixture raced optional candidate initialization; fixture waited exact candidate, then 25 passed; not product regression",
+    "newBuild": "NOT_RUN",
+    "newNativeControllerChain": "NOT_TESTED"
+  },
+  "resources": {
+    "egoSpace": 48,
+    "egoFinished": true,
+    "egoKeep": [
+      "p1"
+    ],
+    "aUrl": "https://chatgpt.com/c/6b0e734f-b1b8-83e8-9b8c-9eec0e2ef796",
+    "cftProfile": "test-chatgpt-05",
+    "cftStoppedAndReleased": true,
+    "nativeUiReleased": true,
+    "cftLogin": "not established; cookies imported once; do not repeat login request as the first step",
+    "watcherPid": 54727,
+    "watcherOutput": "/Users/shopme/Documents/workspace/opendesk-browser/dist/development",
+    "head": "84160d69200d924aee08f0ecd4f74770969412b4"
+  },
+  "scores": {
+    "默认交付与 Task 供应": "NOT_SCORED",
+    "Runtime 就绪与隔离": "NOT_SCORED",
+    "页面监听": "NOT_SCORED",
+    "持久消息及实际执行": "NOT_SCORED",
+    "兼容恢复与权限安全": "NOT_SCORED",
+    "验证与性能证据": "NOT_SCORED",
+    "arithmeticMean": "NOT_SCORED"
+  },
+  "commit": null,
+  "stagedFiles": [],
+  "parallelProtection": "No branch/worktree/PR/push; no parallel source, browser/profile lease or Native pairing changed; source chat stops product work after handoff",
+  "next": "Refine native Goal and critical UI conditions, then minimal exact-candidate repair acceptance per latest user scope; preserve deferred diagnostics UI, final performance matrix and R12.1 redo"
+}

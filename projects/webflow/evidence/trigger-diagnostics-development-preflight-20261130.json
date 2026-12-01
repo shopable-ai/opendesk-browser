@@ -1,0 +1,81 @@
+{
+  "stage": "diagnostic acceptance preflight",
+  "observedAtUtc": "2026-11-30T12:24:21Z",
+  "developmentCandidate": {
+    "mode": "continuous development",
+    "output": "dist/development",
+    "extensionId": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+    "extensionVersion": "2.0.0",
+    "candidateRevisionOnDisk": "746173b45adc6ea3433e41c745a2d015259e65c2378fe95c33d7bc9ccf1773c6",
+    "revisionReportedByLiveSidePanel": "5abb4fcd3a3178f3daf4f0972e64edfe167de921cf6e6f970bc1dfcbfe30a806",
+    "webFlowPackageVersionOnDisk": "1.0.1",
+    "webFlowVersionInLiveSidePanel": "1.0.0",
+    "fixedTaskCatalogObservation": "ChatGPT 新对话 v0.2.2 · 本地可用 · 已安装",
+    "fixedTaskInstallationIdentityVerified": false,
+    "hostRevisionVerified": false,
+    "statusFromLiveSidePanel": "源码已编译；任务、原生请求或未知结果仍未释放，自动刷新已延后。"
+  },
+  "operations": [
+    "Opened the native Side Panel using the installed extension's task catalog button in the diagnostic TaskSpace.",
+    "Opened installed Web Flow in the real Extensions tab and read its version and runtime-menu label.",
+    "Read the existing local development service status from the Debug tab."
+  ],
+  "runtimeMenuLabel": "运行与授权：当前任务、任务授权及使用说明",
+  "scope": {
+    "dedicatedChatGPTConversationConfirmedInTaskWindow": false,
+    "listenerAndCollectionConfirmed": false,
+    "historicalRequestReplayed": false,
+    "newCandidateSubmittedByThisPreflight": false,
+    "taskApprovedByThisPreflight": false,
+    "refreshSafetyGuardForced": false
+  },
+  "evidenceLimit": "The live UI proves the previous revision is still open and development refresh is waiting. It does not exercise the diagnostic candidate or establish authoritative side-effect counts.",
+  "refreshGuardFollowup": {
+    "taskSpace": 11,
+    "liveDebugStatus": "正在应用源码更新…",
+    "persistedIdleCheck": {
+      "nativeLedgerStateCounts": {},
+      "currentRun": false,
+      "preview": false,
+      "journalBlockerCounts": {},
+      "transactionMode": "readonly"
+    },
+    "otherSidePanelDraftGuardObserved": true,
+    "exactReloadBlockerVerified": false
+  },
+  "d07Fixture": {
+    "scope": "Isolated browser fixture with synthetic receipts",
+    "keyboardFocus": ["当前任务", "事件与诊断", "当前任务", "事件与诊断", "事件与诊断", "事件与诊断", "本次诊断"],
+    "keys": ["Home", "ArrowLeft", "ArrowRight", "End", "Enter", "Space", "Tab"],
+    "widthsCssPx": [320, 360],
+    "selectedTabStops": 1,
+    "tabpanelAssociationVerified": true,
+    "focusVisibleAndWithinViewport": true,
+    "horizontalOverflowPx": 0,
+    "screenshots": ["diagnostics-fixture-d07-320.png", "diagnostics-fixture-d07-360.png"]
+  },
+  "latestCandidateRead": {
+    "extensionId": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+    "sessionAppliedRevision": "5abb4fcd3a3178f3daf4f0972e64edfe167de921cf6e6f970bc1dfcbfe30a806",
+    "servedRevision": "98071974945109cb352dd0f742be2fc2da0d5db7ce6ac33f0496f54b6dac112f",
+    "nativeSidePanelContextCount": 5,
+    "changedFixedRuntimeFiles": ["agents/chatgpt-fixed-bridge.js", "native-agent/transport.js", "sw.js"],
+    "allHostReadinessVerified": false
+  },
+  "targetedDiagnosticsFixtureRegression": {
+    "passed": 112,
+    "failed": 0,
+    "files": ["diagnostic-ledger.test.mjs", "trigger-diagnostics.test.mjs", "chatgpt-background-ingress.test.mjs"]
+  },
+  "acceptance": {
+    "D01": "NOT_TESTED",
+    "D02": "NOT_TESTED",
+    "D03": "NOT_TESTED",
+    "D04": "NOT_TESTED",
+    "D05": "NOT_TESTED",
+    "D06": "NOT_TESTED",
+    "D07": "NOT_TESTED",
+    "candidateScreenshots": [],
+    "independentReview": "NOT_TESTED"
+  }
+}

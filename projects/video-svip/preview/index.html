@@ -58,6 +58,7 @@
 <p id="demo-pending" role="status" aria-live="polite">没有挂起的识别请求。</p>
 <button class="demo-case" type="button" data-demo="unrecognized" aria-pressed="false">一般识别失败 · 无可信标题</button>
 <button class="demo-case" type="button" data-demo="inspectfail" aria-pressed="false">读取失败 · 可恢复</button>
+<button class="demo-case" type="button" data-demo="openunknown" aria-pressed="false">原站打开结果未知</button>
 <button id="demo-conflict" class="demo-case" type="button">模拟其他窗口更新到期记录</button>
 <button id="demo-writefail" class="demo-case" type="button" aria-pressed="false">模拟保存失败：关</button>
 <p id="demo-storage-status" role="status" aria-live="polite">演示记录仅在本页内存中；刷新页面会重置。</p>
@@ -75,6 +76,8 @@
     <p id="vp-page-state" class="vp-state" role="status" aria-live="polite">正在读取活动文档</p>
     <div class="vp-actions vp-main-actions"><button id="vp-open" class="vp-primary" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>原站观看</span></button><button id="vp-copy" class="vp-icon" type="button" disabled title="复制当前视频链接" aria-label="复制当前视频链接"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><button id="vp-refresh" class="vp-icon" type="button" title="重新识别／恢复自动识别" aria-label="重新识别／恢复自动识别"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg></button><button id="vp-stop" class="vp-icon" type="button" title="停止自动识别和授权样片" aria-label="停止自动识别和授权样片"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
     <button id="vp-recheck" class="vp-secondary" type="button" hidden>重新识别</button>
+    <p id="vp-open-unknown" class="vp-state" data-kind="warn" role="alert" hidden>上次打开结果未知。请核对浏览器标签页；确认没有打开当前剧集后，才允许重试。</p>
+    <button id="vp-open-recover" class="vp-secondary" type="button" hidden aria-describedby="vp-open-unknown">已核对，允许手动重试</button>
     <p id="vp-copy-feedback" class="vp-state" role="status" hidden></p>
     <label id="vp-manual-wrap" class="vp-manual" hidden>手动复制链接<input id="vp-manual" readonly aria-label="手动复制的视频网页链接"></label>
     <details id="vp-evidence" class="vp-help"><summary>识别依据</summary><p id="vp-evidence-text">等待 Host 识别结果。</p></details>
@@ -113,9 +116,10 @@
 (function(){
 'use strict';
 const base='https://v.qq.com/x/cover/mzc00200aaogpgh/c4102y7ahdb.html',bURL='https://www.bilibili.com/bangumi/play/ep3854821';
-const allowed=new Set(["tencent","bilibili","youtube","switch","total","changing","unsupported","permission","watchfail","iframe","storagefail","loading","unrecognized","inspectfail","r04a-success","r04a-fallback","r04a-unavailable","r04a-unauthorized","r04a-region","r04a-entitlement","r04a-manual","r04a-unknown"]),q=new URLSearchParams(location.search);
+const allowed=new Set(["tencent","bilibili","youtube","switch","total","changing","unsupported","permission","watchfail","iframe","storagefail","loading","unrecognized","inspectfail","openunknown","r04a-success","r04a-fallback","r04a-unavailable","r04a-unauthorized","r04a-region","r04a-entitlement","r04a-manual","r04a-unknown"]),q=new URLSearchParams(location.search);
 let scene=allowed.has(q.get('scene'))?q.get('scene'):'tencent',rows=[],etag='0'.repeat(64),watching=false,paused=false;
 let revision=0,writeFails=false,memberState={dirty:false,busy:false};
+let simulatedUnknownOpen=false;
 const pending=[];
 const bumpEtag=()=>{etag=(++revision).toString(16).padStart(64,'0');};
 const root=document.getElementById('tool-root'),fixture=document.querySelector('.fixture'),hint=document.getElementById('demo-guidance');
@@ -133,6 +137,7 @@ const tip={
  loading:'正在识别：请求已挂起。可先选“同 URL 换片”显示 B，再点“返回挂起的识别响应”检验迟到的 A；也可先 Stop。',
  unrecognized:'没有可信标题或当前选集。请打开视频播放页，再点击重新识别。',
  inspectfail:'模拟读取失败。选择“腾讯视频 · 已识别”后重新识别，可恢复；不会伪造成功结果。',
+ openunknown:'首次原站开页会模拟丢失回执。重新识别不会重试；核对后解锁，再手动点击原站观看。',
  'r04a-success':'自制授权视频：用户点击播放后，必须有实际视频帧与 currentTime 前进。',
  'r04a-fallback':'来源 A 为真实不存在的文件；来源 B 为合法自制媒体。浏览器如需要新用户手势，请手动点击 B。',
  'r04a-unavailable':'两个实际媒体请求均失败；不能显示播放成功。',
@@ -167,6 +172,7 @@ for(const mode of ['r04a-success','r04a-fallback','r04a-unavailable','r04a-unaut
  'r04a-region','r04a-entitlement','r04a-manual','r04a-unknown'])page[mode]=fixtureDemo;
 page.storagefail=page.tencent;
 page.loading=page.tencent;
+page.openunknown=page.tencent;
 function paintPending(){
  document.getElementById('demo-release').disabled=pending.length===0;
  document.getElementById('demo-pending').textContent=pending.length?
@@ -196,6 +202,10 @@ window.OpenDeskTool={root,demoMode:"R04A_AUTHORIZED_MEDIA",demoScene:scene,setSt
   const current=page[scene];
   if(paused||scene==='permission'||current?.recognitionState!=='recognized'||args.revision!==current.contentRevision)
    throw Object.assign(Error('原站地址已失效'),{code:'E_DOCUMENT_STALE'});
+  if(scene==='openunknown'&&!simulatedUnknownOpen){
+   simulatedUnknownOpen=true;
+   throw Object.assign(Error('模拟：未收到标签页打开回执'),{code:'E_OUTCOME_UNKNOWN'});
+  }
   return {preview:true};
  }
  if(op==='videoSVIP.inspect'){

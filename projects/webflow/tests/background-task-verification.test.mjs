@@ -171,6 +171,21 @@ test('trusted core health distinguishes boot, registration and a separately revi
       scope:{capabilities:manifest.permissions,siteOrigins:manifest.siteOrigins,networkOrigins:[]}}};
   f.rows.set(installationKey,installed);
   assert.equal((await read()).state,'ready');
+  const next=PACKAGED_TASK_RESOURCES.find(row=>row.taskId===release.taskId&&row.version==='0.2.3');
+  const nextKey=taskKey(f.namespace,next.taskId,next.version);
+  for(let i=0;i<100&&!f.rows.has(nextKey);i++)await new Promise(setImmediate);
+  assert.ok(f.rows.has(nextKey));
+  f.rows.set(installationKey,{...installed,version:next.version,manifestHash:next.manifestHash,
+    scriptId:taskScriptId(next.taskId,next.version)});
+  assert.deepEqual((await read()).taskCapability,{state:'ready',version:'0.2.3'});
+  const scope={...f.scope,taskId:release.taskId,targetUrl:'https://chatgpt.com/',
+    args:{prompt:'paragraph\n\nmarker',send:true},returnMode:'none'};
+  const verified=await f.verify(scope);
+  assert.equal(verified.installation.contentHash,next.sourceHash);
+  for(const returnMode of [undefined,'draft','send'])
+    await assert.rejects(f.verify({...scope,returnMode}),{code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
+  await assert.rejects(f.verify({...scope,installation:{...verified.installation,contentHash:release.sourceHash}}),{code:'E_BRIDGE_REVISION'});
+  f.rows.set(installationKey,installed);
   f.rows.set(installationKey,{...installed,enabled:false});
   assert.deepEqual((await read()).failureReason,{stage:'taskCapability',code:'E_TASK_DISABLED'});
   f.rows.delete(installationKey);

@@ -6,7 +6,8 @@ const fail=(code,message)=>Object.assign(new Error(message),{code});
 // This exact self-contained function is serialized into the ISOLATED world of
 // ONE captured Chrome document. Tool JS cannot supply selectors, JS or tab IDs.
 // It never touches media elements, credentials, streams, network or player APIs.
-export function pageVideoSVIP(mode,site,nonce='') {
+export function pageVideoSVIP(mode,site,binding='') {
+  const watchKey='__opendeskSVIPObserver_v2';
   const bound=()=>{
     try{
       const url=new URL(location.href),host=url.hostname.toLowerCase();
@@ -18,54 +19,93 @@ export function pageVideoSVIP(mode,site,nonce='') {
   };
   if(!bound())return {ok:false,reason:'site-changed'};
   if(mode==='watch-on'){
-    const key='__opendeskSVIPObserver_v1';
-    try{globalThis[key]?.close?.();}catch{}
-    delete globalThis[key];
+    const nonce=binding,navigation=globalThis.navigation;
     const runtime=globalThis.chrome?.runtime;
     if(typeof nonce!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(nonce)||
        typeof runtime?.connect!=='function'||typeof MutationObserver!=='function'||
-       !document.documentElement)return {ok:true,watching:false};
+       !document.documentElement)return {ok:true,started:false};
+    // A delayed injection from a stopped panel must not replace an observer
+    // already established under a different nonce in this document.
+    const watches=globalThis[watchKey]??=new Map();
+    if(watches.has(nonce))return {ok:true,started:false};
     // Compare the same reviewed recognition snapshot used by inspect. Comment,
     // danmaku and player animation mutations must not invalidate the sidebar.
     const fingerprint=()=>JSON.stringify(bound()?readSnapshot():{ok:false,reason:'site-changed'});
-    let previous=fingerprint(),previousUrl=location.href;
-    let port,timer=null,urlTimer=null,closed=false;
+    let previous,previousUrl;
+    let port,timer=null,urlTimer=null,acceptTimer=null,closed=false,accepted=false;
+    const notifyIfChanged=()=>{
+      if(closed)return;
+      const next=fingerprint(),url=location.href;
+      if(next===previous&&url===previousUrl)return;
+      previous=next;previousUrl=url;
+      try{port.postMessage({nonce,kind:'changed'});}catch{close();}
+    };
     const schedule=()=>{
-      if(closed||timer!==null)return;
+      if(closed)return;
+      if(timer!==null)return;
       timer=setTimeout(()=>{
         timer=null;
-        if(closed)return;
-        const next=fingerprint(),url=location.href;
-        if(next===previous&&url===previousUrl)return;
-        previous=next;previousUrl=url;
-        try{port.postMessage({nonce,kind:'changed'});}catch{close();}
+        notifyIfChanged();
       },180);
     };
     const observer=new MutationObserver(schedule);
     const close=()=>{
       if(closed)return;
       closed=true;observer.disconnect();
+      navigation?.removeEventListener('currententrychange',schedule);
       if(timer!==null)clearTimeout(timer);
       if(urlTimer!==null)clearInterval(urlTimer);
+      if(acceptTimer!==null)clearTimeout(acceptTimer);
       timer=null;
-      if(globalThis[key]?.port===port)delete globalThis[key];
+      watches.delete(nonce);
+      if(watches.size===0&&globalThis[watchKey]===watches)delete globalThis[watchKey];
       try{port?.disconnect();}catch{}
     };
     try{
       port=runtime.connect({name:'opendesk.video-svip.watch.v1'});
       port.onDisconnect.addListener(close);
-      observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,
-        attributes:true,attributeFilter:['class','id','title','href','aria-current','aria-selected','data-video-title','data-episode','data-current-episode','data-episode-number','data-season-number','content']});
-      // pushState can change the URL without any DOM mutation or popstate.
-      if(typeof setInterval==='function')urlTimer=setInterval(()=>{
-        if(location.href!==previousUrl)schedule();
-      },500);
-      globalThis[key]={port,close};
+      port.onMessage.addListener(message=>{
+        if(closed||accepted||message?.nonce!==nonce||message.kind!=='accepted')return;
+        clearTimeout(acceptTimer);acceptTimer=null;
+        try{
+          previous=fingerprint();previousUrl=location.href;
+          observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,
+            attributes:true,attributeFilter:['class','id','title','href','aria-current','aria-selected','data-video-title','data-episode','data-current-episode','data-episode-number','data-season-number','content']});
+          navigation?.addEventListener('currententrychange',schedule);
+          // Polling also covers browsers that lack the Navigation API.
+          if(typeof setInterval==='function')urlTimer=setInterval(()=>{
+            if(location.href!==previousUrl)schedule();
+          },500);
+          accepted=true;
+          port.postMessage({nonce,kind:'observing'});
+        }catch{close();}
+      });
+      watches.set(nonce,{close,isReady:()=>accepted&&!closed});
+      // A panel can leave before its onConnect runs. A receiver without this
+      // session must ignore the port, so the sender owns this cleanup bound.
+      acceptTimer=setTimeout(close,1000);
       port.postMessage({nonce,kind:'ready'});
-      return {ok:true,watching:true};
-    }catch{close();return {ok:true,watching:false};}
+      return {ok:true,started:true};
+    }catch{close();return {ok:true,started:false};}
   }
-  if(mode!=='inspect')return {ok:false,reason:'unsupported-mode'};
+  if(mode==='open-official'){
+    if(location.href!==binding?.url||Date.now()>=binding.deadline||document.prerendering)
+      return {ok:false,reason:'site-changed'};
+    if(globalThis[watchKey]?.get(binding.nonce)?.isReady()!==true)return {ok:false,reason:'watch-unavailable'};
+    const {ok,...snapshot}=readSnapshot();
+    if(!ok||JSON.stringify(snapshot)!==binding.snapshot)return {ok:false,reason:'site-changed'};
+    const destination=new URL(binding.destination),source=new URL(location.href);
+    if(destination.protocol!=='https:'||destination.origin!==source.origin||destination.pathname!==source.pathname||
+       destination.username||destination.password||destination.hash||site.id==='fixture')
+      return {ok:false,reason:'site-changed'};
+    // Keep the live DOM check and dispatch in one renderer task. No opener
+    // from creation also prevents Chrome from cloning sessionStorage.
+    if(Date.now()>=binding.deadline||document.visibilityState==='hidden')return {ok:false,reason:'site-changed'};
+    try{
+      window.open(destination.href,'_blank','noopener,noreferrer');
+      return {ok:true,dispatched:true};
+    }catch{return {ok:false,reason:'open-unconfirmed'};}
+  }else if(mode!=='inspect')return {ok:false,reason:'unsupported-mode'};
   return readSnapshot();
   function readSnapshot(){
   const trim=value=>String(value??'').replace(/\s+/g,' ').trim().slice(0,180);
@@ -105,13 +145,13 @@ export function pageVideoSVIP(mode,site,nonce='') {
     const candidate=cleanTitle(trim(document.title));
     if(!badTitle(candidate)){title=candidate;titleSource='document-title';titleConfidence='low';titleSelector='title';}
   }
-  let titleConflict=false,titleAgreement='';
+  let titleConflict=false,titleAgreement=null;
   if(site.id==='tencent'){
     const intro=document.querySelector('div.intro-title[title]');
     const heading=document.querySelector('h2.player-play-title__title');
     const series=cleanTitle(intro?.getAttribute('title'));
     const playing=cleanTitle(text(heading)).replace(/\s+第\s*\d{1,4}\s*[集话]\s*$/,'').trim();
-    titleAgreement=series+'|'+playing;
+    titleAgreement=[series,playing];
     if(!badTitle(series)&&!badTitle(playing)&&series!==playing){
       titleConflict=true;title='';titleSource='none';titleConfidence='none';
       titleSelector='conflict:tencent-title';
@@ -224,13 +264,8 @@ export function pageVideoSVIP(mode,site,nonce='') {
   const state=!title?'unrecognized':titleConfidence!=='high'?'needs-confirmation':'recognized';
   const reason=titleConflict?'title-conflict':!title?'title-not-found':titleConfidence!=='high'?'weak-title-evidence':
     episode==='unknown'?'episode-unknown':'site-evidence';
-  // Non-security fingerprint only; the Host independently binds documentId.
-  const snapshot=[location.href,titleSource==='document-title'?document.title:'',title,titleSource,titleSelector,titleAgreement,
-    episode==='unknown'?'unknown':episode.label,episodeSource].join('|');
-  let hash=2166136261;
-  for(let i=0;i<snapshot.length&&i<1024;i++)hash=Math.imul(hash^snapshot.charCodeAt(i),16777619)>>>0;
   return {ok:true,title,titleSource,titleConfidence,episode,episodeConfidence,
-    recognitionState:state,recognitionReason:reason,contentRevision:hash.toString(16).padStart(8,'0'),
+    recognitionState:state,recognitionReason:reason,titleAgreement,
     evidence:{title:titleSelector.slice(0,80),episode:episodeSource.slice(0,80)}};
   }
 }
@@ -246,8 +281,7 @@ function rootFrame(frames,target){
 function checkRead(rows,target){
   const row=Array.isArray(rows)?rows.find(x=>x?.documentId===target.documentId&&x?.frameId===0):null;
   const data=row?.result;
-  if(!data||data.ok!==true||typeof data.contentRevision!=='string'||
-     !/^[a-f0-9]{8}$/.test(data.contentRevision)||
+  if(!data||data.ok!==true||
      typeof data.title!=='string'||data.title.length>180||
      !['high','medium','low','none'].includes(data.titleConfidence)||
      !['site-selector','metadata','document-title','none'].includes(data.titleSource)||
@@ -258,16 +292,25 @@ function checkRead(rows,target){
        (data.episode.season===null||Number.isInteger(data.episode.season)&&data.episode.season>=1&&data.episode.season<=100)&&
        typeof data.episode.label==='string'&&data.episode.label.length<=50)||
      typeof data.recognitionReason!=='string'||data.recognitionReason.length>64||
+     !(data.titleAgreement===null||Array.isArray(data.titleAgreement)&&data.titleAgreement.length===2&&
+       data.titleAgreement.every(title=>typeof title==='string'&&title.length<=180))||
      !data.evidence||typeof data.evidence.title!=='string'||data.evidence.title.length>80||
      typeof data.evidence.episode!=='string'||data.evidence.episode.length>80)
     throw fail('E_VIDEO_READBACK','无法验证与活动文档绑定的视频识别结果');
   // Return only reviewed fields. Untrusted DOM must not append secret fields.
+  const episode=data.episode==='unknown'?'unknown':{
+    season:data.episode.season,number:data.episode.number,label:data.episode.label};
   return {title:data.title,titleSource:data.titleSource,titleConfidence:data.titleConfidence,
-    episode:data.episode,episodeConfidence:data.episodeConfidence,
+    episode,episodeConfidence:data.episodeConfidence,
     recognitionState:data.recognitionState,recognitionReason:data.recognitionReason,
-    contentRevision:data.contentRevision,evidence:{title:data.evidence.title,episode:data.evidence.episode}};
+    titleAgreement:data.titleAgreement,evidence:{title:data.evidence.title,episode:data.evidence.episode}};
 }
-async function injection(api,target,site,mode,nonce=''){
+async function recognitionRevision(target,snapshot){
+  const bytes=new TextEncoder().encode(JSON.stringify([target.tabId,target.documentId,target.url,snapshot]));
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+async function injection(api,target,site,mode,...args){
   let rows;
   try{
     // Withheld Chrome site access can leave executeScript pending instead of
@@ -276,15 +319,15 @@ async function injection(api,target,site,mode,nonce=''){
        !await api.permissions.contains({origins:[target.origin+'/*']}))
       throw Error('Missing host permission');
     rows=await api.scripting.executeScript({target:{tabId:target.tabId,documentIds:[target.documentId]},
-      world:'ISOLATED',func:pageVideoSVIP,args:[mode,site,nonce]});
+      world:'ISOLATED',func:pageVideoSVIP,args:[mode,site,...args]});
   }catch{
     throw fail('E_VIDEO_SITE_ACCESS','Chrome 无法读取当前网站，请检查已授予的网页访问权限');
   }
   if(mode==='watch-on'){
     const item=rows?.find(row=>row.documentId===target.documentId&&row.frameId===0)?.result;
-    if(item?.ok!==true||item.watching!==true)
+    if(item?.ok!==true||item.started!==true)
       throw fail('E_VIDEO_WATCH_UNAVAILABLE','当前页面无法建立 DOM 变化监听；可手动重新识别');
-    return {watching:true};
+    return {started:true};
   }
   return checkRead(rows,target);
 }
@@ -294,7 +337,7 @@ function canonical(url){
   for(const key of [...u.searchParams.keys()])if(!keys.has(key.toLowerCase()))u.searchParams.delete(key);
   return u.href.slice(0,4096);
 }
-export async function requestVideoSVIP({api,tool,operation,payload={},currentPageTarget,
+async function readVideoSVIP({api,tool,operation,payload={},currentPageTarget,
   assertCurrent,assertInstalled,watchNonce=null}={}){
   if(tool?.id!==VIDEO_SVIP_ID||!tool?.capabilities?.includes(VIDEO_SVIP_CAPABILITY)||
      !VIDEO_SVIP_OPERATIONS.includes(operation))
@@ -346,8 +389,7 @@ export async function requestVideoSVIP({api,tool,operation,payload={},currentPag
     await new Promise(resolve=>setTimeout(resolve,125));
     await check();
     second=await injection(api,target,site,'inspect');await check();
-    if(first.contentRevision===second.contentRevision&&
-       first.title===second.title&&JSON.stringify(first.episode)===JSON.stringify(second.episode))
+    if(JSON.stringify(first)===JSON.stringify(second))
       break;
     if(attempt===2)second=null;
   }
@@ -356,35 +398,69 @@ export async function requestVideoSVIP({api,tool,operation,payload={},currentPag
     episode:'unknown',episodeConfidence:'none',recognitionState:'changing',
     recognitionReason:'content-changed-during-read',contentRevision:null,partial,
     evidence:{title:'',episode:''}};
+  const contentRevision=await recognitionRevision(target,second);
+  assertCurrent();
+  const {titleAgreement:_,...recognized}=second;
   return {siteId:site.id,siteName:site.name,domain:new URL(target.url).hostname,
-    canonicalPageUrl:canonical(target.url),...second,partial};
+    canonicalPageUrl:canonical(target.url),...recognized,contentRevision,partial,recognitionSnapshot:second};
+}
+
+export async function requestVideoSVIP(options){
+  const {recognitionSnapshot:_,...result}=await readVideoSVIP(options);
+  return result;
 }
 
 // The host admits a single user click. The caller supplies only the revision
 // it displayed; the fixed document reader supplies the destination.
 export async function openVideoSVIPOfficial(options,payload){
   if(!payload||Object.keys(payload).length!==1||typeof payload.revision!=='string'||
-     !/^[a-f0-9]{8}$/.test(payload.revision))
+     !/^[a-f0-9]{64}$/.test(payload.revision))
     throw fail('E_SCHEMA','需要当前视频的识别版本');
-  const {api,currentPageTarget,assertCurrent,assertInstalled}=options;
-  if(typeof api?.tabs?.create!=='function')
-    throw fail('E_VIDEO_UNAVAILABLE','此浏览器无法打开原站标签页');
+  const {api,currentPageTarget,assertCurrent,assertInstalled,watchNonce}=options;
+  const created=api?.webNavigation?.onCreatedNavigationTarget;
+  if(typeof created?.addListener!=='function'||typeof created?.removeListener!=='function')
+    throw fail('E_VIDEO_UNAVAILABLE','此浏览器无法核对原站标签页');
   const target=currentPageTarget.capture();
-  const result=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+  const result=await readVideoSVIP({...options,operation:'videoSVIP.inspect'});
   const site=videoSVIPSiteFor(result.canonicalPageUrl);
   if(result.recognitionState!=='recognized'||!result.title||result.contentRevision!==payload.revision||
      !site||site.id==='fixture'||!result.canonicalPageUrl.startsWith('https://'))
     throw fail('E_DOCUMENT_STALE','视频已变化或原站地址尚未确认，请重新识别');
-  const origin=new URL(result.canonicalPageUrl).origin;
-  await assertInstalled();
-  if(!await api.permissions.contains({origins:[origin+'/*']}))
-    throw fail('E_VIDEO_SITE_ACCESS','网站访问权限已撤销');
+  if(!await api.permissions.contains({origins:[target.origin+'/*']}))
+    throw fail('E_VIDEO_SITE_ACCESS','Chrome 无法读取当前网站，请检查已授予的网页访问权限');
   await currentPageTarget.revalidate(target);
+  await assertInstalled();
   assertCurrent();
-  let tab;
-  try{tab=await api.tabs.create({url:result.canonicalPageUrl,windowId:target.windowId,active:true});}
-  catch{throw fail('E_OUTCOME_UNKNOWN','原站打开结果未知，请核对 Chrome 标签页');}
-  if(!Number.isSafeInteger(tab?.id))
-    throw fail('E_OUTCOME_UNKNOWN','Chrome 未确认原站标签页，请核对实际结果');
-  return {opened:true};
+  // Chrome can reorder dictionary keys when transporting injected arguments.
+  const binding={url:target.url,nonce:watchNonce,deadline:Date.now()+1000,
+    snapshot:JSON.stringify(result.recognitionSnapshot),destination:result.canonicalPageUrl};
+  const observed=Promise.withResolvers();
+  const onCreated=details=>{
+    if(details.sourceTabId===target.tabId&&details.sourceFrameId===0&&
+       details.url===binding.destination&&Number.isSafeInteger(details.tabId)&&details.tabId!==target.tabId)
+      observed.resolve(true);
+  };
+  created.addListener(onCreated);
+  let timer;
+  const timedOut=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2200);});
+  try{
+    let rows;
+    try{
+      rows=await Promise.race([timedOut,api.scripting.executeScript({
+        target:{tabId:target.tabId,documentIds:[target.documentId]},
+        world:'ISOLATED',func:pageVideoSVIP,args:['open-official',site,binding]})]);
+    }catch{throw fail('E_OUTCOME_UNKNOWN','原站打开结果未知，请核对 Chrome 标签页');}
+    const receipt=rows?.find(row=>row.documentId===target.documentId&&row.frameId===0)?.result;
+    if(receipt?.reason==='site-changed')throw fail('E_DOCUMENT_STALE','视频已变化，请重新识别');
+    if(receipt?.reason==='watch-unavailable')
+      throw fail('E_VIDEO_WATCH_UNAVAILABLE','暂时无法监听剧集切换，请重新识别后再打开原站');
+    if(receipt?.ok!==true||receipt.dispatched!==true||!await Promise.race([timedOut,observed.promise]))
+      throw fail('E_OUTCOME_UNKNOWN','Chrome 未确认原站标签页，请核对实际结果');
+    // This event proves a matching target exists. Chrome does not attribute it
+    // to the individual window.open call when the target has no opener.
+    return {targetObserved:true};
+  }finally{
+    clearTimeout(timer);
+    created.removeListener(onCreated);
+  }
 }

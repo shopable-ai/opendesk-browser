@@ -39,3 +39,15 @@ test('V1/V2 legacy exact shapes stay compatible; duplicate or V1 mode is rejecte
   assert.throws(()=>validateWebFlowTaskIntent(JSON.stringify({...v1,returnMode:'none'})));
   assert.throws(()=>validateWebFlowTaskIntentV2(JSON.stringify({...base,returnMode:'none'}).replace('"returnMode":"none"','"returnMode":"none","returnMode":"send"')));
 });
+
+
+test('paragraph-compatible 0.2.3 admits only explicit none while 0.2.2 retains its modes',()=>{
+  for(const version of ['0.2.2','0.2.3'])for(const send of [false,true])
+    assert.equal(assertWebFlowV2NoReturn({...base,args:{...base.args,send},returnMode:'none',
+      installation:{version}},{installed:true}),true);
+  for(const returnMode of ['draft','send']){
+    assert.equal(assertWebFlowV2NoReturn({...base,returnMode,installation:{version:'0.2.2'}},{installed:true}),false);
+    assert.throws(()=>assertWebFlowV2NoReturn({...base,returnMode,installation:{version:'0.2.3'}},{installed:true}),
+      {code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
+  }
+});

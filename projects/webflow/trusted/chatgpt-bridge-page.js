@@ -14,12 +14,33 @@ import {chatGPTConversationRoute} from './chatgpt-conversation-route.js';
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const RECONCILE_INTERVAL_MS=5000;
+const COLLECTOR_GAP_MS=10000;
 const MAX_DELIVERY_BYTES=8192;
 const REFRESH_PROBE_TTL_MS=10000;
 const CONVERSATION_HELP='尚未触发新请求。保持同窗口 Web Flow 侧栏打开，可在空白 ChatGPT 对话直接发送指令；已有精确批准且自动运行开启时，新完整任务协议将自动执行。';
 const REQUEST_HELP='尚未触发新请求。已有精确批准且自动运行开启时，发送新指令并等待完整任务协议即可自动执行，无需建立请求或再次批准。';
 const INSTALLED_CHOICE='__installed__';
 const activeBridgeDocuments=new WeakSet(); // hidden UI cannot serve as document singleton
+const diagnosticKey=()=>{
+  try{return globalThis.crypto.randomUUID();}catch{return null;}
+};
+// Only closed vocabulary reaches the diagnostic channel, including errors
+// returned by the shared reader. A generic format error has no proved cause.
+const protocolDiagnostic=(error,reason)=>{
+  if(['no-task-protocol','quoted-task-protocol','missing-task-marker'].includes(reason))return ['ignored',reason];
+  if(['multiple-task-blocks','invalid-task-json','invalid-task-fields','invalid-task-protocol'].includes(reason))return ['rejected',reason];
+  switch(error?.code){
+    case 'E_CHAT_REQUEST_MARKER':return ['unknown','E_CHAT_REQUEST_MARKER'];
+    case 'E_EDIT_AMBIGUOUS':return ['rejected','E_EDIT_AMBIGUOUS'];
+    case 'E_BRIDGE_FORMAT':return ['rejected','E_BRIDGE_FORMAT'];
+    case 'E_BRIDGE_SCHEMA':return ['rejected','E_BRIDGE_SCHEMA'];
+    case 'E_BRIDGE_LIMIT':return ['rejected','E_BRIDGE_LIMIT'];
+    case 'E_CHAT_LIMIT':return ['rejected','E_CHAT_LIMIT'];
+    case 'E_WEBFLOW_RETURN_MODE_UNSUPPORTED':return ['rejected','invalid-task-fields'];
+    case 'E_CHAT_FORMAT':return ['unknown','E_CHAT_FORMAT'];
+    default:return ['unknown'];
+  }
+};
 // The strict request parser admits flat primitive args/installation fields.
 // Storage can reorder their keys without changing the approved scope.
 const sameFields=(a,b)=>a===b||Boolean(a&&b&&Object.keys(a).length===Object.keys(b).length&&
@@ -221,25 +242,38 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     button.addEventListener('click',event=>{if(event.isTrusted&&!button.disabled)return handler();});
   };
   let pending=false,preparing=false,cancelPending=false,deliveryPending=false,composition=false,closed=false;
-  let lifecycleEpoch=0,refreshProbe=null,refreshNavigationEpoch=0;
+  let lifecycleEpoch=0,refreshProbe=null,refreshNavigationEpoch=0,diagnosticNavigationEpoch=0;
   const invalidateRefreshNavigation=()=>{refreshProbe=null;refreshNavigationEpoch++;};
+  const onNativeNavigation=()=>{invalidateRefreshNavigation();diagnosticNavigationEpoch++;};
   const refreshNavigation=typeof win.navigation?.addEventListener==='function'&&
     typeof win.navigation?.removeEventListener==='function'?win.navigation:null;
   const refreshNavigationEvents=['navigate','currententrychange'];
   // Native Navigation events also cover synchronous pushState/replaceState;
   // a route poll cannot observe a fast A -> B -> A round trip.
-  for(const type of refreshNavigationEvents)refreshNavigation?.addEventListener(type,invalidateRefreshNavigation);
+  for(const type of refreshNavigationEvents)refreshNavigation?.addEventListener(type,onNativeNavigation);
   let state=null,composerClaim=null,acknowledgedDraft=null; // latest claim for navigation cleanup only
   let proposal=null,messageNotice=null,viewUrl=win.location.href;
   let conversationReady=null,loadingTasks=false;
   let conversationGrant=null,approvalUnknown=false,deferredDiscovery=null,deliveredTurn=null;
+  let collector=null,witnessedRound=null,generation=null;
+  const reportDiagnostic=(stage,status,{sourceUrl=win.location.href,roundKey=null,attemptKey=null,code,sequence,coveredFrom,
+    observedAt=Date.now()}={})=>{
+    if(closed||!discoveryObserver||sourceUrl!==win.location.href||!chatGPTConversationId(sourceUrl))return;
+    const collectorKey=collector?.sourceUrl===sourceUrl?collector.key:null;
+    try{
+      Promise.resolve(api.runtime.sendMessage({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'diagnostic-observation',sourceUrl,
+        stage,status,observedAt,...(collectorKey?{collectorKey}:{}),...(sequence!==undefined?{sequence}:{}),
+        ...(coveredFrom!==undefined?{coveredFrom}:{}),
+        ...(roundKey?{roundKey}:{}),...(attemptKey?{attemptKey}:{}),...(code?{code}:{})})).catch(()=>{});
+    }catch{/* Diagnostics do not participate in admission or retry. */}
+  };
   const installedTasks=new Map(),installedOptions=[];
-  // Deny-only diagnostics, never input to admission. No prompt/result bytes.
+  // Diagnostics never participate in admission. No prompt/result bytes.
   const discovery=createChatGPTTaskDiscovery({onStatus:value=>root.setAttribute('data-webflow-discovery',JSON.stringify(value))});
   discovery.reset(site.inspect());
   let conversationAdapter;
   try{conversationAdapter=createConversationAdapter?.({api,doc,win,site,
-    retireObservation:()=>{discovery.reset(site.inspect());deferredDiscovery=null;}});}
+    retireObservation:()=>{discovery.reset(site.inspect());deferredDiscovery=null;witnessedRound=null;}});}
   catch(error){console.warn('Web Flow file intent did not initialize',error?.code||'E_CHAT_FILE_INIT');}
   // Native form submissions are witnessed by their initiating click/Enter.
   // requestSubmit() can create a trusted SubmitEvent without either gesture;
@@ -252,6 +286,8 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       (event.target===snapshot.stopButton||snapshot.stopButton.contains?.(event.target))){
       conversationAdapter?.cancellation();
       if(discovery.witnessCancellation(snapshot)){
+        if(witnessedRound)reportDiagnostic('reply','unknown',{roundKey:witnessedRound.key,code:'native-stop-witnessed'});
+        witnessedRound=null;
         deferredDiscovery=null;messageNotice={url:win.location.href,stage:'cancelled',
           text:'本条未执行：官网已停止本轮回复，没有完整任务候选。需要执行时请正常提出新需求。'};
         note(messageNotice.text);update();
@@ -269,6 +305,9 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     }else return;
     refreshProbe=null; // a new native submission invalidates Host recovery intent
     if(discovery.witnessSubmission(snapshot)){
+      collectDiagnostic(snapshot);
+      witnessedRound={key:diagnosticKey(),waitingSource:null,navigationEpoch:diagnosticNavigationEpoch};
+      reportWaitingRound();
       conversationAdapter?.submission(snapshot);
       proposal=null;messageNotice=null;
       if(state?.settled){state=null;clearReceipt();update();}
@@ -389,7 +428,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       })]);
     }finally{clearTimeout(timer);}
   };
-  const send=async message=>{
+  const send=async (message,attempt)=>{
     const owner=message.requestId&&message.requestId===state?.requestId?state:null;
     // Persistent candidates belong to the SW; legacy panel requests keep their exact Host.
     const panelRequest=!owner?.backgroundOwner&&['execute','cancel','check-delivery','show-execution-page','authorize-task','prepare-task',
@@ -407,8 +446,23 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         throw fail('E_BRIDGE_HOST','未找到确定的可信侧栏宿主，尚未提交；请保持同窗口侧栏打开');
       bridgeHostId=located.bridgeHostId;
     }
-    const reply=await sendToRuntime({protocol:CHATGPT_BRIDGE_PROTOCOL,...message,
-      ...(panelRequest&&bridgeHostId?{bridgeHostId}:{})});
+    let reply,transportInvoked=false;
+    try{
+      if(attempt){
+        transportInvoked=typeof api.runtime.sendMessage==='function';
+        reportDiagnostic('delivery',transportInvoked?'attempted':'blocked',
+          transportInvoked?attempt:{...attempt,code:'connector-unavailable'});
+      }
+      reply=await sendToRuntime({protocol:CHATGPT_BRIDGE_PROTOCOL,...message,
+        ...(panelRequest&&bridgeHostId?{bridgeHostId}:{})});
+    }finally{
+      if(transportInvoked&&attempt.navigationEpoch===diagnosticNavigationEpoch){
+        // The page can report the runtime ACK. Original ingress and Ledger
+        // observations determine receipt and admission independently.
+        const status=reply?.ok===true?'acknowledged':reply?.ok===false?'ack-rejected':'ack-unknown';
+        reportDiagnostic('delivery',status,attempt);
+      }
+    }
     if(reply?.ok!==true)throw fail(reply?.error?.code||'E_BRIDGE_TRANSPORT',
       reply?.error?.message||(state?.backgroundOwner||message.kind==='auto-task'?
         '可信任务宿主未响应；本次回执为 UNKNOWN，请在运行与授权查询原请求，不要重新发送':
@@ -533,6 +587,10 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         [CHATGPT_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_V2_PROTOCOL]:
         [CHATGPT_TASK_INTENT_PROTOCOL],taskIntent:true,requireComplete:true});
       if(!page.ok){
+        if(discovered?.roundKey){
+          const [status,code]=protocolDiagnostic(page.error,page.diagnosticReason);
+          reportDiagnostic('protocol',status,{sourceUrl:url,roundKey:discovered.roundKey,code});
+        }
         // Ordinary replies, including the AI continuation after our result,
         // are not task proposals and must not replace an execution receipt.
         if(automatic&&page.error?.code==='E_CHAT_FORMAT'){
@@ -548,8 +606,18 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       const intentProtocol=JSON.parse(page.blocks[0]).protocol;
       const v2=intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
       const persistentAuto=v2||intentProtocol===WEBFLOW_TASK_INTENT_PROTOCOL;
-      const intent=(v2?validateWebFlowTaskIntentV2:persistentAuto?validateWebFlowTaskIntent:
-        validateChatGPTTaskIntent)(page.blocks[0]);
+      let intent;
+      try{
+        intent=(v2?validateWebFlowTaskIntentV2:persistentAuto?validateWebFlowTaskIntent:
+          validateChatGPTTaskIntent)(page.blocks[0]);
+      }catch(error){
+        if(discovered?.roundKey){
+          const [status,code]=protocolDiagnostic(error);
+          reportDiagnostic('protocol',status,{sourceUrl:url,roundKey:discovered.roundKey,code});
+        }
+        throw error;
+      }
+      if(discovered?.roundKey)reportDiagnostic('protocol','recognized',{sourceUrl:url,roundKey:discovered.roundKey});
       if(grant){
         assertActive(grant);
         if(!grant.future||grant.bindingAttempted||Date.now()>=grant.expiresAt||
@@ -561,8 +629,11 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         conversationGrant.remainingRuns>0&&conversationGrant.taskId===intent.taskId&&conversationGrant.targetUrl===intent.targetUrl?conversationGrant:null;
       grantSubmitted=!!activeGrant;
       if(!grant){state=null;proposal={...intent,url};clearReceipt();selection.textContent='待核验候选：'+intent.candidateId+'\n脚本：'+intent.taskId+'\n目标：'+(v2?'由可信层绑定固定入口':intent.targetUrl)+'\n参数：'+JSON.stringify(intent.args);}
+      const attemptKey=v2?diagnosticKey():null,roundKey=discovered?.roundKey;
+      const attempt=attemptKey&&{sourceUrl:url,roundKey,attemptKey,navigationEpoch:diagnosticNavigationEpoch};
       const prepared=await send({kind:persistentAuto?'auto-task':grant?'bind-preapproved-task':'adopt-task',persistentAuto,
-        ...(grant?{requestId:grant.requestId}:{}),...(activeGrant?{conversationGrantId:activeGrant.grantId}:{}),candidateText:page.blocks[0],turnKey:page.turnKey,answerKey:page.answerKey});
+        ...(attempt?{sourceUrl:url,attemptKey,...(roundKey?{roundKey}:{})}:{}),
+        ...(grant?{requestId:grant.requestId}:{}),...(activeGrant?{conversationGrantId:activeGrant.grantId}:{}),candidateText:page.blocks[0],turnKey:page.turnKey,answerKey:page.answerKey},attempt);
       adoptAck=true;
       if(prepared.executionOwner!=='background'&&(typeof prepared.bridgeHostId!=='string'||!prepared.bridgeHostId||prepared.bridgeHostId.length>128))
         throw fail('E_BRIDGE_HOST','候选缺少确定的侧栏宿主定位，尚未执行；请在空闲后更新侧栏与网页');
@@ -831,7 +902,47 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   });
   control('run',runButton,()=>{void execute('manual');});
   let autoPollBusy=false;
+  const reportWaitingRound=()=>{
+    const sourceUrl=win.location.href;
+    if(witnessedRound?.key&&witnessedRound.waitingSource!==sourceUrl&&chatGPTConversationId(sourceUrl)){
+      witnessedRound.waitingSource=sourceUrl;
+      witnessedRound.navigationEpoch=diagnosticNavigationEpoch;
+      reportDiagnostic('witness','witnessed',{sourceUrl,roundKey:witnessedRound.key});
+      reportDiagnostic('reply','waiting',{sourceUrl,roundKey:witnessedRound.key});
+    }
+  };
+  const collectorAttached=()=>!closed&&discoveryObserver!==null&&win.document===doc&&
+    observedRoot!==null&&doc.documentElement===observedRoot;
+  const interruptCollector=(code,observedAt=Date.now())=>{
+    if(collector)reportDiagnostic('collector','interrupted',{sourceUrl:collector.sourceUrl,
+      sequence:collector.sequence+1,observedAt,code});
+    collector=null;generation=null;
+  };
+  const collectDiagnostic=snapshot=>{
+    const sourceUrl=win.location.href,observedAt=Date.now();
+    if(!collectorAttached()||snapshot?.ok!==true||!chatGPTConversationId(sourceUrl)){
+      interruptCollector('collector-unavailable',observedAt);return false;
+    }
+    if(collector&&(collector.sourceUrl!==sourceUrl||collector.navigationEpoch!==diagnosticNavigationEpoch||
+      observedAt<collector.observedAt||observedAt-collector.observedAt>=COLLECTOR_GAP_MS))
+      interruptCollector('collector-discontinuity',observedAt);
+    if(!collector){
+      const key=diagnosticKey();
+      if(!key)return false;
+      collector={key,sourceUrl,observedAt,sequence:0,navigationEpoch:diagnosticNavigationEpoch};
+      reportDiagnostic('collector','baseline',{sequence:0,observedAt});
+      return false;
+    }
+    if(observedAt-collector.observedAt>=RECONCILE_INTERVAL_MS){
+      collector.observedAt=observedAt;
+      reportDiagnostic('collector','heartbeat',{sequence:++collector.sequence,observedAt});
+    }
+    return true;
+  };
   const observeDiscovery=snapshot=>{
+    const continuous=collectDiagnostic(snapshot);
+    if(witnessedRound?.waitingSource===win.location.href&&witnessedRound.navigationEpoch!==diagnosticNavigationEpoch)
+      witnessedRound=null;
     // A manually sent unchanged returned draft is still result data, not a
     // new task authority. Exact user edits may release the original claim.
     if(acknowledgedDraft){
@@ -844,12 +955,39 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         if(!claim.isHeld())acknowledgedDraft=null;
       }
     }
+    const hadWitness=witnessedRound!==null;
     const observed=discovery.observe(snapshot);
-    if(discovery.status().stage==='cancelled'){
+    const {stage}=discovery.status();
+    if(stage==='cancelled'){
       messageNotice={url:win.location.href,stage:'cancelled',text:'本条未执行：官网已停止本轮回复，没有完整任务候选。需要执行时请正常提出新需求。'};
     }
-    if(observed&&!isDeliveredUser(observed.user))deferredDiscovery={...observed,url:win.location.href,route:snapshot.route,
-      userText:observed.user.textContent||'',answerText:observed.answer.textContent||''};
+    if(observed){
+      const roundKey=witnessedRound?.key;
+      if(!isDeliveredUser(observed.user)){
+        if(roundKey)reportDiagnostic('reply','complete',{roundKey});
+        deferredDiscovery={...observed,url:win.location.href,route:snapshot.route,roundKey,diagnosticNavigationEpoch,
+          userText:observed.user.textContent||'',answerText:observed.answer.textContent||''};
+      }
+      witnessedRound=null;
+    }else if(witnessedRound){
+      if(stage==='submitted'||stage==='waiting-reply')reportWaitingRound();
+      else{
+        if(witnessedRound.key&&witnessedRound.waitingSource===win.location.href)
+          reportDiagnostic('reply','unknown',{roundKey:witnessedRound.key,code:'witness-retired'});
+        witnessedRound=null;
+      }
+    }
+    if(snapshot?.ok!==true)return;
+    if(!snapshot.busy){generation={busy:false,observedAt:Date.now(),collectorKey:collector?.key};return;}
+    if(generation?.busy)return;
+    if(!witnessedRound){
+      const roundKey=diagnosticKey();
+      const startedInCoverage=continuous&&generation?.busy===false&&generation.collectorKey===collector?.key&&!hadWitness;
+      if(roundKey)reportDiagnostic('reply',startedInCoverage?'unwitnessed':'unknown',
+        {roundKey,coveredFrom:startedInCoverage?generation.observedAt:undefined,
+          code:startedInCoverage?'no-send-witness':'generation-coverage-unknown'});
+    }
+    generation={busy:true};
   };
   // Events wake the SAME checked admission path; they never arm submission.
   // Coalesce a DOM batch without waiting for a throttled background interval.
@@ -884,8 +1022,6 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       'disabled','readonly','contenteditable']});
   }
   observeCurrentRoot();
-  const collectorAttached=()=>!closed&&discoveryObserver!==null&&win.document===doc&&
-    observedRoot!==null&&doc.documentElement===observedRoot;
   const checkPage=()=>{
     if(closed)return;
     const snapshot=site.inspect();
@@ -927,11 +1063,12 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         .then(reply=>{
           const data=reply?.data;
           if(closed||owner!==state||owner.cancelled||win.location.href!==owner.url||reply?.ok!==true||
-            data?.requestId!==owner.requestId||data.state!=='completed'||data.delivery!=='not-required'||
+            data?.requestId!==owner.requestId||!['completed','failed','stopped'].includes(data.state)||data.delivery!=='not-required'||
             typeof data.runId!=='string'||!data.runId||typeof data.resultId!=='string'||!data.resultId||
             (owner.runId&&owner.runId!==data.runId)||(owner.resultId&&owner.resultId!==data.resultId))return;
           owner.runId=data.runId;owner.resultId=data.resultId;owner.executionFinished=true;owner.settled=true;
-          note(owner.args.send?'新对话任务已完成 · 不需要回填':'新对话草稿已准备 · 未发送 · 不需要回填');
+          note(data.state==='failed'?'新对话任务执行失败 · 不需要回填':data.state==='stopped'?'新对话任务已停止 · 不需要回填':
+            owner.args.send?'新对话任务已完成 · 不需要回填':'新对话草稿已准备 · 未发送 · 不需要回填',data.state==='failed');
           update();scheduleCheck();
         }).catch(()=>{}).finally(()=>{owner.noReturnRead=false;});
     }
@@ -948,9 +1085,11 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
           if(!conversationAdapter?.conversation(event))note('本轮文件接入未就绪或已停止，未执行，也不会改由网页 Task 执行。',true);
           return;
         }
+        if(event.diagnosticNavigationEpoch!==diagnosticNavigationEpoch)delete event.roundKey;
         void adoptLatest({automatic:true,discovered:event,
           grant:state?.future&&!state.cancelled&&!state.attempted?state:null});
-      }
+      }else if(event.roundKey)reportDiagnostic('reply','unknown',
+        {sourceUrl:event.url,roundKey:event.roundKey,code:'E_BRIDGE_CONTEXT'});
       return;
     }
     if(state?.future){
@@ -1222,7 +1361,8 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       if(message.kind==='sidebar-read'){reply({ok:true,data:projection()});return false;}
       if(recoveryMessage){
         const reject=(code,reason)=>{reply({ok:false,error:{code,message:reason}});return false;};
-        if(message.kind==='sidebar-probe')refreshProbe=null;
+        const diagnosticOnly=message.kind==='sidebar-probe'&&message.diagnosticOnly===true;
+        if(message.kind==='sidebar-probe'&&!diagnosticOnly)refreshProbe=null;
         if(typeof message.nonce!=='string'||!message.nonce.trim()||message.nonce.length>256)
           return reject('E_BRIDGE_CONTEXT','Missing Host challenge');
         if(message.kind==='sidebar-probe'){
@@ -1234,6 +1374,17 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
           };
           if(Object.hasOwn(disconnected,recovery.reason))
             return reject('E_BRIDGE_CONTEXT',disconnected[recovery.reason]);
+          if(diagnosticOnly){
+            const observerAttached=collectorAttached();
+            let siteReady=false;
+            try{siteReady=site.inspect()?.ok===true;}catch{/* Site binding could not be read. */}
+            const current=observerAttached&&siteReady&&collector?.sourceUrl===message.sourceUrl&&
+              collector.navigationEpoch===diagnosticNavigationEpoch?collector:null;
+            reply({ok:true,data:{url:win.location.href,nonce:message.nonce,runtimeId:currentRuntimeId(),
+              contentReady:true,observerAttached,siteReady,recovery,collector:current?{
+                collectorKey:current.key,sequence:current.sequence,observedAt:current.observedAt}:null}});
+            return false;
+          }
           if(recovery.allowed)refreshProbe={nonce:message.nonce,url:message.sourceUrl,senderURL:sender.url,createdAt:Date.now(),navigationEpoch:refreshNavigationEpoch,navigationKey:refreshNavigation.currentEntry.key};
           reply({ok:true,data:{url:win.location.href,nonce:message.nonce,runtimeId:currentRuntimeId(),
             session:projection(),recovery}});return false;
@@ -1336,12 +1487,13 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     dispose();
     if(event.persisted)win.addEventListener('pageshow',restoreFromCache,{once:true});
   };
-  const dispose=()=>{win.removeEventListener('pageshow',restoreFromCache);if(closed)return;closed=true;activeBridgeDocuments.delete(doc);lifecycleEpoch++;
+  const dispose=()=>{win.removeEventListener('pageshow',restoreFromCache);if(closed)return;
+    interruptCollector('collector-unavailable');closed=true;activeBridgeDocuments.delete(doc);lifecycleEpoch++;
     discovery.reset(null);
     conversationAdapter?.dispose();pagePanel?.dispose();
     if(state){state.cancelled=true;state.attempted=true;}deferredDiscovery=null;discoveryObserver?.disconnect();win.clearInterval(poll);
     for(const [target,type] of wakeEvents)target.removeEventListener(type,scheduleCheck,true);
-    for(const type of refreshNavigationEvents)refreshNavigation?.removeEventListener(type,invalidateRefreshNavigation);
+    for(const type of refreshNavigationEvents)refreshNavigation?.removeEventListener(type,onNativeNavigation);
     win.removeEventListener('pagehide',onPageHide);
     api.runtime.onMessage.removeListener(onMessage);
     doc.removeEventListener('compositionstart',beginComposition,true);
@@ -1390,5 +1542,6 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   targetInput.addEventListener('input',update);
   update();
   activeBridgeDocuments.add(doc);
+  if(discoveryObserver)observeDiscovery(site.inspect());
   return {dispose};
 }

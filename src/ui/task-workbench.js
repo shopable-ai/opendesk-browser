@@ -5,7 +5,7 @@ import {patchDeveloperField,developerAction} from './develop-view.js';
 import {permissionPattern} from '../environment.js';
 import {createChromePermissionConsent,requireChromePermissions} from '../platform/chrome/permission-gate.js';
 import {decodeValue} from '../platform/page-port/codec.js';
-import {createTaskPackage, validateTaskParams, TASK_PACKAGE_FORMAT} from '../platform/tasks/contract.js';
+import {createTaskPackage, validateTaskParams, validateManifestTaskParams, requireLegacyTaskParams, TASK_PACKAGE_FORMAT} from '../platform/tasks/contract.js';
 import {digest, digestUtf8} from '../platform/protocol.js';
 import {PROGRAM_DRAFT_FORMAT, PROGRAM_DRAFT_V2_FORMAT, PROGRAM_DRAFT_INPUT_LIMIT, PROGRAM_DRAFT_LIMIT, validateProgramDraft} from './program-source.js';
 import {formatTaskValue, presentTaskValue, formatTaskError, formatTaskRunTechnical,
@@ -27,8 +27,50 @@ const textValue=formatTaskValue;
 const manualRevisionMessage='任务版本或安装授权已变化，本次未开始运行。请重新打开「参数与运行」，核对后再运行。';
 const baiduRunRelease=BUILTIN_TASK_RELEASES.find(pin=>pin.taskId==='baidu.search.top3'&&pin.version==='1.1.6');
 const baiduLegacyRelease=REVIEWED_BUILTIN_TASK_RELEASES.find(pin=>pin.taskId==='baidu.search.top3'&&pin.version==='1.1.5');
-const baiduHome='https://www.baidu.com/';
-const changedTarget='原标签页已变化。请重新打开参数，或展开「更改执行标签页」重新选择。';
+const changedTarget='原标签页已变化。请重新打开「参数与运行」，核对参数后再运行。';
+const numericParam=rule=>rule.type==='integer'||rule.type==='number';
+const v2Widget=rule=>rule.type==='array'?'multi-checkbox':rule.enum?'select':rule.format==='date'?'date':
+  rule.format==='uri'?'url':rule.pattern?'time':rule.type==='boolean'?'checkbox':numericParam(rule)?'number':'text';
+const fixedParam=rule=>Object.hasOwn(rule,'const')||rule.enum?.length===1;
+const numericDraft=/^[+-]?(?:\d+|\d*\.\d+)(?:[eE][+-]?\d+)?$/;
+const v2ParamMessages={
+  'Missing required parameter':'请填写必填参数。',
+  'Wrong value type':'参数类型不正确。',
+  'Invalid string length':'文本长度超出允许范围。',
+  'Invalid calendar date':'请输入有效日期。',
+  'Invalid HH:mm time':'请输入 HH:mm 格式的时刻。',
+  'Expected absolute HTTP(S) URL without credentials':'请输入不含账号或密码的完整 HTTP(S) 网址。',
+  'Invalid HTTP(S) scheme':'请输入 HTTP(S) 网址。',
+  'Outside numeric bounds':'数值超出允许范围。',
+  'Off numeric step grid':'数值不符合声明的步长。',
+  'Wrong fixed value':'请选择声明的固定值。',
+  'Unknown choice':'请选择已声明的选项。',
+  'Invalid array size':'勾选数量超出允许范围。',
+  'Invalid or duplicate array choice':'选项重复、无效或数量不足。',
+  'Expected closed object':'请输入 JSON 对象。',
+  'Unexpected or missing fields':'只接受脚本声明的参数。',
+  'JSON exceeds byte budget':'参数 JSON 超过 65536 字节。',
+};
+function parseV2ParamsJSON(source){
+  if(new TextEncoder().encode(source).byteLength>65536)
+    throw {code:'E_PARAMS',message:'参数 JSON 超过 65536 字节。'};
+  let params;
+  try{params=JSON.parse(source);}
+  catch{throw {code:'E_PARAMS',message:'参数 JSON 格式无效，请检查括号、引号和逗号。'};}
+  // Scan complete JSON string tokens so escaped aliases count as the same key.
+  const keys=new Set();
+  let depth=0;
+  for(const [,key,open,close] of source.matchAll(/("(?:[^"\\]|\\[\s\S])*")\s*:|"(?:[^"\\]|\\[\s\S])*"|([\[{])|([\]}])/g)){
+    if(open&&++depth>2)throw {code:'E_PARAMS',message:'参数 JSON 只支持一层数组。'};
+    if(close)depth--;
+    if(key&&depth===1){
+      const name=JSON.parse(key);
+      if(keys.has(name))throw {code:'E_PARAMS',message:'参数 JSON 包含重复字段。'};
+      keys.add(name);
+    }
+  }
+  return params;
+}
 const sameCurrentTarget=(a,b)=>a?.status==='available'&&b?.status==='available'&&
   ['windowId','tabId','frameId','documentId','url','origin'].every(key=>a[key]===b[key]);
 const matchesBaiduRelease=(row,info,pin)=>Boolean(pin&&row?.taskId===pin.taskId&&row.version===pin.version&&
@@ -107,9 +149,10 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     const row=installed.find(row=>sameInstallation(taskIdentity(row),preparation.task));
     const info=row&&candidateFor(row),schema=info?.manifest.paramsSchema;
     const pageRequest=preparation.pageRequestId&&sheetPageRequest?.requestId===preparation.pageRequestId?sheetPageRequest:null;
-    const recoveryOnly=!row||!row.enabled||!schema||Boolean(preparation.pageRequestId&&pageRequest?.approvalAllowed!==true);
+    const legacy=info&&[undefined,1].includes(info.manifest.paramsSchemaVersion)&&info.manifest.paramsUi===undefined;
+    const recoveryOnly=!row||!row.enabled||!schema||!legacy||Boolean(preparation.pageRequestId&&pageRequest?.approvalAllowed!==true);
     if(row)selectSheetTask(row.taskId);
-    if(schema){
+    if(schema&&legacy){
       // A native single-line Input cannot display line breaks from saved runs.
       // Keep the original params in the existing JSON editor when recovering.
       const hasMultiline=Object.entries(schema.properties).some(([name,rule])=>
@@ -205,6 +248,7 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     const info=row&&candidateFor(row);
     if(!row?.enabled||!info||request.approvalAllowed!==true)
       throw {code:'E_PAGE_AUTHORIZATION',message:'原网页任务不可批准；请查询原请求'};
+    requireLegacyTaskParams(info.manifest);
     const params=validateTaskParams(info.manifest.paramsSchema,request.params);
     selectSheetTask(row.taskId);
     // Page-supplied input is untrusted data. Review the exact persisted bytes;
@@ -265,6 +309,7 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     await assertAuthorized();
     if(disposed||pendingTaskUninstall||sequence!==sheetSequence)return false;
     if(!sameInstallation(resolved,task))throw {code:'E_REVISION',message:'任务安装身份已变化，请刷新脚本列表'};
+    requireLegacyTaskParams(resolved.manifest);
     selectSheetTask(task.taskId);
     if(target!==null&&(target?.mode!=='owned'||typeof target.url!=='string'||
       Object.keys(target).some(key=>!['mode','url'].includes(key))||!/^https?:$/.test(new URL(target.url).protocol)))
@@ -281,6 +326,7 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     try{
       const row=installedRow(),info=candidateFor(row);
       if(!sameInstallation(taskIdentity(row),expected))throw {code:'E_REVISION',message:'任务安装身份已变化'};
+      requireLegacyTaskParams(info.manifest);
       params=sheet.pageRequestId?validateTaskParams(info.manifest.paramsSchema,sheet.originalParams):paramsFromForm(info.manifest.paramsSchema);
       if(sheet.target?.mode==='owned')target={...sheet.target};
       else{
@@ -316,9 +362,9 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
   function rememberParams() {
     if(!renderKey)return;
     const prior={};
-    for(const {name,rule} of myView.data.taskParams||[]){
+    for(const {name,rule,widget} of myView.data.taskParams||[]){
       const control=ui('task-param-'+name);
-      prior[name]={...(rule.type==='boolean'&&!rule.enum?{checked:control.checked}:{value:control.value}),omitted:control.omitted===true};
+      prior[name]={...(!widget&&rule.type==='boolean'&&!rule.enum?{checked:control.checked}:{value:control.value}),omitted:control.omitted===true};
     }
     prior.$editor={mode:myView.data.taskParamsMode||'form',value:ui('task-params-json').value};
     parameterDrafts.set(renderKey,prior);
@@ -587,7 +633,26 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     if(!reset&&renderKey===key)return;
     if(!reset)rememberParams();
     renderKey=key;
-    const schema=row.manifest.paramsSchema,prior=reset?{}:parameterDrafts.get(key)||{};
+    const manifest=row.manifest,schema=manifest.paramsSchema,prior=reset?{}:parameterDrafts.get(key)||{};
+    if(manifest.paramsSchemaVersion===2){
+      const names=manifest.paramsUi?.order??Object.keys(schema.properties).sort();
+      myView.data.taskParams=names.map(name=>{
+        const rule=schema.properties[name],fields=manifest.paramsUi?.fields;
+        const config=fields&&Object.hasOwn(fields,name)?fields[name]:{};
+        const saved=Object.hasOwn(prior,name)?prior[name]:null;
+        const field={name,rule,required:schema.required.includes(name),config,widget:config.widget??v2Widget(rule),fixed:fixedParam(rule)};
+        setV2Field(field,saved?saved.omitted!==true:Object.hasOwn(rule,'default'),saved?saved.value:rule.default);
+        return field;
+      });
+      if(!reset)myView.data.taskParamsMode=prior.$editor?.mode==='json'?'json':'form';
+      ui('task-params-json').value=!reset&&typeof prior.$editor?.value==='string'?prior.$editor.value:
+        JSON.stringify(Object.fromEntries(myView.data.taskParams.filter(({name})=>!ui('task-param-'+name).omitted)
+          .map(({name,rule})=>[name,rule.default])),null,2);
+      checkV2Draft(manifest,myView.data.taskParamsMode,myView.data.taskParamsMode==='json'&&!reset);
+      myView.publish();
+      return;
+    }
+    myView.data.taskParamsIssue='';
     const fields=Object.entries(schema.properties).map(([name,rule])=>{
       const control=ui('task-param-'+name),saved=prior[name];
       const hasDefault=Object.hasOwn(rule,'default'),required=schema.required.includes(name);
@@ -607,6 +672,39 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     ui('task-params-json').error='';
     myView.project('taskParams',fields);
   }
+  function setV2Field({name,rule,fixed},present,value){
+    const field=ui('task-param-'+name);
+    field.omitted=!present;
+    field.value=present?numericParam(rule)&&!rule.enum&&!fixed?String(value):structuredClone(value):'';
+    field.error='';
+  }
+  function readV2Draft(manifest,mode){
+    const params=mode==='json'?parseV2ParamsJSON(ui('task-params-json').value):Object.fromEntries(
+      myView.data.taskParams.flatMap(({name,rule,fixed})=>{
+        const field=ui('task-param-'+name);
+        if(field.omitted)return [];
+        const value=numericParam(rule)&&!rule.enum&&!fixed&&numericDraft.test(field.value)?Number(field.value):field.value;
+        return [[name,value]];
+      }));
+    return validateManifestTaskParams(manifest,params);
+  }
+  function checkV2Draft(manifest,mode,showErrors){
+    for(const {name} of myView.data.taskParams)ui('task-param-'+name).error='';
+    ui('task-params-json').error='';
+    myView.data.taskParamsIssue='';
+    try{return readV2Draft(manifest,mode);}
+    catch(error){
+      const match=/^params\.([A-Za-z][A-Za-z0-9_]*)(?:\.[0-9]+|\[[0-9]+\])?: (.+)$/u.exec(error.message);
+      const field=myView.data.taskParams.find(({name})=>name===match?.[1]);
+      const detail=match?.[2]??error.message.replace(/^params: /u,'');
+      const summary=Object.hasOwn(v2ParamMessages,detail)?v2ParamMessages[detail]:detail;
+      const message=field?field.rule.title+'：'+summary:summary;
+      myView.data.taskParamsIssue=message;
+      if(showErrors&&mode==='json')ui('task-params-json').error=message;
+      if(showErrors&&mode==='form'&&field)ui('task-param-'+field.name).error=message;
+      return null;
+    }
+  }
   function paramsResetCandidate(){
     const sheet=myView.data.taskRunSheet,row=installedRow(),info=candidateFor(row);
     if(disposed||catalogSurface||sheetBusy||working||running||host.currentRun||taskRunSlotUnavailable||
@@ -620,12 +718,13 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     const canReset=Boolean(paramsResetCandidate());
     if(myView.data.taskParamsCanReset!==canReset)myView.project('taskParamsCanReset',canReset);
   }
-  function paramsFromForm(schema,{draft=false,mode=myView.data.taskParamsMode}={}) {
+  function paramsFromForm(schema,{draft=false,mode=myView.data.taskParamsMode,showErrors=true}={}) {
     if(mode==='json'){
       try{return validateTaskParams(schema,JSON.parse(ui('task-params-json').value));}
       catch(error){
         const failure=error instanceof SyntaxError?{code:'E_PARAMS',message:'参数 JSON 格式无效，请检查括号、引号和逗号'}:error;
-        ui('task-params-json').error=formatTaskError(failure);throw failure;
+        if(showErrors)ui('task-params-json').error=formatTaskError(failure);
+        throw failure;
       }
     }
     const result={};
@@ -654,6 +753,7 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     if(draft)return result;
     try{return validateTaskParams(schema,result);}
     catch(error){
+      if(!showErrors)throw error;
       // Use the same authoritative validator to locate the offending field;
       // presentation must not invent a second interpretation of the schema.
       for(const [name,rule]of Object.entries(schema.properties)){
@@ -698,28 +798,25 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
       myView.data.taskRunSheet={...mySheet,phase:'stale',status:''};
     const needsNewReview=staleSheet||row&&taskNotices.get(identity(row))?.message===manualRevisionMessage;
     const ownedTarget=mySheet?.target?.mode==='owned'?mySheet.target:null;
-    const frozenTarget=mySheet?.automaticTarget&&mySheet.target?.mode==='current';
-    myView.data.baiduRunTargetState=mySheet?.automaticTarget?{
-      currentAvailable:Boolean(siteTarget(mySheet.sites)),
-      changed:Boolean(frozenTarget&&!sameCurrentTarget(mySheet.target.page,currentPage)),
-    }:null;
+    const frozenTarget=mySheet?.target?.mode==='current';
     let runSiteAvailable=siteAvailable&&(!frozenTarget||sameCurrentTarget(mySheet.target.page,currentPage));
     if(ownedTarget){
       runSiteAvailable=false;
       try{
         const url=new URL(ownedTarget.url);
+        const authority=/^https?:\/\/([^/?#]+)/iu.exec(ownedTarget.url)?.[1];
+        const explicitUrl=authority&&!authority.includes('@')&&!/[\s\u0000-\u001f\u007f\\]/u.test(ownedTarget.url);
         runSiteAvailable=['http:','https:'].includes(url.protocol)&&!url.username&&!url.password&&
+          (!mySheet?.v2Params||Boolean(explicitUrl))&&
           info?.manifest.siteOrigins.includes(url.origin)===true;
-      }catch{/* Incomplete URL stays editable and cannot start a task. */}
+      }catch{/* An invalid target cannot start a task. */}
     }
     const siteMessage=origin?(siteAvailable?'适用于当前网页':'当前网页不适用'):'当前网页不可运行';
     ui('task-current-site').text=siteMessage;
     ui('task-current-site').dataset.state=siteState;
     ui('task-current-site').title=origin || '';
     const otherPreparedTask=Boolean(sharedPreparation)&&myView.data.taskRunSheet?.source!=='tool';
-    myView.data.taskTargetDisabled=working||running||!!host.currentRun||!!sharedPreparation||sheetBusy||staleSheet;
-    myView.data.taskTargetUrlError=ownedTarget&&!staleSheet&&!runSiteAvailable?'请输入已批准网站内的完整网址。':'';
-    myView.data.taskCurrentTargetOrigin=siteAvailable?origin:'';
+    myView.data.taskParamsDisabled=working||running||!!host.currentRun||!!sharedPreparation||sheetBusy||staleSheet;
     const installation=taskIdentity(row);
     const installedHistory=myView.data.taskHistory?.filter(run=>sameInstallation(run.installation,installation));
     const latestRun=installedHistory?.[0];
@@ -754,7 +851,17 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
       {label:'待运行',tone:'positive'};
     ui('task-current-site').text=unknown?'先核对原运行记录':needsNewReview?'请重新打开「参数与运行」':!row?.enabled?'可在任务管理中恢复':
       !origin?'打开普通网页后再试':!siteAvailable?'适用 '+(info?.manifest.siteOrigins.join('、')||'已批准的网站'):'当前网站在任务范围内，运行时核对具体页面';
-    ui('task-run').disabled=working||runHeld||needsOutcomeReview||otherPreparedTask||staleSheet||Boolean(mySheet&&sheetBusy)||
+    let paramIssue=mySheet?.v2Params&&!staleSheet?myView.data.taskParamsIssue:'';
+    if(mySheet&&!staleSheet&&available&&isLegacyBaiduSheet(mySheet)){
+      const jsonMode=myView.data.taskParamsMode==='json';
+      try{
+        const params=paramsFromForm(info.manifest.paramsSchema,{showErrors:false});
+        if(!params.query.trim())paramIssue='请填写搜索关键词。';
+      }catch{
+        paramIssue=jsonMode?'请核对参数 JSON。':'请填写有效的搜索关键词。';
+      }
+    }
+    ui('task-run').disabled=working||runHeld||needsOutcomeReview||otherPreparedTask||staleSheet||Boolean(mySheet&&sheetBusy)||Boolean(paramIssue)||
       !available||!runSiteAvailable||!taskMatchesView(row,info);
     const runLabel=control&&'「'+control.title+'」';
     myView.data.taskSheetRunControl=sheetControl?{
@@ -778,12 +885,11 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
       !row?'请先选择任务':!row.enabled?'此任务已停用，请在「更多操作」中启用':
       recovery==='update'?(builtinRelease(info)?'浏览器运行环境已更新。此任务需更新安装。':'此版本已通过验证。请确认更新安装后再运行。'):
       recovery==='review'?'此版本已通过验证。请在任务目录设为可用，再确认安装。':
-      recovery==='edit'?'浏览器运行环境已更新。请试运行原任务源码，再确认更新安装。':
+      recovery==='edit'?'此任务需适配当前浏览器。请先试运行原任务，再确认更新安装。':
       runtimeStale?'此任务的运行时验证已过期，请在任务目录核对固定版本。':
       !available?'此固定版本尚未设为可用，请在任务目录核查验证及发布状态':!runSiteAvailable?
-      ownedTarget?myView.data.taskTargetUrlError:frozenTarget?changedTarget:mySheet?.sites?.length?
-      (origin?'当前标签页不在适用网站内。请选择「新建标签页」。':'当前标签页不可用。请选择「新建标签页」。'):siteMessage:
-      !taskMatchesView(row,info)?'此任务不在当前搜索结果中，请重新选择':'';
+      ownedTarget?'任务起始网址不可用。请在任务目录核对适用网站。':frozenTarget?changedTarget:siteMessage:
+      !taskMatchesView(row,info)?'此任务不在当前搜索结果中，请重新选择':paramIssue||'';
     ui('task-stop').disabled=!activeRunId || host.currentRun!==activeRunId || Boolean(control?.stopPending||control?.phase==='stopping');
     ui('task-fork-draft').disabled=!row||working;
     ui('task-view-code').disabled=!row||!info;
@@ -796,14 +902,17 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     ui('task-uninstall').disabled=!row||working||myView.data.taskUninstallUnknown;
     ui('task-uninstall-yes').disabled=!row||working||!pendingTaskUninstall;
     if(catalogList){
-    const selectedInstallation=installed.find(item=>item.taskId===selected?.taskId&&item.version===selected?.version);
-    const needsReinstall=selectedInstallation?.runtimeCurrent===false;
+    const selectedInstallation=installed.find(item=>item.taskId===selected?.taskId);
+    const changesVersion=Boolean(selectedInstallation&&selectedInstallation.version!==selected.version);
+    const needsReinstall=!changesVersion&&selectedInstallation?.runtimeCurrent===false;
     ui('catalog-verification').hidden=builtinRelease(selected)&&selected.runtimeCurrent!==false;
     ui('task-verify').disabled=working||!selected||selected.stage!=='candidate'&&selected.runtimeCurrent!==false;
     ui('task-publish').disabled=working||!selected||selected.stage!=='verified'||selected.runtimeCurrent===false;
     ui('task-install').disabled=working||!selected||selected.stage!=='available'||selected.runtimeCurrent===false||
       selected.installed&&selected.enabled&&!needsReinstall||candidatePermission?.manifestHash!==selected?.manifestHash||!candidatePermission?.state;
-    ui('task-install').text=needsReinstall?'确认更新安装':selected?.installed?'已安装':addedTaskSites(selected).length?'确认新增权限并安装':'安装确定版本';
+    ui('task-install').text=changesVersion
+      ?(addedTaskSites(selected).length?'确认新增权限并更新':'确认更新安装')
+      :needsReinstall?'确认更新安装':selected?.installed?'已安装':'安装确定版本';
     patchDeveloperField(developerView,developer('task-create-candidate'),{disabled:working});
     }
     syncRunDock();myView.publish();
@@ -927,10 +1036,14 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
   function renderCandidate() {
     const row=candidate();
     if(!row){myView.project('catalogDetail',null);update();return;}
+    const previous=installed.find(value=>value.taskId===row.taskId);
+    const versions=previous&&previous.version!==row.version
+      ?[['当前版本',previous.version],['所选版本',row.version]]
+      :[['版本',row.version]];
     const schema=row.manifest.paramsSchema,paramFields=Object.entries(schema.properties);
     myView.project('catalogDetail',{
       key:identity(row),title:row.manifest.title,description:row.manifest.description,
-      facts:[['版本',row.version],['作者',row.manifest.author],['来源',builtinRelease(row)?'内置发行（随扩展提供）':row.manifest.source],
+      facts:[...versions,['作者',row.manifest.author],['来源',builtinRelease(row)?'内置发行（随扩展提供）':row.manifest.source],
         ['适用网站',row.manifest.siteOrigins.join('、')],['所需权限',row.manifest.permissions.join('、')],
         ['验证状态',candidateState(row)]].map(([name,value])=>({name,value})),
       hashes:`源码 SHA-256：${row.manifest.program.sourceHash}\nManifest SHA-256：${row.manifestHash}`,
@@ -1239,6 +1352,7 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
       const info=candidateFor(chosen);
       if(chosen?.runtimeCurrent===false||info?.runtimeCurrent===false)throw {code:'E_BUILTIN_VERSION_UNAVAILABLE',message:'运行时已更新，请对同一固定任务重新验证并确认安装'};
       if(!chosen?.enabled||info?.stage!=='available')throw {code:'E_PERMISSION',message:'当前任务未启用或不可安装'};
+      if(preparation||agentIntent)requireLegacyTaskParams(info.manifest);
       if(preparation&&(preparation.state!=='prepared'||!sameInstallation(preparation.task,expectedIdentity)))
         throw {code:'E_REVISION',message:'原准备任务身份已变化，只能查询原请求'};
       const sheet=myView.data.taskRunSheet;
@@ -1260,8 +1374,15 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
       site=new URL(targetUrl).origin;
       if(!info.manifest.siteOrigins.includes(site))throw {code:'E_PERMISSION',message:'此任务不适用于当前网站'};
       parameterError=!preparation&&!agentIntent;
-      params=preparation?validateTaskParams(info.manifest.paramsSchema,preparation.params):agentIntent?validateTaskParams(info.manifest.paramsSchema,agentIntent.params):
-        paramsFromForm(info.manifest.paramsSchema);
+      if(info.manifest.paramsSchemaVersion===2){
+        if(sheet?.source!=='my'||!sameInstallation(sheet.identity,expectedIdentity))
+          throw {code:'E_SCHEMA',message:'请从「我的 → 参数与运行」确认此任务的参数。'};
+        params=readV2Draft(info.manifest,myView.data.taskParamsMode);
+      }else{
+        requireLegacyTaskParams(info.manifest);
+        params=preparation?validateTaskParams(info.manifest.paramsSchema,preparation.params):
+          agentIntent?validateTaskParams(info.manifest.paramsSchema,agentIntent.params):paramsFromForm(info.manifest.paramsSchema);
+      }
       parameterError=false;
       chosen={...chosen,manifestHash:info.manifestHash,title:info.manifest.title};
       permission=requireChromePermissions({api,request:{origins:[permissionPattern(targetUrl)]}});
@@ -1405,9 +1526,14 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     await refresh(identity(row));
     if(disposed)return;
     announce();onTaskInstalled?.(installedTask.taskId);
-    success(`已安装 ${installedTask.taskId} · v${installedTask.version}`,{
-      caption:'返回目标网页，在 Sidebar「我的」填写参数并运行。'});
-    const installedMessage=`已安装「${row.manifest.title}」v${installedTask.version}。返回目标网页，在 Sidebar「我的」填写参数并运行。`;
+    const action=previous?'已更新':'已安装';
+    const version=previous&&previous.version!==installedTask.version
+      ?`v${previous.version} → v${installedTask.version}`
+      :`v${installedTask.version}`;
+    const caption=installedTask.enabled===false?'任务仍为停用。可在「我的」恢复任务。'
+      :'返回目标网页，在 Sidebar「我的」填写参数并运行。';
+    success(`${action} ${installedTask.taskId} · ${version}`,{caption});
+    const installedMessage=`${action}「${row.manifest.title}」${version}。${caption}`;
     ui('task-catalog-status').text=installedMessage;
     ui('task-install-feedback').text=installedMessage;
     // The full-page catalog has no visible Sidebar tabs/dock. Never navigate
@@ -1621,8 +1747,42 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
   registerAction('taskCatalogSelect',selectCandidate);
   registerAction('taskCatalogSourceOpen',readCandidateSource);
   registerAction('taskParamsFormSubmit',event=>event.preventDefault());
-  registerAction('taskParamsFormInput',persistParams);
-  registerAction('taskParamsFormChange',persistParams);
+  function v2EditorManifest(){
+    const sheet=myView.data.taskRunSheet,row=installedRow();
+    if(sheet?.source!=='my'||!sheet.v2Params||sheet.phase!=='editing'||sheet.busy||sheet.paramsLocked||
+      running||working||host.currentRun||!sameInstallation(sheet.identity,taskIdentity(row)))return null;
+    return candidateFor(row)?.manifest;
+  }
+  function commitV2Draft(manifest,mode=myView.data.taskParamsMode){
+    checkV2Draft(manifest,mode,true);
+    persistParams();update();
+  }
+  function isLegacyBaiduSheet(sheet){
+    return sheet?.source==='my'&&sheet.legacyBaiduParams===true;
+  }
+  registerAction('taskParamsV2Edit',(name,present,value)=>{
+    const manifest=v2EditorManifest();
+    if(!manifest||myView.data.taskParamsMode==='json')return;
+    const field=myView.data.taskParams.find(field=>field.name===name);
+    if(!field)return;
+    setV2Field(field,present,value);
+    commitV2Draft(manifest);
+  });
+  registerAction('taskParamsFormInput',()=>{
+    if(!myView.data.taskRunSheet?.v2Params){
+      persistParams();
+      if(isLegacyBaiduSheet(myView.data.taskRunSheet))update();
+      return;
+    }
+    const manifest=v2EditorManifest();
+    if(manifest&&myView.data.taskParamsMode==='json')commitV2Draft(manifest,'json');
+  });
+  registerAction('taskParamsFormChange',()=>{
+    if(!myView.data.taskRunSheet?.v2Params){
+      persistParams();
+      if(isLegacyBaiduSheet(myView.data.taskRunSheet))update();
+    }
+  });
   registerAction('taskParamsResetClick',(event,expected)=>{
     // The rendered identity belongs to this sheet instance, even when another
     // host or a reopened sheet is showing the same installed task.
@@ -1634,13 +1794,23 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
         if(ui(id).text===parameterFailure.message)ui(id).text='';
       parameterFailure=null;
     }
-    renderForm(info,{reset:true});persistParams();
+    renderForm(info,{reset:true});persistParams();update();
     return true;
   });
   registerAction('taskParamsModeChange',mode=>{
     if(!['form','json'].includes(mode)||(myView.data.taskParamsMode||'form')===mode)return;
-    const row=installedRow(),schema=candidateFor(row)?.manifest.paramsSchema;
+    const row=installedRow(),manifest=candidateFor(row)?.manifest,schema=manifest?.paramsSchema;
     if(!schema)return;
+    if(manifest.paramsSchemaVersion===2){
+      if(!v2EditorManifest())return false;
+      const params=checkV2Draft(manifest,myView.data.taskParamsMode,true);
+      if(!params){update();return false;}
+      if(mode==='json')ui('task-params-json').value=JSON.stringify(params,null,2);
+      else for(const field of myView.data.taskParams)setV2Field(field,Object.hasOwn(params,field.name),params[field.name]);
+      myView.data.taskParamsMode=mode;
+      commitV2Draft(manifest,mode);
+      return true;
+    }
     try{
       // An untouched JSON view of the form is still the same draft. Switching
       // back must not require a completed form; Run and edited JSON still validate.
@@ -1661,7 +1831,9 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
         else control.value=control.omitted?'':String(params[name]);
       }
       ui('task-params-json').error='';myView.data.taskParamsMode=mode;
-      persistParams();myView.publish();
+      persistParams();
+      if(isLegacyBaiduSheet(myView.data.taskRunSheet))update();
+      else myView.publish();
     }catch(error){fail(error,true);}
   });
   registerAction('taskParamsMultilinePaste',({name,text,start,end})=>{
@@ -1691,34 +1863,6 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
   });
   registerAction('taskCatalogListChange',()=>selectCandidate(catalogList.value));
   registerAction('taskRunClick',(event,expected)=>run(event,null,expected));
-  const editableMyTarget=(event,expected)=>{
-    const sheet=myView.data.taskRunSheet;
-    return event?.isTrusted&&!disposed&&!sheetBusy&&!working&&!running&&!host.currentRun&&!sharedPreparation&&
-      sheet?.source==='my'&&sheet.phase==='editing'&&sameInstallation(sheet.identity,expected)&&
-      sameInstallation(taskIdentity(installedRow()),expected)?sheet:null;
-  };
-  registerAction('taskSheetTargetChange',(event,mode,expected)=>{
-    const sheet=editableMyTarget(event,expected);
-    if(!sheet)return;
-    if(mode==='auto'&&sheet.automaticTarget){
-      myView.data.taskRunSheet={...sheet,target:sheet.automaticTarget,targetChoice:'auto'};update();return;
-    }
-    if(!['current','owned'].includes(mode)||mode==='owned'&&!sheet.sites?.length)return;
-    const current=mode==='current'&&sheet.automaticTarget?siteTarget(sheet.sites):null;
-    if(mode==='current'&&sheet.automaticTarget&&!current)return;
-    const {target,...rest}=sheet;
-    const ownedUrl=sheet.ownedUrl??target?.url??(sheet.sites?.length?sheet.sites[0]+'/':'');
-    const next=mode==='owned'?{mode:'owned',url:ownedUrl}:
-      current?{mode:'current',page:current}:null;
-    myView.data.taskRunSheet={...rest,ownedUrl,...(next?{target:next}:{}),
-      ...(sheet.automaticTarget?{targetChoice:mode}:{})};
-    update();
-  });
-  registerAction('taskSheetTargetUrlInput',(event,url,expected)=>{
-    const sheet=editableMyTarget(event,expected);
-    if(!sheet||sheet.target?.mode!=='owned'||typeof url!=='string')return;
-    myView.data.taskRunSheet={...sheet,ownedUrl:url,target:{mode:'owned',url}};update();
-  });
   function siteTarget(sites){
     const page=currentPageTarget?.snapshot;
     return page?.status==='available'&&sites?.includes(page.origin||new URL(page.url).origin)?Object.freeze({...page}):null;
@@ -1736,16 +1880,14 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     if(taskNotices.get(identity(row))?.message===manualRevisionMessage){
       taskNotices.delete(identity(row));renderTaskStatus();
     }
-    const baidu=baiduRunPresentation(row,info),page=baidu?siteTarget(sites):null;
-    // The historical release shares the layout, but keeps its original target
-    // selection and must still pass the same runtime validation before running.
-    const legacyBaidu=matchesBaiduRelease(row,info,baiduLegacyRelease);
-    const automaticTarget=baidu?(page?{mode:'current',page}:{mode:'owned',url:baiduHome}):null;
-    const target=automaticTarget||(sites?.length&&!sites.includes(currentTaskOrigin())?{mode:'owned',url:sites[0]+'/'}:null);
+    const v2Params=manifest?.paramsSchemaVersion===2;
+    const legacyBaiduParams=!v2Params&&(baiduRunPresentation(row,info)||matchesBaiduRelease(row,info,baiduLegacyRelease));
+    const page=siteTarget(sites);
+    const target=page?{mode:'current',page}:sites?.length?{mode:'owned',url:sites[0]+'/'}:null;
     // Default the target once. Only the person's Run click can open the tab.
     myView.data.taskRunSheet={identity:taskIdentity(row),title:manifest?.title,
-      source:'my',phase:'editing',trigger,sites,description:manifest?.description,status:'',...(target?{target}:{}),
-      ...(automaticTarget?{automaticTarget,targetChoice:'auto'}:legacyBaidu?{foldedTarget:true}:{})};
+      source:'my',phase:'editing',trigger,description:manifest?.description,status:'',v2Params,legacyBaiduParams,
+      ...(target?{target}:{})};
     update();
     // Discovery is read-only. A cross-host preparation is also enforced again
     // by Authority, even if this asynchronous hint has not reached the UI yet.

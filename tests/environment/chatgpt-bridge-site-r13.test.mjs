@@ -64,7 +64,8 @@ function fixture(){
 }
 
 test('adapter exposes only reviewed inspection, editing and proof methods and has no independent program imports',async()=>{
-  assert.deepEqual(Object.keys(fixture().site),['inspect','prepare','verifyPreparedDraft','commit','confirm','readUserMessagesAfter','readUserMessageById']);
+  assert.deepEqual(Object.keys(fixture().site),['inspect','prepare','verifyPreparedDraft','discardPreparedDraft',
+    'commit','confirm','readUserMessagesAfter','readUserMessageById']);
   assert.deepEqual(Object.keys(compatibilityBridge),Object.keys(projectBridge));
   for(const name of Object.keys(projectBridge))assert.equal(compatibilityBridge[name],projectBridge[name]);
   const source=await readFile(new URL('../../projects/webflow/trusted/chatgpt-bridge-page.js',import.meta.url),'utf8');

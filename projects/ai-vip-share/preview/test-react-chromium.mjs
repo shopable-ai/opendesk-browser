@@ -224,7 +224,7 @@ async function run(){
   result.checks.push('two visible unconfigured external links, no false navigation or developer console');
   await capture(390,'light','react-offline-390-light');
 
-  await cdp('Page.navigate',{url});
+  await cdp('Page.navigate',{url:url+'?scene=member'});
   await until('document.getElementById("ai-vip-member-state")?.textContent==="权益有效"','member entitlement');
   assert.equal(await evaluate('document.querySelectorAll("#ai-vip-shared-account,#ai-vip-shared-section").length'),0);
   assert.equal(await evaluate('document.querySelectorAll("#ai-vip-redeem-code").length'),1);

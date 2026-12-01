@@ -1,3 +1,8 @@
+## 本机 Codex 入口调整（2026-11-30）
+
+- Web Flow 主界面移除临时按钮。侧栏和独立应用页通过右上角「工具设置 → 本机 Codex 设置」打开原本机连接页面。改动归固定 Web Flow 控件、React 宿主设置区与对应源码锁。
+- 组件定向测试及固定源码校验通过。侧栏与独立页的源码渲染均核对主界面无入口、设置页恰好一个入口。ego 的已安装实例复现旧布局并核对原设置目标，开发服务仍提供旧构建 `8e7873786da7`。下一步是待现有 watcher 发布新构建后，从齿轮点开新入口并核对目标。
+
 ## Web Flow Observability / Diagnostics R1.1 专项接续（2026-11-30）
 
 - **任务 ID：** OD-WEBFLOW-OBSERVABILITY-R1.1-DESIGN-CLOSURE。
@@ -20,9 +25,10 @@
 - 下一条独立操作：全新真实 Chrome 配置安装扩展、侧栏关闭，检查核心注册与 ChatGPT 监听/必要Task，采集原始基线，再修复真实阻塞。优先本地核心路径、任务供应与升级兼容，不重复研发 R12.1 回填。完整 UI/日志及最终性能留后续批次。证据与进度仍登记本执行计划。
 - **最新优先级（2026-11-30）：先完善真实底层框架，不先开发诊断 UI。** 按核心交付与注册 → Runtime 就绪 → 页面监听 → 原任务接入与执行 → 最小真实诊断读取证据推进；详细职责及边界见 [运行体系设计文末框架先行合同](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md)；原 R1.1 提示词已原位更新，避免竞争合同。新增 [独立交互预览 HTML](../preview/core-runtime-diagnostics-r1.html)，Standard 三页 / Developer 四页切换，154 个模拟布局组合和主要交互通过，系统剪贴板未测；未改业务、未运行真实扩展与 ChatGPT 验收，不升级产品评分。原 preview/index.html 保持不变。Observability 专项独立审查仍保留。
 
+
 ### R1.1 实施进度 · OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY（2026-11-30）
 
-- **状态 · NOT_ACCEPTED。** 源码与隔离 production 构建已通过验证。首次 ChatGPT 执行仍待已登录的独占测试配置。旧版真实 Chrome 新配置中，Web Flow 最终可在侧栏关闭时注册为 1.0.1，固定脚本能注入。首轮读取时任务目录尚无 ChatGPT 0.2.2，旧包也没有独立 Observer 回执。
+- **当前状态 · NOT_ACCEPTED（2026-12-01，owner 01a23099）。** 已登录 eGo 官网累计 A 发送 2 次、可信批准 1 次、B 发送 0 次；原请求在 fill 后进入 `effect_unknown`，只可查询。原 packaged Locator 段落修复与可选 Task 0.2.3 已有源码/Node 证据，新组合实载 Controller、官网完整结果及适用撤权尚未通过，六项及平均 `NOT_SCORED`。本轮先完善本卡目标与关键 UI 条件，再验证修复组合。下列各历史小节的“官网发送零次”“待登录”和旧包通过仅代表其当时观察，不覆盖本条及文末最新条件。
 - **实际差量。** Worker 与可信侧栏复用原安装器及事务日志，从随包目录先提交 Web Flow。升级只补装可证实从未安装的 Web Flow。原操作停在提交前的精确 `reviewed` 阶段时继续同一事务及安装代次。已提交包只按原事务核对，无法确认的提交保留原状态。Worker 提前准备既有 Task Catalog，按原 0.2.2 包身份提供 `Available`；缺安装或版本冲突可在可信「运行与授权 → 当前任务」读取原因，再从「我的 → 任务目录」审阅 0.2.2。Task 安装审阅与当前候选执行批准分别保留。ChatGPT 固定脚本独立启动核心监听，回执分别报告 Content、Observer 和站点状态。
 - **Chrome 实读。** Apple M2 Max、macOS 26.5.1、Chrome for Testing 155.0.8059.39。使用隔离目录的 Standard production 静态候选及临时新配置，侧栏始终关闭。原包来自 `cfffe8a79`，构建 SHA-256 `428b2742e467a82b615e47c34367ad8572d23f1ada937d6ec14c667115ad033a`，扩展 ID `celponomjeggjobpchlckpaahlebmipl`。改后包由该基线叠加本卡代码差量构建，SHA-256 `52e425d319fc62c0559fbaec65fc2088e403198bdb074e4c9097123f4872f29a`，扩展 ID `eepocnihlaogikdbjeefkakdeoebkokm`。官网访问触发验证页，实读已启用 Web Flow 1.0.1、Task 0.2.2 为 Available、contentReady 与 observerAttached 为 true、siteReady 为 false。隔离本地测试页三项均为 true。
 - **性能样本。** 同设备、同 Chrome、每组 5 个全新配置，交替加载原包与改后包，同一固定本地页面响应保持 ChatGPT 匹配地址，去除网站响应差异。下表为毫秒，p50/p95 采用最近秩，5 个样本的 p95 为最大值。正式计时各 5/5 返回所需回执，零超时；早期直接 CDP 探针曾超时，先启用 Worker Runtime domain 后完成正式样本。存储就绪只代表 session 与 IndexedDB 可读。真实已登录页面监听、升级及首次执行耗时为 NOT_TESTED。
@@ -87,400 +93,60 @@
 
 综合平均仍为 `NOT_SCORED`，产品为 `NOT_ACCEPTED`。
 
-**只接续未完成验收的提示词**
-
-> 在 OpenDesk Browser 的 `main` 继续 OD-WEBFLOW-CORE-RUNTIME-R1.1-DEFAULT-READY，使用本卡 `57e23cdb6e14` 候选或经核对的同源重建。取得本对话拥有或明确移交的已登录独占 Chrome 测试配置后，从原任务目录审阅 ChatGPT Task 0.2.2 并读回 READY。关闭侧栏，在独立 A 手动提交一条含唯一随机标记的新需求，等完整 V2 候选持久接收，再从原可信入口批准一次 `send:true`、`returnMode:"none"`。核对一条 Request、一次 Run、一个 B 和唯一 Durable Result，逐字节比对官网 B 完整回复与 `replyText` 并记录两侧 SHA-256 及全链耗时，确认 A 无新增草稿或发送。补已登录官网撤权。按本卡六项由独立评审人给分、列证据和扣分，计算算术平均。复用本卡断网启动、自然休眠唤醒和回环 F4 的已有回执。历史 UNKNOWN 仅按原身份对账。F1–F5 核心链通过后再接续完整健康恢复与诊断事件，按原事务核实不明确的安装历史。诊断 UI、最终性能矩阵及 R12.1 重做仍延期。
-
-
----
-
-## 最新接续执行卡：R12.1 三种回填模式（2026-11-29）
-
-- **任务 ID：** OD-WEBFLOW-R12.1-OPTIONAL-RETURN-COMPLETION。
-- **原始目标：** 自然语言 → 固定协议 → 已安装脚本或独立新 AI 对话 B → 完整持久结果 → 按授权选择不回填、仅填原对话 A 草稿或自动发送；禁止重复创建、重复填写、重复发送及覆盖人工草稿。A/B 是动态角色。本轮不建新 Runner、Authority、数据库或多 Agent 平台。
-- **R12.1 代码 head（本轮测试/源码基线）：** `41fc14ba6207e37f4506d941aaf16e342ca3bc41`。其后仅有本执行卡文档更新；本轮严格只写 main，保留并行提交。
-- **产品实现结论：** 三种显式回填模式已由 `d261f9f8`、`5bf1b8c8` 接入原 Controller、RunHost、Authority、Trigger Ledger、Durable Result、ChatGPT 交付适配器及 composer。当前续接只修测试夹具/过时断言；本轮没有改动生产业务逻辑，避免重复开发。
-- **参数语义：**
-
-| send | returnMode | B 行为 | A 行为 |
-|---|---|---|---|
-| false | none | 仅填写 B 草稿，不发送 | 不读取、不填写、不发送 |
-| true | none | 自动执行 | 不回填，完整结果保留在原 Durable Result |
-| true | draft | 自动执行 | 只填写 A 空闲输入框，不发送 |
-| true | send | 自动执行 | 精确核验后向 A 自动发送一次 |
-| false | draft/send | 非法组合 | 必须拒绝，不伪造回答 |
-
-- **验收结论：** Web Flow 专项 Node/构建/CI Chromium 源码界面门已通过；实际已安装扩展上的 ChatGPT B/A 端到端、官方消息精确读回、Worker/页面生命周期、T16 尚未通过真实验收。整体仍为 **NOT_ACCEPTED**，不得将 CI PASS 升格为产品 PASS。
-- **唯一下一关键任务：** 由本地 Codex 在 `/Users/shopme/Documents/workspace/opendesk-browser` 恢复同一工作区，核实实际 Web Flow 1.0.0、独立 Task 0.2.2、扩展/任务/Host 构建指纹；在真实 Chrome 或 ego 环境完成未验证的 T02–T16，修复真实缺陷并留存原生证据。只重测受影响或证据不足的项，不重新实现三种模式。
-
-### 差量提交与证据
-
-| 提交 | 实际变更与验证 |
-|---|---|
-| b581c67eef33036db843cd655a40f272c15ca927 | 修复历史 Issue fixture 路由、Baidu 示例迁移路径、旧 manifest 精确断言和三个解析器来源 SHA 断言；相关 CI 通过：46273888776、46273888752（该审计随后另有独立 Controller 失败）。 |
-| 984ce95e3c5e8b81636ab3e82797b0b98a4a9731 | 已提交的精确 V2 none@0.2.2 在源文档关闭后仍可结算并由可信 history 读取；关闭不恢复原网页授权，真正撤权、权限变化、跨来源读取及竞态仍拒绝。 |
-| d261f9f81bffcd013e4aa3d7c44a28802210bc04 | 在原 Controller/Ledger/adapter/composer 上绑定 none/draft/send；草稿独立精确回执；显式新发送正文使用标准 JSON；超过 8192 UTF-8 字节改为明确受控结果引用，原 Durable Result 全文保留；更新状态、授权说明及预览。 |
-| 5bf1b8c8cf1a79aee445519d2a3545474a7778f8 | 更新 UI 能力说明，保留 0.2.0/0.2.1 原语义测试，增加 0.2.2 四种操作、draft 审批/状态和独立 DOM fixture 门；修复 CI 路径过滤并纳入 R12.1 协议测试。 |
-| 282228c2afa7ed657f0a10e30404d6143c0cba0b | 将 Baidu 正例固定到审核过的不可变 release，增加未审核 v1 alias 拒绝负例；保持生产身份校验不变。 |
-| e9f3ff12e2fd32c9985a669bcc233665e2843f5f | 仅测试基础设施：为 Node 22 补确定性的 Web Locks 独占/排队模拟器；生产仍使用浏览器原生 `navigator.locks`。 |
-| 42f3ca9d7697f5ec81e34bdf7dd2d4324c50d8c1 | 仅修 Chromium UI 测试：按真实界面断言权限状态徽标、按需展开的详细错误及禁用运行按钮，不增加重复 UI 文案。 |
-| 41fc14ba6207e37f4506d941aaf16e342ca3bc41 | 仅补背景 Task 验证 fixture：用模拟 `chrome.runtime` 和仓库固定 `task-packs` 资源映射，覆盖真实 packaged Task loader。 |
-
-### 当前 CI 与证据边界
-
-- [Web Flow Package CI 46280780655](https://github.com/shopable-ai/opendesk-browser/actions/runs/46280780655)：**PASS**，Node 测试 245/245、生产构建、固定包一致性检查通过；真实 Chromium 源码界面在 320/360/400px 通过，24 张截图。该测试使用模拟 SDK，明确 `no_sdk_task_execution=true`，不是实际 ChatGPT 任务执行。
-- [OpenDesk App CI 46282536765](https://github.com/shopable-ai/opendesk-browser/actions/runs/46282536765)：**PASS**，Web Flow App 测试 1163/1163；候选构建、共享安装/更新/停用/卸载门及真实 Chromium UI/page behavior 通过。该门不是已安装 ChatGPT 端到端、Native Host 或 macOS Chrome 验收；`native-macos-chrome` job 为 skipped。
-- 上述两项前置失败均已定位并修复：46276435002 的旧 `.wf-row-error` 选择器由 42f3ca9 修正；46276435044 的 Node 22 Web Locks 测试环境由 e9f3ff12 修正；46280780682 的 packaged Task fixture 缺失由 41fc14ba 修正。最新 App CI 46282536765 已对后两项完成回归。
-- [Native Agent R1 46282536761](https://github.com/shopable-ai/opendesk-browser/actions/runs/46282536761) 的 `bridge-components` 共享 Sidebar/Controller 回归仍有 32/339 失败，属于其他项目的本地连接、Sidebar 与 Controller 测试；本轮没有修改这些业务。故不能宣称整个仓库所有 CI 全绿，也不能把该工作流失败混入 Web Flow 专项失败。
-- **历史与权限边界：** R11 原始正文 SHA 不一致的请求保持 UNKNOWN；不得改写历史冻结正文、SHA 或重发。真实撤权仍阻断，关闭 A 不等于撤权。引用、指令和协议文本不能成为新的执行授权。
-
-### 原 T01–T16 接续状态
-
-以下“通过”包括明确列出的 Node/DOM fixture 和 CI Chromium 源码界面证据；这些均不能替代实际已安装扩展中的 ChatGPT B/A 端到端。实际安装与真实 ChatGPT 交付仍 NOT_TESTED。历史真实执行证据及 R12 两提交 0a4f2c998f7a96a32c2188566fded8f029896f63、93c46a26d1abeb255b4fb62a314381f843cf40b8 可在身份/依赖未变化时复用。
-
-| 原编号 | 本轮证据 / 剩余验收 |
-|---|---|
-| T01 | Baidu/Google 固定任务路径与协议回归通过；Web Flow Package CI 245/245 通过。实际已安装扩展的搜索脚本仍按既有真实证据复用/受影响项重测。 |
-| T02–T03 | 既有 B 草稿/独立执行；显式 none 源码及结算回归通过；实际新对话填写/发送次数待核实。 |
-| T04 | draft 仅填写、原 composer 保护、精确读回、独立 drafted 回执，Node/DOM fixture 通过；实际 A 输入框零发送待验证。 |
-| T05–T06 | send 单次分派及精确消息身份/SHA 契约、完整 Durable Result 回归通过；实际 ChatGPT 官方消息与完整结果字节核对待验证。 |
-| T07 | 关闭 A、Worker 重建、受控 history、真正撤权/竞态负例 Node 通过；实际关闭标签和运行宿主生命周期待验证。 |
-| T08–T11 | 原草稿、附件、身份、占用、幂等和 ACK 丢失的源码门及受影响模拟回归；禁止自动补填/补发；真实浏览器竞态待验证。 |
-| T12–T14 | 非法模式和 send:false 组合拒绝、旧 V1/V2 语义保留、长结果引用及特殊字符的 Node 契约；官方网页读回仍待验证。 |
-| T15 | 能力说明和四种组合 UI 回归；真实 AI 自然语言生成候选 NOT_TESTED。 |
-| T16 | 未完成有预算的结果后自动分派。原结果数据不作为新授权的门继续有效；不为续派降低安全门，须接续已有可信授权与实际预算证明。 |
-
-### 未完成、阻塞与历史只读对账
-
-- 本地 CodexPro workspace connection failed；OpenDesk Desktop/Browser MCP SSE probe 429。两次连接检查均未取得本机浏览器会话，不能读取实际安装版本/构建指纹，不能验证 R11 原官方消息、真实 T02–T16 或制作/实装正式候选。CI 构建不是原生安装回执。
-- R11 evidence/r11-original-a-reconciliation-20261113.json 原 requestId 290b136a-8e55-4732-94fe-acbc95259de0，runId 12666018-e12e-48ae-b47e-d61cac90cf65，resultId 40c4bc8a-4808-44fe-a930-6d1aa85d1302，原 A message 60a74ed8-99fa-4591-a225-43bc5c7023aa；冻结 2947 字符与官方读回 3021 字符 SHA 不同，B 完整回复与 Durable Result 一致。旧证据中的 Markdown/反斜杠差异是线索而非已证明根因。新封装仅影响显式新请求；历史正文、SHA、UNKNOWN 原封不动，无重发。
-- 46274349170 框架审计仍有 tests/framework/k3-controller-authority.test.mjs 三失败（1432 Invalid Task storage scope，1616 retirementState undefined，1628 state undefined）。本轮未修改这些业务，是否早于 R12 的基线待隔离确认；不能宣布全 CI 通过。
-- 46275565755 的 Baidu alias 测试阻塞已由 282228c2 修复；随后 Web Flow Package CI 46280780655 通过（245/245、生产构建、包一致性及 Chromium 源码界面门）。
-- 46276435002 的 Chromium 权限错误测试旧选择器已由 42f3ca9 修复；46276435044 的 Node 22 Web Locks 测试环境已由 e9f3ff12 修复；46280780682 的背景 Task fixture 未映射 `chrome.runtime` 与固定 Task Release 已由 41fc14ba 修复。最新 App CI 46282536765 1163/1163 PASS。
-- Native Agent R1 46282536761 仍有 32/339 共享 Sidebar/Controller 回归失败；它不是 Web Flow 专项验收，保持隔离，不在本轮扩大修改范围。
-- 独立六专家：产品、协议、架构、可靠性、安全并发、UI质量均 NOT_SCORED；综合 NOT_SCORED。未进行独立评审，不以自评补足 95 分，不存在真实验收 PASS 声明。
-- 本轮仅 main 差量提交，保留并行提交；本轮新增提交均为测试基础设施/断言修复，没有重复实现业务逻辑。接续先读本卡与原产品合同，按剩余阻塞推进，不重复上述已通过用例。
-
----
-
-## Web Flow UI 对齐与 ego 实装（2026-11-21）
-
-**2026-11-24 版本交付：** 项目配置与唯一 Sidebar JSON 升至 **1.0.0**，除包版本外，其余字段与 0.3.41 一致。包同源和固定任务绑定检查通过；百度任务测试样本的固定身份与绑定不符，旧包也有相同结果。新版未在浏览器安装验证。
-
-**目标：** 从真实 ego 扩展中心打开同一候选的 Web Flow「概览 / 脚本 / 记录」，按[批准预览](../preview/index.html)和[产品合同 WFUI-01–13](product-contract.zh-CN.md)核对 UI 和核心交互。达到全部适用 P0 与受影响 P1、读回实际运行版本，以及原生双阶段手动运行有可信回执后结案。
-
-- **旧入口与定位：** ego lite 0.6.3.14 中，已打开的原生 Side Panel（`sidepanel.html?hostInstanceId=69bf46e9-09ef-47a1-837c-30c4f334a59d`）仍显示 Web Flow **0.3.11** 和旧版「手动任务」概览。相同 Browser 扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf` 的新 app 路由 `app.html?toolId=webflow&view=scripts` 显示「找不到已安装的工具」，新扩展中心也没有 Web Flow。启动分支在本入口的安装列表查询无匹配时发出该提示。旧文档留存与新入口查不到包是已见事实；是否同一 Profile、记录何时因何不可见、以及是否曾降级，均未证实。11 月 14 日的 0.3.40 实装回执不能代替本轮读回。
-- **排除默认准备作为恢复入口：** 源码官方目录和当前磁盘上的 development 目录均不含 Web Flow；默认预装只处理官方目录标记为预装的条目，也不替换已有用户包。因此重试「默认扩展准备」不能用这份候选恢复 Web Flow。该结论不证明 ego 正在加载此磁盘产物。当前 Host 收到同存储的安装包移除或变化事件时应退出现有工具；尚未证明旧侧栏收到过该事件，不能以旧标题推断安装状态。
-- **修复与候选：** 业务归 `projects/webflow/src/ui/`。脚本工具栏与预览对齐为「搜索 / 筛选 / 添加」，刷新和计数收进筛选区；刷新只读安装和当前页状态，关闭筛选后把焦点归还触发按钮。权限与固定任务绑定仍为百度 1.1.5、Google 1.0.3。原打包器晋升 [0.3.41 正式包](../webflow.opendesk-tool.json)，118287 字节，SHA-256 `5d05e9edaa5bf0c27d96b15ed039caab1d093fb731edab63b5e52c9ffb9706cc`，`PROJECT_PACKAGE_MATCH`。改动范围为该项目的 UI、配置、正式 JSON 与相关测试；无框架源码变更。
-- **定向证据：** 组件与共享抽屉相关检查 108/108；共享包检查 7/8，剩余的宿主 48px 页头断言在 HEAD 也失败。ego 源码组件（模拟 SDK）在 320/360/400px 无横向溢出，☆/▶/⋯ 可见，hover/焦点不改行高，菜单可命中且 Escape 归还焦点。360px 预览/组件：搜索宽 254/256px、高 36/36px，搜索至首行 46/46px，行高 51/51px，行操作 29×31px。搜索、清空、筛选、排序、收藏、刷新、键盘导航及四个添加入口已检查；名称与 ▶ 请求同一个固定绑定，两者配置阶段新增准备和派发均为 0。原始截图、几何和请求计数见 `artifacts/webflow/ego-20261121/`。这些是组件证据，不是原生抽屉的执行证据。
-- **真实入口与安装回执：** 在 ego 原生「扩展 → 导入扩展」审阅读回 `webflow`、**0.3.41**、完整 SHA 和 Browser 扩展版本 **0.1.0**。用户授权后确认一次，侧栏读回「已安装『Web Flow』」。从该扩展中心重开，标题和工具设置均为 **0.3.41**；独立 app 刷新后也恢复脚本。SHA 读自安装前审阅；设置页显示实际已安装版本。旧 0.3.11 侧栏未操作。调试页为「开发服务已连接」，报告构建 revision `5b5ea11572b8095fe6a8ea739eca84e6afb7a3ef8c703d7bbe142b3ac025b73e`；实际加载目录未独立核实，没有重启或覆盖 watcher。
-- **同候选原生 UI：** 实测概览、脚本、记录、搜索及清除、收藏筛选、只读刷新、重开后的百度收藏（测试后还原）、行详情及宿主管理、添加向导、设置及帮助返回。
-- **同候选独立 app 与预览：** 真实已安装 app 在 320/360/400 × 650 CSS px 下，外层滚动宽度等于视口，脚本搜索、筛选、添加和行操作均可见。在 360px 实点三页、百度菜单和 Escape。与批准预览共同采用紧凑工具栏、两层脚本行及独立操作；实际只有两个固定脚本并提示待验证/版本不匹配，历史和最近活动为空，预览有示例行。原生侧栏有宿主自动化状态区，独立 app 没有；不把两种宿主或不同数据当作同状态像素对照。精确尺寸和 hover/focus 稳定性来自模拟 SDK 组件。截图和实测记录见[分层证据](../evidence/ui-alignment-ego-20261121.json)。
-- **同候选独立 app 键盘与向导：** Home/End 和方向键在三页间移动焦点，方向键可循环；用 Enter/Space 打开筛选及百度行菜单，Escape 后可从归还焦点的位置再次打开。排序实际切换到按名称并恢复原收藏优先；四条添加路径均进入各自指引，关闭向导后从原按钮再次打开。证据为 `artifacts/webflow/ego-20261121/installed-app-keyboard.json`；仅验证导航和指引，未提交导入或授权。
-- **同候选独立 app 行稳定性：** 360×650 CSS px 下截取默认、悬停百度名称、从收藏按钮按 Tab 三个状态。两组像素差异仅在百度行右侧操作区，名称、网站、状态、分隔线和 Google 行均不变；键盘焦点可见。见分层证据中的截图及差异边界；未将不同标题数据的批准预览与原生侧栏作逐像素比较。
-- **真实运行阻塞：** 百度 1.1.5 名称与 ▶ 都打开可信「参数与运行」；空关键词校验、表单↔JSON、关闭重开保留草稿已证实。保存被 `E_BUILTIN_VERSION_UNAVAILABLE` 拒绝；只读查询显示「原准备尚未查明；保留身份，可取消同一准备」。未出现确认执行，未取消、停止或重放。Google 固定 1.0.3，本机安装 1.0.7，禁用符合固定绑定。
-- **原固定包恢复进度：** 通过「我的 → 百度参数 → 在开发中重新验证」导入同一源码，针对公开的 `JavaScript MDN` 已有百度结果页试运行一次，返回 3 条结果，调试详情显示「已完成 · 资源已释放」，Run `d86049f6-efac-4c4d-ba61-2b6b1e7b8175`。原目录已读回相同源码和 Manifest SHA、核对本机持久运行及页面回执，并将百度 1.1.5 设为本地可用。已到「确认更新运行时安装」；此按钮会真正更新任务安装记录，尚未点击。这次开发 Run 不算 Web Flow 运行。更新后先只读核对原准备；只有身份与状态明确才继续验证持久保存、确认前零次执行、单次确认和同次 preparation/request/Run/Result 及释放。
-
-| 验收条件 | 当前证据与边界 |
-| --- | --- |
-| WFUI-01–02 · 三页布局、脚本行 | 真实 app 及原生三页结构已核对；360px 真实 app 行在 hover/焦点下像素稳定，原生侧栏同数据几何未测。 |
-| WFUI-03–04 · 可信入口、参数 | 名称和 ▶ 均打开可信抽屉，详情独立；实测必填校验、双编辑模式与草稿恢复。抽屉完整状态保留矩阵未测。 |
-| WFUI-05–06 · 保存与单次执行 | **BLOCKED**：待更新百度原运行时安装并核对原准备；Web Flow 持久保存、确认前零次准入、确认与 Run/Result 都没有真实通过证据。 |
-| WFUI-07–08 · 恢复与权限 | 实测原状态只读及固定版本阻断；真实停止、撤权、安装代次变化后的确认未测。 |
-| WFUI-09–10 · 列表与导航 | 真实搜索、收藏、筛选、刷新与导航通过；独立 app 实测排序切换及四个添加指引，真实历史业务状态仍依赖运行。 |
-| WFUI-11–12 · 尺寸与键盘 | 真实 app 实测三档宽度、三页键盘焦点、筛选与菜单开关及焦点归还；原生侧栏长内容、完整键盘与 IME 未测。 |
-| WFUI-13 · 反馈 | 真安装回执及运行阻断可见；真实保存成功、取消及晚回包未测。 |
+#### 2026-12-01 · 持续开发恢复与核心 UI 复验
 
-当前为运行中开发环境，production 未验；历史 busy 不作本轮复现。
-
-## 项目文件入口收敛（2026-11-15）
-
-**当前范围：** 项目文件读写是非核心实验能力，尚未完成可行性验证；本轮完善其定位和展示，不补做文件功能、不恢复历史正式验收或评分。
-
-- **发现与复用：** 常驻链接来自 `trusted/AutoSettings.tsx`，属于 Browser 固定编译的可信运行摘要，并非沙箱包 `src/ui/`。已有管理位于 `src/native-agent/settings.html#chatgpt-files-controls`，复用原设置、原任务选择、查询、Stop 和可信审阅，不新增 SDK、Host 或文件入口。
-- **清理计划：** 先以现有真实组件回归锁定自动运行管理入口与无副作用导航；再移除运行摘要及 AI 设置中的文件链接；将原本机连接页的项目文件区移到低频区域、默认折叠并标为实验；同步当前产品说明。
-- **保留行为：** 不改文件处理偏好、既有授权、Native/后台执行、原任务与 UNKNOWN 账本；折叠不停止任务，也不表示功能启用或通过验证。已有任务仍可从原设置区查询、停止、审阅。
-- **验证范围：** 自动运行组件的管理/授权/恢复、设置页折叠及原控件可达、精确固定来源准入和新增文案的现有四语言目录。真实文件读写、production、完整 CI 和评分继续延期。
-- **环境：** 当前实际 app 和本机连接页可打开，旧设置页仍展开项目文件；共享 `npm run dev` 进程存在，但本轮尚未确认 serve 连接、实际加载目录或最新 revision，不重启/覆盖共享 writer。工具 JSON 不承载该固定 UI，本轮无需改版本或重打包。
-- **本轮结果：** 两模式常驻链接已删除；原设置区移至工作区之后，默认折叠，新增实验定位和非授权说明。原管理控件 ID 全部保留、无重复；既有文件处理偏好和执行代码未改。
-- **定向证据：** 原组件测试补真实 `chrome.runtime.getURL` 后，旧实现能复现失败；修后两个入口、自动运行/授权、文件设置/原任务恢复及精确来源正负例 **87/87 PASS**。独立只读审阅未发现阻断，并核对 `AutoSettings.tsx` blob `a31362d8deefe6d8d1501b03d435e64fd074b5e9`，仅更新原 `ui/tool-shell.js` 目标的 pin。四语言新增 12 条文案直接核对通过；原 `workspace-i18n-r23.test.mjs` 的完整目录校验仍因 HEAD 已有 `verifyLocaleCatalogs` 引用未定义 `en` 失败，其余 4 项通过，本轮未改该校验器。
-- **浏览器证据：** ego Space91 的真实源码组件核对主摘要与运行面板无文件入口；原 HTML/CSS 的只读预览核对 360px 折叠/展开无横向溢出、键盘 Space 收起后焦点仍在 summary。截图 `/tmp/webflow-file-entry-main-360.png`、`/tmp/webflow-file-entry-options-open-360.png`、`/tmp/webflow-file-entry-options-collapsed-360.png`。这些是组件/展示证据，不是新候选真实文件读写或权限通过。Space91 和自有组件服务器已收尾，其他浏览器及 writer 未动。
-- **应用边界：** 源码收敛与本轮定向验证已完成；收尾实读 `dist/development/ui/tool-shell.js` 仍含旧链接，`native-agent/settings.html` 仍为旧展开区，产物修改时间为 `2026-11-14T16:23:09Z`。本轮固定源码尚未应用至运行扩展；未启动第二 writer、未重建/重装、未改工具 JSON，也未提交或推送。真实新候选扩展验证与文件可行性仍为 **NOT_TESTED**，不接续其他执行卡的旧目标。
+- 任务目录搜索“ChatGPT 新对话”显示 0.2.0、0.2.1、0.2.2。已安装的 0.2.2 能读回官方站点并禁止重复安装，无匹配查询显示零条。旧开发包的独立工具页可打开「当前任务」「任务授权」「使用说明」，可信管理请求被拒绝。新包在独立 Chrome 配置使用真正的 Side Panel，目录审阅前读回 `E_TASK_NOT_INSTALLED`，原入口安装 0.2.2 后读回 `READY`。
+- 已按精确源码差量核对候选回执超时、Observer 根节点重绑以及原来源目标约束。`scripts/bundle-provenance.mjs` 只更新固定页面的精确 blob 为 `219c386ccd28ccbbc3fb21179652a2755cb54c0d`。原 `npm run dev` 已恢复，固定 `dist/development` 与 Chrome for Testing 155.0.8059.39 的原生侧栏均读回 revision `a253cd6949fae737b5ef61b88256b34223dcf193b1cd2a475a202ab10d470362`，扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，版本 2.0.6。该来源值依赖工作区中的并行源码，留在本机开发工作区。
+- 同 revision 回环夹具。关闭侧栏后提交，299 ms 读到唯一待批准 Ledger 行，批准前零 Run。原生点击一次「批准 B 单次执行 · 不回填」，同一 Request 产生一个 Run、独立 B 和一个 Durable Result。B 只发送一次，71 字节回复与 `replyText` 的 SHA-256 同为 `e3d9c75cbd4c8b0509aa489b6ff95daacf46ce52af9317390f5880ffbd6413ad`。A 草稿为空，仅保留初次发送；原账本读回 `persistence:verified`、`delivery:not-required`、`release:released`。A 提交至账本结算 9,697 ms，批准至结算 7,522 ms。外部 DNS 对照被封闭，官网发送为零。回执位于 `artifacts/webflow-r11-dev.z8fW31/native-dev-loopback.json`。
+- UI 与账本定向 79/79，页面回执、诊断隔离与账本定向 32/32，两组有重叠。来源专项 3/4，固定入口图测试在 Tab Shelf 的 `compatibility.js?raw` 默认导入处失败，实际 WXT dev 构建与侧栏运行已通过。四个登记 Profile 仍归其他对话。本任务缺少可用的独占实登 Profile，已登录官网单次执行、正文对账和撤权继续待测。
 
-## UI 对齐执行卡（2026-11-14；OD-WEBFLOW-UI-ALIGNMENT-R1）
+#### 2026-12-01 · 同一开发候选的原生截图与对账
 
-**最新阶段：0.3.40 实际安装与受影响 UI 已补证，整体受阻、未完成。** 本对话 `01a1d6ae-5b46-72d0-b76e-14e2f7ae95e8` goal 在本轮取证前实读 `active`；同一外部准备阻塞已连续三轮重现，本轮记录审计并在收尾调用原生工具转为 `blocked`，最终状态以其回执为准。原对话目标未修改。权限、原请求身份及 UNKNOWN 不重放保持，不能用组件通过代替产品验收。完整标准见[产品合同 UI 对齐节](product-contract.zh-CN.md#ui-对齐目标与-ego-关键测试条件2026-11-14od-webflow-ui-alignment-r1)。
+- **实际候选。** 当前 `main` 起点 `e11a29b10`。现有 `npm run dev` watcher 在固定 `dist/development` 发布 revision `da60040a49b305b6f0e8381699ab73b38c03b74a289769c87bec08d4aff3032e`。两轮独立 Chrome for Testing 155.0.8059.39 以新临时配置实际加载 GrayDove 2.0.6，扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`。原生侧栏回读同 revision，161 个登记文件在每轮前后与磁盘摘要一致；外部 DNS 对照明确失败。两轮分别使用不同 A、候选和 Request，各批准一次。
+- **目录与就绪。** 首次打开原生侧栏前已读到 Web Flow 1.0.1 注册并启用、Task 0.2.2 Available，且 A 的 Content、Observer 与站点就绪。原目录搜索“ChatGPT 新对话”命中 0.2.2，详情核对官网范围；随机无匹配查询显示零条。原入口单独审阅安装后，目录显示“已安装”，原生侧栏显示“消息检测就绪”。同一可信侧栏的健康回执从 `not-ready / E_TASK_NOT_INSTALLED` 变为总体 `ready`，应用、Foundation、Task 均通过。
+- **单次执行与可见终态。** 交付截图为第二轮，唯一标记 `e463fb12-6bb2-49ff-ac0b-34c84f79ef65`。侧栏关闭时提交，213 ms 后完整 V2 候选进入原账本，批准前零 Run、仅 A。点击一次「批准 B 单次执行 · 不回填」，Request `0c76bced-593f-48de-ba5f-eb8001baaeec` 对应唯一 Run `6e3ad1d1-78e8-4cc7-9503-6e5ba4efc6b1`、独立 B 和 Durable Result `7201af6d-e963-478b-88f8-f03a39c6fa96`。B 仅发送一次，A 仍为一次初始发送、空草稿。B 完整回复和持久正文均为 71 字节，两侧 SHA-256 均为 `e41bd976256cb5a93ee58ba1e3631b7d8b6110dfc2f124c7f31b1771a24b3d96`。提交至结算 10,364 ms，批准至结算 7,987 ms。原侧栏显示已完成、持久结果已核实、资源已释放及不需要回填；结算首次可见后 1,003 ms 仍显示旧执行提示及停止按钮，2,502 ms 观察时二者已消失。
+- **证据与官网门槛。** `artifacts/webflow-r11-ui-settlement.Y084kr/receipt.json` 保留目录、状态、账本与截图摘要，`artifacts/webflow-r11-ui.XlaCbp/receipt.json` 保留首轮独立回执。本轮仅补取证，SPA 旧路由、刷新旧文档、Task／Chrome 站点撤权和 UNKNOWN 查原请求继续引用上文各候选的原证据。原 151 文件 Standard production 候选重算 SHA-256 仍为 `57e23cdb6e1429afddcdba8238ff3fa068fdc69c9cddbd47ae38e68dde9ef2d7`。四个官网租约均在其他对话，官网发送为零；已登录的官网链和撤权仍未测。产品 `NOT_ACCEPTED`，六项及平均 `NOT_SCORED`。
 
-### R3 当前候选与下一操作（2026-11-14）
+#### 2026-12-01 · 官网真实失败与段落修复（owner 01a23050）
 
-- **实际安装完成：** 在本任务 ego Space35 的真实 Side Panel 经“扩展 → 导入扩展 → 原生文件选择 → 确认更新”从 0.3.37 更新至 0.3.39，再更新至 **0.3.40**，权限和固定 Task pin 未变。最后一次审阅读回候选 SHA 后只确认一次，通知明确“已更新「Web Flow」/可直接打开使用”；安装详情读回 **v0.3.40** 及 SHA `fdc031b8526bac34bc99f1f41c11d779435a5da6ab22017da17d5713419d668e`。没有改写私有安装数据或伪造 Host 身份。
-- **0.3.39 首次原生实查：** 实际侧栏概览/脚本/记录顺序正确，行内 ☆/▶/⋯ 常显，重复管理按钮和常驻原请求正文块消失；更多菜单能查看完整说明、待重新验证原因及折叠技术信息。运行失败摘要按需展开完整 busy 原因，并可定位脚本或关闭。添加四路径、帮助、应用偏好与原工具管理可达。0.3.40 另复查原生概览/脚本、白色背景及 busy；原生截图与 AX 在本对话工具回执，精确内层宽度、较矮侧栏与原生焦点/IME 尚未证明。
-- **实际 app 补证：** **0.3.40** 在 320/360/400×650px、DPR1，frame 宽分别为 320/360/400px、高 549.5px，未见横向溢出；三档白色背景截图均已查看。320px 更多菜单覆盖相邻行并能点中“查看详情”；下一次绑定重置后的详情图为宽 app，已按 `*-wide` 标识。搜索空结果/清除和添加后 Escape 关闭已查。深色等到可见的脚本区与 `data-theme=dark` 再截图，结束读回“跟随系统”和“偏好已保存并读回” Toast。筛选、收藏重载读回及优先排序、刷新已在下条续查补到新候选；初次添加关闭的焦点归还截图仍属于 **0.3.39**，不冒充原生焦点/IME 通过。
-- **本轮最小修正与交付：** 对照参考发现 0.3.39 的浅色正文为 `#f4f6fa`，预览设备正文为白色。先在真实源码组件临时改为白色，读回行高仍为 51/52px，再只改 `src/ui/style.css` 浅色 `--bg`；JS、深色、权限和 Task pin 不变。唯一正式包 **0.3.40**，118025 字节，SHA `fdc031b8526bac34bc99f1f41c11d779435a5da6ab22017da17d5713419d668e`，原打包器候选→现有 UI/包检查 **85/85 PASS**→晋升→`--check-project` PASS。未新增样式字符串测试或运行全量构建；未变运行逻辑保留 R2 原证据。
-- **同候选续查补证（无产品修改）：** 重新打开仍读回 0.3.40，配置入口再次返回原 `E_TASK_BUSY`。Google 收藏保存成功并经 reload 读回、收藏优先置顶；按名称排序改回百度在前；收藏/可运行/需处理/全部分别为 1/2、0/2、2/2、2/2，测试后恢复无收藏、全部、收藏优先。刷新仍读取两项，源码回调只调用 `tasks.read` / `currentPage.info`，执行计数未实测；**WFUI-09 同候选 UI PASS**。收藏成功 Toast 与既有 busy 错误并存。360px 默认/hover/真实 Tab 焦点三图已看，行边界像素 y=229/281/333 完全相同，名称/网站/状态区域变化 0 像素，焦点圈可见；这是实际截图证据，精确内层 DOM 尺寸、同内容参考区域对照和原生 IME 仍未证明。
-- **上轮添加续查边界（子路径已在下条补证）：** 当时同 Space 重开原 app 后，搜索“百度”保持 1/2，添加向导显示四个原路径及“创建、导入、验证、安装、委托及运行不会在此一步完成”。继续点子路径前目标已变为新标签页，`page.info` 与 tabs 均确认实际 URL；停止该输入分支，不将选择器失败当作产品缺陷。上轮未证明完整子路径、帮助返回与草稿保留；第三轮只在确认原 app 目标后继续。
-- **第三轮同候选补证与阻塞审计：** 在同一 agent-owned Space35 重开原 app，宿主页头仍读回 **v0.3.40**；只点一次准备运行并展开原错误，仍为完全相同的 `E_TASK_BUSY`。其后添加的已有任务/新建/Codex/导入四路径均实际打开，未支持的宿主导航/导入明确说明；未点安装、复制或执行。搜索“百度”经帮助、设置与记录返回仍为 1/2，Codex 三项临时草稿经返回和重开逐字保留，结束恢复原空值与空搜索。设置可见原工具管理；记录保持旧 UNKNOWN、查询/停止及保存身份，未重新查询或停止。真实浏览器键盘 Home→概览、End→记录、ArrowLeft→脚本，Space 打开添加，Escape 关闭并归还焦点；Enter 打开更多、Space 查看详情、Escape 关闭并归还更多按钮焦点，两个 360px 焦点截图已查看。以上补充 WFUI-10/12 的实际 app 证据，正向共享抽屉、原生模态/IME 等剩余项不标 PASS。
-- **合法恢复边界：** 公开 `tasks.read.preparations` 仅返回当前 App 包/代次、Task pin 和 Host principal 的记录；`tasks.configure(preparationId)` 对其他身份拒绝，不回退新准备。`tasks.open` 只按已知 taskId 打开原管理，不枚举外部占用。当前 UI 没有原准备 ID/owner，原任务/入口澄清仍待答；不能推断为旧 UNKNOWN，不能取消、清空、重绑定或伪造 Host 绕过。独立 UI 补证不解除本轮连续三次的核心链阻塞，下一阶段须有原入口的合法结算证据。
-- **当前仍缺：** 0.3.40 实际侧栏和 app 的运行入口仍遇 `E_TASK_BUSY：已有其他任务或应用身份的准备占用`，准备 ID/owner 未由当前 UI 暴露，已询问原任务/入口以便合法定位。没有保存、确认执行、停止或清空该准备，真实表单/JSON、保存读回、单次准入及 Run/Result 继续 **BLOCKED**。精确实际 hover/focus 几何、较矮原生侧栏、完整键盘/IME 和受阻抽屉的剩余条件不标 PASS。
-- **原 UNKNOWN 保护：** `webflow:fcd2a5b4-c77e-430e-ae7b-1cd2b5e68caa` 仍显示结果未知、释放未确认；只读查询返回“原运行 / 结果身份不匹配”，保留查询、停止和原身份入口。未停止或重放。没有证据证明它就是上面的 foreign preparation，禁止据此清账或解锁。
-- **持续开发环境：** 实际调试页读回扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、“开发服务已连接”，构建 revision `7e603d5f268daf6e8cfdecd920bb8841a21c979406d7b54ce3eb1b022362c81b`。现有 writer PID61427/61448 未由本任务启动、重启或覆盖；合同目录仍为 `dist/development`，真实加载路径/Native 配对未重新独立核实。
-- **下一条用户操作：** 定位原 foreign preparation 所属任务/owner，由原入口合法核对结算；之后再走同一共享抽屉表单/JSON → 保存读回 → 明确确认一次 → 原 preparation/Run/Result，并补相关键盘与展示条件。所有 WFUI 项逐条保持分层，适用 P0 未通过不标完成。根 CI、production、评分和历史 R11 业务继续延期。
+- **实际官网进展。** 已复用 eGo Space 48 的登录态，GrayDove Developer 2.0.6 / Web Flow 1.0.0 / Task 0.2.2；批准时实际 revision 为 `98e16e62f036fbfa843a57303873ca3db61cf1f8497965114f1be075c6a6108e`，不是旧 Standard production 候选。A 共发送两个不同的新请求。首项未持久接收、无 Run；第二项完整 V2 持久待批准后，从可信原生 UI 批准一次。Request `dc0417cd-359f-4820-aa5b-782bf6642248`、Run `ac8072ae-0592-436c-b0a2-f26a78f9122e`、Result `11153006-5524-46d1-a00c-f781f7526c31` 同一链可核对。
+- **失败及安全边界。** 独立 B 的 fill 返回 `committed:true / stateReached:false`，终态 `E_ACTION_STATE_NOT_REACHED / effect_unknown`；未到达 Send 命令，B 发送零次、资源已释放，A 草稿为空、无新增回填。原请求禁止补点或重放。原生失败截图已裁去个人信息并打开检查，回执及原账本在 `artifacts/webflow-r11-official-ego.HQ4JnU/`。官网撤权与正式接受尚未通过；产品 `NOT_ACCEPTED`，六项及平均 `NOT_SCORED`。
+- **有据修复。** 官网现代段落编辑器把两个输入换行渲染为五个 innerText 换行，严格读回误判。原 packaged Locator 现增加受限纯 P/BR 解码，fill 与 contenteditable inputValue 共用，不模糊归一化、不增加 USER_SCRIPT 权限。新不可变 Task 0.2.3 使用该读取能力，经原可选目录显式审阅，仅接入 none；0.2.2 不自动升级、旧 draft/send 保持。110/110 与 128/128 相关 Node 检查通过（有重叠）；官网未发送的源码诊断确认空行/emoji 精确读回，不能当作新实载 Controller 全链。新候选未构建、未安装、未正式验收。
+- **移交与下一步。** 用户请求新对话继续完善目标和关键 UI 测试条件。Space 48 已 finish，仅保留官网原 A 供查看；本 owner CFT05 已正常停止并释放，UI 锁已释放，目录及旧 production 安装保留。原四个其他 owner 租约未动。当前 Goal 实读 active，创建新对话不会自动迁移/暂停，本对话不再并行操作产品。最新明细见[本轮回执](../evidence/default-ready-official-preflight-20261201-01a23050.json)。未提交、未暂存；原 watcher PID 54727、端口 43119/43120、dist/development 与 Native 配对保持。scripts/bundle-provenance.mjs 本轮仅三个 source pin 自有，其余及诊断接线属并行改动，不可整体提交。完整诊断 UI、最终性能矩阵及 R12.1 重做仍延期。
 
-最新记录：[R3 分层证据](../evidence/ui-alignment-r3-20261114.json)。两次安装的原生 UI 租约均已及时释放，当前不持有；自有 fixture PID64300 已停止、p4 已关闭。续接时 p3 已不存在，p2 曾回到新标签页，来源未知；第三轮在同 Space35 重开原 app 后完成上述补证，最后读回 p2 仍是原 Web Flow app。未据此判产品故障或重启共享服务。Space35 仍为本任务 agent 所有，因原准备错误按 ego 指南未 finish；其他 Space、请求、共享 writer 及并行改动均未接管。
+#### 2026-12-01 · 当前目标与关键 UI 条件（原 owner 01a23099；当前 owner 01a230a9-9992-7581-a189-f7855e331c9f）
 
-### R2 历史观察（2026-11-14；已由 R3 更新）
+**当前目标与阶段。** Goal 最新实读 `paused`（用户明确要求先停止执行），正文为“在持续开发环境完善 GrayDove Web Flow R1.1 目标及关键 UI 条件，修通精确段落填入与原 Controller 核心链，并以最小真实操作验证，完成后集中交付截图和同请求回执”。仅推进开发核心修复；production 构建、正式接受、全矩阵、最终性能验收、完整诊断 UI、R12.1 重做和独立六项评分均延期，核心完成后不自动恢复。产品 `NOT_ACCEPTED`，六项及平均 `NOT_SCORED`。原 owner01a23099 Goal 的移交状态为 paused，不由本线程控制。
 
-- **已修展示：** 默认脚本行仅保留名称/网站/真实状态及 ☆/▶/⋯；原管理能力进入 ⋯，初始化重试/具体原因进入详情。配置失败用高 **28px** 的原生折叠摘要，展开读完整安全原因、定位目标或关闭，不自动重试。脚本和记录页共用此反馈；搜索/筛选隐藏目标后定位操作会显示正确详情。原请求只在记录 Tab 提示点标识，原查询/停止/身份不变。
-- **交付：** 唯一正式包 **0.3.39**，SHA-256 `f42abe33d7b7baad5fdf199d60ebc6ee84f429f303f99a95077560fcf1f3775d`，118028 字节。原打包器候选→定向检查→晋升→`--check-project` 均 PASS，能力和固定任务 pin 未变；源码与正式 JSON 一同保存到现有 main，不推送。
-- **本候选证据：** Node **125/125 PASS**。独立审查定位的“记录页错误不可见”和“筛选后查看信息无效”均先复现失败，再定向修复；二次只读复核未发现新增必修问题。ego 源码组件在 320/360/400×650px 视口验证无横向溢出、菜单命中、hover/focus 零几何移动；360px 行高 **51/52px**、控件 **29×31px**、名称 **12px/700**，脚本行水平对齐与参考差约 1px。深色实读 `rgb(18,28,44)`，busy 原因可完整展开；待重新验证及旧 UNKNOWN 不再增加管理按钮/恢复正文块。模拟原请求查询两次、停止一次，start/准备写入均为 0。**均为 MOCK_SDK 组件证据**，原生侧栏高度/共享抽屉不是 PASS。
-- **真实入口仍待验证：** 本轮先在实际安装 **0.3.37** 的 app.html 复现三处问题，名称点击真实返回 `E_TASK_BUSY`（其他任务/应用的准备占用）。未取消、清空、确认或重放该准备。**0.3.39 尚未安装**：原生 UI 锁由 `01a1d647-ec47-7873-b450-d6b6df001a43` 持有，原协调命令仍返回 busy。初次 CUA inventory 超时，最后只读重试成功，实际选中的是另一 owner 的 Space；未切换或输入。普通 tab 的 sidepanel.html 实际进入任务目录，不能冒充原生 SIDE_PANEL，也未伪造宿主身份。
-- **开发环境：** 日常目录合同仍为 `dist/development`，扩展 ID 最后观察 `ccfcjegpkdlgbclopjmadlcjedelidmf`。收尾只读进程核对时原 PID 85007/85028 已不在，未找到 `npm run dev`/`scripts/dev.mjs` writer；本任务未重启/替换服务，连接及 applied revision **未重新核实**。不以 JSON 更新代替固定 Host 生效。
-- **唯一下一操作：** 原生资源可用后走真实“扩展 → 导入 → 审阅更新”装入 0.3.39，读回版本/SHA，再补同候选真实宽度/主题/runtime/busy/UNKNOWN。原准备须由其原 owner 经合法入口核对结算；之后才验证真实表单/JSON、保存读回、单次确认、Run/Result。WFUI-03–06 目前 BLOCKED，其余实际候选项 NOT_TESTED；不能标整体完成。根 CI、production、评分和 R11 业务收尾继续延期。
+**2026-12-01 最新暂停。** 用户认为执行过久、可能过度设计，要求先梳理已完成部分和实现思路，重点确认 ChatGPT 新对话应由类似百度/Google 的独立 Task 脚本负责。当前只整理与交接，不继续源码开发或浏览器发送/批准。新独立散步请求仅填入 p4 草稿，未提交、零新 Run/B；见 pause-checkpoint.json。此前实现和官网 UNKNOWN 保留，不能称产品完成。
 
-最新机器记录与截图路径：[R2 分层证据](../evidence/ui-alignment-r2-20261114.json)。ego Space31 已 `finish({keep:[]})`，自有 fixture PID 50945 已停止，未持有 native UI 锁；其他 Space、原请求和共享服务未接管。
+**此前用户纠偏已执行。** 用户明确“Ego 浏览器里面它有登录状态……继续推进，你拥有所有权限”，已复用登录 eGo，通过原目录审阅显式安装 Task0.2.3；旧“不升级共享 eGo、必须另找独占登录环境、官网零新请求”的执行阻塞已被覆盖，不再要求用户重复提供登录环境。Space48 仍共享 Profile，真实撤权不在共享配置实施；不复制 Cookie、不接管其他 owner、不自动升级 Ego Lite。0.2.3 仍只接 Web Flow 显式 none；0.2.2 旧 draft/send 合同不改。
 
-### R1 历史观察与边界（已被上述 R2 当前状态更新）
+**实际开发候选。** 固定 `dist/development`，唯一 `npm run dev` writer PID57151，43119 服务监听；revision `ce064ef2311dc94574e99c8779cc919b90419d0dc42d4ac6ee2426244f99d340`、162 文件。原生离线回执实载 marker/appliedDevelopment 同 revision、文件前后稳定，真实 WXT `vite-hmr` WebSocket OPEN。eGo 已观察到相同 applied revision、Developer2.0.6、ID `ccfcjegpkdlgbclopjmadlcjedelidmf`；普通页面到 worker 连通不单独证明 serve 连接。日常绝对加载路径依据既有配对和移交记录，本轮没有用 Chrome 内部页重新检查路径，不把磁盘代替实载。Native doctor ID/allowed_origins 匹配但 connected=false，不称 Native Messaging 已连接。eGo 原生 SIDE_PANEL 精确 document/URL 与内部 `windows.getCurrent()` 严格核对 window1114145890；getContexts 的 windowId=-1 单独保留，不冒称有效窗口证据。普通 catalog 标签页只用于目录，不作可信批准 UI。
 
-- 业务只改 `projects/webflow/`：可运行名称与 ▶ 复用 `tasks.configure`；不可运行名称只看详情；☆/▶/⋯ 常显且不挤压；移除参数/双阶段第三行；详情技术身份折叠并修正关闭焦点；兼容 Host 导航事件省略 page，帮助可打开；重复“查看详情”保持打开；修正名称字体被通用按钮规则覆盖。
-- 最终唯一正式包 **0.3.37**，SHA-256 `5a0f69dfc3fa978d588727e7a407c5aa5695b7c791f356cf90dcafb233165f2b`。同源候选经定向 Node **120/120 PASS** 后晋升，`--check-project` PASS；从原扩展中心导入审阅链更新，权限未变，真实安装详情读回同版本、同 SHA。源码、正式 JSON 与测试改动尚未提交，不推送。
-- ego 源码组件（真实 React/源码、MOCK_SDK）在 320/360/400×650px 验证常显操作、hover/focus 无几何移动、菜单边界和命中；360px 行高 **51/52px**，与参考一致，控件 **29×31px**，水平对齐线差约 1px，名称 **12px/700**。名称/▶ 同六字段 binding，configure=2、start=0、准备写入=0；搜索/空结果/清空、收藏重开保留、不可用名称不绕过验证通过。参考与夹具不能代替真实共享抽屉。
-- 实际安装 `app.html` 在 ego 验证帮助、齿轮偏好与返回原脚本 Tab、搜索/空结果/清空、添加及 Escape 焦点归还、320px 菜单可点击和详情关闭/重复打开。320/360/400px、650px 高的截图已查看。此入口的额外宿主布局仍不是原生侧栏通过证明。
-- **真实抽屉正向 BLOCKED**：点击名称和 ▶ 均显示 `E_TASK_BUSY：已有其他任务或应用身份的准备占用`。未取消或改写原准备、旧 UNKNOWN，未确认执行新任务。表单/JSON、保存核对、单次确认与真实 Run/Result 不得标 PASS。原准备由原 owner 在原入口核对/结算，不为测试清空。
-- 实际扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`；已应用/输出 revision 同为 `4393a5c08601cb440f041cda6dbbeb3ebbd0924004b5db19dc54796ddad8f0c0`。继续使用 `dist/development` 的共享 writer，上次 PID 85007/85028，未由本轮重启或覆盖。真实加载路径/Native 配对未在本轮重新独立核实。
-- 原生 Side Panel 的高度/焦点及真实 IME **NOT_TESTED**：桌面 UI 锁忙、CUA inventory 超时；没有全局键鼠或剪贴板注入。深色选择/保存曾发生，但最终深色截图捕获了旧浅色布局，**不能记视觉 PASS**；收尾实际 combobox 已读回“跟随系统”。
+**已证实并修复。** 自有离线夹具 normal 样式使 execCommand 插入空格转为 NBSP；pre-wrap 保留原字节，accepted=true、beforeinput=0。只修夹具，未放宽 Locator。旧离线失败前缺少 DOM/事件证据，不能把 beforeinput 假设或样式写成其唯一根因。随后原 Controller 暴露真实产品缺陷：settle 写死0.2.2，以及已知失败/停止未完成 none 元数据结算和网页忙碌收尾。现复用原 `assertWebFlowV2NoReturn`、Trigger Ledger、Result Adapter；严格同安装/Request/Run/Result、终态、denied/UNKNOWN 围栏，known failed/stopped 只结算元数据，零 A 交付；网页只读核对同请求终态后结束提示与 Stop。自有 hunk 位于 `src/page-events/web-task-ingress.js`、`src/native-agent/chatgpt-bridge-trigger-gate.js`、`projects/webflow/trusted/chatgpt-bridge-page.js`，page provenance 仅同步该来源 pin `44309ffde54cbb18d403e61add7a818186e35311`；混合文件其他改动保留。本线程没有新增 Locator/Task 源码改动。
 
-### 下一轮关键条件与动作
+**同候选离线原生结果。** `artifacts/webflow-r11-dev-01a230a9/native-controller-05/receipt.json`：Request `a26bfd07-924e-4b30-a95f-df5ee62c1c6e` → Run `e83f425c-0fb7-49d1-8701-f7ea57473053` → Result `da03a2e6-f6ad-4e6b-9bf9-fe7b31c3bf7b`，B747612385/document FADF05C73E5494F35C63DE7BDDC93D13。首次侧栏前自动注册/default enabled/observer/siteReady；Task0.2.3 原审阅安装，应用/baseRuntime/Task READY。闭侧栏后240ms唯一完整候选，批准前0 Run/0 B，可信原生一次批准 send:true/none。正文89 UTF-8字节，期望/实际 SHA256 `2f5b038c4a8abf12c315780d74e85d185f15cad6c0f3bb7c156313f5a77b81e7`；B Send1，完整回复与 Durable Result 均71字节、SHA256 `527b494e23c1115dc398a2af16ccdce6731c00becf507e93828149102d4301ee`。A仅初始Send1、空草稿、零新增回填；completed/verified/released/not-required。提交至结算12015ms，批准至结算9641ms，仅操作时间。结算后+7503ms仍 busy/Stop，+10002ms才清理，不能沿用旧04的“首次采样已空闲”结论。
 
-1. 首先从真实“扩展 → Web Flow → 脚本”复现用户指出的三处区域，与指定预览同宽截图对照；默认脚本行只保留两层名称/网站/状态及 ☆/▶/⋯，不重复放管理按钮。必要管理和恢复通过已有按需入口，真实错误保持可追溯。
-2. 验证**待重新验证、已有 UNKNOWN、配置失败**的实际状态；不能只用夹具的干净可运行态宣布布局通过。正文不得因上述状态产生用户拒绝的大块区域，菜单/通知/记录仍能找到真实原因及读/停操作。
-3. 复用原共享 TaskRunSheet/Authority/RunHost，独立解决原准备的实际归属阻塞；不取消他人准备、不迁移/清空未知状态、不把 Space 当独立权限或 Cookie 隔离。
-4. 在新对话明确建立更新后的 goal，以 WFUI-01–13 及本段用户纠偏为关键条件。逐项标 PASS/FAIL/BLOCKED/NOT_TESTED；适用 P0 未通过不标完成。真实抽屉未打开、保存/确认链未验证时，不以组件/Node/包安装代替。
-5. 仅修受影响 UI 与必要行为，使用原 watcher 和唯一打包器完成下一更高版本的同源交付、原 UI 更新及生效读回；全量 CI、production、评分、其他业务恢复均延期。最新证据：[本轮记录](../evidence/ui-alignment-r1-20261114.json)。
+同 revision 已知失败 `native-controller-failure-03/receipt.json`：Request `b9e81c3f-e04b-4632-86dc-0e9b7db841f8` → Run `35bee01f-c22b-41aa-a49f-a47c3ba5ad51` → Result `3433e9fa-2a09-4f23-8f7e-bf91a1c7850b`；已有 B 草稿被保留，E_CHAT_CREATE_DRAFT、零 Locator action/Send，failed/verified/released/not-required，错误持久可见；+2390ms busy/Stop均清理。停止分支只有定向 Node 证据，本轮不称原生 Stop 操作已通过。
 
-**交接保护：** 原对话 `01a1d651-af39-77e0-9b84-13c4cfdd831e` goal 实读 `paused`，非 complete，不自动恢复。ego TaskSpace 25 已 `finish({keep:[]})`，自有 fixture 已停止；未持有 native UI 锁。其他 owner 的 Space129、R11 A/B/原记录、共享开发服务及并行工作未移交给本任务。本文以下历史内容保留，不恢复其旧目标。
+**官网真实结果与当前阻塞。** 本线程 A 发送两次不同请求：第一次驱动未请求 `opendesk-task` 围栏，原解析器正确忽略普通回复，零候选/Run/B；已修驱动，未改产品解析器。第二次新 A `https://chatgpt.com/c/6b0e8eda-d454-83e8-9b0a-5a15eb959465`，窗口1114145890、文档66D3327E428FD2FE58776842EEF5564C，侧栏关闭，分步精确读回、2026-12-01T09:09:46.369Z单次提交。唯一完整持久候选 Request `9631f561-bb94-43a6-bdfe-b2e090fa61b4`，09:09:54.818Z落盘，批准前0 Run/0 B；09:13:17.385Z可信原生按钮点击一次，账本09:13:18.410Z批准。Run `8a1ed67c-7d35-4fe6-9be6-e86e944a056e` / Result `1d84c472-44f4-4530-b199-a5b9e414e6ac`；B1114146159/document690BF8845BF444FD60BCDF4F46BEE7CD 读到空编辑器后，fill派发返回 `No tab with id`、E_EFFECT_UNKNOWN/outcomeUncertain，零 Send 命令，released；没有 locator.commitIntent/nativeReceipt 不等于正式 no-effect 证明。原 ledger consumed，未强行写 verified/no-return；A失败后原请求仅一次用户消息、空草稿、零回填。谁先关闭 B 尚无证据，不能把窗口差异认作根因，不能以新ID重跑该意图。完整原账本/journal：`official-marked/snapshot-2026-12-01T09-13-50.776Z.json`。
 
----
+**官网最小分型已完成。** 原生「我的」Task0.2.3、原 Authority/Controller/RunHost，两个独立 send:false 诊断均不发送：borrowed Run `8e07aaf1-b390-45c3-b0e8-8175ed3a1053` 精确填入88字节；owned Run `704620ab-4859-4d93-a31f-e526d7d2fca6` / Request `e0124448-5fbd-4254-90aa-b1fa3a97487f` / Result `bc837b4b-45ab-4d62-8436-be03ee8cfa35` 在新B1114146186/document B8D33E5F01F7267FF47CAA817AF00A45 完成 draft-prepared、readbackConfirmed、零消息/Send。94字节逐字相等，SHA256 `12f229bd6911c03f78d92084bf8352d2fa5cef44ef101fe26b28ec88d0f608bc`，首尾空段/空行/空格/emoji保留；`official-marked/owned-no-send-02-receipt.json` + `owned-no-send-02-actual.json`。中间独立诊断被官网同步的本任务草稿安全拒绝，E_CHAT_CREATE_DRAFT、零动作，不放宽草稿保护。owned02创建事件已证实window1114146172，与发起窗口不同；现公开合同未承诺同窗口，不擅自扩大Host窗口授权修复，也不能据此归因旧NoTab。无发送诊断通过不证明官网 send:true 完成；该项仍 FAILED/UNKNOWN。
 
-## R11 · 原 0.2.2 请求的 A 只读核对（2026-11-13）
+**七类关键 UI 条件，按依赖推进。** 每项保留候选、前置、动作、可见结果、原账本及失败停止条件。过程优先最少 DOM/状态/回执；交付时集中少量同候选截图，不逐步贴图。证据基目录均为 `artifacts/webflow-r11-dev-01a230a9/`。
 
-**任务与阶段：** `OD-WEBFLOW-FIXED-CHAT-TASK-A2B2A-R11`；现有 `main`；业务 owner `projects/webflow/`；仅 dev。普通 A 自然请求 → 已审阅固定 Task → 独立 B 完整作答 → 原 A 单次回传。当前只核对已经发送的原请求；禁止重发 A、重建 B、改写原 Ledger/证明/冻结哈希、弱化官方身份或用规范化制造 DELIVERED。R10/Issue、0.3.0、多级/跨 Provider、production、全量矩阵与评分延期。
+| 条件与当前状态 | 候选、前置与真实动作 | 可见通过条件 | 原账本与证据 | 失败停止条件 |
+|---|---|---|---|---|
+| 1 开发实载与官网入口 · 已核对，有路径/Native连接边界 | ce…9340、固定dev writer；准确绑定已登录官网A及原生SIDE_PANEL document/window，再操作。普通catalog不批准。 | 当前编辑器可用、applied revision及ID匹配；各连接按实际结果显示。 | ego-current-development、official-marked/native-context；离线真实HMR socket。日常绝对加载路径本轮未重新查Chrome内部页，doctor connected=false。 | URL/document/window或revision未知即停止相关输入；不以HEAD/磁盘充实载，不改Native manifest绕过配对。 |
+| 2 安装即用 · 离线PASS，官网已有安装READY | 首次侧栏前离线观察自动注册/default enabled/监听；官网用户最新授权后原目录搜索准确0.2.3并显式审阅更新。 | 无第二步通用启用；应用、baseRuntime、实际安装Task同时READY，版本/范围准确。 | native-controller-05 health首次侧栏前；ego-native-preflight与catalog安装回执，source/manifest严格pin。官网首次全新安装条件未复刻。 | 安装身份/pin/权限或READY不明不Run；新能力仍经原授权，不撤共享权限。 |
+| 3 精确段落与原Controller · 离线及官网无发送PASS | ce+Task0.2.3原链 fill/inputValue；官网borrowed和独立owned send:false，逐字核对后清理自有草稿。 | 89字节离线、94字节官网精确；保留首尾空段/空行/空格/emoji；已有草稿不覆盖。 | 离线05 paragraph/fulljournal；official-marked owned02 receipt/actual/cleanup；不支持结构和未知ACK引用原有效定向证据，不当原生全矩阵。 | 不trim/collapse/NBSP替换；结构不支持、草稿非空或ACK未知零Send，不自动重试。 |
+| 4 闭侧栏单次A · 官网PASS至持久待批准 | 官网独立新A，关闭所有侧栏，填入/提交分开，读回正文焦点URL后仅提交一次。 | 唯一完整V2持久候选；原生“运行与授权→当前任务”准确待批准，按钮“批准B单次执行·不回填”。 | official-marked pre-submit/admission/a-answer/approval-preflight-exact；Request9631…61b4，批准前0Run/0B。 | 候选/见证/持久化不等或提交回执未知停止；不得重放任何历史UNKNOWN，不换ID恢复旧意图。 |
+| 5 一次批准、独立B、完整结果与终态 · 离线PASS；官网FAILED/UNKNOWN | 精确可信原生按钮一次send:true/none；同Request/Run/B/Result逐字核对回复、A和终态。 | 离线Send1/完整结果相等/A零回填；已知成功与失败busy/Stop最终清理，当前成功约10s延迟如实保留。官网此链尚未完成。 | 离线05及failure03；官网9631…61b4 → 8a1e…056e → 1d84…e6ac，NoTab/UNKNOWN、零Send命令、released，禁止verified伪结算。 | 任一未知、重复Run/Send、身份错配、A回填或未核实结果不PASS；不补批准/不自动恢复发送。先查新鲜可查询的生命周期证据，根因未证不猜修。 |
+| 6 受影响保护 · 定向Node通过，真实官网全套延期 | 本次同身份/失败/停止/denied/UNKNOWN结算保护定向验证；真实撤权仅自有独占配置。 | known终态可结算；denied、未知效果、身份错配不能写成verified或交付A。 | failure-settlement-green11/11；listener-events新增相关11/11；return-policy6/6，有重叠不累加；旧110/128不重跑。原生Stop及官网撤权未测。 | 不撤共享eGo权限、不抢01–04、不循环导Cookie；旧文档/SPA不继承旧授权，UNKNOWN只查原身份。 |
+| 7 集中交付 · 同候选截图已核对，核心仍部分完成 | 少量ce候选截图：native-controller-05/07、08及failure03/10；附delivery-receipt和各自原回执，明确离线/官网/源码诊断。 | 看清真实离线B回复、原生成功及已知失败收尾；明确官网完整链未通过，不能用截图/Node替代官网完成。 | 三图已打开一次核对；05/失败03各保留同请求截图时间/SHA。main未暂存/未提交/未推送。 | 不称产品完成/正式接受；Goal现已paused，NOT_ACCEPTED/NOT_SCORED；production/全矩阵/性能/评分均延期。 |
 
-**当前结果：R11_NOT_DONE；A_DELIVERY_UNKNOWN。** 原 B 已完整作答并与 Durable Result 逐字一致，Run 已完成/释放；原 A 有一条结果消息，但官方正文 SHA 与冻结发送 SHA 不同。按本轮 P2 允许的分支保留具体未决原因；它不是可信 DELIVERED。详细机器记录：[原请求只读核对](../evidence/r11-original-a-reconciliation-20261113.json)。
-
-### 原请求身份（本次只读实读；续跑须重查）
-
-| 项目 | 原始身份/状态 |
-| --- | --- |
-| A | [原对话](https://chatgpt.com/c/6af6f83f-6ebc-83e8-8d1a-fa532cc70e38)；tab `1114139403`；Document `62D4E8A15E50F43FBBB22A21057CC63C` |
-| A 用户锚点 | `918542a2-eb6a-41d9-a3d8-bc05e6048f92`；自然请求“请让一个新的 ChatGPT 对话分析 WebFlow 的三个主要优势，完成后把结果返回这个对话。” |
-| 候选 / 请求 | `wf-72e8c14a-9d35-4f26-b081-6ca9f3e572bd` / `290b136a-8e55-4732-94fe-acbc95259de0`；固定 args prompt“请分析 WebFlow 的三个主要优势。”、`send:true` |
-| Run / Result | `12666018-e12e-48ae-b47e-d61cac90cf65` / `40c4bc8a-4808-44fe-a930-6d1aa85d1302`；completed / workerRetired / released |
-| 安装 | `chatgpt.conversation.create@0.2.2`；installationId `aa3663d9-8f52-4008-8092-b66aa5489027`；generation `3`；script revision `1` |
-| 源码 / Manifest SHA-256 | `0d9eea01b8e5f4ff4433cba0f52b5fd80979870e7c0a118b0beffcb9fa02b8b4` / `907ed4de341c42dc3aa7890a8ce99afee30a63b8a971a8b28126e74271083050` |
-| 授权 | grant `6094794c-ba75-4cbe-92b6-668df2545bab`，autoEpoch `15`；不是 Issue 或 0.3.0 授权 |
-| B | [原对话](https://chatgpt.com/c/6af704a4-82d8-83e8-adee-63f161ccecda)；owned tab `1114139498`；Document `D6AEC41AE70CA44F37C7B7A20CD11B03` |
-| B 官方消息 | user `1e0eae89-91d5-4b79-9d95-4d02168447d5`（仅一条）；assistant `b85c4321-cef3-41ba-b1bd-f66cbeff2611`（现代属性重复同一 UUID，去重后一项） |
-| B 全文 | `1137` 字符；SHA-256 `768c84b4087bc5da73e30ac7a69f083230ba1b3ea45a3dec79e425860e05a7b5`；与原 Durable valueWire 解码全文完全一致 |
-| A 结果官方消息 | `60a74ed8-99fa-4591-a225-43bc5c7023aa`；锚点后仅一条；composer 为空 |
-| 原发送 intent | deliveryKey 为原 Result ID；冻结 `2947` 字符，SHA-256 `c50588b49f4b1a5210667058953b29bc3146419ed67124ab04d9c46341debf45`；由原 Result+原格式器重建仍匹配 |
-| A 官方正文读回 | `3021` 字符；SHA-256 `a1734d174f14987508ffb86e7382b05f5c10e5c0e897899b447b31880184158c`；只取 `.whitespace-pre-wrap`，不混入“显示更多”控件 |
-| 原 Ledger | webDelivery `dispatching`；execution `completed`、persistence `verified`、release `released`、delivery `unknown`；旧 `E_CHAT_DELIVERY_PROOF` 通用消息仍保留 |
-
-### 已复用的真实调用与本轮修复
-
-原 `chatgpt-fixed-bridge → Trigger Ledger → Task Catalog/Authority → cloud-runner/Offscreen RunHost/Controller → Task → Durable Result → A Adapter` 未更换。WebFlow 编排固定 Task，框架只修已证实的通用富文本 `locator.fill` 缺口。旧 `serial-two-step-run.js` 仅有测试消费者，不能冒称本轮已从它运行。
-
-1. 完整 B 回复进入原结果封装，不再只有 500 字预览；保留 **8192 UTF-8 字节**上限，超限拒绝而不截断。0.2.0 `send:true` 审阅准确披露 B 单次发送与 A 单次回传。
-2. 旧 0.2.0 不变。实测旧 composer 定位失败后，显式 0.2.1 补现代编辑器/submit；其真实 B 已发送后完成检测超时，已 Stop/释放，没有重放。显式 0.2.2 补现代完成标记/官方 UUID，先做 `send:false` 原生验证，再经原 Catalog 审阅安装；本表只对应其后产生的原 0.2.2 请求。
-3. 原 `locator-dom.js` 支持显式 contenteditable host 的纯文本替换/清空；保留 prepare/commit、原 Document、Authority、焦点后复核、只读/禁用/遮挡、选区与未知不重试。真实 ChatGPT 草稿填写及 B 单次发送已有证据；其他富文本网站兼容和发送字节保持不能据此宣称通过。
-4. 严格 V1/V2 的 0.2.x 在准入前要求真实官方 A 锚点；交付和只读恢复绑定原请求、授权、安装、Document、Run/Result、官方 messageId 与冻结 SHA，不缺字段降级。只读 `workflow-read-a` 重复观察同一消息；没有匹配证明就 UNKNOWN。
-5. 独立审查发现 0.2.2 脚本缺 UUID 时会退回 turn key；固定结果适配器已按版本拒绝非 UUID 的 B 用户/助手回执，不能借脚本自报 `messageConfirmed` 授权 A 发送。原脚本/安装包字节不变；原真实 Result 的 UUID 仍通过，原冻结输出逐字/哈希未变。0.2.2 最后稳定读未复核用户 UUID 的时间一致性，仍是未来显式补丁的已知限制；没有证据表明原 Run 受影响。
-6. 本次小补丁保留 `E_CHAT_A_READBACK` 的具体原因及冻结 SHA，由原 observation 保存 `deliveryError`，原 history 仅在持久结果与权限仍有效时显示；撤权不泄漏值或错误。失败不重发、不建新端点。**当前原 Ledger 尚为旧通用原因，新诊断的真实现场恢复 NOT_TESTED。**
-
-### 为什么仍为 UNKNOWN
-
-原 A 的读回文本在链接及反斜杠上不同，严格 SHA 拒绝是有效保护。尚未取得可用的官方原始字节接口来区分发送序列化与渲染序列化；一次同源只读 GET 返回 `conversation_inaccessible`，未提取认证、开启编辑或修改消息。自有空白首页 composer 的未发送探针插入冻结正文后两次 DOM 读回一致、并已清空，没有提交；这不能证明发送后仍保持字节，因此未把探针当作发送修复。
-
-只读原 Ledger、IDB runs/results、webNavigation 和官方 DOM 没有改写任何产品状态。原 A/原 B、ego **Space129** 保留；任务未完成，不 finish。原 webHostDocumentId `AF58ED5D5DF514202032E0B0AD94D852` 及 Run hostInstance `ca97c0db-be0b-4b68-8dc9-51560d67e4dc` 已不在当前 SidePanel/Offscreen 上下文，不能用扩展 tab 冒充原 Host 调 settle。
-
-### 开发环境、验证与提交边界
-
-持续开发沿用扩展 `ccfcjegpkdlgbclopjmadlcjedelidmf` 的 `dist/development` 与共享 `npm run dev`，不启动第二 writer、不复制包或改 Native 配对。上次只读观察 writer PID `45081`，applied revision `1c5b7fdc843dc95cc9a9c0077fa717eb00cbad781fca789b6afa4e1b60caf87a`；它只证明该 revision 被记录，不能证明旧 A 或本次诊断补丁已经生效。开始时重查，不重启其他 owner 服务。
-
-本轮新诊断/UNKNOWN 防重放测试 **52/52 PASS**；结果合同 **19/19 PASS**；精确来源/篡改边界 **3/3 PASS**。本机原 Run/Result 快照通过收紧后的验证，输出与原冻结正文逐字一致（只读本地验证，无产品副作用）。此前同轮现代完成/结果/UI **107/107 PASS**、ingress **45/45 PASS**、content 来源边界 **1/1 PASS**、R5/K3 富文本 **115/115 PASS**；日志在本机 `artifacts/webflow-r11/`，不是正式 Chrome 全矩阵。旧 Issue 入口单项失败保留、未修。当前任务不运行 production build/package verify、根全量测试/CI、压力或多浏览器矩阵。六项独立职责原始名单未恢复，**NOT_SCORED**；历史“三位评审覆盖六视角”不能代替。
-
-仅提交本轮明确文件及 `bundle-provenance.mjs` 的 WebFlow hunks；保留 AI Scroll provenance 和其他并行改动，不推送、不建分支/worktree/PR。本轮 Node 和独立窄范围代码审查不等于六项正式验收。
-
-**唯一下一操作：** 只读重查同一原请求/Run/Result/A。若取得授权范围内可验证的官方原始正文，并与原冻结 SHA 完全相同，才可经原可信身份恢复确认；否则维持可定位的 UNKNOWN 原因。现代发送序列化的修复应另以明确可审阅的新操作验证，不能拿本 UNKNOWN 请求补发或替换证据。不得自动恢复旧 production/评分/Issue 目标。
-
----
-
-## R10 · WebFlow 只编排固定 Task 的第一方业务授权解耦（2026-11-13；`OD-WEBFLOW-FIXED-TASK-DECOUPLING-R10`）
-
-**R10 已观察到的正式验证结果（GitHub Actions [43263417411](https://github.com/shopable-ai/opendesk-browser/actions/runs/43263417411)，源码候选 `4f85cd20`）：** 原授权 **12/12 PASS**，WebFlow 精确可信 Blob pin **2/2 PASS**，原 ingress **70/70 PASS**，两步事务/ChatGPT 0.2.0 兼容等 **63/63 PASS**，Google 专项 **PASS**；**production build PASS（131 assets；package SHA-256 `8fac3a07f0c48d613a1679cae0f333a08f1e64fa200eba5fee957ed4e044a915`）**，**production package verify PASS**。独立 R10 job **整体仍 FAIL**：原百度业务测试 **17/30 FAIL**（首例断言版本 1.1.4，当前固定发行 1.1.5；不能仅据此认定其余失败皆为过时断言）；宽范围原 CI 另有 ChatGPT 0.3.0 **2/131 FAIL**。此前全仓 provenance 的 **8/116 FAIL** 属其他项目范围，不随 R10 安全白名单被修改或忽略。各失败仍需其 owner 复核，不能当作整套回归 PASS。**SOURCE_REFACTORED=YES；R10_NODE_TARGETED=PASS；BUILD=PASS；PACKAGE_VERIFY=PASS；FULL_CI=FAIL；LOCAL_CODEXPRO=UNAVAILABLE；CHROME_NOT_TESTED；R9_BUSINESS_NOT_DONE。** 本条只复核已提交的相同源码，没有替代原生 Chrome 安装、真实 B 生成或原 A 单次发送证据。
-
-**原始目标：** 用户在 ChatGPT 原 A 用自然语言指定公开 Issue → 由已审阅业务配方关联并核验已安装 Task/站点适配器 → 原 Authority/Controller/RunHost 完成唯一 B、原 Durable Result、原 A 单次可信交付；WebFlow 核心仅持久编排、恢复和 UNKNOWN 防重放，替换网站不得修改通用状态机。R10 是可信权限边界的**最小差量解耦**，不是重写 R9 A→B→A。
-
-**已提交的代码范围（以本卡对应提交核验）：** `web-task-ingress.js` 删除专用 `issue-workflow-authorization.js` import、审批处理与业务消息分支，仅向 SW 第一方组合提供原可信 Side Panel 身份验证器；`src/sw.js` 静态注册精确业务 Handler；新增受审 `issue-workflow-auth-host.js` 承接原 `workflow-auth-read/approve/revoke`，仍从旧 Foundation 读取安装身份、权限、授权 epoch 和 frameworkKV 事务；`issue-workflow-authorization.js` 增加不可变固定配方常量，原 scope 字段保持兼容。同步旧 `bundle-provenance.mjs` 精确 Blob pin（新增 Handler **仅 sw.js**），在原 Bridge CI 增加 Handler 及隔离/白名单/通用 ingress 回归。更新原 README，不创建第二套计划。
-
-**保持不动：** 原安装器、Task Catalog、百度 1.1.5/Google 1.0.3、ChatGPT 0.2.0 Task、V1/V2、R6/R7/R8 安全门、原 Side Panel 审阅 UI、`serial-two-step-run.js`、MD 专用 `md-workflow-engine.js`、Controller/RunHost/Durable Result、A 官方 messageId/SHA 读回。没有开放任意 JS、任意任务名、跨 Provider 的动态 Host 调用。
-
-**仍未完成：** 专用 GitHub Issue 读取和冻结输入仍未与该业务配方的原事务正式接线；原 ChatGPT 0.2.0 的实际安装、创建唯一 B、获取完整真实 Result 与 `deliveryKey` 原 A 单次发送并读回仍无同轮生产证据。通用 ingress 仍包含历史 ChatGPT background/delivery 分支，属于本轮范围之外的站点适配残留。不能标记整套 A→B→A 为 DONE。
-
-**验证计划与当前证据：** 首次 [Bridge CI 43261054860](https://github.com/shopable-ai/opendesk-browser/actions/runs/43261054860) 的 12 项授权测试有 1 项测试夹具误调用，已在 `729dac18` 只修测试；随后 [Bridge CI 43261702132](https://github.com/shopable-ai/opendesk-browser/actions/runs/43261702132) 授权 **12/12 PASS**，新 R10 专用 Blob pin 和通用 ingress 拒绝用例 PASS。该工作流把全仓 `bundle-provenance.test.mjs` 的 8 项不相关 AI Proxy/Bookmark/Time Review/TOC 失败混入 R10 阻断；本轮把 CI 改为**只运行两项受影响精确 pin 用例**加完整原 `web-task-ingress.test.mjs`，不改其它项目 pin，不伪称全仓 provenance PASS。这个新 CI 的真实结果和后续生产 build/verify 以本次提交对应 run 为准；本机 CodexPro `UNAVAILABLE`，原生 Chrome `CHROME_NOT_TESTED`，完整业务 `BUSINESS_NOT_DONE`。
-
-**原 CI 范围内的独立历史阻断（2026-11-13）：** [Bridge CI 43262522560](https://github.com/shopable-ai/opendesk-browser/actions/runs/43262522560) 的 R10 授权 12/12、精确来源 2/2、原 ingress 70/70、原 serial 17/17、retained-target 5/5 全部 PASS，但原宽范围 ChatGPT 0.3 回归 131 项中 2 项 FAIL：`chatgpt-b-prepare-stage.test.mjs` 的 PREPARE 证据不匹配、`chatgpt-v3-result.test.mjs` 的 SUBMIT 异常断言未触发，129/131 PASS；这两个 0.3 文件及其业务代码本次均未修改。为不将其失败伪装成 R10 失败，也不删除历史回归，保留旧 `contract-and-build` 全范围失败，**另增独立 R10 定向测试/production build job**，前者仍显示 0.3 阻断，后者独立确认 0.2/百度/Google/来源/构建。没有触碰历史 0.3 Task/权限/发送逻辑。
-
-**R10 兼容性回归独立状态：** [CI 43263066603](https://github.com/shopable-ai/opendesk-browser/actions/runs/43263066603) R10 授权/精确 pin/原 ingress **12+2+70 均 PASS**，original serial 与 0.2.0 Task **63/63 PASS**；其余旧百度检查 **17/30 FAIL**（本轮未修改百度包或 Task），导致生产 build 仍被跳过。为防止旧业务失败掩盖生产编译证据，R10 专项 job 后续将旧百度与 Google 分步报告，并在其失败后仍**尝试执行生产 build**（失败不被隐藏）；只有 build 成功才运行 package verify，前序失败仍保持整个 job 为失败。CI 的后续完成结果仍须单独读回，不能提前记 BUILD_PASS。
-
-**唯一后续操作：** 在 R10 解耦和回归通过后，恢复 R9 尚缺的 `IssueAdapter.read → serial-two-step-run.dispatchB/readB → 原 ChatGPT 0.2.0 Controller/RunHost → prepareA/deliverA/readA` 生产组合，逐步确认原 A 身份/权限、安装 pin、真实 B Result 和 A 官方消息 ID+正文 SHA；UNKNOWN 只能只读核验，绝不再次提交。
-
----
-
-## 目标恢复 R1 · AI 总控与有界多子任务接力（2026-11-12；OD-AI-WORKFLOW-BRIDGE-GOAL-RECOVERY-R1）
-
-**用户恢复的上位目标：** 在 ChatGPT 总控 A 的正常完整回复中产生固定 Task 候选 → 原 WebFlow 可信入口识别/授权/执行已安装独立 Task → 新子对话 B 执行并取得真实 Durable Run/Result、完整回答及真实链接 → 将结果按授权**回填原 A 输入框（默认不发送）**、可信结果区或**单次发送** → A 结合结果生成下一轮新候选，继续派发 C 等子任务或结束。总控/子任务是动态角色，不固定只有 A/B。受限循环与未来多 Provider 都属于上位愿景；**A→B→A 是最小 M1 验收，R2/R3 的 0.3.0 同一 B 两阶段发送只是可选审稿模式，不是每项任务的强制步骤**。完整规则已更新 [唯一产品合同的「目标纠偏」](product-contract.zh-CN.md#2026-11-12--目标纠偏ai-总控与有界子任务接力od-ai-workflow-bridge-goal-recovery-r1)。
-
-**本轮已完成与不重复项：** 只更新现有权威文档，不创建第三份 GOAL，不修改旧 Task、V1/V2、Provider、RunHost、审批或测试。原有 0.2.0、0.3.0、两阶段 borrowed 方案、单次 A 回传及 R8 GitHub Issue 特例都保留为**历史/局部实现**，不可因本轮产品定位更新而视为自动验收成功或重新开发。历史合同已支持 BR-06 跨对话、BR-08 恢复及受限授权，本轮补充的是总控与多子任务的显式职责及**回传后再次决策**的上位优先级。
-
-**当前缺口（以最新源码实际证据复核）：** 还没有由此文档更新证明完整 M1 在真实 ChatGPT 已安装扩展中成功，尤其需核对旧脚本能否直接创建 B 并真实发送、观察完整结果、在原 A **填草稿但不发送**、在授权条件下单次回发、以及 A 再产出合法下一候选。过去 A→B→A R6/R8、同一 B R2/R3 的源码和 CI 结果必须按各自范围保留，不能混为总控系统完成。
-
-**唯一下一步（先审计再决定代码）：** 从实时 main 与本机状态建立最小能力矩阵：协议识别（旧 V1/V2）→已安装 ChatGPT Task 新建/发送（0.2.0 优先评估直接路径、0.3.0 作为可选审阅模式）→原 B 完整 Durable →原 A 输入框填入/可选发送→A 下一轮候选防回环。核对既有 opendesk.workflow.handoff.v2 与历史 webflow.conversation.create.v1 提议，**只有证明不可复用才新增协议**；Subagent Mini Chat 仅为可选展示/发起端。先实现/实测 M1，M2 多子任务、M3 有界多级、M4 跨 Provider 延期。禁止从旧 R3 提示词直接照单重写或复制 Runner/账本。
-
-**证据等级（本次文档纠偏本身）：** CONTRACT=UPDATED；EXECUTION_PLAN=UPDATED；SOURCE_CODE=UNCHANGED；NODE=NOT_RUN；PACKAGE=NOT_BUILT；CHROME=NOT_TESTED；BUSINESS=NOT_TESTED。不得把目标达成、设计评审或历史单任务 PASS 记作总控自动接力 PRODUCT_DONE。
-
----
-
-## R8 · GitHub Issue A→B→A 真实生产接线 · 本轮增量（2026-11-12；`OD-WEBFLOW-A2B2A-PRODUCTION-CLOSURE-R8`）
-
-**原始目标：** 用户在官方 ChatGPT A 中用一句自然语言请求分析 `shopable-ai/opendesk-browser` 公开 Issue → 经首次一次工作流范围授权 → 原 Controller 以已安装 0.2.0 `send:true` 创建唯一 B → 获取完整持久 Run/Result → 原 A 单次自动收到真实链接、结论和证据 → 官方 A messageId 与实际正文 SHA-256 绑定 `deliveryKey`，A2 不重复弹授权。原事务、Runner、Controller、AI DOM 发送及 R6/R7 V2 安全机制不可重建。
-
-**截至本轮最新 main 的新增提交（不要在后续对话重复开发）：** `1c06fe80` 新增原 Foundation `frameworkKV` 中的单独工作流授权策略（固定四项能力、公开 GitHub 单仓库、ChatGPT 0.2.0 安装 pin、撤销/代次）；`1dbb615e` 将审阅/批准/撤销接口接入原 SW `web-task-ingress`、可信 Side Panel Host 与 `webflowAuto`；`dbf5e331` 在原 `AutoSettings.tsx` 添加可信审阅 UI；`2c1afd48` 同步原 UI Blob pin 与原 Bridge CI Node 定向测试；`3cbb271c` 新增既有 SW ingress 入口的 Side Panel 真身份 / Task pin / 重启读回 / 撤销回归；`d85d7b03` 为新共享能力源添加**仅 `sw.js`、`ui/tool-shell.js`** 两目标的精确 Blob 白名单；`e73499da` 在原 provenance 测试加白名单、篡改拒绝回归。以上为新增源码与提交事实，不是已通过完整构建或浏览器业务。
-
-**当前语义结论：** `AUTH_SCOPE_STORAGE=SOURCE_IMPLEMENTED`；工作流四项能力的审阅记录、精确 pin 和独立撤销入口已接入真实可信侧栏代码，旧 V1/V2 授权不自动继承。**但工作流本身仍 `NOT_DONE`**：AUTH 运行边界未被正式 A→B→A 编排消费；T01 尚未通过自然语言触发并经原网络能力冻结真实 Issue；T02 尚未正式调用原 Controller 只读 B Result；T03 已有发送前 SHA 冻结和 A 只读证据基础，但独立 `deliveryKey` 的受控原生发送仍未接线。不可因 UI 可批准或纯 Ledger 检查通过就声称一次授权后能自动执行。
-
-**本轮验证等级：** AUTH 模块实际源码在隔离 V8 执行 `6/6`；新增 SW ingress + provenance 用例已经写入现有测试；原 Bridge CI 有定向 Node 声明、构建及精确 pin 检查，但截至本次 GitHub 回读仍为 queued/in_progress，**NODE=NOT_TESTED、BUILD=NOT_TESTED、CHROME=BLOCKED、BUSINESS=NOT_DONE**。本机 CodexPro `UNAVAILABLE`、OpenDesk Desktop/Code `Session terminated`，不能将其他容器 Node 或模拟记成用户 Mac/Chrome 验收。
-
-**下一项唯一主线：** 从实时 `main` 查差量及测试状态，优先修复 AUTH 相关 CI 真实失败（如有），随后将现有 `serial-two-step-run` 的 `dispatchB/readB/prepareA/deliverA/readA` 连接到原 Controller/可信 Host；发送 B、发送 A 的不可逆意图先持久化，UNKNOWN 只查原记录；取得真实 A/B/Issue/Run/Result/授权/官方 A messageId 的同轮证据之后才标 DONE。不要重复研发 R6 消息回执、R7 V2 授权或本轮 AUTH 策略。
-
----
-
-## R0 · Provider 命名与通用解析边界（2026-11-11；`OD-WEBFLOW-PROVIDER-BOUNDARY-REFACTOR-R0`）
-
-**原始目标：** OpenDesk WebFlow 日后支持多个 AI 网站，但不为新 Provider 复制工作流内核；本轮是 R2 前定向重构，只将通用 WebFlow V1/V2 意图解析从 ChatGPT 模块提取，保留旧入口兼容，不实现新的发送/回填。文件审计与保护边界见 [Provider R0 审计](provider-boundary-r0.zh-CN.md)。
-
-**本轮源码候选：** `projects/webflow/src/task-intent-contract.js` 是唯一通用解析器；旧 `chatgpt-task-request.js` 保留专用 V1 请求处理及兼容再导出；`generic-task-adapter.js` 与 `webflow-v2-target.js` 改为直连；新增 4 组 Node 定向测试，Bridge CI 检查覆盖源码、构建与 `verify-package`。原 immutable Task、Manifest、hash、Ledger、固定入口及 V2 PREPARE-only 未作修改。
-
-**编译边界补充：** 原 `bundle-provenance.mjs` 禁止没有精确审阅 SHA 的 `projects/` 源码进入可信 WXT 固定包；新增解析器现已按实际三消费者加单文件 Blob Pin `50a7ec4bd3d8707ba53724efdc378cd98c2404d6`，且仅允许 `sw.js`、`ui/tool-shell.js`、`agents/web-task-content.js`。已新增定向 SHA/非目标/符号链接拒绝测试，未经新提交 Node 与 Build 回执不得称 PASS。
-
-**证据：** SOURCE=提交后需读回；NODE=NOT_TESTED；PACKAGE=NOT_TESTED；CHROME_NATIVE=BLOCKED（本机 CodexPro/文件隧道不可用）；BUSINESS=NOT_TESTED。测试以本次新提交 SHA 为准，不继承历史通过。R2 `APPROVE_SEND → borrowed SUBMIT → B 完整回复 → A 一次性交付` 不在 R0 实施。
-
-### R1 本地验收核查（2026-11-11；`OD-WEBFLOW-PROVIDER-BOUNDARY-R1-LOCAL-ACCEPTANCE`）
-
-**结论：** R0 第一阶段源码保持实现状态，**尚未完成工程/原生验收，不能关闭 R0**；本次没有发现需要重复重构的源码缺陷，不提前实施 R2。此段是 R1 新证据，不改写上方 R0 的历史阶段记录。
-
-**本次 GitHub 只读核验（读取时 main HEAD：`29621c6256bbbbc733c6c96d2e0ff39ca37eb77f`）：** 三个 R0 提交 `f0c6e0b98c46603800d996b6655b948625f735e4`、`24d8572303d004d2fec4a1b51917410a16612ef8`、`939b749e9839ce849a24288369b6833ef850c0d0` 均可检索；唯一通用解析器 Git Blob 仍为 `50a7ec4bd3d8707ba53724efdc378cd98c2404d6`，与 `scripts/bundle-provenance.mjs` 的精确锁相同。旧 `chatgpt-task-request.js` 保留 V1 与通用再导出，通用 Observer/目标校验直连新模块；白名单仍严格是 `sw.js`、`ui/tool-shell.js`、`agents/web-task-content.js`。两项 provenance 定向测试与四项 parser 测试源码存在。以 `939b749e` 为基线对比读取时后续 main 提交，未见以上 R0 关键文件继续漂移；这些是 SOURCE/静态审计，不是执行 PASS。
-
-**真实执行环境：** CodexPro `open_current_workspace` / `server_config` 均返回 `UNAVAILABLE: Connection failed`；OpenDesk Desktop、Browser、CodeTunnel 均返回 `MCP SSE probe returned 429`。独立执行容器的 `git ls-remote` 因 `Could not resolve host: github.com` 失败，该容器不是用户 Mac 工作区，不可把其 Node 22 版本视为项目本地验收。本次无法核对用户本机 git dirty status、并行 owner 或共享 dist/watcher 占用，因而没有启动 Node、构建、Chrome、安装或真实聊天行为，也没有修改业务源码。
-
-**CI 证据：** [AI Chat Bridge #43049715351](https://github.com/shopable-ai/opendesk-browser/actions/runs/43049715351) 精确绑定 R0 最后提交 `939b749e9839ce849a24288369b6833ef850c0d0`，本次读回 `status=queued`、`conclusion=null`，唯一 job `contract-and-build` 仍为 queued；前两个 R0 提交的同名 run `#43048128982`、`#43048667186` 也为 queued。没有可引用的相同源码组合的 Node/BUILD/PACKAGE 成功回执。CI 脚本声明 Node 22、定向回归、`npm run build` 与 `verify-package`，声明检查不等于执行成功。
-
-**证据分级（仅 R1）：** SOURCE=STATIC_VERIFIED（文件、依赖、Blob pin、测试源码存在；非运行）；NODE=NOT_TESTED；CI=QUEUED；BUILD=NOT_TESTED；PACKAGE=NOT_TESTED；CHROME_NATIVE=BLOCKED；R2_BUSINESS=OUT_OF_SCOPE。没有实际失败堆栈可以据此修改源码；安全、兼容、UNKNOWN 的运行等价性尚未取得证据。
-
-**唯一 P0 阻塞与恢复操作：** 当前缺少可执行的同源验证通道（本地 CodexPro/隧道不可用且对应 CI 未执行）。恢复已绑定仓库的本地 CodexPro 连接，先只读核对 `main` / dirty status / owner / dist 占用，随后优先复用上述 CI（若已完成且输入身份一致）或执行本任务列出的 P1/P2 定向 Node、P3 原 production build+verify-package；仅实际失败才做最小修复。最后独立进行 R0 的无发送 Chrome 测试并按实际证据关闭。R2 的同一个 B 发送闭环仍是另一个任务，不从 R0 源码推断已通过。
-
----
-
-## R3 · A→唯一 B→原 A 可信发送接续（2026-11-11；OD-WEBFLOW-CHAT-A-B-A-SAME-B-R3-TRUSTED-SEND-CLOSURE）
-
-**原始用户目标：** ChatGPT A 中请求新建唯一 B，只准备草稿；可信侧栏单独批准后，在同一个 B 原草稿发送一次，观察完整回答及真实 /c/ 链接，并单次返回原 A。刷新、ACK UNKNOWN、重启、权限变化均禁止重复创建、发送或交付。
-
-**本次已落地的最小只读增量（非发送闭环）：** 现有 `web-task-ingress.js` 的可信 Side Panel 历史读取，在原 Authority / Ledger / Durable Result 授权栅栏通过后，重用既有 `attestReviewedBPrepare`，按原 PREPARE Run、保留的 B 标签/文档/权限、固定安装身份及冻结草稿 SHA 对账；只有与同一账本 `webBPrepared` 严格一致时投影 `receipt.preparedB.state=document-checked`。当前 B 失效、证明变化时只返回 `unverified`，原 Durable Result 仍保留；撤权/读回栅栏失效时删除可披露的 B 投影。原可信 `CurrentTask.tsx` 展示冻结原文、Run、B 身份及明显的「不可发送」说明。该投影从不创建 Run、批准、切换目标或点击 ChatGPT 发送。
-
-**仍不可越过的首个 P0 阻塞：** 当前证明只覆盖 Chrome tab/document/URL/permission 与原安装身份，**不证明 ChatGPT A/B 的真实账号/Profile 相同，也不证明原 B 当前 DOM 草稿未被编辑**；独立 APPROVE_SEND 与 borrowed SUBMIT 消费者仍缺失。网站未经核验的账号标识、Cookie 推测和本只读投影均不构成批准。没有账号和原草稿可信实时核验，不得接通发送；0.3.0 不可变，原 0.2.0 不得跨版接续。
-
-**本轮证据计划：** 新增定向 Node 回归覆盖可信 Side Panel 的 PREPARE 证明披露、重启读回、B document 变更时只读拒绝及零发送；React 静态渲染测试验证无 SUBMIT/批准按钮。需要根据实际 GitHub Actions/本机 Node 结果再判定 PASS；历史 CI 不继承。SOURCE=PARTIAL（只读审阅接线），NODE_TEST=待对应提交 CI，PACKAGE=NOT_TESTED，CHROME=NOT_TESTED，BUSINESS=NOT_TESTED。本轮未真实发送任何 ChatGPT 消息。
-
-**唯一下一依赖：** 从当前受信 Host + 原 ChatGPT Controller Task 的站点证据，建立可验证的 A/B 账号/Profile 同一性和原 B 当前草稿实时读回；然后在原 Ledger 中实现独立且不可重放的 APPROVE_SEND，接入同一 0.3.0 原 Run 的 retainedFrom+borrowed SUBMIT，最终做真正 A 交付。不得回退成第二个 owned B，也不得绕过审批；无法验证则保留 BLOCKED。
-
----
-
-## OD-UNIFIED-TASK-IMPORT-R1 · 统一可信导入与 Web Flow 添加入口（2026-11-11）
-
-**原始目标：** 普通用户在「我的」拖入或选择文件进入正确的草稿/候选流程；Web Flow 从已审阅任务中选择、引导开发或导入，并且不能绕过可信安装/固定授权；复用一个 TaskWorkbench、RunHost、TaskRunSheet。
-
-**设计基线（本任务启动时，非完成证据）：**
-- 已有 `src/ui/task-workbench.js:readFile(fileOverride)`、两个可信宿主文件选择器、共享 TaskRunSheet；Web Flow 当前固定百度/Google 两个 Controller Task pin，正式包/配置基线 **0.3.32**，HTML 添加原型非生产入口。
-- 选择 B：一个 Host 导入器、多个安全 UI 消费者。禁止新建安装器/权限 Store/Runner。Web Flow 沙箱缺少任意文件导入/导航/动态 Task Picker 的通用公开授权入口，当前只允许指引而非伪点击或执行，相关 R2 SDK 缺口须单独论证。
-- 三方案比较：A 双解析器可迅速独立开发但验证/权限行为漂移、维护成本高；B 复用现有读文件与原 Host、最小权限最易回归；C 新建脚本中心在既有核心之上重复数据库与流程、迁移风险最大。此阶段采用 B。
-- 阶段 Owner：文件选择/拖放 → 可信 React；格式校验/草稿或候选 → TaskWorkbench+现有 validator/Host；核验 → 原 Run 证据；安装及 Authority → 可信 Installer；固定应用委托 → 审阅后的 Web Flow 包；运行/持久结果 → 原 TaskRunSheet+RunHost；业务结果 → 原持久记录与用户独立核对。
-- 失败与恢复：错误 JSON/不支持格式/超限/多文件在导入前拒绝；主机不可用时保留清晰错误；重复与版本冲突交由现有身份 Authority，不能在界面自证成功；UNKNOWN 只读查询或停止；撤权后重新审阅，不通过重新拖放取得新权限。
-- R1 定向验收以本次代码和 CI/现场回执为准；原 Chrome 证据与其他任务测试不能继承。
-
-**R1 实际源码交付（2026-11-11；截至本次核查）：** 已提交到 `main` 的差量包括：
-- 可信导入：`src/ui/task-workbench.js` 复用 `readFile`，前置类型、大小、JSON/空文件检查，明确拒绝 ZIP/Markdown/Sidebar/Page 误导入；新增单文件拖放/文件选择的统一代理，目录拖入和多文件拒绝；重复内容沿 Host 幂等返回，冲突身份拒绝覆盖，未自动验证/安装/授权/运行。补充 `src/ui/task-run-diagnostics.js` 导入专属建议。
-- 可信 UI：`src/ui/react/tabs/my-page.tsx`、`task-catalog.tsx`、`src/ui/tool-shell.css` 增加统一拖放区、键盘访问和视觉反馈；原 TaskRunSheet 和 Host/Authority/RunHost 未改。
-- Web Flow 沙箱：`projects/webflow/src/ui/main.js` 和 `style.css` 增加 `+` 四路径向导，现有固定 pin 可查看；创建/文件导入仅展示手动可信路径，Codex 提供可编辑/可复制文本；不增加 tool.capabilities/delegatedTasks 或原生导航特权。
-- `preview/script-onboarding.html` 增加纯模拟的拖入/识别/拒绝；预览不接入真实 Host。
-- 检验源码：`tests/environment/my-react-workbench.test.mjs` 新增覆盖 picker/drop/多文件/错误 JSON/超限/合法 Draft/候选/幂等冲突/无 RunHost 副作用的 5 项测试；`projects/webflow/tests/webflow-compact-browser.mjs` 新增每个 320/360/400px 尺寸的四路径/返回/焦点/零执行断言。**这些是已提交测试代码，不能替代通过回执。**
-
-**实施证据：** GitHub Contents API 均以读取时最新文件 SHA 条件写入；示例提交 `95a358d`（WebFlow 新向导）、`0f6aefc`（导入幂等与冲突）、`770430c`（定向测试）。针对最新源码用 V8 `AsyncFunction` 解析主控制器、Web Flow 主 UI、演示 HTML 和两个测试脚本的 JavaScript 语法，结果 PASS；未跑真实 Node 模块导入、React TSX 编译/安装、Chromium 或原生测试。无本机 CodexPro 工作区（连接失败）、Mac Desktop 返回 HTTP 429；GitHub Actions [R1 Web Flow run #43042977172](https://github.com/shopable-ai/opendesk-browser/actions/runs/43042977172) 在读取时 pending。后续查新 run/commit 和 jobs，绝不能继承被取消的旧 run 或历史 0.3.32 的通过记录。
-
-**当前证据状态：**
-| 层级 | 状态 | 原因或下一步 |
-|---|---|---|
-| SOURCE | PARTIAL | 代码差量写入 `main`，主要 JS 语法解析通过；尚无编译/运行断言结果 |
-| NODE | NOT_TESTED | 5 条新增定向测试与既有回归已写入，但无成功 CI 作证 |
-| PACKAGE | NOT_TESTED | 原打包器的候选/晋升/同源尚无本轮通过回执 |
-| CHROMIUM | NOT_TESTED | 320/360/400px 定向断言已写入但未收到执行结果 |
-| CHROME_NATIVE | BLOCKED | 本地 CodexPro/桌面连接不可用，无原生 Side Panel/安装环境 |
-| INSTALL | NOT_TESTED | 未通过原 Installer 审阅安装本次源码 |
-| BUSINESS | NOT_TESTED | 未对新文件/授权做真实受控站点业务验收 |
-| RELEASE | BLOCKED | 当前 `tool.config.json` 与正式 `webflow.opendesk-tool.json` 都还是 **0.3.32**；正式包尚未包含 `wf-add-script` 的新代码。必须在本轮 CI 通过后按原版本升级/候选→晋升→回读→用户安装流程收尾，不得手改包 |
-
-**完整验收差量矩阵：** 
-1. 文件类：合法 JS、Program Draft、合法 Task Package、格式错误、扩展包/Page 误导入、Markdown/ZIP/目录、空文件、超限、文件多选、拖放/选择结果一致、取消无副作用、重复幂等与版本冲突；Node 侧测试已编写，真实行为仍待执行。
-2. 权限类：未安装/停用/撤销不可运行、固定百度/Google pin 不变、无跨 App 动态授权、UNKNOWN 不重放、准备只保存不执行、确认只执行一次；既有合同未改，需原生回归证明。
-3. UI 类：「我的」/Catalog/ Web Flow `+` 的 320/360/400px、PC、键盘、Escape、焦点归还、IME；新增 Web Flow Chromium 断言已编写，可信原生/IME 仍未执行。
-
-**剩余 R1 操作（不要重写已完成源码）：** 检查最新 Github Actions Node/Chromium 检查及 logs；若失败只修失败点，重测同源；按仓库原打包器升级 Web Flow 应用版本（不可改授权清单），生成/晋升/回读唯一正式 JSON 并与源码 SHA 对齐；安装新包到真实 Chrome 并检查版本、原 TaskRunSheet、拖放与权限恢复。只有全部 PASS 才声明 R1 完成。
-
-**后续独立任务：** R2 通用可信「已安装 Task Picker + 跨应用动态绑定授权」公开 SDK/审阅与撤销（含精准版本 pin），R3 ZIP/目录/仓库/AI 高级导入。两个任务不重建 TaskWorkbench/Installer/权限 Store，也不并入本轮 MVP。
-
-
-
-**R2 远端差量核查（OD-UNIFIED-TASK-IMPORT-R1-CLOSURE；2026-11-11，仅继承与验证，不重复开发）：**
-- GitHub `main` 只读快照：`e928987848d2783e68a541b4e2e4bd146651a9df`。R1 的可信拖入/选择、TaskWorkbench 分流与 Web Flow `+` 四路径实现仍在源码；截至本次核查，没有可继承的本任务 Node/Chromium 完整 PASS 回执。
-- 本次最新 Web Flow CI：[run #43045910826](https://github.com/shopable-ai/opendesk-browser/actions/runs/43045910826)，触发 HEAD `3e05b2c093f4f60d66a55a142e2aeaedbbbf2dd6`，读回 `pending/无结论`；旧 [run #43042977172](https://github.com/shopable-ai/opendesk-browser/actions/runs/43042977172) 仍为 queued，无通过凭证。
-- 对比真实源码与唯一正式 JSON：`src/ui/main.js` 包含 `wf-add-script`，但 `webflow.opendesk-tool.json` 不包含此入口，版本仍 `0.3.32`；正式 JSON 为 105661 字节、SHA-256 `9d017ddf205da48e6106078d0495e31cf52bc16b113d907b03026fb52e26ff73`，固定百度 1.1.5 / Google 1.0.3 及五项 capabilities 未扩展。该正式包**不代表本次 R1 新功能已交付**。
-- `.github/workflows/webflow-package.yml` 明确普通 push 只执行候选构建、Chromium 与本地晋升检查；仅 `workflow_dispatch` 才会按原条件写入规则提交正式包。必须先取得有效测试回执并按真实版本规则升级，再走原候选→门禁→晋升→同源→受控发布，不能直接修改正式 JSON。
-- 本机 CodexPro `open_current_workspace` 返回 `UNAVAILABLE: Connection failed`；OpenDesk Mac Desktop/Code/Browser status 返回 HTTP 429；当前没有获准的真实 Chrome Side Panel 控制、安装版本、文件拖放、授权及 Run/Result 现场证据。本轮没有执行任何 Task、触发聊天发送或重放 UNKNOWN。
-- **R2 八层状态（仅本任务 R1）：** `SOURCE=PARTIAL`（源码存在但未有新编译/运行回执）；`NODE=NOT_TESTED`；`PACKAGE=FAIL`（当前正式 0.3.32 不含新入口）；`CHROMIUM=NOT_TESTED`；`CHROME_NATIVE=BLOCKED`；`INSTALL=NOT_TESTED`；`BUSINESS=NOT_TESTED`；`RELEASE=BLOCKED`。上述状态不同于历史的其他版本 PASS。
-- **剩余唯一链路：** 取得当前源码同源 Node/Chromium CI 完整成功证明→核对并安全升级/发布含新入口的唯一 Web Flow 包→在真实 Chrome 通过原可信安装审阅→实际验证拖放分流、四路径焦点/返回、固定任务授权/撤销及不重复执行→按证据升级八层状态。已实现 R1 功能不重复设计或开发；R2 动态绑定与 R3 高级导入不纳入。
-
-
-### R3 · 统一脚本导入剩余验收（OD-UNIFIED-TASK-IMPORT-R1-CLOSURE；2026-11-11）
-
-**原始产品目标及本轮范围：**「我的」可信文件选择/拖放后按 JS、Program Draft、Task Package 分类，分别进入原开发草稿或待验证候选；Web Flow「脚本」的 `+` 四路径负责固定已审阅任务、创建、Codex 提示词和文件导入指引。保持原 TaskWorkbench/Schema/RunHost/TaskRunSheet/安装与 Authority，未审阅不得安装或执行，UNKNOWN 不重放。此轮仅验收、必要最小修复、唯一正式包发布与原生 Chrome 安装，不新开发动态 Picker、ZIP 或另一个 Runner。
-
-**继承并核对（非本轮重做）：** GitHub `main` 核对快照 `24d8572303d004d2fec4a1b51917410a16612ef8`（R2 文档提交 `c87ae0fc56b71d255142b1fdaad5be9cfa6f1338` 之后 4 个提交）。差量文件仅含其他 Web Flow Provider/对话接续及相关文档/测试，不触及 R1 的 `src/ui/task-workbench.js`、`src/ui/react/tabs/my-page.tsx`、`projects/webflow/src/ui/main.js` 或其 R1 测试。源码实际仍见「我的」拖放与统一 `readFile` 消费者、Web Flow `wf-add-script` 与现有 Chromium 320/360/400px 断言；这些是代码存在证据，不是执行 PASS。R1 已提交五项导入测试和原包/授权边界，均保留，不重复实现。
-
-**本轮新远端事实：** GitHub Actions [Web Flow #43045910826](https://github.com/shopable-ai/opendesk-browser/actions/runs/43045910826) 重新读取为 `pending`、`conclusion=null`，绑定较早 `3e05b2c093f4f60d66a55a142e2aeaedbbbf2dd6`；前序 [#43045307212](https://github.com/shopable-ai/opendesk-browser/actions/runs/43045307212) 为 `cancelled`。共享 App/Sidebar 新近 CI 多数为 `queued`，本次仍无能对应 R1 当前源码的完整 Node/Chromium PASS 回执。当前 `tool.config.json` 和唯一正式 `webflow.opendesk-tool.json` 均为 `0.3.32`；正式包 Blob `5ff706dbe9252953d1bc51a7223e716640f27b4a` 与 R2 完全一致，故其已核验 SHA-256 `9d017ddf205da48e6106078d0495e31cf52bc16b113d907b03026fb52e26ff73` 仍有效。正式包没有 `wf-add-script`：尚未交付 R1 新入口。
-
-**执行环境与新动作：** 本轮重新调用 CodexPro `open_current_workspace` 返回 `UNAVAILABLE / Connection failed`；OpenDesk Desktop/Browser/Code 本机桥接返回 HTTP 429；隔离执行环境无法解析 `github.com`，故无法在本机运行所列 Node 套件、真实 Chromium fixture、检查当前 Chrome 安装身份或执行 Installer/真实 Task。通过 GitHub Connector 只读对照了仓库 AGENTS、Web Flow AGENTS/README/合同/计划、正式配置、构建工作流与相关源码测试；未运行新测试，未改业务源码、未生成候选/晋升包、未派发 Run 或消息、未操作 UNKNOWN。仅此 R3 证据写回原执行计划。
-
-**八层验收（仅本任务，不能继承其他任务旧 PASS）：**
-- `SOURCE=PARTIAL`：R1 代码存在且并行差量未触及；无最新执行证明。
-- `NODE=NOT_TESTED`：新旧回归均未现场执行；CI 不具 PASS。
-- `PACKAGE=FAIL`：现有正式 0.3.32 缺少新入口；新候选构建/同源检查尚未执行。
-- `CHROMIUM=NOT_TESTED`：320/360/400px 测试脚本存在但无本轮通过结果。
-- `CHROME_NATIVE=BLOCKED`：本机桌面/浏览器桥接 429，未现场访问 Side Panel。
-- `INSTALL=NOT_TESTED`：未运行原安装器的升级审阅与安装身份读回。
-- `BUSINESS=NOT_TESTED`：未实际导入/验证/运行测试 Task 或核对历史。
-- `RELEASE=BLOCKED`：必须先取得源码同源门禁；工作流普通 push 只验证候选，正式包 CI 发布需原 `workflow_dispatch` 和来源校验。
-
-**未完成的最短接续：** 待可执行环境/CI 恢复后，优先继承相同源码且完整的有效 Node+Chromium PASS；仅失败才定向修复/重测；确认无其他 Owner 已升级后，从 0.3.32 按原规则评估 0.3.33，经 `--out` → 受影响测试与权限/来源核查 → `--promote-from` → `--check-project` → 受控提交/发布/读回；最后在原 Chrome 安装身份下现场验收拖放、四路径、撤权/固定 pins、一次执行与 UNKNOWN 只读历史。无安装证据前禁止宣布 R1 PASS。
-
+**资源、范围和下一步。** 自有临时CFT全部关闭并删除临时Profile；eGo自有noSend草稿逐字核对后清空并读回，B1114146186关闭；自有原生侧栏关闭，Space48 finish仅保留p1历史A及p5本轮UNKNOWN A供查询。原生UI没有全局键盘/剪贴板输入，其他窗口/标签/Profile未关闭。合法dev writer57151保留运行，不静态build覆盖；01–04及Profile05未接管。main HEAD本轮复核9891934bdab2af5e4541a163c2722c952564dcfd，无暂存/提交/推送；混合文件和来源pin只保留核实自有hunk，不能整文件提交。继续的实际阻塞是官网B首次消失的来源未证；优先独立只读生命周期证据，保留所有UNKNOWN不重放，不把无发送PASS当作send:true完成。原文档及本节是唯一执行卡，不建平行总计划。
 
 ---
 

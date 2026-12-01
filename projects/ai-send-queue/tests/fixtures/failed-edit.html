@@ -5,12 +5,14 @@
   body{margin:30px;font:16px/1.5 sans-serif}header{position:fixed;z-index:20;inset:0 0 auto;
     height:96px;background:#eef3fa;padding:10px}main{margin-top:260px;width:min(620px,100%)}
   form{margin:0}.surface{border-radius:28px;background:#eee;padding:16px}
-  textarea{box-sizing:border-box;display:block;width:100%;height:80px;resize:none}
+  #prompt-textarea{min-height:80px;white-space:pre-wrap;overflow-wrap:anywhere}
   #toolbar{display:flex;justify-content:flex-end;margin-top:16px}#native-send{width:34px;height:34px}
+  @media(prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#101722;color:#e9eef7}
+    header{background:#1b2637}.surface{background:#242f40}}
 </style>
 <header>Local fixture · no connection to an AI service</header>
 <main><form><div class="surface">
-  <textarea id="prompt-textarea" data-testid="composer-input">Existing native draft</textarea>
+  <div id="prompt-textarea" contenteditable="true" role="textbox" aria-label="Native composer"></div>
   <div id="toolbar"><button type="button" id="native-send" data-testid="send-button" aria-label="Send">↑</button></div>
 </div></form></main>
 <script>window.addEventListener('error',event=>{window.fixtureError=String(event.error?.stack||event.message);});</script>
@@ -24,9 +26,7 @@ import {createQueueCache} from '../../src/page/cache.js';
 const runId=new URLSearchParams(location.search).get('run');
 const route='c/failed-edit-fixture'+(/^[0-9a-f-]{36}$/.test(runId)?'-'+runId:'');
 const key='opendesk.ai-send-queue.session.v1:'+route;
-const original='  Failed synthetic item 🙂\n\nSecond line  ';
-if(!sessionStorage.getItem(key))sessionStorage.setItem(key,JSON.stringify({version:1,route,
-  items:[{id:'q1',text:original,state:'unknown'},{id:'q2',text:'Other paused item',state:'paused'}],inFlight:{id:'q1'}}));
+const restoring=sessionStorage.getItem(key)!==null;
 const [source,css,image]=await Promise.all([
   fetch('../../src/page/main.js').then(r=>r.text()),fetch('../../assets/queue.css').then(r=>r.text()),
   fetch('../../assets/crown-premium.webp').then(r=>r.arrayBuffer())]);
@@ -36,11 +36,27 @@ const win=new Proxy(window,{get(target,name){
   if(name==='top')return win;
   if(name==='location')return {origin:'https://chatgpt.com',pathname:'/'+route,href:'https://chatgpt.com/'+route};
   const value=Reflect.get(target,name,target);
-  return ['getComputedStyle','getSelection'].includes(name)?value.bind(target):value;
+  return ['getComputedStyle','getSelection','setTimeout','clearTimeout'].includes(name)?value.bind(target):value;
 }});
-let clicks=0,clipboard=[],rejectClipboard=false,allowSave=true;
+let sendRequestedAt=null,unknownAt=null,engine,clipboard=[],rejectClipboard=false;
+const attempts=[];
 const composer=document.querySelector('#prompt-textarea');
-document.querySelector('#native-send').addEventListener('click',()=>clicks++);
+const site=createChatGPTSite({doc:document,win});
+composer.addEventListener('paste',event=>{
+  event.preventDefault();
+  document.execCommand('insertText',false,event.clipboardData.getData('text/plain'));
+});
+document.addEventListener('click',event=>{
+  // Keep the idle clock stopped until the user explicitly sends the queued draft.
+  if(sendRequestedAt===null&&event.isTrusted&&!event.shiftKey&&
+    event.composedPath().some(node=>node.matches?.('button.sq-send')))
+    sendRequestedAt=performance.now();
+},true);
+document.querySelector('#native-send').addEventListener('click',()=>{
+  // The website behaves as if it accepted the click, but never adds a user turn.
+  attempts.push({text:site.inspect().draft,at:performance.now()});
+  composer.replaceChildren();
+});
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{async writeText(text){
   if(rejectClipboard)throw new DOMException('Test denial','NotAllowedError');
   clipboard.push(text);
@@ -52,11 +68,21 @@ const ui=({pageRules,...options})=>{
 const load=new Function('createPageUI','createChatGPTSite','deepSeekRoute','createQueueEngine','createQueueView',
   'createQueueCache','window','document',source.replace(/^import .*;\n/gm,'')
     .replace(/^export (default )?/gm,'')+'\nreturn runQueue;');
-const run=load(ui,options=>createChatGPTSite({...options,doc:document,win}),deepSeekRoute,createQueueEngine,createQueueView,
-  ()=>createQueueCache({storage:()=>({getItem:k=>sessionStorage.getItem(k),removeItem:k=>sessionStorage.removeItem(k),
-    setItem(k,value){if(!allowSave)throw new Error('Fixture storage denied');sessionStorage.setItem(k,value);}})}),win,document);
-await run({assets,fixed:{authorize:async()=>true,own(){}}});
-window.failedEditFixture={original,read:()=>({clicks,clipboard:[...clipboard],composer:composer.value,
-  cache:JSON.parse(sessionStorage.getItem(key))}),denyClipboard:()=>{rejectClipboard=true;},
-  allowSave(value){allowSave=value;}};
+const trackedEngine=options=>engine=createQueueEngine({...options,
+  clock:()=>restoring?performance.now():sendRequestedAt===null?0:performance.now()-sendRequestedAt,
+  change(state){
+    if(state.phase==='unknown'&&unknownAt===null)unknownAt=performance.now();
+    options.change(state);
+  }});
+const run=load(ui,options=>createChatGPTSite({...options,doc:document,win}),deepSeekRoute,trackedEngine,createQueueView,
+  ()=>createQueueCache({storage:()=>sessionStorage}),win,document);
+const runtime=await run({assets,fixed:{authorize:async()=>true,own(){}}});
+window.failedEditFixture={read:()=>{
+  const snapshot=site.inspect();
+  return {attempts:[...attempts],sendRequestedAt,unknownAt,queue:engine.view(),clipboard:[...clipboard],
+    checks:runtime.diagnostics.checks,composer:snapshot.draft,userTurns:snapshot.users.length,
+    focused:document.activeElement===composer,
+    cache:JSON.parse(sessionStorage.getItem(key))};
+},
+  denyClipboard:()=>{rejectClipboard=true;}};
 </script>

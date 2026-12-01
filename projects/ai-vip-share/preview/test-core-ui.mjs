@@ -5,11 +5,10 @@ export async function testCoreUi(page, previewUrl) {
   assert.equal(base.protocol, 'http:');
   assert.equal(base.hostname, '127.0.0.1');
   const run = Date.now().toString(36);
-  const activateUrl = 'https://vip.example.com/activate?activation_code=DEMO-VIP-01';
-
   const load = async (scene, extra={}) => {
     const url = new URL(base);
-    url.search = new URLSearchParams({scene, width: '390', run, ...extra});
+    url.search = new URLSearchParams({width: '390', run, ...extra});
+    if (scene) url.searchParams.set('scene', scene);
     await page.goto(url.href);
     await page.waitForSelector('#preview-scene');
   };
@@ -33,11 +32,6 @@ export async function testCoreUi(page, previewUrl) {
     assert.deepEqual(actual.calls, {redeem, lookup, sharedSession, write: 0});
     return actual;
   };
-  const connect = async (url) => {
-    await visible('ai-vip-connect');
-    await page.fill('#ai-vip-service-link', url);
-    await page.click('#ai-vip-connect');
-  };
   const preflight = async () => {
     await visible('ai-vip-redeem-code');
     await page.fill('#ai-vip-redeem-code', 'DEMO-VIP-01');
@@ -45,17 +39,24 @@ export async function testCoreUi(page, previewUrl) {
     await visible('ai-vip-redeem-confirm');
   };
 
-  await load('connect');
-  await connect(activateUrl);
+  await load();
+  await visible('ai-vip-redeem-code');
+  assert.equal(await readText('ai-vip-member-state'), '尚未开通');
+  assert.equal(await readText('ai-vip-redeem-title'), '激活会员');
+  assert.equal(await page.evaluate(() => document.querySelector('main.ai-vip input[type="url"]') === null), true);
+  assert.equal(await page.evaluate(() => document.getElementById('ai-vip-redeem-toggle').hidden), true);
+  assert.equal((await expectCalls('connect', 0, 0, 0)).historyRows, 0);
+  await page.click('#preview-fill-code');
+  assert.equal(await page.evaluate(() => document.activeElement?.value), 'DEMO-VIP-01');
+  await page.click('#ai-vip-redeem');
   await visible('ai-vip-redeem-confirm');
-  assert.match(await readText('ai-vip-connection-status'), /服务身份与权益已核验/);
   assert.match(await readText('ai-vip-redeem-preview'), /确认后才会兑换/);
   assert.equal((await expectCalls('connect', 0, 0, 0)).historyRows, 0);
   await page.click('#ai-vip-redeem-cancel');
   await visible('ai-vip-redeem-status');
   assert.match(await readText('ai-vip-redeem-status'), /已取消预检，未提交兑换/);
   assert.equal((await expectCalls('connect', 0, 0, 0)).historyRows, 0);
-  console.log('PASS 连接服务、预检和取消均未兑换');
+  console.log('PASS 首次打开自动读取会员，只填激活码，预检和取消均未兑换');
 
   await preflight();
   await page.click('#ai-vip-redeem-confirm');
@@ -72,13 +73,51 @@ export async function testCoreUi(page, previewUrl) {
   await visible('ai-vip-site-account');
   assert.match(await readText('ai-vip-site-account'), /网站体验账号 A/);
   assert.equal((await expectCalls('connect', 1, 0, 1)).receiptId, confirmed.receiptId);
-  await page.click('#ai-vip-connection-change');
-  await connect(activateUrl);
-  await page.waitForFunction(() => /已有有效权益，无需重复激活/.test(document.getElementById('ai-vip-redeem-status').textContent),
-    undefined, {timeout: 8000});
   assert.equal((await expectCalls('connect', 1, 0, 1)).historyRows, 1);
   assert.equal(await page.evaluate(() => document.getElementById('ai-vip-redeem-preview').hidden), true);
-  console.log('PASS 重载后保留原权益、回执和分配，再接同一链接无新兑换');
+  console.log('PASS 重载自动读取原权益、回执和分配，无新兑换');
+
+  await load('link');
+  await visible('ai-vip-redeem-confirm');
+  assert.match(await readText('ai-vip-redeem-preview'), /确认后才会兑换/);
+  console.log('PASS 受信专属链接能自动带码预检，仍需手动确认');
+
+  await load('unconfigured');
+  assert.equal(await readText('ai-vip-member-state'), '服务未配置');
+  assert.equal(await page.evaluate(() => document.querySelector('main.ai-vip input[type="url"]') === null), true);
+  assert.equal(await page.evaluate(() => !!document.getElementById('ai-vip-redeem-code').getClientRects().length), false);
+  await page.click('#preview-start-link');
+  await visible('ai-vip-redeem-code');
+  console.log('PASS 未配置时只显示服务状态，预览可一键回到激活演示');
+
+  await load('first');
+  await visible('ai-vip-member-retry');
+  assert.equal(await page.evaluate(() => document.getElementById('ai-vip-usage-card').hidden), true);
+  assert.match(await readText('ai-vip-member-empty-text'), /完成账号关联/);
+  await load('error');
+  await visible('ai-vip-member-retry');
+  assert.equal(await page.evaluate(() => document.getElementById('ai-vip-usage-card').hidden), true);
+  assert.equal(await page.evaluate(() => document.getElementById('ai-vip-refresh').hidden), true);
+  await page.click('#preview-controls > summary');
+  await page.click('#preview-member-failure');
+  await page.click('#ai-vip-member-retry');
+  await visible('ai-vip-redeem-code');
+  assert.equal(await readText('ai-vip-member-state'), '尚未开通');
+  console.log('PASS 未关联和查询失败只提供会员重新查询，恢复后露出激活');
+
+  await load('session');
+  await visible('ai-vip-site-receive');
+  assert.match(await readText('ai-vip-site-receive'), /登录并打开网站/);
+  assert.equal(await page.evaluate(() => document.getElementById('ai-vip-redeem-details').open), false);
+  await page.click('#ai-vip-redeem-toggle');
+  await visible('ai-vip-redeem-code');
+  console.log('PASS 已激活的正常演示直达网站登录，补充激活动作可展开');
+
+  await load('expired');
+  await visible('ai-vip-redeem-code');
+  assert.equal(await readText('ai-vip-redeem-title'), '续期会员');
+  assert.equal(await page.evaluate(() => document.getElementById('ai-vip-login-recovery').hidden), true);
+  console.log('PASS 会员到期时直接显示续期用的激活码入口');
 
   await load('recovery');
   await preflight();

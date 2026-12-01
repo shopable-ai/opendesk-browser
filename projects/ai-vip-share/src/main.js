@@ -20,7 +20,7 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   const memberCard=byId('ai-vip-member-card');
   const memberFacts=byId('ai-vip-member-facts');
   const memberEmpty=byId('ai-vip-member-empty'),memberEmptyText=byId('ai-vip-member-empty-text');
-  const focusRedeem=byId('ai-vip-focus-redeem');
+  const memberRetry=byId('ai-vip-member-retry');
   const activationHint=byId('ai-vip-activation-hint'),activationDetail=byId('ai-vip-activation-detail');
   const secondaryMetrics=byId('ai-vip-secondary-metrics');
   const historyDetails=byId('ai-vip-history-details');
@@ -80,20 +80,17 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     previewPanel,previewTitle,previewDescription,previewAccount,cancel,
     recoveryPanel,recoveryStatus,recoveryCheck,shop,shopStatus,
     metricLabel,meter,meterBar,redeemForm,codeClear,confirm,
-    memberCard,memberFacts,memberEmpty,memberEmptyText,focusRedeem,activationHint,activationDetail,
+    memberCard,memberFacts,memberEmpty,memberEmptyText,activationHint,activationDetail,
     historyDetails,redeemIntro,redeemFine,
     shopSection,proxySection,desktopSection,desktopOpen,desktopStatus]
       .some(element=>!element))return;
 
-  // One release-reviewed service; user URLs select it, never define authority.
+  // Only the release-reviewed definition supplies formal service endpoints.
   const service=serviceDefinition?validateServiceDefinition(serviceDefinition):null;
-  const connection=byId('ai-vip-connection'),connectionForm=byId('ai-vip-connection-form');
-  const serviceLink=byId('ai-vip-service-link'),connect=byId('ai-vip-connect');
-  const connectionStatus=byId('ai-vip-connection-status'),connectionSummary=byId('ai-vip-connection-summary');
-  const connectionChange=byId('ai-vip-connection-change'),usageCard=byId('ai-vip-usage-card');
-  const connectionCancel=byId('ai-vip-connection-cancel');
-  const SERVICE_KEY='aiVipServiceConnectionR1';
-  let serviceConnected=false,serviceChoiceReady=false,connecting=false,editingConnection=true,connectionNotice='',activationFromLink=false;
+  const serviceOrigin=service?new URL(service.url).origin:null;
+  const usageCard=byId('ai-vip-usage-card'),usageTitle=byId('ai-vip-redeem-title');
+  const redeemDetails=byId('ai-vip-redeem-details'),redeemToggle=byId('ai-vip-redeem-toggle');
+  let directActivationShown=false;
   const plain=value=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
   const safeString=(value,max=100)=>typeof value==='string'&&value.trim()&&
     value.length<=max?value.trim():null;
@@ -832,7 +829,7 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     invalidateShared();sharedNotice='';acquireAfterActivation=null;
     localMode=development;
     if(development)localOrigin=origin;
-    endpoints=development?localEndpoints(localOrigin):serviceConnected?productionEndpoints:null;
+    endpoints=development?localEndpoints(localOrigin):productionEndpoints;
     ++serviceRevision;++seq;
     snapshot=null;serverSampleAt=null;pending=null;code.value='';busy=false;
     memberVerifiedFresh=false;activationHintCode=null;activationSeen=null;activationHint.hidden=true;
@@ -1093,13 +1090,10 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
       entitlements.length?'warn':'neutral');
     accountName.textContent=account.state==='bound'?account.name:'尚未绑定会员账号';
     accountName.hidden=false;
-    productName.textContent=primary?primary.title:
-      account.state==='guest'?'请通过正式会员服务关联账号。':'当前没有可用会员权益。';
-    productName.hidden=false;
-    memberEmpty.hidden=Boolean(primary);
-    memberEmptyText.textContent=account.state==='guest'?
-      '账号关联后可查看权益及兑换记录。':'目前没有已生效的会员权益。';
-    focusRedeem.hidden=account.state!=='bound'||!memberVerifiedFresh;
+    productName.textContent=primary?.title||'';
+    productName.hidden=!primary;
+    memberEmpty.hidden=account.state!=='guest';
+    memberEmptyText.textContent='请先在会员服务中完成账号关联，再回来重新查询。';
     memberFacts.hidden=!primary||account.state!=='bound';
     memberFacts.setAttribute('data-kind',primary?.type||'none');
     meter.hidden=true;meterBar.style.width='0%';
@@ -1149,21 +1143,19 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     redemptions.forEach(item=>addRow(history,item.title,
       dateLabel(item.at)+' · '+(item.status==='redeemed'?'已兑换':'已撤销')+
       (item.masked?' · '+item.masked:'')));
-    refresh.hidden=false;refresh.disabled=false;
+    const needsMemberRetry=account.state==='guest'||!memberVerifiedFresh;
+    if(memberRetry)memberRetry.hidden=!needsMemberRetry;
+    refresh.hidden=Boolean(memberRetry)&&needsMemberRetry;refresh.disabled=false;
     if(!memberVerifiedFresh){
       memberState.textContent='查询失败';memberState.setAttribute('data-tone','warn');
       productName.textContent=(primary?'上次核验：'+primary.title:'上次查询到的会员账号')+' · 当前状态待核验';
-      focusRedeem.hidden=true;verified.hidden=false;
+      productName.hidden=false;memberEmpty.hidden=true;verified.hidden=false;
       verified.textContent='上次服务端核验 · '+dateLabel(serverNow)+'（当前状态待核验）';
     }
     if(recovery&&account.id!==recovery.accountId)
       redeemNotice('当前账号与未确认兑换归属不同。请切回原账号核对，不会继承权益。',true);
-    else if(!busy&&!recovery&&!recoveryFault){
-      if(account.state==='guest')redeemNotice('登录并绑定账号后可使用兑换码。');
-      else if(memberVerifiedFresh&&(/服务未配置|服务尚未接入|服务接入后|核验中|会员无法核验|兑换已暂停/.test(redeemStatus.textContent)||
-        redeemStatus.textContent==='服务端已确认兑换成功，但权益刷新失败；请稍后刷新查看最新数据。'))
-        redeemNotice('输入兑换码并预检，确认后再领取。');
-    }
+    else if(!busy&&!recovery&&!recoveryFault&&memberVerifiedFresh&&
+      /服务尚未接入|会员无法核验|权益刷新失败/.test(redeemStatus.textContent||redeemError.textContent))redeemNotice('');
     if(memberVerifiedFresh&&redeemStatus.textContent==='服务端已确认兑换成功。正在更新权益，接下来可点击登录并打开网站。')
       redeemNotice(assignedShared()?'激活成功。请在「网站登录」继续。':'激活成功。');
     renderRedeem();
@@ -1173,7 +1165,15 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     const locked=Boolean(recovery||recoveryFault);
     const allowed=accountReady&&!busy&&!cookieBusy&&cookieReady&&!cookieFault&&recoveryReady&&!locked&&
       !['unknown','partial'].includes(cookieRecord?.state);
-    const showForm=!locked; // Disabled input remains visible in empty states.
+    const assignment=assignedShared();
+    const expired=localWebsiteExpired();
+    const hasRedemption=accountReady&&snapshot.redemptions.some(row=>row.status==='redeemed');
+    const now=accountReady?(projectedServerNow()??snapshot.serverNow):null;
+    const membershipExpired=accountReady&&!assignment&&
+      snapshot.entitlements.some(row=>entitlementStatusAt(row,now)==='expired')&&
+      !snapshot.entitlements.some(row=>entitlementStatusAt(row,now)==='active');
+    const directActivation=accountReady&&!assignment&&!expired&&(!hasRedemption||membershipExpired);
+    const showForm=accountReady&&!locked&&!pending&&!preflightAccountId;
     redeemForm.hidden=!showForm;
     // The live redeem-status below the form owns the single instructional line.
     // Keep legacy nodes inert for test/recovery compatibility, with no spacing.
@@ -1191,42 +1191,41 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
       previewDescription.textContent='尚未领取权益，可以取消本次预检。';
       previewAccount.textContent='接收账号：'+(snapshot?.account?.name||'待核对');
     }
-    const redeemDetails=byId('ai-vip-redeem-details');
     if(redeemDetails){
-      redeemDetails.hidden=Boolean(pending||locked);
-      if(assignedShared()&&!activationHintCode&&!code.value)redeemDetails.open=false;
-      else if(activationHintCode)redeemDetails.open=true;
+      redeemDetails.hidden=!showForm;
+      if(directActivation||activationHintCode)redeemDetails.open=true;
+      else if(directActivationShown&&!code.value)redeemDetails.open=false;
+      directActivationShown=directActivation;
     }
+    if(redeemToggle)redeemToggle.hidden=directActivation;
     activationHint.hidden=!activationHintCode||Boolean(pending)||!memberVerifiedFresh;
     cancel.hidden=!pending&&!preflightAccountId;
     cancel.disabled=busy;
     codeClear.disabled=code.disabled||!code.value;
     showRecovery();
-    redeemStatus.hidden=!recoveryPanel.hidden||!redeemError.hidden;
+    redeemStatus.hidden=!redeemStatus.textContent||!recoveryPanel.hidden||!redeemError.hidden;
     refreshProxyPresentation();
     renderLocalDevelopment();
-    renderConnection();
+    const websiteLocked=journalLocked()||Boolean(cookieFault);
+    const hasActivationReceipt=/权益刷新失败/.test(redeemStatus.textContent);
+    if(memberRetry)memberRetry.disabled=busy||cookieBusy||sharedBusy;
+    if(usageCard)usageCard.hidden=!accountReady&&!locked&&!cookieFault&&!(cookieReady&&websiteLocked)&&!hasActivationReceipt;
+    if(usageTitle)usageTitle.textContent=directActivation?
+      (membershipExpired?'续期会员':'激活会员'):hasActivationReceipt?'激活结果':'网站登录';
     websiteController?.render({development:Boolean(developmentProfile),locked:journalLocked()||Boolean(cookieFault&&!cookieFaultRecoverable),
       busy:busy||cookieBusy||sharedBusy,commercialLabel:assignedShared()?.label,
       commercialIdentity:assignedShared()?.displayNameMasked,
       commercialNotice:sharedBusy?'正在准备网站登录…':sharedNotice});
     const flow=byId('ai-vip-login-flow');
     if(flow){
-      const websiteLocked=journalLocked()||Boolean(cookieFault);
-      const expired=localWebsiteExpired();
-      const missingAssignment=accountReady&&!assignedShared()&&snapshot.redemptions.some(row=>row.status==='redeemed');
+      const missingAssignment=accountReady&&!assignment&&hasRedemption&&!membershipExpired;
       flow.textContent=websiteLocked?'上次操作尚待核对，请查看下方记录。':
-        !memberVerifiedFresh&&endpoints?(busy?'正在核对网站授权…':'当前网站授权待核验。请刷新网站授权。'):
-        expired?'网站会话分配已到期。请向服务方取得续期码。已有额度和兑换记录仍可查看。':
-        accountReady&&!assignedShared()?(missingAssignment?
-          '当前没有可用的网站会话分配。请联系服务方核对授权，无需重复激活。':
-          '尚未获得网站登录权限。有服务方提供的激活码时，请选择「输入激活码」。'):'';
+        accountReady&&expired?'网站会话分配已到期。请向服务方取得续期码。已有额度和兑换记录仍可查看。':
+        missingAssignment?'当前没有可用的网站会话分配。请联系服务方核对授权，无需重复激活。':'';
       flow.hidden=!flow.textContent;
-      const usageHelp=byId('ai-vip-usage-help');
-      if(usageHelp)usageHelp.hidden=!flow.hidden||!accountReady||!assignedShared();
       if(loginRecovery){
         const offerRenewal=accountReady&&expired&&!code.disabled;
-        const offerRefresh=Boolean(endpoints)&&(!memberVerifiedFresh||(missingAssignment&&!expired));
+        const offerRefresh=missingAssignment&&!expired;
         loginRecovery.hidden=websiteLocked||(!offerRenewal&&!offerRefresh);
         loginRecovery.disabled=busy||cookieBusy||sharedBusy;
         loginRecovery.textContent=busy?'正在核对…':offerRenewal?'输入续期码':'刷新网站授权';
@@ -1234,14 +1233,14 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     }
     renderCookies();
     renderShared();
-    window.OpenDeskTool.setState?.({dirty:Boolean(serviceLink?.value||code.value||pending||cookiePending),
-      busy:connecting||busy||cookieBusy||sharedBusy||Boolean(websiteController?.busy)});
+    window.OpenDeskTool.setState?.({dirty:Boolean(code.value||pending||cookiePending),
+      busy:busy||cookieBusy||sharedBusy||Boolean(websiteController?.busy)});
   }
   function redeemNotice(message,error=false){
     redeemStatus.textContent=message;
     redeemError.hidden=!error;
     redeemError.textContent=error?message:'';
-    redeemStatus.hidden=error||!recoveryPanel.hidden;
+    redeemStatus.hidden=!message||error||!recoveryPanel.hidden;
   }
   async function businessRequest(method,url,data){
     if(!endpoints||typeof businessSdk?.request!=='function')
@@ -1322,10 +1321,10 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
         memberCard.setAttribute('data-view','failed');
         memberState.textContent='无法核验';memberState.setAttribute('data-tone','warn');
         accountName.textContent='会员信息暂不可用';
-        productName.textContent='会员服务连接异常，请检查网络后重试。';
-        productName.hidden=false;memberEmpty.hidden=false;
-        memberEmptyText.textContent='目前无法判断会员是否有效，未将它视为未激活或已到期。';
-        focusRedeem.hidden=true;memberFacts.hidden=true;verified.hidden=true;
+        productName.hidden=true;memberEmpty.hidden=false;
+        memberEmptyText.textContent='暂时连不上会员服务。请检查网络后重新查询。';
+        if(memberRetry){memberRetry.hidden=false;refresh.hidden=true;}
+        memberFacts.hidden=true;verified.hidden=true;
         secondaryMetrics.hidden=true;historyDetails.hidden=true;
         remaining.textContent='';unit.textContent='';expiry.textContent='';
         meter.hidden=true;meterBar.style.width='0%';meter.removeAttribute('aria-valuenow');
@@ -1392,12 +1391,13 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   }
   async function redeemClick(event){
     if(event?.isTrusted!==true)return;
-    return runActivation(code.value.trim());
+    return runActivation(code.value.trim(),true);
   }
-  // Both entry points use this private flow. URL input never fabricates a trusted event.
-  async function runActivation(value,automatic=false,urlCode=value){
+  // The current approved page may preflight a voucher. Redemption requires a trusted user action.
+  async function runActivation(value,confirmFromUser=false){
     if(busy||cookieBusy||!memberVerifiedFresh||!cookieReady||cookieFault||!endpoints||!recoveryReady||
       recovery||recoveryFault||['unknown','partial'].includes(cookieRecord?.state)||snapshot?.account.state!=='bound')return;
+    if(pending&&!confirmFromUser)return;
     if(!pending){
       if(!/^[A-Za-z0-9._-]{6,120}$/.test(value))return;
       stopAfterRedeem=false;
@@ -1421,21 +1421,13 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
       }finally{
         preflightAccountId=null;busy=false;renderRedeem();
         // The input becomes disabled after preflight; move focus to the review.
-        if(pending&&!automatic)confirm.focus?.({preventScroll:true});
-      }
-      if(automatic&&pending){
-        try{
-          if(activationCodeFromPage(await storeRequest('currentPage.info'))!==value){
-            pending=null;redeemNotice('激活网页已变化，未提交激活；已保留防重放记录。',true);renderRedeem();return;
-          }
-          await runActivation('',true,value);
-        }catch{pending=null;redeemNotice('无法重新核验激活网页，未提交激活。',true);renderRedeem();}
+        if(pending)confirm.focus?.({preventScroll:true});
       }
       return;
     }
     // A reviewed link may never be consumed after leaving its approved source.
     // The trusted user's confirmation is necessary but not sufficient.
-    if(activationHintCode&&!activationFromLink){
+    if(activationHintCode){
       busy=true;renderRedeem();
       try{
         if(!activationPageMatches(await storeRequest('currentPage.info'),activationHintCode))
@@ -1472,7 +1464,7 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
       if(disposed||confirmationGeneration!==activationCancelGeneration)
         fail('E_ACTIVATION_CANCELLED','确认已取消，未提交兑换');
       const currentServerNow=estimatedServerNow();
-      if(automatic&&activationCodeFromPage(await storeRequest('currentPage.info'))!==urlCode)
+      if(activationHintCode&&!activationPageMatches(await storeRequest('currentPage.info'),activationHintCode))
         fail('E_ACTIVATION_PAGE_CHANGED','激活网页已变化');
       if(intentRevision!==serviceRevision||latest.account.state!=='bound'||latest.account.id!==accountId||
         pending?.id!==previewId||currentServerNow===null||
@@ -1491,10 +1483,8 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     redeemNotice('正在持久保存兑换事务，再提交服务端；请勿重复操作。');
     try{
       await beginRecovery(accountId,key,redemptionIntent); // Write-ahead and verified readback.
-      if(activationHintCode&&!activationFromLink&&!activationPageMatches(await storeRequest('currentPage.info'),activationHintCode))
+      if(activationHintCode&&!activationPageMatches(await storeRequest('currentPage.info'),activationHintCode))
         fail('E_ACTIVATION_PAGE_CHANGED','激活网页已变化，保留事务以便核对');
-      if(automatic&&activationCodeFromPage(await storeRequest('currentPage.info'))!==urlCode)
-        fail('E_ACTIVATION_PAGE_CHANGED','激活网页已变化；保留事务供核对，不会提交');
       const submitNow=estimatedServerNow();
       if(intentRevision!==serviceRevision||snapshot?.account.id!==accountId||pending?.id!==previewId||
         submitNow===null||pending.expiresAt<=submitNow)
@@ -1579,15 +1569,15 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   refresh.addEventListener('click',event=>{
     if(event?.isTrusted===true)void refreshMember();
   });
+  memberRetry?.addEventListener('click',event=>{
+    if(event?.isTrusted===true&&!memberRetry.hidden&&!memberRetry.disabled)void refreshMember();
+  });
   function focusActivationCode(){
     if(code.disabled)return;
-    const details=byId('ai-vip-redeem-details');if(details)details.open=true;
+    if(redeemDetails)redeemDetails.open=true;
     redeemForm.scrollIntoView?.({block:'nearest',behavior:'smooth'});
     code.focus?.({preventScroll:true});
   }
-  focusRedeem.addEventListener('click',event=>{
-    if(event?.isTrusted===true)focusActivationCode();
-  });
   loginRecovery?.addEventListener('click',event=>{
     if(event?.isTrusted!==true||loginRecovery.hidden||loginRecovery.disabled)return;
     if(memberVerifiedFresh&&localWebsiteExpired())focusActivationCode();
@@ -1595,9 +1585,9 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   });
   code.addEventListener('input',()=>{
     if(activationHintCode&&code.value.trim()!==activationHintCode){
-      activationHintCode=null;activationFromLink=false;activationHint.hidden=true;
+      activationHintCode=null;activationHint.hidden=true;
     }
-    redeemNotice('兑换内容需先由服务端预检，确认后才会提交。');
+    redeemNotice('');
     renderRedeem();
   });
   codeClear.addEventListener('click',event=>{
@@ -1659,9 +1649,6 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     if(event?.isTrusted!==true)return;
     cancelPendingPreview();
   });
-  // Production activation origin/path/parameter are intentionally unconfigured.
-  // Local fixture protocol only; metadata comes from the installed public Host.
-  const ACTIVATION_URLS=Object.freeze(service?[{origin:new URL(service.url).origin,path:service.activation.path,parameter:service.activation.parameter}]:[]);
   const ACTIVATION_KEY='aiVipActivationR140';
   let urlChecking=false;
   async function mayAutoPrepare(scope){
@@ -1687,8 +1674,13 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   }
   function activationCodeFromPage(info){
     if(manualMode())return null;
-    const rules=localMode&&developmentProfile?DEVELOPMENT_ACTIVATION_URLS:ACTIVATION_URLS;
-    return activationCodeFromVerifiedPage(info,rules);
+    if(localMode&&developmentProfile)return activationCodeFromVerifiedPage(info,DEVELOPMENT_ACTIVATION_URLS);
+    if(!service||info?.status!=='available')return null;
+    try{
+      const {code}=parseServiceLink(info.url,service);
+      const prefix=serviceOrigin+service.activation.path+'?'+service.activation.parameter+'=';
+      return code&&info.url===prefix+code?code:null;
+    }catch{return null;}
   }
   function activationPageMatches(info,value){
     return activationCodeFromPage(info)===value&&info.url===activationSource;
@@ -1717,7 +1709,7 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   }
   function canDiscoverDemo(){
     return !disposed&&!manualMode()&&!localSection&&!createDevelopmentControls&&developmentProfile&&localChoiceLoaded&&
-      serviceChoiceReady&&!serviceConnected&&!connecting&&!endpoints&&!busy&&!cookieBusy&&!sharedBusy&&
+      !service&&!endpoints&&!busy&&!cookieBusy&&!sharedBusy&&
       !pending&&!cookiePending&&recoveryReady&&!recovery&&!recoveryFault&&
       cookieReady&&!cookieFault&&!journalLocked()&&!localSwitchBlocked();
   }
@@ -1758,14 +1750,16 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   }
   async function checkActivationPage(){
     if(!endpoints)await discoverDemoService();
-    if(activationFromLink||urlChecking||busy||cookieBusy||sharedBusy||pending||cookiePending||
+    if(disposed||urlChecking||busy||cookieBusy||sharedBusy||pending||cookiePending||
+      (code.value&&code.value!==activationHintCode)||
       !memberVerifiedFresh||!endpoints||!recoveryReady||recovery||recoveryFault||
       !cookieReady||cookieFault||['unknown','partial'].includes(cookieRecord?.state)||
       snapshot?.account.state!=='bound')return;
     urlChecking=true;const revision=serviceRevision;
     try{
       const info=await storeRequest('currentPage.info');
-      if(revision!==serviceRevision||!memberVerifiedFresh)return;
+      if(disposed||revision!==serviceRevision||!memberVerifiedFresh||
+        (code.value&&code.value!==activationHintCode))return;
       const value=activationCodeFromPage(info); // exact Host-verified origin and route
       if(!value){
         if(activationHintCode){
@@ -1777,8 +1771,15 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
       if(value===activationSeen&&info.url===activationSource)return;
       // Confirmation stays bound to the exact reviewed landing URL, even when
       // another approved page carries the same code.
-      activationSource=info.url;activationFromLink=false;
-      activationSeen=value;activationHintCode=value;code.value=value;
+      activationSource=info.url;activationSeen=value;
+      const now=estimatedServerNow();
+      if(!localMode&&now!==null&&snapshot.entitlements.some(row=>entitlementStatusAt(row,now)==='active')){
+        if(activationHintCode===code.value)code.value='';
+        activationHintCode=null;
+        redeemNotice('已有有效权益，无需重复激活。');
+        renderRedeem();return;
+      }
+      activationHintCode=value;code.value=value;
       activationDetail.textContent='已批准来源的激活码 '+value.slice(0,3)+'****'+value.slice(-2)+
         ' 已带入；正在自动预检，确认后才会领取。';
       redeemNotice('已识别专属链接，正在核对领取内容；不会自动领取。');
@@ -1792,7 +1793,7 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
       const fresh=await storeRequest('currentPage.info');
       if(disposed||revision!==serviceRevision||!memberVerifiedFresh||
         snapshot?.account.id!==scope.accountId||activationCodeFromPage(fresh)!==value||
-        fresh.url!==activationSource||pending)return;
+        fresh.url!==activationSource||pending||code.value!==value||activationHintCode!==value)return;
       await runActivation(value);
     }catch{/* No page permission never issues a voucher POST. */}
     finally{urlChecking=false;}
@@ -1991,112 +1992,23 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
     paint();
     return update();
   }
-  function renderConnection(){
-    if(!connection)return;
-    connection.hidden=localMode;
-    connectionForm.hidden=!editingConnection&&serviceConnected;
-    connectionChange.hidden=!serviceConnected||editingConnection;
-    connectionChange.disabled=busy||cookieBusy||sharedBusy||connecting;
-    connect.disabled=busy||cookieBusy||sharedBusy||connecting;
-    connectionCancel.hidden=!serviceConnected||!editingConnection;
-    connectionCancel.disabled=connect.disabled;
-    serviceLink.disabled=connect.disabled;
-    connect.textContent=connecting?'正在连接…':'连接并查看权益';
-    connectionSummary.hidden=!serviceConnected;
-    connectionSummary.textContent=serviceConnected?service.label+' · '+new URL(service.url).host:'';
-    connectionStatus.textContent=connectionNotice||(serviceConnected?
-      memberVerifiedFresh?'服务身份与权益已核验。':'连接已选择，当前权益尚未核验；请刷新重试。':
-      service?'粘贴服务方提供的链接。激活前会先供你核对。':
-        '当前安装包尚未接入正式服务。请向服务提供方索取支持的链接，不能用网站地址代替。');
-    memberCard.hidden=!endpoints;
-    if(usageCard)usageCard.hidden=!endpoints&&!cookieFault&&!journalLocked()&&!recovery&&!recoveryFault;
-  }
-  async function readServiceChoice(){
-    const result=await storeRequest('storage.get',{key:SERVICE_KEY,withEtag:true});
-    if(result?.preview===true||typeof result?.etag!=='string'||!/^[a-f0-9]{64}$/.test(result.etag))
-      fail('E_SERVICE_STORAGE','服务连接记录无法核对');
-    if(result.value!==null&&(!exactKeys(result.value,['schemaVersion','serviceId','url'])||
-      result.value.schemaVersion!==1||!safeString(result.value.serviceId,80)||!safeString(result.value.url,2048)))
-      fail('E_SERVICE_STORAGE','服务连接记录无效');
-    return result;
-  }
-  async function connectService(event){
-    if(event?.isTrusted!==true||connect.disabled)return;
-    connecting=true;connectionNotice='正在核对服务链接…';renderConnection();
-    try{
-      const parsed=parseServiceLink(serviceLink.value,service);
-      if(cookieBusy||sharedBusy||busy||pending||cookiePending||localMode||localSwitchBlocked()||
-        (recovery&&!recoveryMatchesService()))fail('E_SERVICE_PENDING','上次操作尚未核对，请保留原服务');
-      const before=await readServiceChoice();
-      const value={schemaVersion:1,serviceId:service.id,url:service.url};
-      try{await storeRequest('storage.set',{key:SERVICE_KEY,value,ifMatch:before.etag});}catch{}
-      const after=await readServiceChoice();
-      if(JSON.stringify(after.value)!==JSON.stringify(value))fail('E_SERVICE_STORAGE','服务连接未能保存');
-      serviceConnected=true;endpoints=productionEndpoints;editingConnection=false;connectionNotice='';
-      serviceLink.value=''; // Never retain an activation link in storage or the input.
-      await refreshMember();
-      const now=estimatedServerNow();
-      const usableRights=memberVerifiedFresh&&snapshot?.account.state==='bound'&&now!==null&&
-        snapshot.entitlements.some(row=>row.status==='active'&&
-          (row.type!=='time'||row.expiresAt>now)&&
-          (!['quota','credit'].includes(row.type)||row.remaining>0));
-      if(parsed.code&&usableRights){
-        activationHintCode='';activationFromLink=false;activationSource=null;code.value='';
-        redeemNotice('已有有效权益，无需重复激活。请使用下方网站入口；需要开通或续期时可展开激活。');
-      }else if(parsed.code){
-        activationHintCode=parsed.code;activationFromLink=true;activationSource=null;
-        code.value=parsed.code;
-        activationDetail.textContent='链接中的激活码已带入。先查看激活内容，再由你确认；尚未领取。';
-        redeemNotice('专属链接已识别，请查看并核对激活内容。');
-        if(memberVerifiedFresh&&snapshot?.account.state==='bound')await runActivation(parsed.code);
-      }
-    }catch(error){
-      connectionNotice=({E_SERVICE_NOT_CONFIGURED:'当前安装包尚未接入正式服务；请联系服务提供方提供接入配置。',
-        E_SERVICE_UNSUPPORTED:'此链接不属于已接入的服务。请使用服务方提供的连接链接或专属激活链接。',
-        E_SERVICE_LINK:'链接格式无效。请粘贴完整的 HTTPS 服务链接，不要填写目标网站或登录数据。',
-        E_SERVICE_PENDING:'上次操作尚待核对，已保留原服务与记录。',
-        E_SERVICE_STORAGE:'服务连接无法保存，未开始兑换或网站登录。'})[error?.code]||'服务尚未连接，请核对链接和存储授权后重试。';
-    }finally{connecting=false;renderRedeem();}
-  }
-  connect?.addEventListener('click',event=>{void connectService(event);});
-  serviceLink?.addEventListener('keydown',event=>{
-    if(event.key==='Enter'&&!event.isComposing){event.preventDefault?.();void connectService(event);}
-  });
-  connectionChange?.addEventListener('click',event=>{
-    if(event.isTrusted!==true||connectionChange.disabled)return;
-    editingConnection=true;renderConnection();serviceLink.focus?.();
-  });
-  connectionCancel?.addEventListener('click',event=>{
-    if(event.isTrusted!==true||connectionCancel.disabled||!serviceConnected)return;
-    serviceLink.value='';editingConnection=false;connectionNotice='';
-    renderRedeem();connectionChange.focus?.();
-  });
-  async function restoreServiceChoice(){
-    if(!service){serviceChoiceReady=true;return;}
-    try{
-      const {value}=await readServiceChoice();
-      if(disposed)return;
-      if(!value){serviceChoiceReady=true;return;}
-      if(value.serviceId!==service.id||value.url!==service.url){
-        connectionNotice='保存的服务与当前接入配置不同，请重新核对链接；原恢复记录保留。';renderConnection();return;
-      }
-      serviceConnected=true;editingConnection=false;
-      if(!localMode){endpoints=productionEndpoints;await refreshMember();}
-    }catch{connectionNotice='保存的服务无法核对，请重新连接；原记录保留。';renderConnection();return;}
-    serviceChoiceReady=true;
-  }
   function renderBusinessConfiguration(refreshNow=true){
-    renderConnection();
-    if(!endpoints){
+    if(!endpoints&&service){
+      memberCard.setAttribute('data-view','loading');
+      memberState.textContent='核验中';
+      accountName.textContent='正在读取会员信息';
+      refresh.hidden=true;refresh.disabled=true;
+    }else if(!endpoints){
     memberCard.setAttribute('data-view','unconfigured');
     memberState.textContent='服务未配置';
     memberState.setAttribute('data-tone','neutral');
     accountName.textContent='会员信息暂不可用';
     accountName.hidden=false;
-    productName.textContent='正式会员服务尚未接入';productName.hidden=false;
+    productName.hidden=true;
     memberEmpty.hidden=false;
-    memberEmptyText.textContent='这并不表示会员未激活或已到期。服务接入后才能查询真实状态。';
-    focusRedeem.hidden=true;memberFacts.hidden=true;verified.hidden=true;
+    memberEmptyText.textContent='此版本尚未接入会员服务。请联系提供此扩展的服务方。';
+    if(memberRetry)memberRetry.hidden=true;
+    memberFacts.hidden=true;verified.hidden=true;
     secondaryMetrics.hidden=true;historyDetails.hidden=true;
     redeemNotice('会员服务尚未接入，当前无法预检或兑换。');
     refresh.hidden=true;refresh.disabled=true;
@@ -2118,9 +2030,14 @@ import {prepareServerCookieBatches,serverCookieScope,validateServerCookieScope} 
   // Recover independently of Provider configuration; never silently drop a journal.
   const recoveryLoading=loadRecovery(),cookieLoading=loadCookieRecord();
   renderBusinessConfiguration();
-  const serviceLoading=restoreServiceChoice(),developmentLoading=setupManagedProxy();
-  void Promise.all([recoveryLoading,cookieLoading,serviceLoading,developmentLoading]).then(()=>{
-    if(!localSection&&!createDevelopmentControls&&developmentProfile)void checkActivationPage();
+  void Promise.all([recoveryLoading,cookieLoading,setupManagedProxy()]).then(async()=>{
+    if(disposed)return;
+    if(!localMode&&productionEndpoints){
+      endpoints=productionEndpoints;
+      renderBusinessConfiguration(false);
+      await refreshMember();
+    }
+    if(service||(!localSection&&!createDevelopmentControls&&developmentProfile))await checkActivationPage();
   });
   // Only the open installed app observes its current target; no background sandbox.
   const activationTimer=typeof window.setInterval==='function'?

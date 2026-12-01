@@ -95,6 +95,7 @@ function fixture({radius='28px',rightRadius=radius,paint=true,damage='',coarse=f
     const listeners=[],styles=[];
     const ui={kind,host,content,shadowRoot:{activeElement:null},listeners,styles,
       active:()=>active,addStyle(text){styles.push(text);},on(node,event,callback){listeners.push({node,event,callback});},
+      toast(options){notices.push(options);return {shown:true};},dismissToast(){notices.push({dismissed:kind});},
       destroy(){active=false;host.remove();}};
     managed.push(ui);return ui;
   };
@@ -114,7 +115,6 @@ function fixture({radius='28px',rightRadius=radius,paint=true,damage='',coarse=f
 const panel=h=>h.ui('list').content.children[0];
 const infoButton=h=>panel(h).children.find(node=>node.dataset.action==='info');
 const stack=h=>h.ui('button').content.children[1];
-const feedback=h=>h.ui('feedback').content.children[0];
 const infoBody=h=>stack(h).children.find(node=>node.getAttribute('role')==='dialog');
 const infoAction=(h,action)=>infoBody(h)?.querySelectorAll('button').find(node=>node.dataset.action===action);
 const click=(ui,node,button)=>ui.listeners.find(item=>item.node===node&&item.event==='click')
@@ -156,33 +156,15 @@ test('ordinary feedback uses the shared Page toast without replacing a recovery 
   assert.deepEqual(recovery.children,children);assert.equal(h.view.recovery().text,'original recovery');
 });
 
-test('copyable feedback writes only the current error and shows a clipboard receipt',async()=>{
-  const h=fixture({sharedToast:true});h.view.place(h.snap);
-  const writes=[];
-  let denied=false;
-  h.doc.defaultView.navigator={clipboard:{async writeText(text){
-    if(denied)throw Error('clipboard denied');writes.push(text);
-  }}};
-  const select=copy=>click(h.ui('feedback'),feedback(h),copy);
-  const show=error=>{
-    h.view.toast(error,{variant:'warning',copyable:true});
-    const notice=feedback(h).children[0];
-    const [row,receipt]=notice.children,[text,copy]=row.children;
-    assert.equal(text.textContent,error);assert.equal(copy.getAttribute('aria-label'),'复制错误信息');
-    return {copy,receipt,notice};
-  };
-  const previous=show('先前的错误');
-  const current=show('当前错误；草稿已保留');
-  await select(previous.copy);
-  await select(current.copy);
-  assert.deepEqual(writes,['当前错误；草稿已保留']);
-  assert.equal(current.receipt.textContent,'已复制错误信息');
-  denied=true;
-  await select(current.copy);
-  assert.match(current.receipt.textContent,/剪贴板不可用/);
-  const manual=current.notice.querySelector('textarea');
-  assert.equal(manual.readOnly,true);assert.equal(manual.value,'当前错误；草稿已保留');
-  h.view.clearError();assert.equal(feedback(h).children.length,0);
+test('copyable feedback uses the shared Page toast and dismisses it when leaving the conversation',()=>{
+  let route='c/first';
+  const h=fixture({sharedToast:true,currentRoute:()=>({route})});h.state({route});h.view.place(h.snap);
+  const message='当前错误；草稿已保留';
+  h.view.toast(message,{variant:'warning',copyable:true});
+  assert.deepEqual(h.notices,[{message,variant:'warning',position:'top-right',duration:8000,copyable:true,dismissible:true}]);
+  h.view.clearError('先前的错误');assert.equal(h.notices.length,1);
+  route='c/other';h.view.render();
+  assert.deepEqual(h.notices.at(-1),{dismissed:'list'});
 });
 
 for(const clipboard of ['allowed','denied']){
@@ -443,9 +425,8 @@ test('unknown result stays on its message with an accessible warning and no retr
   assert.notEqual(buttons.find(node=>node.dataset.action==='edit').disabled,true,'read-only draft recovery stays reachable');
   const click=h.ui('list').listeners.find(x=>x.event==='click').callback;
   click({target:{closest:()=>warning},stopPropagation(){}});
-  const toast=feedback(h).children[0];
-  assert.equal(toast.children[0].children[0].textContent,warning.title);
-  assert.equal(toast.querySelectorAll('button').some(node=>node.dataset.action==='copy'),true);
+  assert.deepEqual(h.notices.at(-1),{title:'发送结果未知',message:'网站可能已发送。\n不会自动重试，请核对原对话。',
+    variant:'warning',position:'top',offset:64,duration:8000,copyable:true,dismissible:true});
   h.state({reason:'未能确认用户消息入站'});h.view.render();
   assert.match(panel(h).querySelectorAll('button').find(node=>node.dataset.action==='status').title,
     /未能确认用户消息入站/);

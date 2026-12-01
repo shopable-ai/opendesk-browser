@@ -153,6 +153,26 @@ async function fixture(options={}) {
   return {...f,task,target,params,prepare,start,inspect,cancel,runs};
 }
 
+test('installed v2 Task admits the normalized snapshot for its Worker and rejects changed fixed values',async()=>{
+  const f=await installedTaskFixture();
+  const manifest={...f.manifest,version:'1.1.0',paramsSchemaVersion:2,
+    paramsSchema:{type:'object',additionalProperties:false,required:['keyword'],properties:{
+      keyword:{type:'string',title:'关键词',minLength:1},
+      limit:{type:'integer',title:'数量',const:3,default:3},
+      visible:{type:'boolean',title:'可见',default:true},
+      notes:{type:'string',title:'备注',default:''},
+      omitted:{type:'string',title:'可选'}}},
+    paramsUi:{version:1,order:['keyword','limit','visible','notes','omitted'],fields:{visible:{widget:'switch'}}}};
+  const installed=await f.installPackage(manifest,f.resolved);
+  const params={keyword:'浏览器自动化',visible:false};
+  await assert.rejects(f.startTask(installed,{paramsWire:encodeValue({...params,limit:4})}),{code:'E_PARAMS'});
+  const run=await f.startTask(installed,{paramsWire:encodeValue(params)});
+  const snapshot=(await f.rows('runs')).find(row=>row.runId===run.runId);
+  assert.deepEqual(decodeValue(snapshot.paramsWire),{...params,limit:3,notes:''});
+  assert.equal(snapshot.installedTaskAuthorization.manifestHash,installed.manifestHash);
+  await f.finish(run);await f.authority.retireControllerTarget({runId:run.runId},f.sender);
+});
+
 // Installed Page native/execution validation is tested in
 // page-installed-programs.test.mjs. Here its trusted callbacks isolate the
 // original Authority journal/admission/result behavior, never Chrome evidence.
@@ -757,22 +777,20 @@ test('Baidu v1.1.5 My Run rejects invalid JSON and settles the corrected request
   const baseline=await client.controller.snapshotControllerRun({});
   const journals=await f.rows('commandJournal');
   assert.equal(baseline.slotAvailable,true);
+  assert.equal(button.disabled,true);
+  assert.match(document.getElementById('task-run-blocker').textContent,/参数 JSON/);
   await React.act(async()=>{await click(button);await tick();});
   assert.equal(editor.value,bad);
-  assert.equal(editor.getAttribute('aria-invalid'),'true');
-  assert.match(editor.getAttribute('aria-describedby'),/task-params-json-error/);
-  assert.ok(document.getElementById('task-params-json-error').textContent);
   assert.equal(host.currentRun,null);
   assert.deepEqual(await client.controller.snapshotControllerRun({}),baseline);
   assert.deepEqual(await f.rows('commandJournal'),journals);
   assert.deepEqual(myView.data.taskHistory,[]);
   assert.equal(dispatches.length,1,'the invalid click did not dispatch after the earlier trial');
-  assert.deepEqual(attempts.map(event=>event.phase),['submitted','rejected-before-dispatch']);
-  assert.equal(attempts[0].requestId,attempts[1].requestId);
-  assert.ok(dispatches.every(event=>event.requestId!==attempts[0].requestId));
+  assert.deepEqual(attempts,[]);
   await edit(JSON.stringify(input));
   assert.equal(editor.getAttribute('aria-invalid'),null);
   assert.equal(document.getElementById('task-run'),button);
+  assert.equal(button.disabled,false);
   const dispatched=new Promise(resolve=>{
     const remove=host.subscribe(claim=>{if(claim.runId!==trial.runId&&claim.sourceUtf8){remove();resolve(claim);}});
   });
@@ -784,9 +802,7 @@ test('Baidu v1.1.5 My Run rejects invalid JSON and settles the corrected request
   }));
   assert.equal(completion.retirement.state,'released');
   assert.equal(completion.result.runId,claim.runId);
-  assert.equal(attempts.length,3);
-  assert.deepEqual(attempts[2],{requestId:dispatches[1].requestId,phase:'submitted'});
-  assert.notEqual(attempts[2].requestId,attempts[0].requestId);
+  assert.deepEqual(attempts,[{requestId:dispatches[1].requestId,phase:'submitted'}]);
   assert.deepEqual(workers,[trial.runId,claim.runId]);
   assert.deepEqual(cleanups,workers);
   assert.equal(dispatches.length,2);

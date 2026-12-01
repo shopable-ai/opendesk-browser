@@ -1168,6 +1168,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   // may retain it). Recheck pending cleanup through the existing exact-document
   // broker without registering scripts, dispatching cleanup or restoring grants.
   async function observeManagedCleanup(details){return ordered(async()=>{
+    await admission.observeUnknownInstalled(observeGoneExecution);
     if(!preview.retireInstalled)return;
     const pending=await read(async tx=>{
       const installed=[...await readPageRecords(tx,'installed'),...await readPageRecords(tx,'cleanup')].filter(row=>
@@ -1182,25 +1183,26 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     });
     for(const row of pending)await observeInstallationCleanup(row);
   });}
+  async function observeGoneExecution(row){
+    const resourceGone=async nonce=>{
+      const execution=await read(tx=>tx.get(PAGE_STORE,row.executionKey));
+      if(execution?.namespace!==row.namespace||execution.documentId!==row.documentId||
+        execution.tabId!==row.tabId||execution.receiptNonce!==(row.parentNonce||row.nonce))return false;
+      const child=execution.managedUI?.lifecycle?.frames?.find(frame=>frame.requestId===nonce);
+      if(!child?.documentId)return false;
+      const frame=await api.webNavigation.getFrame({documentId:child.documentId});
+      return frame===undefined||frame===null;
+    };
+    if(row.resourceNonce)return resourceGone(row.resourceNonce);
+    const frame=await api.webNavigation.getFrame({documentId:row.documentId});
+    if(frame!==undefined&&frame!==null)return false;
+    for(const child of row.children)if(!await resourceGone(child.nonce))return false;
+    return true;
+  }
   async function recoverExecutions(){
     // Called once at worker startup, never on a permission refresh while a
     // live invocation is running. An old pending dispatch must not be replayed.
-    await admission.recoverInstalled(async row=>{
-      const resourceGone=async nonce=>{
-        const execution=await read(tx=>tx.get(PAGE_STORE,row.executionKey));
-        if(execution?.namespace!==row.namespace||execution.documentId!==row.documentId||
-          execution.tabId!==row.tabId||execution.receiptNonce!==(row.parentNonce||row.nonce))return false;
-        const child=execution.managedUI?.lifecycle?.frames?.find(frame=>frame.requestId===nonce);
-        if(!child?.documentId)return false;
-        const frame=await api.webNavigation.getFrame({documentId:child.documentId});
-        return frame===undefined||frame===null;
-      };
-      if(row.resourceNonce)return resourceGone(row.resourceNonce);
-      const frame=await api.webNavigation.getFrame({documentId:row.documentId});
-      if(frame!==undefined&&frame!==null)return false;
-      for(const child of row.children)if(!await resourceGone(child.nonce))return false;
-      return true;
-    });
+    await admission.recoverInstalled(observeGoneExecution);
     const pending=await read(async tx=>(await readPageRecords(tx,'execution')).filter(row=>row?.tag==='page-execution-v1'&&
       row.namespace===namespace&&['prepared','dispatched','outcome-unknown'].includes(row.state)));
     for(const row of pending){
@@ -1348,25 +1350,29 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     invariant(active(row)&&row.nativeState==='registered'&&!row.error,PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
     return row;
   }
-  async function bootDocument(row,sender,currentUrl=sender.url){
+  async function bootDocument(row,sender,currentUrl=sender.url,followHistory=false){
     const [tab,frames]=await Promise.all([api.tabs.get(sender.tab.id),api.webNavigation.getAllFrames({tabId:sender.tab.id})]);
     const frame=frames?.find(f=>f.frameId===0&&f.documentId===sender.documentId);
     invariant(frame&&!frame.errorOccurred&&(!frame.documentLifecycle||frame.documentLifecycle==='active')&&
-      tab.url===frame.url&&currentUrl===frame.url&&!tab.pendingUrl&&!tab.incognito,'E_DOCUMENT_STALE','自动执行文档已经改变');
-    httpUrl(frame.url);
-    // A pushState URL can change while the native document bootstrap marker survives.
-    invariant(installedURLMatches(row,frame.url),PAGE_PERMISSION_ERROR,
+      tab.url===frame.url&&!tab.pendingUrl&&!tab.incognito,'E_DOCUMENT_STALE','自动执行文档已经改变');
+    const liveUrl=httpUrl(frame.url);
+    const sameUrl=currentUrl===frame.url;
+    // At automatic startup Chrome can still report the injection URL after
+    // pushState. The bootstrap's exact document and both routes must be valid.
+    invariant(sameUrl||followHistory&&httpUrl(currentUrl).origin===liveUrl.origin,
+      'E_DOCUMENT_STALE','自动执行文档已经改变');
+    invariant(installedURLMatches(row,frame.url)&&(sameUrl||installedURLMatches(row,currentUrl)),PAGE_PERMISSION_ERROR,
       '当前网页 URL 已离开安装范围或进入排除路径');
     return {tab,frame};
   }
-  async function prepareBoot(message,sender,queuedAt){
+  async function prepareBoot(message,sender,queuedAt,source){
     const startedAt=performance.now(),timings={};let checkpointAt=startedAt;
     const checkpoint=name=>{const at=performance.now();timings[name]=at-checkpointAt;checkpointAt=at;};
     assertBootSender(message,sender);
     const row=await bootInstallation(message),dependencyEpoch=removals.length;
     checkpoint('preflightInstallationMs');
     // A document already gone must not consume frozen-source preparation.
-    const {frame}=await bootDocument(row,sender),epoch=permissionEpoch(row,frame.url);
+    const {frame}=await bootDocument(row,sender,sender.url,source==='page_auto'),epoch=permissionEpoch(row,frame.url);
     await requireSiteGrant(row,frame.url);
     checkpoint('preflightGrantDocumentMs');
     const desired=await descriptor(row);
@@ -1432,7 +1438,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     const checkpoint=name=>{const at=performance.now();timings[name]=at-checkpointAt;checkpointAt=at;};
     assertBootSender(message,sender);
     const row=await bootInstallation(message),dependencyEpoch=prepared.dependencyEpoch;
-    const {tab,frame}=await bootDocument(row,sender);
+    const {tab,frame}=await bootDocument(row,sender,sender.url,source==='page_auto');
     const currentEpoch=()=>permissionEpoch(row,frame.url),epoch=currentEpoch();
     invariant(row.token===prepared.row.token&&row.manifestHash===prepared.row.manifestHash&&
       row.sourceHash===prepared.row.sourceHash&&row.revision===prepared.row.revision&&
@@ -1445,6 +1451,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     // reading fresh material or probing Chrome, then recheck proof/dependencies.
     await requireSiteGrant(row,frame.url);
     checkpoint('bootGrantDocumentMs');
+    await admission.observeUnknownInstalled(observeGoneExecution);
     const receiptId=manualReceiptId??crypto.randomUUID();
     const executionKey=source==='manual'?
       key('execution',namespace,row.manifestHash,frame.documentId,receiptId):
@@ -1519,7 +1526,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     });
     if(!await admit()){
       const reclaimed=await reclaimExecutionReceipts();
-      if(reclaimed)await bootDocument(row,sender);
+      if(reclaimed)await bootDocument(row,sender,frame.url);
       invariant(reclaimed&&await admit(),'E_QUOTA','页面执行回执已达上限；没有可安全回收的回执');
     }
     checkpoint('bootAdmissionMs');
@@ -1573,7 +1580,8 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     };
     const prepareMs=performance.now()-prepareStartedAt;
     let result,error;
-    try{result=await preview.executeInstalled({...allocationInput,firstLedger,exclusive:source==='manual',runAtReached:source==='page_auto'},authorize,dispatch);}
+    try{result=await preview.executeInstalled({...allocationInput,firstLedger,exclusive:source==='manual',runAtReached:source==='page_auto',
+      automaticRoute:source==='page_auto'?href=>installedURLMatches(row,href):undefined},authorize,dispatch);}
     catch(e){error={code:e.code||PAGE_UNKNOWN_ERROR,message:String(e.message||e),...(e.effectConfirmed?{effectConfirmed:true}:{}),
       ...(e.pageAccessLost?{pageAccessLost:true}:{})};}
     if(result)result={...result,startupTimings:{...result.startupTimings,...prepared.timings,...timings,...job.startupTimeline,
@@ -2162,7 +2170,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         const current=await bootInstallation(message);
         if(hint.valid()&&preparationIdentity(current)===hint.identity){startupTimeline.schedulerHintUsed=1;return {value};}
       }
-      return {value:await prepare(()=>prepareBoot(message,sender,queuedAt))};
+      return {value:await prepare(()=>prepareBoot(message,sender,queuedAt,source))};
     })().catch(error=>({error}));
     return scheduleDocument(sender,async job=>{
       try{

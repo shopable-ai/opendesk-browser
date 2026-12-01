@@ -871,7 +871,8 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
   await enter('rules');
   await check('initial-rules-unset', async () => {
     for (const name of ['intro', 'outro', 'next']) {
-      assert.equal(await checked(name), false);
+      // An empty timing editor is ready for input without enabling playback.
+      assert.equal(await checked(name), name !== 'next');
       assert.equal(await summary(name), '未设置');
     }
     assert.equal(await appRead('document.querySelectorAll(".vas-track [role=slider]").length'), 4);

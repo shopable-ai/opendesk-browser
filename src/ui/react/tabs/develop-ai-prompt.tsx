@@ -16,8 +16,7 @@ export function DevelopPromptProvider({children,noticeView,locale,hidden}){
   const context={mode,readOnly:!local&&fields['script-source'].readOnly,
     projectSelected:local&&project.data.promptProjectSelected===true,
     runtimeKind:local?project.data.promptRuntimeKind:'unknown',
-    edition:typeof __OPENDESK_BROWSER_COMPILER_ENABLED__==='undefined'?'unknown':
-      __OPENDESK_BROWSER_COMPILER_ENABLED__===false?'standard':'developer'};
+    edition:typeof __OPENDESK_BROWSER_EDITION__==='undefined'?'unknown':__OPENDESK_BROWSER_EDITION__};
   const identity=JSON.stringify([mode,context.readOnly,context.projectSelected,context.runtimeKind,
     project.value,locale,hidden,snapshot.section]);
   const [pending,setPending]=React.useState(false),[recovery,setRecovery]=React.useState(null);

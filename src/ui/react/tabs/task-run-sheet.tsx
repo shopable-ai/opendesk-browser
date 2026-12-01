@@ -3,6 +3,7 @@ import {MyControl} from './my-controls.tsx';
 import {MyTaskParams,TaskResultRevealIcon} from './my-sections.tsx';
 import {TaskGlyph} from './tasks.tsx';
 import {Button,IconButton} from '../components/ui/button.tsx';
+import {Switch} from '../components/ui/switch.tsx';
 
 // Trusted presentation only. TaskWorkbench/Host owns selection, drafts,
 // captured installation identity, phase transitions and all execution authority.
@@ -74,6 +75,107 @@ function SheetResult({row,historyState,active,stopping}){
   </details>;
 }
 
+function TaskV2Param({view,model,disabled}){
+  const {name,rule,required,config,widget,fixed}=model;
+  const id='task-param-'+name,field=view.field(id),present=!field.omitted;
+  const row=React.useRef(null),restoreFieldFocus=React.useRef(false);
+  React.useLayoutEffect(()=>{
+    if(!restoreFieldFocus.current)return;
+    restoreFieldFocus.current=false;
+    row.current?.querySelector('.task-param-control :is(input,select,textarea,output,button):not(.task-param-clear)')?.focus();
+  });
+  const label=rule.title,help=rule.description,error=field.error;
+  const options=rule.enum??rule.items?.enum;
+  const boolean=widget==='checkbox'||widget==='switch';
+  const optionLabel=index=>config.optionLabels?.[index]??String(options[index]);
+  const describedBy=[help?id+'-help':null,boolean&&!present?id+'-presence':null,error?id+'-error':null]
+    .filter(Boolean).join(' ')||undefined;
+  const attrs={id,disabled,'data-task-type':rule.type,'aria-label':label,
+    'aria-describedby':describedBy,'aria-invalid':error?true:undefined};
+  const edit=value=>view.actions.taskParamsV2Edit?.(name,true,value);
+  const removable=!required&&!Object.hasOwn(rule,'default');
+  const selected=present&&options?.findIndex(value=>value===field.value);
+  const multiline=widget==='text'&&typeof field.value==='string'&&/[\r\n]/u.test(field.value);
+  const textEntry=(as,props={})=><MyControl view={view} as={as} controlBase="aria" className="od-field"
+    {...attrs} {...props} aria-required={required||undefined} placeholder={config.placeholder}
+    onInput={event=>edit(event.currentTarget.value)} onCompositionCommit={()=>{}}/>;
+  let control;
+  if(fixed){
+    const value=Object.hasOwn(rule,'const')?rule.const:options[0];
+    const display=rule.enum?optionLabel(rule.enum.indexOf(value)):value===''?'空字符串':String(value);
+    control=present?<output id={id} tabIndex={-1} aria-describedby={describedBy}>{display}</output>:
+      <Button {...attrs} variant="quiet" aria-label={label+'，使用固定值 '+display} onClick={()=>{
+        restoreFieldFocus.current=true;
+        edit(value);
+      }}>使用 {display}</Button>;
+  }else if(boolean){
+    control=widget==='switch'?<Switch id={id} isDisabled={disabled} isSelected={present&&field.value===true}
+      aria-label={label} aria-describedby={describedBy} aria-invalid={error?true:undefined} onChange={edit}/>:
+      <input {...attrs} className="task-param-execution-checkbox" type="checkbox"
+        aria-required={required||undefined} checked={present&&field.value===true} onChange={event=>edit(event.currentTarget.checked)}/>;
+  }else if(widget==='select'){
+    control=<select {...attrs} className="od-field" aria-required={required||undefined}
+      value={present?String(selected):''} onChange={event=>edit(options[Number(event.currentTarget.value)])}>
+      <option value="" disabled>{config.placeholder??'请选择'}</option>
+      {options.map((_,index)=><option key={index} value={index}>{optionLabel(index)}</option>)}
+    </select>;
+  }else if(widget==='radio'||widget==='multi-checkbox'){
+    const radio=widget==='radio',values=present&&!radio?field.value:[];
+    control=<div className="task-param-v2-choices" role={radio?'radiogroup':'group'} aria-labelledby={id+'-label'}
+      aria-required={radio&&required||undefined} aria-describedby={describedBy}>
+      {options.map((value,index)=>{
+        const checked=radio?selected===index:values.includes(value);
+        return <label key={index}><input {...attrs} id={index?id+'-'+index:id} name={id}
+          aria-label={optionLabel(index)} type={radio?'radio':'checkbox'} checked={checked}
+          onChange={()=>edit(radio?value:checked?values.filter(item=>item!==value):[...values,value])}/>
+          <span>{optionLabel(index)}</span></label>;
+      })}
+      {!radio&&!present&&!rule.minItems&&<Button variant="quiet" className="task-param-clear" disabled={disabled}
+        onClick={()=>{restoreFieldFocus.current=true;edit([]);}}>设为空列表</Button>}
+    </div>;
+  }else if(widget==='slider'){
+    control=<div className="task-param-v2-slider">
+      <input className="od-field" {...attrs} type="range" min={rule.minimum} max={rule.maximum}
+        step={rule.multipleOf??1} value={error||!present?rule.default:field.value}
+        onChange={event=>edit(event.currentTarget.value)}/>
+      <input className="od-field" {...attrs} id={id+'-number'} aria-label={label+'精确值'}
+        type="text" inputMode="decimal" value={field.value} onChange={event=>edit(event.currentTarget.value)}/>
+    </div>;
+  }else if(widget==='textarea'||multiline){
+    control=textEntry('textarea',{rows:3});
+  }else{
+    control=textEntry('input',{type:widget==='date'||widget==='time'?widget:'text',
+      inputMode:widget==='number'?'decimal':widget==='url'?'url':undefined,
+      onPaste:widget==='text'?event=>{
+        const pasted=event.clipboardData?.getData('text/plain');
+        if(!pasted||!/[\r\n]/u.test(pasted))return;
+        event.preventDefault();
+        const {value,selectionStart,selectionEnd}=event.currentTarget;
+        restoreFieldFocus.current=true;
+        edit(value.slice(0,selectionStart)+pasted+value.slice(selectionEnd));
+      }:undefined});
+  }
+  return <div className="od-form-field task-param-field" ref={row}>
+    <div className="od-input-group task-param-control task-param-control--v2" data-required={required} data-fixed-display={fixed&&present||undefined}>
+      <label className="od-field-label" id={id+'-label'} htmlFor={id} title={help||label}>
+        <span>{label}{required&&<span className="task-param-required" aria-hidden="true"> *</span>}</span>
+        {help&&!boolean&&<span className="task-param-v2-help" id={id+'-help'}>{help}</span>}
+      </label>
+      {removable||boolean||fixed||config.unit?<div className="task-param-v2-value" data-align-end={boolean}>
+        {help&&boolean&&<span className="task-param-v2-help task-param-v2-boolean-help" id={id+'-help'}>{help}</span>}
+        {!present&&boolean&&<span id={id+'-presence'} className="task-param-toggle-state">未填写</span>}
+        {control}{config.unit&&<span className="task-param-v2-unit">{config.unit}</span>}
+        {removable&&present&&<Button variant="quiet" className="task-param-clear" disabled={disabled}
+          aria-label={'不填写'+label} onClick={()=>{
+            restoreFieldFocus.current=true;
+            view.actions.taskParamsV2Edit?.(name,false);
+          }}>清除</Button>}
+      </div>:control}
+    </div>
+    {error&&<p id={id+'-error'} className="od-field-help task-param-error">{error}</p>}
+  </div>;
+}
+
 export function TaskRunSheet({view}){
   React.useSyncExternalStore(view.subscribe,view.getSnapshot,view.getSnapshot);
   const request=view.data.taskRunSheet;
@@ -81,10 +183,9 @@ export function TaskRunSheet({view}){
   const escapeFromIme=React.useRef(false);
   const opening=React.useRef(null),backdropPress=React.useRef(false),returnFocus=React.useRef(null);
   const stopFocus=React.useRef(false),closeButton=React.useRef(null);
-  const [targetExpanded,setTargetExpanded]=React.useState(false);
-  const targetEditor=React.useRef(null),targetToggle=React.useRef(null),targetSelect=React.useRef(null);
   const tool=['tool','page'].includes(request?.source),phase=request?.phase||'editing';
   const my=request?.source==='my';
+  const v2=my&&request.v2Params;
   const control=my?view.data.taskSheetRunControl:null;
   const review=my?view.data.taskSheetOutcomeReview:null;
   const reconcile=my?view.data.taskSheetReconcile:null;
@@ -92,29 +193,23 @@ export function TaskRunSheet({view}){
   const recovery=view.data.taskRuntimeRecovery;
   const recoveryAction=my&&phase==='editing'&&recovery;
   const blocked=!request||request.busy||request.recoveryOnly||!(tool?['editing','prepared']:['editing']).includes(phase);
-  const fieldsDisabled=Boolean(!request||request.busy||request.paramsLocked||stale||(tool&&phase!=='editing'));
-  const targetDisabled=fieldsDisabled||view.data.taskTargetDisabled;
-  const targetError=my&&view.data.taskTargetUrlError;
-  const automatic=my&&Boolean(request.automaticTarget);
-  const foldedTarget=my&&(automatic||request.foldedTarget);
-  const automaticState=automatic?view.data.baiduRunTargetState:null;
+  const fieldsDisabled=Boolean(!request||request.busy||request.paramsLocked||stale||
+    (tool&&phase!=='editing')||(v2&&view.data.taskParamsDisabled));
   const recentResult=my&&!stale?view.data.taskSheetRecentResult:null;
   const historyState=view.data.taskHistoryState;
   const showResult=my&&!stale&&(control||recentResult||historyState==='loading'||historyState==='error');
   const reason=view.data.taskRunBlockedReason;
-  const runBlocker=my&&(control?.issue||recoveryAction&&request.recoveryStatus||
-    (targetError&&reason===targetError?(foldedTarget&&!targetExpanded?'请点击「更改位置」修正起始网址。':'请先修正起始网址。'):reason));
+  const runBlocker=my&&(control?.issue||recoveryAction&&request.recoveryStatus||reason);
   const owned=request?.target?.mode==='owned';
-  const currentOrigin=view.data.taskCurrentTargetOrigin;
-  const targetHelp=!automatic&&owned&&!currentOrigin?'当前页不适用，运行时将新建标签页。':'';
-  const destination=!automatic?(owned?(targetError?'新标签页：起始网址待修正':'将使用新标签页。'):'将使用当前标签页。'):
-    owned?(targetError?'新标签页：起始网址待修正':
-    request.targetChoice==='auto'||request.target.url==='https://www.baidu.com/'?'将在新标签页打开百度。':'将在新标签页打开指定的百度网址。'):
-    automaticState?.changed?'原百度标签页已变化。':'将在当前百度标签页搜索。';
   const action=tool?(phase==='editing'?view.actions.taskSheetPrepareClick:
     phase==='prepared'?view.actions.taskSheetConfirmClick:null):view.actions.taskRunClick;
   const result=request?.snapshot?.results?.find(result=>result.runId===request.snapshot.run?.runId&&result.resultId===request.snapshot.run?.resultId);
-  const hasParams=(view.data.taskParams||[]).length>0;
+  const fields=view.data.taskParams||[];
+  const hasParams=fields.length>0;
+  const compactConstants=v2&&!stale&&fields.length>1?fields.filter(({name,rule,required,config,fixed})=>
+    fixed&&required&&Number.isSafeInteger(rule.const)&&!rule.description&&!config.unit&&
+    !view.field('task-param-'+name).omitted):[];
+  const inlineConstant=compactConstants.length===1?compactConstants[0]:null;
   const description=phase==='settled'||phase==='cancelled'?'原请求已结束；请关闭后打开新配置。':
     request?.recoveryOnly?'原准备参数只读；可查询或取消原请求。':
     tool?'保存并核对后，需再次点击“确认执行一次”才会执行。':
@@ -145,12 +240,12 @@ export function TaskRunSheet({view}){
         returnFocus.current=request.trigger||null;
         composing.current=false;
         escapeFromIme.current=false;
-        setTargetExpanded(false);
         request.trigger?.focus({preventScroll:true});
         node.showModal();
         const editor=node.querySelector(view.data.taskParamsMode==='json'?'#task-params-json:not(:disabled)':
-          '#task-params-form input[data-task-type="string"]:not(:disabled)');
-        (editor||node.querySelector('#task-run-target-mode:not(:disabled)'))?.focus();
+          '#task-params-form :is(input,textarea)[data-task-type="string"]:not(:disabled)')||
+          (v2?node.querySelector('#task-params-form .task-param-fields :is(input,select,textarea,button):not(:disabled)'):null);
+        editor?.focus();
       }
     }else if(node.open){node.close();composing.current=false;}
     opening.current=key;
@@ -160,7 +255,7 @@ export function TaskRunSheet({view}){
     }
     if(focusInvalid.current){
       focusInvalid.current=false;
-      node.querySelector('[aria-invalid="true"]')?.focus();
+      node.querySelector('#task-params-form > :not([hidden]) [aria-invalid="true"]')?.focus();
     }
   });
   React.useEffect(()=>{
@@ -187,39 +282,6 @@ export function TaskRunSheet({view}){
     trigger.closest('.task-card-group')?.querySelector('[data-task-id]')?.focus({preventScroll:true});
     trigger.focus({preventScroll:true});
   };
-  const targetFields=my&&<div className="task-run-target">
-    {automatic?<div className="task-run-target-field">
-      <label className="visually-hidden" htmlFor="task-run-target-mode">执行标签页</label>
-      <select ref={targetSelect} id="task-run-target-mode" className="od-field" disabled={targetDisabled} value={request.targetChoice}
-        onChange={event=>view.actions.taskSheetTargetChange?.(event.nativeEvent,event.target.value,request.identity)}>
-        <option value="auto">自动（默认）</option>
-        <option value="current" disabled={!automaticState?.currentAvailable}>使用当前百度页</option>
-        <option value="owned">新建标签页</option>
-      </select>
-      {request.targetChoice==='current'&&automaticState?.changed&&automaticState.currentAvailable&&
-        <Button className="task-run-destination-action" variant="quiet" disabled={targetDisabled} onClick={event=>{
-          targetSelect.current?.focus();
-          view.actions.taskSheetTargetChange?.(event.nativeEvent,'current',request.identity);
-        }}>改用当前百度页</Button>}
-    </div>:
-    <div className="task-run-target-field">
-    <label className="task-params-section-label" htmlFor="task-run-target-mode">运行位置</label>
-    <select id="task-run-target-mode" className="od-field" disabled={targetDisabled} value={owned?'owned':'current'}
-      aria-describedby={targetHelp?'task-run-target-help':undefined}
-      onChange={event=>view.actions.taskSheetTargetChange?.(event.nativeEvent,event.target.value,request.identity)}>
-    <option value="current">当前标签页</option><option value="owned" disabled={!request.sites?.length}>新建标签页</option>
-    </select>
-    {targetHelp&&<p id="task-run-target-help" className="od-field-help">{targetHelp}</p>}
-    </div>}
-    {owned&&(!automatic||request.targetChoice==='owned')&&<div className="task-run-target-field">
-    <label className="od-field-label" htmlFor="task-run-target-url">起始网址</label>
-    <input id="task-run-target-url" className="od-field" type="url" disabled={targetDisabled} value={request.target.url}
-      aria-invalid={targetError?'true':undefined} aria-describedby={targetError?'task-run-target-error task-run-target-sites':undefined}
-      onInput={event=>view.actions.taskSheetTargetUrlInput?.(event.nativeEvent,event.target.value,request.identity)}/>
-    {targetError&&<><p id="task-run-target-error" className="od-field-help task-param-error">{targetError}</p>
-    <p id="task-run-target-sites" className="od-field-help">适用网站：{request.sites.join('、')}</p></>}
-    </div>}
-  </div>;
   // Chromium owns modal focus, inertness and focus return. Both pointer ends
   // must be outside: drags from fields and clicks on dialog padding stay open.
   return (<dialog ref={dialog} id="task-parameters-sheet" className="task-params-sheet" data-source={request?.source} aria-labelledby="task-parameters-title" aria-describedby="task-parameters-description"
@@ -249,10 +311,6 @@ export function TaskRunSheet({view}){
     if(!event.repeat)escapeFromIme.current=escape&&ime;
     if(ime){event.stopPropagation();return;}
     if(event.repeat){event.preventDefault();event.stopPropagation();return;}
-    if(escape&&targetExpanded&&targetEditor.current?.contains(event.target)){
-      event.preventDefault();event.stopPropagation();
-      targetToggle.current?.focus();setTargetExpanded(false);
-    }
   }}>
 <header className="task-params-sheet-heading">
 <span className="task-card-icon">{my?<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>:<TaskGlyph/>}</span>
@@ -263,18 +321,8 @@ export function TaskRunSheet({view}){
 {!my&&request?.sites?.length>0&&<p className="hint">适用网站：{request.sites.join('、')}</p>}
 {request?.pageBinding&&<p className="hint">来源网页：{request.pageBinding.url}<br/>网页程序：{request.pageBinding.programId} · 任务版本：{request.identity.version}</p>}
 {!my&&request?.target&&<p className="hint">{owned?'将新建独立网页：':'已核对网页：'}{owned?request.target.url:request.target.expectedUrl}</p>}
-{my&&<div className="task-sheet-intro" key={'intro:'+JSON.stringify(request.identity)}>
-  <div className="task-sheet-intro-row">
-    {request.description&&<ScriptDescription text={request.description} compact={Boolean(foldedTarget)}/>}
-    {foldedTarget&&
-    <Button ref={targetToggle} variant="quiet" className="task-run-destination-action" disabled={targetDisabled}
-      aria-label={targetExpanded?'收起执行标签页选项':'更改执行标签页'} aria-expanded={targetExpanded} aria-controls="task-run-destination-editor"
-      title={destination} onClick={()=>setTargetExpanded(open=>!open)}>{targetExpanded?'收起位置':'更改位置'}</Button>}
-  </div>
-  {foldedTarget?<div id="task-run-destination-editor" className="task-run-destination" ref={targetEditor} hidden={!targetExpanded}>
-    {targetExpanded&&<><p className="hint" role="status">{destination}</p>{targetFields}</>}
-  </div>:targetFields}
-</div>}
+{my&&request.description&&<ScriptDescription key={'intro:'+JSON.stringify(request.identity)}
+  text={request.description} compact={Boolean(v2||request.legacyBaiduParams)}/>}
 <p id="task-parameters-description" className={my?'visually-hidden':'hint'}>{description}</p>
 {request?.recoveryOnly&&<pre aria-label="原准备参数" className="task-run-result">{JSON.stringify(request.originalParams,null,2)}</pre>}
 <fieldset className="task-params-editor-fields" hidden={request?.recoveryOnly||!hasParams} disabled={fieldsDisabled}>
@@ -285,17 +333,26 @@ export function TaskRunSheet({view}){
     aria-disabled={fieldsDisabled||!view.data.taskParamsCanReset} onClick={event=>{
       if(fieldsDisabled||!view.data.taskParamsCanReset||composing.current)return;
       if(view.actions.taskParamsResetClick?.(event.nativeEvent,request.identity)===true)
-        dialog.current?.querySelector(view.data.taskParamsMode==='json'?'#task-params-json':'#task-params-form .task-param-fields :is(input,select):not(:disabled)')?.focus({preventScroll:true});
+        dialog.current?.querySelector(view.data.taskParamsMode==='json'?'#task-params-json':'#task-params-form .task-param-fields :is(input,select,textarea,button):not(:disabled)')?.focus({preventScroll:true});
     }}><SheetActionIcon kind="query"/></IconButton>}
 </div>
+{inlineConstant&&view.data.taskParamsMode!=='json'&&<div className="task-param-inline-constant">
+  <label htmlFor={'task-param-'+inlineConstant.name}>{inlineConstant.rule.title}
+    <span className="task-param-required" aria-hidden="true"> *</span></label>
+  <output id={'task-param-'+inlineConstant.name}>{inlineConstant.rule.const}</output>
+</div>}
 <div className="task-params-mode od-segmented" role="group" aria-label="参数编辑方式">
 {[['form','表单'],['json','JSON']].map(([mode,label])=><Button key={mode} variant="quiet"
-  aria-pressed={(view.data.taskParamsMode||'form')===mode} disabled={fieldsDisabled} onClick={()=>view.actions.taskParamsModeChange?.(mode)}>{label}</Button>)}
+  aria-pressed={(view.data.taskParamsMode||'form')===mode} disabled={fieldsDisabled} onClick={()=>{
+    if(composing.current)return;
+    if(view.actions.taskParamsModeChange?.(mode)===false)focusInvalid.current=true;
+  }}>{label}</Button>)}
 </div>
 </div>
 <MyControl view={view} as="form" id="task-params-form" onInput={event=>view.actions.taskParamsFormInput?.(event.nativeEvent)} onChange={event=>view.actions.taskParamsFormChange?.(event.nativeEvent)} onSubmit={event=>view.actions.taskParamsFormSubmit?.(event.nativeEvent)} autoComplete="off" aria-label="任务参数">
 <div className="task-param-fields" hidden={view.data.taskParamsMode==='json'}>
-<MyTaskParams view={view} disabled={fieldsDisabled} clarifyExecutionTab={automatic} compact={my}/>
+{v2?(stale?null:fields.filter(model=>model!==inlineConstant).map(model=><TaskV2Param key={model.name} view={view} model={model} disabled={fieldsDisabled}/>)):
+  <MyTaskParams view={view} disabled={fieldsDisabled} clarifyExecutionTab={request?.legacyBaiduParams} compact={my}/>}
 </div>
 <div className="task-param-json" hidden={view.data.taskParamsMode!=='json'}>
 <label htmlFor="task-params-json" className={my?'visually-hidden':'od-field-label'}>参数 JSON</label>
@@ -304,6 +361,7 @@ export function TaskRunSheet({view}){
   aria-describedby={[my?'task-params-json-help':null,view.field('task-params-json').error?'task-params-json-error':null].filter(Boolean).join(' ')||undefined}
   onCompositionCommit={event=>view.actions.taskParamsFormInput?.(event.nativeEvent)}
   onInput={()=>{
+    if(v2)return;
     const field=view.field('task-params-json'),status=view.field('task-status');
     if(field.error&&status.text===field.error)status.text='';
     field.error='';view.publish();
@@ -330,6 +388,8 @@ export function TaskRunSheet({view}){
   onClick={event=>{closeButton.current?.focus({preventScroll:true});view.actions.taskSheetReconcileClick?.(event.nativeEvent,reconcile.sheet,reconcile.requestId);}}><SheetActionIcon kind={reconcile.requestId?'stop':'query'}/>{reconcile.requestId?(reconcile.pending?'正在取消…':'取消原启动'):'查询原运行'}</Button>}
 {control&&<Button id="task-sheet-stop" variant="danger" disabled={control.pending} aria-describedby="task-run-blocker"
   aria-label={control.label+'：'+control.title} onClick={event=>{
+    // The next click of a double-click on Run can reach its replacement Stop button.
+    if(event.detail>1)return;
     stopFocus.current=true;
     view.actions.taskSheetStopOwnedClick?.(event.nativeEvent,control.token,control.sheet);
   }}><SheetActionIcon kind="stop"/>{control.pending?'正在停止…':control.label}</Button>}

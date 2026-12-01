@@ -196,6 +196,29 @@ test('a known settled main releases after recovery proves its last child absent'
   assert.doesNotThrow(()=>f.admission.assertDispatch());
 });
 
+test('live worker rechecks an unknown owner without fencing a running sibling or changing the receipt',async()=>{
+  const f=fixture(),a=await f.document(1),b=await f.document(2),c=await f.document(3);
+  await f.reserve(a);await f.reserve(b);
+  await f.settle(a.preview.nonce,{confirmed:false});
+  await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    const execution=await tx.get('frameworkKV',a.executionKey);
+    await tx.put('frameworkKV',{...execution,state:'outcome-unknown'},a.executionKey);
+  });
+  const receipt=f.read('frameworkKV',a.executionKey);
+  await f.admission.observeUnknownInstalled(async()=>{throw new Error('Chrome did not answer');});
+  await f.admission.observeUnknownInstalled(async()=>false);
+  await assert.rejects(f.reserve(c),{code:'E_OWNER'});
+  const checked=[];
+  const observe=async row=>{checked.push(row.documentId);return true;};
+  await Promise.all([f.admission.observeUnknownInstalled(observe),f.admission.observeUnknownInstalled(observe)]);
+  assert.deepEqual(checked,[a.preview.documentId]);
+  assert.equal(f.lookup(a.preview.nonce),undefined);
+  assert.equal(f.lookup(b.preview.nonce).unknown,false);
+  assert.deepEqual(f.read('frameworkKV',a.executionKey),receipt);
+  await f.reserve(c);
+  assert.doesNotThrow(()=>assertInstalledPageDispatch(f.slot(),f.dispatch(c)));
+});
+
 test('stale settlement and trusted release never delete a sibling or a replacement nonce',async()=>{
   const f=fixture(),a=await f.document(1),b=await f.document(2),replacement=await f.document(3,{
     tabId:a.preview.tabId,documentId:a.preview.documentId});

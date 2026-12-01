@@ -375,3 +375,22 @@ test('ChatGPT 0.2.2 installation remains current and 0.3.0 is not downgraded to 
   assert.deepEqual(await f.installed(latest.taskId),current);
   assert.equal(Object.hasOwn(view.initialization.tasks.find(x=>x.taskId===latest.taskId),'updateAvailable'),false);
 });
+
+
+test('paragraph-compatible optional release preserves 0.2.2 until explicit review',async()=>{
+  const f=fixture();await f.ensure();
+  const old=OPTIONAL_TASK_RELEASES.find(r=>r.version==='0.2.2');
+  const next=OPTIONAL_TASK_RELEASES.find(r=>r.version==='0.2.3');
+  assert.ok(next);assert.equal((await f.candidate(next)).stage,'available');
+  await install(f,old);const before=await f.installed(old.taskId);
+  await catalog(f);assert.deepEqual(await f.installed(old.taskId),before);
+  await send(f,'installTask',{taskId:next.taskId,version:next.version,manifestHash:next.manifestHash,
+    expectedInstalledVersion:old.version,expectedGeneration:before.authorization.generation,
+    expectedInstallationId:before.authorization.installationId});
+  const installed=await f.installed(next.taskId);
+  assert.equal(installed.version,next.version);
+  assert.equal(installed.authorization.installationId,before.authorization.installationId);
+  assert.equal(installed.authorization.generation,before.authorization.generation+1);
+  assert.equal((await resolve(f,next.taskId)).contentHash,next.sourceHash);
+  assert.deepEqual(await f.tx.all('runs'),[]);assert.deepEqual(await f.tx.all('results'),[]);
+});

@@ -22,7 +22,8 @@ export function webFlowV2ReviewedEntry(taskId){
 export function assertWebFlowV2ReturnMode(value,{installed=false}={}){
   const mode=explicitReturnMode(value);
   if(mode===undefined)return undefined;
-  if(installed&&value.taskId==='chatgpt.conversation.create'&&value.installation?.version!=='0.2.2')
+  if(installed&&value.taskId==='chatgpt.conversation.create'&&
+    !(value.installation?.version==='0.2.2'||mode==='none'&&value.installation?.version==='0.2.3'))
     throw Object.assign(new Error('此任务模式需要 ChatGPT 新建对话 0.2.2。请在「我的 → 任务目录」审阅这个版本的安装。'),
       {code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
   if(value.taskId!=='chatgpt.conversation.create'||typeof value.args?.send!=='boolean'||

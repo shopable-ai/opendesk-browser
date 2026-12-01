@@ -266,3 +266,16 @@ test('R12.1 explicit modes keep plain JSON and use an explicit long-result refer
   }
   assert.throws(()=>formatChatGPTCreateDelivery({...r,returnMode:'none'},d));
 });
+
+
+test('0.2.3 none result requires exact reviewed pins and official B message UUIDs',()=>{
+  const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===request().taskId&&row.version==='0.2.3');
+  const installed={...install,version:release.version,manifestHash:release.manifestHash,
+    contentHash:release.sourceHash,scriptId:'task:chatgpt.conversation.create:'+release.version};
+  const r={...request(),installation:installed,returnMode:'none'},value=base('paragraph\n\nmarker');
+  assert.throws(()=>verifyChatGPTTaskDurableResult(snapshot(value,installed),'run-0001',installed,r),{code:'E_BRIDGE_RESULT'});
+  Object.assign(value,{userMessageRef:'1e0eae89-91d5-4b79-9d95-4d02168447d5',assistantMessageRef:'b85c4321-cef3-41ba-b1bd-f66cbeff2611'});
+  assert.deepEqual(verifyChatGPTTaskDurableResult(snapshot(value,installed),'run-0001',installed,r).value,value);
+  for(const patch of [{manifestHash:'0'.repeat(64)},{contentHash:'0'.repeat(64)},{revision:2}])
+    assert.throws(()=>reviewedChatGPTResultAdapter({...r,installation:{...installed,...patch}}),{code:'E_BRIDGE_RESULT'});
+});

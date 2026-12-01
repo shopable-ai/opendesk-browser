@@ -14,7 +14,7 @@ import {SharedProviderSettingsSheet} from './components/provider-settings.tsx';
 import {ToolHost} from './tabs/tool-host.tsx';
 import {NotificationViewport} from './components/notifications.tsx';
 import {useUpdateNoticeController} from './components/update-notice.tsx';
-import {WebflowAutoControls} from '../../../projects/webflow/trusted/AutoSettings.tsx';
+import {WebflowAutoControls,WebflowLocalCodexSettings} from '../../../projects/webflow/trusted/AutoSettings.tsx';
 import {DebugPage} from './tabs/debug.tsx';
 
 const emptyToolSnapshot={fields:{}};
@@ -91,6 +91,10 @@ export function SidebarAppShell({
   // its live preview while showing the installed-app list.
   const isPanelPreview=appDebugEnabled&&toolSnapshot.fields['sidebar-tool-readonly-banner']?.hidden===false;
   const localeOpen=Boolean(extensionProps.toolbarModel?.localeManager);
+  const toolDisplay=toolSnapshot.fields['sidebar-tool-display'];
+  const webflowControlsVisible=activeTab==='tools'&&!isPanelPreview&&!localeOpen&&!providerSettingsOpen;
+  const webflowSettings=<WebflowLocalCodexSettings webflowAuto={webflowAuto} display={toolDisplay}
+    visible={pageSurface==='app'||webflowControlsVisible} onOpenNativeSettings={onOpenNativeSettings}/>;
   const siteAccess=developerSnapshot.fields['site-access-status'];
   const siteGrant=developerSnapshot.fields['site-access-grant'];
   // Page/React/Vue previews retain Stop authority outside Controller RunHost.
@@ -105,7 +109,8 @@ export function SidebarAppShell({
   <main id="workspace-content" className="opendesk-app-page-content">
     <div id="workbench-tools" className="od-page" data-workbench-page="tools">
       <section id="sidebar-tools" className="sidebar-tools" aria-label="当前已安装应用">
-        {toolView&&<ToolHost view={toolView} active trustedControls={null} showListBack={false}/>}
+        {toolView&&<ToolHost view={toolView} active showListBack={false}
+          trustedSettingsControls={webflowSettings}/>}
       </section>
     </div>
   </main></>;
@@ -149,8 +154,8 @@ export function SidebarAppShell({
           </div>
           {toolView&&<ToolHost view={toolView} renderNotifications={false} concealed={activeTab==='tools'&&(isPanelPreview||localeOpen)}
             trustedControls={<WebflowAutoControls webflowAuto={webflowAuto} noticeView={toolView}
-              display={toolSnapshot.fields['sidebar-tool-display']}
-              visible={activeTab==='tools'&&!isPanelPreview&&!localeOpen&&!providerSettingsOpen}/>}
+              display={toolDisplay} visible={webflowControlsVisible}/>}
+            trustedSettingsControls={webflowSettings}
             debugPreview={activeTab==='app-debug'&&isPanelPreview} onStopDebug={onStopAppDebug} locale={uiLocale}
             active={activeTab==='tools'||activeTab==='app-debug'}/>}
         </section>

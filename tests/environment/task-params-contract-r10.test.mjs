@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {checkParamsSchema,validateTaskParams,verifyTaskPackage} from '../../src/platform/tasks/contract.js';
+import {checkParamsSchema,createTaskPackage,validateTaskParams,verifyTaskPackage} from '../../src/platform/tasks/contract.js';
 
 const read = path => readFileSync(new URL('../../'+path,import.meta.url),'utf8');
 const example=JSON.parse(read('task-packs/examples/task-params-v2.example.json'));
@@ -55,8 +55,16 @@ test('legacy package and default semantics remain valid; explicit v2 semantics a
   assert.deepEqual(v2.contentTypes,[]);assert.ok(!Object.hasOwn(v2,'startUrl'));
   for(const version of [0,3,'2',null])assert.throws(()=>checkParamsSchema(schema,version),{code:'E_SCHEMA'});
   assert.throws(()=>checkParamsSchema(schema,1,{version:1}),{code:'E_SCHEMA'});
-  // Keep installation closed until the consumers have version-aware UI and admission.
-  await assert.rejects(verifyTaskPackage({...pkg,manifest:{...pkg.manifest,...example}}),{code:'E_SCHEMA'});
+  const manifest={...pkg.manifest,...example};
+  await assert.rejects(verifyTaskPackage({...pkg,manifest}),{code:'E_HASH'});
+  const v2Package=await createTaskPackage(manifest,pkg.sourceUtf8);
+  assert.deepEqual((await verifyTaskPackage(v2Package)).manifest,manifest);
+  assert.notEqual(v2Package.manifestHash,pkg.manifestHash);
+  const edited=structuredClone(v2Package);
+  edited.manifest.paramsUi.fields.keyword={...edited.manifest.paramsUi.fields.keyword,placeholder:'不同提示'};
+  await assert.rejects(verifyTaskPackage(edited),{code:'E_HASH'});
+  edited.manifest.paramsSchemaVersion=3;
+  await assert.rejects(verifyTaskPackage(edited),{code:'E_SCHEMA'});
 });
 
 // The Markdown examples are a derived view, never a second parameter source.

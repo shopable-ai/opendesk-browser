@@ -17,7 +17,6 @@ import {snapshotFileSystem,safeRead} from '../native-agent/local-dev/snapshot.mj
 import {parseUserScriptDependencies,assertUserScriptExecutable} from '../src/scripting/user-scripts/dependency-metadata.js';
 import {compileLockedPageSource,pageSelectedPackagedLibraries} from '../src/scripting/user-scripts/execution-source.js';
 import {createTaskPackage} from '../src/platform/tasks/contract.js';
-import {compileTaskSourceParams} from './compile-task-param-items.mjs';
 import {PAGE_FRAMEWORK_IMPORTS,PAGE_FRAMEWORK_RUNTIMES} from '../src/libs/page-frameworks/contract.js';
 import {createPageComponentEntry,COMPONENT_ENTRY_FILE} from './page-component-entry.mjs';
 import {resolveRemoteImport} from '../src/scripting/user-scripts/remote-esm-contract.js';
@@ -347,26 +346,20 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
     'Explicit remote locking requires the real local filesystem, not a virtual source snapshot',
     {project:projectLabel,phase:'arguments'});
   const before=await validateProgramProject(root,{readProjectFile});
-  const pkg=JSON.parse(readProjectFile?await readProjectFile('package.json',65536):await readFile(join(root,'package.json'),'utf8'));
-  const project=pkg.opendesk;
-  ensure(before.id===project.id&&before.version===pkg.version&&before.entry===project.entry&&
-    before.runtimeKind===project.runtimeKind,'E_PROJECT_CHANGED','Project identity changed after validation',
+  const packageBytes=readProjectFile?await readProjectFile('package.json',65536):await readFile(join(root,'package.json'));
+  ensure(sha(packageBytes)===before.packageSha256,'E_PROJECT_CHANGED','Project manifest changed after validation',
     {project:projectLabel,phase:'validate',location:'package.json'});
+  const pkg=JSON.parse(packageBytes);
+  const project=pkg.opendesk;
   ensure(project.runtimeKind==='page-userscript'||before.assets.length===0,
     'E_PROJECT_ASSET_ENV','R1 bundled assets are supported only in Page USER_SCRIPT projects',
     {project:projectLabel,phase:'build',location:'package.json#opendesk.assets'});
-  // Read the entry from the validated authoring snapshot, before Webpack
-  // can remove comments. Never silently discard a v2 declaration.
-  if(project.runtimeKind==='controller'){
-    const entry=before.sourceFiles.find(row=>row.path===before.entry);
-    ensure(entry,'E_PROJECT_ENTRY','Validated entry source is missing',
-      {project:projectLabel,phase:'validate',location:project.entry});
-    const declared=compileTaskSourceParams(entry.sourceUtf8);
-    ensure(declared===null,'E_PROJECT_PARAMS_V2_PENDING',
-      'Task parameter v2 publication requires the remaining Manifest and runtime integration; legacy fallback is forbidden',
-      {project:projectLabel,phase:'validate',location:project.entry});
-  }
-  if(project.runtimeKind==='controller'&&project.siteOrigins[0]!=='<all_urls>'){
+  const taskCandidate=project.runtimeKind==='controller'&&project.siteOrigins[0]!=='<all_urls>';
+  const taskParams=before.taskParams;
+  ensure(!taskParams||(!memoryOnly&&taskCandidate),'E_PROJECT_PARAMS_V2_PENDING',
+    'Parameter headers require a frozen Task candidate with exact site origins. Local and draft runs do not support v2 parameters.',
+    {project:projectLabel,phase:'validate',location:project.entry});
+  if(taskCandidate){
     ensure(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pkg.version),
       'E_PROJECT_VERSION','Controller Task v1 Candidate requires a stable SemVer version',
       {project:projectLabel,phase:'build',location:'package.json#version'});
@@ -374,13 +367,11 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
 
   const lockIdentity=lockRemote?{
     authoring:JSON.stringify(before),
-    packageHash:sha(await readFile(join(root,'package.json'))),
     npmLockHash:await npmLockHash(root)
   }:null;
   const beforeCommit=lockIdentity?async()=>{
     const current=await validateProgramProject(root);
     ensure(JSON.stringify(current)===lockIdentity.authoring&&
-      sha(await readFile(join(root,'package.json')))===lockIdentity.packageHash&&
       await npmLockHash(root)===lockIdentity.npmLockHash,
       'E_PROJECT_CHANGED','Project sources or manifest changed during explicit remote dependency download',
       {project:projectLabel,phase:'remote',location:project.entry});
@@ -395,6 +386,11 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
     // Feed original locked bytes to Webpack: resolving imports must not rewrite
     // authoring text or shift original source-map columns.
     const remoteAliases=new Map(),virtualModules=new Map();
+    if(taskParams){
+      // Compile exactly the project source snapshot that supplied the declaration.
+      for(const {path,sourceUtf8} of before.sourceFiles)virtualModules.set(join(root,path),Buffer.from(sourceUtf8));
+      virtualModules.set(join(root,'package.json'),packageBytes);
+    }
     for(const row of remote.modules){
       const file=join(REMOTE_CACHE_DIR,row.sha256+'.mjs');
       const bytes=readProjectFile?await readProjectFile(file,128*1024):safeRead(root,join(root,file),128*1024,{lockedCache:true}).bytes;
@@ -455,13 +451,13 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
     const header=project.runtimeKind==='page-userscript'?pageHeader(pkg,project):'';
     const lineOffset=lineCount(header)+(project.remoteDependencies?1:0)+(before.pageFrames?.length?1:0);
     const sourceMapUtf8=shiftSourceMap(compiled.sourceMapUtf8,{lineOffset,file:'program.js'});
-  if(memoryOnly)return Object.freeze({pkg,project,before,sourceUtf8,sourceHash:hash,sourceBytes:bytes.length,sourceMapUtf8,modules:compiled.modules,remoteModules:remote.modules,webpackMs:compiled.webpackMs});
+    if(memoryOnly)return Object.freeze({pkg,project,before,sourceUtf8,sourceHash:hash,sourceBytes:bytes.length,sourceMapUtf8,modules:compiled.modules,remoteModules:remote.modules,webpackMs:compiled.webpackMs});
     const authoringHash=sha(Buffer.from(JSON.stringify({sources:before.sources,mode,npmLockSha256:await npmLockHash(root),
       ...(before.assets.length?{assets:before.assets}:{}),
       ...(before.pageFrames?{pageFrames:before.pageFrames.map(({code,...row})=>row)}:{}),remoteModules:remote.modules})));
     const out=resolve(outputDirectory||join(process.cwd(),
       'artifacts','programs',project.id,pkg.version,'r31-'+mode,hash.slice(0,16)+'-'+authoringHash.slice(0,12)));
-    const draft=draftEnvelope({pkg,project,before,sourceUtf8,sourceHash:hash,mode,remoteLock:remote.lock});
+    const draft=taskParams?null:draftEnvelope({pkg,project,before,sourceUtf8,sourceHash:hash,mode,remoteLock:remote.lock});
     const artifact={
       format:VERSION,
       status:'BUILT_UNVERIFIED',
@@ -490,17 +486,17 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
       sourceFile:'program.js',
       sourceHash:hash,
       sourceBytes:bytes.length,
-      draftFile:'program.opendesk-draft.json',
+      ...(draft?{draftFile:'program.opendesk-draft.json'}:{}),
       authoring:publicAuthoring(before,compiled.modules,mode,hash),
       ...(sourceMapFile?{sourceMapFile}:{}),
       ...(project.runtimeKind==='page-userscript'?{pageRules:project.pageRules}:
         {siteOrigins:project.siteOrigins,permissions:project.permissions,
         ...(project.deadlineMs!==undefined?{deadlineMs:project.deadlineMs}:{}),
-          ...(project.siteOrigins[0]==='<all_urls>'?{}:{candidateFile:'program.opendesk-task.json'})}),
+          ...(taskCandidate?{candidateFile:'program.opendesk-task.json'}:{})}),
       note:'Fixed build bytes only. Not Chrome verified, Available, Installed or automatically permitted.'
     };
     let taskPackage=null;
-    if(project.runtimeKind==='controller'&&project.siteOrigins[0]!=='<all_urls>'){
+    if(taskCandidate){
       const manifest={
         format:'opendesk.task.v1',
         taskId:project.id,
@@ -514,7 +510,7 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
         ...(project.deadlineMs!==undefined?{deadlineMs:project.deadlineMs}:{}),
         entryFormat:'async-main',
         program:{revision:1,sourceHash:hash},
-        paramsSchema:project.paramsSchema
+        ...(taskParams??{paramsSchema:project.paramsSchema})
       };
       taskPackage=await createTaskPackage(manifest,sourceUtf8);
     }
@@ -524,7 +520,7 @@ export async function buildProgramProject(input,{outputDirectory,mode='productio
       await immutableWrite(join(out,sourceMapFile),JSON.stringify(JSON.parse(sourceMapUtf8),null,2)+'\n');
     }
     if(taskPackage)await immutableWrite(join(out,'program.opendesk-task.json'),JSON.stringify(taskPackage,null,2)+'\n');
-    await immutableWrite(join(out,'program.opendesk-draft.json'),JSON.stringify(draft,null,2)+'\n');
+    if(draft)await immutableWrite(join(out,'program.opendesk-draft.json'),JSON.stringify(draft,null,2)+'\n');
     await immutableWrite(join(out,'artifact.json'),JSON.stringify(artifact,null,2)+'\n');
     return Object.freeze({...artifact,outputDirectory:out});
   }finally{

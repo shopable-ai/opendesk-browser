@@ -36,6 +36,8 @@
 .ai-vip-account-copy strong{display:block;font-size:var(--od-body-size);line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-vip-account-copy>span{display:block;margin-top:var(--space-1);font-size:var(--od-note-size);line-height:1.5;color:var(--od-sub)}
 .ai-vip-member-empty{margin:var(--space-2) 0 0;font-size:var(--od-note-size);line-height:1.55;color:var(--od-sub)}
+.ai-vip-member-retry{margin-top:var(--space-3);width:100%}
+.ai-vip-membership:is([data-view="unconfigured"],[data-view="failed"],[data-view="guest"],[data-view="loading"]) .ai-vip-avatar{display:none}
 .ai-vip-member-facts{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--od-line)}
 .ai-vip-metric-caption{margin:0 0 var(--space-2);font-size:var(--od-note-size);color:var(--od-sub)}
 .ai-vip-metric-line{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-1) var(--space-2)}

@@ -16,7 +16,7 @@ function fixture({preflight={ok:true},clear={ok:false,needsRecovery:true,text:'p
   const calls={preflight:0,clear:0,enqueued:0,ticks:0,pauses:0,restores:0,toasts:[],
     recovery:null,unloadPrevented:false,uncertain:null,now:0,confirms:0,removed:[],inspects:0,tickOptions:[],resumes:0,cacheWarnings:[]};
   let actions,getBackup,unload,change,hasRecovery=false,active=true,legacy=false,now=1000;
-  const listeners=new Map(),editor={contains:()=>false};
+  const listeners=new Map(),editor={contains:()=>false,focus(){calls.focused=true;}};
   const disposers=[],timers=[],events=[];
   function runTimer(ms){
     const selected=timers.filter(timer=>timer.ms===ms);
@@ -52,6 +52,7 @@ function fixture({preflight={ok:true},clear={ok:false,needsRecovery:true,text:'p
     reclaim(id){calls.reclaimed=(calls.reclaimed||0)+1;const i=state.items.findIndex(x=>x.id===id);if(i<0)return false;state.items.splice(i,1);return true;},
     wait(){},
     resume(){calls.resumes++;return true;},
+    canReclaimPrepared(){return reclaimPrepared;},
     reclaimPrepared(){calls.reclaimPrepared=(calls.reclaimPrepared||0)+1;return reclaimPrepared;},
     uncertain(...args){
        calls.uncertain=args;
@@ -540,18 +541,23 @@ test('deleting an unsent message does not warn about another unknown message',as
 });
 
 for(const allowed of [false,true]){
-  test(`unknown draft edit delegates to read-only no-send proof (${allowed})`,async()=>{
+  test(`unknown draft edit focuses native text and reclaims only with no-send proof (${allowed})`,async()=>{
     const h=fixture({queued:true,reclaimPrepared:allowed});await h.run();
     h.state.items[0].state='unknown';h.state.phase='unknown';
     h.state.inFlight={id:'q1',phase:'unknown'};
     const draft=h.snap.draft;
-    assert.equal(h.edit(),true,'accepted for independent verification, not yet reclaimed');
+    assert.equal(h.edit(),true);
+    assert.equal(h.calls.focused,true);
     assert.equal(h.calls.reclaimPrepared,undefined);
-    h.poll();assert.equal(h.calls.reclaimPrepared,1);
+    h.poll();assert.equal(h.calls.reclaimPrepared,allowed?1:undefined);
     assert.equal(h.calls.clear,0);assert.equal(h.calls.restores,0);
     assert.equal(h.snap.draft,draft);assert.equal(h.calls.now,0);
     if(allowed)assert.match(h.calls.toasts.at(-1),/已取回/);
-    else assert.equal(h.calls.recovery.text,draft);
+    else {
+      assert.equal(h.state.items[0].text,draft);
+      assert.equal(h.state.inFlight.phase,'unknown');
+      assert.equal(h.calls.recovery,null);
+    }
   });
 }
 

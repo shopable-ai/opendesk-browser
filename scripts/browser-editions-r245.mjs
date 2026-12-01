@@ -1,7 +1,5 @@
-// R24.5: one source tree, two independently verified extension distributions.
-// This selector only controls extension PACKAGING. It never disables the
-// already installed Node/Native local-project JSX/SFC resolver.
-import {PAGE_BROWSER_PRIVATE_FILES} from '../src/libs/page-frameworks/contract.js';
+// One source tree, two independently identified extension distributions.
+// Both distributions include the same development workbench and compiler.
 import {readFileSync} from 'node:fs';
 
 export const BROWSER_EDITION_RECORD='framework/browser-edition.json';
@@ -30,14 +28,10 @@ export function resolveBrowserEdition(value=process.env.OPENDESK_BROWSER_EDITION
   return edition;
 }
 
-// Daily source development includes the browser JSX/SFC compiler; packaging
-// still defaults to Standard unless an edition is explicitly selected.
+// Daily source development keeps the Developer identity; production packaging
+// defaults to Standard unless an edition is explicitly selected.
 export function resolveDevelopmentBrowserEdition(value=process.env.OPENDESK_BROWSER_EDITION){
   return resolveBrowserEdition(value??'developer');
-}
-
-export function compilerResourcesForEdition(edition){
-  return resolveBrowserEdition(edition)==='developer'?PAGE_BROWSER_PRIVATE_FILES:[];
 }
 
 export function editionOutputName(mode,edition){
@@ -50,7 +44,7 @@ export function editionRecord(edition){
   return Object.freeze({
     format:'opendesk.browser-edition.v1',
     edition:selected,
-    browserComponentCompiler:selected==='developer'
+    browserComponentCompiler:true
   });
 }
 

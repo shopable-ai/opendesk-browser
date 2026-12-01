@@ -99,7 +99,7 @@ export function validateSidebarToolPackageMetadata(value) {
   if (!value.capabilities.every(item=>typeof item==='string')) fail('工具能力声明的每一项必须是字符串');
   if (new Set(value.capabilities).size!==value.capabilities.length) fail('工具能力声明包含重复项');
   if (value.capabilities.includes('tabs.shelf') && value.id!=='tab-shelf')
-    fail('tabs.shelf 仅用于 TabShelf 的固定可信界面','E_TOOL_CAPABILITY_UNSUPPORTED');
+    fail('tabs.shelf 仅用于 TabDepot 的固定可信界面','E_TOOL_CAPABILITY_UNSUPPORTED');
   const unsupportedCapabilities=value.capabilities.filter(item=>!supportedCapabilities.includes(item));
   if (unsupportedCapabilities.length) {
     const names=unsupportedCapabilities.slice(0,4).map(item=>item.length>80?item.slice(0,80)+'…':item).join('、');

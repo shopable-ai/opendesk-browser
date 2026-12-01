@@ -32,8 +32,7 @@ export function createScriptEditor({client, currentPageTarget, development=false
   notify=()=>{},
   hostFactory = createRunHost,sharedRunHost=null,componentPreparerFactory=createBrowserPageComponentPreparer,
   staticESMPreparerFactory=createStaticESMPreparer,
-  browserCompilerEnabled=typeof __OPENDESK_BROWSER_COMPILER_ENABLED__==='undefined'||
-    __OPENDESK_BROWSER_COMPILER_ENABLED__!==false}) {
+  browserCompilerEnabled=true}) {
   invariant(view,'E_DEVELOPER_VIEW','开发编辑器需要已连接的视图');
   const host = sharedRunHost ?? hostFactory({api, client, document: hostDocument, templateModuleFactory: null});
   // The complete React page consumes this UI projection. RunHost retains the
@@ -52,11 +51,8 @@ export function createScriptEditor({client, currentPageTarget, development=false
   const componentSelector=find('page-component-framework'),componentStatus=find('page-component-status');
   const componentInputs=Object.freeze(Object.fromEntries(
     ['javascript','react','vue'].map(mode=>[mode,find('page-component-'+mode)])));
-  // In Standard Edition the browser compiler is physically absent from the
-  // package, so do not present JSX/SFC radio choices as usable actions.
+  // The dedicated task acceptance page only supports JavaScript.
   if(!browserCompilerEnabled){
-    // Standard is a normal JS editor, not a three-way code-mode picker.
-    // Keep the declared fields without advertising unavailable compiler modes.
     view.patch('page-component-editor-tools',{hidden:true});
     view.patch('developer-source-label',{textContent:'JavaScript 源码编辑器'});
     for(const mode of ['react','vue']){
@@ -252,7 +248,7 @@ export function createScriptEditor({client, currentPageTarget, development=false
          textContent:componentMode==='javascript'?
         (isPageDraft()?'Page JavaScript 使用当前网页 DOM；Controller 使用 page 自动化 API，二者执行环境不同。':browserCompilerEnabled?
           '编辑源码不会自动执行；点击「运行」才执行。':
-          '标准版支持 JavaScript；React/Vue 需要 Developer Edition。'):
+          '此编辑器仅支持 JavaScript。'):
         '各格式保留独立内存草稿；点击「运行」才执行。'});
     }
     const worldChoice=find('script-javascript-world');
@@ -445,7 +441,7 @@ export function createScriptEditor({client, currentPageTarget, development=false
     if(typeof incoming!=='string'||saved.manifest&&(saved.manifest.programId!==row.programId||
       saved.manifest.revision!==row.revision||saved.manifestHash!==undefined&&saved.manifestHash!==row.manifestHash))
       throw {code:'E_REVISION',message:'读取结果与所选网页脚本版本不一致'};
-    if(authoring&&!browserCompilerEnabled)throw {code:'E_PROGRAM_COMPILER',message:'此脚本需要 Developer Edition 的 React/Vue 编辑器'};
+    if(authoring&&!browserCompilerEnabled)throw {code:'E_PROGRAM_COMPILER',message:'请在「开发」中打开此 React/Vue 脚本'};
     if(source.trim()&&source!==incoming){
       const answer=await view.requestConfirmation({title:'加载网页脚本？',
         message:`将用 ${row.programId} · r${row.revision} 替换当前网页编辑草稿。未保存的内容将丢失；加载不会运行或安装。`,

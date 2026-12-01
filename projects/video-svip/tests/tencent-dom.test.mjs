@@ -8,11 +8,13 @@ import {videoSVIPSiteFor} from '../trusted/policy.js';
 
 const fixture=JSON.parse(await readFile(new URL('./fixtures/tencent-164.json',import.meta.url),'utf8'));
 const selected='.episode-item.selected.normal-font';
+const nonce='12345678-1234-4234-8234-123456789abc';
 function page(url=fixture.sourceUrl){
   const {document}=parseHTML(fixture.html);
   const location={href:url},timers=new Map(),intervals=new Map(),messages=[];
-  let callback,disconnectListener,observed,disconnected=false,id=0;
+  let callback,disconnectListener,accept,observed,disconnected=false,id=0;
   const port={postMessage:message=>messages.push(message),
+    onMessage:{addListener:fn=>{accept=fn;}},
     onDisconnect:{addListener:fn=>{disconnectListener=fn;}},
     disconnect:()=>disconnectListener?.()};
   const sandbox={document,location,URL,
@@ -29,7 +31,11 @@ function page(url=fixture.sourceUrl){
   const site=videoSVIPSiteFor(url);
   return {document,location,messages,timers,intervals,sandbox,
     inspect:()=>JSON.parse(JSON.stringify(run('inspect',site))),
-    watch:()=>run('watch-on',site,'12345678-1234-4234-8234-123456789abc'),
+    watch:({acknowledge=true,watchId=nonce}={})=>{
+      const result=run('watch-on',site,watchId);
+      if(acknowledge)accept?.({nonce:watchId,kind:'accepted'});
+      return result;
+    },
     mutate:()=>callback([]),disconnect:()=>disconnectListener(),
     pollUrl:()=>[...intervals.values()].forEach(fn=>fn()),
     flush:()=>{const jobs=[...timers.values()];timers.clear();jobs.forEach(fn=>fn());},
@@ -55,11 +61,11 @@ test('observed Tencent VIP corner badge is separate from episode digits; preview
 test('URL-only changes invalidate, but a URL reverted before debounce does not',()=>{
   const p=page();p.watch();
   p.location.href=fixture.sourceUrl+'?episode=164';p.pollUrl();p.flush();
-  assert.deepEqual(p.messages.map(m=>m.kind),['ready','changed']);
-  p.pollUrl();p.flush();assert.equal(p.messages.length,2);
+  assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing','changed']);
+  p.pollUrl();p.flush();assert.equal(p.messages.length,3);
   const stableUrl=p.location.href;
   p.location.href=fixture.sourceUrl;p.pollUrl();p.location.href=stableUrl;p.flush();
-  assert.equal(p.messages.length,2);
+  assert.equal(p.messages.length,3);
   p.disconnect();assert.equal(p.intervals.size,0);
 });
 test('verified player heading is a title fallback, never an episode guess',()=>{
@@ -104,7 +110,7 @@ test('selected Tencent IDs from an old video cannot be overridden by generic DOM
 test('conflicting observed series and player titles invalidate and never certify old title with new episode',()=>{
   const p=page();p.watch();
   p.document.querySelector('h2').textContent='另一部剧 第1话';p.mutate();p.flush();
-  assert.deepEqual(p.messages.map(m=>m.kind),['ready','changed']);
+  assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing','changed']);
   const result=p.inspect();
   assert.notEqual(result.recognitionState,'recognized');
   assert.notEqual(result.titleConfidence,'high');
@@ -117,46 +123,59 @@ test('conflicting observed series and player titles invalidate and never certify
   assert.equal(p.inspect().episode.number,1);p.disconnect();
 });
 test('unrelated browser title notifications do not invalidate verified site evidence',()=>{
-  const p=page();p.watch();const revision=p.inspect().contentRevision;
+  const p=page();p.watch();const snapshot=p.inspect();
   p.document.title='(1条新消息) '+p.document.title;p.mutate();p.flush();
-  assert.deepEqual(p.messages.map(m=>m.kind),['ready']);
-  assert.equal(p.inspect().contentRevision,revision);p.disconnect();
+  assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing']);
+  assert.deepEqual(p.inspect(),snapshot);p.disconnect();
 });
 test('unrelated mutations never invalidate; same-URL title/episode and URL changes do',()=>{
-  const p=page();assert.equal(p.watch().watching,true);
+  const p=page();assert.equal(p.watch().started,true);
   for(let i=0;i<4;i++){
     p.document.body.insertAdjacentHTML('beforeend','<div class="comment danmaku">无关内容</div>');
     p.mutate();p.flush();
   }
-  assert.deepEqual(p.messages.map(m=>m.kind),['ready']);
+  assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing']);
   p.document.querySelector('.intro-title').setAttribute('title','另一部剧');
   p.document.querySelector('h2').textContent='另一部剧 第164话';
   p.mutate();p.flush();
-  assert.deepEqual(p.messages.map(m=>m.kind),['ready','changed']);
+  assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing','changed']);
   assert.ok(p.observed.attributeFilter.includes('title'));
   assert.ok(p.observed.attributeFilter.includes('id'));
   p.document.querySelectorAll(selected).forEach(n=>{n.querySelector('span').textContent='165';});
-  p.mutate();p.flush();assert.equal(p.messages.length,3);
-  p.mutate();p.flush();assert.equal(p.messages.length,3);
-  p.location.href=fixture.sourceUrl.replace('c4102y7ahdb','other');
   p.mutate();p.flush();assert.equal(p.messages.length,4);
+  p.mutate();p.flush();assert.equal(p.messages.length,4);
+  p.location.href=fixture.sourceUrl.replace('c4102y7ahdb','other');
+  p.mutate();p.flush();assert.equal(p.messages.length,5);
   assert.ok(p.messages.every(m=>Object.keys(m).sort().join(',')==='kind,nonce'));
   p.disconnect();assert.equal(p.disconnected,true);
 });
-test('Stop/close or port disconnect cancels pending notifications and replacement closes the old watch',()=>{
-  for(const stop of [p=>p.sandbox.__opendeskSVIPObserver_v1.close(),p=>p.disconnect()]){
+test('Stop or port disconnect cancels pending signals and late setup cannot replace an active watch',()=>{
+  for(const stop of [p=>p.sandbox.__opendeskSVIPObserver_v2.get(nonce).close(),p=>p.disconnect()]){
     const p=page();p.watch();
     p.document.querySelector('.intro-title').setAttribute('title','新标题');p.mutate();
     stop(p);p.flush();p.mutate();p.flush();
-    assert.deepEqual(p.messages.map(m=>m.kind),['ready']);
+    assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing']);
     assert.equal(p.disconnected,true);
     assert.equal(p.timers.size,0);assert.equal(p.intervals.size,0);
-    assert.equal(p.sandbox.__opendeskSVIPObserver_v1,undefined);
+    assert.equal(p.sandbox.__opendeskSVIPObserver_v2,undefined);
   }
-  const p=page();p.watch();const old=p.sandbox.__opendeskSVIPObserver_v1;
-  p.watch();assert.equal(p.disconnected,true);
-  assert.notEqual(p.sandbox.__opendeskSVIPObserver_v1,old);
-  p.disconnect();
+  const p=page();p.watch();const watches=p.sandbox.__opendeskSVIPObserver_v2;
+  const late='98765432-1234-4234-8234-123456789abc';
+  assert.equal(p.watch({acknowledge:false}).started,false);
+  assert.equal(p.watch({acknowledge:false,watchId:late}).started,true);
+  p.flush();
+  assert.equal(watches.has(late),false);
+  assert.equal(watches.get(nonce)?.isReady(),true);
+  watches.get(nonce).close();
+});
+test('without acknowledgement the observer releases its port without monitoring the DOM',()=>{
+  const p=page();p.watch({acknowledge:false});
+  assert.equal(p.observed,undefined);
+  assert.equal(p.intervals.size,0);
+  p.flush();
+  assert.equal(p.disconnected,true);
+  assert.equal(p.sandbox.__opendeskSVIPObserver_v2,undefined);
+  assert.deepEqual(p.messages.map(message=>message.kind),['ready']);
 });
 test('Tencent result traverses the existing exact-document Host boundary',async()=>{
   const p=page(),target={tabId:41,documentId:'top-tencent',url:fixture.sourceUrl,origin:'https://v.qq.com'};

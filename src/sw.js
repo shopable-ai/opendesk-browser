@@ -14,7 +14,7 @@ import {reportBrowserCleanupError} from './platform/chrome/lifecycle-errors.js';
 import {installStayFocusService} from '../projects/stay-focus/trusted/service.js';
 import {installManagedSiteBudgetService} from './platform/chrome/browser-managed-site-budget.js';
 import {installAdblockService} from '../projects/adblock/trusted/service.js';
-import {installTabShelfService} from '../projects/tab-shelf/trusted/service.js';
+import {installTabShelfService} from '../projects/tab-depot/trusted/service.js';
 import {installAiAccessService} from '../projects/ai-vip-share/trusted/service.js';
 import {installCookieAccountService} from '../projects/cookie-editor/trusted/account-service.js';
 import {reconcileManagedProxy,MANAGED_PROXY_ALARM} from './platform/chrome/browser-managed-proxy.js';
@@ -53,6 +53,7 @@ catch(error){console.warn('E_UPDATE_NOTICE_INIT',error?.code||error?.message);}
 // Validated foundation ports are shared only with the fixed local Native
 // transport. Failure to load optional Native code cannot disable Sidebar.
 const hostPorts=globalThis.__opendeskNativeHostPorts=new Map();
+Object.defineProperty(globalThis,'__opendeskNativeStorage',{value:async()=>(await foundation).storage});
 if(development)globalThis.__opendeskDevelopment=development;
 try{importScripts('sidebar-tools/preinstall-intent.js')}catch(e){console.warn('E_BOOTSTRAP',e)}
 try{importScripts('marketplace/market-host.js')}catch(e){console.warn('E_MARKET_HOST_LOAD',e)}
@@ -217,7 +218,7 @@ chrome.permissions.onRemoved.addListener(reconcileSiteContent);
 reconcileSiteContent();
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   const chat=message?.protocol==='opendesk.chatgpt.bridge.r12.v1'&&
-    (['auto-task','background-ready','background-stop'].includes(message.kind)||message.kind==='check-delivery'&&message.backgroundOwner===true);
+    (['auto-task','background-ready','background-stop','diagnostic-observation'].includes(message.kind)||message.kind==='check-delivery'&&message.backgroundOwner===true);
   if(message?.protocol===WEB_TASK_PROTOCOL&&message.kind==='stop-owned')return false;
   if(message?.protocol!==WEB_TASK_PROTOCOL&&!chat)return false;
   pendingFoundation++;

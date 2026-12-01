@@ -33,7 +33,7 @@ export function installPreviewFixture(root){
   // Only the preview owns this scenario selector. The installed package
   // cannot import this file, enable localhost or obtain a developmentProfile.
   const params=new URL(location.href).searchParams;
-  const scene=params.get('scene');
+  const scene=params.get('scene')??'connect';
   const offline=['offline','unconfigured'].includes(scene);
   let serviceError=scene==='error';
   const run=params.get('run');
@@ -42,13 +42,13 @@ export function installPreviewFixture(root){
     'ai-vip-preview-run:'+scene+':'+run:null;
   const saved=runKey?JSON.parse(sessionStorage.getItem(runKey)):null;
   const values=new Map(saved?.storage);
-  if(!saved&&!['connect','unconfigured','offline','development'].includes(scene))values.set('aiVipServiceConnectionR1',{schemaVersion:1,serviceId:PREVIEW_SERVICE.id,url:PREVIEW_SERVICE.url});
   let granted=saved?.granted??!['redeem','empty','first','link','offline','unconfigured','guest','error','connect','recovery'].includes(scene);
   let assigned='A',serial=0,lastReceipt=saved?.receipt??null;
   const calls=saved?.calls??{redeem:0,lookup:0,sharedSession:0,write:0};
   const saveRun=()=>{
     if(runKey)sessionStorage.setItem(runKey,JSON.stringify({storage:[...values],granted,receipt:lastReceipt,calls}));
   };
+  if(!saved)saveRun();
   let proxyState=idle(),proxyScenario='disabled',stopResolve=null;
   const devProfile=Object.freeze({endpoint:{scheme:'http',host:'127.0.0.1',port:7897},
     domains:[...DOMAIN_LIST]});
@@ -176,7 +176,7 @@ export function installPreviewFixture(root){
     }}
   };
   const preview={
-    service:scene==='unconfigured'?null:PREVIEW_SERVICE,cookieOutcome:'success',
+    service:offline?null:PREVIEW_SERVICE,cookieOutcome:'success',
     activate(){granted=true;},
     setMemberFailure(value){serviceError=Boolean(value);},
     switchAccount(){assigned=assigned==='A'?'B':'A';return assigned;},

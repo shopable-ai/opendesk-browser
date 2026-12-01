@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createExtensionCenter,SIDEBAR_LAST_EXTENSION_DETAIL_KEY as DETAIL_KEY} from '../../src/ui/extension-center.js';
 import {SIDEBAR_TOOL_FORMAT,SIDEBAR_TOOL_STORE,sidebarToolPackageHash} from '../../src/ui/sidebar-tools/package.js';
 import {MARKET_PROVENANCE_STORE} from '../../src/ui/sidebar-tools/installation.js';
-import {SIDEBAR_TOOL_ENABLE_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
+import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
 import {createExtensionCenterDOM} from '../helpers/extension-center-react-dom.mjs';
 import {detailMemoryPreferenceKey} from '../../src/ui/sidebar-extension-detail-memory.js';
 
@@ -46,7 +46,7 @@ const until=async predicate=>{
 
 function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed:[page]}),
   preferences={},readDetail=()=>preferences[DETAIL_KEY],sidePanel=false,checkSidePanel=()=>sidePanel,tab='tools',
-  marketApp=false,uninstallApp,uninstallPage,locks=testLocks(),
+  marketApp=false,uninstallApp,uninstallPage,locks=testLocks(),installEpoch=null,
   readPreference=key=>preferences[key],writePreference=values=>Object.assign(preferences,values)}={}){
   const previousPointerEvent=globalThis.PointerEvent;
   const previousFocusEvent=globalThis.FocusEvent;
@@ -66,6 +66,7 @@ function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed
       if(Array.isArray(keys)&&!keys.includes(SIDEBAR_TOOL_STORE))return Object.fromEntries(keys.map(k=>[k,preferences[k]]));
       if(!Array.isArray(keys)||!keys.includes(SIDEBAR_TOOL_STORE))return {};
       return {[SIDEBAR_TOOL_STORE]:structuredClone(await (typeof apps==='function'?apps():apps)),[SIDEBAR_TOOL_ENABLE_STORE]:{},
+        ...(installEpoch===null?{}:{[TOOL_REVOCATION_EPOCHS_STORE]:{[app.id]:installEpoch}}),
         ...(marketApp?{[MARKET_PROVENANCE_STORE]:{[app.id]:appDetailRequest}}:{})};
     },async set(values){await writePreference(values);},async remove(key){delete preferences[key];}},
     onChanged:{addListener:fn=>changes.add(fn),removeListener:fn=>changes.delete(fn)}
@@ -85,6 +86,48 @@ function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed
     row:key=>f.doc.querySelector(`[data-extension-key="${key}"][data-extension-action="main"]`)};
 }
 
+test('a native list App opens its use page after saving its route, and returning clears that route',async t=>{
+  const gate=deferred(),preferences={[DETAIL_KEY]:'page:reader'};
+  const f=fixture(t,{sidePanel:true,preferences,installEpoch:'approved-install',writePreference:async values=>{
+    await gate.promise;Object.assign(preferences,structuredClone(values));
+  }});
+  await until(()=>f.row('app:quick-notes'));
+  f.row('app:quick-notes').dispatch('click');
+  await until(()=>f.state.view==='opening');
+  assert.deepEqual(f.opened,[]);
+  assert.equal(preferences[DETAIL_KEY],'page:reader');
+  gate.resolve();
+  await until(()=>f.opened.length===1);
+  assert.deepEqual(preferences[DETAIL_KEY],{kind:'app-use',key:'app:quick-notes',installEpoch:'approved-install'});
+  assert.equal(f.doc.getElementById('extension-center-detail').hidden,true);
+  f.ui.exitAppUse(app.id);
+  await until(()=>preferences[DETAIL_KEY]===null);
+  assert.deepEqual(f.opened,[app.id]);
+});
+
+test('native startup uses the saved App route only for the same installed epoch',async t=>{
+  for(const installEpoch of ['approved-install','replacement'])await t.test(installEpoch,async t=>{
+    const saved={kind:'app-use',key:'app:quick-notes',installEpoch:'approved-install'};
+    const preferences={[DETAIL_KEY]:saved},apps=deferred();
+    const f=fixture(t,{sidePanel:true,preferences,apps:apps.promise,installEpoch,
+      readDetail:()=>structuredClone(preferences[DETAIL_KEY])});
+    const views=[],renderView=f.adapter.renderView;
+    f.adapter.renderView=view=>{views.push({view,opened:f.opened.length});renderView(view);};
+    f.ui.prepareDetailRestore();
+    await f.ui.restoreLastDetail();
+    assert.deepEqual(views,[{view:'restoring',opened:0}]);
+    apps.resolve([app]);
+    const matches=installEpoch===saved.installEpoch;
+    await until(()=>matches?f.opened.length===1:preferences[DETAIL_KEY]===null);
+    assert.equal(f.doc.getElementById('extension-center-detail').hidden,true);
+    assert.deepEqual(f.opened,matches?[app.id]:[]);
+    if(matches){
+      assert.deepEqual(views,[{view:'restoring',opened:0},{view:'list',opened:1}]);
+      assert.deepEqual(preferences[DETAIL_KEY],saved);
+    }
+  });
+});
+
 test('an installed detail chosen during native identity verification is remembered only on a verified panel',async t=>{
   for(const native of [true,false]){
     await t.test(native?'native Side Panel':'full tab',async t=>{
@@ -92,15 +135,34 @@ test('an installed detail chosen during native identity verification is remember
       const f=fixture(t,{checkSidePanel:()=>panel});
       await until(()=>f.row('page:reader'));
       f.row('page:reader').dispatch('click');
-      assert.equal(f.state.detailModel.title,page.title);
+      assert.equal(f.doc.getElementById('extension-center-detail').hidden,true);
       assert.deepEqual(f.preferences,{},'pending identity does not authorize a write');
       panel=native;
-      if(native)f.ui.onSidePanelVerified?.();
-      await new Promise(resolve=>setImmediate(resolve));
+      f.ui.onPanelContextResolved();
+      await until(()=>f.state.view==='detail');
+      assert.equal(f.state.detailModel.title,page.title);
       assert.deepEqual(f.preferences,native?{[DETAIL_KEY]:'page:reader'}:{});
       assert.deepEqual(f.opened,[]);
     });
   }
+});
+
+test('an installed detail becomes visible only after its native entry write settles',async t=>{
+  const lock=testLocks(),hold=deferred(),commit=deferred(),preferences={};
+  const block=lock.request(DETAIL_KEY,()=>hold.promise);
+  const f=fixture(t,{sidePanel:true,locks:lock,preferences,async writePreference(values){
+    await commit.promise;Object.assign(preferences,values);
+  }});
+  await until(()=>f.row('page:reader'));
+  f.row('page:reader').dispatch('click');
+  assert.equal(f.state.view,'opening');
+  assert.equal(f.doc.getElementById('extension-center-detail').hidden,true);
+  hold.resolve();await block;
+  assert.equal(preferences[DETAIL_KEY],undefined);
+  assert.equal(f.doc.getElementById('extension-center-detail').hidden,true);
+  commit.resolve();await until(()=>f.state.view==='detail');
+  assert.equal(preferences[DETAIL_KEY],'page:reader');
+  assert.equal(f.state.detailModel.title,page.title);
 });
 
 test('an explicit verified App detail persists only its key; a new panel restores it, and Back forgets it',async t=>{
@@ -108,7 +170,8 @@ test('an explicit verified App detail persists only its key; a new panel restore
   await t.test('accept the verified installed App detail request',async t=>{
     const f=fixture(t,{preferences,sidePanel:true,marketApp:true});
     assert.equal(await f.ui.openInstalledAppDetail(appDetailRequest),true);
-    await until(()=>preferences[DETAIL_KEY]);
+    await until(()=>f.state.view==='detail');
+    assert.equal(f.doc.activeElement.id,'extension-center-back');
     assert.deepEqual(preferences,{[DETAIL_KEY]:'app:quick-notes'});
   });
   await t.test('reopen and go back',async t=>{
@@ -116,11 +179,13 @@ test('an explicit verified App detail persists only its key; a new panel restore
     await f.ui.restoreLastDetail();
     await until(()=>f.state.view==='detail');
     assert.equal(f.state.detailModel.title,app.title);
+    assert.equal(f.doc.activeElement.tagName,'BODY');
     assert.equal(f.state.detailModel.confirmation,null);
     assert.deepEqual(f.opened,[],'restoring details must not launch the sidebar app');
     f.doc.getElementById('extension-center-back').dispatch('click');
     await until(()=>preferences[DETAIL_KEY]===null);
     assert.equal(f.state.view,'list');
+    assert.ok(f.doc.activeElement===f.row('app:quick-notes'),'Back restores focus to the App row');
     pages.resolve({installed:[page]});
   });
   await t.test('reopen after explicitly returning to the list',async t=>{
@@ -131,14 +196,23 @@ test('an explicit verified App detail persists only its key; a new panel restore
   });
 });
 
-test('a remembered Page detail waits for a verified installed row and does not need a second read',async t=>{
+test('native startup keeps the list hidden until it can restore the remembered Page home',async t=>{
   const pages=deferred(),f=fixture(t,{preferences:{[DETAIL_KEY]:'page:reader'},sidePanel:true,pages:pages.promise});
+  const views=[],renderView=f.adapter.renderView;
+  f.adapter.renderView=view=>{views.push(view);renderView(view);};
+  f.ui.prepareDetailRestore();
   await f.ui.restoreLastDetail();
   await until(()=>f.row('app:quick-notes'));
+  assert.equal(f.doc.getElementById('extension-center-list-view').hidden,true);
+  assert.equal(f.doc.getElementById('extension-center-status').hidden,false);
   assert.equal(f.doc.getElementById('extension-center-detail').hidden,true);
   pages.resolve({installed:[page]});
   await until(()=>f.state.view==='detail');
+  assert.deepEqual(views,['restoring','detail']);
   assert.equal(f.state.detailModel.title,page.title);
+  assert.equal(f.doc.activeElement.tagName,'BODY');
+  assert.equal(f.state.detailModel.confirmation,null);
+  assert.deepEqual(f.opened,[]);
   assert.equal(f.calls.length,1);
 });
 
@@ -190,6 +264,7 @@ test('viewing a second installed detail replaces the first one without opening e
     await until(()=>preferences[DETAIL_KEY]==='page:reader');
     f.doc.getElementById('extension-center-back').dispatch('click');
     f.row('page:other-reader').dispatch('click');
+    await until(()=>f.state.view==='detail');
     assert.equal(f.state.detailModel.title,otherPage.title);
     await until(()=>preferences[DETAIL_KEY]==='page:other-reader');
     assert.deepEqual(preferences,{[DETAIL_KEY]:'page:other-reader'});
@@ -209,12 +284,14 @@ test('a failed Page read preserves the preference until an authoritative absence
   const pages=deferred(),preferences={[DETAIL_KEY]:'page:removed'};
   let pageRead=pages.promise;
   const f=fixture(t,{preferences,sidePanel:true,pages:()=>pageRead});
+  f.ui.prepareDetailRestore();
   await f.ui.restoreLastDetail();
   await until(()=>f.row('app:quick-notes'));
   assert.equal(preferences[DETAIL_KEY],'page:removed');
   assert.deepEqual(f.notices,[]);
   pages.reject(Error('Page authority unavailable'));
   await until(()=>f.state.statusModel.text.includes('Page authority unavailable'));
+  assert.equal(f.doc.getElementById('extension-center-list-view').hidden,false);
   assert.equal(preferences[DETAIL_KEY],'page:removed');
   assert.deepEqual(f.notices,[]);
   pageRead=Promise.resolve({installed:[page]});
@@ -593,6 +670,54 @@ test('progressive rendering does not turn a pending or failed full readback into
   assert.ok(f.row('app:quick-notes'));
   assert.equal(f.row('page:reader'),null);
   assert.match(f.state.statusModel.text,/Page authority unavailable/);
+});
+
+const developmentHold=()=>Object.assign(new Error('developer worker diagnostic'),{code:'E_DEV_RELOADING'});
+
+test('an update hold rechecks only the Page inventory and restores it from fresh readback',async t=>{
+  let held=false,appReads=0;
+  const f=fixture(t,{apps:async()=>{appReads++;return [app];},pages:async()=>{
+    if(held)throw developmentHold();
+    return {installed:[page]};
+  }});
+  await until(()=>f.row('page:reader')&&f.row('app:quick-notes'));
+  held=true;
+  const readback=f.ui.refresh();
+  await until(()=>f.state.statusModel?.state==='loading');
+  assert.match(f.state.statusModel.text,/正在重试读取网页增强/);
+  assert.ok(f.row('app:quick-notes'));
+  assert.equal(f.row('page:reader'),null,'blocked inventory is not authoritative');
+  assert.equal(f.state.feedbackModel.showEmpty,false);
+  assert.equal(f.doc.querySelector('.ec-read-retry'),null);
+  held=false;
+  assert.equal(await readback,true);
+  assert.equal(appReads,2);
+  assert.deepEqual(f.calls,['listPagePrograms','listPagePrograms','listPagePrograms']);
+  assert.ok(f.row('page:reader'));
+  assert.doesNotMatch(f.state.statusModel.text,/开发更新|developer worker diagnostic/);
+});
+
+test('a prolonged update offers a trusted read-only retry after the automatic attempts stop',async t=>{
+  let held=true;
+  const f=fixture(t,{pages:async()=>{
+    if(held)throw developmentHold();
+    return {installed:[page]};
+  }});
+  const initialCalls=f.calls.length;
+  assert.equal(await f.ui.refresh({pageReadback:true}),false);
+  assert.equal(f.calls.length-initialCalls,5,'automatic retries are bounded');
+  assert.equal(f.state.statusModel.state,'info');
+  assert.match(f.state.statusModel.text,/开发更新结束后，请重试/);
+  assert.doesNotMatch(f.state.statusModel.text,/读取失败|developer worker diagnostic/);
+  const retry=f.doc.querySelector('.ec-read-retry');
+  assert.equal(retry.textContent,'重试读取');
+  retry.dispatch('click',{isTrusted:false});
+  assert.equal(f.calls.length-initialCalls,5);
+  held=false;
+  retry.dispatch('click');
+  await until(()=>f.row('page:reader'));
+  assert.equal(f.calls.length-initialCalls,6);
+  assert.equal(f.doc.querySelector('.ec-read-retry'),null);
 });
 
 test('empty state waits for both sources, and disposal ignores late Page results',async t=>{

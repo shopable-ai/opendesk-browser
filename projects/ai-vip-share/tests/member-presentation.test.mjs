@@ -43,7 +43,7 @@ test('verified member replaces the initial unavailable hint while empty code sta
   await e.click('local-connect');
   assert.equal(e.get('redeem-code').disabled,false);
   assert.equal(e.get('redeem').disabled,true);
-  assert.match(e.get('redeem-status').textContent,/输入兑换码并预检/);
+  assert.equal(e.get('redeem-status').hidden,true);
   assert.equal(e.get('redeem-error').hidden,true);
   assert.equal(e.calls.filter(row=>row.method==='POST').length,0);
 });
@@ -201,7 +201,8 @@ test('unmasked or misleading identity metadata fails closed and cannot be submit
     assert.equal(e.get('cookie-install').hidden,true);
     assert.equal(e.get('site-account-row').hidden,true);
     assert.match(e.get('redeem-status').textContent,/会员无法核验/);
-    assert.match(e.get('login-flow').textContent,/当前网站授权待核验/);
+    assert.equal(e.get('login-flow').hidden,true);
+    assert.equal(e.get('member-retry').hidden,false);
     await e.click('cookie-install');
     assert.deepEqual(e.cookieCalls,[]);assert.deepEqual(e.tabCalls,[]);
     assert.equal(e.fixture.ledger.size,1);
@@ -253,7 +254,7 @@ test('an open panel stops offering expired local website access without another 
   assert.match(e.get('secondary-metrics').textContent,/本地开发代理：已到期/);
   assert.match(e.get('proxy-detail').textContent,/本地网络加速权益已到期/);
   assert.equal(e.get('member-state').textContent,'额度有效');
-  assert.equal(e.get('usage-help').hidden,true);
+  assert.equal(e.get('login-flow').hidden,false);
   assert.equal(e.get('remaining').textContent,'20');
   await e.click('site-receive');
   assert.equal(e.calls.length,calls);

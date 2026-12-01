@@ -1,4 +1,4 @@
-import {validateTaskParams} from '../platform/tasks/contract.js';
+import {requireLegacyTaskParams,validateManifestTaskParams} from '../platform/tasks/contract.js';
 import {createConversationSession} from './conversation/session.js';
 import {validateScheduleInput} from '../platform/tasks/schedule-contract.js';
 import {nextScheduleAt} from '../platform/tasks/schedule-time.js';
@@ -379,7 +379,8 @@ export function createMyTaskAgent({client,taskWorkbench,provider,currentPageTarg
       assertPinned(row,expected);
       if(row.enabled!==true||candidate.stage!=='available'||!row.installationId)
         throw fail('E_PERMISSION','计划要求已启用、已验证且具安装身份的任务');
-      const params=validateTaskParams(candidate.manifest.paramsSchema,action.params);
+      requireLegacyTaskParams(candidate.manifest);
+      const params=validateManifestTaskParams(candidate.manifest,action.params);
       const resolved=await client.request('resolveInstalledTask',{taskId:row.taskId});
       if(resolved.version!==row.version||resolved.manifestHash!==row.manifestHash||
         resolved.installationId!==row.installationId||resolved.generation!==row.generation)
@@ -440,7 +441,8 @@ export function createMyTaskAgent({client,taskWorkbench,provider,currentPageTarg
         resolved.generation!==before.taskGeneration)
         throw fail('E_REVISION','原计划绑定的任务版本或安装身份已变化，禁止替换为其他任务');
       const input=buildScheduleEdit(before,action.changes);
-      input.params=validateTaskParams(candidate.manifest.paramsSchema,input.params);
+      requireLegacyTaskParams(candidate.manifest);
+      input.params=validateManifestTaskParams(candidate.manifest,input.params);
       const target=new URL(input.targetUrl);
       if(!candidate.manifest.siteOrigins.includes(target.origin))
         throw fail('E_TARGET','新目标网站不属于原固定任务许可范围');
@@ -542,12 +544,13 @@ export function createMyTaskAgent({client,taskWorkbench,provider,currentPageTarg
               if(candidate.stage!=='available'||
                 (action.type!=='set_task_enabled'&&!row.enabled))
                 throw fail('E_PERMISSION','任务未启用或尚未验证');
-              if(action.type==='run_task')validateTaskParams(candidate.manifest.paramsSchema,action.params);
+              if(action.type==='run_task'||action.type==='create_schedule')requireLegacyTaskParams(candidate.manifest);
+              if(action.type==='run_task')validateManifestTaskParams(candidate.manifest,action.params);
               if(action.type==='run_task'&&
                 !candidate.manifest.siteOrigins.includes(currentPage().origin))
                 throw fail('E_TARGET','该任务不适用于当前网页');
               if(action.type==='create_schedule'){
-                validateTaskParams(candidate.manifest.paramsSchema,action.params);
+                validateManifestTaskParams(candidate.manifest,action.params);
                 let origin;try{origin=new URL(action.targetUrl).origin;}catch{}
                 if(!candidate.manifest.siteOrigins.includes(origin))
                   throw fail('E_TARGET','定时计划目标网站不匹配任务清单');
@@ -570,7 +573,8 @@ export function createMyTaskAgent({client,taskWorkbench,provider,currentPageTarg
                 if(!row.enabled||candidate.stage!=='available')
                   throw fail('E_PERMISSION','原任务已停用或不再可用');
                 const input=buildScheduleEdit(plan,action.changes);
-                validateTaskParams(candidate.manifest.paramsSchema,input.params);
+                requireLegacyTaskParams(candidate.manifest);
+                validateManifestTaskParams(candidate.manifest,input.params);
                 if(!candidate.manifest.siteOrigins.includes(new URL(input.targetUrl).origin))
                   throw fail('E_TARGET','编辑目标网站超出原任务许可范围');
               }

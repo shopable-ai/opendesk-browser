@@ -1,6 +1,6 @@
 // Hosting shares the visible document's existing RunHost and Authority slot.
 import {projectCloudStatus,cloudHostingSummary,projectCloudRequestSamples,cloudSlotStateLabel} from './cloud-status-presentation.js';
-import {verifyTaskPackage,validateTaskParams} from '../platform/tasks/contract.js';
+import {verifyTaskPackage,validateTaskParams,requireLegacyTaskParams} from '../platform/tasks/contract.js';
 import {permissionPattern} from '../environment.js';
 import {requireChromePermissions,createChromePermissionConsent} from '../platform/chrome/permission-gate.js';
 import {matchesCloudProgramDescriptor,summarizeCloudSourceDifference} from './cloud-program-review.js';
@@ -16,7 +16,7 @@ export function projectCloudInstalledTasks(data,approved=[]){
       candidate.version===row.version&&candidate.manifestHash===row.manifestHash);
     const manifest=item?.manifest,sourceHash=manifest?.program?.sourceHash??null,
       siteOrigins=Array.isArray(manifest?.siteOrigins)?manifest.siteOrigins:[],
-      eligible=!!(row.enabled&&row.runtimeCurrent!==false&&
+      eligible=!!(row.enabled&&row.runtimeCurrent!==false&&manifest?.paramsSchemaVersion!==2&&
         item?.runtimeCurrent!==false&&item?.stage==='available'&&
         item?.verification?.manifestHash===row.manifestHash&&
         item?.verification?.sourceHash===sourceHash&&sourceHash&&siteOrigins.length);
@@ -423,6 +423,7 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
     const pkg=await verifyTaskPackage(reviewed.package);
     if(disposed||reviewedProgram!==reviewed)throw {code:'E_DELIVERY_REVIEW_REQUIRED'};
     const manifest=pkg.manifest;
+    requireLegacyTaskParams(manifest);
     if(!manifest.siteOrigins.includes(captured.origin))throw {code:'E_TARGET'};
     let params;
     try{params=validateTaskParams(manifest.paramsSchema,JSON.parse(paramsText));}

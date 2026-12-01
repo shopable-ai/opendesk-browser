@@ -1,5 +1,4 @@
-// Version 2 only. Legacy semantics remain in contract.js; installation stays
-// gated until all consumers carry the explicit version and UI metadata.
+// Version 2 only. Legacy semantics and version dispatch remain in contract.js.
 import {canonical, invariant} from '../protocol.js';
 import {TASK_PACKAGE_LIMIT} from '../source-budgets.js';
 

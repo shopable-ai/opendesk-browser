@@ -18,6 +18,12 @@ body:has(>.studio){display:block}
 .preview-identity{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
 .preview-identity strong{font-size:14px;letter-spacing:-.2px}
 .preview-tag{font-size:11px;color:#64738a}
+.preview-start{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;width:100%;padding-top:8px;border-top:1px solid #e9ecf3;color:#50617b;font-size:12px}
+.preview-start button,.preview-start a{display:inline-flex;align-items:center;min-height:32px;padding:4px 9px;border:1px solid #d9dfeb;border-radius:7px;background:#fff;color:#263b5b;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.preview-start button:hover,.preview-start a:hover{background:#f4f6fb}
+.preview-start :focus-visible{outline:2px solid #4569dd;outline-offset:2px}
+.preview-start [hidden]{display:none}
+.preview-start a{margin-left:auto}
 .preview-scene{display:flex;align-items:center;gap:6px;color:#5b6b82;font-size:12px;margin-left:auto}.preview-scene select{background:#fff;border:1px solid #d9dfeb;border-radius:7px;padding:5px 8px;font:inherit;color:#263b5b;max-width:142px;height:32px}
 .preview-panel{position:relative}
 .preview-panel>summary{cursor:pointer;list-style:none;color:#536381;font-size:12px;display:flex;align-items:center;gap:6px;min-height:28px;padding:3px 6px;border-radius:7px;user-select:none}
@@ -50,20 +56,25 @@ html[data-preview-theme="light"] body{background:#f4f6fa;color:#28354b}
     <div class="preview-identity"><strong>AI VIP Share</strong><span class="preview-tag">虚构数据 · 仅供评审</span></div>
     <label class="preview-scene" for="preview-scene">场景
       <select id="preview-scene">
-        <option value="development">开发实验（非安装版）</option><option value="connect">首次连接服务</option><option value="first">首次安装 · 无账号</option>
-        <option value="empty">已绑定账号 · 无权益</option>
-        <option value="unconfigured">会员服务未配置</option>
-        <option value="error">会员服务连接异常</option>
-        <option value="member">会员权益有效</option>
-        <option value="expired">会员已到期</option>
+        <option value="connect">首次打开 · 待激活</option>
+        <option value="session">已激活 · 可登录网站</option>
+        <option value="expired">会员已到期 · 待续期</option>
         <option value="link">专属激活链接待确认</option>
-        <option value="permission">缺少代理授权</option>
-        <option value="proxy-on">代理已启用</option>
-        <option value="conflict">代理控制权冲突</option>
-        <option value="stop-pending">STOP 结果未知</option>
-        <option value="session">网站登录测试</option>
+        <optgroup label="需要处理的状态">
+          <option value="unconfigured">会员服务未配置</option>
+          <option value="error">会员服务连接异常</option>
+          <option value="first">会员账号未关联</option>
+          <option value="member">会员有效 · 缺网站分配</option>
+          <option value="recovery">兑换回执待核对</option>
+        </optgroup>
         <optgroup label="回归测试补充">
-          <option value="redeem">兑换全流程</option><option value="recovery">兑换回执待核对</option><option value="quota">额度会员</option>
+          <option value="development">开发实验（非安装版）</option>
+          <option value="empty">已绑定账号 · 无权益</option>
+          <option value="permission">缺少代理授权</option>
+          <option value="proxy-on">代理已启用</option>
+          <option value="conflict">代理控制权冲突</option>
+          <option value="stop-pending">STOP 结果未知</option>
+          <option value="redeem">兑换全流程</option><option value="quota">额度会员</option>
           <option value="guest">无账号</option><option value="offline">旧版未接入</option>
         </optgroup>
       </select>
@@ -78,7 +89,6 @@ html[data-preview-theme="light"] body{background:#f4f6fa;color:#28354b}
           <select id="preview-theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
         </label>
         <div class="control"><span>会员连接</span><button id="preview-member-failure" aria-pressed="false" type="button">模拟会员查询中断</button></div>
-        <div class="control"><span>兑换输入</span><button id="preview-fill-code" type="button">填入体验激活码</button></div>
         <label class="control" for="preview-cookie">下一次 Cookie 回执
           <select id="preview-cookie"><option value="success">全部写入成功</option><option value="partial">部分成功</option><option value="unknown">结果未知</option></select>
         </label>
@@ -89,6 +99,11 @@ html[data-preview-theme="light"] body{background:#f4f6fa;color:#28354b}
       </div>
       <p id="preview-note" role="status" aria-live="polite">场景来自隔离数据。会员权益、Cookie 与代理操作均不涉及真实账号或浏览器设置。</p>
     </details>
+    <div class="preview-start">
+      <span id="preview-start-note">体验激活码 <code>DEMO-VIP-01</code></span>
+      <button id="preview-fill-code" type="button">填入体验码</button>
+      <a id="preview-start-link" href="./" hidden>体验激活流程</a>
+    </div>
   </div>
   <main class="stage" aria-label="与正式 React 相同的会员产品界面">
     <div class="frame" id="preview-frame">

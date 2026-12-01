@@ -117,7 +117,9 @@ if(gemini){
 }
 await size(800);assert(await p.evaluate(()=>window.queueFixture.fit()),'queue disappeared on resize');
 await step(1600);await step(1600);reply=await state();
-assert(reply.sends.length===1&&reply.draft===''&&reply.reason.includes('回复完成'),'second message dispatched before first reply completed');
+assert(reply.sends.length===1&&reply.draft===''&&reply.items.length===1&&
+  reply.items[0].text===expected[1]&&reply.items[0].state==='queued',
+  'second message must remain queued until the first reply completes');
 await finishReply();await step(0);await step(1200);await step(1200);await step(0);await step(0);
 const second=await state();
 assert(second.sends.join('|')===expected.join('|')&&second.items.length===0,'second message not sent exactly once after reply');

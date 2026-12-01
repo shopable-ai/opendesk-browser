@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  resolveBrowserEdition,resolveDevelopmentBrowserEdition,compilerResourcesForEdition,editionOutputName,
+  resolveBrowserEdition,resolveDevelopmentBrowserEdition,editionOutputName,
   editionRecord,editionRecordText,readEditionRecord,DEVELOPER_BROWSER_NAME,
   STANDARD_BROWSER_NAME,BROWSER_MENU_SHORT_NAME,deriveDeveloperBrowserName
 } from '../../scripts/browser-editions-r245.mjs';
@@ -9,18 +9,16 @@ import {PAGE_BROWSER_PRIVATE_FILES} from '../../src/libs/page-frameworks/contrac
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
-test('R24.5 Standard is the default and ships zero browser compiler assets',()=>{
+test('Standard is the default production edition and declares browser compilation',()=>{
   assert.equal(resolveBrowserEdition(undefined),'standard');
-  assert.deepEqual(compilerResourcesForEdition('standard'),[]);
   assert.equal(editionOutputName('production','standard'),'production');
   assert.equal(editionOutputName('development','standard'),'development');
   assert.deepEqual(editionRecord('standard'),{
-    format:'opendesk.browser-edition.v1',edition:'standard',browserComponentCompiler:false
+    format:'opendesk.browser-edition.v1',edition:'standard',browserComponentCompiler:true
   });
 });
-test('R24.5 Developer bundles exactly the pinned browser compiler closure',()=>{
+test('Developer keeps its identity and both editions use pinned browser compiler inputs',()=>{
   const expected=PAGE_BROWSER_PRIVATE_FILES;
-  assert.equal(compilerResourcesForEdition('developer'),expected);
   // Check each real source against its reviewed size/hash. A historical
   // aggregate total becomes stale after a reviewed linker/helper update.
   assert.equal(expected.length,9);
@@ -43,7 +41,8 @@ test('R24.5 malformed or cross-edition resource markers fail closed',()=>{
   for(const edition of ['standard','developer'])
     assert.equal(readEditionRecord(editionRecordText(edition)),edition);
   for(const input of ['{}','{"edition":"developer"}','garbage',
-    editionRecordText('developer').replace('"browserComponentCompiler": true','"browserComponentCompiler": false')])
+    ...['standard','developer'].map(edition=>
+      editionRecordText(edition).replace('"browserComponentCompiler": true','"browserComponentCompiler": false'))])
     assert.throws(()=>readEditionRecord(input),/E_BROWSER_EDITION_RECORD/);
   assert.throws(()=>resolveBrowserEdition('full'),/E_BROWSER_EDITION/);
   assert.throws(()=>editionOutputName('production1','standard'),/E_BROWSER_EDITION_MODE/);
@@ -54,6 +53,6 @@ test('Daily source development retains JSX/SFC while explicit Standard and packa
   assert.equal(resolveDevelopmentBrowserEdition('developer'),'developer');
   assert.equal(resolveDevelopmentBrowserEdition('standard'),'standard');
   assert.equal(resolveBrowserEdition(undefined),'standard');
-  assert.equal(compilerResourcesForEdition(resolveDevelopmentBrowserEdition(undefined)),PAGE_BROWSER_PRIVATE_FILES);
+  assert.equal(editionRecord(resolveDevelopmentBrowserEdition(undefined)).browserComponentCompiler,true);
   assert.throws(()=>resolveDevelopmentBrowserEdition('full'),/E_BROWSER_EDITION/);
 });

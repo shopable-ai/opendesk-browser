@@ -395,47 +395,50 @@ export async function runQueue({assets,fixed,createRemote}={}) {
       edit(id){
         if(blocked()||view?.hasRecovery())return false;
         const state=engine.view(),item=state.items.find(x=>x.id===id);
-        if(item?.state==='unknown'){
-          const snap=site.inspect();
-          if(!snap.ok||snap.route!==state.route||snap.draft!==item.text||snap.rich){
-            notify('无法确认此条尚未发送，请核对原对话；不会自动重发');return false;
-          }
-          pending={kind:'prepared',id,text:item.text,before:remember(snap)};
-          try{write(()=>snap.editor?.focus?.());}
-          catch{recover(pending,'聚焦输入框时发生异常，请复制原文核对');pending=null;return false;}
-          notify('等待核对原输入框草稿，尚未取消排队');return true;
-        }
-        if(!item || state.inFlight || ['unknown','sending','confirmed'].includes(item.state)){
-          notify('这条消息正在发送或结果未知，暂不能取回');return false;
+        const uncertain=item?.state==='unknown';
+        if(!item||(!uncertain&&(state.inFlight||['sending','confirmed'].includes(item.state)))){
+          notify('当前队列状态暂不能取回这条消息');return false;
         }
         const snap=site.inspect();
         if(!snap.ok||snap.route!==state.route){
           notify('请返回原对话后再取回');return false;
         }
-        if(snap.rich||snap.draft!==''){
-          notify('输入框已有草稿或附件，请先发送或加入队列');
-          snap.editor?.focus();return false;
+        if(snap.composing||snap.rich||(snap.draft!==''&&!(uncertain&&snap.draft===item.text))){
+          notify('请先处理发送框中的草稿、附件或输入法，再编辑这条消息');return false;
         }
-        const transfer={kind:'reclaim',id,text:item.text,before:remember(snap)};
-        pending=transfer;
-        if(item.state!=='paused'&&!engine.pause(id)){pending=null;return false;}
-        if(!checkpoint()){
-          pending=null;notify('队列缓存写入失败，消息已保留在队列');return false;
+        if(uncertain&&snap.draft===item.text){
+          const before=remember(snap);
+          const prepared=engine.canReclaimPrepared(id);
+          try{write(()=>snap.editor?.focus?.());}
+          catch{reportError('无法聚焦发送框，原文仍在队列');return false;}
+          const focused=site.inspect();
+          if(!sameComposer(before,focused)||focused.rich||focused.composing||focused.draft!==item.text){
+            reportError('发送框已变化，原文仍在队列');return false;
+          }
+          if(prepared){
+            pending={kind:'prepared',id,text:item.text,before};
+            notify('等待核对原输入框草稿，尚未取消排队');
+          }else notify('原文已在发送框。请核对原对话后再决定是否发送');
+          return true;
+        }
+        const transfer=uncertain?null:{kind:'reclaim',id,text:item.text,before:remember(snap)};
+        if(transfer){
+          pending=transfer;
+          if(item.state!=='paused'&&!engine.pause(id)){pending=null;return false;}
+          if(!checkpoint()){
+            pending=null;notify('队列缓存写入失败，消息已保留在队列');return false;
+          }
         }
         let result;
         try{result=write(()=>site.reclaimToComposer(item.text,snap));}
-        catch{recover(transfer,'取回草稿时发生异常，请复制原文核对');pending=null;return false;}
+        catch{result={ok:false,mayHaveWritten:true,reason:'取回草稿时发生异常，原文仍在队列'};}
         if(!result.ok){
           pending=null;
-          if(result.mayHaveWritten)recover(transfer,result.reason||'取回未确认，请复制原文');
-          notify(result.reason||'无法安全取回，请检查输入框');return false;
+          if(transfer&&result.mayHaveWritten)recover(transfer,result.reason||'取回未确认，请复制原文');
+          reportError(result.reason||'无法安全取回，请检查输入框');return false;
         }
-        notify('草稿已写入，等待下一轮核对后取消排队');return true;
-      },
-      saveRecoveryEdit(input){
-        if(pending||site.currentRoute()?.route!==input.route)
-          return {ok:false,reason:'当前会话或草稿交接状态已变化，未保存'};
-        return engine.saveRecoveryEdit(input);
+        notify(uncertain?'原文已填入发送框。请核对原对话后再决定是否发送':'草稿已写入，等待下一轮核对后取消排队');
+        return true;
       },
       remove(id){
         const state=engine.view();
@@ -680,11 +683,10 @@ export async function runQueue({assets,fixed,createRemote}={}) {
         const flight=engine.view().inFlight;
         let nextCheckIn;
         const ticked=attempt(()=>{
-          const recoveryEditing=view.isRecoveryEditing?.()===true;
-          const canSubmit=dispatchAllowed&&!checkFailed&&placed&&(!deepseek||!!snap?.route)&&!pending&&!directSend&&!recovery&&!recoveryEditing&&
+          const canSubmit=dispatchAllowed&&!checkFailed&&placed&&(!deepseek||!!snap?.route)&&!pending&&!directSend&&!recovery&&
             engine.view().phase!=='unknown'&&checkpoint();
           const submitBlockReason=!dispatchAllowed?'本轮没有发送授权':checkFailed?'本轮队列检查异常':!placed?'队列控件尚未安全显示':
-            pending?'草稿交接尚未确认':recovery?'恢复草稿尚待核对':recoveryEditing?'正在编辑暂停草稿':'队列缓存未保存';
+            pending?'草稿交接尚未确认':recovery?'恢复草稿尚待核对':'队列缓存未保存';
           nextCheckIn=engine.tick({canSubmit,submitBlockReason});
         },'queue-check');
         const afterTick=engine.view(),nextFlight=afterTick.inFlight;

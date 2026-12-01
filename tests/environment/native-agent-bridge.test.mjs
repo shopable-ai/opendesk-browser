@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeAgentService} from '../../src/native-agent/service-worker.js';
+import {LOCAL_AGENT_NATIVE_VERSION} from '../../src/native-agent/local-agent-service.js';
+import {LOCAL_AGENT_PROTOCOL} from '../../src/native-agent/local-agent-command.js';
 import {AGENT_LEDGER_KEY,AGENT_ENABLED_KEY,AGENT_LAST_CONNECTED_AT_KEY} from '../../src/native-agent/protocol.js';
 
 const drain=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -20,7 +22,7 @@ function mock({enabled=true,granted=true,lastConnectedAt=null}={}){
       getURL:page=>'chrome-extension://abcdefghijklmnopabcdefghijklmnop/'+page,
       connectNative:()=>{native={onMessage:event(),onDisconnect:event(),
         postMessage:msg=>responses.push(msg),disconnect(){this.onDisconnect.fire();}};return native;}},
-    permissions:{contains:async()=>granted,onRemoved:event()},
+    permissions:{contains:async()=>granted,onRemoved:event(),onAdded:event()},
     storage:{local:{get:async key=>({[key]:structuredClone(stored[key])}),
       set:async values=>Object.assign(stored,structuredClone(values))}}
   };
@@ -89,6 +91,30 @@ test('managed service negotiation uses the original port and retires requests on
     assert.equal(f.service.managedServices.state().connected,false);
     assert.deepEqual(f.service.managedServices.state().services,[]);
   }
+});
+test('Local Agent requires the revocable Native protocol on the original port',async t=>{
+  for(const localAgentVersion of [undefined,1,2,3,LOCAL_AGENT_NATIVE_VERSION,LOCAL_AGENT_NATIVE_VERSION+1,String(LOCAL_AGENT_NATIVE_VERSION)]){
+    const f=mock();t.after(()=>f.service.dispose());await f.service.ready;
+    f.native().onMessage.fire({v:1,kind:'hello',localAgentVersion});
+    const welcome=f.responses.find(row=>row.kind==='welcome');
+    assert.equal(welcome.localAgentVersion,localAgentVersion===LOCAL_AGENT_NATIVE_VERSION?LOCAL_AGENT_NATIVE_VERSION:undefined);
+    assert.equal(f.responses.length,1);
+    assert.deepEqual(f.requests,[]);
+  }
+});
+test('removal before Native hello preserves v7 negotiation and orders revoke before regrant',async t=>{
+  const f=mock();t.after(()=>f.service.dispose());await f.service.ready;
+  const calls=[];
+  f.api.permissions.contains=async rule=>{calls.push(rule);return true;};
+  f.api.permissions.onRemoved.fire({origins:['*://*.chatgpt.com/*']});
+  f.api.permissions.onAdded.fire({origins:['https://chatgpt.com/*']});
+  f.native().onMessage.fire({v:1,kind:'hello',localAgentVersion:LOCAL_AGENT_NATIVE_VERSION,localAgentRegrantVersion:1,workflowAiVersion:1});
+  await drain();
+  assert.deepEqual(f.responses.map(frame=>frame.kind),['welcome','local-agent.revoke','local-agent.regrant']);
+  assert.deepEqual(f.responses[1],{v:1,kind:'local-agent.revoke',protocol:LOCAL_AGENT_PROTOCOL});
+  assert.equal(f.responses[0].localAgentVersion,LOCAL_AGENT_NATIVE_VERSION);
+  assert.equal(f.responses[0].workflowAiVersion,1);
+  assert.deepEqual(calls,[{origins:['https://chatgpt.com/*']}]);
 });
 test('trusted Side Panel shows and changes the same Native connection without redirecting',async t=>{
  const f=mock({enabled:false});t.after(()=>f.service.dispose());await f.service.ready;

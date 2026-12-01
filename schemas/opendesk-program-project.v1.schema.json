@@ -243,6 +243,7 @@
               }
             },
             "paramsSchema": {
+              "description": "Legacy Controller parameter schema. Required without a parameter header in the entry source. Omit when the entry declares OpenDeskParams.",
               "type": "object"
             },
             "deadlineMs": {
@@ -253,8 +254,7 @@
           },
           "required": [
             "siteOrigins",
-            "permissions",
-            "paramsSchema"
+            "permissions"
           ]
         }
       ],

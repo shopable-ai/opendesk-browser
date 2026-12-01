@@ -39,7 +39,7 @@ async function fixture({withImportHost=false,pageId='reader'}={}){
     pageRules:{matches:['https://example.com/*']}}};
   const store={[SIDEBAR_TOOL_STORE]:[app],[SIDEBAR_TOOL_ENABLE_STORE]:{[app.id]:true}};
   const changes=new Set(),connections=new Set(),calls=[];
-  let lastNativeEvent;
+  let lastNativeEvent,importAvailable=true;
   const importView=withImportHost?createSidebarToolsView():null;
   const importRoot=importView?createRoot(document.getElementById('tool-root')):null;
   if(importView){
@@ -105,10 +105,14 @@ async function fixture({withImportHost=false,pageId='reader'}={}){
   const sidebarTools={openTool:id=>{calls.push({action:'open',id});return true;},
     openSettings:id=>calls.push({action:'settings',id}),openImport:()=>{
       calls.push({action:'import'});
+      if(!importAvailable)return false;
       if(importView)importView.patch('sidebar-tool-import',{hidden:false});
       return true;
     },
-    openImportFiles:files=>{calls.push({action:'drop',names:Array.from(files).map(file=>file.name)});return true;},
+    openImportFiles:files=>{
+      calls.push({action:'drop',names:Array.from(files).map(file=>file.name)});
+      return importAvailable;
+    },
     openOfficialReview:()=>false,
     uninstallFromList(id,baseline,event){
       eventCall('app-uninstall',id,event);
@@ -130,6 +134,7 @@ async function fixture({withImportHost=false,pageId='reader'}={}){
     installedApps:()=>store[SIDEBAR_TOOL_STORE],
     pageInstalled:()=>pageInstalled,nativeEvent:()=>lastNativeEvent,
     setCorrupt:value=>{corrupt=value;},setAckOnly:value=>{ackOnly=value;},
+    setImportAvailable:value=>{importAvailable=value;},
     setScriptsAllowed:value=>{scriptsAllowed=value;},
     hold:()=>{holdToggle=true;},release:()=>finishToggle(),
     dispose(){controller.dispose();importRoot?.unmount();root.unmount();},
@@ -458,11 +463,12 @@ test('React orphaned cleanup recovery retains trusted native events while catalo
 
 
 test('Extension tab accepts a native file drag and forwards only files to its trusted installer',options,async t=>{
-  const page=await browserFixture(t);
+  const page=await browserFixture(t,{withImportHost:true});
   await page.evaluate(()=>{
     const target=document.getElementById('extension-center-list-view');
     const data=new DataTransfer();
     data.items.add(new File(['{"format":"sample"}'],'demo.opendesk-tool.json',{type:'application/json'}));
+    fixture.setImportAvailable(false);
     window.dragFixture={target,data};
     target.dispatchEvent(new DragEvent('dragenter',{bubbles:true,cancelable:true,dataTransfer:data}));
   });
@@ -476,6 +482,13 @@ test('Extension tab accepts a native file drag and forwards only files to its tr
   assert.deepEqual(await page.evaluate(()=>fixture.calls.filter(c=>c.action==='drop')
     .map(c=>c.names)),[['demo.opendesk-tool.json']]);
   assert.equal(await page.evaluate(()=>fixture.calls.some(c=>c.action==='install')),false);
+  await page.locator('#extension-center-status').filter({hasText:'当前无法打开扩展安装器'}).waitFor();
+  await page.evaluate(()=>fixture.setImportAvailable(true));
+  await page.locator('#extension-center-more').click();
+  await page.locator('#extension-center-import').click();
+  await page.locator('#sidebar-tool-import-close').click();
+  assert.doesNotMatch(await page.locator('#extension-center-status').textContent(),/当前无法打开扩展安装器/,
+    'the successful retry clears the previous installer error');
   await page.evaluate(()=>{
     const target=document.getElementById('extension-center-list-view');
     const data=new DataTransfer();data.setData('text/plain','ordinary text');

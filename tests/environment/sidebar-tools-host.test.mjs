@@ -569,7 +569,7 @@ test('installed Bookmark UI opens without a catalog and provenance edits do not 
 });
 
 test('the host gear opens the admitted fixed app settings in the current mount', async t=>{
-  const tool=JSON.parse(await readFile('projects/tab-shelf/tab-shelf.opendesk-tool.json','utf8'));
+  const tool=JSON.parse(await readFile('projects/tab-depot/tab-shelf.opendesk-tool.json','utf8'));
   const original=globalThis.__opendeskTrustedTabShelfUI;
   let back,open,mounts=0,disposed=0;
   globalThis.__opendeskTrustedTabShelfUI={matches:row=>row.id===tool.id,mount({onSettingsBack}){
@@ -1452,6 +1452,43 @@ test('Host Back preserves a busy sandbox while returning to the list and other t
   assert.equal(f.runtime.frameRoot.children.length,0,'ordinary close resumes only after confirmed idle');
 });
 
+test('manual import from the extension list preserves a parked sandbox and its draft',async t=>{
+  const f=await hostFixture(t);
+  const {host,elements,frame,store}=f;
+  const other={...sample,id:'other-app'};
+  const file=tool=>({name:tool.id+'.opendesk-tool.json',text:async()=>JSON.stringify(tool)});
+  const confirm=()=>f.emit(elements['sidebar-tool-install'],'click',{isTrusted:true});
+  editMessage(f,{dirty:true,busy:false});
+  assert.equal(host.openImport(),false,'a foreground editor still owns the workspace');
+  f.emit(elements['sidebar-tool-back'],'click');
+
+  assert.equal(host.openImportFiles([file(other)]),true);
+  await settle(()=>elements['sidebar-tool-preview-title'].textContent===other.title&&
+    !elements['sidebar-tool-install'].disabled);
+  assert.deepEqual(store.get(SIDEBAR_TOOL_STORE),[sample]);
+  f.emit(elements['sidebar-tool-import-close'],'click');
+  assert.equal(elements['sidebar-tool-import'].hidden,true);
+  assert.deepEqual(store.get(SIDEBAR_TOOL_STORE),[sample]);
+
+  assert.equal(host.openImport(),true);
+  f.selectFile(file({...sample,version:'2.0.0'}));
+  await settle(()=>elements['sidebar-tool-preview-version'].textContent==='v2.0.0'&&
+    !elements['sidebar-tool-install'].disabled);
+  confirm();
+  await settle(()=>/未保存/.test(elements['sidebar-tool-file-error'].textContent));
+  assert.deepEqual(store.get(SIDEBAR_TOOL_STORE),[sample]);
+
+  f.selectFile(file(other));
+  await settle(()=>elements['sidebar-tool-preview-version'].textContent==='v'+other.version&&
+    !elements['sidebar-tool-install'].disabled);
+  confirm();
+  await settle(()=>elements['sidebar-tool-import'].hidden&&
+    store.get(SIDEBAR_TOOL_STORE).some(tool=>tool.id===other.id));
+  assert.equal(host.isDirty(),true);
+  assert.equal(host.openTool(sample.id),f.loaded.instance);
+  assert.equal(f.runtime.frameRoot.firstElementChild,frame);
+});
+
 for(const destination of ['list','develop'])
 test(`sidebar navigation to ${destination} preserves a sandbox draft without review`,async t=>{
   const other={...sample,id:'other-app'};
@@ -2197,6 +2234,18 @@ test('own PC page denies a plain window message without its private click port',
   assert.equal(created.length,0);
   assert.equal(f.frame.contentWindow.sent.find(row=>row.requestId==='1').error.code,'E_USER_GESTURE_REQUIRED');
 });
+test('Video SVIP official opening reaches its gesture gate before generic tool dispatch',async t=>{
+  const tool=await officialToolFixture('video-svip');
+  const opened=[];
+  const f=await hostFixture(t,{tool,store:new Map([[SIDEBAR_TOOL_STORE,[tool]]]),configureApi(api){
+    api.tabs={create:async params=>{opened.push(params);}};
+  }});
+  f.ask('videoSVIP.openOfficial',{revision:'01234567'.repeat(8)});
+  await settle(()=>f.frame.contentWindow.sent.some(row=>row.requestId==='1'));
+  const reply=f.frame.contentWindow.sent.find(row=>row.requestId==='1');
+  assert.equal(reply.error?.code,'E_USER_GESTURE_REQUIRED');
+  assert.deepEqual(opened,[]);
+});
 test('Video SVIP epoch revocation disconnects the DOM-reading watch before old signals can run',async t=>{
   const tool=await officialToolFixture('video-svip');
   const release=(await officialFixtures()).catalog.apps.find(row=>row.toolId===tool.id);
@@ -2208,11 +2257,14 @@ test('Video SVIP epoch revocation disconnects the DOM-reading watch before old s
   const page={status:'available',windowId:1,tabId:4,frameId:0,documentId:'svip-doc',
     url:'https://v.qq.com/x/cover/test/abc.html',origin:'https://v.qq.com'};
   const target={snapshot:page,capture:()=>({...page}),revalidate:async()=>page};
-  const connections=new Set(),messages=new Set(),disconnects=new Set();
+  const connections=new Set(),messages=new Set(),disconnects=new Set(),receipts=[];
+  const unrelatedMessages=new Set();
+  let confirmListening;
   let disconnected=false;
   const port={name:'opendesk.video-svip.watch.v1',
     sender:{id:'test',frameId:0,tab:{id:4},documentId:'svip-doc'},
     onMessage:{addListener:fn=>messages.add(fn)},onDisconnect:{addListener:fn=>disconnects.add(fn)},
+    postMessage(message){receipts.push(message);},
     disconnect(){if(disconnected)return;disconnected=true;for(const fn of disconnects)fn();}};
   const f=await hostFixture(t,{tool,store,target,configureApi(api){
     api.runtime.id='test';
@@ -2221,14 +2273,29 @@ test('Video SVIP epoch revocation disconnects the DOM-reading watch before old s
     api.webNavigation={getAllFrames:async()=>[{...page}]};
     api.scripting={executeScript:async req=>{
       assert.equal(req.args[0],'watch-on');
+      const unrelated={...port,onMessage:{addListener:fn=>unrelatedMessages.add(fn)},
+        postMessage(){assert.fail('unrelated nonce took the receiver slot');}};
+      for(const fn of connections)fn(unrelated);
+      for(const fn of unrelatedMessages)fn({nonce:'unrelated',kind:'ready'});
       for(const fn of connections)fn(port);
+      assert.deepEqual(receipts,[]);
       for(const fn of messages)fn({nonce:req.args[2],kind:'ready'});
-      return [{frameId:0,documentId:'svip-doc',result:{ok:true,watching:true}}];
+      assert.deepEqual(receipts,[{nonce:req.args[2],kind:'accepted'}]);
+      confirmListening=()=>{for(const fn of messages)fn({nonce:req.args[2],kind:'observing'});};
+      return [{frameId:0,documentId:'svip-doc',result:{ok:true,started:true}}];
     }};
   }});
+  for(const fn of connections)fn(port);
+  assert.equal(disconnected,false,'a non-owning extension document leaves the observer port alone');
+  assert.equal(messages.size,0,'a non-owning extension document never claims the observer');
   f.ask('videoSVIP.watch',{},'svip-watch');
-  await settle(()=>f.frame.contentWindow.sent.some(row=>row.requestId==='svip-watch'));
+  await settle(()=>Boolean(confirmListening));
+  assert.equal(f.frame.contentWindow.sent.some(row=>row.requestId==='svip-watch'),false);
+  f.ask('videoSVIP.watch',{},'svip-watch-overlap');
+  confirmListening();
+  await settle(()=>f.frame.contentWindow.sent.some(row=>row.requestId==='svip-watch-overlap'));
   assert.equal(f.frame.contentWindow.sent.find(row=>row.requestId==='svip-watch').ok,true);
+  assert.equal(f.frame.contentWindow.sent.find(row=>row.requestId==='svip-watch-overlap').ok,true);
   assert.equal(disconnected,false);
   const epochs={[tool.id]:'svip-revoked'};store.set(TOOL_REVOCATION_EPOCHS_STORE,epochs);
   f.changeStorage({[TOOL_REVOCATION_EPOCHS_STORE]:{newValue:epochs}});

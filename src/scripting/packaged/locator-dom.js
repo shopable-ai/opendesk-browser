@@ -153,6 +153,32 @@ function editableHost(el) {
   return el.isContentEditable === true && ['', 'true', 'plaintext-only'].includes(value) &&
     !el.parentElement?.isContentEditable;
 }
+// A plain paragraph editor can render extra layout newlines in innerText.
+// Decode only a complete, unambiguous P/text structure; never normalize bytes
+// or ignore mixed nodes. Other rich structures retain rendered-text checking.
+function paragraphText(el, win) {
+  const paragraphs = Array.from(el.childNodes);
+  if (!paragraphs.length || paragraphs.some(p => p.nodeType !== 1 || tag(p) !== 'p')) return null;
+  const lines = [];
+  for (const paragraph of paragraphs) {
+    if (!visible(paragraph, win) || paragraph.getAttribute('contenteditable') === 'false') return null;
+    const children = Array.from(paragraph.childNodes);
+    if (children.length === 1 && children[0].nodeType === 1 && tag(children[0]) === 'br') {
+      const br = children[0], style = win.getComputedStyle(br);
+      if (br.hidden || br.getAttribute('contenteditable') === 'false' || style.display === 'none' ||
+          style.visibility === 'hidden' || style.visibility === 'collapse') return null;
+      lines.push('');
+    }
+    else if (children.every(node => node.nodeType === 3)) lines.push(children.map(node => node.textContent).join(''));
+    else return null;
+  }
+  return lines.join('\n');
+}
+function editableValue(el, win) {
+  const children = Array.from(el.childNodes);
+  if (children.every(node => node.nodeType === 3)) return children.map(node => node.textContent).join('');
+  return paragraphText(el, win);
+}
 function actionability(el, op, doc, win) {
   const action = op.action;
   if (!visible(el, win)) return 'E_ELEMENT_NOT_VISIBLE';
@@ -221,6 +247,11 @@ export function createLocatorDOM({document:doc, window:win, check = () => {}}) {
     if (op.action === 'getAttribute') return el.getAttribute(op.name);
     if (op.action === 'innerText') return el.innerText ?? el.textContent ?? '';
     if (op.action === 'inputValue') {
+      if (editableHost(el)) {
+        const value = editableValue(el, win);
+        if (value === null) throw new PageError('E_INPUT_TARGET_UNSUPPORTED', 'Editable value requires plain text or plain paragraphs');
+        return value;
+      }
       if (!['input','textarea','select'].includes(tag(el))) throw new PageError('E_INPUT_TARGET_UNSUPPORTED');
       return el.value;
     }
@@ -314,7 +345,7 @@ export function createLocatorDOM({document:doc, window:win, check = () => {}}) {
       if (doc.activeElement !== el || typeof doc.execCommand !== 'function')
         return {committed:true, stateReached:false};
       const text = () => el.innerText ?? el.textContent ?? '';
-      const reached = () => text() === op.value || text() === op.value + '\n';
+      const reached = () => text() === op.value || text() === op.value + '\n' || editableValue(el, win) === op.value;
       if (reached()) return {committed:true};
       const selection = doc.getSelection?.(), range = doc.createRange?.();
       if (!selection || !range) return {committed:true, stateReached:false};

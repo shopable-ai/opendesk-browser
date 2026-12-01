@@ -15,8 +15,9 @@ const bundled=await build({entryPoints:[entry],bundle:true,write:false,format:'i
 const deferred=()=>{let resolve;return {promise:new Promise(ok=>{resolve=ok;}),resolve:value=>resolve(value)};};
 const tick=()=>new Promise(ok=>setImmediate(ok));
 const eventBus=()=>{const listeners=new Set();return {listeners,addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f)};};
-function fixture({surface='panel',pendingMenu=false,lateAck=false,dependencyOverrides={}}={}){
-  const tab=deferred(),context=deferred(),ready=deferred(),preview=deferred(),menu=deferred(),ack=deferred(),calls=[];
+function fixture({surface='panel',pendingMenu=false,lateAck=false,savedTab=null,dependencyOverrides={}}={}){
+  const tab=deferred(),context=deferred(),tabPreference=deferred(),ready=deferred(),preview=deferred(),menu=deferred(),ack=deferred(),calls=[];
+  const mount={hidden:false};
   const disposable=()=>({dispose(){},resourceSnapshot:()=>({subscriptions:0})});
   const toolView=createSidebarToolsView();
   const actions={},view={actions,field:()=>({}),setText(){},action:f=>f,dispose(){}};
@@ -24,7 +25,7 @@ function fixture({surface='panel',pendingMenu=false,lateAck=false,dependencyOver
     openTool:(_id,options)=>{calls.push('openTool');options?.launchGate?.then(()=>calls.push('gate-open'),()=>calls.push('gate-reject'));return 'tool-instance';},
     openReadOnlyPreview:()=>calls.push('preview')};
   let toolsVisibility,shellOptions,panelNavigation;
-  const task={...disposable(),navigate:destination=>{toolsVisibility?.(destination==='tools',destination);return true;},
+  const task={...disposable(),navigate:destination=>{calls.push('navigate:'+destination);toolsVisibility?.(destination==='tools',destination);return true;},
     connectToolsView:listener=>{toolsVisibility=listener;},showCatalogPage:()=>calls.push('catalog')};
   const dependencies={};
   for(const names of imports.values())for(const name of names)dependencies[name]=()=>disposable();
@@ -32,7 +33,9 @@ function fixture({surface='panel',pendingMenu=false,lateAck=false,dependencyOver
     createCurrentPageTarget:()=>({...disposable(),snapshot:{windowId:1}}),
     createDeveloperView:()=>view,createMyWorkbenchView:()=>view,createSidebarToolsView:()=>toolView,
     createScriptEditor:()=>({...disposable(),host:{},connectLocalProjects(){}}),
-    createSidebarTabMemory:()=>({...disposable(),record(){},restore:async()=>calls.push('restore')}),
+    createSidebarTabMemory:({selectTab})=>({...disposable(),record(){},async restore(){
+      calls.push('restore');if(savedTab)selectTab(await tabPreference.promise);
+    }}),
     mountSidebarApp:(_document,options)=>{shellOptions=options;return {...disposable(),renderNavigation(){},connectWorkflowPage(){},connectMyAgent(){}};},
     MARKET_PANEL_NAV_PROTOCOL:'opendesk.market.panel-navigation.v1',
     UPDATE_NOTICE_PROTOCOL:'opendesk.update-notice.v1',
@@ -42,11 +45,13 @@ function fixture({surface='panel',pendingMenu=false,lateAck=false,dependencyOver
     requestedToolId:()=>surface==='tool'||surface==='app'?'quick-notes':null,
     requestedOwnPageTarget:()=>null,takeWebFeaturesHelp:()=>false,
     APP_DOCUMENT_PATHNAME:'/app.html',
+    SIDEPANEL_DOCUMENT_PATH:'sidepanel.html',
     createExtensionCenter:()=>{
       calls.push('extension-center');
       if(surface==='app')throw new Error('E_REACT_LIST_OWNERSHIP');
       return {refresh:()=>calls.push('extension-refresh'),dispose:()=>calls.push('extension-dispose'),
-        onSidePanelVerified:()=>calls.push('extension-panel-verified'),
+        onPanelContextResolved:()=>calls.push('extension-panel-verified'),
+        prepareDetailRestore:()=>calls.push('extension-prepare-detail'),
         restoreLastDetail:async()=>calls.push('extension-restore-detail'),cancelDetailRestore(){},exitDetail(){}};
     },
     requestedPreviewId:()=>surface==='preview'?'preview-r37':null,
@@ -59,7 +64,8 @@ function fixture({surface='panel',pendingMenu=false,lateAck=false,dependencyOver
       calls.push('session-read');return key==='preview-key'?preview.promise:pendingMenu?menu.promise:{};
     },remove:async()=>calls.push('preview-remove')}}};
   const window=new EventTarget();
-  const document=Object.assign(new EventTarget(),{documentElement:{dataset:{}}});
+  const document=Object.assign(new EventTarget(),{documentElement:{dataset:{}},
+    getElementById:id=>id==='opendesk-react-app'?mount:null});
   const sandbox={dependencies,window,chrome:api,URL,console,crypto:globalThis.crypto,
     location:{href:`chrome-extension://r37/${surface==='app'?'app':'sidepanel'}.html?hostInstanceId=00000000-0000-4000-8000-000000000001${surface==='preview'?'&previewId=preview-r37':''}`},
     __opendeskAppPageBound:surface==='app',
@@ -72,7 +78,7 @@ function fixture({surface='panel',pendingMenu=false,lateAck=false,dependencyOver
   Object.assign(dependencies,dependencyOverrides);
   vm.createContext(sandbox);vm.runInContext(bundled.outputFiles[0].text,sandbox);
   sandbox.ToolShell.initToolShell();
-  return {tab,context,ready,preview,menu,ack,calls,api,toolView,tools,dependencies,
+  return {tab,context,tabPreference,mount,ready,preview,menu,ack,calls,api,toolView,tools,dependencies,
     receiveNavigation:request=>panelNavigation.onNavigate(request),navigateTools:()=>task.navigate('tools'),
     reviewUpdate:row=>shellOptions.onOpenUpdateReview(row),
     close:()=>window.dispatchEvent(new Event('pagehide'))};
@@ -192,6 +198,7 @@ test('PC-to-Side Panel receiver accepts ignored candidates and retains fresh pro
 });
 test('bound app.html opens its installed ToolHost without a Side Panel list controller',async()=>{
   const f=fixture({surface:'app'});f.tab.resolve({id:2});f.context.resolve(false);f.ready.resolve();await tick();
+  assert.equal(f.mount.hidden,false);
   assert.equal(f.calls.filter(x=>x==='openTool').length,1);
   assert.equal(f.calls.includes('extension-center'),false);
   assert.equal(f.calls.includes('extension-refresh'),false);
@@ -207,6 +214,21 @@ test('Side Panel shell retains the Extension Center controller and disposes it',
     ['extension-panel-verified','restore','extension-restore-detail']);
   f.navigateTools();assert.equal(f.calls.filter(x=>x==='extension-refresh').length,1);
   f.close();assert.equal(f.calls.filter(x=>x==='extension-dispose').length,1);
+});
+test('Side Panel prepares detail restoration before showing the remembered Extensions tab',async()=>{
+  const f=fixture({savedTab:'tools'});
+  try{
+    assert.equal(f.mount.hidden,true,'the initial Tasks page is hidden while the document is unclassified');
+    f.tab.resolve(undefined);f.context.resolve(true);await tick();
+    assert.equal(f.mount.hidden,true,'the initial Tasks page stays hidden while the saved tab is read');
+    assert.equal(f.calls.includes('navigate:tools'),false);
+    f.tabPreference.resolve('tools');await tick();
+    assert.equal(f.mount.hidden,false,'the restored tab can show its loading state');
+    assert.deepEqual(f.calls.filter(x=>['extension-prepare-detail','navigate:tools','extension-restore-detail'].includes(x)),
+      ['extension-prepare-detail','navigate:tools']);
+    f.ready.resolve();await tick();
+    assert.equal(f.calls.filter(x=>x==='extension-restore-detail').length,1);
+  }finally{f.close();}
 });
 for(const late of ['tab','context'])test(`closed shell ignores late ${late} classification`,async()=>{
   const f=fixture({late});

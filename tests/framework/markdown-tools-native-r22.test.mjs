@@ -14,6 +14,8 @@ import {setTimeout as pause} from 'node:timers/promises';
 const chromeCandidates=[process.env.CHROME_BIN,'google-chrome','chromium','google-chrome-stable'].filter(Boolean);
 const chromeBinary=chromeCandidates.find(x=>spawnSync(x,['--version'],{stdio:'ignore'}).status===0);
 const acceptance=process.env.OPENDESK_CLIPPER_R2_ACCEPTANCE==='1';
+const continuousAcceptance=process.env.OPENDESK_CLIPPER_R132_ACCEPTANCE==='1';
+const continuousToolVersion='1.2.17';
 const observations=resolve(process.env.OPENDESK_NATIVE_EVIDENCE_DIR||'artifacts/markdown-tools-r22');
 let extension=resolve(process.env.OPENDESK_EXTENSION_DIR||'dist/production');
 const legacyExtension=acceptance&&process.env.OPENDESK_CLIPPER_LEGACY_EXTENSION_DIR
@@ -124,13 +126,33 @@ const fixture='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>�
  '<section><p id="r2-small">R2-FIRST-REGION <strong>bold region</strong></p><p id="r2-neighbor">R2-PARENT-ONLY</p></section>'+
  '<section><p id="r2-append">R2-APPENDED-REGION</p></section>'+
  '<section><p id="r2-after-edit">R2-APPENDED-AFTER-EDIT</p></section>'+
+ (continuousAcceptance?'<section><button id="r132-page-button" type="button" onclick="this.textContent=event.isTrusted ? \'Native click received\' : \'Synthetic click received\'">Page control</button>'+
+ '<a id="r132-page-link" href="#r132-page-destination">Page link</a><p id="r132-page-destination">Local anchor destination</p></section>':'')+
  '</article></html>';
 
-test(acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persistence':
+test(continuousAcceptance?'R1.3.2 Chrome: continuous region append and picker boundaries':
+ acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persistence':
  'R22 Chrome: official clipper consent, real content read and local workbench import',{timeout:candidateSignal?950000:acceptance?300000:190000},async t=>{
  assert.ok(chromeBinary,'Real Chrome for Testing is required; fixture-only/node test cannot replace it');
  const checkpoints={};
  const evidence={checkpoint:checkpoints};
+ let continuousBinary;
+ if(continuousAcceptance){
+  assert.ok(!acceptance,'Choose one Clipper acceptance mode');
+  assert.equal(chromeBinary,process.env.CHROME_BIN,'Set CHROME_BIN to the fixed CFT executable');
+  const version=spawnSync(chromeBinary,['--version'],{encoding:'utf8'}).stdout.trim();
+  assert.match(version,/^Google Chrome for Testing /);
+  evidence.chromeExecutable={path:chromeBinary,version};
+  assert.ok(process.env.OPENDESK_EXTENSION_DIR,'Set OPENDESK_EXTENSION_DIR to the frozen candidate');
+  assert.ok(process.env.OPENDESK_CLIPPER_CANDIDATE_BUILD_RECEIPT,'Set the matching production build receipt');
+  continuousBinary=await fixedBinary(extension,process.env.OPENDESK_CLIPPER_CANDIDATE_BUILD_RECEIPT);
+  assert.ok(continuousBinary.metadata.verified,JSON.stringify(continuousBinary.metadata));
+  evidence.fixedBrowser=continuousBinary.metadata;
+  const bytes=await readFile(packagePath(toolId));
+  const {id,version:toolVersion}=JSON.parse(bytes);
+  assert.deepEqual({id,version:toolVersion},{id:toolId,version:continuousToolVersion});
+  evidence.packages={candidate:{id,version:toolVersion,sha256:sha256(bytes)}};
+ }
  async function recordCandidateManifest(){
   const manifestBytes=await readFile(join(extension,'manifest.json'));
   assert.ok(isBrowserManifest(JSON.parse(manifestBytes)),'Expected an OpenDesk Browser production MV3 manifest');
@@ -140,11 +162,12 @@ test(acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persi
  await mkdir(observations,{recursive:true});
  const taskRoot=await mkdtemp(join(tmpdir(),'opendesk-r22-cft-'));
  const profile=join(taskRoot,'profile');
- const loadRoot=legacyExtension?join(taskRoot,'extension'):extension;
+ const loadRoot=legacyExtension||continuousAcceptance?join(taskRoot,'extension'):extension;
  const server=createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(fixture);});
  await new Promise((ok,bad)=>server.once('error',bad).listen(0,'127.0.0.1',ok));
  const url='http://127.0.0.1:'+server.address().port+'/article.html';
  const args=[...(process.env.OPENDESK_NATIVE_HEADED==='1'?[]:['--headless=new']),
+  ...(continuousAcceptance?['--disable-sync','--disable-component-update','--no-pings']:[]),
   '--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check',
   '--disable-background-networking','--remote-allow-origins=*','--remote-debugging-address=127.0.0.1',
   '--remote-debugging-port=0','--user-data-dir='+profile,'--disable-extensions-except='+loadRoot,
@@ -191,17 +214,20 @@ test(acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persi
  base='http://127.0.0.1:'+port;
  const version=await(await fetch(base+'/json/version')).json();
  evidence.chrome=version.Browser;
+ if(continuousAcceptance)assert.equal(version.Browser.split('/')[1],evidence.chromeExecutable.version.split(' ').at(-1));
  browser=socket(version.webSocketDebuggerUrl);await browser.ready;
  }
  let baselineBinary;
  async function stageBinary({metadata,fingerprint}){
-  assert.ok(legacyExtension&&loadRoot===join(taskRoot,'extension'));
+  assert.ok((legacyExtension||continuousAcceptance)&&loadRoot===join(taskRoot,'extension'));
   assert.ok(!chrome||chrome.exitCode===0,'Only replace the private load path after a clean Chrome exit');
   await rm(loadRoot,{recursive:true,force:true});
   await cp(metadata.root,loadRoot,{recursive:true,errorOnExist:true,force:false});
   assert.equal((await fingerprint(loadRoot)).packageHash,metadata.packageSha256,'staged bytes match the verified production receipt');
  }
- if(legacyExtension){
+ if(continuousBinary){
+  await stageBinary(continuousBinary);
+ }else if(legacyExtension){
   const transition=evidence.fixedBrowser={status:'NOT_TESTED',stableLoadPath:loadRoot};
   baselineBinary=await inspectFixed('baseline',legacyExtension,process.env.OPENDESK_CLIPPER_LEGACY_BUILD_RECEIPT);
   assert.ok(baselineBinary.metadata.verified,'Legacy production verification: '+JSON.stringify(baselineBinary.metadata));
@@ -297,6 +323,7 @@ test(acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persi
   const c=await evalIn(host,"chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']})");
   return c.find(x=>x.documentUrl?.includes('/sidepanel.html'));
  },'real SIDE_PANEL context',()=>describeControl(host,'#r22-open-side'));
+ if(continuousAcceptance)evidence.surface={contextType:context.contextType,url:context.documentUrl,documentId:context.documentId};
  const sideTarget=await until(async()=>{
   const {targetInfos}=await browser.send('Target.getTargets');
   return targetInfos.find(x=>x.url===context.documentUrl);
@@ -397,6 +424,10 @@ test(acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persi
  }
  if(acceptance){
   await runAcceptance();
+  return;
+ }
+ if(continuousAcceptance){
+  await runContinuousAcceptance();
   return;
  }
  // Discover the fixed official release through the visible React list. Row
@@ -510,6 +541,151 @@ test(acceptance?'R2 Chrome: installed Clipper upgrade, editing, export and persi
    modes:['article','selection','quote','link'],markdownImport:true,safePreview:true,
   screenshot:join(observations,'r22-workbench-sidepanel.png'),
   publicWebsite:'NOT_TESTED',clipboardSystem:'NOT_TESTED',downloadSave:'NOT_TESTED'}));
+ async function runContinuousAcceptance(){
+  const mark=(name,details)=>{checkpoints[name]=details;t.diagnostic(name+' '+JSON.stringify(details));};
+  const candidatePackage=join(loadRoot,'official-tools',toolId,toolId+'.opendesk-tool.json');
+  const initial=await installed();
+  if(initial?.version!==continuousToolVersion){
+   await loadPackage(candidatePackage);
+   if((await installed())?.version===continuousToolVersion){
+    await click(side,'#sidebar-tool-import-close');
+   }else{
+    await click(side,'#sidebar-tool-install');
+    await completedInstall('Clipper production candidate',continuousToolVersion);
+   }
+  }
+  assert.equal((await installed())?.version,continuousToolVersion,'fresh profile installed the candidate');
+  mark('installedCandidate',{version:continuousToolVersion,initialVersion:initial?.version??null});
+  await launchClipper();
+  if(await readSelector(clip,'[data-clip-mode=region]','ariaPressed')!=='true')
+   await click(clip,'[data-clip-mode=region]');
+  const rootSelector='[data-opendesk-clip-root]';
+  const pickerRoot='document.querySelector('+JSON.stringify(rootSelector)+')';
+  const pickerState=()=>evalIn(article,pickerRoot+'?.outerHTML.slice(0,800)');
+  const markdown=()=>readSelector(clip,'#clip-source','value');
+  const clipStatus=()=>describeControl(clip,'#clip-status');
+  const textWith=marker=>until(async()=>{const body=await markdown();return body?.includes(marker)?body:null;},
+   'Markdown contains '+marker,clipStatus);
+  const pickerGone=()=>until(()=>evalIn(article,'!'+pickerRoot),'page picker removed',pickerState);
+  const pickerReady=()=>until(()=>evalIn(article,'!!'+pickerRoot),'trusted page picker started',clipStatus);
+  const readyToStart=()=>until(async()=>!((await readSelector(clip,'#clip-fetch','textContent'))||'').includes('取消点选'),
+   'sidebar received picker completion',clipStatus);
+  async function start(){
+   await readyToStart();
+   await click(clip,'#clip-fetch');
+   await pickerReady();
+  }
+  async function hover(selector){
+   const point=await evalIn(article,'(()=>{const n=document.querySelector('+JSON.stringify(selector)+');'+
+    'n.scrollIntoView({block:"center",behavior:"instant"});const r=n.getBoundingClientRect();'+
+    'return {x:r.left+r.width*.7,y:r.top+r.height/2};})()');
+   await article.send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+   return point;
+  }
+  async function appendPoint(){
+   return until(async()=>{
+    const {root}=await article.send('DOM.getDocument',{depth:0});
+    const {nodeId}=await article.send('DOM.querySelector',{nodeId:root.nodeId,selector:rootSelector});
+    if(!nodeId)return false;
+    const {node}=await article.send('DOM.describeNode',{nodeId,depth:2,pierce:true});
+    const shadow=node.shadowRoots?.find(root=>root.shadowRootType==='closed');
+    const button=shadow?.children?.find(child=>child.nodeName==='BUTTON');
+    if(!button)return false;
+    const {model}=await article.send('DOM.getBoxModel',{backendNodeId:button.backendNodeId});
+    if(!model.width||!model.height)return false;
+    const [left,top,,,right,bottom]=model.border;
+    const x=(left+right)/2,y=(top+bottom)/2;
+    const hit=await evalIn(article,'document.elementFromPoint('+x+','+y+')==='+pickerRoot);
+    return hit?{x,y,label:button.attributes?.[button.attributes.indexOf('aria-label')+1]}:false;
+   },'visible and hit-testable Shadow DOM append button',pickerState);
+  }
+  async function append(selector,marker,captureButton=false){
+   await hover(selector);
+   const {label,...point}=await appendPoint();
+   if(captureButton)await screenshot(article,'r132-00-shadow-append-button');
+   await mouseClick(article,point);
+   const body=await textWith(marker);
+   assert.equal(body.split(marker).length,2,'one click appends one snapshot of '+marker);
+   await pickerReady(); // The trusted relay creates the continuation's overlay asynchronously.
+   return {body,label};
+  }
+  const a='R2-FIRST-REGION',b='R2-APPENDED-REGION',c='R2-APPENDED-AFTER-EDIT';
+  await start();
+  const first=await append('#r2-small',a,true);
+  assert.match(first.body,/\*\*bold region\*\*/);
+  assert.doesNotMatch(first.body,/R2-PARENT-ONLY|R2-APPENDED-/);
+  await click(clip,'#clip-show-source');
+  const draft=first.body.replace(a,a+' — **R132-MANUAL-EDIT**');
+  await type(clip,'#clip-source',draft);
+  const second=await append('#r2-append',b);
+  const third=await append('#r2-after-edit',c);
+  assert.ok(second.body.includes(a+' — **R132-MANUAL-EDIT**'),'B preserves the manual edit made after A');
+  assert.doesNotMatch(second.body,/R2-APPENDED-AFTER-EDIT/);
+  assert.match(third.body,/R2-FIRST-REGION — \*\*R132-MANUAL-EDIT\*\*[\s\S]*R2-APPENDED-REGION[\s\S]*R2-APPENDED-AFTER-EDIT/);
+  for(const marker of [a,b,c])assert.equal(third.body.split(marker).length,2);
+  mark('threeButtonAppends',{markers:[a,b,c],button:first.label,editedBefore:b,sha256:sha256(third.body)});
+  await key(article,'Escape',{windowsVirtualKeyCode:27});
+  await pickerGone();
+  await readyToStart();
+  assert.equal(await markdown(),third.body,'Esc preserves the complete edited draft');
+  mark('escape',{preservedSha256:sha256(third.body)});
+  await screenshot(side,'r132-01-edited-abc');
+
+  await start();
+  const replacementPoint=await hover('#r2-neighbor');
+  await appendPoint();
+  await mouseClick(article,replacementPoint);
+  const replacement=await textWith('R2-PARENT-ONLY');
+  await pickerGone();
+  assert.doesNotMatch(replacement,/R2-FIRST-REGION|R2-APPENDED-(REGION|AFTER-EDIT)|R132-MANUAL-EDIT/);
+  mark('replacement',{sha256:sha256(replacement)});
+
+  await start();
+  await hover('#r2-small');
+  const staleButton=await appendPoint();
+  await evalIn(article,'globalThis.stalePickerRoot='+pickerRoot+';document.querySelector("#r2-small").remove()');
+  await mouseClick(article,{x:staleButton.x,y:staleButton.y});
+  assert.equal(await evalIn(article,pickerRoot+'===globalThis.stalePickerRoot'),true,'stale hit did not commit the pending picker');
+  assert.equal(await markdown(),replacement,'stale hit did not change Markdown');
+  await key(article,'Escape',{windowsVirtualKeyCode:27});
+  await pickerGone();
+  assert.equal(await markdown(),replacement,'clicking a stale append position leaves Markdown unchanged');
+  mark('staleTarget',{preservedSha256:sha256(replacement)});
+
+  await start();
+  await click(article,'#r132-page-button');
+  assert.equal(await readSelector(article,'#r132-page-button','textContent'),'Native click received');
+  assert.equal(await markdown(),replacement,'page control click does not change Markdown');
+  assert.equal(await evalIn(article,'!!'+pickerRoot),true,'page control click leaves the picker active');
+  await click(article,'#r132-page-link');
+  await until(()=>evalIn(article,'location.hash==="#r132-page-destination"'),'page link performs native hash navigation');
+  await pickerGone();
+  mark('pageControls',{trustedButtonClick:true,linkNavigated:true,pickerRemoved:true});
+
+  await start();
+  await hover('#r2-append');
+  await appendPoint();
+  const destination=new URL('/next.html',url).href;
+  await article.send('Page.navigate',{url:destination});
+  await until(()=>evalIn(article,'location.href==='+JSON.stringify(destination)+'&&document.readyState==="complete"'),
+   'same-tab navigation to a new fixture document');
+  await pickerGone();
+  await until(async()=>await markdown()==='','navigation clears the old document draft',clipStatus);
+  await start();
+  const newDocument=await append('#r2-after-edit',c);
+  assert.doesNotMatch(newDocument.body,/R2-PARENT-ONLY|R2-FIRST-REGION|R132-MANUAL-EDIT/);
+  mark('navigation',{destination,newDocumentSha256:sha256(newDocument.body)});
+
+  await click(side,'#sidebar-tool-settings-open');
+  await until(()=>evalIn(side,'!document.querySelector("#sidebar-tool-settings-deny").disabled'),'site revoke available');
+  const pickerActiveAtDeny=await evalIn(article,'!!'+pickerRoot);
+  await click(side,'#sidebar-tool-settings-deny');
+  await until(blocked,'site access revoked through settings');
+  await pickerGone();
+  await until(()=>evalIn(side,'!document.querySelector("#sidebar-tool-frame iframe")'),'revocation removes the active sandbox');
+  assert.equal(dialogs,0,'No JavaScript dialog was allowed');
+  mark('revocation',{origin,pickerActiveAtDeny,pickerRemoved:true,sandboxRemoved:true});
+ }
  async function runAcceptance(){
   const legacyPath=join(profile,toolId+'-1.2.14.opendesk-tool.json');
   const legacy=process.env.OPENDESK_CLIPPER_LEGACY_PACKAGE

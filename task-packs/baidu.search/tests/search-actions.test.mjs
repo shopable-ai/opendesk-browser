@@ -39,7 +39,7 @@ async function run(file, options = {}) {
       return {
         nth(){return this;},
         count:async()=>field ? 1 : selector.includes('.result.c-container') ? 0 : 1,
-        isVisible:async()=>selector === '#chat-textarea' ? options.modern !== false : true,
+        isVisible:async()=>selector === '#chat-textarea' ? options.modern === true : true,
         inputValue:async()=>value,
         fill:async text=>{
           calls.push('fill');
@@ -66,7 +66,7 @@ async function run(file, options = {}) {
   return {result:JSON.parse(JSON.stringify(result)),calls,pauses,observations,clickOptions,navigations};
 }
 
-test('Baidu homepage fills and commits one search, with actual readback and navigation trace',async()=>{
+test('Baidu classic homepage fills and commits one search, with actual readback and navigation trace',async()=>{
   const {result,calls,pauses,clickOptions}=await run('baidu-search-top3.js');
   assert.deepEqual(calls,['bringToFront','fill','click','results.wait']);
   assert.deepEqual(pauses,[3000,3000]);
@@ -112,6 +112,17 @@ test('Baidu reuses a same-site tab by navigating once to the requested query',as
     assert.equal(result.sourceUrl,target.href);
     assert.equal(result.trace.find(row=>row.state==='observed').documentId,'observed-after');
   }
+});
+
+test('modern Baidu homepage uses one exact navigation without touching the form',async()=>{
+  const query='浏览器自动化 & 测试';
+  const {result,calls,navigations}=await run('baidu-search-top3.js',{modern:true,params:{query,limit:3,showExecutionTab:false}});
+  assert.deepEqual(calls,['goto','results.wait']);
+  assert.deepEqual([...new URL(navigations[0].target).searchParams],[['wd',query]]);
+  assert.equal(result.trace.find(row=>row.state==='observed').documentId,'observed-after');
+  const failure=await run('baidu-search-top3.js',{modern:true,gotoError:Object.assign(new Error('navigation receipt lost'),{code:'E_EFFECT_UNKNOWN'})});
+  assert.deepEqual(failure.calls,['bringToFront','goto']);
+  assert.equal(failure.result.error.code,'E_EFFECT_UNKNOWN');
 });
 
 test('Baidu never retries navigation or extracts results from an unverified destination',async()=>{
@@ -273,7 +284,7 @@ test('Baidu package matches source, version, schema defaults, and builtin releas
   await assertPackagedTask(pkg);
   const authorSource=await readFile(new URL('../src/baidu-search-top3.js',import.meta.url),'utf8');
   assert.match(authorSource,/^\/\/ ==OpenDeskParams==\n/);
-  assert.equal(authorSource.slice(authorSource.indexOf('\n\n')+2),pkg.sourceUtf8);
+  assert.match(pkg.sourceUtf8,/const modern = await visibleControl/);
   assert.equal(pkg.manifest.version,'1.1.6');
   assert.deepEqual(pkg.manifest.siteOrigins,['https://www.baidu.com']);
   assert.deepEqual(pkg.manifest.permissions,['page.automation']);

@@ -37,6 +37,11 @@ const optionalReleases=[
     manifestHash:'907ed4de341c42dc3aa7890a8ce99afee30a63b8a971a8b28126e74271083050',
     sourceHash:'0d9eea01b8e5f4ff4433cba0f52b5fd80979870e7c0a118b0beffcb9fa02b8b4',
     sourcePath:'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.2.opendesk-task.json'},
+  // Paragraph-safe packaged Locator readback; explicit installation, no automatic upgrade.
+  {taskId:'chatgpt.conversation.create',version:'0.2.3',
+    manifestHash:'fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b',
+    sourceHash:'05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c',
+    sourcePath:'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json'},
   // R11 minimal composer compatibility patch; requires explicit installation.
   // The 0.2.0 release and existing grants remain immutable.
   {taskId:'chatgpt.conversation.create',version:'0.2.1',
@@ -50,9 +55,9 @@ const optionalReleases=[
 ];
 const packagedReleases=[...releases,...historicalReleases,...optionalReleases];
 // Only the two introductory search Tasks are default-provisioned on a new Task namespace.
-// ChatGPT stays packaged, but 0.2.2 is catalog-only and requires explicit installation.
+// ChatGPT stays catalog-only (0.2.2 and 0.2.3), with explicit installation.
 export const BUILTIN_TASK_RELEASES=Object.freeze(releases.map(({sourcePath,...pin})=>Object.freeze(pin)));
-export const OPTIONAL_TASK_RELEASES=Object.freeze(optionalReleases.filter(row=>row.taskId==='chatgpt.conversation.create'&&row.version==='0.2.2')
+export const OPTIONAL_TASK_RELEASES=Object.freeze(optionalReleases.filter(row=>row.taskId==='chatgpt.conversation.create'&&['0.2.2','0.2.3'].includes(row.version))
   .map(({sourcePath,...pin})=>Object.freeze(pin)));
 export const REVIEWED_BUILTIN_TASK_RELEASES=Object.freeze(packagedReleases.map(({sourcePath,...pin})=>Object.freeze(pin)));
 // Data assets, never fixed executable inputs or web-accessible scripts. The

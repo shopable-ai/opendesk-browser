@@ -32,8 +32,10 @@ function action(doc,what,label,id){
   if(id)b.dataset.id=id;labelElement(b,label);b.title=label;
   b.append(svg(doc,ICON[what]));return b;
 }
+const unknownTitle='发送结果未知',unknownGuidance='不会自动重试，请核对原对话';
+const unknownReason=state=>state.reason||'尚未确认消息是否已发送';
 function unknownMessage(state){
-  return '发送结果未知 · '+(state.reason||'尚未确认消息是否已发送')+'；不会自动重试，请核对原对话';
+  return unknownTitle+' · '+unknownReason(state)+'；'+unknownGuidance;
 }
 function inline(host,width){
   const props={position:'relative',display:'block',top:'auto',right:'auto',
@@ -143,7 +145,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     throw new Error('Packaged Send Queue crown image is missing or invalid');
   const buttonCss=css.replace(imageRef,packagedImageRef);
   let list=null,button=null,root=null,blue=null,arrow=null,crown=null,toastNode=null,statusNode=null,toastToken=0;
-  let feedback=null,feedbackPanel=null,errorNotice=null,recoveryEditor=null;
+  let errorNotice=null;
   let awaitingConversation=false;
   let lastSignature='',recovery=null,cacheWarning='';
   let info=null,notice=null;
@@ -160,7 +162,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     root?.style.removeProperty('--sq-surface-radius');
   }
   function ensure(){
-    if(list && !list.active()){closeInfo();list.destroy();list=null;info=null;lastSignature='';}
+    if(list && !list.active()){closeInfo();list.destroy();list=null;info=null;errorNotice=null;lastSignature='';}
     if(button && !button.active()){closeInfo();button.destroy();button=null;}
     if(!list?.active()){
       list=createPageUI({id:'opendesk.chatgpt-send-queue.list',assets,baseStyles:false});
@@ -174,14 +176,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
           case 'now':actions.sendNow(b.dataset.id);break;
           case 'pause':actions.pause(b.dataset.id);break;
           case 'resume':actions.resume(b.dataset.id);break;
-          case 'edit':{
-            const state=engine.view();
-            if(state.inFlight?.id===b.dataset.id&&state.inFlight.phase==='unknown'&&actions.saveRecoveryEdit&&
-              !engine.canReclaimPrepared(b.dataset.id))
-              openRecoveryEditor(state,b);
-            else actions.edit(b.dataset.id);
-            break;
-          }
+          case 'edit':actions.edit(b.dataset.id);break;
           case 'remove':actions.remove(b.dataset.id);break;
           case 'info':if(b===info&&infoAvailable())notice?closeInfo(true):showInfo();break;
           case 'more':engine.toggleExpanded();break;
@@ -196,7 +191,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
             const state=engine.view();
             if(state.items.some(item=>item.id===b.dataset.id&&item.state==='unknown')||
               (state.inFlight?.id===b.dataset.id&&state.inFlight.phase==='unknown'))
-              showError(unknownMessage(state),b);
+              showError(unknownReason(state)+'。\n'+unknownGuidance+'。',unknownTitle);
             break;
           }
         }
@@ -267,106 +262,16 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     }
   }
   const feedbackRoute=()=>currentRoute?currentRoute()?.route??null:engine.view().route;
-  function ensureFeedback(){
-    if(feedback?.active())return;
-    errorNotice=null;recoveryEditor=null;
-    feedback=createPageUI({id:'opendesk.chatgpt-send-queue.feedback',assets,baseStyles:false});
-    feedback.addStyle(css);
-    feedbackPanel=element(doc,'div','sq-feedback');feedback.content.append(feedbackPanel);
-    feedback.on(feedbackPanel,'click',async event=>{
-      if(trustedActions&&event.isTrusted!==true)return;
-      const b=event.target.closest?.('button[data-action]');if(!b||b.disabled)return;
-      event.stopPropagation();syncFeedbackRoute();
-      if(b===errorNotice?.copy)await copyError(errorNotice);
-      else if(b===errorNotice?.close)clearError(undefined,true);
-      else if(b===recoveryEditor?.cancel)closeRecoveryEditor(true);
-      else if(b===recoveryEditor?.save)await saveRecoveryEditor(recoveryEditor);
-    });
-    feedback.on(feedbackPanel,'keydown',event=>{
-      if(event.key!=='Escape'||event.isComposing||recoveryEditor?.save.disabled)return;
-      event.preventDefault();event.stopPropagation();
-      if(recoveryEditor)closeRecoveryEditor(true);
-      else clearError(undefined,true);
-    });
-  }
   function syncFeedbackRoute(){
     const route=feedbackRoute();
     if(errorNotice&&errorNotice.route!==route)clearError();
-    if(recoveryEditor&&recoveryEditor.route!==route)closeRecoveryEditor();
   }
-  function showError(message,trigger){
-    ensureFeedback();
-    if(errorNotice?.message===message&&errorNotice.route===feedbackRoute()){
-      if(trigger)errorNotice.copy.focus?.({preventScroll:true});
-      return;
-    }
-    clearError();
-    const node=element(doc,'section','sq-toast-card');
-    const copy=action(doc,'copy','复制错误信息'),close=action(doc,'remove','关闭错误提示');
-    copy.className='sq-action sq-error-copy';close.className='sq-action sq-error-copy';
-    const receipt=element(doc,'div','sq-error-receipt');role(receipt,'status');
-    const row=element(doc,'div','sq-error-row');
-    const reason=element(doc,'span','sq-error-text',message);role(reason,'status');
-    row.append(reason,copy,close);node.append(row,receipt);
-    feedbackPanel.insertBefore(node,feedbackPanel.firstElementChild??null);
-    errorNotice={message,node,copy,close,receipt,route:feedbackRoute(),trigger};
-    if(trigger)copy.focus?.({preventScroll:true});
-  }
-  async function copyError(error){
-    const {copy,message,node,receipt}=error;copy.disabled=true;
-    let copied=false;
-    try{await writeClipboard(message);copied=true;}catch{}finally{copy.disabled=false;}
-    if(error!==errorNotice||error.route!==feedbackRoute()||!feedback?.active())return;
-    if(copied){
-      error.manual?.remove();error.manual=null;receipt.textContent='已复制错误信息';
-    }else{
-      if(!error.manual){
-        error.manual=element(doc,'textarea','sq-notice-backup');error.manual.readOnly=true;
-        labelElement(error.manual,'完整错误信息，请手动复制');node.append(error.manual);
-      }
-      error.manual.value=message;error.manual.focus?.();error.manual.select?.();
-      receipt.textContent='剪贴板不可用，已选中完整错误信息，请手动复制';
-    }
-  }
-  function openRecoveryEditor(state,trigger){
-    const item=state.items.find(row=>row.id===trigger.dataset.id);
-    if(!item||maskRows(state))return;
-    showError(unknownMessage(state));
-    if(recoveryEditor){recoveryEditor.input.focus?.();return;}
-    const node=element(doc,'section','sq-toast-card sq-recovery-editor');
-    role(node,'dialog');labelElement(node,'编辑失败消息');
-    const input=element(doc,'textarea','sq-notice-backup');
-    input.value=item.text;input.maxLength=8192;labelElement(input,'暂停草稿正文');
-    const save=infoAction('edit-save','保存为暂停草稿'),cancel=infoAction('edit-cancel','取消');
-    const receipt=element(doc,'div','sq-error-receipt');role(receipt,'status');
-    node.append(element(doc,'strong','','编辑失败消息'),element(doc,'div','',
-      '原发送记录会保留。编辑稿保存后保持暂停；请核对原对话，再决定是否发送。'),input,save,cancel,receipt);
-    recoveryEditor={node,input,save,cancel,receipt,id:item.id,route:state.route,trigger};
-    feedbackPanel.append(node);input.focus?.({preventScroll:true});
-  }
-  function closeRecoveryEditor(restoreFocus=false){
-    const editor=recoveryEditor;if(!editor)return;
-    recoveryEditor=null;editor.node.remove();
-    if(restoreFocus)restoreQueueFocus(editor.trigger);
-  }
-  function restoreQueueFocus(trigger){
-    const target=trigger?.isConnected?trigger:trigger&&root?.querySelector(
-      '[data-id="'+trigger.dataset.id+'"][data-action="'+trigger.dataset.action+'"]');
-    (target||blue)?.focus?.({preventScroll:true});
-  }
-  async function saveRecoveryEditor(editor){
-    const {id,route,input,save,cancel,receipt}=editor;
-    save.disabled=cancel.disabled=input.readOnly=true;
-    let result;
-    try{result=await actions.saveRecoveryEdit({id,route,text:input.value});}catch{}
-    if(recoveryEditor!==editor||route!==feedbackRoute()||!feedback?.active())return;
-    if(result?.ok){
-      closeRecoveryEditor(true);toast('已保存为暂停草稿。原发送记录仍待核对。',{variant:'success'});
-    }else{
-      save.disabled=cancel.disabled=input.readOnly=false;
-      receipt.textContent=result?.reason||'未能保存，编辑内容仍保留在这里';
-      input.focus?.({preventScroll:true});
-    }
+  function showError(message,title){
+    if(!list?.active()||typeof list.toast!=='function')return false;
+    const placement=title?{title,position:'top',offset:64}:{position:'top-right'};
+    list.toast({message,...placement,variant:'warning',duration:8000,copyable:true,dismissible:true});
+    errorNotice={message,route:feedbackRoute()};
+    return true;
   }
   function hasRecovery(){return recovery!==null;}
   function offerRecovery(text,reason){
@@ -374,20 +279,18 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     ensure();recovery={text,reason,route:getNoticeRoute()};
     onRecoveryChange();refreshInfo();return true;
   }
-  function clearError(message,restoreFocus=false){
+  function clearError(message){
     if(!errorNotice||(message!==undefined&&message!==errorNotice.message))return;
-    const {node,trigger}=errorNotice;errorNotice=null;node.remove();
-    if(restoreFocus){if(recoveryEditor)recoveryEditor.input.focus?.();else restoreQueueFocus(trigger);}
+    errorNotice=null;
+    if(list?.active())list.dismissToast?.();
   }
   function toast(message,{variant='info',duration=3000,copyable=false}={}){
     if(typeof owner.active==='function'&&!owner.active())return;
-    if(copyable&&button?.active()){
-      showError(message);return;
-    }
+    if(copyable&&showError(message))return;
     if(typeof owner.toast==='function'){
       try{owner.toast({message,variant,duration,position:'top'});return;}catch{}
     }
-    if(!statusNode||errorNotice)return;
+    if(!statusNode)return;
     statusNode.textContent=message;statusNode.hidden=false;
     const id=++toastToken;
     owner.setTimeout(()=>{if(id===toastToken&&statusNode)statusNode.hidden=true;},3000);
@@ -550,7 +453,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
       }
       const ops=element(doc,'div','sq-ops');
       for(const [key,label] of [[item.state==='paused'?'resume':'pause',item.state==='paused'?'恢复此条':'暂停此条'],
-        ['now','提前发送'],['edit',uncertain?'编辑失败消息':'取回输入框编辑'],['remove','删除']]){
+        ['now','提前发送'],['edit',uncertain?'在发送框编辑原文':'取回输入框编辑'],['remove','删除']]){
         const b=action(doc,key,label,item.id);
         if(((item.state==='sending'||uncertain||state.inFlight?.id===item.id)&&
           key!=='remove'&&!(uncertain&&key==='edit'))||
@@ -719,7 +622,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     return true;
   }
   function destroy(){reset();applyNativeLayout(null);recovery=null;
-    closeInfo();closeRecoveryEditor();clearError();feedback?.destroy();feedback=null;
+    closeInfo();clearError();
     list?.destroy();button?.destroy();list=null;button=null;info=null;}
   function isPlaced(snap){
     if(!snap?.ok||!list?.active()||!button?.active())return false;
@@ -730,6 +633,5 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
   }
   owner.onDispose(destroy);
   return Object.freeze({place,render,hide,toast,clearError,setCacheWarning,offerRecovery,hasRecovery,isPlaced,
-    isRecoveryEditing:()=>!!recoveryEditor?.node.isConnected&&feedback.active()&&recoveryEditor.route===feedbackRoute(),
     recovery:()=>recovery===null?null:{text:recovery.text},destroy});
 }

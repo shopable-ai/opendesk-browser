@@ -2,6 +2,8 @@
 
 项目：`shopable-ai/opendesk-browser` · `projects/webflow/demos/codex-local-handoff/`
 
+正式 Web Flow → 本机 Codex 单向流程的网页脚本、注册、用户入口和分段测试见[正式触发说明](../../docs/local-codex-oneway.zh-CN.md)。下文保留这个隔离 CLI 原型和 2026-11-11 的接入观察。
+
 ## 结论及信任边界
 
 - **`codex://new?prompt=...` 只创建/预填未发送草稿。** 启动 URL 的成功退出码也不能证明 Codex UI 已显示该草稿。
@@ -41,7 +43,7 @@ OPEN_DESK_DEMO_ALLOW_LIVE=1 node projects/webflow/demos/codex-local-handoff/trig
 - **BROWSER_NATIVE / WEBFLOW_E2E：NOT_IMPLEMENTED / NOT_TESTED。** 独立 MCP Demo 不等于已安装 WebFlow 脚本获得本地执行权。
 - **验收提示词已写进仓库：** [CODEX-LOCAL-ACCEPTANCE.prompt.md](CODEX-LOCAL-ACCEPTANCE.prompt.md)。由本机 Codex 直接打开仓库文件执行，不需 ZIP。
 
-## 后续正式接入：WebFlow 的实际执行入口
+## 原型阶段的接入设想（2026-11-11）
 
 ```text
 WebFlow 已授权 Task / 可信按钮

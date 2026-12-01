@@ -33,7 +33,7 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
     if(uncertainItem){
       uncertainItem.state='unknown';state.phase='unknown';
       state.inFlight={item:uncertainItem,phase:'unknown'};
-      state.reason='刷新前发送结果未知，无法推断是否已发送；请核对原对话，禁止自动重发';
+      state.reason='刷新前未能确认是否已发送';
     }
     emit();return true;
   }
@@ -122,22 +122,6 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
       item.state==='unknown' || item.state==='sending' ||
       item.state==='confirmed')return false;
     return remove(id);
-  }
-  function saveRecoveryEdit({id,route,text}) {
-    const flight=state.inFlight;
-    if(state.route!==route||flight?.item.id!==id||flight.phase!=='unknown')
-      return {ok:false,reason:'原发送记录已变化，未保存；请先备份编辑内容'};
-    const allowed=checkEnqueue(text,route);
-    if(!allowed.ok)return allowed;
-    // Keep the original receipt check; the edited copy needs an explicit resume.
-    const copy={id:'q'+(sequence+1),text,state:'paused'};
-    const index=items.indexOf(flight.item)+1;
-    const next=view();next.items.splice(index,0,copy);
-    try{
-      if(checkpoint(next)===false)return {ok:false,reason:STORAGE_ERROR};
-    }catch{return {ok:false,reason:STORAGE_ERROR};}
-    sequence++;items.splice(index,0,copy);emit();
-    return {ok:true};
   }
   function canReclaimPrepared(id) {
     const flight=state.inFlight;
@@ -358,6 +342,6 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
     if(remaining>0)return remaining;
     state.reason='';startSubmit(snap,eligible);
   }
-  return Object.freeze({view,restoreCache,checkEnqueue,enqueue,wait,uncertain,pause,resume,remove,reclaim,saveRecoveryEdit,canReclaimPrepared,reclaimPrepared,reclaimEditedPrepared,move,observeNativeAttempt,observeNativeAdmission,
+  return Object.freeze({view,restoreCache,checkEnqueue,enqueue,wait,uncertain,pause,resume,remove,reclaim,canReclaimPrepared,reclaimPrepared,reclaimEditedPrepared,move,observeNativeAttempt,observeNativeAdmission,
     toggleExpanded,requestNow,confirmForceStop,tick});
 }

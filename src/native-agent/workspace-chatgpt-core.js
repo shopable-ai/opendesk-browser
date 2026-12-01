@@ -14,7 +14,7 @@ export function chatGPTConversationId(value){
 // Chrome serializes this function into the extension's ISOLATED world. It
 // exposes no listener, Native RPC, credentials, or model API to the page.
 export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=false,readUserMessage=false,
-  protocols=['opendesk.workspace.edit.v1'],requestIds,requireUserEcho=false,resultId=null,requireComplete=false,taskIntent=false,fileRequest=false,eventText=false,witness}){
+  protocols=['opendesk.workspace.edit.v1'],requestIds,requireUserEcho=false,resultId=null,requireComplete=false,taskIntent=false,fileRequest=false,eventText=false,witness,localAgent=false}){
   const error=(code,message)=>({ok:false,error:{code,message,outcome:'NOT_DISPATCHED'}});
   // Keep these literals inside the serialized function: Chrome does not carry
   // module bindings into ISOLATED. Existing callers still select the old intent.
@@ -22,8 +22,18 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
   const intentProtocols=protocols.filter(protocol=>knownIntentProtocols.includes(protocol));
   if(!intentProtocols.length)intentProtocols.push('opendesk.task.intent.v1');
   const webFlow=taskIntent&&intentProtocols.some(protocol=>protocol.startsWith('webflow.task.intent.'));
+  const selectIndependentTask=webFlow&&!fileRequest&&!localAgent;
+  const taskError=(code,message,diagnosticReason)=>({...error(code,message),
+    ...(selectIndependentTask&&diagnosticReason?{diagnosticReason}:{})});
+  const hasIntentFields=(value,protocol)=>{
+    const fields=protocol==='webflow.task.intent.v2'?['protocol','candidateId','taskId','args']:
+      ['protocol','candidateId','taskId','targetUrl','args'];
+    if(protocol==='webflow.task.intent.v2'&&Object.hasOwn(value,'returnMode'))fields.push('returnMode');
+    return Object.keys(value).length===fields.length&&fields.every(key=>Object.hasOwn(value,key));
+  };
   if(eventText&&(!identityOnly||taskIntent))return error('E_SCHEMA','固定事件原文仅供文件身份快照使用。');
-  const strictReply=webFlow||fileRequest||eventText;
+  const strictReply=webFlow||fileRequest||eventText||localAgent;
+  if(localAgent)protocols=['opendesk.local-agent.command.v1'];
   const url=location.href;
   if(url!==expectedUrl||!['https://chatgpt.com','https://chat.openai.com'].includes(location.origin))
     return error('E_CHAT_TARGET','对话页面已经切换，请重新绑定当前对话。');
@@ -92,7 +102,7 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
   const answer=taskIntent?turnAnswers.slice(-1):turnAnswers;
   const streaming=stop||answer.some(node=>{const turn=node.closest('[data-talvt-turn-state]');
     return turn&&turn.getAttribute('data-talvt-turn-state')!=='complete';})||answer.some(node=>node.matches('[data-is-streaming="true"],.result-streaming')||node.closest('[data-is-streaming="true"],.result-streaming')||node.querySelector('[data-is-streaming="true"],.result-streaming'))||
-    webFlow&&answer.some(node=>node.closest('[aria-busy="true"]')||node.querySelector('[aria-busy="true"]'));
+    (webFlow||localAgent)&&answer.some(node=>node.closest('[aria-busy="true"]')||node.querySelector('[aria-busy="true"]'));
   if(strictReply&&turnAnswers.length>1)return error('E_EDIT_AMBIGUOUS','最新用户消息后存在多个回答，无法确认唯一任务。');
   if(strictReply&&answer.length&&!streaming){
     const node=answer[0],turn=node.closest('[data-talvt-turn-state]');
@@ -133,11 +143,10 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
     }
     answerKey=keys.join('/');
   }
-  // A deny-only projection for the fixed file consumer. It never resolves or
-  // authorizes a Task; mixed/malformed/quoted Task text cannot cause fallback
-  // file I/O after the Task path refuses it.
+  // Deny file fallback when the answer contains a Task or Local Agent marker,
+  // including mixed, malformed or quoted candidates.
   const taskIdentity=identityOnly&&(readUserMessage||eventText)?{taskIntentPresent:answer.some(node=>{
-    const text=node.textContent||'',pattern=/(?:opendesk\.task\.(?:intent|request)\.v1|webflow\.task\.intent\.v[12])/;
+    const text=node.textContent||'',pattern=/(?:opendesk\.task\.(?:intent|request)\.v1|webflow\.task\.intent\.v[12]|opendesk\.local-agent\.command\.v1)/;
     return text.length>400*1024||pattern.test(text)||pattern.test(text.replace(/\\u([a-f0-9]{4})/gi,
       (_escape,unit)=>String.fromCharCode(parseInt(unit,16))));
   })}:{};
@@ -151,13 +160,14 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
   const ids=requestIds||[requestId];
   if(requireUserEcho&&!ids.some(id=>id&&userText.includes(id)))
     return error('E_CHAT_TURN','最新用户消息没有本轮请求身份，未使用旧回答。');
-  const blocks=[];let count=0,total=0,unmarkedRequest=false;
+  const blocks=[];let count=0,total=0,unmarkedRequest=false,unmarkedIntent=false,quotedIntent=false;
   for(const node of answer){
     for(const code of node.querySelectorAll('pre code,[data-code-block="true"] [data-code-block-source="true"] code')){
       const legacyOwner=code.closest('[data-message-author-role]'),modernOwner=code.closest(modernSelector),uuidOwner=code.closest(uuidSelector);
       if(hidden(code)||(!legacyOwner&&!modernOwner&&!uuidOwner)||(legacyOwner&&legacyOwner!==node)||(modernOwner&&modernOwner!==node)||
-        (uuidOwner&&uuidOwner!==node)||
-        code.closest('blockquote,[data-opendesk-file-data]'))continue;
+        (uuidOwner&&uuidOwner!==node)||code.closest('[data-opendesk-file-data]'))continue;
+      const quoted=!!code.closest('blockquote');
+      if(quoted&&!selectIndependentTask)continue;
       if(++count>128)return error('E_CHAT_LIMIT','当前回答代码块过多。');
       const text=code.textContent||'';total+=text.length;
       if(total>400*1024)return error('E_CHAT_LIMIT','当前回答过长，未处理。');
@@ -171,40 +181,51 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
         if(language&&!hidden(language)&&header.closest('[data-code-block="true"]')===surface)
           label+=' '+(language.textContent||'').trim();
       }
-      let protocol,parsed=false;try{protocol=JSON.parse(text)?.protocol;parsed=true;}catch{}
-      // Count ALL protocol candidates before checking the nonce. Conflicting
-      // old/new blocks cannot be hidden by filtering on the expected ID first.
+      let value,protocol,parsed=false;try{value=JSON.parse(text);protocol=value?.protocol;parsed=true;}catch{}
+      if(localAgent&&protocol!==protocols[0])return error('E_CHAT_FORMAT','Expected one standalone local agent JSON code block.');
       const intentMarked=(webFlow?/(?:^|\s)(?:language-)?opendesk-task(?:\s|$)/u:/\b(?:language-)?opendesk-task\b/).test(label);
       const marked=/\b(?:language-)?opendesk-(?:edit|request)\b/.test(label)||taskIntent&&intentMarked;
       if(taskIntent){
+        const knownProtocol=knownIntentProtocols.includes(protocol);
         const incompleteIntent=!parsed&&text.trim().startsWith('{')&&knownIntentProtocols.some(p=>text.includes('"'+p+'"'));
-        if(!intentMarked&&!knownIntentProtocols.includes(protocol)&&!incompleteIntent)continue;
+        if(selectIndependentTask){
+          const recognizable=knownProtocol&&hasIntentFields(value,protocol);
+          if(quoted){quotedIntent||=intentMarked||recognizable;continue;}
+          if(!intentMarked){
+            unmarkedRequest||=knownProtocol||incompleteIntent;
+            unmarkedIntent||=recognizable;
+            continue;
+          }
+        }
+        if(!intentMarked&&!knownProtocol&&!incompleteIntent)continue;
         if(!intentMarked)unmarkedRequest=true;
       }
       if(!taskIntent&&!marked&&!protocols.includes(protocol)&&
         !(text.trim().startsWith('{')&&protocols.some(p=>text.includes('"'+p+'"'))))continue;
       if(protocol==='opendesk.workspace.request.v1'&&!/\b(?:language-)?opendesk-request\b/.test(label))unmarkedRequest=true;
       if(fileRequest&&protocol==='opendesk.workspace.edit.v1'&&!/\b(?:language-)?opendesk-edit\b/.test(label))unmarkedRequest=true;
+      // Count every admissible block before protocol or nonce validation.
       blocks.push(text);
-      if(blocks.length>1)return error('E_EDIT_AMBIGUOUS','当前回答包含多个请求或提案，请让模型只返回一个。');
+      if(blocks.length>1)return taskError('E_EDIT_AMBIGUOUS','当前回答包含多个请求或提案，请让模型只返回一个。','multiple-task-blocks');
     }
   }
-  if(blocks.length!==1)return error('E_CHAT_FORMAT','本轮完整回答没有唯一的 OpenDesk 请求或提案。');
-  if(unmarkedRequest)return error('E_CHAT_REQUEST_MARKER',taskIntent?'对话任务必须在明确标记的 opendesk-task 代码块中。':'读取请求必须在明确标记的 opendesk-request 代码块中，未执行正文中的示例。');
+  if(unmarkedRequest&&(selectIndependentTask?blocks.length===0:blocks.length===1))
+    return taskError('E_CHAT_REQUEST_MARKER',taskIntent?'对话任务必须在明确标记的 opendesk-task 代码块中。':'读取请求必须在明确标记的 opendesk-request 代码块中，未执行正文中的示例。',
+      unmarkedIntent?'missing-task-marker':undefined);
+  if(blocks.length!==1)return taskError('E_CHAT_FORMAT','本轮完整回答没有唯一的 OpenDesk 请求或提案。',
+    quotedIntent?'quoted-task-protocol':'no-task-protocol');
   if(taskIntent){
-    let value;try{value=JSON.parse(blocks[0]);}catch{return error('E_CHAT_FORMAT','任务意图必须是完整 JSON。');}
-    if(!intentProtocols.includes(value?.protocol))return error('E_CHAT_FORMAT','任务意图不属于本次选择的协议。');
+    let value;try{value=JSON.parse(blocks[0]);}catch{return taskError('E_CHAT_FORMAT','任务意图必须是完整 JSON。','invalid-task-json');}
+    if(!intentProtocols.includes(value?.protocol))return taskError('E_CHAT_FORMAT','任务意图不属于本次选择的协议。','invalid-task-protocol');
     if(value.protocol==='webflow.task.intent.v1'&&
-      (Object.keys(value).length!==5||!['protocol','candidateId','taskId','targetUrl','args'].every(key=>Object.hasOwn(value,key))))
-      return error('E_CHAT_FORMAT','Web Flow V1 任务必须严格包含五个意图字段。');
+      !hasIntentFields(value,value.protocol))
+      return taskError('E_CHAT_FORMAT','Web Flow V1 任务必须严格包含五个意图字段。','invalid-task-fields');
     if(value.protocol==='webflow.task.intent.v2'){
-      const fields=['protocol','candidateId','taskId','args'];
-      if(Object.hasOwn(value,'returnMode'))fields.push('returnMode');
-      if(Object.keys(value).length!==fields.length||!fields.every(key=>Object.hasOwn(value,key)))
-        return error('E_CHAT_FORMAT','Web Flow V2 任务必须严格包含原四个意图字段，或增加 returnMode，不包含 targetUrl。');
+      if(!hasIntentFields(value,value.protocol))
+        return taskError('E_CHAT_FORMAT','Web Flow V2 任务必须严格包含原四个意图字段，或增加 returnMode，不包含 targetUrl。','invalid-task-fields');
     }
   }
-  if(!taskIntent&&!ids.some(id=>id&&blocks[0].includes(id)))return error('E_REQUEST_CONTEXT','回答的请求身份已过期，未执行。');
+  if(!taskIntent&&!localAgent&&!ids.some(id=>id&&blocks[0].includes(id)))return error('E_REQUEST_CONTEXT','回答的请求身份已过期，未执行。');
   return {ok:true,url,turnKey,answerKey,blocks,...userIdentity,assistantFragments:answer.length,resultObserved:!!resultId&&userText.includes(resultId)};
 }
 

@@ -12,7 +12,7 @@ MVP/差异假设：合法选区/AI图文→Markdown，图片完整离线；EXP-0
 
 ## 2. TabShelf — OPP-024
 
-用户：研究人员/产品经理/分析师；需求：多项目上下文频繁切换；目的：流量/复用。owner：projects/tab-shelf/；竞品：OneTab/Session Buddy。证据：该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿 https://docs.readwise.io/reader/docs/saving-content；该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿 https://glasp.co/；市场关联：OPP-024，详情JSON。
+用户：研究人员/产品经理/分析师；需求：多项目上下文频繁切换；目的：流量/复用。owner：projects/tab-depot/；竞品：OneTab/Session Buddy。证据：该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿 https://docs.readwise.io/reader/docs/saving-content；该类工作流已有市场方案；并不证明 OpenDesk 需求频率或付费意愿 https://glasp.co/；市场关联：OPP-024，详情JSON。
 
 MVP/差异假设：当前/选中/窗口收纳、确认关闭、恢复。复用：C03, C02, C01；缺口：多选、读回、容量。初始成本6–15日；维护按复杂度.3–1日/月（假设）；商业：免费/可选同步。验证：双端保存关闭恢复，10人至少5复用；停止：误关丢页否决。全部阈值预注册，非实测。
 

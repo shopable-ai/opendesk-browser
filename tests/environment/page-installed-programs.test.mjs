@@ -153,7 +153,7 @@ function fixture(){
     await f.service.makePageAvailable({programId,revision,manifestHash:candidate.manifestHash},{});
     return candidate;
   };
-  f.install=async()=>{const candidate=await f.prepare();return f.service.installPageProgram({programId:'script',revision:1,manifestHash:candidate.manifestHash,expectedInstalledManifestHash:null},{});};
+  f.install=async options=>{const candidate=await f.prepare(undefined,options);return f.service.installPageProgram({programId:'script',revision:1,manifestHash:candidate.manifestHash,expectedInstalledManifestHash:null},{});};
   f.pending=async(state='dispatched',{canonicalKey=false}={})=>{
     const row=f.installation(),executionKey=canonicalKey?
       'page-execution:'+canonical([host.namespace,row.manifestHash,target.documentId]):'pending-execution',receipt={tag:'page-execution-v1',namespace:host.namespace,
@@ -267,6 +267,53 @@ test('a stale queued bootstrap is rejected before frozen source reads or native 
   assert.equal(f.nativeReads,nativeReads,'a departed document needs no native script readback');
   assert.equal(f.sourceCalls,0);
   assert.deepEqual(f.snapshot(),before,'stale boot does not admit source or change its installation');
+});
+
+test('automatic startup follows an approved same-document route after the injection URL changes',async()=>{
+  const f=fixture();
+  f.sender.url=f.target.expectedUrl='https://example.com/app/start';
+  await f.install({site:'https://example.com/app/*'});
+  f.target.expectedUrl='https://example.com/app/conversation';
+  const message=f.message();
+  assert.equal((await f.service.handleBoot(message,f.sender)).state,'completed');
+  await fails(()=>f.service.handleBoot(message,f.sender),'E_REQUEST_CONFLICT');
+  assert.equal(f.sourceCalls,1);
+  assert.deepEqual(f.injections.find(call=>call.stage==='source').target,{tabId:1,documentIds:[f.sender.documentId]});
+});
+
+test('the automatic executor rechecks the same document and the approved route after preparation',async()=>{
+  for(const [url,allowed] of [['https://example.com/app/conversation',true],['https://example.com/outside',false]]){
+    const f=fixture();
+    f.sender.url=f.target.expectedUrl='https://example.com/app/start';
+    await f.install({site:'https://example.com/app/*'});
+    f.beforeExecute=()=>{f.target.expectedUrl=url;};
+    const run=()=>f.service.handleBoot(f.message(),f.sender);
+    if(allowed){
+      assert.equal((await run()).state,'completed');
+      assert.deepEqual(f.injections.find(call=>call.stage==='source').target,{tabId:1,documentIds:[f.sender.documentId]});
+    }else await fails(run,'E_DOCUMENT_STALE');
+    assert.equal(f.sourceCalls,allowed?1:0);
+  }
+});
+
+test('an automatic startup cannot follow history outside an approved path or origin',async()=>{
+  for(const [oldURL,currentURL,code] of [
+    ['https://example.com/app/start','https://example.com/outside','E_PERMISSION'],
+    ['https://example.com/outside','https://example.com/app/conversation','E_PERMISSION'],
+    ['https://example.com/app/start','https://elsewhere.example/app/conversation','E_DOCUMENT_STALE']
+  ]){
+    const f=fixture();
+    f.sender.url=f.target.expectedUrl='https://example.com/app/start';
+    await f.install({site:'https://example.com/app/*'});
+    f.sender.url=oldURL;
+    f.target.expectedUrl=currentURL;
+    const before=f.snapshot();
+    f.storedCandidateReads=0;
+    await fails(()=>f.service.handleBoot(f.message(),f.sender),code);
+    assert.equal(f.storedCandidateReads,0);
+    assert.equal(f.injections.length,0);
+    assert.deepEqual(f.snapshot(),before);
+  }
 });
 
 async function installAnother(f,programId){
@@ -470,7 +517,7 @@ test('same-document children bind their exact parents and release independently'
   const runs=[f.service.handleBoot(f.message(),f.sender),f.service.handleBoot(f.message('second'),f.sender)];
   runs.forEach(run=>run.catch(()=>{}));await reaches(()=>f.sourceCalls===2);
   const parents=f.rows().filter(row=>row.tag==='page-execution-v1');
-  const childRuns=parents.map(row=>f.service.handleBoot(frameMessage(row),f.sender));
+  const childRuns=new Map(parents.map(row=>[row.programId,f.service.handleBoot(frameMessage(row),f.sender)]));
   childRuns.forEach(run=>run.catch(()=>{}));
   const third=f.service.handleBoot(f.message('third'),f.sender);third.catch(()=>{});
   try{
@@ -478,14 +525,14 @@ test('same-document children bind their exact parents and release independently'
     for(const entry of f.snapshot().get('runs').get('@slot').preview.entries)assert.equal(entry.children.length,1);
     mains.script.resolve();mains.second.resolve();await Promise.all(runs);
     assert.equal(f.sourceCalls,2,'children retain both parent places');
-    children.script.resolve();await childRuns[0];await third;
+    children.script.resolve();await childRuns.get('script');await third;
     assert.equal(f.sourceCalls,3,'only the first parent and its own child need settle');
     const entries=f.snapshot().get('runs').get('@slot').preview.entries;
     assert.equal(entries.length,1);assert.equal(entries[0].installedProgramId,'second');
     assert.equal(entries[0].children.length,1);
   }finally{
     [...Object.values(mains),...Object.values(children)].forEach(g=>g.resolve());
-    await Promise.allSettled([...runs,...childRuns,third]);
+    await Promise.allSettled([...runs,...childRuns.values(),third]);
   }
 });
 
@@ -1470,6 +1517,26 @@ test('each manifest/document is admitted once; unknown effect is retained across
   assert.equal(f.rows().find(r=>r.tag==='page-execution-v1').state,'outcome-unknown');
   f.restart();await f.service.reconcile();await fails(()=>f.service.handleBoot(message,f.sender),'E_REQUEST_CONFLICT');
   assert.equal(f.executeCalls,1);assert.equal(f.registerCalls,1);
+});
+test('a fresh automatic boot retires a gone unknown owner without restarting the worker',async()=>{
+  const f=fixture();await f.install();const message=f.message(),oldDocument=f.sender.documentId;
+  f.executionError=new Error('lost native reply');
+  await fails(()=>f.service.handleBoot(message,f.sender),'E_EFFECT_UNKNOWN');
+  const original=f.rows().find(row=>row.tag==='page-execution-v1'&&row.documentId===oldDocument);
+  assert.equal(original.state,'outcome-unknown');
+
+  f.executionError=null;
+  f.observeHistory=id=>id===oldDocument?{documentId:id,documentLifecycle:'cached'}:null;
+  f.navigate('while-old-document-cached');
+  await fails(()=>f.service.handleBoot(message,f.sender),'E_OWNER');
+  assert.equal(f.sourceCalls,1);
+
+  f.observeHistory=()=>null;
+  f.navigate('after-old-document-gone');
+  assert.equal((await f.service.handleBoot(message,f.sender)).state,'completed');
+  assert.equal(f.sourceCalls,2);
+  assert.deepEqual(f.rows().find(row=>row.executionKey===original.executionKey),original);
+  assert.equal(f.registerCalls,1);
 });
 test('disable revokes durable admission before native reconciliation and survives unavailable API plus restart',async()=>{
   const f=fixture(),installed=await f.install(),message=f.message();f.access=false;

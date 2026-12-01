@@ -10,6 +10,7 @@ import {transformSync} from 'esbuild';
 import {validatePageProgramRules} from '../src/scripting/user-scripts/page-program-contract.js';
 import {parseUserScriptDependencies} from '../src/scripting/user-scripts/dependency-metadata.js';
 import {checkParamsSchema} from '../src/platform/tasks/contract.js';
+import {compileTaskSourceParams} from './compile-task-param-items.mjs';
 import {validControllerProjectOrigins} from '../src/platform/local-project-site-scope.js';
 import {buildAssetRecords,ASSET_LIMITS} from './program-assets.mjs';
 import {remoteURL} from './remote-esm-modules.mjs';
@@ -95,7 +96,7 @@ function metadata(pkg,projectLabel){
     ?[...shared,'pageRules','framework','libraries','entryMode','remoteDependencies','pageFrames','delegatedTasks']
     :[...shared,'siteOrigins','permissions','paramsSchema','libraries','deadlineMs'];
   ensure(Object.keys(p).every(k=>allowed.includes(k))&&
-    allowed.filter(k=>k!=='assets'&&k!=='framework'&&k!=='entryMode'&&k!=='remoteDependencies'&&k!=='libraries'&&k!=='pageFrames'&&k!=='deadlineMs'&&k!=='delegatedTasks').every(k=>Object.hasOwn(p,k)),
+    allowed.filter(k=>k!=='assets'&&k!=='framework'&&k!=='entryMode'&&k!=='remoteDependencies'&&k!=='libraries'&&k!=='pageFrames'&&k!=='deadlineMs'&&k!=='delegatedTasks'&&k!=='paramsSchema').every(k=>Object.hasOwn(p,k)),
     'E_PROJECT_SCHEMA','Project fields do not match the declared runtime kind',details);
 
   declaredPath(p.entry,{...details,location:'package.json#opendesk.entry'});
@@ -161,7 +162,6 @@ function metadata(pkg,projectLabel){
     ensure(p.deadlineMs===undefined||Number.isSafeInteger(p.deadlineMs)&&p.deadlineMs>=1000&&p.deadlineMs<=120000,
       'E_PROJECT_SCHEMA','Controller deadlineMs must be an integer from 1000 to 120000',
       {...details,location:'package.json#opendesk.deadlineMs'});
-    checkParamsSchema(p.paramsSchema);
   }
 
   ensure(p.assets===undefined||Array.isArray(p.assets)&&p.assets.length<=32&&
@@ -336,6 +336,19 @@ export async function validateProgramProject(input,{readProjectFile}={}){
   }
 
   await scan(p.entry);
+  // The original entry snapshot is the only source of header declarations.
+  // Resolve them before Webpack can strip comments or load other modules.
+  const taskParams=p.runtimeKind==='controller'?compileTaskSourceParams(graph.get(p.entry).sourceUtf8):null;
+  if(p.runtimeKind==='controller'){
+    const hasLegacySchema=Object.hasOwn(p,'paramsSchema');
+    ensure(!(taskParams&&hasLegacySchema),'E_PROJECT_PARAMS_CONFLICT',
+      'Use either the entry parameter header or package.json opendesk.paramsSchema',
+      context(projectLabel,'validate','package.json#opendesk.paramsSchema'));
+    ensure(taskParams||hasLegacySchema,'E_PROJECT_SCHEMA',
+      'A Controller requires an entry parameter header or package.json opendesk.paramsSchema',
+      context(projectLabel,'validate','package.json#opendesk.paramsSchema'));
+    if(hasLegacySchema)checkParamsSchema(p.paramsSchema);
+  }
   const entryResult=inspectDefaultProgramEntry({entry:p.entry,root:projectRoot,modules,
     allowObject:p.entryMode==='component'&&p.framework==='vue'});
   if(entryResult.kind!=='function'&&!(p.entryMode==='component'&&p.framework==='vue'&&entryResult.kind==='component-object')){
@@ -417,6 +430,8 @@ export async function validateProgramProject(input,{readProjectFile}={}){
     version:pkg.version,
     runtimeKind:p.runtimeKind,
     entry:p.entry,
+    packageSha256:sha(packageBytes),
+    ...(taskParams?{taskParams}:{}),
     ...(p.framework?{framework:p.framework}:{}),
     ...(p.libraries?{libraries:[...p.libraries]}:{}),
     ...(p.remoteDependencies?{remoteDependencies:p.remoteDependencies}:{}),

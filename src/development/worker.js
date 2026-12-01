@@ -1,9 +1,10 @@
 import {resolveToolSender,isToolSender} from '../environment.js';
-import {SIDEPANEL_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATHNAME} from '../tool-document-url.js';
+import {APP_DOCUMENT_PATH,APP_DOCUMENT_PATHNAME,SIDEPANEL_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATHNAME} from '../tool-document-url.js';
 import {createDetailMemoryObserver} from './detail-memory-observer.js';
 const protocol='opendesk.development.v1';
 const baselineKey='opendesk.development.applied.v1';
 const unavailable='开发输出暂不可用；保留当前宿主与任务。';
+const toolPageFiles=new Set([SIDEPANEL_DOCUMENT_PATH,APP_DOCUMENT_PATH,'ui/tool-shell.js','ui/sidebar-tool-host.js']);
 export function developmentRunHostIdle(storage){
   return storage.transaction(['runs','commandJournal'],'readonly',async tx=>{
     const slot=await tx.get('runs','@slot');
@@ -44,11 +45,18 @@ export function developmentChanges(previous,next) {
   const packageData=file=>file==='official-tools/catalog.json'||file==='official-pages/catalog.json'||
     /^official-tools\/([a-z][a-z0-9-]{1,39})\/\1\.opendesk-tool\.json$/.test(file)||
     /^official-pages\/(opendesk\.[a-z][a-z0-9.-]{1,79})\/\1\.opendesk-page\.json$/.test(file);
-  return {changed,css:changed.includes('ui/tool-shell.css'),page:changed.some(file=>[SIDEPANEL_DOCUMENT_PATH,'ui/tool-shell.js'].includes(file)),
-    extension:changed.some(file=>!packageData(file)&&!['ui/tool-shell.css',SIDEPANEL_DOCUMENT_PATH,'ui/tool-shell.js'].includes(file))};
+  return {changed,css:changed.includes('ui/tool-shell.css'),page:changed.some(file=>toolPageFiles.has(file)),
+    extension:changed.some(file=>!packageData(file)&&file!=='ui/tool-shell.css'&&!toolPageFiles.has(file))};
 }
 export function createDevelopmentWorker(api=globalThis.chrome,{fetch:read=globalThis.fetch,intervalMs=1000,retryDelayMs=5000}={}) {
   const ports=new Map();let held=false,applied,restored=false,timer,checking=false,checkIdle,lastReason,nativePending=0,reloading=false,retryAfter=0;
+  const isToolPageContext=context=>{
+    try{
+      const url=new URL(context.documentUrl);
+      return url.protocol==='chrome-extension:'&&url.host===api.runtime.id&&context.frameId===0&&
+        [SIDEPANEL_DOCUMENT_PATHNAME,APP_DOCUMENT_PATHNAME].includes(url.pathname);
+    }catch{return false;}
+  };
   const detailObservation=createDetailMemoryObserver({storage:api.storage,publish:observation=>{
     for(const {port} of ports.values())try{port.postMessage({type:'detail-memory-observation',observation});}catch{}
   }});
@@ -104,7 +112,7 @@ export function createDevelopmentWorker(api=globalThis.chrome,{fetch:read=global
       if(!await checkIdle())return;
       const contexts=await api.runtime.getContexts({});
       if(interrupted())return;
-      const tools=contexts.filter(context=>{try{return new URL(context.documentUrl).pathname===SIDEPANEL_DOCUMENT_PATHNAME;}catch{return false;}});
+      const tools=contexts.filter(isToolPageContext);
       if(tools.some(context=>!ports.has(context.documentId))){waiting('等待全部工具页连接开发服务；没有响应的宿主不会被自动关闭。');return;}
       const rows=[...ports.values()];token=crypto.randomUUID();preparedRevision=next.revision;
       for(const row of rows){row.ready=null;row.token=token;row.port.postMessage({type:'prepare',token});}
@@ -115,7 +123,7 @@ export function createDevelopmentWorker(api=globalThis.chrome,{fetch:read=global
       if(rows.some(row=>!row.ready)||!await checkIdle()){waiting('等待任务结束和草稿成功保存；源码更新已保留。');return;}
       // A new host opened during acknowledgement must also participate.
       const current=await api.runtime.getContexts({});
-      if(current.some(context=>{try{return new URL(context.documentUrl).pathname===SIDEPANEL_DOCUMENT_PATHNAME&&!rows.some(row=>row.documentId===context.documentId);}catch{return false;}}))return;
+      if(current.some(context=>isToolPageContext(context)&&!rows.some(row=>row.documentId===context.documentId)))return;
       if(rows.some(row=>ports.get(row.documentId)!==row||!row.ready||row.token!==token))return;
       if(interrupted())return;
       if(changes.extension){
@@ -143,6 +151,7 @@ export function createDevelopmentWorker(api=globalThis.chrome,{fetch:read=global
       }
       if(!retired)return;
       await remember(next);lastReason=null;
+      send('revision',{revision:next.revision});
     }catch(error){waiting(unavailable);console.debug('[OpenDesk dev]',error);}
     finally{
       if(!reloading){

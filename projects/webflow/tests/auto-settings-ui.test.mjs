@@ -21,13 +21,13 @@ for(const [key,value]of bootstrapGlobals){if(value)Object.defineProperty(globalT
 
 // Only transpile the real settings components in memory; no product output or Browser.
 const compiled=await build({stdin:{contents:`
- export {WebflowAutoSettings,WebflowAutoControls} from './projects/webflow/trusted/AutoSettings.tsx';
+ export {WebflowAutoSettings,WebflowAutoControls,WebflowLocalCodexSettings} from './projects/webflow/trusted/AutoSettings.tsx';
  export {SharedProviderSettingsSheet} from './src/ui/react/components/provider-settings.tsx';
 `,resolveDir:fileURLToPath(new URL('../../../',import.meta.url)),loader:'tsx'},
  bundle:true,write:false,packages:'external',format:'esm',jsx:'transform'});
 const code=compiled.outputFiles[0].text.replace(/from "([^"]+)"/g,(_,name)=>
  `from ${JSON.stringify(import.meta.resolve(name))}`);
-const {WebflowAutoSettings,WebflowAutoControls,SharedProviderSettingsSheet}=await import(
+const {WebflowAutoSettings,WebflowAutoControls,WebflowLocalCodexSettings,SharedProviderSettingsSheet}=await import(
  'data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const installation={version:'1.1.1',manifestHash:'a'.repeat(64),contentHash:'b'.repeat(64),
  scriptId:'task:search:1.1.1',revision:1,installationId:'install-one',generation:1};
@@ -52,7 +52,7 @@ function controller(){
  return {api,calls,get snapshot(){return snapshot;},set snapshot(next){snapshot=next;}};
 }
 
-async function fixture(t,{sheet=false,entry=false,host=controller()}={}){
+async function fixture(t,{sheet=false,entry=false,localCodexSettings=null,host=controller()}={}){
  const {window,document}=parseHTML('<html><body><div id="opendesk-react-app"></div></body></html>');
  const previous=new Map(['window','document','HTMLElement','Element','SVGElement','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
  Object.assign(globalThis,{window,document,HTMLElement:window.HTMLElement,Element:window.Element,SVGElement:window.SVGElement,IS_REACT_ACT_ENVIRONMENT:true});
@@ -67,7 +67,10 @@ async function fixture(t,{sheet=false,entry=false,host=controller()}={}){
  const providerSettings={settingsSnapshot:()=>settings,updateSettings(){saves++;}};
  const render=()=>React.act(async()=>root.render(sheet
   ?React.createElement(SharedProviderSettingsSheet,{doc:document,open,providerSettings,webflowAuto:host.api,onClose(){closed++;}})
-  :entry?React.createElement(WebflowAutoControls,{webflowAuto:host.api,display,visible:open})
+  :entry?React.createElement(React.Fragment,null,
+   React.createElement(WebflowAutoControls,{webflowAuto:host.api,display,visible:open}),
+   localCodexSettings&&React.createElement(WebflowLocalCodexSettings,{webflowAuto:host.api,display,
+    visible:open,onOpenNativeSettings:localCodexSettings}))
   :React.createElement(WebflowAutoSettings,{webflowAuto:host.api})));
  t.after(async()=>{
   await React.act(async()=>root.unmount());
@@ -599,6 +602,30 @@ test('installed Web Flow exposes one real slider; other tools, previews and disa
  await f.setDisplay(display);assert.equal(slider().checked,true);
 });
 
+test('Local Codex opens only from the enabled installed Web Flow settings and a trusted click',async t=>{
+ const opened=[];
+ const f=await fixture(t,{entry:true,localCodexSettings:section=>opened.push(section)});
+ const button='webflow-local-codex-settings';
+ assert.equal(f.find(button),null);
+ const settings={hidden:false,data:{toolId:'webflow',enabled:true,preview:false,settingsOpen:true}};
+ await f.setDisplay(settings);
+ assert.equal(f.find(button).textContent,'本机 Codex 设置');
+ assert.equal(f.find('webflow-runtime-open'),null);
+ await f.click(button);
+ assert.deepEqual(opened,[]);
+ await f.click(button,true);
+ assert.deepEqual(opened,['local-agent']);
+ for(const change of [{toolId:'other'},{enabled:false},{preview:true},{settingsOpen:false}]){
+  await f.setDisplay({...settings,data:{...settings.data,...change}});
+  assert.equal(f.find(button),null);
+ }
+ await f.setDisplay({...settings,hidden:true});
+ assert.equal(f.find(button),null);
+ await f.setDisplay(settings);
+ await f.setOpen(false);
+ assert.equal(f.find(button),null);
+});
+
 test('runtime details occupy a separate panel; navigation preserves scope drafts without authorizing',async t=>{
  const host=controller(),controls=[];
  host.api.readBridgeState=async()=>({session:null,receipt:null});
@@ -744,6 +771,14 @@ test('ordinary chat capability requests the installed 0.2 send operation without
  assert.ok(explicit.includes('send=false 不得配 draft/send'));
  assert.ok(explicit.includes('历史 V1/V2 授权不自动扩大'));
  assert.ok(!explicit.includes('args.send 必须为 true'),'explicit 0.2.2 must not suggest the old implicit send rule');
+ assert.equal(host.calls.filter(([kind])=>kind!=='read').length,0);
+ host.snapshot={...host.snapshot,tasks:[{...host.snapshot.tasks[0],version:'0.2.3'}]};
+ await f.click('webflow-auto-refresh');
+ const paragraph=f.find('webflow-chatgpt-instructions').value;
+ assert.ok(paragraph.includes('0.2.3 当前仅审阅不回填模式'));
+ assert.ok(paragraph.includes('returnMode 必须为 "none"'));
+ assert.ok(!paragraph.includes('send=true,returnMode="draft"'));
+ assert.ok(!paragraph.includes('send=true,returnMode="send"'));
  assert.equal(host.calls.filter(([kind])=>kind!=='read').length,0);
  host.snapshot={...host.snapshot,tasks:[{...host.snapshot.tasks[0],version:'0.3.0'}]};
  await f.click('webflow-auto-refresh');
@@ -1243,4 +1278,298 @@ test('home progress targets current status and stop targets the original guarded
  const event=new f.window.Event('click',{bubbles:true});Object.defineProperty(event,'isTrusted',{value:true});
  await React.act(async()=>button.dispatchEvent(event));
  assert.equal(controls,1,'only original trusted cancel invokes the Host');
+});
+
+function diagnosticHost(requestId='wf-request-one') {
+ const host=controller(),calls=[],writes=[];
+ const now=Date.now();
+ const snapshot={fence:'opaque-fence',checkedAt:now,
+  probe:{state:'ready',checkedAt:now,sourceAlias:'source-A',documentAlias:'document-A',coverage:'continuous',coverageThrough:now},
+  events:[{time:now,sequence:1,stage:'receive',status:'received',evidence:'ingress',roundAlias:'round-one',requestId,
+   candidateId:'PRIVATE_CANDIDATE',payload:'PRIVATE_PAYLOAD'}],
+  requests:[{requestId,state:'pending-approval',historical:false,roundAlias:'round-one',candidateAlias:'candidate-alias-one'}],body:'PRIVATE_BODY'};
+ let listener;
+ const contextListeners=new Set();
+ const view={session:{requestId,fields:{},tasks:[]},source:{tabId:1,documentId:'original-doc',url:'https://chatgpt.com/c/test'},
+  listener:{state:'ready'},work:{state:'idle'}};
+ host.api.readBridgeState=async()=>structuredClone(view);
+ host.api.subscribeBridgeContext=callback=>{contextListeners.add(callback);return ()=>contextListeners.delete(callback);};
+ for(const key of ['controlBridge','refreshBridge','approveAutoTask','setAutoEnabled','revokeAutoTask']){
+  host.api[key]=async(...args)=>{writes.push([key,...args]);};
+ }
+ host.api.readDiagnostics=async options=>{calls.push(['read',options]);return {ok:true,data:snapshot};};
+ host.api.verifyDiagnostics=fence=>{calls.push(['verify',fence]);return {ok:true,data:{validUntil:Date.now()+10_000}};};
+ host.api.subscribeDiagnostics=callback=>{listener=callback;return ()=>{listener=undefined;};};
+ return {host,calls,writes,snapshot,view,invalidate:()=>listener?.(),changeContext:()=>contextListeners.forEach(fn=>fn())};
+}
+
+function diagnosticFocusFixture(f) {
+ f.window.HTMLElement.prototype.focus=function(){
+  Object.defineProperty(f.document,'activeElement',{configurable:true,value:this});
+ };
+}
+
+test('diagnostics home and current-task routes, exact reconciliation and return use only diagnostic reads',async t=>{
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ diagnosticFocusFixture(f);
+ await f.click('webflow-diagnostics-home');
+ assert.equal(f.find('webflow-runtime-title').textContent,'事件与诊断');
+ assert.equal(f.document.activeElement.id,'webflow-diagnostics-heading');
+ assert.match(f.find('webflow-runtime-diagnostics').textContent,/当前活动文档 · 最近可核对轮次/);
+ await React.act(async()=>f.document.querySelector('[aria-label="关闭事件与诊断"]').click());
+ assert.equal(f.document.activeElement.id,'webflow-diagnostics-home');
+ assert.equal(f.find('webflow-runtime-diagnostics'),null);
+ d.calls.length=0;
+ await f.click('webflow-runtime-open');
+ const tabs=[...f.document.querySelectorAll('[role="tablist"] [role="tab"]')];
+ assert.deepEqual(tabs.map(tab=>tab.textContent),['当前任务','任务授权','使用说明']);
+ assert.deepEqual(d.calls,[]);
+ const key=async(tab,value)=>{
+  const event=new f.window.Event('keydown',{bubbles:true,cancelable:true});
+  Object.defineProperty(event,'key',{value});
+  await React.act(async()=>tabs[tab].dispatchEvent(event));
+ };
+ await key(0,'End');
+ assert.equal(f.document.activeElement,tabs[2]);
+ assert.deepEqual(tabs.map(tab=>tab.getAttribute('tabindex')),['-1','-1','0']);
+ assert.equal(f.find(tabs[2].getAttribute('aria-controls')).hidden,false);
+ await key(2,'ArrowRight');
+ assert.equal(f.document.activeElement,tabs[0]);
+ assert.equal(f.find(tabs[2].getAttribute('aria-controls')).hidden,true);
+ d.snapshot.events.push({...d.snapshot.events[0],sequence:2,roundAlias:'repeat-round'});
+ await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.equal(f.document.activeElement.id,'webflow-diagnostics-heading');
+ assert.deepEqual(d.calls.slice(-2),[['read',undefined],['verify','opaque-fence']]);
+ assert.match(panel.textContent,/可信入口已接收/);
+ assert.match(panel.textContent,/本轮未知 · 缺本轮发送见证/);
+ assert.match(panel.textContent,/待批准 · 尚未执行/);
+ assert.doesNotMatch(panel.textContent,/PRIVATE_|repeat-round/);
+ assert.ok(tabs[0].closest('[hidden]'));
+ const reconcile=panel.querySelector('button[aria-label="查询原请求 wf-request-one"]');
+ d.snapshot.requests[0]={...d.snapshot.requests[0],state:'approved',runId:'run-one',resultId:'result-one'};
+ await React.act(async()=>reconcile.click());
+ assert.equal(f.document.activeElement.id,'webflow-diagnostic-reconciliation');
+ assert.match(panel.textContent,/已创建 Run run-one/);
+ assert.match(panel.textContent,/已持久化 Result result-one/);
+ assert.deepEqual(d.calls.slice(-2),[['read',undefined],['verify','opaque-fence']]);
+ await React.act(async()=>[...panel.querySelectorAll('button')].find(button=>button.textContent==='返回事件时间线').click());
+ assert.equal(f.document.activeElement.getAttribute('aria-label'),'查询原请求 wf-request-one');
+ const back=[...panel.querySelectorAll('button')].find(button=>button.textContent==='返回当前任务');
+ await React.act(async()=>back.click());
+ assert.equal(f.document.activeElement.id,'webflow-diagnostics-open');
+ assert.deepEqual(d.writes,[]);
+});
+
+test('a current task without a Request does not offer reconciliation for an earlier round',async t=>{
+ const d=diagnosticHost();
+ delete d.view.session.requestId;
+ const f=await fixture(t,{entry:true,host:d.host});
+ await f.click('webflow-runtime-open');
+ await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.ok(panel.textContent.includes('当前活动文档 · 最近可核对轮次。本轮未知'));
+ assert.match(panel.textContent,/可信入口已接收/);
+ assert.equal(panel.querySelector('button[aria-label^="查询原请求"]'),null);
+ assert.deepEqual([...panel.querySelectorAll('button')].map(button=>button.textContent),['刷新诊断','返回当前任务']);
+ assert.deepEqual(d.calls.slice(-2),[['read',undefined],['verify','opaque-fence']]);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('diagnostics removes sensitive DOM synchronously and rejects an old scope verification',async t=>{
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ diagnosticFocusFixture(f);
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ const reconcile=panel.querySelector('button[aria-label="查询原请求 wf-request-one"]');
+ reconcile.focus();
+ const old=deferred();
+ let verificationCount=0;
+ d.host.api.verifyDiagnostics=()=>++verificationCount===1?old.promise:{ok:false};
+ const refresh=[...panel.querySelectorAll('button')].find(button=>button.textContent==='刷新诊断');
+ await React.act(async()=>refresh.click());
+ assert.equal(verificationCount,1);
+ await React.act(async()=>{
+  d.invalidate();
+  assert.equal(panel.textContent.includes('wf-request-one'),false,'synchronous signal removes old DOM before returning');
+  assert.equal(f.document.activeElement.id,'webflow-diagnostics-heading');
+  old.resolve({ok:true,data:{validUntil:Date.now()+10_000}});
+ });
+ assert.match(panel.textContent,/读取范围未知/);
+ assert.doesNotMatch(panel.textContent,/wf-request-one|candidate-alias-one|document-A/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('a current-task diagnostic read cannot appear after context changes or after closing and reopening',async t=>{
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ diagnosticFocusFixture(f);
+ const old=deferred();
+ d.host.api.readDiagnostics=async()=>old.promise;
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ await React.act(async()=>{d.changeContext();d.changeContext();});
+ assert.match(f.find('webflow-runtime-diagnostics').textContent,/读取范围未知/);
+ await React.act(async()=>[...f.find('webflow-runtime-diagnostics').querySelectorAll('button')]
+  .find(button=>button.textContent==='返回当前任务').click());
+ await React.act(async()=>f.document.querySelector('[aria-label="关闭运行与授权"]').click());
+ const fresh={...d.snapshot,events:[],requests:[],probe:{...d.snapshot.probe,documentAlias:'document-B'}};
+ d.host.api.readDiagnostics=async()=>({ok:true,data:fresh});
+ await f.click('webflow-diagnostics-home');
+ await React.act(async()=>old.resolve({ok:true,data:d.snapshot}));
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.match(panel.textContent,/document-B/);
+ assert.doesNotMatch(panel.textContent,/document-A|candidate-alias-one|wf-request-one/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('original approval navigation stays bound to the reconciled Request when the current task changes',async t=>{
+ t.mock.timers.enable({apis:['Date','setInterval','setTimeout'],now:1_790_000_000_000});
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ const pendingAuto={scope:{...scope,args:{query:'first',limit:3}}};
+ d.view.session.pendingAuto=pendingAuto;
+ await React.act(async()=>t.mock.timers.tick(1_200));
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ await React.act(async()=>panel.querySelector('button[aria-label^="查询原请求"]').click());
+ const approval=()=>[...panel.querySelectorAll('button')].find(button=>button.textContent==='前往原审批');
+ assert.ok(approval());
+ d.view.session={...d.view.session,requestId:'wf-request-two'};
+ await React.act(async()=>t.mock.timers.tick(1_200));
+ assert.equal(approval(),undefined);
+ assert.match(panel.textContent,/原审批当前不可用/);
+ assert.match(panel.textContent,/wf-request-one/);
+ assert.doesNotMatch(panel.textContent,/wf-request-two/);
+ d.view.session={...d.view.session,requestId:'wf-request-one'};
+ await React.act(async()=>t.mock.timers.tick(1_200));
+ await React.act(async()=>approval().click());
+ assert.deepEqual(d.writes,[],'only navigates to the original trusted review');
+ const task=f.find('webflow-runtime-task');
+ assert.equal(task.querySelector('[aria-label="任务范围审核"]').closest('[hidden]'),null);
+ d.view.session={...d.view.session,requestId:'wf-request-two'};
+ await React.act(async()=>t.mock.timers.tick(1_200));
+ assert.match(task.textContent,/原审批状态已变化/);
+ assert.ok(task.querySelector('[aria-label="任务范围审核"]').closest('[hidden]'));
+ assert.deepEqual(d.writes,[]);
+});
+
+test('diagnostic polling coalesces; probe freshness and the permission deadline expire independently',async t=>{
+ t.mock.timers.enable({apis:['Date','setInterval','setTimeout'],now:1_790_000_000_000});
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ const firstLease=Date.now()+10_500;
+ d.snapshot.probe.checkedAt=Date.now()-500;
+ d.host.api.verifyDiagnostics=()=>({ok:true,data:{validUntil:firstLease}});
+ await f.click('webflow-diagnostics-home');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.match(panel.textContent,/监听就绪/);
+ const next=deferred();
+ d.host.api.readDiagnostics=async()=>{d.calls.push(['pending']);return next.promise;};
+ await React.act(async()=>t.mock.timers.tick(5_000));
+ assert.equal(d.calls.filter(([kind])=>kind==='pending').length,1);
+ const refresh=[...panel.querySelectorAll('button')].find(button=>button.textContent==='刷新诊断');
+ await React.act(async()=>refresh.click());
+ assert.equal(d.calls.filter(([kind])=>kind==='pending').length,1);
+ await React.act(async()=>t.mock.timers.tick(4_499));
+ assert.match(panel.textContent,/监听就绪/);
+ await React.act(async()=>t.mock.timers.tick(1));
+ assert.match(panel.textContent,/监听证据已过期/);
+ assert.match(panel.textContent,/wf-request-one/);
+ await React.act(async()=>t.mock.timers.tick(500));
+ assert.match(panel.textContent,/读取范围未知/);
+ assert.doesNotMatch(panel.textContent,/wf-request-one/);
+ await React.act(async()=>refresh.click());
+ assert.equal(d.calls.filter(([kind])=>kind==='pending').length,2);
+ // Move the clock without firing user-interface timers, then complete the old response.
+ await React.act(async()=>{
+  t.mock.timers.setTime(firstLease);
+  next.resolve({ok:true,data:d.snapshot});
+ });
+ assert.match(panel.textContent,/读取范围未知/);
+ assert.doesNotMatch(panel.textContent,/wf-request-one|candidate-alias-one/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('an unavailable exact diagnostic target never falls back to another request or wheel',async t=>{
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ const other='wf-request-two';
+ d.snapshot.events=[{...d.snapshot.events[0],requestId:other,roundAlias:'round-two'}];
+ d.snapshot.requests=[{requestId:other,state:'pending-approval'}];
+ d.snapshot.targetUnavailable=true;
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.match(panel.textContent,/指定原请求不可用/);
+ assert.doesNotMatch(panel.textContent,/wf-request-two|round-two/);
+ assert.equal(panel.querySelector('button[aria-label^="查询原请求"]'),null);
+ await React.act(async()=>d.invalidate());
+ assert.match(panel.textContent,/指定原请求不可用/);
+ assert.doesNotMatch(panel.textContent,/wf-request-two|round-two/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('diagnostics separates ACKs and retains verified Run and Result during an inconclusive read',async t=>{
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ const requestId=d.snapshot.requests[0].requestId;
+ d.snapshot.events.push(...['approval','approval-ack','handoff','handoff-ack'].map((stage,index)=>({
+  ...d.snapshot.events[0],stage,status:stage.endsWith('-ack')?'unknown':'confirmed',sequence:index+2,
+ })));
+ const original=d.snapshot.requests[0];
+ d.snapshot.requests=[{...original,state:'approved',approvedAt:Date.now(),approvalMode:'once',webReady:false,runState:'not-started'}];
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ const refresh=[...panel.querySelectorAll('button')].find(button=>button.textContent==='刷新诊断');
+ assert.match(panel.textContent,/批准 ACK · 未确认/);
+ assert.match(panel.textContent,/后台交接 ACK · 未确认/);
+ assert.match(panel.textContent,/本次批准 · 等待后台交接/);
+ assert.match(panel.textContent,/尚未执行/);
+ assert.doesNotMatch(panel.textContent,/派发未知/);
+ d.snapshot.requests=[{...d.snapshot.requests[0],runState:'confirmed',runId:'run-one',runCheckedAt:Date.now(),
+  resultState:'confirmed',resultId:'result-one',resultCheckedAt:Date.now()}];
+ await React.act(async()=>refresh.click());
+ d.snapshot.requests=[{...d.snapshot.requests[0],state:'consumed',queryState:'unknown'}];
+ await React.act(async()=>refresh.click());
+ assert.match(panel.textContent,/已创建 Run run-one/);
+ assert.match(panel.textContent,/已持久化 Result result-one/);
+ assert.match(panel.textContent,/本次 Controller 查询未确认/);
+ d.snapshot.requests=[{...original,state:'consumed',runState:'unknown',queryState:'unknown'}];
+ await React.act(async()=>refresh.click());
+ assert.match(panel.textContent,/已创建 Run run-one/);
+ assert.doesNotMatch(panel.textContent,/result-one/);
+ d.snapshot.requests=[{...original,state:'consumed',runState:'confirmed',runId:'run-one',resultState:'conflict'}];
+ await React.act(async()=>refresh.click());
+ assert.match(panel.textContent,/已创建 Run run-one/);
+ assert.match(panel.textContent,/结果证据冲突/);
+ assert.doesNotMatch(panel.textContent,/result-one/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('diagnostics shows the time and code of a verified final submission block',async t=>{
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ const blockedAt=Date.now();
+ d.snapshot.requests=[{...d.snapshot.requests[0],state:'dispatch-blocked',runState:'blocked',
+  code:'E_WEB_TASK_SOURCE',blockedAt}];
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.match(panel.textContent,/派发已阻止.*E_WEB_TASK_SOURCE/);
+ assert.ok(panel.textContent.includes('最终提交前阻断 · '+new Date(blockedAt).toLocaleString()));
+ assert.doesNotMatch(panel.textContent,/已创建 Run|已持久化 Result/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('a verification timeout scrubs a still-leased reconciliation without waiting for its expiry timer',async t=>{
+ t.mock.timers.enable({apis:['Date','setInterval','setTimeout'],now:1_790_000_000_000});
+ const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
+ diagnosticFocusFixture(f);
+ await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
+ const panel=f.find('webflow-runtime-diagnostics');
+ await React.act(async()=>panel.querySelector('button[aria-label^="查询原请求"]').click());
+ const reconciliation=f.find('webflow-diagnostic-reconciliation').parentElement;
+ assert.equal(f.document.activeElement.id,'webflow-diagnostic-reconciliation');
+ const old=deferred();
+ d.host.api.verifyDiagnostics=()=>old.promise;
+ await React.act(async()=>reconciliation.querySelector('button').click());
+ await React.act(async()=>t.mock.timers.tick(5_000));
+ assert.match(reconciliation.textContent,/读取范围未知/);
+ assert.doesNotMatch(reconciliation.textContent,/wf-request-one|candidate-alias-one/);
+ assert.equal(f.document.activeElement.id,'webflow-diagnostic-reconciliation');
+ await React.act(async()=>old.resolve({ok:true,data:{validUntil:Date.now()+10_000}}));
+ assert.doesNotMatch(reconciliation.textContent,/wf-request-one/);
+ assert.deepEqual(d.writes,[]);
 });

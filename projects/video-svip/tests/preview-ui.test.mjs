@@ -355,8 +355,84 @@ test('the official link sends only the displayed revision and discards a stale r
   await h.click('vp-open');
   assert.deepEqual(h.calls.find(row=>row.op==='videoSVIP.openOfficial')?.args,{revision:'00000002'});
   await h.choose('tencent');
-  finish({opened:true});await h.flush();
+  finish({targetObserved:true});await h.flush();
   assert.equal(h.node('vp-copy-feedback').hidden,true);
+});
+
+test('matching Chrome target is described as observed and a legacy receipt stays unknown',async()=>{
+  let result={targetObserved:true};
+  const h=await harness('bilibili',{intercept(op,args,request){
+    return op==='videoSVIP.openOfficial'?Promise.resolve(result):request(op,args);
+  }});
+  await h.click('vp-open');
+  assert.equal(h.node('vp-copy-feedback').textContent,'已检测到同一剧集的原站标签页。');
+  result={opened:true};
+  await h.click('vp-open');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  assert.equal(h.node('vp-open-recover').hidden,false);
+});
+
+test('an unknown open stays locked across refresh and return to the episode until manually verified',async()=>{
+  const opens=[];
+  let rotated=false;
+  const h=await harness('openunknown',{intercept(op,args,request){
+    if(op==='videoSVIP.openOfficial'){
+      opens.push(args.revision);
+      if(rotated)return Promise.resolve({preview:true});
+    }
+    if(op==='videoSVIP.inspect'&&rotated)return request(op,args).then(ctx=>
+      ctx.contentRevision==='00000001'?{...ctx,contentRevision:'12345678'}:ctx);
+    return request(op,args);
+  }});
+  await h.click('vp-open');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  rotated=true;
+  await h.click('vp-refresh');
+  assert.equal(h.node('vp-open').getAttribute('aria-disabled'),'true');
+  await h.choose('bilibili');
+  assert.equal(h.node('vp-open-unknown').hidden,true);
+  await h.choose('openunknown');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  await h.click('vp-copy');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  await h.click('vp-open');
+  assert.deepEqual(opens,['00000001']);
+  await h.click('vp-open-recover');
+  assert.deepEqual(opens,['00000001']);
+  assert.equal(h.node('vp-open-unknown').hidden,true);
+  assert.equal(h.document.activeElement,h.node('vp-refresh'));
+  h.document.activeElement.fire('click');await h.flush();
+  assert.deepEqual(opens,['00000001']);
+  await h.click('vp-open');
+  assert.deepEqual(opens,['00000001','12345678']);
+  assert.match(h.node('vp-copy-feedback').textContent,/预览已核对原站地址/);
+});
+
+test('keyboard focus stays on a stable control while resuming recognition',async()=>{
+  const h=await harness();
+  h.node('vp-stop').focus();
+  await h.click('vp-stop');
+  assert.equal(h.document.activeElement,h.node('vp-recheck'));
+  await h.click('vp-recheck');
+  assert.equal(h.document.activeElement,h.node('vp-refresh'));
+  assert.equal(h.node('vp-open').hidden,false);
+});
+
+test('when episode monitoring is unavailable, open stays disabled until re-identification restores it',async()=>{
+  let watching=false;
+  const h=await harness('tencent',{intercept(op,args,request){
+    if(op==='videoSVIP.watch')return Promise.resolve({watching});
+    return request(op,args);
+  }});
+  assert.equal(h.node('vp-open').getAttribute('aria-disabled'),'true');
+  assert.equal(h.node('vp-recheck').hidden,false);
+  await h.click('vp-open');
+  assert.equal(h.calls.some(call=>call.op==='videoSVIP.openOfficial'),false);
+  watching=true;
+  await h.click('vp-recheck');
+  assert.equal(h.node('vp-open').getAttribute('aria-disabled'),'false');
+  await h.click('vp-open');
+  assert.equal(h.calls.some(call=>call.op==='videoSVIP.openOfficial'),true);
 });
 
 test('document Escape closes details/manual copy and restores summary/copy focus in the manual DOM', async () => {

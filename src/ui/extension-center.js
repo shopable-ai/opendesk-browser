@@ -7,8 +7,6 @@ import {requireCompleteInstalledSidebarTools,requirePendingToolCleanups,MARKET_P
 import {SIDEBAR_TOOL_ENABLE_STORE,requireToolEnableRecords,TOOL_REVOCATION_EPOCHS_STORE,requireToolRevocationEpochs} from './sidebar-tools/lifecycle.js';
 import {inspectUserScriptsAccess,userScriptsSettingsURL} from './user-scripts-access.js';
 import {loadOfficialCatalog} from '../sidebar-tools/official-catalog.js';
-import {createExtensionRecovery} from '../sidebar-tools/recovery/controller.js';
-import {recoveryText} from './extension-recovery-localization.js';
 import {loadOfficialPageCatalog} from '../scripting/user-scripts/official-page-catalog.js';
 import {installedPageEnableAction,setInstalledPageProgramEnabled} from './installed-page-tools.js';
 import {composeExtensionEntries,isPinnedQueueRelease,filterExtensionEntries,describeInstalledAppSource,resolveExtensionPrimaryAction,describeInstalledPageControl,describePageDisableStatus,pageRequiresInstallReview,prioritizePinnedExtensionEntries,EXTENSION_CENTER_PIN_STORAGE_PREFIX,extensionCenterPinStorageKey} from './extension-center-model.js';
@@ -25,28 +23,18 @@ import {NAVIGATION_KEYS,SCROLL_CONFIG_PROGRAM_ID,scrollProgramUrlMatches} from '
 import {loadSendQueuePageCandidate,queuePageIdentity,sameQueuePageIdentity} from './send-queue-product.js';
 import {SEND_QUEUE_PIN} from '../platform/host/send-queue-admission.js';
 import {createExtensionDetailMemory,SIDEBAR_LAST_EXTENSION_DETAIL_KEY,
-  detailMemoryPreferenceKey,isExtensionDetailKey as isDetailKey} from './sidebar-extension-detail-memory.js';
+  detailMemoryPreferenceKey,extensionNavigationKey,sameExtensionNavigation} from './sidebar-extension-detail-memory.js';
 
 export {SIDEBAR_LAST_EXTENSION_DETAIL_KEY} from './sidebar-extension-detail-memory.js';
 
 const defaultPinnedKeys=new Set(['app:webflow']);
+const pageReadRetryDelays=[250,500,1000,2000];
 
 // One trusted presentation. All writes and launches delegate to the existing hosts.
 export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench,currentPageTarget,localeController=null,toolLocaleService=null,extensionList=null,
   createScrollConversation=null,openAIProviderSettings=null,notify=null,
   openTrustedUpdateReview=null,isSidePanel=()=>false,lockManager=doc.defaultView?.navigator?.locks}){
   const get=id=>doc.getElementById(id);
-  const extensionRecovery=createExtensionRecovery({api,lockManager,
-    notify:typeof notify==='function'?key=>{
-      notify(recoveryText(language(),key),{type:'success',position:'bottom-center'});
-      return true;
-    }:null,
-    async readPages(){
-      const response=await client.request('listPagePrograms',{});
-      return Array.isArray(response?.installed)?response.installed.filter(row=>row&&!row.appOwner):null;
-    },
-    openReview:(id,release)=>sidebarTools.openOfficialReview(id,release),openImport:()=>sidebarTools.openImport()});
-  const stopExtensionRecovery=extensionRecovery.start();
   const list=get('extension-center-list'),search=get('extension-center-search');
   const more=get('extension-center-more'),workspace=get('workspace-content');
   const listScroller=get('extension-center-results')||workspace;
@@ -59,14 +47,16 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   const appPageFeedback=new Map();
   let companionSettingsOpening=false,companionSettingsFailed=false,companionChromeAccess;
   let pinnedKeys=new Set(),pinStateKnown=false,pinReadSequence=0;
-  let connectionSeen=false,pendingPageReads=0,pageReadPending=false;
-  let appReadPending=false,detailRestoreStarted=false,detailRestoreCancelled=false,pendingDetailKey=null;
+  let connectionSeen=false,pendingPageReads=0,pageReadPending=false,pageUpdatePending=false;
+  let appReadPending=false,detailRestoreStarted=false,detailRestoreCancelled=false,pendingDetailNavigation=null;
   let detailBeforePanelVerification,detailRestoreChecking=false,detailRestoreClearing=false;
+  let detailRestoreLoading=false;
+  let openingAppUse=null,activeAppUse=null;
   const detailPreferences=new Map();
   let pageRemovalPending=false,deferredInstallationRefresh=false;
   let toolbarMenuOpen=false,searchText='',languageManager=null,languageSession=0;
   let sources={};
-  let catalogError='',pageCatalogError='',dataError='',statusOrigin='loading',hasLoaded=false,query='',kind='all',scope='smart',selectedKey=null,selectedInstalled=null;
+  let catalogError='',pageCatalogError='',dataError=null,statusOrigin='loading',hasLoaded=false,query='',kind='all',scope='smart',selectedKey=null,selectedInstalled=null;
   let listScroll=0,focusKey=null,focusAction=null,detailFocusAction=null,selectedIdentity=null,uninstallReview=null,listUninstallReview=null;
   let siteUpgradeError='',scrollDraft=null,scrollAwaitingReview=false,scrollWriteUnknown=false;
   let scrollDetailSnapshot=null;
@@ -78,7 +68,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   const t=(key,params={})=>extensionCenterText(language(),key,params);
   const uiError=key=>Object.assign(new Error(t(key)),{uiMessageKey:key});
   const errorText=error=>error?.uiMessageKey?t(error.uiMessageKey):String(error?.message||error);
-  const dataErrorText=()=>Array.isArray(dataError)?dataError.map(row=>t(row.key)+errorText(row.error)).join('；'):'';
+  const dataErrorText=reads=>{
+    const errors=reads.filter(row=>!row.updateDeferred);
+    const failure=errors.length?t('readFailed')+errors.map(row=>t(row.key)+errorText(row.error)).join('；'):'';
+    return [failure,reads.length!==errors.length?t('pageReadUpdateDeferred'):''].filter(Boolean).join(' ');
+  };
   const scrollText=(key,params={})=>scrollNavigationText(language(),key,params);
   const scrollError=(key,code,parameters={})=>Object.assign(
     new Error(scrollNavigationMessageText(language(),{key,parameters})),{code,scrollMessage:{key,parameters}});
@@ -140,29 +134,46 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     queueToolHash:sources[SEND_QUEUE_PIN.toolId]?.sha256??null})
     .map(row=>row.kind==='app'&&row.installed?{...row,installEpoch:appEpochs[row.id]??null}:row);
   const find=key=>all().find(row=>row.key===key);
+  function prepareDetailRestore(){
+    if(disposed||isSidePanel()!==true||detailRestoreStarted||detailRestoreCancelled||selectedKey)return;
+    detailRestoreLoading=true;
+    extensionList.renderView('restoring');
+  }
+  function finishDetailRestoreLoading(){
+    if(!detailRestoreLoading)return;
+    detailRestoreLoading=false;
+    if(!disposed&&!selectedKey)extensionList.renderView('list');
+  }
   function cancelDetailRestore(){
     detailRestoreCancelled=true;
-    pendingDetailKey=null;
+    pendingDetailNavigation=null;
+    finishDetailRestoreLoading();
   }
   const detailMemory=createExtensionDetailMemory({storage:api.storage.local,locks:lockManager});
   function detailMemoryFailed(error){
     console.warn('Sidebar extension detail preference unavailable',error);
     if(!disposed)message(()=>t('detailMemorySaveFailed'),'error','action');
   }
-  function recordDetail(key,exitingKey=null){
+  function recordDetail(key,exitingKey=null,canRecord){
     const sidePanel=isSidePanel();
     // Installed rows can load before Chrome finishes verifying this document.
     // Retain only the latest choice (including Back) until proof is available.
-    if(sidePanel===undefined)detailBeforePanelVerification={key,exitingKey};
-    if(sidePanel!==true)return;
-    void (key===null?detailMemory.clear(saved=>saved===exitingKey):detailMemory.record(key)).catch(detailMemoryFailed);
+    if(sidePanel===undefined){
+      detailBeforePanelVerification?.written?.();
+      const pending={key,exitingKey,canRecord,written:null};
+      detailBeforePanelVerification=pending;
+      return key===null?null:new Promise(resolve=>{pending.written=resolve;});
+    }
+    if(sidePanel!==true)return null;
+    return (key===null?detailMemory.clear(saved=>sameExtensionNavigation(saved,exitingKey)):
+      detailMemory.record(key,canRecord)).catch(detailMemoryFailed);
   }
   function clearStoredDetail(matches,canClear=()=>true){
     if(isSidePanel()!==true)return Promise.resolve(false);
     return detailMemory.clear(matches,canClear).catch(error=>{detailMemoryFailed(error);return false;});
   }
   function forgetUninstalledDetail(key){
-    if(detailBeforePanelVerification?.key===key)detailBeforePanelVerification=undefined;
+    if(extensionNavigationKey(detailBeforePanelVerification?.key)===key)clearUnverifiedDetail();
     detailPreferences.delete(key);
     // Installation lifecycle cleanup also applies when uninstalling from a tab.
     void detailMemory.forget(key).catch(detailMemoryFailed);
@@ -216,62 +227,83 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       if(cleared&&stillRestoring())message(()=>t('detailRestoreUnavailable'),'info','action',{notifyOnly:true});
     }).finally(()=>{detailRestoreClearing=false;});
   }
-  function onSidePanelVerified(){
-    if(disposed||isSidePanel()!==true)return;
+  function clearUnverifiedDetail(){
+    detailBeforePanelVerification?.written?.();
+    detailBeforePanelVerification=undefined;
+  }
+  function onPanelContextResolved(){
+    if(disposed)return;
     const pending=detailBeforePanelVerification;
     detailBeforePanelVerification=undefined;
-    if(pending)recordDetail(pending.key,pending.exitingKey);
-    if(selectedInstalled)void readDetailPreference(selectedKey);
+    if(pending)void Promise.resolve(recordDetail(pending.key,pending.exitingKey,pending.canRecord)).then(pending.written);
+    if(selectedInstalled&&isSidePanel()===true)void readDetailPreference(selectedKey);
   }
   function restoreDetailIfReady(){
-    if(disposed||!pendingDetailKey||detailRestoreChecking)return;
+    if(disposed||!pendingDetailNavigation||detailRestoreChecking)return;
     if(doc.documentElement.dataset.opendeskTab!=='tools'||selectedKey||languageManager||busy||pendingKey||
       get('sidebar-tool-list-view')?.hidden||sidebarTools.canPresentMarketReview?.()===false){
       cancelDetailRestore();return;
     }
-    const key=pendingDetailKey,isPage=key.startsWith('page:');
+    const saved=pendingDetailNavigation,key=extensionNavigationKey(saved);
+    const isPage=key.startsWith('page:'),isUse=saved?.kind==='app-use';
     if(isPage?pageReadPending:appReadPending)return;
     // A failed read is not evidence of removal. A later successful read can
     // still restore the detail, unless the user has already chosen a view.
-    if(!(isPage?pageStatusKnown:appStatusKnown))return;
+    if(!(isPage?pageStatusKnown:appStatusKnown)){
+      finishDetailRestoreLoading();return;
+    }
     detailRestoreChecking=true;
     let waiting=false;
-    void detailMemory.restore(key,()=>{
-      if(disposed||detailRestoreCancelled||pendingDetailKey!==key||
+    void detailMemory.restore(saved,()=>{
+      if(disposed||detailRestoreCancelled||pendingDetailNavigation!==saved||
         doc.documentElement.dataset.opendeskTab!=='tools'||selectedKey||languageManager||busy||pendingKey||
         get('sidebar-tool-list-view')?.hidden||sidebarTools.canPresentMarketReview?.()===false)return false;
       // The installation source may have refreshed while this lock waited.
       // Unknown is still pending; only an authoritative absence can forget it.
       waiting=(isPage?pageReadPending:appReadPending)||!(isPage?pageStatusKnown:appStatusKnown);
       if(waiting)return false;
-      if(find(key)?.installed===true)return true;
+      const row=find(key);
+      if(row?.installed===true&&(!isUse||
+         (resolveExtensionPrimaryAction(row)&&row.installEpoch===saved.installEpoch)))return true;
       detailRestoreClearing=true;
       return 'invalid';
-    },()=>{openDetail(key,'main',{restore:true});cancelDetailRestore();})
+    },()=>{
+      if(isUse){
+        if(!openAppUse(find(key)))return false;
+        activeAppUse=saved;
+      }else openDetail(key,'main',{restore:true});
+      cancelDetailRestore();
+      return true;
+    })
       .then(result=>{
-        if(pendingDetailKey!==key||waiting)return;
-        pendingDetailKey=null;
+        if(pendingDetailNavigation!==saved||waiting)return;
+        pendingDetailNavigation=null;
         if(result==='invalid')message(()=>t('detailRestoreUnavailable'),'info','action',{notifyOnly:true});
       })
       .catch(detailMemoryFailed).finally(()=>{
         detailRestoreChecking=false;detailRestoreClearing=false;
         if(waiting)restoreDetailIfReady();
+        else finishDetailRestoreLoading();
       });
   }
   async function restoreLastDetail(){
     if(disposed||isSidePanel()!==true||detailRestoreStarted||detailRestoreCancelled||
-      doc.documentElement.dataset.opendeskTab!=='tools')return;
+      doc.documentElement.dataset.opendeskTab!=='tools'){
+      if(!detailRestoreStarted)finishDetailRestoreLoading();
+      return;
+    }
     detailRestoreStarted=true;
     try{
       const saved=await detailMemory.readLast();
       if(disposed||detailRestoreCancelled||saved==null)return;
-      if(!isDetailKey(saved)){
-        clearUnrestorableDetail(current=>current!=null&&!isDetailKey(current));
+      if(!extensionNavigationKey(saved)){
+        clearUnrestorableDetail(current=>current!=null&&!extensionNavigationKey(current));
         return;
       }
-      pendingDetailKey=saved;
+      pendingDetailNavigation=saved;
       restoreDetailIfReady();
     }catch(error){console.warn('Sidebar extension detail preference unavailable',error);}
+    finally{if(!pendingDetailNavigation)finishDetailRestoreLoading();}
   }
   function appPagePresentation(row){
     if(row.kind!=='app'||!row.installed||!row.record?.pageModule)return null;
@@ -390,6 +422,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     receipt.installationId===identity.installationId&&(!receipt.managedCleanup||
       receipt.managedCleanup.state==='retired'||receipt.cleanupPending===true&&
       receipt.managedCleanup.scope==='managed-ui-only'&&receipt.managedCleanup.state==='unknown');
+  function retryRead(event){
+    if(event?.isTrusted!==true||disposed||busy||pendingKey||pageReadPending||appReadPending)return;
+    message(()=>t('refreshing'),'loading','loading');
+    void refresh();
+  }
   let lastMessage=null;
   const message=(value='',state='info',origin='action',{hostNotified=false,notifyOnly=false,caption}={})=>{
     if(disposed)return;
@@ -410,11 +447,17 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     lastMessage={value,state,origin};
     statusOrigin=origin;
     extensionList.renderStatus({text:typeof value==='function'?value():value,state,
-      pageReadOnly:origin==='read'&&Array.isArray(dataError)&&dataError.length===1&&dataError[0].key==='pagesError'});
+      pageReadOnly:origin==='read'&&(dataError?.length===1?dataError[0].key==='pagesError':!dataError&&pageUpdatePending),
+      onRetry:origin==='read'&&hasLoaded&&dataError?.some(row=>row.updateDeferred)?retryRead:null});
   };
+  function showReadStatus(){
+    const errors=dataError;
+    if(errors)message(()=>dataErrorText(errors),errors.every(row=>row.updateDeferred)?'info':'error','read');
+    else if(pageUpdatePending)message(()=>t('pageReadUpdateWaiting'),'loading','read');
+  }
   function clearActionMessage(){
     if(statusOrigin!=='action')return;
-    if(dataError)message(()=>t('readFailed')+dataErrorText(),'error','read');
+    if(dataError||pageUpdatePending)showReadStatus();
     else if(catalogError||pageCatalogError)
       message(()=>t('catalogPartial')+[catalogError,pageCatalogError].filter(Boolean).join('；'),'error','catalog');
     else message('','info','read');
@@ -429,6 +472,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     languageManager={toolId:typeof toolId==='string'?toolId:null,importPack,session:++languageSession,
       returnFocusSelector:toolId&&!importPack?'#sidebar-tool-language-manage':'#extension-center-search'};
     syncFilters();return true;
+  }
+  const installerUnavailable=()=>t('installerUnavailable');
+  const importBusy=()=>t('importBusy');
+  function clearInstallerError(){
+    if(lastMessage?.value===installerUnavailable||lastMessage?.value===importBusy)clearActionMessage();
   }
   // Inspect every file before dispatch: language data never reaches a code installer,
   // including mixed drops and failed language previews.
@@ -454,8 +502,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         openLanguageSettings(packs[0].toolId,packs[0]);return;
       }
       backIfNeeded();
-      if(sidebarTools.openImportFiles?.(inputs)!==true)
-        message(()=>t('installerUnavailable'),'error');
+      if(sidebarTools.openImportFiles?.(inputs)===true)clearInstallerError();
+      else message(installerUnavailable,'error');
     }catch(error){message(()=>t('importFailed')+errorText(error),'error');}
   }
   function syncFilters(){
@@ -464,7 +512,6 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       storeWebsiteStatus:OFFICIAL_STORE_WEBSITE.status,locale:language(),
       language:localeController?.getPreference?.()||language(),
       webFeatures:webFeaturesModel(),
-      extensionRecovery,
       onSearch(value){if(disposed)return;searchText=value;query=value.trim();draw();},
       onMarket(){if(!disposed)openStoreWebsite();},
       onLanguageSettings(event){if(event?.isTrusted===true&&!disposed)openLanguageSettings();},
@@ -486,8 +533,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         closeMenu();closeRowMenu();
         if(more?.isConnected&&!more.closest?.('[hidden]'))more.focus({preventScroll:true});
         try{
-          if(sidebarTools.openImport?.()!==true)
-            message(()=>t('importBusy'),'error');
+          if(sidebarTools.openImport?.()===true)clearInstallerError();
+          else message(importBusy,'error');
         }catch(error){
           message(()=>t('importOpenFailed')+errorText(error),'error');
         }
@@ -798,14 +845,15 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         busy:Boolean(busy||pendingKey),pendingKey,
         onMore:showRowMenu
       });
-    const showEmpty=rows.length===0&&orphaned.length===0&&hasLoaded;
+    const showEmpty=rows.length===0&&orphaned.length===0&&hasLoaded&&
+      !(statusOrigin==='read'&&dataError?.some(row=>row.updateDeferred));
     const emptyText=dataError?
       t('readStateFailed'):
       query?t('noMatches'):scope==='available'?t('noCandidates'):
       kind==='page'?t('noInstalledPages'):t('noInstalled');
     const countText=!hasLoaded?t('loading'):
       dataError?t('partialStatus'):t('count',{count:rows.length});
-    const showLoading=!hasLoaded&&!dataError&&rows.length===0&&orphaned.length===0;
+    const showLoading=!hasLoaded&&!dataError&&!pageUpdatePending&&rows.length===0&&orphaned.length===0;
     extensionList.renderFeedback({showLoading,showEmpty,emptyText,countText});
     syncFilters();
     syncListUninstallReview();
@@ -1008,7 +1056,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       message(()=>t('appOpenDeferred'),'error');
   }
   function openRow(baseline,event){
-    if(event?.isTrusted!==true||disposed||busy||pendingKey||selectedKey)return;
+    if(event?.isTrusted!==true||disposed||busy||pendingKey||selectedKey||openingAppUse)return;
     const row=find(baseline.key);
     if(!row||row.enabled!==baseline.enabled||row.stateKnown!==baseline.stateKnown)return;
     if(row.kind==='page'&&row.installed?!samePageIdentity(row,pageIdentity(baseline)):
@@ -1021,16 +1069,47 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       openDetail(row.key,'main');
       return;
     }
+    void openListApp(row);
+  }
+  function openAppUse(row){
     try{
-      if(!sidebarTools.openTool(row.id,{expectedPackage:row.record,expectedEpoch:row.installEpoch}))
-        message(()=>t('appOpenDeferred'),'error');
+      if(sidebarTools.openTool(row.id,{expectedPackage:row.record,expectedEpoch:row.installEpoch}))return true;
+      message(()=>t('appOpenDeferred'),'error');
     }catch(error){message((error?.code||'E_TOOL_OPEN')+'：'+errorText(error),'error');}
+    return false;
+  }
+  async function openListApp(row){
+    if(isSidePanel()===false){openAppUse(row);return;}
+    cancelDetailRestore();
+    closeRowMenu();
+    const target={kind:'app-use',key:row.key,installEpoch:row.installEpoch};
+    openingAppUse=target;
+    const current=()=>!disposed&&openingAppUse===target&&!selectedKey&&!busy&&!pendingKey&&
+      doc.documentElement.dataset.opendeskTab==='tools';
+    extensionList.renderView('opening');
+    // Make the navigation durable before the tool is visible and can be closed.
+    const written=await recordDetail(target,null,current);
+    if(disposed||openingAppUse!==target)return;
+    const opened=current()&&openAppUse(row);
+    if(opened&&isSidePanel()===true)activeAppUse=target;
+    else if(written)recordDetail(null,target);
+    openingAppUse=null;
+    if(!selectedKey)extensionList.renderView('list');
+  }
+  function exitAppUse(id){
+    const target=openingAppUse??activeAppUse;
+    if(!target||(id&&target.key!=='app:'+id))return;
+    openingAppUse=null;activeAppUse=null;
+    recordDetail(null,target);
+    if(!disposed&&!selectedKey)extensionList.renderView('list');
   }
   function openDetail(key,returnAction='main',{restore=false}={}){
     const row=find(key);if(disposed||!row||(scope!=='available'&&!row.installed&&!row.queueProduct?.pageInstalled))return;
+    let written;
     if(!restore){
       cancelDetailRestore();
-      if(row.installed)recordDetail(row.key);
+      exitAppUse();
+      if(row.installed)written=recordDetail(row.key);
       else if(selectedInstalled)recordDetail(null,selectedKey);
     }
     closeRowMenu();
@@ -1050,11 +1129,22 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     listScroll=listScroller?.scrollTop||0;selectedKey=key;detailFocusAction=null;
     scrollDetailSnapshot=row.kind==='page'&&row.installed&&row.id===SCROLL_CONFIG_PROGRAM_ID?row:null;
     closeMenu();
-    extensionList.renderView('detail');
+    const identity=selectedIdentity;
+    const showDetail=()=>{
+      if(disposed||selectedIdentity!==identity)return;
+      renderDetail();
+      if(selectedIdentity!==identity)return;
+      extensionList.renderView('detail');workspace?.scrollTo?.({top:0});
+      if(!restore)get('extension-center-back')?.focus({preventScroll:true});
+    };
+    if(written){
+      // The native close button can destroy this document immediately. A
+      // visible detail means its entry transaction has already settled.
+      extensionList.renderView('opening');
+      void written.then(showDetail);
+    }else showDetail();
     if(!restore&&row.kind==='page'&&row.installed&&!busy&&!pendingKey&&!pendingPageReads)void refresh();
-    renderDetail();workspace?.scrollTo?.({top:0});
     if(row.installed)void readDetailPreference(row.key);
-    get('extension-center-back')?.focus({preventScroll:true});
   }
   async function openInstalledAppDetail({marketId,id,version,sha256}={}){
     if(disposed||busy||pendingKey||typeof id!=='string'||!id||
@@ -1068,6 +1158,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       message('当前已安装应用的版本或发行身份已变化，请核对原安装结果。','error');
       return false;
     }
+    if(activeAppUse&&(!sidebarTools.canPresentMarketReview?.()||!sidebarTools.closeTool()))return false;
     // Return navigation must reveal the newly installed row, despite older filters.
     if(!filterExtensionEntries(all(),{query,kind,scope}).some(item=>item.key===row.key)){
       query='';searchText='';kind='all';scope='smart';draw();
@@ -1841,8 +1932,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       if(!current())return;
       const errors=[appsError,pagesError].filter(Boolean);
       dataError=errors.length?errors:null;hasLoaded=appsDone&&pagesDone;
-      if(dataError&&statusOrigin!=='action')
-        message(()=>t('readFailed')+dataErrorText(),'error','read');
+      if((dataError||pageUpdatePending)&&statusOrigin!=='action')showReadStatus();
       else if(hasLoaded&&(statusOrigin==='read'||statusOrigin==='loading'||statusOrigin==='catalog'))
         message(()=>catalogError||pageCatalogError?t('catalogPartial')+[catalogError,pageCatalogError].filter(Boolean).join('；'):'',
           catalogError||pageCatalogError?'error':'info',catalogError||pageCatalogError?'catalog':'read');
@@ -1889,8 +1979,22 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       appsError={key:'appsError',error};
     }
     appReadPending=false;appsDone=true;renderPageDiscovery();publish();})();
+    const clearPageRecords=()=>{pages=[];appPages=[];pageStatusKnown=false;freshPageCleanupIds=new Set();};
     const readPages=(async()=>{const finishDiagnostics=startPageDiagnosticsRead();pendingPageReads++;try{
-      const response=await client.request('listPagePrograms',{});
+      let response;
+      // Only this inventory read is eligible for retry. The worker's update
+      // fence, installation writes and their original receipts are untouched.
+      for(let attempt=0;current();attempt++){
+        try{response=await client.request('listPagePrograms',{});break;}
+        catch(error){
+          const delay=pageReadRetryDelays[attempt];
+          if(!current()||error?.code!=='E_DEV_RELOADING'||delay===undefined)throw error;
+          if(!pageUpdatePending){
+            clearPageRecords();pageUpdatePending=true;publish();
+          }
+          await new Promise(resolve=>setTimeout(resolve,delay));
+        }
+      }
       if(!current())return;
       if(!Array.isArray(response?.installed))throw uiError('invalidPageList');
       // Embedded Page modules share their parent application's install and
@@ -1902,9 +2006,9 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       finishDiagnostics?.(response);
     }catch(error){
       if(!current())return;
-      pages=[];appPages=[];pageStatusKnown=false;freshPageCleanupIds=new Set();pagesError={key:'pagesError',error};
+      clearPageRecords();pagesError={key:'pagesError',error,updateDeferred:error?.code==='E_DEV_RELOADING'};
       finishDiagnostics?.(null);
-    }finally{pendingPageReads--;if(current())pageReadPending=false;}
+    }finally{pendingPageReads--;if(current()){pageReadPending=false;pageUpdatePending=false;}}
     pagesDone=true;publish();})();
     await Promise.all([readApps,readPages]);
     if(!current())return false;
@@ -1935,7 +2039,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     catch(error){if(!disposed&&id===officialSequence){
       // Fail closed; a prior catalog is not proof of the current refresh.
       official=[];catalogError=errorText(error);
-      if(statusOrigin!=='action')message(
+      if(statusOrigin!=='action'&&!dataError&&!pageUpdatePending)message(
         ()=>t('catalogUnavailable')+catalogError,'error','catalog');
       draw();if(selectedKey)renderDetail();
     }}
@@ -1949,7 +2053,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }catch(error){
       if(disposed||id!==pageOfficialSequence)return;
       officialPages=[];pageCatalogError=errorText(error);
-      if(statusOrigin!=='action')message(()=>t('pageCatalogUnavailable')+pageCatalogError,'error','catalog');
+      if(statusOrigin!=='action'&&!dataError&&!pageUpdatePending)message(()=>t('pageCatalogUnavailable')+pageCatalogError,'error','catalog');
       draw();if(selectedKey)renderDetail();
     }
   }
@@ -1966,7 +2070,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   });
   void localeController?.ready?.then(syncLanguage);
   extensionList.connectBack(back);
-  function backIfNeeded(){if(selectedKey)back(true,{remember:true});}
+  function backIfNeeded(){if(selectedKey)back(true,{remember:true});else exitAppUse();}
   // The action owns its fresh readback. Coalesce passive notifications until
   // it finishes so they cannot supersede confirmation or lose later changes.
   function refreshFromInstallationChange(){
@@ -1981,10 +2085,10 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(area==='local'){
       const last=changes[SIDEBAR_LAST_EXTENSION_DETAIL_KEY];
       // A newer document's navigation wins over a choice awaiting native proof.
-      if(last)detailBeforePanelVerification=undefined;
+      if(last)clearUnverifiedDetail();
       // Our successful invalidation can notify this document before set()
       // resolves. It must not cancel its own single unavailable notice.
-      if(last&&pendingDetailKey&&last.newValue!==pendingDetailKey&&
+      if(last&&pendingDetailNavigation&&!sameExtensionNavigation(last.newValue,pendingDetailNavigation)&&
         !(last.newValue===null&&detailRestoreClearing))cancelDetailRestore();
       if(selectedInstalled&&detailMemoryPreferenceKey(selectedKey) in changes)void readDetailPreference(selectedKey);
       for(const key of detailPreferences.keys())if(key!==selectedKey&&detailMemoryPreferenceKey(key) in changes)
@@ -2017,9 +2121,10 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   });
   draw();
   void readDiscoveryChannel();void readOfficial();void readPageOfficial();void refresh();
-  return {refresh,onSidePanelVerified,restoreLastDetail,cancelDetailRestore,exitDetail:backIfNeeded,openInstalledAppDetail,openInstalledMarketApp,openInstalledLocalTool,
+  return {refresh,onPanelContextResolved,prepareDetailRestore,restoreLastDetail,cancelDetailRestore,exitDetail:backIfNeeded,exitAppUse,openInstalledAppDetail,openInstalledMarketApp,openInstalledLocalTool,
     reportPanelNavigation:value=>message(value?String(value):()=>t('marketDeferred'),'error'),
-    dispose(){if(disposed)return;disposed=true;stopExtensionRecovery();sequence++;officialSequence++;pageOfficialSequence++;discoveryGeneration++;discoveryChannelGeneration++;
+    dispose(){if(disposed)return;disposed=true;sequence++;officialSequence++;pageOfficialSequence++;discoveryGeneration++;discoveryChannelGeneration++;
+    clearUnverifiedDetail();
     listUninstallReview=null;uninstallReview=null;closeRowMenu();
     doc.removeEventListener('opendesk-language-settings',languageSettingsRequested);
     doc.removeEventListener('opendesk:page-installation-changed',pageInstallationChanged);

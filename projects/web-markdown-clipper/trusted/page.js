@@ -3,7 +3,7 @@ import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
 import {isSidebarToolHostSender} from '../../../src/sidebar-tools/sender.js';
 import {CLIP_SITE_STORE,CLIP_PROTOCOL,CLIP_OPERATIONS,CLIP_READY_OPERATION,clipGrantAllowed} from './policy.js';
 import {chooseArticle,domToMarkdown,safeClipSource} from '../../../examples/shared/markdown/convert.js';
-import {beginRegionPick} from './region-picker.js';
+import {beginRegionPick,REGION_PICK_TIMEOUT_MS} from './region-picker.js';
 
 import {cloneVisibleSelection} from '../../../examples/shared/markdown/selection.js';
 export {cloneVisibleSelection} from '../../../examples/shared/markdown/selection.js';
@@ -11,8 +11,11 @@ export {cloneVisibleSelection} from '../../../examples/shared/markdown/selection
 export function initPageClip({api=globalThis.chrome,doc=globalThis.document,win=globalThis.window}={}){
   if(!api?.runtime?.onMessage||!api?.storage?.local||!doc||!win||win.top!==win)return null;
   let disposed=false;const policyEpochs=new Map();
-  let activeRegion=null;const cancelledRegionIds=new Set();
-  const cancelRegion=(reason='区域点选已取消')=>{activeRegion?.session.cancel(reason);activeRegion=null;};
+  let activeRegion=null,latestRegionId=null,appendOffer=null;
+  const cancelledRegionIds=new Set();
+  const cancelRegion=(reason='区域点选已取消')=>{
+    activeRegion?.session.cancel(reason);activeRegion=null;latestRegionId=null;appendOffer=null;
+  };
   const handle=async(message,sender)=>{
     if(!isSidebarToolHostSender(api,sender,message?.toolId)||message?.protocol!==CLIP_PROTOCOL||
       (!CLIP_OPERATIONS.includes(message.operation)&&message.operation!==CLIP_READY_OPERATION)||typeof message.toolId!=='string'||
@@ -34,13 +37,14 @@ export function initPageClip({api=globalThis.chrome,doc=globalThis.document,win=
       if(cancelledRegionIds.size>16)cancelledRegionIds.delete(cancelledRegionIds.values().next().value);
       if(activeRegion?.toolId===message.toolId&&activeRegion?.id===message.pickId)
         cancelRegion();
+      else if(latestRegionId===message.pickId){latestRegionId=null;appendOffer=null;}
       return {ok:true,data:{cancelled:true}};
     }
     const title=String(doc.title||win.location.hostname).slice(0,500);
     const site=String(win.location.hostname).slice(0,250);
     const canonical=safeClipSource(currentUrl);
     if(!canonical)return {ok:false,error:'当前网页地址不支持剪藏'};
-    let markdown,streaming=false,loadedOnly=false,append=false;
+    let markdown,streaming=false,loadedOnly=false,append=false,selectedNodes=null;
     try{
       if(message.operation==='clip.link'){
         const label=title.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim()||'网页链接';
@@ -60,8 +64,24 @@ export function initPageClip({api=globalThis.chrome,doc=globalThis.document,win=
           cancelledRegionIds.delete(id);
           throw new Error('区域点选已取消');
         }
+        const previousPickId=message.previousPickId;
+        const previous=appendOffer;
+        if(previousPickId!==undefined&&(!previous||previous.id!==previousPickId||previous.toolId!==message.toolId||
+            previous.url!==currentUrl||previous.epoch!==epoch||Date.now()>=previous.expiresAt))
+          throw new Error('连续追加会话已失效，请重新点选');
         cancelRegion('已开始新的区域点选');
-        const session=beginRegionPick({doc,win,extract:node=>domToMarkdown(node,canonical,{maxBytes:160000})});
+        latestRegionId=id;
+        selectedNodes=previousPickId===undefined?new Set():previous.selectedNodes;
+        const session=beginRegionPick({doc,win,extract:(node,adding)=>{
+          if(adding)for(const ref of selectedNodes){
+            const selected=ref.deref();
+            if(!selected){selectedNodes.delete(ref);continue;}
+            if(node.contains(selected)||selected.contains(node))throw new Error('此区域与已追加的内容重叠，已保留原内容');
+          }
+          const snapshot=domToMarkdown(node,canonical,{maxBytes:160000});
+          if(adding)selectedNodes.add(new WeakRef(node));
+          return snapshot;
+        }});
         activeRegion={session,id,toolId:message.toolId};
         try{
           const result=await session.promise;
@@ -79,6 +99,12 @@ export function initPageClip({api=globalThis.chrome,doc=globalThis.document,win=
       return {ok:false,error:'读取期间文档或授权已失效'};
     if((saved[TOOL_REVOCATION_EPOCHS_STORE]?.[message.toolId]??null)!==(confirmed[TOOL_REVOCATION_EPOCHS_STORE]?.[message.toolId]??null))
       return {ok:false,error:'读取期间工具实例已撤销'};
+    if(loadedOnly){
+      if(latestRegionId!==message.pickId)return {ok:false,error:'区域点选会话已取消或失效'};
+      if(append)appendOffer={id:message.pickId,toolId:message.toolId,url:currentUrl,epoch,selectedNodes,
+        expiresAt:Date.now()+REGION_PICK_TIMEOUT_MS};
+      else latestRegionId=null;
+    }
     return {ok:true,data:{markdown,title,source:canonical,site,capturedAt:new Date().toISOString(),mode:message.operation,
       ...(loadedOnly?{loadedOnly:true,streaming,append}:{} )}};
   };
@@ -92,7 +118,7 @@ export function initPageClip({api=globalThis.chrome,doc=globalThis.document,win=
     if(area!=='local')return;
     for(const [id,epoch] of policyEpochs)if([SIDEBAR_TOOL_STORE,CLIP_SITE_STORE].some(key=>Object.hasOwn(changes,key))||sidebarToolLifecycleChanged(changes,id)){
       policyEpochs.set(id,epoch+1);
-      if(activeRegion?.toolId===id)cancelRegion('网站授权或工具身份已变化');
+      if(activeRegion?.toolId===id||appendOffer?.toolId===id)cancelRegion('网站授权或工具身份已变化');
     }
   };
   api.storage.onChanged?.addListener(storageChanged);

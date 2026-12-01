@@ -9,7 +9,7 @@ import {REQUIRED_BROWSER_API_PERMISSIONS, OPTIONAL_PLUGIN_API_PERMISSIONS, REQUI
 import {SDK_RESOURCE_PATHS, SDK_RESOURCE_MANIFEST} from '../src/framework/sdk/resource-contract.js';
 import {BUILTIN_CATALOG,BUILTIN_RESOURCE_PATHS,BUILTIN_RUNTIME_CATALOG} from '../src/libs/catalog.js';
 import {PAGE_FRAMEWORK_RUNTIMES,PAGE_FRAMEWORK_RESOURCE_LIMIT,PAGE_BROWSER_PRIVATE_FILES,PAGE_BROWSER_COMPILER,PAGE_BROWSER_COMPILER_RESOURCE_LIMIT} from '../src/libs/page-frameworks/contract.js';
-import {BROWSER_EDITION_RECORD,STANDARD_BROWSER_NAME,DEVELOPER_BROWSER_NAME,BROWSER_MENU_SHORT_NAME,compilerResourcesForEdition,readEditionRecord} from './browser-editions-r245.mjs';
+import {BROWSER_EDITION_RECORD,STANDARD_BROWSER_NAME,DEVELOPER_BROWSER_NAME,BROWSER_MENU_SHORT_NAME,readEditionRecord} from './browser-editions-r245.mjs';
 import {inspectWorkspaceStyle} from './build-workspace-style.mjs';
 import {trustedToolShellStyle,trustedAIProxyStyle,TRUSTED_AI_PROXY_STYLE} from './bundle-provenance.mjs';
 import {readOfficialSources,createOfficialToolResources} from './build-official-tools.mjs';
@@ -123,21 +123,16 @@ const officialPaths=[OFFICIAL_CATALOG_PATH,...officialSource.tools.map(row=>offi
 // The builder also admits one exact pinned local-review resource while its
 // catalog descriptor stays blocked. Verify that same reviewed resource set.
 const officialPagePaths=[...(await createOfficialPageResources()).resources.keys()];
-// A "standard" package cannot smuggle a dormant compiler: the verifier
-// rejects ANY unlisted file, including both ESM assets and MIT notices.
-function editionFiles(edition){
-  const compilerFiles=compilerResourcesForEdition(edition);
-  const browserCompilerJS=compilerFiles.map(row=>row.output).filter(path=>path.endsWith('.js'));
-  const browserCompilerESM=compilerFiles.map(row=>row.output).filter(path=>path.endsWith('.mjs'));
-  const expectedJS=[...generatedJS,...vendorJS,...frameworkJS,...browserCompilerJS].sort();
-  const required=['manifest.json',BROWSER_EDITION_RECORD,MARKET_CHANNEL_PATH,SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST,
+// Both editions must ship the exact same reviewed private compiler closure.
+const browserCompilerJS=PAGE_BROWSER_PRIVATE_FILES.map(row=>row.output).filter(path=>path.endsWith('.js'));
+const browserCompilerESM=PAGE_BROWSER_PRIVATE_FILES.filter(row=>row.output.endsWith('.mjs'));
+const expectedJS=[...generatedJS,...vendorJS,...frameworkJS,...browserCompilerJS].sort();
+const required=['manifest.json',BROWSER_EDITION_RECORD,MARKET_CHANNEL_PATH,SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST,
     ...PACKAGED_TASK_RESOURCES.map(row=>row.path),
     'licenses/shared-ui-third-party-notices.txt',
-    ...BUILTIN_RESOURCE_PATHS,...frameworkLicenses,...browserCompilerESM,
-    ...(edition==='developer'?[PAGE_BROWSER_COMPILER.licensePath]:[]),
+    ...BUILTIN_RESOURCE_PATHS,...frameworkLicenses,...browserCompilerESM.map(row=>row.output),
+    PAGE_BROWSER_COMPILER.licensePath,
     ...Object.keys(HTML_REFERENCES),'stay-focus/blocked.css','managed-site/blocked.css','ui/design-tokens.css','ui/design-system.css','ui/tool-shell.css',TRUSTED_AI_PROXY_STYLE,'ui/time-review.css','ui/cloud-hosting.css','ui/extension-center.css','ui/cloud-control-console.css','native-agent/settings.css','native-agent/workspace.css','ui/marketplace.css',...officialPaths,...officialPagePaths,...expectedJS,...Object.keys(FIXED_ASSETS)].sort();
-  return {compilerFiles,expectedJS,required};
-}
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 // All fixed generated JS has an 8 MiB development cap. Production retains
@@ -621,7 +616,6 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
   if(!same(manifests,['manifest.json']))
     throw new Error('Expected exactly one root manifest.json; found: '+manifests.join(', '));
   const edition=readEditionRecord(await readFile(join(root,BROWSER_EDITION_RECORD),'utf8'));
-  const {compilerFiles,expectedJS,required}=editionFiles(edition);
   for (const file of required) if (!files.includes(file)) throw new Error(`Missing required resource: ${file}`);
   const js = files.filter(path => path.endsWith('.js'));
   if (!same(js, expectedJS)) throw new Error(`Unexpected JS/chunks: ${js}`);
@@ -702,18 +696,16 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
   }
   // Browser-only ESM modules are private extension resources, not runtime
   // dynamically generated JS entries. Validate all bytes and MIME-ready paths.
-  for(const row of compilerFiles.filter(row=>row.output.endsWith('.mjs'))){
+  for(const row of browserCompilerESM){
     const bytes=await readFile(join(root,row.output));
     if(bytes.length!==row.bytes||bytes.length>PAGE_BROWSER_COMPILER_RESOURCE_LIMIT||
        digest(bytes)!==row.sha256)throw Error('Browser compiler ESM resource drift: '+row.output);
     const code=bytes.toString('utf8');
     parse(code,{ecmaVersion:'latest',sourceType:'module'});
   }
-  if(edition==='developer'){
-    const babelLicense=await readFile(join(root,PAGE_BROWSER_COMPILER.licensePath));
-    if(digest(babelLicense)!==PAGE_BROWSER_COMPILER.licenseSha256)
-      throw Error('Browser compiler license mismatch');
-  }
+  const babelLicense=await readFile(join(root,PAGE_BROWSER_COMPILER.licensePath));
+  if(digest(babelLicense)!==PAGE_BROWSER_COMPILER.licenseSha256)
+    throw Error('Browser compiler license mismatch');
   for (const file of Object.keys(HTML_REFERENCES)) await inspectHTML(root, file);
   // Workspace's public HTML is only the React mount point. Business DOM and SVG
   // controls must come from its matching, fixed compiled settings.js entry.

@@ -85,8 +85,9 @@ async function fixture({twoTasks=false,paramsSchema,otherParamsSchema,pageDiscov
       state.runs.push({runId:id,state:'stopped',retirementState:'released',taskInstallation:installed,
         revision:{scriptId:installed.scriptId,sourceHash}});
       for(const fn of runSubscribers)fn({runId:id,state:'stopped'});resolveCompletion?.({});},
-    finish({failed=false,value='done',error={code:'E_TEST',message:'可控运行错误'}}={}){const id=runId;runId=null;
-      state.runs.push({runId:id,state:failed?'failed':'completed',revision:{scriptId:installed.scriptId}});
+    finish({failed=false,value='done',error={code:'E_TEST',message:'可控运行错误'},taskInstallation}={}){const id=runId;runId=null;
+      state.runs.push({runId:id,state:failed?'failed':'completed',...(taskInstallation?{taskInstallation}:{}),
+        revision:{scriptId:installed.scriptId,...(taskInstallation?{sourceHash}:{})}});
       const result={runId:id,resultId:'result-'+id,state:failed?'failed':'completed',revision:{scriptId:installed.scriptId},
         outcome:failed?{ok:false,error}:{ok:true,valueWire:encodeValue(value)}};
       state.results.push(result);
@@ -1011,6 +1012,106 @@ test('JSON editing uses original typed validation and preserves the editor draft
   }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
 });
 
+test('installed v2 task keeps one typed draft, validates both editors and admits exactly one reviewed run',async()=>{
+  const paramsSchema={type:'object',required:['query','fixed'],additionalProperties:false,properties:{
+    query:{type:'string',title:'关键词',description:'填写中文关键词',minLength:1},
+    count:{type:'integer',title:'数量',minimum:0,maximum:10,default:0},
+    fixed:{type:'integer',title:'固定值',const:3},
+    showExecutionTab:{type:'boolean',title:'显示执行标签页',default:true},
+    notes:{type:'string',title:'备注'},
+    tags:{type:'array',title:'标签',uniqueItems:true,items:{type:'string',enum:['a','b']}},
+    unused:{type:'boolean',title:'未填写的选项'},
+    format:{type:'number',title:'格式',enum:[0,2],default:2},
+  }};
+  const paramsUi={version:1,order:Object.keys(paramsSchema.properties),fields:{
+    notes:{widget:'textarea'},showExecutionTab:{widget:'switch'},format:{optionLabels:['零','二']},
+  }};
+  const f=await fixture({paramsSchema,configure({state}){
+    Object.assign(state.catalog[0].manifest,{paramsSchemaVersion:2,paramsUi});
+  }});let root;
+  try{
+    root=await f.mount();
+    await f.fire(f.doc.querySelector('.task-card-run'),'click');
+    const sheet=f.doc.getElementById('task-parameters-sheet'),run=f.doc.getElementById('task-run');
+    const byText=(selector,value)=>[...sheet.querySelectorAll(selector)].find(node=>node.textContent.trim()===value);
+    const field=name=>f.doc.getElementById('task-param-'+name);
+    const input=async(node,value)=>{node.value=value;await f.fire(node,'input');};
+    const actions=f.view.actions;
+    assert.equal(sheet.open,true);
+    assert.equal(f.view.data.taskRunSheet.target.mode,'current');
+    assert.equal(sheet.querySelector('#task-run-target-mode, #task-run-target-url, .task-run-destination'),null);
+    assert.doesNotMatch(sheet.textContent,/更改位置|起始网址/);
+    assert.equal(run.disabled,true);
+    assert.equal(field('query').getAttribute('aria-required'),'true');
+    assert.equal(f.doc.getElementById('task-param-query-help').textContent,'填写中文关键词');
+    await f.fire(byText('button','JSON'),'click');
+    assert.equal(f.view.data.taskParamsMode,'form');
+    assert.equal(field('query').getAttribute('aria-invalid'),'true');
+    await input(field('query'),'中文关键词');
+    assert.equal(run.disabled,true,'required fixed values still need explicit selection');
+    await f.fire(field('fixed'),'click');
+    assert.equal(field('fixed').tagName,'OUTPUT');
+    await input(field('count'),'1e');
+    await f.fire(byText('button','JSON'),'click');
+    assert.equal(f.view.data.taskParamsMode,'form');
+    assert.equal(field('count').value,'1e');
+    assert.equal(field('count').getAttribute('aria-invalid'),'true');
+    assert.equal(run.disabled,true);
+    await input(field('count'),'0');
+    await f.fire(byText('button','JSON'),'click');
+    const json=f.doc.getElementById('task-params-json');
+    assert.deepEqual(JSON.parse(json.value),{query:'中文关键词',count:0,fixed:3,showExecutionTab:true,format:2});
+    const duplicate=String.raw`{"query":"第一","\u0071uery":"第二","fixed":3}`;
+    await input(json,duplicate);
+    await f.fire(byText('button','表单'),'click');
+    assert.match(f.doc.getElementById('task-params-json-error').textContent,/重复字段/);
+    assert.equal(json.value,duplicate);
+    assert.equal(f.view.data.taskParamsMode,'json');
+    assert.equal(run.disabled,true);
+    await input(json,'{"query":"中文关键词","fixed":3,"notes":"","tags":null}');
+    assert.equal(run.disabled,true);
+    assert.match(f.doc.getElementById('task-params-json-error').textContent,/标签/);
+    const params={query:'中文关键词',count:0,fixed:3,showExecutionTab:false,notes:'',tags:[],format:0};
+    await input(json,JSON.stringify(params));
+    await f.fire(byText('button','表单'),'click');
+    assert.equal(f.view.data.taskParamsMode,'form');
+    assert.equal(f.view.field('task-param-showExecutionTab').value,false);
+    assert.equal(f.view.field('task-param-unused').omitted,true);
+    assert.equal(field('format').value,'0','enum control index encodes the typed option');
+    assert.equal(f.view.field('task-param-notes').omitted,false);
+    assert.deepEqual(f.view.field('task-param-tags').value,[]);
+    await f.fire(byText('button','取消'),'click');
+    assert.equal(sheet.open,false);
+    assert.equal(f.state.starts.length,0);
+    await f.fire(f.doc.querySelector('.task-card-run'),'click');
+    assert.equal(field('query').value,params.query);
+    await React.act(async()=>f.setCurrentPage({url:'https://unrelated.example/',documentId:'changed'}));
+    assert.equal(run.disabled,true);
+    assert.match(f.doc.getElementById('task-run-blocker').textContent,/原标签页已变化[。，]请重新打开「参数与运行」/);
+    await f.fire(run,'click',{isTrusted:true});
+    assert.equal(f.state.permissionCalls.length+f.state.starts.length,0);
+    await f.fire(byText('button','取消'),'click');
+    await f.fire(f.doc.querySelector('.task-card-run'),'click');
+    assert.equal(field('query').value,params.query);
+    assert.equal(f.view.field('task-param-showExecutionTab').value,false);
+    assert.equal(run.disabled,false);
+    await React.act(async()=>{
+      const expected=f.view.data.taskRunSheet.identity;
+      assert.equal(actions.taskRunClick(native(),expected),true);
+      assert.equal(actions.taskRunClick(native(),expected),false);
+      await tick();
+    });
+    assert.equal(f.state.starts.length,1);
+    assert.deepEqual(f.state.starts[0].params,params);
+    assert.deepEqual(f.state.starts[0].target,{mode:'owned',url:'https://example.com/'});
+    await React.act(async()=>{f.host.finish({value:{received:params},taskInstallation:f.state.installed[0]});await tick();});
+    const result=sheet.querySelector('.task-sheet-result');
+    assert.match(result.querySelector('summary').textContent,/成功/);
+    assert.match(result.querySelector('pre').textContent,/中文关键词/);
+    assert.equal(f.state.starts.length,1);
+  }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
+});
+
 for(const invalid of ['{','[]','{"name":"ok","count":1.5}','{"name":"ok","unknown":true}']){
   test(`invalid JSON parameters cannot request permission or start: ${invalid}`,async()=>{
     const f=await fixture();let root;
@@ -1326,7 +1427,11 @@ test('leaving a Chinese IME field clears stale composition before an explicit Ru
     assert.equal(f.state.starts[0].params.name,'时间清单');
     const sheet=f.doc.getElementById('task-parameters-sheet');
     assert.equal(sheet.open,true,'the sheet keeps the running task and its Stop control visible');
-    assert.ok(sheet.querySelector('#task-sheet-stop'));
+    const stop=sheet.querySelector('#task-sheet-stop');
+    assert.ok(stop);
+    await f.fire(stop,'click',{isTrusted:true,detail:2});
+    assert.equal(f.state.stops.length,0,'the second click of Run does not activate the replacement Stop');
+    assert.equal(f.state.starts.length,1);
     await React.act(async()=>{f.host.finish();await tick();});
   }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
 });
@@ -1335,14 +1440,19 @@ for(const [reason,pageSnapshot] of [
   ['the current site is unrelated',undefined],
   ['the current document is unavailable',{status:'unavailable',reason:'E_UNSUPPORTED_SCHEME',windowId:7}]
 ])test('My defaults to one approved owned tab when '+reason,async()=>{
-  const f=await fixture({pageSnapshot,configure({candidate}){candidate.manifest.siteOrigins=['https://target.example'];}});let root;
+  const f=await fixture({pageSnapshot,configure({candidate}){
+    candidate.manifest.siteOrigins=['https://target.example','https://other-approved.example'];
+  }});let root;
   try{
     root=await f.mount();await f.fire(f.doc.getElementById('task-parameters-open'),'click',{isTrusted:true});
     const pin=f.view.data.taskRunSheet.identity;
-    assert.equal(f.doc.getElementById('task-run-target-url').value,'https://target.example/');
+    const sheet=f.doc.getElementById('task-parameters-sheet');
+    assert.equal(sheet.querySelector('#task-run-target-mode, #task-run-target-url, .task-run-destination'),null);
     assert.equal(f.view.field('task-run').disabled,false);
     assert.equal(f.state.starts.length,0,'opening the parameter sheet never creates or runs a tab');
     assert.equal(f.state.permissionCalls.length,0);
+    await React.act(async()=>f.setCurrentPage({status:'available',url:'https://other-approved.example/path',
+      tabId:3,windowId:7,documentId:'other-approved'}));
     await f.fire(f.doc.getElementById('task-run'),'click',{isTrusted:true});
     assert.equal(f.state.starts.length,1);
     assert.deepEqual(f.state.starts[0].target,{mode:'owned',url:'https://target.example/'});
@@ -1350,55 +1460,38 @@ for(const [reason,pageSnapshot] of [
     assert.equal(f.state.starts[0].expectedTaskGeneration,pin.generation);
     assert.equal(f.view.field('task-run').disabled,true,'busy still blocks another run');
     await React.act(async()=>{f.host.finish();await tick();await tick();});
-    await f.fire(f.doc.getElementById('task-parameters-sheet'),'cancel');
+    await React.act(async()=>f.setCurrentPage({url:'https://unrelated.example/'}));
+    await f.fire(sheet,'cancel');
     assert.equal(f.view.field('task-run').disabled,true,'closing the sheet restores the current-site restriction');
   }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
 });
 
-test('My keeps the current-tab choice after navigation and shows the recovery beside Run',async()=>{
+test('My pins an approved current document until the user reopens the sheet',async()=>{
   const f=await fixture();let root;
   try{
     root=await f.mount();await f.fire(f.doc.getElementById('task-parameters-open'),'click',{isTrusted:true});
-    const mode=f.doc.getElementById('task-run-target-mode'),run=f.doc.getElementById('task-run');
-    assert.equal(mode.value,'current');
+    const run=f.doc.getElementById('task-run');
     assert.equal(run.disabled,false);
-    await React.act(async()=>f.setCurrentPage({url:'https://unrelated.example/'}));
-    assert.equal(mode.value,'current','an open sheet retains its target choice');
+    await f.input('task-param-name','保留参数');
+    const newPage={url:'https://example.com/another-page',documentId:'doc-new'};
+    await React.act(async()=>f.setCurrentPage(newPage));
     assert.equal(run.disabled,true);
     const blocker=f.doc.getElementById(run.getAttribute('aria-describedby'));
     assert.ok(blocker.closest('footer'));
-    assert.match(blocker.textContent,/请选择「新建标签页」/);
-    await React.act(async()=>f.setCurrentPage({url:'https://example.com/another-page'}));
-    assert.equal(mode.value,'current');
-    assert.equal(run.disabled,false);
-    assert.equal(blocker.textContent,'');
-    assert.equal(f.state.permissionCalls.length,0);
-  }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
-});
-
-test('My owned target rejects invalid or unapproved URLs before permissions and ignores stale edits',async()=>{
-  const f=await fixture();let root;
-  try{
-    root=await f.mount();await f.fire(f.doc.getElementById('task-parameters-open'),'click',{isTrusted:true});
-    const pin=f.view.data.taskRunSheet.identity;
-    await React.act(async()=>f.view.actions.taskSheetTargetChange(native(),'owned',pin));
-    for(const url of ['', 'not a URL','javascript:alert(1)','https://evil.example/','https://user:pass@example.com/']){
-      await React.act(async()=>f.view.actions.taskSheetTargetUrlInput(native(),url,pin));
-      assert.equal(f.view.field('task-run').disabled,true);
-      assert.equal(f.doc.getElementById('task-run-target-url').getAttribute('aria-invalid'),'true');
-      assert.match(f.doc.querySelector('footer #task-run-blocker').textContent,/修正起始网址/);
-      assert.equal(f.view.actions.taskRunClick(native(),pin),false);
-    }
+    assert.match(blocker.textContent,/原标签页已变化[。，]请重新打开「参数与运行」/);
+    assert.equal(f.view.actions.taskRunClick(native(),f.view.data.taskRunSheet.identity),false);
     assert.equal(f.state.permissionCalls.length,0);assert.equal(f.state.starts.length,0);
-    await React.act(async()=>f.view.actions.taskSheetTargetUrlInput(native(),'https://example.com/start',pin));
-    await React.act(async()=>f.view.actions.taskSheetTargetUrlInput(native(),'https://evil.example/',{...pin,generation:2}));
-    assert.equal(f.view.data.taskRunSheet.target.url,'https://example.com/start');
-    await React.act(async()=>f.view.actions.taskSheetTargetChange(native(),'current',pin));
-    assert.equal(f.view.data.taskRunSheet.target,undefined);
-    assert.equal(f.doc.getElementById('task-run-target-url'),null);
-    await React.act(async()=>f.view.actions.taskSheetTargetChange(native(),'owned',pin));
-    assert.equal(f.doc.getElementById('task-run-target-url').value,'https://example.com/start');
-    assert.equal(f.doc.getElementById('task-run-target-url').getAttribute('aria-invalid'),null);
+    assert.equal(f.doc.getElementById('task-param-name').value,'保留参数');
+    await f.fire(f.doc.getElementById('task-parameters-sheet'),'cancel');
+    await f.fire(f.doc.getElementById('task-parameters-open'),'click',{isTrusted:true});
+    assert.equal(f.doc.getElementById('task-param-name').value,'保留参数');
+    assert.equal(run.disabled,false);
+    await f.fire(run,'click',{isTrusted:true});
+    assert.equal(f.state.starts.length,1);
+    assert.deepEqual(f.state.starts[0].target,{mode:'borrowed',tabId:3,frameId:0,documentId:newPage.documentId,
+      expectedUrl:newPage.url,expectedWindowId:7});
+    assert.equal(f.state.starts[0].params.name,'保留参数');
+    await React.act(async()=>{f.host.finish();await tick();});
   }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
 });
 
@@ -1477,7 +1570,7 @@ test('correcting a parameter clears its obsolete summary without clearing other 
 
 for(const [stale,label,reason,accessibleGuidance] of [
   ['installed','更新安装',/运行环境已更新.*需更新安装/,/审阅.*确认更新安装/],
-  ['candidate','打开开发草稿',/运行环境已更新.*试运行原任务源码/,/打开开发草稿/],
+  ['candidate','打开开发草稿',/适配当前浏览器.*试运行原任务/,/打开开发草稿/],
   ['stage','打开任务目录',/已通过验证.*任务目录设为可用/,/任务目录.*设为可用/]
 ])test(`runtime recovery explains ${stale} blocking without enabling Run`,async()=>{
   const f=await fixture({configure({installed,candidate}){
@@ -1499,7 +1592,7 @@ for(const [stale,label,reason,accessibleGuidance] of [
   }finally{if(root)await React.act(async()=>root.unmount());f.dispose();}
 });
 
-test('the installed historical Baidu sheet folds placement but still requires runtime reverification',async()=>{
+test('the installed historical Baidu sheet hides placement and still requires runtime reverification',async()=>{
   const pkg=JSON.parse(await readFile(new URL('../../task-packs/baidu.search/releases/baidu.search.top3.1.1.5.opendesk-task.json',import.meta.url),'utf8'));
   const {manifest,manifestHash}=pkg;
   const f=await fixture({configure({installed,candidate}){
@@ -1511,15 +1604,8 @@ test('the installed historical Baidu sheet folds placement but still requires ru
   try{
     root=await f.mount();await f.fire(f.doc.querySelector('.task-card-run'),'click');
     const sheet=f.doc.getElementById('task-parameters-sheet');
-    const trigger=sheet.querySelector('[aria-controls="task-run-destination-editor"]');
-    const target=f.doc.getElementById('task-run-destination-editor');
-    assert.equal(target.hidden,true);
-    await f.fire(trigger,'click');
-    assert.equal(target.hidden,false);
-    assert.deepEqual([...target.querySelectorAll('option')].map(option=>option.value),['current','owned']);
-    await f.fire(trigger,'click');
-    assert.equal(target.hidden,true);
-    assert.match(sheet.querySelector('footer').textContent,/试运行原任务源码.*打开开发草稿/);
+    assert.equal(sheet.querySelector('#task-run-target-mode, #task-run-target-url, .task-run-destination'),null);
+    assert.match(sheet.querySelector('footer').textContent,/试运行原任务.*打开开发草稿/);
     assert.equal(f.doc.getElementById('task-run'),null);
     assert.equal(f.view.actions.taskRunClick(native(),f.view.data.taskRunSheet.identity),false);
     assert.equal(f.state.starts.length,0);
@@ -1558,8 +1644,6 @@ test('My reviews a verified fixed version for update, then runs in an owned tab 
     root=await f.mount();await f.fire(f.doc.getElementById('task-parameters-open'),'click');
     await f.input('task-param-name','保留参数');
     const previous=f.view.data.taskRunSheet.identity;
-    await React.act(async()=>f.view.actions.taskSheetTargetChange(native(),'owned',previous));
-    assert.equal(f.doc.getElementById('task-run-target-url').value,'https://www.baidu.com/');
     assert.equal(f.doc.getElementById('task-run'),null);
     const update=[...f.doc.querySelectorAll('#task-parameters-sheet footer button')].find(button=>button.textContent==='更新安装');
     await f.fire(update,'click');
@@ -1580,10 +1664,7 @@ test('My reviews a verified fixed version for update, then runs in an owned tab 
     const current=f.view.data.taskRunSheet.identity;
     assert.equal(f.doc.getElementById('task-param-name').value,'Alice','drafts remain scoped to the original installation');
     await f.input('task-param-name','待搜索关键词');
-    await React.act(async()=>{
-      assert.equal(await f.view.actions.taskSheetRuntimeRecoveryClick(native(),previous,'update'),false);
-      f.view.actions.taskSheetTargetChange(native(),'owned',current);
-    });
+    await React.act(async()=>assert.equal(await f.view.actions.taskSheetRuntimeRecoveryClick(native(),previous,'update'),false));
     assert.equal(f.doc.getElementById('task-run').disabled,false);
     await f.fire(f.doc.getElementById('task-run'),'click',{isTrusted:true});
     assert.equal(f.state.starts.length,1);
@@ -1818,19 +1899,12 @@ test('an open My sheet stays invalid after an installation change until the user
   try{
     root=await f.mount();await f.fire(f.doc.getElementById('task-parameters-open'),'click',{isTrusted:true});
     const old=f.view.data.taskRunSheet.identity;
-    await React.act(async()=>{
-      f.view.actions.taskSheetTargetChange(native(),'owned',old);
-      f.view.actions.taskSheetTargetUrlInput(native(),'https://unapproved.example/',old);
-    });
-    assert.equal(f.doc.getElementById('task-run-target-url').getAttribute('aria-invalid'),'true');
+    assert.equal(f.doc.getElementById('task-run').disabled,false);
     f.state.installed[0]={...f.state.installed[0],generation:old.generation+1};
     await React.act(async()=>f.workbench.refresh());
     assert.equal(f.view.data.taskSelection.label,'需重新核对');
     assert.match(f.doc.getElementById('task-run-blocker').textContent,/本次未开始运行.*重新打开/);
     assert.equal(f.doc.getElementById('task-run').disabled,true);
-    assert.equal(f.doc.getElementById('task-run-target-mode').disabled,true);
-    assert.equal(f.doc.getElementById('task-run-target-url').getAttribute('aria-invalid'),null);
-    assert.equal(f.doc.getElementById('task-run-target-error'),null);
     assert.equal(f.view.actions.taskRunClick(native(),old),false);
     assert.equal(f.state.permissionCalls.length,0);assert.equal(f.state.starts.length,0);
     await React.act(async()=>f.view.actions.taskSheetClose());

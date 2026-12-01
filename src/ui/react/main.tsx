@@ -189,7 +189,7 @@ export function mountSidebarApp(doc,{debugEnabled=false,onNavigate,onStopAppDebu
     },
     connectBack(handler){if(disposed||typeof handler!=='function')throw new Error('E_REACT_EXTENSION_BACK_OWNER');
       onExtensionBack=handler;paint();},
-    renderView(view){if(disposed||!['list','detail'].includes(view))throw new Error('E_REACT_EXTENSION_VIEW');
+    renderView(view){if(disposed||!['list','detail','restoring','opening'].includes(view))throw new Error('E_REACT_EXTENSION_VIEW');
       extensionView=view;paint();},
     openWebFeatures(){if(disposed||openWebFeaturesOnLoad)return;openWebFeaturesOnLoad=true;paint();},
     mountAIProxyPilot({container,request,locale,onStateChange,toolNavigation,ui,displaySurface='sidebar',initialPage=null,openOwnPage=null}={}){

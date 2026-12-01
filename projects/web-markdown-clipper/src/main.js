@@ -5,6 +5,9 @@ const q=id=>root.querySelector('#'+id);
 const input=q('clip-source'),display=q('clip-preview'),state=q('clip-status');
 const includeSource=q('clip-include-source'),sourceStyle=q('clip-meta'),formatSettings=q('clip-format-settings');
 const sourceOptionsKey='markdownSource';
+const markdownByteLimit=160000;
+const exceedsMarkdownLimit=value=>new TextEncoder().encode(value).length>markdownByteLimit;
+const listBoundary='<!-- -->';
 if(formatSettings){
  const closeOutside=event=>{if(formatSettings.open&&!formatSettings.contains(event.target))formatSettings.open=false;};
  root.addEventListener('pointerdown',closeOutside);
@@ -39,11 +42,11 @@ if(help){
   target?.focus();
  });
 }
-let mode=modes.find(button=>button.getAttribute?.('aria-pressed')==='true')?.dataset.clipMode||'region',version=0,pageEpoch=0,pageKey='',pageInfo=null;
+let mode=modes.find(button=>button.getAttribute?.('aria-pressed')==='true')?.dataset.clipMode||'region',version=0,draftRevision=0,pageEpoch=0,pageKey='',pageInfo=null;
 let modeIntent=0,preferenceWrite=null,storedMode=null,preferenceUnknown=false;
 let sourceLoading=true,sourceEdited=false,sourceWriting=false,sourceQueued=null,sourceUnknown=false;
 let results=Object.create(null),drafts=Object.create(null),record=null,markdown='',exportBusy=false,extracting=false,saving=false;
-let activePickId=null;
+let activePickId=null,detachedRegionDraft=false;
 const newPickId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,15);
 function stopRegionPick(){
  const pickId=activePickId;activePickId=null;
@@ -62,7 +65,7 @@ const helpHints=Object.freeze({
  selection:'先在网页选中文字，再点击「提取选中文字」。也可在网页右键选择「保存选中内容到我的摘录」。',
  quote:'先在网页选中文字，再点击「生成引用」，为所选内容加上引用格式。',
  link:'点击「生成链接」，将当前页面的标题和地址组合成 Markdown 链接。',
- region:'点击「点选网页区域」后，在网页移动鼠标高亮内容，单击替换；Ctrl/Cmd + 单击追加；↑/↓ 调整范围，Esc 取消。'
+ region:'点击「点选网页区域」后，在网页移动鼠标高亮内容，点击正文替换；点击左侧「＋ 追加」可连续剪藏；↑/↓ 调整范围，Esc 结束。'
 });
 const say=(value,error=false)=>{state.textContent=String(value);state.dataset.error=String(error);};
 const setExportBusy=busy=>{exportBusy=busy;updateExportButtons();};
@@ -141,7 +144,7 @@ function renderPreview(content,target=display){
    const closing=lines.indexOf('---',1);
    if(closing>0){out.append(previewNode('pre',lines.slice(0,closing+1).join('\n')));i=closing;continue;}
   }
-  if(!line.trim()){end();continue;}
+  if(!line.trim()||line===listBoundary){end();continue;}
   if(line.includes('|')&&/^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i+1]||'')){
    end();const table=previewNode('table'),head=previewNode('thead');row('th',line,head);
    tableBody=previewNode('tbody');table.append(head,tableBody);out.append(table);i++;continue;
@@ -180,7 +183,7 @@ function renderPreview(content,target=display){
 function updateExportButtons(){
  q('clip-copy').disabled=!markdown.trim()||sourceLoading||exportBusy||saving||extracting;
   q('clip-download').disabled=!markdown.trim()||sourceLoading||exportBusy||saving||extracting;
-  input.readOnly=!record||saving||extracting;
+  input.readOnly=!record||saving||(extracting&&mode!=='region');
  includeSource.disabled=sourceStyle.disabled=saving||exportBusy;
  if(saving&&formatSettings)formatSettings.open=false;
 }
@@ -208,7 +211,7 @@ function cacheFor(target){
  if(target==='quote'&&results.selection)return results.quote=results.selection;
  if(target==='selection'&&results.quote)return results.selection=results.quote;
  if(target==='link'){
-  const base=results.article||results.selection||results.quote||results.region;
+  const base=results.article||results.selection||results.quote||(!detachedRegionDraft&&results.region);
   if(base)return results.link={...base,markdown:'['+escapeLabel(base.title)+']('+base.source+')\n',
     mode:'clip.link'};
  }
@@ -234,8 +237,11 @@ function metaParts(raw,format,target=mode){
  function joinMarkdown(a,b){
   if(!a)return b;
   if(!b)return a;
+  // A blank line can keep two independently captured lists in one CommonMark list.
+  const startsList=/^(?:[ \t]*\r?\n)* {0,3}(?:\d{1,9}[.)]|[-+*])[ \t]+\S/.test(b);
   const trailing=(a.match(/\n*$/)||[''])[0].length;
   const leading=(b.match(/^\n*/)||[''])[0].length;
+  if(startsList)return a+'\n'.repeat(Math.max(0,2-trailing))+listBoundary+'\n\n'+b;
   return a+'\n'.repeat(Math.max(0,2-trailing-leading))+b;
  }
  function draftMarkdown(raw){
@@ -273,17 +279,22 @@ function metaParts(raw,format,target=mode){
   syncOutput();
  }
  input.addEventListener('input',()=>{
-  if(!record||saving||extracting){input.value=markdown;return;}
+  if(input.readOnly){input.value=markdown;return;}
   if(input.value===markdown)return;
-  version++;markdown=input.value;
+  draftRevision++;markdown=input.value;
   const format=sourceFormat(),{head,tail}=metaParts(record,format);
   drafts[mode]={text:markdown,format,customMeta:(!head||markdown.startsWith(head))&&(!tail||markdown.endsWith(tail))?false:true};
   syncOutput();
  });
  function invalidate(text='网页已变化，请重新剪藏'){
+ const region=detachedRegionDraft||(mode==='region'&&extracting)?results.region:null;
+ const regionDraft=region?drafts.region:null;
  stopRegionPick();
  version++;pageEpoch++;pageKey='';pageInfo=null;results=Object.create(null);drafts=Object.create(null);
- extracting=false;refresh();say(text);
+ detachedRegionDraft=Boolean(region);
+ if(region)results.region=region;
+ if(regionDraft)drafts.region=regionDraft;
+ extracting=false;refresh();say(region?'网页已变化，已保留上一页的区域草稿':text);
 }
 async function rememberMode(next){
  if(preferenceWrite?.mode===next||(!preferenceWrite&&!preferenceUnknown&&storedMode===next))return;
@@ -375,67 +386,75 @@ function changeSourceOptions(){
 includeSource.addEventListener('change',changeSourceOptions);
 sourceStyle.addEventListener('change',changeSourceOptions);
 q('clip-retry-source').addEventListener('click',rememberSourceOptions);
+function cancelRegionSelection(){
+ version++;stopRegionPick();extracting=false;refresh();say('已取消区域点选');
+}
+root.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&mode==='region'&&extracting){
+  event.preventDefault();cancelRegionSelection();
+ }
+});
 q('clip-fetch').addEventListener('click',async()=>{
  if(saving)return;
- if(mode==='region'&&extracting){
-  version++;stopRegionPick();extracting=false;refresh();say('已取消区域点选');return;
- }
+ if(mode==='region'&&extracting){cancelRegionSelection();return;}
  const token=++version,selectedMode=mode;
- const pickId=selectedMode==='region'?newPickId():null;
- if(pickId)activePickId=pickId;
- extracting=true;refresh();say(selectedMode==='region'
-  ?'单击替换 · Ctrl/Cmd + 单击追加 · Esc 取消'
+ const region=selectedMode==='region';
+ const operation=region?'clip.region':selectedMode==='article'?'clip.article':selectedMode==='link'?'clip.link':'clip.selection';
+ let previousPickId=null;
+ extracting=true;refresh();say(region
+  ?'点击正文替换 · 点击左侧「＋ 追加」连续剪藏 · Esc 结束'
   :'正在读取授权网页…');
- const operation=selectedMode==='region'?'clip.region':selectedMode==='article'?'clip.article':selectedMode==='link'?'clip.link':'clip.selection';
  try{
-  const result=await request(operation,pickId?{pickId}:{});
-  if(token!==version)return;
-  const source=safeSource(result?.source);
-  if(typeof result?.markdown!=='string'||!result.markdown.trim()||!source||
-     (result.mode&&result.mode!==operation))
-   throw Error('剪藏结果无效');
-  if(pageKey&&pageKey!==source)throw Error('网页已变化，请重新剪藏');
-  if(selectedMode==='region'&&typeof TextEncoder==='function'&&
-     new TextEncoder().encode(result.markdown).length>160000)
-   throw Error('所选区域超过单条摘录限制，请选择较小范围；内容未截断');
-  const previous=selectedMode==='region'?results.region:null;
-   const adding=Boolean(previous&&result.append===true);
+  do{
+   const pickId=region?newPickId():null;
+   activePickId=pickId;
+   const result=await request(operation,region?{pickId,...(previousPickId?{previousPickId}:{})}:{});
+   if(token!==version)return;
+   activePickId=null;
+   const source=safeSource(result?.source);
+   if(typeof result?.markdown!=='string'||!result.markdown.trim()||!source||
+      (result.mode&&result.mode!==operation))
+    throw Error('剪藏结果无效');
+   if(pageKey&&pageKey!==source)throw Error('网页已变化，请重新剪藏');
+   if(region&&exceedsMarkdownLimit(result.markdown))
+    throw Error('所选区域超过单条摘录限制，请选择较小范围；内容未截断');
+   const appendMode=region&&result.append===true;
+   if(appendMode&&detachedRegionDraft)
+    throw Error('已保留上一网页的草稿。要剪藏当前网页，请重新点选并点击正文替换。');
+   const previous=appendMode?results.region:null;
    let raw={...result,source};
    let nextDraft=null;
-   if(adding){
+   if(previous){
     const draft=drafts.region,format=sourceFormat();
-    raw={...previous,markdown:joinMarkdown(previous.markdown,result.markdown),streaming:previous.streaming===true||result.streaming===true};
-    if(draft){
-     const {tail}=metaParts(previous,format,'region');
-     const oldText=draft.text;
-     const hasTail=!draft.customMeta&&tail&&oldText.endsWith(tail);
-     nextDraft={...draft,format,text:hasTail?joinMarkdown(oldText.slice(0,-tail.length),result.markdown)+tail:joinMarkdown(oldText,result.markdown)};
-    }
+    const {head,tail}=draft&&!draft.customMeta?metaParts(previous,format,'region'):{head:'',tail:''};
+    const body=draft?draft.text.slice(head.length,tail?-tail.length:undefined):previous.markdown;
+    raw={...previous,markdown:joinMarkdown(body,result.markdown),streaming:previous.streaming===true||result.streaming===true};
+    if(draft)nextDraft={...draft,text:head+raw.markdown+tail};
    }
-   if(selectedMode==='region'&&typeof TextEncoder==='function'&&
-      new TextEncoder().encode(nextDraft?.text??composeMarkdown(raw,sourceFormat(),'region')).length>160000)
-    throw Error((adding?'追加后':'完整 Markdown')+'超过 160,000 字节，已保留原内容，请缩小范围');
+   if(region&&exceedsMarkdownLimit(nextDraft?.text??composeMarkdown(raw,sourceFormat(),'region')))
+    throw Error((previous?'追加后':'完整 Markdown')+'超过 160,000 字节，已保留原内容，请缩小范围');
    pageKey=source;
-  if(selectedMode==='link')
-   raw.markdown='['+escapeLabel(raw.title)+']('+source+')\n';
-  results[selectedMode]=raw;
-  if(nextDraft)drafts[selectedMode]=nextDraft;else delete drafts[selectedMode];
-  if(selectedMode==='selection'||selectedMode==='quote'){
-   const companion=selectedMode==='selection'?'quote':'selection';
-   if(!drafts[companion])results[companion]=raw;
-  }
-  extracting=false;refresh();
-  say(selectedMode==='region'
-   ?(adding?'已追加区域，原 Markdown 已保留'+(result.streaming?'（当前内容仍在生成）':''):result.streaming?'已提取正在生成的回答快照，内容可能未完整生成；可稍后重新选择':
+   if(selectedMode==='link')raw.markdown='['+escapeLabel(raw.title)+']('+source+')\n';
+   results[selectedMode]=raw;
+   if(region)detachedRegionDraft=false;
+   if(nextDraft)drafts[selectedMode]=nextDraft;else delete drafts[selectedMode];
+   if(selectedMode==='selection'||selectedMode==='quote'){
+    const companion=selectedMode==='selection'?'quote':'selection';
+    if(!drafts[companion])results[companion]=raw;
+   }
+   previousPickId=appendMode?pickId:null;
+   extracting=appendMode;refresh();
+   say(region
+    ?(appendMode?'已追加。可继续点选或按 Esc 结束'+(result.streaming?'（本次内容仍在生成）':''):
+      result.streaming?'已提取正在生成的回答快照，内容可能未完整生成；可稍后重新选择':
       '已提取所选区域当前已加载的 Markdown（DOM 快照；虚拟化未加载内容不在其中）')
-   :'已提取完整 Markdown，可保存到「我的摘录」、复制或下载');
+    :'已提取完整 Markdown，可保存到「我的摘录」、复制或下载');
+  }while(previousPickId);
  }catch(error){
-  if(token===version){
-   extracting=false;refresh();say(error?.message||'剪藏失败',true);
-  }
- }finally{
-  if(pickId&&activePickId===pickId)activePickId=null;
-  if(token===version){extracting=false;updateFetchButton();}
+  if(token!==version)return;
+  activePickId=null;extracting=false;refresh();
+  const message=error?.message||'剪藏失败';
+  say(message,message!=='已取消区域点选');
  }
 });
 q('clip-show-source').addEventListener('click',()=>{
@@ -452,8 +471,9 @@ q('clip-show-preview').addEventListener('click',()=>{
 q('clip-copy').addEventListener('click',async()=>{
  if(sourceLoading||exportBusy||saving||extracting)return;
   if(!markdown.trim())return say('请先剪藏',true);
- const ticket=version,content=markdown;
- const current=()=>ticket===version&&content===markdown;
+ if(mode==='region'&&exceedsMarkdownLimit(markdown))return say('完整 Markdown 超过 160,000 字节，请缩减草稿后复制',true);
+ const ticket=version,revision=draftRevision,content=markdown;
+ const current=()=>ticket===version&&revision===draftRevision&&content===markdown;
  setExportBusy(true);
  try{const response=await globalThis.OpenDeskSDK.browser.clipboard.writeText(content);
   if(!current())return;
@@ -473,15 +493,16 @@ q('clip-copy').addEventListener('click',async()=>{
 q('clip-download').addEventListener('click',async()=>{
  if(sourceLoading||exportBusy||saving||extracting)return;
   if(!markdown.trim())return say('请先剪藏',true);
- const ticket=version,content=markdown;
+ if(mode==='region'&&exceedsMarkdownLimit(markdown))return say('完整 Markdown 超过 160,000 字节，请缩减草稿后下载',true);
+ const ticket=version,revision=draftRevision,content=markdown;
  setExportBusy(true);
  const filename=(clean(record?.title).replace(/[\/\\:*?"<>|]/g,'-').replace(/^\.+/,'').trim().slice(0,60)||'web-clip')+'.md';
  try{const done=await globalThis.OpenDeskSDK.browser.downloads.text({text:content,filename});
-  if(ticket!==version||content!==markdown)return;
+  if(ticket!==version||revision!==draftRevision||content!==markdown)return;
   if(done?.started!==true)throw Error('下载未确认');
   say('已请求下载，请在 Chrome 确认保存');
  }catch(e){
-  if(ticket!==version||content!==markdown)return;
+  if(ticket!==version||revision!==draftRevision||content!==markdown)return;
   if(e?.code==='E_CANCELLED')say('已取消下载');
   else if(e?.code==='E_OUTCOME_UNKNOWN')say('下载结果未知，请检查 Chrome 下载记录，勿重复操作',true);
   else say('下载失败：'+String(e.message||e),true);
@@ -504,10 +525,10 @@ async function readCurrentPage(){
 }
 async function receiveRightClick(){
  // The Host validates the one-use launch document, origin and expiry.
- const ticket=version,epoch=pageEpoch,intent=modeIntent;
+ const ticket=version,revision=draftRevision,epoch=pageEpoch,intent=modeIntent;
  try{
   const launch=await globalThis.OpenDeskSDK.browser.launch.consume();
-  if(ticket!==version||epoch!==pageEpoch||intent!==modeIntent)return;
+  if(ticket!==version||revision!==draftRevision||epoch!==pageEpoch||intent!==modeIntent)return;
   if(launch?.toolId!=='web-markdown-clipper'||launch.actionId!=='save-selection'||
      typeof launch.selection!=='string'||!launch.selection.trim()||
      !Number.isFinite(launch.expiresAt)||Date.now()>=launch.expiresAt)return;

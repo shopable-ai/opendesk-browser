@@ -9,7 +9,7 @@ import {formatChatGPTCreateDelivery}
 import {digestUtf8} from '../../../src/platform/protocol.js';
 
 const TASK_ID='chatgpt.conversation.create';
-const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2']);
+const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2','0.2.3']);
 const ORIGIN='https://chatgpt.com';
 const ROOT=ORIGIN+'/';
 

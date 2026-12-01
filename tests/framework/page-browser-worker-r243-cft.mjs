@@ -17,12 +17,13 @@ const root=process.cwd(),output=path.resolve(process.env.OPENDESK_DEV_EVIDENCE||
   '.runtime/tests/page-browser-worker-r243'),packageRoot=path.resolve(process.env.OPENDESK_DEV_PACKAGE_DIR||'dist/production');
 fs.mkdirSync(output,{recursive:true});
 const binary=process.env.CHROME_FOR_TESTING_BIN;
+const standardSmoke=process.env.OPENDESK_R245_STANDARD_SMOKE==='1';
 const r77Focus=process.env.OPENDESK_R77_IMPORT_SCENARIOS;
 if(r77Focus){
   assert(['d3','classic'].includes(r77Focus),'R77 focus must be d3 or classic');
   assert.equal(process.env.OPENDESK_R243_BROWSER_FULL_UI,'1','R77 requires the real UI driver');
   assert.equal(process.env.OPENDESK_R72_DEPENDENCY_NATIVE_SMOKE,'1','R77 requires the dependency scenario driver');
-  assert.notEqual(process.env.OPENDESK_R245_STANDARD_SMOKE,'1','R77 Developer focus cannot skip Standard validation');
+  assert(!standardSmoke,'R77 focus and the Standard smoke use separate scenarios');
 }
 if(process.env.OPENDESK_R78_OFFLINE_RESTART==='1'){
   assert.equal(r77Focus,'classic','R78 restart requires the completed ChromePage/D3 cycle');
@@ -134,7 +135,7 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
       'real full-catalog sidebar entry');
     await browser.call('Target.activateTarget',{targetId:catalogTabId});
     await clickReal(page,'document.querySelector("#catalog-open-dev-sidebar")');
-    await until(()=>page.read('document.querySelector("#catalog-dev-sidebar-status").textContent.includes("已打开侧栏")'),
+    await until(()=>page.read('/^已打开.*侧栏/.test(document.querySelector("#catalog-dev-sidebar-status").textContent)'),
       'explicit Chrome Side Panel open acknowledgement',15000);
     const sidebarTarget=await until(async()=>{
       const list=await (await fetch(base+'/json/list')).json();
@@ -172,37 +173,31 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
     if(process.env.OPENDESK_R72_DEPENDENCY_NATIVE_SMOKE==='1')
       await runR72PageClassicCycle({sidebar,website,browser,base,extensionId,cdp,until,clickReal,report});
     if(process.env.OPENDESK_R77_IMPORT_SCENARIOS)return;
-    if(process.env.OPENDESK_R245_STANDARD_SMOKE==='1'){
+    if(standardSmoke){
       const marker=await sidebar.read('(async()=>{const r=await fetch(chrome.runtime.getURL("framework/browser-edition.json"));'+
         'if(!r.ok)throw Error("E_EDITION_MARKER");return r.json()})()');
       assert.equal(marker.edition,'standard');
-      assert.equal(marker.browserComponentCompiler,false);
-      const state=await sidebar.read('(()=>{const js=document.querySelector("#page-component-javascript");'+
-        'const react=document.querySelector("#page-component-react");'+
-        'const vue=document.querySelector("#page-component-vue");'+
-        'const hint=document.querySelector("#page-component-hint");'+
-        'return {jsChecked:js?.checked,reactDisabled:react?.disabled,vueDisabled:vue?.disabled,'+
-        'reactHidden:react?.parentElement?.hidden,vueHidden:vue?.parentElement?.hidden,'+
-        'modeRowHidden:document.querySelector("#page-component-editor-tools")?.hidden,'+
-        'modeRowDisplay:getComputedStyle(document.querySelector("#page-component-editor-tools")).display,'+
-        'sourceLabel:document.querySelector("label[for=script-source]")?.textContent,'+
-        'hint:hint?.textContent}})()');
-      assert.equal(state.jsChecked,true);
-      assert.equal(state.reactDisabled,true);
-      assert.equal(state.vueDisabled,true);
-      assert.equal(state.reactHidden,true);
-      assert.equal(state.vueHidden,true);
-      assert.equal(state.modeRowHidden,true);
-      assert.equal(state.modeRowDisplay,'none','The Standard editor must not display a one-choice mode picker');
-      assert.equal(state.sourceLabel,'JavaScript 源码编辑器');
-      assert.match(state.hint,/标准版/);
-      report.tests.push({name:'r245-standard-real-chrome-no-browser-compiler-ui',
-        status:'PASS',edition:marker.edition,noNative:true,compilerChoicesHidden:true,
-        javascriptChoiceRetained:true});
+      const panel=await observePanel();
+      assert(panel.contexts.some(context=>context.type==='SIDE_PANEL'&&context.url===panel.url),
+        'The production workbench must be in Chrome’s native Side Panel');
+      const state=await sidebar.read('(()=>{'+
+        'const tabs=[...document.querySelectorAll(".workbench-nav [role=tab]")].filter(tab=>tab.checkVisibility());'+
+        'const choices=[...document.querySelectorAll("#page-component-framework label")].map(label=>({'+
+        'label:label.textContent.trim(),visible:label.checkVisibility(),enabled:!label.control.disabled,'+
+        'checked:label.control.checked}));'+
+        'return {tabs:tabs.map(tab=>tab.dataset.workbenchTab),choices}})()');
+      report.standardWorkbench={panelUrl:panel.url,edition:marker.edition,...state};
+      assert.equal(marker.browserComponentCompiler,true);
+      assert.deepEqual(state.tabs,['tasks','tools','workflow','develop','cloud']);
+      assert.deepEqual(state.choices,['JS','React','Vue'].map((label,index)=>
+        ({label,visible:true,enabled:true,checked:index===0})));
+      assert.equal(await sidebar.read('document.querySelector("#script-source").checkVisibility()'),true);
+      report.tests.push({name:'r245-standard-side-panel-js-react-vue-visible',status:'PASS'});
       const screenshot=await sidebar.call('Page.captureScreenshot',{format:'png'});
       fs.writeFileSync(path.join(output,'r245-standard-sidepanel.png'),Buffer.from(screenshot.data,'base64'));
-      // Run plain JavaScript from a trusted Chrome textarea/Run click to prove
-      // removing JSX/SFC compilers did not disable the ordinary Page executor.
+      await clickReal(sidebar,'document.querySelector("label[for=script-javascript-world-page]")');
+      await until(()=>sidebar.read('document.querySelector("#script-javascript-world-page").checked'),
+        'JavaScript Page editor selected');
       const standardJS='async function main(){'+
         'const node=document.createElement("div");node.id="r245-standard-js-proof";'+
         'node.textContent="Standard JavaScript executed";document.body.append(node);'+
@@ -213,11 +208,9 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
       await sidebar.call('Input.insertText',{text:standardJS});
       await until(()=>sidebar.read('document.querySelector("#script-source").value==='+
         JSON.stringify(standardJS)),'genuine Standard editor input',10000);
-      if(!await sidebar.read('document.querySelector("#page-preview-tools").open'))
-        await clickReal(sidebar,'document.querySelector("#page-preview-tools > summary")');
-      await until(()=>sidebar.read('!document.querySelector("#page-preview-run").disabled'),
+      await until(()=>sidebar.read('!document.querySelector("#script-run").disabled'),
         'Standard JavaScript run enabled',20000);
-      await clickReal(sidebar,'document.querySelector("#page-preview-run")');
+      await clickReal(sidebar,'document.querySelector("#script-run")');
       const ran=await until(()=>sidebar.read('(()=>{const node=document.querySelector("#page-preview-status");'+
         'return ["completed","error"].includes(node?.dataset.state)?{state:node.dataset.state,text:node.textContent}:null})()'),
         'real Standard JavaScript admission',60000);
@@ -231,8 +224,7 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
       report.tests.push({name:'r245-standard-real-chrome-javascript-execution',
         status:'PASS',sourceHash:ordinaryReceipt.sourceHash,
         documentId:ordinaryReceipt.documentId,actualPointerInput:true,
-        pageDOMUpdated:true,noNative:true,noBrowserCompiler:true});
-      return;
+        pageDOMUpdated:true,noNative:true});
     }
     for(const framework of ['react','vue']){
       assert.equal(await sidebar.read('document.querySelector("#develop-dock .dock-buttons")?.dataset.opendeskReactOwner'),
@@ -242,12 +234,11 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
         'official '+framework+' selected');
       const editor=await sidebar.read('document.querySelector("#script-source").value');
       assert(editor.includes(framework==='react'?"from 'react'":'<script setup>'));
+      assert.equal(await sidebar.read('document.querySelector("#script-source").checkVisibility()'),true);
       const active=await sidebar.read('chrome.tabs.query({active:true,currentWindow:true})');
       assert.equal(active.length,1);
       assert.equal(active[0].url,'http://127.0.0.1:43111/demo-form.html',
         'the existing current-tab identity must remain the website');
-      const expanded=await sidebar.read('document.querySelector("#page-preview-tools").open');
-      if(!expanded)await clickReal(sidebar,'document.querySelector("#page-preview-tools > summary")');
       await until(()=>sidebar.read('!document.querySelector("#script-run").disabled'),
         framework+' Page run enabled',20000);
       await clickReal(sidebar,'document.querySelector("#script-run")');
@@ -264,10 +255,15 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
       assert(/^[a-f0-9]{64}$/.test(receipt.sourceHash));
       const id='browser-'+framework;
       const rootExpr='document.querySelector('+JSON.stringify('[data-od-id="'+id+'"]')+')';
-      await until(()=>website.session.read('('+rootExpr+')?.shadowRoot?.querySelector("button")?.textContent?.includes("已点击 0 次")'),
+      const button='[...('+rootExpr+')?.shadowRoot?.querySelectorAll("button")||[]].find(node=>'+
+        (framework==='react'?'node.textContent.trim()==="添加更大值"':'node.textContent.startsWith("已点击" )')+')';
+      const result=framework==='react'?'('+rootExpr+')?.shadowRoot?.querySelector("section strong")?.textContent':
+        '('+button+')?.textContent?.trim()';
+      const [initial,updated]=framework==='react'?['5','6']:['已点击 0 次','已点击 1 次'];
+      await until(()=>website.session.read(result+'==='+JSON.stringify(initial)),
         framework+' DOM mounted in real webpage',15000);
-      await clickReal(website.session,'('+rootExpr+')?.shadowRoot?.querySelector("button")');
-      await until(()=>website.session.read('('+rootExpr+')?.shadowRoot?.querySelector("button")?.textContent?.includes("已点击 1 次")'),
+      await clickReal(website.session,button);
+      await until(()=>website.session.read(result+'==='+JSON.stringify(updated)),
         framework+' native pointer updated component state',15000);
       await clickReal(sidebar,'document.querySelector("#script-stop")');
       await until(()=>website.session.read('!('+rootExpr+')'),
@@ -283,6 +279,14 @@ async function verifyBrowserUI({browser,page,catalogTabId,base,extensionId,outpu
         fs.writeFileSync(path.join(output,'r243-browser-'+framework+'-editor.png'),Buffer.from(image.data,'base64')));
       const image=await website.session.call('Page.captureScreenshot',{format:'png'});
       fs.writeFileSync(path.join(output,'r243-browser-'+framework+'-stopped.png'),Buffer.from(image.data,'base64'));
+    }
+    if(standardSmoke){
+      await clickReal(sidebar,'document.querySelector("label[for=page-component-javascript]")');
+      await until(()=>sidebar.read('document.querySelector("#page-component-javascript").checked&&'+
+        'document.querySelector("#script-source").value.includes("r245-standard-js-proof")'),
+        'Switch from Vue back to the unchanged JavaScript draft');
+      report.tests.push({name:'r245-standard-return-to-javascript-draft',status:'PASS'});
+      return;
     }
     // The last successfully executed Vue source must NEVER be replayed when
     // the user edits it into a syntax error. Use Chrome's native text input;
@@ -464,7 +468,7 @@ async function main(){
     '--disable-gpu','--disable-background-networking','--disable-sync',
     '--remote-debugging-port=0','--user-data-dir='+profile,
     '--disable-extensions-except='+packageRoot,'--load-extension='+packageRoot,'about:blank'];
-  const report={status:'IN_PROGRESS',startedAt:new Date().toISOString(),chrome:binary,
+  const report={status:'IN_PROGRESS',startedAt:new Date().toISOString(),chrome:binary,packagePath:packageRoot,
     sourceHead:process.env.GITHUB_SHA||null,nativeHostConfigured:false,tests:[]};
   let chrome,browser,page;
   try{
@@ -487,7 +491,7 @@ async function main(){
     await until(()=>page.read('location.protocol==="chrome-extension:"&&document.readyState==="complete"'),
       'actual packaged extension page');
     assert.equal(await page.read('typeof Worker'),'function');
-    if(process.env.OPENDESK_R245_STANDARD_SMOKE!=='1'&&!process.env.OPENDESK_R77_IMPORT_SCENARIOS)for(const [framework,fixture] of [
+    if(!standardSmoke&&!process.env.OPENDESK_R77_IMPORT_SCENARIOS)for(const [framework,fixture] of [
       ['react','examples/programs/page-ui-react/src/App.jsx'],
       ['vue','examples/programs/page-ui-vue/src/App.vue']
     ]){
@@ -521,9 +525,9 @@ async function main(){
         bytes:result.bytes,cspWorker:true,noNative:true,compiledWithoutExecutingComponent:true};
       report.tests.push(proof);
     }
-    if(process.env.OPENDESK_R245_STANDARD_SMOKE==='1'){
+    if(standardSmoke){
       await verifyBrowserUI({browser,page,catalogTabId:tab.id,base,extensionId,output,report});
-      report.status='PASS_STANDARD_BROWSER_NO_COMPILER';
+      report.status='PASS_STANDARD_BROWSER_JS_REACT_VUE';
     }else if(process.env.OPENDESK_R243_BROWSER_FULL_UI==='1'){
       await verifyBrowserUI({browser,page,catalogTabId:tab.id,base,extensionId,output,report});
       if(r77Focus){

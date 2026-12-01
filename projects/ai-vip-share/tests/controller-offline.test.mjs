@@ -128,7 +128,7 @@ test('explicit refresh after service recovery restores the same ledger without a
   assert.equal(e.get('site-select').value,'ordinary-1');
   assert.match(e.get('site-source').textContent,/127\.0\.0\.1:7902/);
   assert.match(e.get('site-account').textContent,/尚未取得会话/);
-  assert.match(e.get('redeem-status').textContent,/输入兑换码并预检/);
+  assert.equal(e.get('redeem-status').hidden,true);
   assert.equal(e.get('redeem-error').hidden,true);
   assert.equal(e.get('redeem-code').disabled,false);
   assert.equal(e.get('refresh').disabled,false);

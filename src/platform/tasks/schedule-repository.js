@@ -1,5 +1,5 @@
 import {invariant,canonical} from '../protocol.js';
-import {installedKey,taskKey,taskScriptId,validateTaskParams,verifyTaskPackage} from './contract.js';
+import {installedKey,taskKey,taskScriptId,validateManifestTaskParams,verifyTaskPackage} from './contract.js';
 import {scheduleKey,fireKey,scheduleFireId,scheduleRef,scheduleIdFromRef,SCHEDULE_DEFINITION_PREFIX,SCHEDULE_FIRE_PREFIX,validateScheduleInput,validateScheduleOwner} from './schedule-contract.js';
 import {nextScheduleAt,recentMissedAt} from './schedule-time.js';
 
@@ -175,7 +175,7 @@ export function createScheduleRepository({storage,clock,namespace,session}){
       manifest.program.sourceHash===input.sourceHash&&
       (input.revision===undefined||manifest.program.revision===input.revision)&&
       manifest.siteOrigins.includes(new URL(input.targetUrl).origin),'E_PERMISSION','Target outside approved website');
-    return {params:validateTaskParams(manifest.paramsSchema,input.params),
+    return {params:validateManifestTaskParams(manifest,input.params),
       revision:manifest.program.revision};
   }
   async function save(input){

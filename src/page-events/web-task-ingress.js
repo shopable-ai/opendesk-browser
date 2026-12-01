@@ -10,10 +10,13 @@ import {SITE_PROFILES_KEY,WEB_TASK_PROTOCOL,validWebTaskSource} from './web-task
 import {CHATGPT_TASK_PROFILE} from './web-task-contract.js';
 import {createChatGPTBackgroundAdapter,verifyChatGPTBackgroundTask} from '../native-agent/chatgpt-background-adapter.js';
 import {activateWebFlowExecutionTarget} from '../native-agent/webflow-execution-view.js';
+import {assertWebFlowV2NoReturn} from '../native-agent/webflow-v2-entry.js';
 import {isReviewedBPrepare,attestReviewedBPrepare} from '../../projects/webflow/trusted/chatgpt-b-prepare-stage.js';
-import {requiresChatGPTOriginalAProof,originalAReadbackRequest,originalADispatchIntent,prepareOriginalARecovery,
+import {reviewedChatGPTResultAdapter,requiresChatGPTOriginalAProof,originalAReadbackRequest,originalADispatchIntent,prepareOriginalARecovery,
   originalAReceiptConfirmed,normalizeOriginalADeliveryProof}
   from '../../projects/webflow/trusted/chatgpt-result-adapter.js';
+import {createChatGPTTriggerObservations,createChatGPTTriggerDiagnosticReader}
+  from '../../projects/webflow/trusted/chatgpt-trigger-diagnostics.js';
 
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const sameSource=(a,b)=>a?.tabId===b?.tabId&&a?.documentId===b?.documentId&&a?.url===b?.url;
@@ -43,6 +46,16 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   api.permissions.onRemoved.addListener(changed);
   api.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&changes[SITE_PROFILES_KEY])changed();});
   const profileFor=async url=>registeredSiteRegistry(await loadSiteProfiles(api)).select(url);
+  const diagnostics=createChatGPTTriggerObservations();
+  api.tabs.onRemoved?.addListener(diagnostics.dropTab);
+  const diagnosticReader=createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,diagnostics,
+    settingsSender,assertSource,captureScope(source){
+      const siteEpoch=epoch,documentEpoch=sourceEpochs.get(source.tabId)??0;
+      return ()=>{
+        if(siteEpoch!==epoch||documentEpoch!==(sourceEpochs.get(source.tabId)??0))
+          throw fail('E_BRIDGE_DIAGNOSTIC_STALE','诊断读取范围已变化');
+      };
+    }});
   async function captureSource(sender){
     if(sender?.id!==api.runtime.id||sender.frameId!==0||sender.documentLifecycle&&sender.documentLifecycle!=='active'||
       !validWebTaskSource({tabId:sender.tab?.id,documentId:sender.documentId,url:sender.url})||sender.tab.incognito)
@@ -51,7 +64,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     await assertSource(source);return source;
   }
   const chatgpt=createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
-    verifyCandidate:verifyChatGPTCandidate,verifyTaskScope});
+    verifyCandidate:verifyChatGPTCandidate,verifyTaskScope,diagnostics});
   async function assertSource(source){
     if(!validWebTaskSource(source))throw fail('E_WEB_TASK_SOURCE','网页文档身份无效');
     const [frame,tab,permitted]=await Promise.all([
@@ -246,22 +259,31 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if(isChatGPT&&row.scope.returnMode!=='none'&&!['delivered','drafted'].includes(row.webDelivery))await ledger.recordWebTaskObservation(message.requestId,
       Object.fromEntries(Object.entries(receiptFor(row,run)).filter(([,value])=>value!==null)));
     if(!run)return {requestId:message.requestId,state:'UNKNOWN'};
-    if(run.state!=='completed'||run.retirementState!=='released')return {requestId:message.requestId,state:run.state};
+    if(run.retirementState!=='released')return {requestId:message.requestId,state:run.state};
     if(isChatGPT&&row.scope.returnMode==='none'){
+      if(!['completed','failed','stopped'].includes(run.state))return {requestId:message.requestId,state:run.state};
       // Settle only the original submitted Run using Controller's durable
       // proof. No result bytes are disclosed to A and no A grant is revived.
-      if(row.scope.returnMode!=='none'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
-        row.scope.installation?.version!=='0.2.2'||row.controllerSubmitted!==true||
+      if(row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
+        !assertWebFlowV2NoReturn(row.scope,{installed:true})||row.controllerSubmitted!==true||
         (row.webDelivery!==undefined&&row.webDelivery!=='not-required'))
         throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','显式不回填请求身份异常，禁止交付');
       const snapshot=await broker.authority.snapshotControllerRun({runId:run.runId},actual);
-      const durable=verifyChatGPTTaskDurableResult(snapshot,run.runId,row.scope.installation,
-        {...row.scope,requestId:message.requestId});
+      const request={...row.scope,requestId:message.requestId};
+      // Known failures carry only the original verified error metadata. They
+      // cannot enter the success/value validator or any A delivery path.
+      if(run.state!=='completed'&&(run.outcomeUncertain===true||snapshot.run?.outcomeUncertain===true))
+        throw fail('E_BRIDGE_OUTCOME_UNKNOWN','原动作效果未知，保留原请求围栏，不标记已结算');
+      reviewedChatGPTResultAdapter(request);
+      const durable=run.state==='completed'?verifyChatGPTTaskDurableResult(snapshot,run.runId,row.scope.installation,request):
+        {runId:run.runId,resultId:run.resultId};
+      const error=run.state==='completed'?undefined:terminalError(snapshot,run,row.scope.installation);
       await ledger.recordWebTaskNoReturn(message.requestId,{runId:durable.runId,resultId:durable.resultId,
-        hostDocumentId:actual.documentId});
-      return {requestId:message.requestId,state:'completed',runId:durable.runId,resultId:durable.resultId,
+        hostDocumentId:actual.documentId,execution:run.state,...(error?{error}:{})});
+      return {requestId:message.requestId,state:run.state,runId:durable.runId,resultId:durable.resultId,
         delivery:'not-required'};
     }
+    if(run.state!=='completed')return {requestId:message.requestId,state:run.state};
     if(isChatGPT&&row.webObservation?.delivery==='refused')return {requestId:message.requestId,state:'completed',
       runId:run.runId,resultId:run.resultId,delivery:'refused'};
     // Reconciliation is a read of the SAME identity. An ambiguous dispatch is
@@ -445,7 +467,13 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   async function history(message,sender){
     const actual=await settingsSender(sender);
     if(message.source&&!validWebTaskSource(message.source))throw fail('E_WEB_TASK_SOURCE','历史来源身份无效');
-    const rows=await ledger.listWebTasks({source:message.source,includeLegacy:true});
+    const {sourceUrl}=message;
+    if(sourceUrl!==undefined&&(typeof sourceUrl!=='string'||!sourceUrl||sourceUrl.length>2048))
+      throw fail('E_WEB_TASK_SOURCE','历史查询网址无效');
+    const records=await ledger.listWebTasks({source:message.source,includeLegacy:true});
+    // A restored tab may have a different document identity. Scope the read
+    // by exact URL before opening or verifying any unrelated Controller Run.
+    const rows=sourceUrl===undefined?records:records.filter(row=>row.source?.url===sourceUrl);
     const disclosures=[];
     const history=await Promise.all(rows.map(async row=>{
       if(!row.site){
@@ -590,6 +618,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if(message.kind==='settle')return settle(message,sender);
     if(message.kind==='reconcile')return reconcile(sender);
     if(message.kind==='history')return history(message,sender);
+    if(message.kind==='diagnostic-read'||message.kind==='diagnostic-verify')return diagnosticReader(message,sender);
     if(message.kind==='activate-run')return activateRun(message,sender);
     if(message.kind==='profiles-read'){await settingsSender(sender);return {profiles:await loadSiteProfiles(api)};}
     if(message.kind==='profiles-save'){

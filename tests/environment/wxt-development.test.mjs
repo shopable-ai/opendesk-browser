@@ -110,6 +110,51 @@ test('CSS updates apply without extension reload, fixed injected bytes require a
   f.change('agents/page-agent.js','next-document');await until(()=>f.messages.some(m=>m.type==='waiting'));assert.equal(f.reloads,0);
   f.setIdle(true);await until(()=>f.reloads===1);assert.equal(f.messages.some(m=>m.type==='prepare'),true);f.worker.dispose();
 });
+test('a shared host update waits for both tool documents and leaves content scripts loaded',async()=>{
+  const f=workerFixture({retryDelayMs:20});
+  const contexts=await f.api.runtime.getContexts({});
+  const app={contextType:'TAB',documentId:'app-document',
+    documentUrl:'chrome-extension://extension/app.html?hostInstanceId=app-1&toolId=reading-toc',frameId:0,incognito:false};
+  contexts.push(app);
+  let dirty=true;
+  const appMessages=[];
+  const retire=id=>contexts.splice(contexts.findIndex(context=>context.documentId===id),1);
+  const panelPost=f.port.postMessage.bind(f.port);
+  f.port.postMessage=message=>{
+    panelPost(message);
+    if(message.type==='reload-page')retire('document-1');
+  };
+  const appPort={...f.port,sender:{id:'extension',url:app.documentUrl,documentId:app.documentId,
+    frameId:0,tab:{id:12}},onMessage:event(),onDisconnect:event(),postMessage(message){
+      appMessages.push(message);
+      if(message.type==='prepare')this.onMessage.emit({type:'ready',token:message.token,ready:!dirty});
+      if(message.type==='reload-page')retire(app.documentId);
+    }};
+  try{
+    await f.connect();f.start();await until(()=>f.reads>1);
+    f.change('ui/sidebar-tool-host.js','next-host');
+    await until(()=>f.messages.some(message=>message.type==='waiting'&&message.reason.includes('等待全部工具页')));
+    assert.equal(f.messages.some(message=>message.type==='prepare'),false);
+    await f.api.runtime.onConnect.emit(appPort);
+    await until(()=>appMessages.some(message=>message.type==='abort'));
+    assert.equal(f.worker.appliedRevision,revision(1));
+    assert.equal(f.messages.some(message=>message.type==='reload-page'),false);
+    dirty=false;
+    await until(()=>appMessages.some(message=>message.type==='revision'&&message.revision===revision(2)));
+    assert.equal(appMessages.filter(message=>message.type==='reload-page').length,1);
+    assert.equal(f.messages.filter(message=>message.type==='reload-page').length,1);
+    assert.equal(f.reloads,0);
+  }finally{f.worker.dispose();}
+});
+test('both packaged tool pages and their scripts update without a Chrome extension reload',()=>{
+  for(const file of ['app.html','sidepanel.html','ui/sidebar-tool-host.js','ui/tool-shell.js']){
+    const changes=developmentChanges({files:{}},{files:{[file]:'new'}});
+    assert.equal(changes.page,true,file);
+    assert.equal(changes.extension,false,file);
+  }
+  const mixed=developmentChanges({files:{}},{files:{'ui/sidebar-tool-host.js':'new','agents/page-agent.js':'new'}});
+  assert.equal(mixed.extension,true);
+});
 test('fixed script safe reload persists the compiled revision before restarting Chrome',async()=>{
   const f=workerFixture();await f.connect();f.start();await until(()=>f.reads>1);
   f.change('framework/sdk-main.js','new-sdk');await until(()=>f.reloads===1);

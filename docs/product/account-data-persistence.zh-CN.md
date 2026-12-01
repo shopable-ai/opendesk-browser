@@ -2,7 +2,7 @@
 
 > 用户在连播助手里保存片头、片尾时，可以选择存到 GrayDove 账号。下次用同一账号打开工具，能在原位置读回；换账号后，只显示并使用当前账号的规则。
 
-**进度（2026-11-23）：** 原工具目前仍只存本机。已用本地测试后端验证 SQLite 落盘、独立读回及账号隔离。真实登录、原工具接入和非生产远端均未验收。
+**进度（2026-11-29）**。原工具的本机保存与重开读回已在独立 Chrome Profile 复验。账号规则的字段筛选、合并和读回核对已通过本地验证。真实登录、原工具接入和非生产远端仍待联调。
 
 ## 背景与目标
 
@@ -77,7 +77,7 @@
 ### 已查明的归属和缺口
 
 - **原工具保存。** [侧栏编辑器](../../projects/video-auto-skip/src/main.js)调用[网页伴随模块](../../projects/video-auto-skip/src/page/main.js)的 `video.save`。伴随模块校验当前视频、规则范围和 ETag，通过[原可信宿主](../../src/scripting/user-scripts/app-page-contract.js)写入本机命名空间 `opendesk.sidebar-tools.data.v1:video-auto-skip` 中的 `rules.v1`。侧栏随后核对本机读回；该回执不代表服务端写入。
-- **产品身份。** 「扩展 → 更多 → 扩展数据与恢复」的[账号适配器](../../src/sidebar-tools/recovery/account.js)返回空。[旧统一账号设计](../architecture/unified-account-cloud-sync-r1.zh-CN.md)里的会话接口和 `/v1/sync/…` 未查到对应路由、客户端接线或联调部署。本仓库的[云控鉴权](../../scripts/cloud-control/provider.mjs)用于执行器配对；匿名统计、Cookie 分享 Relay，以及相邻 OpenDesk 仓库 `cmd/opendesk/app_scheduler.go` 校验 App Token 的本机桥接均不提供产品账号会话。Chrome Profile、站点 Cookie、设备 ID 或显示名不能替代产品账号。
+- **产品身份。** [本地安装恢复实验的账号适配器](../../src/sidebar-tools/recovery/account.js)返回空。[旧统一账号设计](../architecture/unified-account-cloud-sync-r1.zh-CN.md)里的会话接口和 `/v1/sync/…` 未查到对应路由、客户端接线或联调部署。本仓库的[云控鉴权](../../scripts/cloud-control/provider.mjs)用于执行器配对；匿名统计、Cookie 分享 Relay，以及相邻 OpenDesk 仓库 `cmd/opendesk/app_scheduler.go` 校验 App Token 的本机桥接均不提供产品账号会话。Chrome Profile、站点 Cookie、设备 ID 或显示名不能替代产品账号。
 - **待确认。** 两个仓库均未找到可用的产品账号入口、服务端会话校验、配置接口部署或授权联调环境；仓库外是否已有服务未知。仍需确认身份与数据服务维护方、非生产登录与回调、会话校验、可信宿主的传输入口和两个非个人测试账号。
 
 ### 最小接入方案
@@ -106,7 +106,9 @@
 
 | 环境 | 证据 |
 | --- | --- |
-| 本地测试后端：通过 | [HTTP 测试](../../projects/video-auto-skip/tests/integration/account-rules-http.test.mjs)只监听回环，用合成会话和临时 SQLite。A 写入收到 HTTP 200、修订号 1；重开 HTTP 服务和同一数据库后，用新 A 会话独立 GET 读回。B 初始为空，在同一剧集写入后只见自己的值；A 的值不变。未登录或失效会话 401，自报账号字段 400，旧修订 409；只读数据库写入返回 503，独立 GET 仍读到原记录。 |
+| 原工具本机保存 · 通过 | Chrome for Testing 155 独立 Profile 加载现有开发版和连播助手 0.2.17。合成视频暂停在 32 秒时由原侧栏保存，保存后保持暂停和原位置。关闭并重开侧栏，在原位置读回片头 00:30–01:30、片尾 02:00–02:10，连播关闭。[定向原生测试](../../projects/video-auto-skip/tests/native.mjs) |
+| 账号规则处理 · 通过 | 只生成明确编辑且偏离基线的片头片尾改动。成功读回时按字段合并，失败时只使用已确认的本机值。独立核对可区分屏蔽继承和删除例外。[规则测试](../../projects/video-auto-skip/tests/account-rule-change.test.mjs) |
+| 本地测试后端 · 通过 | A 经回环服务写入临时 SQLite，收到确认后重开服务，用新的合成会话独立读回。B 初始为空，在同一剧集写入后两人各读回自己的值。失效会话的读写均返回 401，自报账号返回 400，旧修订返回 409。提交前失败和提交后失去确认均返回 503，随后独立 GET 分别核对原值与新值，更新片头时保留另一次写入的片尾。[HTTP 测试](../../projects/video-auto-skip/tests/integration/account-rules-http.test.mjs) |
 | 真实产品登录与原侧栏：未验证 | 测试会话不代表产品登录。原侧栏未接入账号保存；界面显示、A/B 切换、播放隔离及失败时本机保留尚未验收。 |
 | 非生产远端：未验证 | 尚未确认可用部署和授权测试入口。未访问生产数据或日常 Profile。 |
 
@@ -115,6 +117,7 @@
 ~~~sh
 node --test projects/video-auto-skip/tests/account-rule-change.test.mjs
 node --experimental-sqlite --test projects/video-auto-skip/tests/integration/account-rules-http.test.mjs
+node projects/video-auto-skip/tests/native.mjs --allow-browser --allow-user-scripts --package projects/video-auto-skip/video-auto-skip.opendesk-tool.json --segment rules
 ~~~
 
-[旧安装恢复实验](../architecture/extension-data-and-install-recovery.zh-CN.md)及空入口清理另行处理，不是本轮前置工作。
+扩展中心已在源码中撤下不可用的恢复入口。[本地安装恢复实验](../architecture/extension-data-and-install-recovery.zh-CN.md)保留为历史记录。

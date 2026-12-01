@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {parseHTML} from 'linkedom';
 import {initChatGPTFixedBridgePage} from '../trusted/chatgpt-bridge-page.js';
+import {createChatGPTTriggerObservations} from '../trusted/chatgpt-trigger-diagnostics.js';
 import {createChatGPTBackgroundAdapter} from '../../../src/native-agent/chatgpt-background-adapter.js';
 import {createChatGPTBridgeTriggerLedger} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
@@ -13,9 +14,9 @@ const settle=async()=>{for(let n=0;n<8;n++)await new Promise(setImmediate);};
 
 // Keep discovery/admission real; replace Chrome transport and native gesture
 // delivery, which Node cannot supply. The interval is deliberately not fired.
-function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=false,intentFields}={}){
+function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=false,readError,intentFields,installation}={}){
  const {document,window}=parseHTML('<html><body><main></main><form></form></body></html>');
- const docEvents=new Map(),winEvents=new Map(),sends=[];
+ const docEvents=new Map(),winEvents=new Map(),sends=[],observations=[],reloads=[];
  const add=document.addEventListener.bind(document);
  document.addEventListener=(type,fn,...rest)=>{
   const handlers=docEvents.get(type)||new Set();handlers.add(fn);docEvents.set(type,handlers);
@@ -27,10 +28,12 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
   get(){return this._value??this.querySelector('option')?.value??'';},set(value){this._value=value;}});
  let poll,listener,notify,inspections=0,turn=0;
  const win={location:{href:url,origin:'https://chatgpt.com'},document,
+  navigation:{currentEntry:{key:'document-navigation'},addEventListener(){},removeEventListener(){}},
   MutationObserver:function(callback){notify=callback;return new window.MutationObserver(callback);},
   setInterval(fn){poll=fn;return 1;},clearInterval(){},
   addEventListener(type,fn){const handlers=winEvents.get(type)||new Set();handlers.add(fn);winEvents.set(type,handlers);},
   removeEventListener(type,fn){winEvents.get(type)?.delete(fn);}};win.top=win;
+ win.location.reload=()=>reloads.push('reload');
  const snapshot={ok:true,route:'c/listener-events-12345678',idle:true,busy:false,answerComplete:true,
   draft:'',rich:false,users:[],assistants:[],form:document.querySelector('form'),editor:document.createElement('textarea'),
   sendButton:{disabled:false,getAttribute:()=>null}};
@@ -38,19 +41,21 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
   taskId:'baidu.search.top3',targetUrl:'https://www.baidu.com/',args:{query:'OpenDesk Browser',limit:3}};
  if(v2){intent.protocol='webflow.task.intent.v2';intent.returnMode='none';delete intent.targetUrl;}
  Object.assign(intent,intentFields);
- const identity=()=>({ok:true,turnKey:snapshot.users.at(-1)?.getAttribute('data-message-id')??'turn',
+ const identity=()=>readError??({ok:true,turnKey:snapshot.users.at(-1)?.getAttribute('data-message-id')??'turn',
   answerKey:snapshot.assistants.at(-1)?.getAttribute('data-message-id')??'answer',blocks:[JSON.stringify(intent)]});
  const prepared=message=>({requestId:'77777777-7777-4777-8777-'+String(turn).padStart(12,'0'),taskId:intent.taskId,
-  targetUrl:intent.targetUrl,args:intent.args,source:{tabId:9,documentId:'events-document',url},
+  targetUrl:'https://www.baidu.com/',args:intent.args,source:{tabId:9,documentId:'events-document',url},
   installation:{version:'1.1.2',manifestHash:'a'.repeat(64),contentHash:'b'.repeat(64),
    scriptId:'task:baidu.search.top3:1.1.2',revision:1,installationId:'events-install',generation:1},
   candidate:{text:message.candidateText,candidateId:JSON.parse(message.candidateText).candidateId,
    turnKey:message.turnKey,answerKey:message.answerKey},
-  ...(background?{executionOwner:'background'}:{})});
+  ...(installation?{installation}:{}),
+  ...(background?{executionOwner:'background'}:{}),...(v2?{returnMode:'none',pendingApproval:true}:{})});
  const api={runtime:{id:'extension',getURL:path=>'chrome-extension://extension/'+(path||''),
   onMessage:{addListener(fn){listener=fn;},removeListener(){}},
   async sendMessage(message){
-   sends.push(message);const result=sendHook?.(message);if(result!==undefined)return result;
+   (message.kind==='diagnostic-observation'?observations:sends).push(message);
+   const result=sendHook?.(message,prepared);if(result!==undefined)return result;
    return {ok:true,...(!background?{bridgeHostId:'events-host'}:{}),
     data:message.kind==='auto-task'?prepared(message):message.kind==='check-delivery'?{allowed:true}:{}};
   }}};
@@ -84,8 +89,11 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
   snapshot.busy=!complete;snapshot.idle=complete;snapshot.answerComplete=complete;
  }
  const receive=(message,sender={id:'extension',url:'chrome-extension://extension/sidepanel.html?hostInstanceId=real'})=>
-  new Promise(resolve=>listener({protocol:'opendesk.chatgpt.bridge.r12.v1',sourceUrl:url,...message},sender,resolve));
- return {page,document,win,snapshot,sends,reply,receive,resultObserved:resultObserved.promise,
+  new Promise(resolve=>{
+   if(listener({protocol:'opendesk.chatgpt.bridge.r12.v1',sourceUrl:url,...message},sender,resolve)===false)
+    queueMicrotask(()=>resolve(undefined));
+  });
+ return {page,document,win,snapshot,sends,observations,reloads,reply,receive,resultObserved:resultObserved.promise,
   poll:()=>poll(),inspections:()=>inspections,notify:records=>notify(records),
   emitDoc:(type,event)=>emit(docEvents,type,event),emitWin:(type,event)=>emit(winEvents,type,event),
   read:()=>receive({kind:'sidebar-read'})};
@@ -298,5 +306,281 @@ test('a queued event cannot admit after disposal and bridge-owned changes do not
   assert.equal(h.inspections(),before);
   h.reply();h.page.dispose();await settle();h.emitDoc('input');h.emitWin('focus');await settle();
   assert.equal(h.sends.length,0);
+ }finally{h.page.dispose();}
+});
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const stages=(h,stage)=>h.observations.filter(event=>event.stage===stage);
+
+test('the fixed V2 sender correlates a witnessed reply and a single attempt across a lost ACK',async()=>{
+ const ack=Promise.withResolvers();
+ const h=fixture({v2:true,sendHook:message=>{
+  if(message.kind==='auto-task')return ack.promise;
+  if(message.kind==='diagnostic-observation')return Promise.reject(Error('diagnostic receiver unavailable'));
+ }});try{
+  h.reply({complete:false});await settle();
+  assert.deepEqual(stages(h,'reply').map(row=>row.status),['waiting']);
+  assert.equal(h.sends.length,0);
+  h.snapshot.busy=false;h.snapshot.idle=true;h.snapshot.answerComplete=true;
+  h.poll();await settle();
+  const original=h.sends[0];assert.equal(original.kind,'auto-task');
+  assert.match(original.roundKey,uuid);assert.match(original.attemptKey,uuid);
+  assert.notEqual(original.roundKey,original.attemptKey);
+  h.poll();h.emitWin('focus');await settle();
+  assert.equal(h.sends.length,1);
+  ack.reject(Error('channel closed'));await settle();h.poll();await settle();
+  assert.equal(h.sends.length,1);
+  assert.deepEqual(stages(h,'delivery').map(event=>event.status),['attempted','ack-unknown']);
+  assert.deepEqual(stages(h,'protocol').map(event=>event.status),['recognized']);
+  assert.deepEqual(stages(h,'reply').map(event=>event.status),['waiting','complete']);
+  for(const event of [...stages(h,'reply'),...stages(h,'protocol'),...stages(h,'delivery')]){
+   assert.equal(event.roundKey,original.roundKey);assert.equal(event.sourceUrl,url);
+   assert.ok(Object.keys(event).every(key=>['kind','protocol','sourceUrl','roundKey','attemptKey',
+    'stage','status','observedAt','collectorKey','code'].includes(key)));
+   assert.doesNotMatch(JSON.stringify(event),/OpenDesk Browser|wf-events|user-1|answer-1|channel closed/u);
+  }
+  assert.ok(stages(h,'delivery').every(event=>event.attemptKey===original.attemptKey));
+ }finally{h.page.dispose();}
+});
+
+test('same-document rebind observes only a newly witnessed turn while the original ACK is pending',async()=>{
+ const ack=Promise.withResolvers();let calls=0;
+ const h=fixture({v2:true,sendHook:message=>{
+  if(message.kind==='auto-task'&&++calls===1)return ack.promise;
+ }});try{
+  h.reply();await settle();
+  const original=h.sends[0],firstCollector=stages(h,'collector')[0].collectorKey;
+  h.emitWin('pagehide',{persisted:true});h.emitWin('pageshow',{persisted:true});
+  h.poll();await settle();
+  assert.equal(calls,1);
+  const rebound=stages(h,'collector').filter(event=>event.status==='baseline').at(-1);
+  assert.notEqual(rebound.collectorKey,firstCollector);
+  h.reply();await settle();
+  assert.equal(calls,2);
+  const fresh=h.sends[1];
+  assert.notEqual(fresh.roundKey,original.roundKey);assert.notEqual(fresh.attemptKey,original.attemptKey);
+  assert.deepEqual(stages(h,'delivery').filter(event=>event.attemptKey===fresh.attemptKey).map(event=>event.status),
+   ['attempted','acknowledged']);
+  ack.reject(Error('obsolete ACK'));await settle();h.poll();
+  assert.equal(calls,2);
+  assert.deepEqual(stages(h,'delivery').filter(event=>event.attemptKey===original.attemptKey).map(event=>event.status),
+   ['attempted']);
+ }finally{h.emitWin('pagehide',{persisted:false});h.page.dispose();}
+});
+
+test('real page observations correlate with the receiver projection after the original attempt loses its ACK',async()=>{
+ const source={tabId:9,documentId:'events-document',url};
+ const sender={id:'extension',frameId:0,documentId:source.documentId,url,tab:{id:source.tabId}};
+ const taskId='chatgpt.conversation.create',version='0.2.2';
+ const {manifest}=JSON.parse(await readFile(new URL('../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.2.opendesk-task.json',import.meta.url),'utf8'));
+ const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===version);
+ const installation={version,manifestHash:release.manifestHash,contentHash:release.sourceHash,
+  scriptId:'task:'+taskId+':'+version,revision:manifest.program.revision,installationId:randomUUID(),generation:1};
+ const args={prompt:'private test prompt',send:false};
+ const receiver=createChatGPTTriggerObservations();
+ const ackRecorded=Promise.withResolvers();
+ const stored={};let writes=0,runnerCalls=0,requestId,verified=0;
+ const ledger=createChatGPTBridgeTriggerLedger({storage:{
+  async get(key){return {[key]:structuredClone(stored[key])};},
+  async set(value){writes++;Object.assign(stored,structuredClone(value));}
+ }});
+ let pending=Promise.resolve();
+ const queue=operation=>pending=pending.then(operation);
+ const adapter=createChatGPTBackgroundAdapter({ledger,
+  api:{webNavigation:{getFrame:async()=>({url,documentId:source.documentId})}},
+  captureSource:async current=>{
+   assert.equal(current.documentId,source.documentId);assert.equal(current.tab.id,source.tabId);assert.equal(current.url,url);
+   return source;
+  },ensureRunner:async()=>{runnerCalls++;},
+  verifyCandidate:async(_api,current,candidate)=>{
+   assert.deepEqual(current,source);assert.equal(candidate.turnKey,'user-1');assert.equal(candidate.answerKey,'answer-1');
+   assert.deepEqual(JSON.parse(candidate.text).args,args);verified++;
+   return {officialUserMessageId:'official-test-user'};
+  },verifyTaskScope:async scope=>{
+   assert.equal(scope.taskId,taskId);assert.equal(scope.targetUrl,'https://chatgpt.com/');
+   return {...manifest,installation};
+  },diagnostics:{...receiver,receipt:(...values)=>queue(()=>receiver.receipt(...values))}});
+ const h=fixture({v2:true,intentFields:{taskId,args},sendHook:message=>{
+  if(message.kind==='diagnostic-observation'){
+   queue(()=>adapter.handle(message,sender));
+   if(message.stage==='delivery'&&message.status==='ack-unknown')
+    pending.then(ackRecorded.resolve,ackRecorded.reject);
+   return pending;
+  }
+  if(message.kind==='auto-task'){
+   return pending.then(()=>adapter.handle(message,sender)).then(admitted=>{
+    requestId=admitted.requestId;
+    assert.equal(admitted.pendingApproval,true);
+    throw Error('ACK unavailable');
+   });
+  }
+  return adapter.handle(message,sender);
+ }});try{
+  h.reply();await ackRecorded.promise;
+  const row=await ledger.inspectWebTask(requestId);
+  const diagnosticLink=row.diagnosticLink;
+  assert.equal(row.status,'prepared');assert.deepEqual(row.source,source);
+  assert.equal(row.scope.returnMode,'none');assert.deepEqual(row.scope.args,args);
+  assert.equal(verified,3);assert.equal(writes,1);assert.equal(runnerCalls,0);
+  const trusted=await receiver.read(source,[{requestId,diagnosticLink}]);
+  const round=trusted.events.filter(event=>event.roundAlias===diagnosticLink.roundKey);
+  assert.deepEqual(round.map(event=>[event.stage,event.status]),[
+   ['witness','witnessed'],['reply','waiting-reply'],['reply','complete'],['protocol','recognized'],['send','attempted'],
+   ['receive','received'],['admission','pending-approval'],['ack','unconfirmed']
+  ]);
+  assert.ok(round.every(event=>event.requestId===requestId&&event.candidateAlias===diagnosticLink.candidateAlias));
+  assert.doesNotMatch(JSON.stringify(trusted),/https:|wf-events|private test prompt|ACK unavailable/u);
+  assert.equal(h.sends.length,1);
+  assert.deepEqual((await receiver.read({...source,documentId:'other-document'},[])).events,[]);
+ }finally{h.page.dispose();}
+});
+
+test('the collector reports an unwitnessed generation during coverage and starts a new identity after a gap',async t=>{
+ t.mock.method(Date,'now',()=>clock);
+ let clock=1000;
+ const h=fixture();try{
+  const [baseline]=stages(h,'collector');
+  assert.equal(baseline.status,'baseline');assert.equal(baseline.sequence,0);assert.match(baseline.collectorKey,uuid);
+  h.snapshot.busy=true;h.snapshot.idle=false;h.snapshot.answerComplete=false;
+  clock=1500;h.poll();
+  assert.deepEqual(stages(h,'reply').map(event=>event.status),['unwitnessed']);
+  clock=6000;h.poll();
+  assert.deepEqual(stages(h,'collector').slice(0,2).map(event=>[event.status,event.sequence,event.observedAt]),
+   [['baseline',0,1000],['heartbeat',1,6000]]);
+  clock=16000;h.poll();
+  const [,heartbeat,gap,rebound]=stages(h,'collector');
+  assert.equal(heartbeat.collectorKey,baseline.collectorKey);
+  assert.equal(gap.status,'interrupted');assert.equal(gap.collectorKey,baseline.collectorKey);
+  assert.equal(rebound.status,'baseline');assert.notEqual(rebound.collectorKey,baseline.collectorKey);
+  assert.equal(rebound.sequence,0);
+  assert.deepEqual(stages(h,'reply').map(event=>event.status),['unwitnessed','unknown']);
+  assert.equal(h.sends.length,0);
+ }finally{h.page.dispose();}
+});
+
+test('the diagnostic probe proves current binding without creating, consuming or replacing a refresh challenge',async()=>{
+ const h=fixture();try{
+  const read=nonce=>h.receive({kind:'sidebar-probe',diagnosticOnly:true,nonce});
+  const refresh=nonce=>h.receive({kind:'sidebar-refresh',nonce,expiresAt:Date.now()+1000});
+  const baseline=stages(h,'collector')[0];
+  const before=h.observations.length;
+  assert.deepEqual(await read('read-only'),{ok:true,data:{url,nonce:'read-only',runtimeId:'extension',
+   contentReady:true,observerAttached:true,siteReady:true,recovery:{allowed:true,reason:'idle'},
+   collector:{collectorKey:baseline.collectorKey,sequence:0,observedAt:baseline.observedAt}}});
+  assert.equal((await refresh('read-only')).ok,false);
+  assert.equal((await h.receive({kind:'sidebar-probe',nonce:'original'})).ok,true);
+  assert.equal((await read('diagnostic')).ok,true);
+  assert.equal((await read('')).ok,false);
+  assert.equal(await h.receive({kind:'sidebar-probe',diagnosticOnly:true,nonce:'forged'},
+   {id:'extension',tab:{id:1},url:'chrome-extension://extension/sidepanel.html?hostInstanceId=real'}),undefined);
+  assert.equal(h.observations.length,before);assert.equal(h.sends.length,0);assert.equal(h.reloads.length,0);
+  assert.equal((await refresh('original')).ok,true);
+  assert.deepEqual(h.reloads,['reload']);
+ }finally{h.page.dispose();}
+});
+
+test('generic parser errors remain unknown and only allowlisted reader reasons leave the fixed runtime',async()=>{
+ for(const [diagnosticReason,expected] of [[undefined,['unknown','E_CHAT_FORMAT']],
+  ['quoted-task-protocol',['ignored','quoted-task-protocol']],['private chat text',['unknown','E_CHAT_FORMAT']]]){
+  const h=fixture({v2:true,readError:{ok:false,diagnosticReason,error:{code:'E_CHAT_FORMAT',message:'private chat text'}}});try{
+   h.reply();await settle();
+   assert.deepEqual(stages(h,'protocol').map(event=>[event.status,event.code]),[expected]);
+   assert.doesNotMatch(JSON.stringify(h.observations),/private chat text/u);
+   assert.equal(h.sends.length,0);
+  }finally{h.page.dispose();}
+ }
+});
+
+// Original background-owned V2 no-return reconciliation. Pin the real release;
+// only transport is replaced, never the page's discovery/settlement logic.
+async function noReturnTerminalFixture(t){
+ let now=Date.now();t.mock.method(Date,'now',()=>now);
+ const taskId='chatgpt.conversation.create',version='0.2.3';
+ const {manifest}=JSON.parse(await readFile(new URL('../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json',import.meta.url),'utf8'));
+ const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===version);
+ assert.ok(release,'the exact reviewed 0.2.3 release must exist');
+ const installation={version,manifestHash:release.manifestHash,contentHash:release.sourceHash,
+  scriptId:'task:'+taskId+':'+version,revision:manifest.program.revision,installationId:randomUUID(),generation:1};
+ const runId=randomUUID(),resultId=randomUUID();let requestId,query={state:'running',delivery:'pending'};
+ const h=fixture({v2:true,installation,intentFields:{taskId,args:{prompt:'Exact paragraph 🕊\n\n  keep spaces  ',send:true}},
+  sendHook:(message,prepare)=>{
+   if(message.kind==='auto-task'){
+    const prepared={...prepare(message),targetUrl:'https://chatgpt.com/'};
+    requestId=prepared.requestId;
+    return {ok:true,data:prepared};
+   }
+   if(message.kind==='query')return {ok:true,data:{requestId,runId,resultId,...query}};
+  }});
+ try{
+  h.reply();await settle();
+  const pending=(await h.read()).data;
+  assert.equal(pending.pendingAuto.scope.installation.version,version);
+  assert.deepEqual(pending.pendingAuto.scope.installation,installation);
+  assert.equal((await h.receive({kind:'sidebar-control',action:'approve-range',requestId})).ok,true);
+  await settle();
+  assert.equal(h.sends.filter(row=>row.kind==='background-ready').length,1,'background owner really attempted');
+  // Bind the original result via the same trusted progress path used in production.
+  const anchored=await h.receive({kind:'progress',stage:'result-ready',mode:'auto',taskId,requestId,
+   scriptId:installation.scriptId,revision:installation.revision,targetUrl:'https://chatgpt.com/',runId,resultId},
+   {id:'extension',url:'chrome-extension://extension/sw.js'});
+  assert.equal(anchored?.data?.observed,true);
+  assert.equal((await h.read()).data.runId,runId);
+  assert.equal((await h.read()).data.resultId,resultId);
+  return {h,runId,resultId,requestId,
+   async reconcile(value){query=value;now+=5001;h.poll();await settle();},
+   async recovery(){return (await h.receive({kind:'sidebar-probe',nonce:'terminal-probe',diagnosticOnly:true})).data.recovery;}};
+ }catch(error){h.page.dispose();throw error;}
+}
+
+for(const terminal of ['failed','stopped'])
+test('R1.1 no-return terminal '+terminal+' settles the original owner and admits only a fresh witness',async t=>{
+ const f=await noReturnTerminalFixture(t),{h}=f;
+ try{
+  assert.equal((await f.recovery()).reason,'unresolved-request');
+  const beforeQueries=h.sends.filter(row=>row.kind==='query').length;
+  await f.reconcile({state:terminal,delivery:'not-required'});
+  assert.ok(h.sends.filter(row=>row.kind==='query').length>beforeQueries,'the 5s read-only reconciliation actually ran');
+  const view=(await h.read()).data;
+  assert.equal(view.requestId,f.requestId);
+  assert.equal(view.runId,f.runId);assert.equal(view.resultId,f.resultId);
+  assert.equal(view.actions.cancel,false,'a settled owner must no longer offer Stop');
+  if(terminal==='failed')assert.equal(view.error,true,'the original failure remains visible after settlement');
+  assert.match(view.status,terminal==='failed'?/失败/u:/停止/u);
+  assert.equal((await f.recovery()).allowed,true,'settled original no longer fences recovery as unresolved');
+  h.poll();h.emitWin('focus');h.document.querySelector('main').append(' ');await settle();
+  assert.equal(h.sends.filter(row=>row.kind==='auto-task').length,1,'settlement cannot replay the old witness');
+  assert.equal((await h.read()).data.status,view.status,'idle observation does not clear the terminal error');
+  h.reply();await settle();
+  assert.equal(h.sends.filter(row=>row.kind==='auto-task').length,2,'a fresh normal witness may now admit');
+  assert.notEqual((await h.read()).data.requestId,f.requestId);
+  assert.equal(h.sends.filter(row=>row.kind==='background-ready').length,1,'new candidate is still awaiting its own approval');
+  assert.equal(h.sends.filter(row=>['execute','deliver','background-stop'].includes(row.kind)).length,0);
+  assert.equal(h.snapshot.draft,'','no return text was filled');
+ }finally{h.page.dispose();}
+});
+
+for(const [label,patch] of [
+ ['missing delivery',{delivery:undefined}],['pending delivery',{delivery:'pending'}],
+ ['unknown delivery',{delivery:'unknown'}],['unknown execution',{state:'unknown'}],
+ ['wrong request',{requestId:randomUUID()}],['wrong run',{runId:randomUUID()}],
+ ['wrong result',{resultId:randomUUID()}],['empty run',{runId:''}],['empty result',{resultId:''}]
+])
+test('R1.1 no-return terminal proof fence: '+label,async t=>{
+ const f=await noReturnTerminalFixture(t),{h}=f;
+ try{
+  for(const state of ['failed','stopped']){
+   const beforeQueries=h.sends.filter(row=>row.kind==='query').length;
+   await f.reconcile({state,delivery:'not-required',...patch});
+   assert.ok(h.sends.filter(row=>row.kind==='query').length>beforeQueries,'query really observed the invalid proof');
+   const view=(await h.read()).data;
+   assert.equal(view.requestId,f.requestId);assert.equal(view.runId,f.runId);assert.equal(view.resultId,f.resultId);
+   assert.equal(view.actions.cancel,true,'unproven terminal state must not settle the original owner');
+   assert.equal((await f.recovery()).reason,'unresolved-request');
+  }
+  h.reply();await settle();h.poll();h.emitWin('focus');await settle();
+  assert.equal(h.sends.filter(row=>row.kind==='auto-task').length,1,'new witness cannot bypass unresolved original');
+  assert.equal(h.sends.filter(row=>row.kind==='background-ready').length,1);
+  assert.equal(h.sends.filter(row=>['execute','deliver','background-stop'].includes(row.kind)).length,0);
+  assert.equal(h.snapshot.draft,'');
  }finally{h.page.dispose();}
 });

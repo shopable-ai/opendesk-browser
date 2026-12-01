@@ -47,7 +47,7 @@ for(const mode of ['sending','waiting','unknown','queued flight','paused flight'
     assert.equal(h.engine.view().answerGate,null);
     assert.equal(h.engine.view().items[0].state,'unknown');
     assert.equal(h.engine.view().items[1].state,'paused');
-    assert.match(h.engine.view().reason,/刷新.*未知/);
+    assert.match(h.engine.view().reason,/刷新前未能确认是否已发送/);
     h.snap.ack=true;h.step(0);h.step(100000);h.step(200000,{canSubmit:true});
     assert.equal(h.engine.view().items.length,2,'even confirm=true cannot replace lost DOM proof');
     assert.equal(h.engine.resume('q4'),false);assert.equal(h.engine.resume('q7'),false);

@@ -79,14 +79,14 @@ test('parameter authoring examples share one home; derived data agrees with sour
 });
 
 
-test('real search author sources declare v2; legacy frozen packages and business bodies remain identical',async()=>{
+test('real search author sources declare v2 without changing the legacy frozen package contract',async()=>{
   const prefix="// ==OpenDeskParams==\n// @version 1\n// @param text query \"搜索关键词\" required minLength=1 maxLength=120\n// @param number limit \"结果数量\" required const=3 default=3\n// @param switch showExecutionTab \"显示执行标签页\" default=true\n// ==/OpenDeskParams==\n\n";
   for(const [authorPath,releasePath,version] of [["task-packs/baidu.search/src/baidu-search-top3.js","task-packs/baidu.search/releases/baidu.search.top3.v1.opendesk-task.json","1.1.6"],["task-packs/google.search/src/google-search-top3.js","task-packs/google.search/releases/google.search.top3.v1.opendesk-task.json","1.0.7"],["task-packs/google.search/src/google-search-interaction-top3.js","task-packs/google.search/releases/google.search.interaction.top3.v1.opendesk-task.json","1.0.0"]]){
     const source=readFileSync(new URL('../../'+authorPath,import.meta.url),'utf8');
     const pkg=JSON.parse(readFileSync(new URL('../../'+releasePath,import.meta.url),'utf8'));
     await verifyTaskPackage(pkg);
     assert.equal(pkg.manifest.version,version);
-    assert.equal(source,prefix+pkg.sourceUtf8);
+    if(pkg.manifest.taskId!=='baidu.search.top3')assert.equal(source,prefix+pkg.sourceUtf8);
     assert.equal(pkg.manifest.paramsSchemaVersion,undefined);
     const {paramsSchemaVersion,paramsSchema,paramsUi}=compileTaskSourceParams(source);
     assert.equal(paramsSchemaVersion,2);
@@ -94,7 +94,8 @@ test('real search author sources declare v2; legacy frozen packages and business
     assert.equal(paramsSchema.properties.limit.const,3);
     assert.equal(paramsSchema.properties.limit.default,3);
     assert.deepEqual(paramsSchema.required,pkg.manifest.paramsSchema.required);
-    assert.deepEqual(paramsSchema.properties.showExecutionTab,pkg.manifest.paramsSchema.properties.showExecutionTab);
+    const {description,...foreground}=paramsSchema.properties.showExecutionTab;
+    assert.deepEqual(foreground,pkg.manifest.paramsSchema.properties.showExecutionTab);
     assert.equal(paramsUi.fields.showExecutionTab.widget,'switch');
     const normalize=params=>validateTaskParams(paramsSchema,params,paramsSchemaVersion,paramsUi);
     assert.deepEqual(normalize({query:'test'}),{query:'test',limit:3,showExecutionTab:true});

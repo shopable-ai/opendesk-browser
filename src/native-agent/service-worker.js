@@ -8,12 +8,22 @@ import {installChatGPTImageService} from '../../projects/webflow/trusted/chatgpt
 import {createManagedServiceClient} from './managed-service-client.js';
 import {SIDEPANEL_DOCUMENT_PATH,toolDocumentIdentity} from '../tool-document-url.js';
 import {resolveToolSender} from '../environment.js';
+import {createLocalAgentBrowserService,LOCAL_AGENT_NATIVE_VERSION} from './local-agent-service.js';
+import {CHATGPT_ORIGIN,LOCAL_AGENT_PROTOCOL} from './local-agent-command.js';
+
+const affectsChatGPT=permissions=>permissions?.origins?.some(origin=>origin==='<all_urls>'||
+  /^(?:https|\*):\/\/(?:\*|(?:\*\.)?chatgpt\.com)\//.test(origin));
 
 // Durable admission fence for optional external callers, NOT a second executor.
-export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Map(),development}={}) {
-  let enabled=false,port=null,ready=false,disposed=false,generation=0,settingsGeneration=0,workflowAiVersion=0,lastConnectedAt=null;
+export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Map(),development,storage}={}) {
+  let enabled=false,port=null,ready=false,disposed=false,generation=0,settingsGeneration=0,workflowAiVersion=0,localAgentVersion=0,lastConnectedAt=null;
+  let localAgentConnectionId=null,localAgentSiteRevoked=false,localAgentInspection=false;
+  let nativeConnectionId=null;
+  let localAgentRegrantVersion=0,localAgentRegrant=null;
   let connectionAttempt=Promise.resolve(),settleConnection=()=>{},chatGPTFiles=null,chatGPTImages=null;
   const pending=new Map(),store=api.storage.local;
+  const localAgent=createLocalAgentBrowserService({api,storage,development,
+    connection:()=>({enabled,ready,port,generation,localAgentVersion,localAgentConnectionId,localAgentSiteRevoked,localAgentInspection})});
   const workflowAI=createWorkflowAIService({api,hostPorts,
     connection:()=>({enabled,ready,port,generation,workflowAiVersion}),
     enable:host=>enableRegisteredHost(host),refresh:async()=>{await initial;if(enabled&&!port)connect();}});
@@ -132,7 +142,12 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
   function invalidateConnection() {
     settleConnection();
     generation++;
-    const old=port;port=null;ready=false;workflowAiVersion=0;
+    const old=port;port=null;ready=false;workflowAiVersion=0;localAgentVersion=0;
+    localAgentConnectionId=null;localAgentInspection=false;
+    nativeConnectionId=null;
+    localAgentSiteRevoked=false;
+    localAgentRegrantVersion=0;localAgentRegrant=null;
+    localAgent.disconnected();
     projects.disconnected();workflowAI.disconnected();
     files.disconnected();
     managedServices.disconnected();
@@ -195,6 +210,36 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
       reply=response(id,{error:{code:'E_RESULT_LIMIT',message:'Native result exceeds 60 KiB; inspect the original run in OpenDesk. The program was not repeated.',outcome:'FAILED_CONFIRMED',...(req.params?.runId?{runId:req.params.runId}:{})}});
     if(port===source&&ready)try{source.postMessage(reply);}catch{}
   }
+  function revokeLocalAgent(connected){
+    try{connected.postMessage({v:AGENT_VERSION,kind:'local-agent.revoke',protocol:LOCAL_AGENT_PROTOCOL});}
+    catch{localAgentRegrantVersion=0;}
+  }
+  async function hasChatGPTPermission(){
+    try{return await api.permissions.contains({origins:[CHATGPT_ORIGIN+'/*']})===true;}
+    catch{return false;}
+  }
+  async function requestLocalAgentRegrant(connected,regrant){
+    if(localAgentVersion!==LOCAL_AGENT_NATIVE_VERSION||localAgentRegrantVersion!==1){localAgentRegrant=null;return;}
+    const permitted=await hasChatGPTPermission();
+    if(port!==connected||localAgentRegrant!==regrant)return;
+    if(!permitted){localAgentRegrant=null;return;}
+    regrant.requestId=crypto.randomUUID();
+    try{connected.postMessage({v:AGENT_VERSION,kind:'local-agent.regrant',protocol:LOCAL_AGENT_PROTOCOL,requestId:regrant.requestId});}
+    catch{localAgentRegrant=null;revokeLocalAgent(connected);}
+  }
+  async function acknowledgeLocalAgentRegrant(connected,message){
+    const regrant=localAgentRegrant;
+    if(message.v!==AGENT_VERSION||message.protocol!==LOCAL_AGENT_PROTOCOL||
+      Object.keys(message).sort().join(',')!=='kind,protocol,requestId,v'||
+      !regrant?.requestId||message.requestId!==regrant.requestId||regrant.acknowledged)return;
+    regrant.acknowledged=true;
+    const permitted=await hasChatGPTPermission();
+    if(port!==connected||localAgentRegrant!==regrant)return;
+    localAgentRegrant=null;
+    if(!permitted){revokeLocalAgent(connected);return;}
+    localAgentConnectionId=crypto.randomUUID();
+    localAgentSiteRevoked=false;
+  }
   function connect() {
     if(disposed||!enabled||port)return;
     let connected;
@@ -204,23 +249,35 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
     connected.onMessage.addListener(msg=>{
       if(port!==connected)return;
       if(msg?.v===AGENT_VERSION&&msg.kind==='hello'&&!ready) {
-        workflowAiVersion=msg.workflowAiVersion===1?1:0;ready=true;
+        nativeConnectionId=typeof msg.connectionId==='string'&&/^[a-f0-9]{32}$/.test(msg.connectionId)?msg.connectionId:null;
+        workflowAiVersion=msg.workflowAiVersion===1?1:0;
+        localAgentVersion=msg.localAgentVersion===LOCAL_AGENT_NATIVE_VERSION?LOCAL_AGENT_NATIVE_VERSION:0;
+        localAgentInspection=Boolean(localAgentVersion&&msg.localAgentInspectionVersion===1);
+        localAgentRegrantVersion=msg.localAgentRegrantVersion===1?1:0;
+        if(localAgentVersion&&!localAgentSiteRevoked)localAgentConnectionId=crypto.randomUUID();
+        ready=true;
         files.negotiate(msg.localFilesVersion);
         managedServices.negotiate(msg.managedServicesVersion);
         projects.negotiateSource(msg.localDevSourceVersion);
         try{connected.postMessage({v:AGENT_VERSION,kind:'welcome',extensionId:api.runtime.id,
           extensionVersion:api.runtime.getManifest().version,localDevVersion:1,localDevMultiVersion:msg.localDevMultiVersion===1?1:0,localFilesVersion:1,
           ...(workflowAiVersion===1?{workflowAiVersion:1}:{}),
+          ...(localAgentVersion?{localAgentVersion}:{}),
           ...(msg.managedServicesVersion===1?{managedServicesVersion:1}:{}),
           ...(msg.localDevAccessVersion===1?{localDevAccessVersion:1}:{}),
           ...(msg.localDevSourceVersion===1?{localDevSourceVersion:1}:{})});
+         if(localAgentVersion&&localAgentSiteRevoked)revokeLocalAgent(connected);
+         if(localAgentRegrant)void requestLocalAgentRegrant(connected,localAgentRegrant);
          // Confirm the transport handshake before recording any connection history.
          lastConnectedAt=Date.now();
          void store.set({[AGENT_LAST_CONNECTED_AT_KEY]:lastConnectedAt}).catch(()=>{});
          settleConnection();
         }catch{connected.disconnect();}
         projects.publish();workflowAI.publish();
-      }else if(ready&&workflowAI.receive(msg)){ /* isolated workflow AI protocol */ }
+      }else if(ready&&msg?.kind==='local-agent.regranted'){
+        void acknowledgeLocalAgentRegrant(connected,msg);
+      }else if(ready&&localAgent.receive(msg)){ /* fixed ChatGPT Desktop protocol */ }
+      else if(ready&&workflowAI.receive(msg)){ /* isolated workflow AI protocol */ }
       else if(ready&&projects.receive(msg)){ /* read-only project transport */ }
       else if(ready&&files.receive(msg)){ /* trusted file workspace transport */ }
       else if(ready&&managedServices.receive(msg)){ /* fixed SW service transport */ }
@@ -310,6 +367,25 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
     const panelSender=Boolean(panelIdentity&&!panelIdentity.scheduledRunner);
     if(!optionsSender&&!panelSender)throw new AgentBridgeError('E_OWNER');
     await initial;
+    if(msg?.type==='local-agent.recent'){
+      if(!optionsSender)throw new AgentBridgeError('E_OWNER');
+      if(Object.keys(msg).length!==2)throw new AgentBridgeError('E_SCHEMA');
+      return localAgent.recentStatus();
+    }
+    if(msg?.type==='local-agent.inspect'){
+      if(!optionsSender||development?.held)throw new AgentBridgeError('E_OWNER');
+      return localAgent.inspect(msg);
+    }
+    if(msg?.type==='local-agent.workspaces'){
+      if(!optionsSender||development?.held)throw new AgentBridgeError('E_OWNER');
+      if(Object.keys(msg).length!==2)throw new AgentBridgeError('E_SCHEMA');
+      const result=await files.request('workspaces.list');
+      return result.workspaces.filter(row=>row.access==='read-write').map(({workspaceId,name})=>({workspaceId,name}));
+    }
+    if(msg?.type==='local-agent.disclosure.read'||msg?.type==='local-agent.disclosure.decide'){
+      if(!optionsSender||development?.held)throw new AgentBridgeError('E_OWNER');
+      return localAgent.reviewDisclosure(msg,sender.documentId);
+    }
     if(msg?.type==='status') {
       // A trusted Options read is also a bounded, read-only discovery trigger:
       // OpenDesk may have been installed AFTER the extension was enabled.
@@ -324,6 +400,7 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
       }
       return {enabled,nativeConnected:ready,connecting:enabled&&!!port&&!ready,hostCount:live().length,
         extensionId:api.runtime.id,bridgeVersion:AGENT_VERSION,lastConnectedAt,
+        ...(optionsSender&&ready&&nativeConnectionId?{nativeConnectionId}:{}),
         requiresReload:enabled&&!ready&&typeof api.runtime.connectNative!=='function'};
     }
     if(msg?.type==='enable') {
@@ -346,12 +423,37 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
     throw new AgentBridgeError('E_CAPABILITY');
   }
   const onRemoved=permissions=>{
+    // Chrome can report a broader removed match pattern than the exact site.
+    if(affectsChatGPT(permissions)){
+      const original=port;
+      const notify=original&&ready&&(localAgentConnectionId||localAgentRegrant?.requestId);
+      localAgentSiteRevoked=Boolean(original);
+      localAgentConnectionId=null;
+      localAgentRegrant=null;
+      localAgent.sitePermissionRevoked();
+      if(notify)revokeLocalAgent(original);
+    }
     if(!permissions?.permissions?.includes('nativeMessaging'))return;
     settingsGeneration++;enabled=false;invalidateConnection()?.disconnect();
     writeEnabled(false).catch(()=>{});
   };
+  const onAdded=permissions=>{
+    if(!port||!localAgentSiteRevoked||localAgentRegrant||!affectsChatGPT(permissions))return;
+    localAgentRegrant={};
+    if(ready)void requestLocalAgentRegrant(port,localAgentRegrant);
+  };
   api.permissions.onRemoved?.addListener(onRemoved);
+  api.permissions.onAdded?.addListener(onAdded);
   return {ready:initial,handleSettings,acceptHostResponse,managedServices,
+    handleLocalAgent:(message,sender)=>localAgent.handle(message,sender,async()=>{
+      await initial;
+      if(enabled&&!port)connect();
+      if(port&&!ready){
+        let timer;
+        try{await Promise.race([connectionAttempt,new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);}
+        finally{clearTimeout(timer);}
+      }
+    }),
     installChatGPTFiles(){
       if(!chatGPTFiles)chatGPTFiles=installChatGPTFilesService({api,development,files:{
         state:async()=>{await initial;if(enabled&&!port)connect();return files.state();},request:files.request}});
@@ -366,5 +468,6 @@ export function createNativeAgentService({api=globalThis.chrome,hostPorts=new Ma
     dropHost(host){workflowAI.dropHost(host);projects.dropHost(host);},dispose() {
     settingsGeneration++;disposed=true;enabled=false;chatGPTFiles?.dispose();chatGPTImages?.dispose();invalidateConnection()?.disconnect();
     api.permissions.onRemoved?.removeListener(onRemoved);
+    api.permissions.onAdded?.removeListener(onAdded);
   }};
 }

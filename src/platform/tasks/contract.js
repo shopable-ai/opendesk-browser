@@ -83,6 +83,13 @@ export function validateTaskParams(schema, params,version=1,paramsUi) {
   canonical(normalized);
   return normalized;
 }
+export function validateManifestTaskParams(manifest,params) {
+  return validateTaskParams(manifest.paramsSchema,params,manifest.paramsSchemaVersion,manifest.paramsUi);
+}
+export function requireLegacyTaskParams(manifest) {
+  invariant(manifest.paramsSchemaVersion===undefined||manifest.paramsSchemaVersion===1,
+    'E_SCHEMA','此入口暂不支持 v2 任务参数，请从「我的 → 参数与运行」打开任务');
+}
 export function taskScriptId(taskId, version) {
   invariant(ID.test(taskId) && VERSION.test(version) && version.length <= 24,'E_SCHEMA','Invalid task identity');
   return `task:${taskId}:${version}`;
@@ -140,7 +147,7 @@ export function checkTaskIntent(intent, schema) {
 export function validateTaskManifest(manifest) {
   const required=['format','taskId','version','title','description','author','source','siteOrigins',
     'permissions','entryFormat','program','paramsSchema'];
-  object(manifest,[...required,'intent','deadlineMs','targetDisposition'],required);
+  object(manifest,[...required,'intent','deadlineMs','targetDisposition','paramsSchemaVersion','paramsUi'],required);
   // Target retention must be explicitly reviewed in the immutable manifest.
   // Legacy packages omit the field and continue closing owned tabs.
   invariant(manifest.targetDisposition===undefined ||
@@ -163,7 +170,7 @@ export function validateTaskManifest(manifest) {
   object(manifest.program,['revision','sourceHash']);
   invariant(Number.isSafeInteger(manifest.program.revision) && manifest.program.revision>0 &&
     SHA256.test(manifest.program.sourceHash),'E_SCHEMA','Invalid immutable program reference');
-  checkParamsSchema(manifest.paramsSchema);
+  checkParamsSchema(manifest.paramsSchema,manifest.paramsSchemaVersion,manifest.paramsUi);
   if(manifest.intent!==undefined)checkTaskIntent(manifest.intent,manifest.paramsSchema);
   canonical(manifest);
   return manifest;

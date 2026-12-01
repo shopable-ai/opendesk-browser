@@ -115,6 +115,9 @@ export function selectInstalledTaskRoute({request,target,catalog,installed}={}){
       }
       if(!declared)continue;
       if(!validExactSiteOrigins(manifest.siteOrigins)||!manifest.siteOrigins.includes(target.origin))continue;
+      if(manifest.paramsSchemaVersion===2){
+        blocked.push({taskId:row.taskId,code:'E_TASK_PARAMS_VERSION'});continue;
+      }
       if(row.enabled!==true||candidate.stage!=='available'||
         candidate.manifestHash!==row.manifestHash||
         typeof row.installationId!=='string'||!row.installationId||

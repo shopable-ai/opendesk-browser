@@ -14,6 +14,8 @@
 | 0.2.2 当前可选目录 | [源码](src/chatgpt-conversation-create-v0.2.2.js) | [包](releases/chatgpt.conversation.create.0.2.2.opendesk-task.json) |
 | 0.3.0 两阶段独立合同，非自动升级 | [源码](src/chatgpt-conversation-create-v0.3.js) | [包](releases/chatgpt.conversation.create.0.3.0.opendesk-task.json) |
 
+0.2.3 是本机官网多段正文失败后准备的候选：[源码](src/chatgpt-conversation-create-v0.2.3.js)、[包](releases/chatgpt.conversation.create.0.2.3.opendesk-task.json)、[定向测试](tests/paragraph-composer.test.mjs)。它依赖新版 SDK 的 contenteditable `inputValue()`，通过原 packaged Locator 严格读回段落，权限仍为 `page.automation`。已接入原可选目录与 Web Flow 的精确版本消费者，仅允许 `returnMode:none`；安装仍须独立显式审阅，不自动升级 0.2.2，draft/send 继续只允许原 0.2.2。本候选尚未安装、未完成真实 Controller 全链，不能继承 0.2.2 的证据；共享 eGo 未升级 Task。
+
 taskId 为 chatgpt.conversation.create，站点 https://chatgpt.com，声明权限 page.automation。0.2.x 参数包括 prompt、send、model、effort、thinking；必须按所选版本的 Manifest 枚举与约束填写。安全草稿示例（实际准入仍按版本）：
 
 ```json

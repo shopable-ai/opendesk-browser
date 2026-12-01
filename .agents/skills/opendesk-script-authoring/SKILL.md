@@ -43,9 +43,9 @@ description: Author and debug Controller automation, Page USER_SCRIPT 网页增�
 | --- | --- | --- | --- |
 | 网页自动化、Locator、点击/读取、Playwright `page` | **Controller JS**：`async function main()`，直接用受控 `page` | 开发 → 直接编辑 → 运行草稿 | 不在 Worker 直接写 `document.querySelector`，不自造第二套 CDP/Background |
 | 当前网页 DOM 读取/临时增强 | **Page JS**：`async function main()`，使用 `document` | 开发 → 网页 JavaScript 试运行 | 无 Controller `page`、`params`、`axiosx`，不获取扩展特权 |
-| 当前网页上的 React 按钮/悬浮界面 | 单文件 **React JSX**，`export default function App()` | **Developer Edition** → React JSX → Run/Stop | Standard 浏览器内无 JSX 编译器；不得在网页 MAIN 动态拉 React |
-| 当前网页上的 Vue 模板界面 | 单文件 **Vue SFC**：`<script setup>` + `<template>` | **Developer Edition** → Vue SFC → Run/Stop | Standard 浏览器内无 SFC 编译器；不能把 `.vue` 当普通 JS |
-| Standard 使用 React/Vue 或多个源文件 | React `createElement` / Vue `h` 的 Direct JS，或经 Native/Node 处理的 JSX/SFC 项目 | 开发 → 本地项目 → 授权目录 → 明确 Run | 本地项目不是手工草稿；保存仅准备，不自动运行 |
+| 当前网页上的 React 按钮/悬浮界面 | 单文件 **React JSX**，`export default function App()` | 开发 → 直接编辑 → React → Run/Stop | 禁止在网页 MAIN 动态加载 React |
+| 当前网页上的 Vue 模板界面 | 单文件 **Vue SFC**，`<script setup>` + `<template>` | 开发 → 直接编辑 → Vue → Run/Stop | Vue SFC 需要编译 |
+| 多文件或 React/Vue 本地项目 | React `createElement` / Vue `h` 的 Direct JS，或经 Native/Node 处理的 JSX/SFC 项目 | 开发 → 本地项目 → 授权目录 → 明确 Run | 保存后准备，点击 Run 才运行 |
 | 扩展 → 安装侧栏「应用」 | HTML/CSS/JS / 预构建 React/Vue Sidebar Tool | 交给 `opendesk-sidebar-tool-dev` | 不把 Page UI 转成 Sidebar Tool，也不能共享网站 DOM |
 | 正式安装/升级/发布 Task 或 Page | 既有 Task/Page Candidate 与 Authority | 交给 `opendesk-program-publish`；Task 在「我的」，Page 在「扩展」 | Run、Preview、Candidate 均不等于 Installed/Published |
 

@@ -129,7 +129,7 @@ export function projectTrustedTaskNotice(view:any){
  return null; // Match, scheduler due and waiting for approval are silent.
 }
 
-export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthorizationChange=null,bridge=null,noticeView=null}){
+export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthorizationChange=null,bridge=null,noticeView=null,controlsAvailable=true}){
  const ownBridge=useWebflowBridgeState(controller,!bridge);
  const state=bridge??ownBridge;
  const {view,error,read}=state;
@@ -208,7 +208,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
  },[view]);
  const command=async(action,event,fields?,parameterPolicy?)=>{
   if(event?.isTrusted!==true){setCommandError('请在侧栏亲自点击操作。');return;}
-  if(!controller?.controlBridge||!view?.source||!view.session||lock.current&&action!=='cancel')return;
+  if(!controlsAvailable||!controller?.controlBridge||!view?.source||!view.session||lock.current&&action!=='cancel')return;
   const source=view.source,requestId=view.session.requestId;
   let ticket;
   try{

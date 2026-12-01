@@ -221,11 +221,56 @@ test('contenteditable fill replaces plain text and clears through one durable co
     const text='first line\n<literal & text>第二行';
     await f.context.page.locator('#editor').fill(text);
     assert.equal(f.editor.textContent,text);
+    assert.equal(await f.context.page.locator('#editor').inputValue(),text);
     assert.deepEqual(f.edits,[{command:'insertText',value:text}]);
     assert.equal(f.receipts.filter(row=>row.stage==='locator.commitIntent').length,1);
     await f.context.page.locator('#editor').fill('');
     assert.equal(f.editor.textContent,'');assert.equal(f.edits.at(-1).command,'delete');
+    assert.equal(await f.context.page.locator('#editor').inputValue(),'');
   } finally {f.dispose();}
+});
+
+test('contenteditable paragraph fill verifies plain text without rendered paragraph spacing',async()=>{
+  for(const value of ['first\n\n第二段 🕊\n\nlast','\n leading \n\ntrailing \n']){
+    const {window:win}=new JSDOM('<div id="editor" contenteditable="true"><p><br></p></div>');
+    const doc=win.document,editor=doc.querySelector('#editor');let edits=0;
+    Object.defineProperty(editor,'isContentEditable',{value:true});
+    Object.defineProperty(editor,'innerText',{get:()=>[...editor.children].map(p=>p.textContent||'\n').join('\n\n')});
+    win.HTMLElement.prototype.getBoundingClientRect=()=>({left:10,top:10,width:130,height:28,right:140,bottom:38});
+    doc.elementFromPoint=()=>editor;
+    doc.execCommand=(_command,_ui,text)=>{
+      edits++;editor.replaceChildren(...text.split('\n').map(line=>{
+        const p=doc.createElement('p');if(line)p.textContent=line;else p.append(doc.createElement('br'));return p;
+      }));return true;
+    };
+    try{
+      const api=createLocatorDOM({document:doc,window:win}),descriptor=createLocatorDescriptor('css','#editor');
+      const operation={action:'fill',value},prepared=await api.prepare(descriptor,operation);
+      assert.equal(prepared.ready,true);
+      assert.deepEqual(api.commit(descriptor,operation,prepared.token),{committed:true,stateReached:true});
+      assert.equal(edits,1);assert.equal([...editor.children].map(p=>p.textContent).join('\n'),value);
+      assert.notEqual(api.read(descriptor,{action:'innerText'}),value,'public rendered innerText remains unchanged');
+    }finally{win.close();}
+  }
+});
+
+test('contenteditable paragraph fallback rejects mixed text, nested markup and changed bytes',async()=>{
+  for(const markup of ['<p>first</p>outside<p><br></p><p>second</p>',
+    '<p><span>first</span></p><p><br></p><p>second</p>',
+    '<p>first<br>other</p><p><br></p><p>second</p>',
+    '<p>first </p><p><br></p><p>second</p>']){
+    const {window:win}=new JSDOM('<div id="editor" contenteditable="true"><p><br></p></div>');
+    const doc=win.document,editor=doc.querySelector('#editor');let edits=0;
+    Object.defineProperty(editor,'isContentEditable',{value:true});
+    Object.defineProperty(editor,'innerText',{get:()=>[...editor.children].map(p=>p.textContent||'\n').join('\n\n')});
+    win.HTMLElement.prototype.getBoundingClientRect=()=>({left:10,top:10,width:130,height:28,right:140,bottom:38});doc.elementFromPoint=()=>editor;
+    doc.execCommand=()=>{edits++;editor.innerHTML=markup;return true;};
+    try{
+      const api=createLocatorDOM({document:doc,window:win}),descriptor=createLocatorDescriptor('css','#editor');
+      const operation={action:'fill',value:'first\n\nsecond'},prepared=await api.prepare(descriptor,operation);
+      assert.deepEqual(api.commit(descriptor,operation,prepared.token),{committed:true,stateReached:false});assert.equal(edits,1);
+    }finally{win.close();}
+  }
 });
 
 test('contenteditable fill refuses focus replacement or selection escape without editing',async t=>{

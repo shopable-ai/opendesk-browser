@@ -1,5 +1,5 @@
 import {canonical,digest,invariant,newId} from '../platform/protocol.js';
-import {validateTaskParams,verifyTaskPackage} from '../platform/tasks/contract.js';
+import {requireLegacyTaskParams,validateTaskParams,verifyTaskPackage} from '../platform/tasks/contract.js';
 import {assertRunTaskAuthorization} from '../platform/tasks/run-authorization.js';
 import {requireGrant} from '../platform/target/index.js';
 import {decodeValue} from '../platform/page-port/codec.js';
@@ -295,6 +295,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
         typeof approval.resultAllowed==='boolean'&&!seen.has(approval.taskId),'E_SCHEMA','Cloud approval must include immutable task identity');
       seen.add(approval.taskId);
       const installed=await resolveTask({taskId:approval.taskId},sender);
+      requireLegacyTaskParams(installed.manifest);
       for(const [key,value] of [['version',installed.version],['manifestHash',installed.manifestHash],
         ['sourceHash',installed.contentHash],['installationId',installed.installationId],['generation',installed.generation]])
         invariant(approval[key]===value,'E_REVISION','Cloud approval pin no longer matches installed Task');
@@ -588,6 +589,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
     await assertProgramPairing(c);
     invariant(answer?.deliveryId===request.deliveryId,'E_DELIVERY');
     const pkg=await verifyTaskPackage(answer.package);
+    requireLegacyTaskParams(pkg.manifest);
     return {deliveryId:request.deliveryId,package:pkg};
   }
   async function cloudProgramReceived(request,sender){

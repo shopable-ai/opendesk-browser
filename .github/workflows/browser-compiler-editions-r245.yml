@@ -1,4 +1,4 @@
-name: R24.5 Standard slim and optional Developer compiler editions
+name: Standard and Developer browser compiler packages
 on:
   push:
     branches: [main]
@@ -45,7 +45,7 @@ jobs:
         run: |
           node --test tests/environment/browser-editions-r245.test.mjs tests/environment/page-component-preparer-r243.test.mjs tests/environment/controller-esm-runtime-r4.test.mjs tests/environment/page-component-dependencies.test.mjs tests/environment/page-component-remote.test.mjs tests/environment/script-editor.test.mjs
           npm run check
-      - name: Build the ordinary Standard package with NO JSX/SFC browser compiler
+      - name: Build Standard with the shared JSX/SFC browser compiler
         run: npm run build
       - name: Build Developer Edition into a separate isolated output path
         run: npm run build:developer
@@ -81,11 +81,11 @@ jobs:
         id: chrome
         with:
           chrome-version: '155.0.8059.39'
-      - name: Build Standard and verify true physical compiler absence
+      - name: Build Standard and verify its private compiler resources
         run: |
           npm run build
           node scripts/verify-package.mjs dist/production production
-      - name: Real Chrome Standard Side Panel hides compiler modes, Native absent
+      - name: Real Chrome Standard Side Panel opens and runs JS, React and Vue without Native
         env:
           CHROME_FOR_TESTING_BIN: ${{ steps.chrome.outputs.chrome-path }}
           OPENDESK_R245_STANDARD_SMOKE: '1'

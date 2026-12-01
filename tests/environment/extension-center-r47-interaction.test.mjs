@@ -334,6 +334,8 @@ test('web feature help stays in More without blocked apps and distinguishes the 
   assert.equal(f.state.toolbarModel.webFeatures.rows.length,0,'fixed readiness is not page execution readiness');
   assertQuietWebFeatureList(f);
   f.nodes['extension-center-more'].dispatch('click');
+  assert.ok(!f.doc.getElementById('extension-center-open-recovery'),
+    'More does not offer account recovery while the product has no account service');
   f.nodes['extension-center-web-features'].dispatch('click');
   const view=f.nodes['extension-center-web-features-view'];
   assert.match(view.textContent,/没有待检查的应用/);

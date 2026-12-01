@@ -43,6 +43,7 @@ export interface OpenDeskLocator {
   textContent(options?: Record<string, never>): Promise<string | null>;
   /** Instant strict reads. Only isVisible returns false when absent. */
   innerText(): Promise<string>;
+  /** Native control value, or exact plain text of an explicit contenteditable host (text / plain paragraphs only). */
   inputValue(): Promise<string>;
   isVisible(): Promise<boolean>;
   isEnabled(): Promise<boolean>;

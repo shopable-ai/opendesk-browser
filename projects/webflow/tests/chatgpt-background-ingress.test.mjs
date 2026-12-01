@@ -13,21 +13,21 @@ import {requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOrigin
   from '../trusted/chatgpt-result-adapter.js';
 const originalAProofPolicy=Object.freeze({requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt});
 const strictVersions=['0.2.0','0.2.1','0.2.2'];
-const strictManifests=Object.fromEntries(await Promise.all(strictVersions.map(async version=>[
+const strictManifests=Object.fromEntries(await Promise.all([...strictVersions,'0.2.3'].map(async version=>[
   version,JSON.parse(await readFile(new URL(`../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.${version}.opendesk-task.json`,import.meta.url),'utf8')).manifest
 ])));
 
 for(const version of strictVersions){
-function strictAFixture(returnMode){
+function strictAFixture(returnMode,releaseVersion=version){
   const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>
-    row.taskId==='chatgpt.conversation.create'&&row.version===version);
+    row.taskId==='chatgpt.conversation.create'&&row.version===releaseVersion);
   const taskScope={...scope,taskId:release.taskId,args:{prompt:'Review the issue',send:true},
     ...(returnMode!==undefined?{returnMode}:{}),
     targetUrl:'https://chatgpt.com/',installation:{...scope.installation,version:release.version,
       scriptId:'task:'+release.taskId+':'+release.version,
       manifestHash:release.manifestHash,contentHash:release.sourceHash}};
   const h=fixture({taskScope});
-  h.state.manifest=strictManifests[version];
+  h.state.manifest=strictManifests[releaseVersion];
   h.state.officialUserMessageId='official-source-a-0001';
   const conversationId='6af1df79-ab04-83e8-8e06-db19beebafab';
   h.state.resultValue={kind:'chatgpt.conversation.create.result',version:2,status:'reply-complete',
@@ -89,8 +89,8 @@ if(version==='0.2.2')test('R12.1 explicit send retains exact official A receipt 
   assert.equal(h.sent.find(m=>m.message.kind==='deliver').message.returnMode,'send');
   assert.equal(h.runs.length,1);
 });
-if(version==='0.2.2')test('R12 no-return settles original B after A closes, without dispatch or replay',async()=>{
-  const h=strictAFixture('none');h.state.v2=true;
+if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12 ${noReturnVersion} no-return settles original B after A closes, without dispatch or replay`,async()=>{
+  const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
   const row=await h.completed();
   await h.ledger.closeSource(row.source.tabId);h.state.sourceValid=false;
   assert.equal(await h.ledger.hasPendingWebTasks(),true);
@@ -114,9 +114,9 @@ if(version==='0.2.2')test('R12 no-return settles original B after A closes, with
   assert.equal(h.sent.filter(m=>['deliver','workflow-read-a'].includes(m.message.kind)).length,0);
   await assert.rejects(h.ledger.markWebTaskDelivery(row.requestId,'dispatching'));
 });
-if(version==='0.2.2')test('R12.1 closed independent history never survives explicit revocation or navigation',async()=>{
+if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12.1 ${noReturnVersion} closed independent history never survives explicit revocation or navigation`,async()=>{
   for(const deny of ['request','all','auto','navigation','permission','result']){
-    const h=strictAFixture('none');h.state.v2=true;
+    const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
     const row=await h.completed();
     if(deny==='navigation')await h.ledger.revokeSource(row.source.tabId);
     else await h.ledger.closeSource(row.source.tabId);
@@ -135,8 +135,8 @@ if(version==='0.2.2')test('R12.1 closed independent history never survives expli
     assert.equal(await h.handle('claim'),null);
   }
 });
-if(version==='0.2.2')test('R12.1 revocation during detached history snapshot fences disclosure',async()=>{
-  const h=strictAFixture('none');h.state.v2=true;
+if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12.1 ${noReturnVersion} revocation during detached history snapshot fences disclosure`,async()=>{
+  const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
   const row=await h.completed();
   await h.ledger.closeSource(row.source.tabId);h.state.sourceValid=false;
   await h.handle('settle',{requestId:row.requestId});
@@ -145,13 +145,59 @@ if(version==='0.2.2')test('R12.1 revocation during detached history snapshot fen
   assert.equal(receipt.persistence,'not-available');assert.equal(receipt.value,undefined);
   assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
 });
-if(version==='0.2.2')test('R12 no-return refuses denied Durable Result and preserves no-send fence',async()=>{
-  const h=strictAFixture('none');h.state.v2=true;
+if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12 ${noReturnVersion} no-return refuses denied Durable Result and preserves no-send fence`,async()=>{
+  const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
   const row=await h.completed();h.state.resultDenied=true;
   await assert.rejects(h.handle('settle',{requestId:row.requestId}));
   assert.notEqual((await h.ledger.inspectWebTask(row.requestId)).webDelivery,'not-required');
   assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
   await assert.rejects(h.ledger.markWebTaskDelivery(row.requestId,'dispatching'));
+});
+if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12 ${noReturnVersion} no-return failed/stopped results settle without A delivery or a pending Host`,async()=>{
+  for(const state of ['failed','stopped']){
+    const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
+    const row=await h.completed();
+    h.runs[0].state=state;h.results[0].state=state;
+    h.results[0].outcome={ok:false,error:{code:'E_CHAT_CREATE_DRAFT',message:'Existing draft preserved'}};
+    const settled=await h.handle('settle',{requestId:row.requestId});
+    assert.equal(settled.state,state);assert.equal(settled.delivery,'not-required');
+    const saved=await h.ledger.inspectWebTask(row.requestId);
+    assert.equal(saved.webObservation.execution,state);
+    assert.equal(saved.webObservation.error.code,'E_CHAT_CREATE_DRAFT');
+    assert.equal(saved.webObservation.persistence,'verified');
+    assert.equal(saved.webObservation.release,'released');
+    assert.equal(await h.ledger.hasPendingWebTasks(),false);
+    h.restart();
+    assert.deepEqual(await h.handle('settle',{requestId:row.requestId}),settled);
+    const query=await h.handle('query',{requestId:row.requestId},h.page);
+    assert.equal(query.state,state);assert.equal(query.delivery,'not-required');
+    assert.equal(query.runId,'run-0001');assert.equal(query.resultId,'result-0001');
+    const receipt=(await h.handle('history',{source},h.panel))[0].receipt;
+    assert.equal(receipt.execution,state);assert.equal(receipt.error.code,'E_CHAT_CREATE_DRAFT');
+    assert.equal(receipt.persistence,'verified');assert.equal(receipt.value,undefined);
+    assert.equal(h.sent.filter(m=>['deliver','workflow-read-a'].includes(m.message.kind)).length,0);
+    assert.equal(h.runs.length,1);assert.equal(h.results.length,1);
+    await assert.rejects(h.ledger.markWebTaskDelivery(row.requestId,'dispatching'));
+    await assert.rejects(h.ledger.recordWebTaskNoReturn(row.requestId,{runId:'run-0001',resultId:'result-0001',
+      hostDocumentId:h.owner.documentId}));
+    await assert.rejects(h.ledger.recordWebTaskNoReturn(row.requestId,{runId:'run-0001',resultId:'result-0001',
+      hostDocumentId:h.owner.documentId,execution:state,error:{code:'E_DIFFERENT',message:'changed'}}));
+  }
+});
+if(version==='0.2.2')test('R12 no-return failure cannot settle a denied or mismatched Durable Result',async()=>{
+  for(const invalid of ['denied','revision','identity','outcome','uncertain']){
+    const h=strictAFixture('none','0.2.3');h.state.v2=true;
+    const row=await h.completed();h.runs[0].state='failed';h.results[0].state='failed';
+    h.results[0].outcome={ok:false,error:{code:'E_CHAT_CREATE_DRAFT',message:'Existing draft preserved'}};
+    if(invalid==='denied')h.state.resultDenied=true;
+    if(invalid==='revision')h.results[0].revision.sourceHash='0'.repeat(64);
+    if(invalid==='identity')h.results[0].resultId='different-result';
+    if(invalid==='outcome')h.results[0].outcome.ok=true;
+    if(invalid==='uncertain')h.runs[0].outcomeUncertain=true;
+    await assert.rejects(h.handle('settle',{requestId:row.requestId}));
+    assert.notEqual((await h.ledger.inspectWebTask(row.requestId)).webDelivery,'not-required');
+    assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
+  }
 });
 if(version==='0.2.2')test('R11 0.2.2 non-official B turn references cannot authorize any A delivery',async()=>{
   for(const key of ['userMessageRef','assistantMessageRef']){
@@ -822,6 +868,24 @@ test('trusted restarted history reads original legacy ledger without inventing e
   assert.deepEqual(await h.handle('history',{source:{...source,documentId:'another-document'}},h.panel),[]);
   await assert.rejects(h.handle('query',{requestId:Object.keys(rows)[0]},h.page),{code:'E_WEB_TASK_REQUEST'});
   assert.deepEqual(h.values,before);assert.equal(h.sent.length,0);assert.equal(h.state.ensures,0);
+});
+
+test('URL-scoped Side Panel history includes a restored document and skips unrelated Runs',async()=>{
+  const h=fixture();await h.approve();const row=await h.completed();
+  const records=h.values[CHATGPT_BRIDGE_LEDGER_KEY];
+  const previous='22222222-2222-4222-8222-222222222222';
+  records[previous]={source:{...source,tabId:79,documentId:'previous-document'},scope,status:'prepared',createdAt:100};
+  const unrelated='33333333-3333-4333-8333-333333333333';
+  records[unrelated]={...structuredClone(records[row.requestId]),source:{...source,url:source.url+'-unrelated'}};
+  // If this unrelated row reaches Controller observation, it fails on the
+  // ambiguous Run before a receipt can be built.
+  const run={...h.runs[0],requestId:unrelated};
+  h.runs.push(run,{...run,runId:'other-run'});
+  const history=await h.handle('history',{sourceUrl:source.url},h.panel);
+  assert.deepEqual(history.map(item=>item.requestId),[row.requestId,previous]);
+  assert.equal(history[0].receipt.persistence,'verified');
+  assert.equal(history[1].source.documentId,'previous-document');
+  await assert.rejects(h.handle('history',{},h.panel),{code:'E_WEB_TASK_UNKNOWN'});
 });
 
 test('legacy history is denied to page, sandbox, runner and forged Side Panel before ledger reads',async()=>{

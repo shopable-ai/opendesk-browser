@@ -141,6 +141,7 @@
 .ec-message{margin:8px 2px;color:var(--od-sub);font-size:var(--od-note-size);line-height:1.5}
 .ec-message:empty{display:none}
 .ec-message[data-state=error]{color:var(--od-negative)}.ec-message[data-state=success]{color:var(--od-positive)}
+.ec-read-retry{margin:0 2px var(--space-2)}
 .ec-detail-back{display:inline-grid;place-items:center;width:var(--ec-detail-back-size);min-width:var(--ec-detail-back-size);height:var(--ec-detail-back-size);min-height:var(--ec-detail-back-size);padding:0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--od-accent-ink);cursor:pointer}
 .ec-detail-back:hover{background:var(--od-muted)}
 .ec-detail-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

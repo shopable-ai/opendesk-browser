@@ -558,18 +558,21 @@ test('Baidu manual Run freezes the same approved document and keeps the foregrou
   const pkg=await readBaidu('1.1.6'),f=make({builtinPackage:pkg,verification:builtinEvidence(pkg)});
   t.after(()=>f.ui.dispose());await tick();
   f.page.setSnapshot(baiduPage);
-  const expected=openBaidu(f);
+  let expected=openBaidu(f);
   const checked=[];f.page.revalidate=async target=>checked.push(target);
   for(const page of [{...baiduPage,tabId:10,documentId:'other-tab'},
     {...baiduPage,documentId:'reloaded'}, {...baiduPage,url:'https://www.baidu.com/s?wd=changed'},
     {...baiduPage,url:'https://a.example/',origin:'https://a.example'}]){
     f.page.setSnapshot(page);
-    assert.equal(f.myView.data.baiduRunTargetState.changed,true);
-    assert.match(f.myView.data.taskRunBlockedReason,/原标签页已变化/);
+    assert.match(f.myView.data.taskRunBlockedReason,/原标签页已变化[。，]请重新打开「参数与运行」/);
     assert.equal(f.myView.actions.taskRunClick({isTrusted:true},expected),false);
   }
-  assert.equal(f.starts.length,0);
+  assert.equal(f.permissions.length+f.starts.length,0);
+  f.myView.actions.taskSheetClose();
   f.page.setSnapshot(baiduPage);
+  assert.equal(f.myView.actions.taskParametersOpen('baidu.search.top3',{isTrusted:true}),true);
+  expected=f.myView.data.taskRunSheet.identity;
+  assert.equal(f.field('task-param-query').value,'开源浏览器');
   f.field('task-param-showExecutionTab').checked=false;
   assert.equal(f.myView.actions.taskRunClick({isTrusted:false},expected),false);
   assert.equal(f.myView.actions.taskRunClick({isTrusted:true},expected),true);
@@ -620,50 +623,40 @@ test('Baidu parameter sheet cancels only the original lost admission and never r
   f.host.complete({ok:true});
 });
 
-test('Baidu explicit current-page choice rebinds only by a trusted action and Auto restores the original page',async t=>{
+test('Baidu rebinds to another approved current page by reopening the sheet',async t=>{
   const pkg=await readBaidu('1.1.6'),f=make({builtinPackage:pkg,verification:builtinEvidence(pkg)});
   t.after(()=>f.ui.dispose());await tick();
   f.page.setSnapshot(baiduPage);
-  const expected=openBaidu(f),change=(mode,isTrusted=true)=>f.myView.actions.taskSheetTargetChange({isTrusted},mode,expected);
+  const click={isTrusted:true},expected=openBaidu(f);
   const second={...baiduPage,tabId:10,documentId:'other-tab'};
   f.page.setSnapshot(second);
-  change('current',false);
-  assert.equal(f.myView.data.baiduRunTargetState.changed,true);
-  change('current');
-  assert.deepEqual(f.myView.data.baiduRunTargetState,{currentAvailable:true,changed:false});
-  assert.deepEqual(f.myView.data.taskRunSheet.target.page,second);
-  change('auto');
-  assert.deepEqual(f.myView.data.taskRunSheet.target.page,baiduPage);
   assert.equal(f.field('task-run').disabled,true);
-  f.page.setSnapshot({...second,url:'https://a.example/',origin:'https://a.example'});
-  change('current');
-  assert.deepEqual(f.myView.data.baiduRunTargetState,{currentAvailable:false,changed:true});
-  assert.deepEqual(f.myView.data.taskRunSheet.target.page,baiduPage);
-  f.page.setSnapshot(second);
-  change('current');
-  assert.equal(f.myView.actions.taskRunClick({isTrusted:true},expected),true);
+  assert.equal(f.myView.actions.taskRunClick(click,expected),false);
+  assert.equal(f.permissions.length+f.starts.length,0);
+  f.myView.actions.taskSheetClose();
+  assert.equal(f.myView.actions.taskParametersOpen('baidu.search.top3',{isTrusted:false}),false);
+  assert.equal(f.myView.actions.taskParametersOpen('baidu.search.top3',click),true);
+  assert.equal(f.field('task-param-query').value,'开源浏览器');
+  assert.equal(f.myView.actions.taskRunClick(click,f.myView.data.taskRunSheet.identity),true);
   await tick();
   assert.deepEqual(f.starts[0].target,{mode:'borrowed',tabId:10,frameId:0,documentId:'other-tab',
     expectedUrl:baiduPage.url,expectedWindowId:7});
   f.host.complete({ok:true});
 });
 
-test('Baidu manual Run keeps the default homepage and checks explicit new-tab URLs',async t=>{
+test('Baidu reopens on an unrelated page with the approved owned homepage and the same draft',async t=>{
   const pkg=await readBaidu('1.1.6'),f=make({builtinPackage:pkg,verification:builtinEvidence(pkg)});
   t.after(()=>f.ui.dispose());await tick();
-  const expected=openBaidu(f),change=mode=>f.myView.actions.taskSheetTargetChange({isTrusted:true},mode,expected),
-    input=url=>f.myView.actions.taskSheetTargetUrlInput({isTrusted:true},url,expected);
   f.page.setSnapshot(baiduPage);
-  change('owned');
-  for(const url of ['https://a.example/','https://name:secret@www.baidu.com/']){
-    input(url);
-    assert.ok(f.myView.data.taskTargetUrlError);
-    assert.equal(f.myView.actions.taskRunClick({isTrusted:true},expected),false);
-  }
-  input('https://www.baidu.com/s?wd=another');
+  const click={isTrusted:true},expected=openBaidu(f);
+  f.page.setSnapshot({...baiduPage,url:'https://a.example/',origin:'https://a.example',documentId:'unrelated'});
+  assert.equal(f.myView.actions.taskRunClick(click,expected),false);
+  assert.equal(f.permissions.length+f.starts.length,0);
+  f.myView.actions.taskSheetClose();
+  assert.equal(f.myView.actions.taskParametersOpen('baidu.search.top3',click),true);
+  assert.equal(f.field('task-param-query').value,'开源浏览器');
   assert.equal(f.field('task-run').disabled,false);
-  change('auto');
-  assert.equal(f.myView.actions.taskRunClick({isTrusted:true},expected),true);
+  assert.equal(f.myView.actions.taskRunClick(click,f.myView.data.taskRunSheet.identity),true);
   await tick();
   assert.equal(f.starts.length,1);
   assert.deepEqual(f.starts[0].target,{mode:'owned',url:baiduPage.url});
@@ -671,14 +664,17 @@ test('Baidu manual Run keeps the default homepage and checks explicit new-tab UR
   f.host.complete({ok:true});
 });
 
-test('Baidu history and a custom import with matching display identity keep the general target controls',async t=>{
+test('historical and locally imported Baidu tasks use the same automatic targets',async t=>{
   const old=await readBaidu('1.1.5'),pkg=await readBaidu('1.1.6');
   for(const [builtinPackage,verification] of [[old,builtinEvidence(old)],[pkg,{kind:'local-run'}],
     [{...pkg,manifestHash:'d'.repeat(64)},builtinEvidence(pkg)]]){
     const f=make({builtinPackage,verification});t.after(()=>f.ui.dispose());await tick();
     openBaidu(f);
-    assert.equal(f.myView.data.taskRunSheet.automaticTarget,undefined);
     assert.deepEqual(f.myView.data.taskRunSheet.target,{mode:'owned',url:baiduPage.url});
+    f.myView.actions.taskSheetClose();
+    f.page.setSnapshot(baiduPage);
+    openBaidu(f);
+    assert.deepEqual(f.myView.data.taskRunSheet.target,{mode:'current',page:baiduPage});
   }
 });
 
@@ -705,8 +701,12 @@ test('task cards retain readable selection and do not surface raw IDs as the mai
     'React owns exactly one shared task workspace, not a duplicated form');
 });
 
-test('shared Task run sheet distinguishes foreground focus from target choice with a matching accessible label',async t=>{
+test('shared Task run sheet keeps the accessible foreground parameter without location controls',async t=>{
   const f=make();t.after(()=>f.ui.dispose());await tick();await tick();
+  assert.equal(f.myView.actions.taskParametersOpen('demo.form',{isTrusted:true}),true);
+  assert.equal(f.myView.actions.taskSheetTargetChange,undefined);
+  assert.equal(f.myView.actions.taskSheetTargetUrlInput,undefined);
+  assert.equal(f.myView.data.baiduRunTargetState,undefined);
   f.myView.project('taskParams',[...f.myView.data.taskParams,{
     name:'showExecutionTab',rule:{type:'boolean',title:'显示执行标签页',default:true},required:false
   },{
@@ -714,9 +714,14 @@ test('shared Task run sheet distinguishes foreground focus from target choice wi
   }]);
   const {renderSidebarReact}=await import('../helpers/sidebar-react-fixture.mjs');
   const $=load(await renderSidebarReact({myView:f.myView}));
+  const sheet=$('#task-parameters-sheet');
+  assert.equal(sheet.find('#task-run-target-mode, #task-run-target-url, .task-run-destination').length,0);
+  assert.doesNotMatch(sheet.text(),/运行位置|更改位置|起始网址/);
   const label=$('label[for="task-param-showExecutionTab"]');
-  assert.equal(label.text().trim(),'切到执行标签页');
-  assert.equal($('#task-param-showExecutionTab').attr('aria-label'),label.text().trim());
+  assert.equal(label.text().trim(),'显示执行标签页');
+  const foreground=$('#task-param-showExecutionTab');
+  assert.equal(foreground.attr('aria-label'),label.text().trim());
+  assert.equal(foreground.attr('aria-describedby'),'task-param-showExecutionTab-help');
   assert.match($('#task-param-showExecutionTab-help').text(),/关闭开关仍会运行/);
   assert.equal($('input#task-param-prompt').length,1,'long string is a single-line input by default');
   assert.equal($('textarea#task-param-prompt').length,0,'maxLength does not force a multiline editor');
@@ -726,7 +731,7 @@ test('shared Task run sheet distinguishes foreground focus from target choice wi
   const footer=$('#task-parameters-sheet .task-params-sheet-actions');
   assert.match(footer.text(),/取消/);
   assert.match(footer.text(),/运行任务/);
-  assert(footer.find('button svg[aria-hidden="true"]').length>=2,'all footer actions retain visible labels beside decorative icons');
+  assert.equal(footer.find('#task-run svg[aria-hidden="true"]').length,1,'the Run icon stays decorative beside its visible label');
 });
 
 test('multiline paste preserves exact JSON parameters and prevents lossy Input switch',async t=>{
@@ -1736,6 +1741,47 @@ for(const stage of ['verified','available'])test(`runtime recovery exposes rever
   assert.equal(f.myView.data.catalogRows.rows.length,0);
   f.action('taskCatalogFilterClick','candidate');
   assert.equal(f.myView.data.catalogRows.rows.length,1);
+});
+
+test('catalog explains a cross-version update and submits it against the reviewed installation',async t=>{
+  const notices=[],f=make({notify:(message,options)=>notices.push({message,options})});
+  t.after(()=>f.ui.dispose());
+  const previous={...f.catalogState.installed[0],enabled:false};
+  f.catalogState.installed[0]=previous;
+  const current=f.catalogState.catalog[0];
+  current.enabled=false;
+  const next={...current,version:'1.0.1',manifestHash:'c'.repeat(64),installed:false};
+  f.catalogState.catalog.push(next);
+  const writes=[],request=f.client.request;
+  f.client.request=async(method,args)=>{
+    if(method!=='installTask')return request(method,args);
+    writes.push(args);
+    const installed={...previous,version:next.version,manifestHash:next.manifestHash,generation:previous.generation+1};
+    f.catalogState.installed=[installed];
+    current.installed=false;next.installed=true;
+    return {...installed};
+  };
+  await f.ui.refresh();await tick();
+  f.ui.showCatalogPage();await tick();
+  f.action('taskCatalogSelect','demo.form@1.0.1');await tick();
+  assert.deepEqual(f.myView.data.catalogDetail.facts.slice(0,2),[
+    {name:'当前版本',value:'1.0.0'},{name:'所选版本',value:'1.0.1'}]);
+  assert.equal(f.field('task-install').text,'确认更新安装');
+  assert.equal(f.field('task-install').disabled,false);
+  next.manifest={...next.manifest,siteOrigins:[...current.manifest.siteOrigins,'https://b.example']};
+  next.manifestHash='d'.repeat(64);
+  await f.ui.refresh();await tick();
+  assert.deepEqual(f.myView.data.catalogDetail.addedSites,['https://b.example']);
+  assert.equal(f.field('task-install').text,'确认新增权限并更新');
+  await f.click('task-install',false);
+  assert.deepEqual(writes,[]);
+  await f.click('task-install');
+  assert.deepEqual(writes,[{taskId:next.taskId,version:next.version,manifestHash:next.manifestHash,
+    expectedInstalledVersion:previous.version,expectedGeneration:previous.generation,
+    expectedInstallationId:previous.installationId}]);
+  assert.match(notices[0].message,/已更新.*v1.0.0 → v1.0.1/);
+  assert.match(f.field('task-install-feedback').text,/已更新.*v1.0.0 → v1.0.1.*仍为停用/);
+  assert.deepEqual(f.starts,[]);
 });
 
 test('runtime recovery requires fresh proof and explicit same-version reinstall before Run',async t=>{

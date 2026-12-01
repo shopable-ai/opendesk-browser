@@ -19,11 +19,23 @@ const allowed=new Set([
   'proxy-on','conflict','stop-pending','session','redeem','recovery','quota','guest','offline'
 ]);
 const requested=new URL(location.href).searchParams.get('scene');
-scene.value=allowed.has(requested)?requested:'member';
+scene.value=allowed.has(requested)?requested:'connect';
+const startLink=document.getElementById('preview-start-link');
+const fillCode=document.getElementById('preview-fill-code');
+const supportsDemoCode=['connect','empty','expired','redeem','recovery'].includes(scene.value);
+fillCode.hidden=!supportsDemoCode;
+startLink.hidden=supportsDemoCode;
+document.getElementById('preview-start-note').hidden=!supportsDemoCode;
+startLink.addEventListener('click',event=>{
+  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  scene.value='connect';
+  scene.dispatchEvent(new Event('change'));
+});
 scene.addEventListener('change',()=>{
   if(!allowed.has(scene.value))return;
   const url=new URL(location.href);
-  if(scene.value==='member')url.searchParams.delete('scene');
+  if(scene.value==='connect')url.searchParams.delete('scene');
   else url.searchParams.set('scene',scene.value);
   url.searchParams.delete('run');
   url.searchParams.set('width',width.value);
@@ -40,16 +52,22 @@ const savedWidth=new URL(location.href).searchParams.get('width');
 if(['320','360','390','400','440','520'].includes(savedWidth))width.value=savedWidth;
 width.dispatchEvent(new Event('change'));
 
-document.getElementById('preview-fill-code').addEventListener('click',()=>{
+fillCode.addEventListener('click',()=>{
   const input=document.getElementById('ai-vip-redeem-code');
-  if(!input||input.disabled){tell('请选择「待兑换」场景，再填入体验激活码');return;}
+  if(!input||input.disabled){tell('当前状态无法填入体验激活码');return;}
+  input.closest('details').open=true;
   input.value='DEMO-VIP-01';
   input.dispatchEvent(new Event('input',{bubbles:true}));
   input.focus({preventScroll:true});
   tell('体验激活码已填入；预检与最终确认仍需在正式产品界面主动点击');
 });
-document.getElementById('preview-member-failure').addEventListener('click',()=>{
-  const button=document.getElementById('preview-member-failure');
+const failureButton=document.getElementById('preview-member-failure');
+if(scene.value==='error'){
+  failureButton.setAttribute('aria-pressed','true');
+  failureButton.textContent='恢复会员查询';
+}
+failureButton.addEventListener('click',()=>{
+  const button=failureButton;
   const failed=button.getAttribute('aria-pressed')!=='true';
   fixture.setMemberFailure(failed);
   button.setAttribute('aria-pressed',String(failed));

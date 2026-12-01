@@ -1,10 +1,10 @@
 // Editable examples use the existing Controller / managed Page entry points.
 const examples = Object.freeze({
-  controller: `// 自动化示例：读取当前网页信息
+  controller: `// Automation example
 async function main() {
   return { title: await page.title(), url: await page.url() };
 }`,
-  page: `// 网页示例：读取当前页面 DOM
+  page: `// Page example
 async function main() {
   return {
     title: document.title,

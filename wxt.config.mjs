@@ -45,7 +45,7 @@ export default defineConfig({
   watchOptions: developmentWatchOptions(),
   dev: {reloadCommand: false, server: {host:'127.0.0.1',port:outputGuardPort(process.env.OPENDESK_DEV_PORT??43119)}},
   manifest: structuredClone(manifest),
-  vite: () => ({resolve:{dedupe:['react','react-dom']},define:{__OPENDESK_MARKET_ORIGIN__:JSON.stringify(resolveMarketChannel({mode:process.env.OPENDESK_BUILD_MODE||'production'}).origin),__OPENDESK_AI_LOCAL_TEST__:JSON.stringify(aiLocalTest),__OPENDESK_AI_LOCAL_PACKAGE_HASH__:JSON.stringify(aiLocalPackageHash),__OPENDESK_BROWSER_COMPILER_ENABLED__:JSON.stringify(browserEdition==='developer'),__OPENDESK_TRUSTED_BOOKMARK_VERSION__:JSON.stringify(trustedBookmarkVersion)},optimizeDeps:{noDiscovery:true,include:[],entries:[]},build: {minify: 'terser', terserOptions: {ecma:2022, compress:{passes:3}, format: {comments: false}},
+  vite: () => ({resolve:{dedupe:['react','react-dom']},define:{__OPENDESK_MARKET_ORIGIN__:JSON.stringify(resolveMarketChannel({mode:process.env.OPENDESK_BUILD_MODE||'production'}).origin),__OPENDESK_AI_LOCAL_TEST__:JSON.stringify(aiLocalTest),__OPENDESK_AI_LOCAL_PACKAGE_HASH__:JSON.stringify(aiLocalPackageHash),__OPENDESK_BROWSER_EDITION__:JSON.stringify(browserEdition),__OPENDESK_TRUSTED_BOOKMARK_VERSION__:JSON.stringify(trustedBookmarkVersion)},optimizeDeps:{noDiscovery:true,include:[],entries:[]},build: {minify: 'terser', terserOptions: {ecma:2022, compress:{passes:3}, format: {comments: false}},
     sourcemap: process.env.OPENDESK_BUILD_MODE === 'development', target: 'es2022'}}),
   hooks: {
     // The original writer also refreshes promoted resources after config

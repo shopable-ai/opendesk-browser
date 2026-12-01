@@ -21,9 +21,9 @@ export function initFixedSendQueue({api=globalThis.chrome,win=globalThis.window}
   const doc=win.document,runtimeId=api.runtime.id;
   if(initialized.has(doc))return;
   initialized.add(doc);
-  let owner,handler,token,pending,epoch=0,paused=false,deepSeekHome=false;
+  let owner,handler,token,pending,wakeTimer,epoch=0,paused=false,deepSeekHome=false;
   const current=(stamp,url)=>!paused&&api.runtime.id===runtimeId&&epoch===stamp&&win.location.href===url;
-  const dispose=()=>{epoch++;owner?.destroy();owner=null;handler=null;token=null;deepSeekHome=false;};
+  const dispose=()=>{epoch++;win.clearTimeout(wakeTimer);owner?.destroy();owner=null;handler=null;token=null;deepSeekHome=false;};
   async function readGrant(previous){
     const url=win.location.href,stamp=epoch;
     const response=await api.runtime.sendMessage({protocol:FIXED_QUEUE_PROTOCOL,kind:'authorize',url,
@@ -66,7 +66,21 @@ export function initFixedSendQueue({api=globalThis.chrome,win=globalThis.window}
     })().catch(error=>{if(stamp===epoch&&token)dispose();throw error;}).finally(()=>{pending=null;});
     return pending;
   }
-  const wake=()=>void ensure().catch(()=>{});
+  const wake=()=>{
+    win.clearTimeout(wakeTimer);
+    const stamp=epoch;
+    const attempt=count=>{
+      if(paused||epoch!==stamp||api.runtime.id!==runtimeId||!canAuthorize())return;
+      void ensure().catch(error=>{
+        // Initial authorization only reads policy. Let a changing route or a
+        // development update settle before attempting to mount the queue.
+        if(owner||epoch!==stamp||count===6||!['E_DOCUMENT_STALE','E_DEV_RELOADING'].includes(error.code))return;
+        win.clearTimeout(wakeTimer);
+        wakeTimer=win.setTimeout(()=>attempt(count+1),Math.min(200*2**count,2000));
+      });
+    };
+    attempt(0);
+  };
   const onStorage=(changes,area)=>{
     if(area!=='local')return;
     const changed=(key,select)=>Object.hasOwn(changes,key)&&

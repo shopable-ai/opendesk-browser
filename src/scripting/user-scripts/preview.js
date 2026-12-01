@@ -127,23 +127,28 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
     return api.userScripts;
   }
 
-  async function verifyTarget(t,nonce,{requireActive=true,allowLoading=false,installation,exclusive=false}={}) {
+  async function verifyTarget(t,nonce,{requireActive=true,allowLoading=false,installation,exclusive=false,automaticRoute}={}) {
     // Trusted browser observation, then documentIds injection; never fall back
     // to origin-only authorization or whichever tab happens to be active.
     const [tab, active] = await Promise.all([
       api.tabs.get(t.tabId), requireActive?api.tabs.query({active:true,windowId:t.expectedWindowId}):null
     ]);
     invariant(tab?.id === t.tabId && tab.windowId === t.expectedWindowId && (!requireActive||tab.active === true) &&
-      !tab.incognito && tab.url === t.expectedUrl && !tab.pendingUrl &&
+      !tab.incognito && !tab.pendingUrl &&
       tab.status !== 'unloaded' && (allowLoading || tab.status !== 'loading') &&
       (!requireActive||Array.isArray(active) && active.length === 1 && active[0].id === t.tabId),
       'E_DOCUMENT_STALE', 'Page changed');
     const frames = await api.webNavigation.getAllFrames({tabId:t.tabId});
     const root = frames?.find(row => row.frameId === 0);
-    invariant(root?.documentId === t.documentId && root.url === t.expectedUrl &&
+    invariant(root?.documentId === t.documentId && root.url === tab.url &&
       !root.errorOccurred && (!root.documentLifecycle || root.documentLifecycle === 'active'),
       'E_DOCUMENT_STALE', 'Document changed');
-    invariant(await api.permissions.contains({origins:[permissionPattern(t.expectedUrl)]}),
+    // Only a native automatic boot can follow history within its installed
+    // scope. Manual runs and previews keep the exact URL captured by the Host.
+    invariant(root.url===t.expectedUrl||automaticRoute&&
+      httpUrl(root.url).origin===httpUrl(t.expectedUrl).origin&&automaticRoute(root.url),
+      'E_DOCUMENT_STALE','Page changed');
+    invariant(await api.permissions.contains({origins:[permissionPattern(root.url)]}),
       'E_PERMISSION', 'Site permission was not granted or was revoked');
     const slot = await storage.transaction(['runs'], 'readonly', tx => tx.get('runs','@slot'));
     if(installation)admission.assertInstalledTarget(slot,{nonce,executionKey:installation.executionKey,
@@ -562,7 +567,7 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
     observation.claimed=true;
     await worlds.discardAllocation(observation.firstLedger);
   }
-  async function executeInstalled({candidate,resolution,target,installation,runAtReached=false,preparation,exclusive=false,firstLedger},authorize,dispatch) {
+  async function executeInstalled({candidate,resolution,target,installation,runAtReached=false,preparation,exclusive=false,firstLedger,automaticRoute},authorize,dispatch) {
     const startupTimings={},startedAt=performance.now();
     let checkpointAt=startedAt;
     const checkpoint=key=>{
@@ -578,6 +583,8 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
     // Manual runs have no such proof and retain the native default timing.
     const injectImmediately=runAtReached===true&&
       ['document_end','document_idle'].includes(installation.pageRules.runAt);
+    const targetOptions={requireActive:false,allowLoading:true,installation,exclusive,
+      automaticRoute:runAtReached&&!exclusive?automaticRoute:undefined};
     installedActive.add(ownerKey);if(exclusive)active=true;
     let dispatched=false,confirmed=false,reserved=false,installedWorld,allocatedWorld;
     // Direct internal callers use the same preparation path. A supplied handle
@@ -608,7 +615,7 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
       const [authorized,readHistory]=await Promise.allSettled([
         (async()=>{
           const phaseAt=performance.now();
-          try{await authorize();await verifyTarget(t,undefined,{requireActive:false,allowLoading:true,installation,exclusive});}
+          try{await authorize();await verifyTarget(t,undefined,targetOptions);}
           finally{startupTimings.authorizeTargetMs=performance.now()-phaseAt;}
         })(),
         (async()=>{
@@ -704,7 +711,7 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
       },{worldId,executionKey:installation.executionKey,receiptNonce,compiledSha256,initial:true});installedWorld=worldId;
       startupTimings.worldMetadataMs=performance.now()-metadataAt;
       metadataAt=performance.now();
-      await verifyTarget(t,receiptNonce,{requireActive:false,allowLoading:true,installation});
+      await verifyTarget(t,receiptNonce,targetOptions);
       startupTimings.metadataTargetMs=performance.now()-metadataAt;
       checkpoint('reserveMetadataTargetMs');
       // Serialize the last grant check and native invocation with disable and
@@ -729,7 +736,7 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
       await markInstalled(worldId,receiptNonce,current=>current.state==='ready'?{state:'evaluated'}:{},
         {worldId,executionKey:installation.executionKey,receiptNonce,compiledSha256});
       invariant(completion.ok,'E_PAGE_SCRIPT_EXECUTION',completion.error||'安装脚本执行失败');
-      await verifyTarget(t,receiptNonce,{requireActive:false,allowLoading:true,installation});
+      await verifyTarget(t,receiptNonce,targetOptions);
       await authorize(); // A completed native effect does not revive a revoked grant.
       let resultText;try{resultText=completion.value===undefined?'undefined':JSON.stringify(completion.value);}catch{resultText='（返回值不可 JSON 序列化）';}
       if(candidate.manifest.entryFormat==='classic-userscript')resultText='经典脚本同步顶层求值完成；异步 IIFE、监听器和定时器不等待，也不会因返回而停止。';

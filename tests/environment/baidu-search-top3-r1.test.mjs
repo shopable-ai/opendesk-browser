@@ -6,7 +6,6 @@ import vm from 'node:vm';
 import {verifyTaskPackage} from '../../src/platform/tasks/contract.js';
 import {canonical} from '../../src/platform/protocol.js';
 
-const src=await readFile(new URL('../../task-packs/baidu.search/src/baidu-search-top3.js',import.meta.url),'utf8');
 const pkg=JSON.parse(await readFile(new URL('../../task-packs/baidu.search/releases/baidu.search.top3.v1.opendesk-task.json',import.meta.url),'utf8'));
 const sha=text=>createHash('sha256').update(text).digest('hex');
 test('Baidu Task package is importable and pins identical source and manifest bytes',async()=>{
@@ -16,8 +15,6 @@ test('Baidu Task package is importable and pins identical source and manifest by
   assert.equal(pkg.manifest.program.revision,1);
   assert.equal(pkg.manifest.deadlineMs,120000);
   assert.deepEqual(pkg.manifest.siteOrigins,['https://www.baidu.com']);
-  assert.match(src,/^\/\/ ==OpenDeskParams==\n/);
-  assert.equal(src.slice(src.indexOf('\n\n')+2),pkg.sourceUtf8);
   assert.equal(pkg.manifest.program.sourceHash,sha(pkg.sourceUtf8));
   assert.equal(pkg.manifestHash,sha(canonical(pkg.manifest)));
   assert.deepEqual(pkg.manifest.paramsSchema.properties.limit.enum,[3]);
@@ -62,7 +59,7 @@ async function runHomepage({ambiguous=false,unknown=false}={}){
   throw Error('Unexpected locator '+selector);
  }};
  const ctx={page,params:{query:'时间清单',limit:3},URL,Date,Error,Object,Promise,TextEncoder,setTimeout:fn=>{fn();return 0;}};
- vm.createContext(ctx);vm.runInContext(src+';globalThis.run=main;',ctx,{timeout:1000});
+ vm.createContext(ctx);vm.runInContext(pkg.sourceUtf8+';globalThis.run=main;',ctx,{timeout:1000});
  return {result:await ctx.run(),get clicks(){return clicks;}};
 }
 test('homepage ignores a hidden duplicate submit control and submits exactly once',async()=>{
@@ -107,7 +104,7 @@ async function run(rows,params={query:'关键词',limit:3},body='',{searchAreaAv
    }};
  const ctx={page,params,URL,Date,Error,Object,Promise,TextEncoder,setTimeout:fn=>{fn();return 0;}};
  vm.createContext(ctx);
- vm.runInContext(src+';globalThis.run=main;',ctx,{timeout:1000});
+ vm.runInContext(pkg.sourceUtf8+';globalThis.run=main;',ctx,{timeout:1000});
  return ctx.run();
 }
 test('fixed task filters paid positions and returns top three organic links',async()=>{

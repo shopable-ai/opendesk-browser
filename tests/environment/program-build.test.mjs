@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import {buildProgramProject,mapProgramGeneratedPosition} from '../../scripts/build-program-project.mjs';
+import {buildProgramProject,buildProgramProjectInMemory,mapProgramGeneratedPosition} from '../../scripts/build-program-project.mjs';
 import {parseUserScriptDependencies} from '../../src/scripting/user-scripts/dependency-metadata.js';
 import {compileLockedPageSource} from '../../src/scripting/user-scripts/execution-source.js';
-import {verifyTaskPackage} from '../../src/platform/tasks/contract.js';
+import {validateTaskParams,verifyTaskPackage} from '../../src/platform/tasks/contract.js';
 import {controllerProgramBody} from '../../src/scripting/sandbox/worker-runtime.js';
 
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -72,6 +73,8 @@ test('Controller ESM project produces the existing genuine Task v1 Candidate imp
   const verified=await verifyTaskPackage(raw);
   assert.equal(verified.manifest.format,'opendesk.task.v1');
   assert.equal(verified.manifest.taskId,'sample.controller-title');
+  assert.equal(verified.manifest.paramsSchemaVersion,undefined);
+  assert.equal(verified.manifest.paramsUi,undefined);
   assert.equal(verified.manifest.program.sourceHash,result.sourceHash);
   const source=await readFile(join(out,'program.js'),'utf8');
   const AsyncBody=Object.getPrototypeOf(async function(){}).constructor;
@@ -82,22 +85,95 @@ test('Controller ESM project produces the existing genuine Task v1 Candidate imp
 });
 
 
-test('Controller builder rejects v2 author headers rather than silently publishing legacy parameters',async t=>{
-  const root=await temp(),out=await temp();
-  t.after(()=>Promise.all([rm(root,{recursive:true,force:true}),rm(out,{recursive:true,force:true})]));
+async function taskParamsProject(t){
+  const root=await temp();
+  t.after(()=>rm(root,{recursive:true,force:true}));
   const pkg=JSON.parse(await readFile('examples/programs/controller-title/package.json','utf8'));
-  await writeFile(join(root,'package.json'),JSON.stringify(pkg));
+  pkg.opendesk.id='sample.task-params-minimal';
+  const legacySchema=pkg.opendesk.paramsSchema;
+  delete pkg.opendesk.paramsSchema;
+  const config=join(root,'package.json');
+  await writeFile(config,JSON.stringify(pkg));
   const entry=join(root,pkg.opendesk.entry);
-  await mkdir(join(root,'src'),{recursive:true});
-  const source='export default async function main({page}){return {title:await page.title()};}\n';
-  const header='// ==OpenDeskParams==\n// @version 1\n// @param number limit "数量" default=20 min=1 max=100\n// ==/OpenDeskParams==\n';
-  await writeFile(entry,header+source);
-  for(const mode of ['production','development']){
-    await assert.rejects(buildProgramProject(root,{outputDirectory:out,mode}),errorCode('E_PROJECT_PARAMS_V2_PENDING'));
-    assert.deepEqual(await readdir(out),[]);
+  await mkdir(join(root,'src'));
+  const example=await readFile('task-packs/examples/task-params-minimal.example.js','utf8');
+  const source=example+'\nexport default main;\n';
+  await writeFile(entry,source);
+  return {root,pkg,config,legacySchema,entry,source};
+}
+
+test('Controller v2 freezes entry declarations before minification and passes normalized params into main',async t=>{
+  const {root,entry,source}=await taskParamsProject(t);
+  async function build(mode,name=mode){
+    const out=join(root,name);
+    const artifact=await buildProgramProject(root,{outputDirectory:out,mode});
+    assert.equal(artifact.candidateFile,'program.opendesk-task.json');
+    assert.equal(artifact.draftFile,undefined);
+    assert.ok(!(await readdir(out)).includes('program.opendesk-draft.json'));
+    const candidate=await verifyTaskPackage(JSON.parse(await readFile(join(out,artifact.candidateFile),'utf8')));
+    assert.equal(candidate.manifest.taskId,'sample.task-params-minimal');
+    assert.equal(candidate.manifest.program.sourceHash,artifact.sourceHash);
+    assert.equal(digest(candidate.sourceUtf8),artifact.sourceHash);
+    return candidate;
   }
-  await writeFile(entry,header.replace('default=20','default=101')+source);
+  const production=await build('production');
+  const development=await build('development');
+  const {paramsSchemaVersion,paramsSchema,paramsUi}=production.manifest;
+  assert.equal(paramsSchemaVersion,2);
+  assert.deepEqual(paramsSchema,development.manifest.paramsSchema);
+  assert.deepEqual(paramsUi,development.manifest.paramsUi);
+  assert.deepEqual(paramsUi.order,['keyword','limit']);
+  assert.deepEqual(paramsSchema.required,['keyword']);
+  assert.doesNotMatch(production.sourceUtf8,/OpenDeskParams|@param/);
+  assert.match(development.sourceUtf8,/==OpenDeskParams==/);
+  const params=validateTaskParams(paramsSchema,{keyword:'浏览器'},paramsSchemaVersion,paramsUi);
+  const AsyncBody=Object.getPrototypeOf(async function(){}).constructor;
+  const execute=new AsyncBody('page','params','axiosx','AppStorage','AppLocal','storage',controllerProgramBody(production.sourceUtf8));
+  assert.deepEqual(await execute(null,params,null,null,null,null),{keyword:'浏览器',limit:20});
+
+  await writeFile(entry,source.replace('default=20','default=21'));
+  const newParams=await build('production','new-params');
+  assert.equal(newParams.sourceUtf8,production.sourceUtf8);
+  assert.notEqual(newParams.manifestHash,production.manifestHash);
+  assert.equal(newParams.manifest.paramsSchema.properties.limit.default,21);
+
+  await writeFile(entry,source.replace('return { keyword, limit }','return { keyword, limit: limit + 1 }'));
+  const newCode=await build('production','new-code');
+  assert.notEqual(newCode.manifest.program.sourceHash,production.manifest.program.sourceHash);
+  assert.notEqual(newCode.manifestHash,production.manifestHash);
+});
+
+test('Controller parameter declarations reject direct-config collisions, invalid headers and missing declarations',async t=>{
+  const {root,pkg,config,legacySchema,entry,source}=await taskParamsProject(t);
+  const out=join(root,'out');
+  await mkdir(out);
+  await writeFile(config,JSON.stringify({...pkg,opendesk:{...pkg.opendesk,paramsSchema:legacySchema}}));
+  for(const mode of ['production','development']){
+    await assert.rejects(buildProgramProject(root,{outputDirectory:out,mode}),errorCode('E_PROJECT_PARAMS_CONFLICT'));
+  }
+  await writeFile(config,JSON.stringify(pkg));
+  await writeFile(entry,source.replace('default=20','default=101'));
   await assert.rejects(buildProgramProject(root,{outputDirectory:out}),errorCode('E_SCHEMA'));
+  await writeFile(entry,'export default function main(){}');
+  await assert.rejects(buildProgramProject(root,{outputDirectory:out}),errorCode('E_PROJECT_SCHEMA'));
+  assert.deepEqual(await readdir(out),[]);
+});
+
+test('Controller v2 rejects local runtime builds and refuses to publish from changed inputs',async t=>{
+  const {root,pkg,config,entry,source}=await taskParamsProject(t);
+  const out=join(root,'out');
+  await mkdir(out);
+  const unsupported=errorCode('E_PROJECT_PARAMS_V2_PENDING');
+  await assert.rejects(buildProgramProjectInMemory(root),unsupported);
+  await writeFile(config,JSON.stringify({...pkg,opendesk:{...pkg.opendesk,siteOrigins:['<all_urls>']}}));
+  await assert.rejects(buildProgramProject(root,{outputDirectory:out}),unsupported);
+  await writeFile(config,JSON.stringify(pkg));
+  await assert.rejects(buildProgramProject(root,{outputDirectory:out,onCompile:()=>{
+    writeFileSync(entry,source.replace('default=20','default=21'));
+  }}),errorCode('E_PROJECT_CHANGED'));
+  await assert.rejects(buildProgramProject(root,{outputDirectory:out,onCompile:()=>{
+    writeFileSync(config,JSON.stringify({...pkg,description:'Changed while compiling'}));
+  }}),errorCode('E_PROJECT_CHANGED'));
   assert.deepEqual(await readdir(out),[]);
 });
 

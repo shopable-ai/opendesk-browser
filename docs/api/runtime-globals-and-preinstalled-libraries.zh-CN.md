@@ -53,13 +53,13 @@ export default async function main() {
 }
 ```
 
-用户不用写 `@opendesk-classic`、`globalThis.mitt()`、CDN 地址或手工 SHA；现有 Developer linker 把精确版本 `mitt@3.0.1` 转为可验证的 npm ESM 下载地址，原有 Host/Authority/SHA 缓存将其固定为当前 Program/world 技术锁。只能使用精确版本；`import mitt from 'mitt'` / `mitt@latest` 在当前版本仍安全拒绝（未来可在独立管理界面确定版本，但不能自动静默升级）。源码示例见 [controller-mitt-pinned-esm.js](../../examples/programs/single-file/controller-mitt-pinned-esm.js)。
+用户不用写 `@opendesk-classic`、`globalThis.mitt()`、CDN 地址或手工 SHA；浏览器 ESM linker 把精确版本 `mitt@3.0.1` 转为可验证的 npm ESM 下载地址，原有 Host/Authority/SHA 缓存将其固定为当前 Program/world 技术锁。只能使用精确版本；`import mitt from 'mitt'` / `mitt@latest` 在当前版本仍安全拒绝（未来可在独立管理界面确定版本，但不能自动静默升级）。源码示例见 [controller-mitt-pinned-esm.js](../../examples/programs/single-file/controller-mitt-pinned-esm.js)。
 
-**Standard Edition 的 Worker-compatible Classic** 继续保持零参数 `async function main()`，对未预装的新库使用标准 `// @require https://.../lib@exact-version.umd.js` 而不是私有 `@opendesk-classic`，然后按第三方库导出名直接调用如 `mitt()`；无需 Babel。并非所有网页专用 UMD 均支持 Worker，实际函数要通过原生 Chrome 单独验证。此机制不会让远程代码进入特权 SW，不继承网页/敏感权限。**Standard 不因本次改动引入 Developer 编译器。**
+**Standard Edition 的 Worker-compatible Classic** 继续保持零参数 `async function main()`，对未预装的新库使用标准 `// @require https://.../lib@exact-version.umd.js` 而不是私有 `@opendesk-classic`，然后按第三方库导出名直接调用如 `mitt()`；无需 Babel。并非所有网页专用 UMD 均支持 Worker，实际函数要通过原生 Chrome 单独验证。此机制不会让远程代码进入特权 SW，不继承网页/敏感权限。
 
 现有历史 D04 CSV 三模块源码仍使用 `// @opendesk-import ...` 进行特殊固定 GitHub 路径映射，这是高级兼容输入，不再是 AI 生成脚本默认模板；普通 npm 包应优先使用标准 `import`。两条路线都遵守固定版本、SHA、权限与真实用户 Run 手势，锁和本地字节持久化由原有体系处理，不要求人工逐库审核。
 
-- 仅 Developer Edition 包含浏览器 ESM 编译器；Standard 新增普通 npm ESM 导入时给出清楚的 `E_ESM_BUILD_REQUIRED`，应使用其 Classic 路线或本地可信项目构建。
+- 当前 Standard 和 Developer 均在「开发 → 直接编辑」提供浏览器 ESM 编译器。旧版若提示 `E_ESM_BUILD_REQUIRED`，可使用 Classic 路线或本地项目构建。
 - Controller 浏览器内 ESM 当前上限为 32 模块、单模块 128 KiB、总图 256 KiB、编译输出 48 KB；保存执行代码加作者快照最大约 52 KB。
 - 保存固定执行产物并保留可编辑作者源码，读取同一 SHA 资产不得联网，Program A/B 可以共用内容字节但不能共用锁或敏感网站权限。
 - 真实 Chrome/CFT、完整退出离线、撤权后的已安装运行以及 CWS 审查仍须分别通过，不能以 Node VM / 已提交源码声明产品 95+。
@@ -95,7 +95,7 @@ async function main() {
 
 | 执行场景 | 开发者怎样用 | 可直接使用的能力 | 明确不能推断 |
 | --- | --- | --- | --- |
-| **Controller 用户脚本 / Worker** | Standard 单文件 `async function main()`；Developer 当前固定锁后单文件 ESM（目标 Run 自动固定） `export default async function main()`；本地多文件 ESM | 词法 `page`、`params`、`axiosx`、`AppStorage` 等；默认 `_`、`dayjs`、`OpenDeskLibs`；显式声明后可用真实 Axios（受控 Broker） | 无 `document` / 网站 `window`；Page-only 库不会自动提供给 Controller，`axiosx` 本身不是上游 Axios |
+| **Controller 用户脚本 / Worker** | 单文件 Classic `async function main()`、固定依赖的单文件 ESM `export default async function main()`、本地多文件 ESM | 词法 `page`、`params`、`axiosx`、`AppStorage` 等；默认 `_`、`dayjs`、`OpenDeskLibs`；显式声明后可用真实 Axios（受控 Broker） | 无 `document` / 网站 `window`；Page-only 库不会自动提供给 Controller，`axiosx` 本身不是上游 Axios |
 | **目标网站 Page USER_SCRIPT** | `main()` 中使用 `document`，在显式 `// @opendesk-lib <id>` 下使用批准的可选库 | `document` / DOM；默认 `_`、`dayjs`、`OpenDeskLibs`；被显式选择的一个或多个已审定可选 Page 包 | 无 Controller `page` / `axiosx` / `params`；`@opendesk-lib` 不是权限授权；不污染网站 MAIN |
 | **网站 MAIN** | 普通网站代码及经审核的独立 MAIN SDK 合同 | 网站自身 `window` 与业务 JS | 不因安装 OpenDesk 就有 `_` / `dayjs` / `page` 等预置变量 |
 | **后台 Background / MV3 SW** | **扩展开发者**按需在受信源代码中显式 `import`、并经 WXT 生成产物 | 仅实际被后台 bundle 引入且受审核的依赖、Chrome 扩展内部 API | 没有用户 `main()` / `page` / DOM；不把所有 `packages/*` 汇总到 SW |

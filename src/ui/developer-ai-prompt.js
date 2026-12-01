@@ -10,12 +10,12 @@ const CONTENT={
     localTruth:'选择项目不证明目录、连接或权限有效；实际路径、连接、授权仍未知，按真实回执核实，不编造已接入或成功。',
     environment:{
       direct:'最小环境：核对已有 Browser 的实际 edition、Controller/Page 执行世界及目标站点权限；Page 还需用户脚本许可。直接 JS 无需额外 Node 或本地服务。',
-      component:'最小环境：核实实际 Developer 浏览器 JSX/SFC 编译器；Standard 核对本地 Node 准备/预编译路径，或选无需编译的 Direct runtime；不把原始 JSX/SFC 当普通 JS。',
+      component:'最小环境：确认「开发 → 直接编辑」有 React 或 Vue，并检查实际网页权限和用户脚本许可；原始 JSX/SFC 需要编译。',
       local:'最小环境：检查原项目 package.json/lock、所需 Node 与包管理器版本、已安装 OpenDesk CLI 版本；分别核实 Native 配对/连接与源码 Provider 在线状态，前者不证明后者。复用已有 watcher，仅按需在已授权目录用公开命令 opendesk browser dev . 准备，不重复启动。',
       unknown:'最小环境：先只读识别实际模式与 edition，再按对应公开入口准备，不预装整套工具链。'
     },
     prepare:'缺工具时按官方公开文档主动完成普通、可逆的安装与准备，复用现有环境；只处理当前入口所需项，不做全机诊断，不只交付命令清单。',
-    compiler:'Developer 支持浏览器内单组件 JSX/SFC 编译；Standard 无此编译器，可用 Node 本地准备/预编译，或 React.createElement / Vue.h 的 Direct JS 与固定 runtime。edition 未知先核实，不强制切版本。',
+    compiler:'当前 Standard 和 Developer 均支持浏览器内编译单组件 JSX/SFC。若已安装的旧版缺少相应入口，可用 Node 本地准备或预编译，也可用 React.createElement / Vue.h 的 Direct JS 与固定 runtime。',
     workflow:'先确认末尾目标，区分 Controller 自动化、Page 网页增强和 Sidebar 侧栏应用，复用正确现有项目和依赖，保留他人改动；无项目才在用户工作区建立最小独立项目。不要求克隆 Browser 仓库，不默认修改框架 src/ 或搭建第二套 SDK/Host。业务源码和测试归原项目。主动完成已授权、可逆的环境检查、依赖准备和实现，不只列命令让用户执行；复用已有连接/服务，不覆盖或停止其他任务。仅在关键目标信息缺失、需凭据、确实缺授权或涉及破坏性操作时询问。',
     verify:'完成最小实现，自动执行普通本地语法/依赖检查与定向测试，无需额外通用确认。交付完整代码或文件、准备/使用步骤、改动及实际验证结果，区分未验证与成功。',
     safety:'保存、编译、准备不等于运行、安装或发布；真实网页/网络副作用、试运行、侧栏调试、安装与权限操作按用户实际授权范围和原审批链执行，已有授权无需重复确认，不自动批准或扩权。撤权立即停止；断线、超时或副作用未知时只读查原结果，不自动重放，Stop 不保证回滚。',
@@ -30,12 +30,12 @@ const CONTENT={
     localTruth:'Project selection proves neither directory access, connection nor permission. Actual path, connection and grants remain unknown; verify real receipts, never claim a connection or success without evidence.',
     environment:{
       direct:'Minimum environment: verify the existing Browser edition, Controller/Page world and target-site permissions; Page also needs user-script permission. Direct JS needs no extra Node or local service.',
-      component:'Minimum environment: verify the actual Developer browser JSX/SFC compiler; for Standard verify local Node preparation/precompilation or choose the compiler-free Direct runtime. Never treat raw JSX/SFC as plain JS.',
+      component:'Minimum environment: check that Develop → Direct editing offers React or Vue, then verify site access and User Scripts permission. Raw JSX/SFC requires compilation.',
       local:'Minimum environment: check the original package.json/lock, required Node and package-manager versions, and installed OpenDesk CLI version. Verify Native pairing/connection separately from source Provider availability; one does not prove the other. Reuse the existing watcher; only as needed prepare an authorized directory with the documented opendesk browser dev . command, without duplicate starts.',
       unknown:'Minimum environment: identify the actual mode and edition read-only, then prepare its documented route; do not preinstall an entire toolchain.'
     },
     prepare:'For missing tools, actively perform ordinary reversible installation and preparation through official public docs, reusing the existing environment. Address only the current entry requirements, not full-machine diagnosis or a command list alone.',
-    compiler:'Developer provides browser compilation for single-component JSX/SFC. Standard has no such compiler: use local Node preparation/precompilation or React.createElement / Vue.h Direct JS with the fixed runtime. Verify an unknown edition; do not require switching editions.',
+    compiler:'Current Standard and Developer builds compile single-component JSX/SFC in the browser. For older installed builds without the editor option, use local Node preparation, precompilation, or React.createElement / Vue.h Direct JS with the packaged runtime.',
     workflow:'Confirm the appended goal; distinguish Controller automation, Page enhancement and Sidebar applications, then reuse the correct project and dependencies and preserve concurrent edits. Create a minimal independent project in the user workspace only if none exists. Do not require cloning Browser or modifying framework src/ by default, or build another SDK/Host. Business source and tests belong to their project. Perform authorized reversible environment checks, dependency preparation and implementation yourself, rather than only listing commands. Reuse existing connections/services; do not overwrite or stop other tasks. Ask only for critical missing goal information, credentials, genuinely missing authorization or destructive operations.',
     verify:'Implement the smallest working change; automatically run ordinary local syntax/dependency checks and targeted tests without extra generic confirmation. Deliver complete code/files, preparation/use steps, changes and actual verification results; mark unverified behavior explicitly.',
     safety:'Saving, compiling and preparing are not running, installing or publishing. Real web/network effects, trial runs, sidebar debugging, installation and permissions follow the user’s actual authorized scope and original approval chains. Do not reconfirm existing authorization or auto-approve or expand permissions. Stop on revocation. On disconnection, timeout or unknown effects, query the original result read-only and never automatically replay; Stop does not guarantee rollback.',
@@ -50,12 +50,12 @@ const CONTENT={
     localTruth:'選択済みでもディレクトリ、接続、権限の証明にはならない。実際のパス、接続、許可は不明。実際の応答で確認し、接続や成功を捏造しない。',
     environment:{
       direct:'最小環境：既存 Browser の実際の edition、Controller/Page の実行環境、対象サイトの権限を確認。Page はユーザースクリプト許可も必要。直接 JS に追加 Node やローカルサービスは不要。',
-      component:'最小環境：実際の Developer ブラウザ JSX/SFC コンパイラを確認。Standard はローカル Node 準備・事前コンパイル経路、またはコンパイル不要の Direct runtime を選ぶ。生の JSX/SFC を通常 JS としない。',
+      component:'最小環境：「開発 → 直接編集」で React または Vue を選べること、対象サイトへのアクセスと User Scripts 権限を確認する。生の JSX/SFC にはコンパイルが必要。',
       local:'最小環境：元の package.json/lock、必要な Node・パッケージ管理ツールのバージョン、導入済み OpenDesk CLI バージョンを確認。Native のペアリング・接続とソース Provider の稼働状態は別々に確認し、一方で他方を証明しない。既存 watcher を再利用し、必要な場合だけ許可済みディレクトリで公開コマンド opendesk browser dev . により準備し、重複起動しない。',
       unknown:'最小環境：実際のモードと edition を読み取りで識別して対応する公開経路を準備し、全ツールチェーンを先に導入しない。'
     },
     prepare:'不足ツールは公式公開文書に従い、通常の可逆な導入・準備を自ら実施して既存環境を再利用する。現在の入口に必要な範囲に絞り、全マシン診断やコマンド一覧だけの引き渡しはしない。',
-    compiler:'Developer はブラウザ内の単一 JSX/SFC コンポーネントのコンパイルに対応。Standard は非対応：Node ローカル準備・事前コンパイル、または React.createElement / Vue.h の Direct JS と固定 runtime を使う。edition 不明なら確認し、変更を強制しない。',
+    compiler:'現在の Standard と Developer は、単一 JSX/SFC コンポーネントをブラウザ内でコンパイルできる。旧版に編集項目がなければ、ローカル Node 準備、事前コンパイル、または React.createElement / Vue.h の Direct JS と同梱 runtime を利用する。',
     workflow:'末尾の目的を確認し、Controller 自動化・Page 拡張・Sidebar アプリを区別し、正しい既存プロジェクト・依存関係を再利用して並行変更を保持する。既存がない場合だけユーザーの作業領域に最小の独立プロジェクトを作る。Browser の clone、保守者の環境、通常のフレームワーク src/ 修正や別 SDK/Host を要求しない。業務ソースとテストは元のプロジェクトに置く。許可済みで可逆な環境確認・依存準備・実装を自ら行い、コマンド一覧だけ渡さない。既存の接続・サービスを再利用し、他のタスクを上書き・停止しない。重要な目的情報・認証情報の不足、実際の許可不足、破壊的操作の場合だけ質問する。',
     verify:'最小実装後、通常のローカル構文・依存確認と対象テストを自動実施し、追加の一律確認は求めない。完全なコード・ファイル、準備・使用手順、変更点と実測結果を渡し、未検証を明記する。',
     safety:'保存・コンパイル・準備は実行・インストール・公開ではない。実際の Web/ネットワークへの作用、試運転、サイドバーデバッグ、インストール・権限操作はユーザーの実際の許可範囲と元の承認経路に従う。既存の許可を再確認せず、権限を自動承認・拡大しない。撤回時は停止。切断・タイムアウト・作用不明時は元の結果を読み取りで確認し、自動再実行しない。Stop は取り消しを保証しない。',
@@ -70,12 +70,12 @@ const CONTENT={
     localTruth:'選擇專案不證明目錄、連線或權限有效；實際路徑、連線、授權仍未知，按真實回執核實，不編造已連線或成功。',
     environment:{
       direct:'最小環境：核對既有 Browser 的實際 edition、Controller/Page 執行環境與目標網站權限；Page 還需使用者指令碼許可。直接 JS 無需額外 Node 或本機服務。',
-      component:'最小環境：核實實際 Developer 瀏覽器 JSX/SFC 編譯器；Standard 核對本機 Node 準備/預編譯路徑，或選無需編譯的 Direct runtime；不把原始 JSX/SFC 當普通 JS。',
+      component:'最小環境：確認「開發 → 直接編輯」有 React 或 Vue，並檢查實際網頁權限及使用者指令碼許可。原始 JSX/SFC 需要編譯。',
       local:'最小環境：檢查原專案 package.json/lock、所需 Node 與套件管理器版本、已安裝 OpenDesk CLI 版本；分別核實 Native 配對/連線與原始碼 Provider 上線狀態，前者不證明後者。重用既有 watcher，僅按需在已授權目錄用公開命令 opendesk browser dev . 準備，不重複啟動。',
       unknown:'最小環境：先唯讀識別實際模式與 edition，再按對應公開入口準備，不預裝整套工具鏈。'
     },
     prepare:'缺工具時按官方公開文件主動完成普通、可逆的安裝與準備，重用既有環境；只處理目前入口所需項，不做全機診斷，不只交付命令清單。',
-    compiler:'Developer 支援瀏覽器內單元件 JSX/SFC 編譯；Standard 無此編譯器，可用 Node 本機準備/預編譯，或 React.createElement / Vue.h 的 Direct JS 與固定 runtime。edition 未知先核實，不強制切換版本。',
+    compiler:'目前 Standard 和 Developer 皆支援瀏覽器內編譯單元件 JSX/SFC。若已安裝的舊版缺少對應入口，可用 Node 本機準備或預編譯，也可用 React.createElement / Vue.h 的 Direct JS 與內建 runtime。',
     workflow:'先確認末尾目標，區分 Controller 自動化、Page 網頁增強與 Sidebar 側欄應用，重用正確既有專案與依賴，保留他人變更；無專案才在使用者工作區建立最小獨立專案。不要求 clone Browser 儲存庫，不預設修改框架 src/ 或建立第二套 SDK/Host。業務原始碼與測試歸原專案。主動完成已授權、可逆的環境檢查、依賴準備與實作，不只列命令讓使用者執行；重用既有連線/服務，不覆寫或停止其他任務。僅在關鍵目標資訊缺失、需憑證、確實缺授權或涉及破壞性操作時詢問。',
     verify:'完成最小實作，自動執行普通本機語法/依賴檢查與定向測試，無需額外通用確認。交付完整程式碼或檔案、準備/使用步驟、變更與實際驗證結果，區分未驗證與成功。',
     safety:'儲存、編譯、準備不等於執行、安裝或發佈；真實網頁/網路副作用、試執行、側欄偵錯、安裝與權限操作按使用者實際授權範圍和原審批鏈執行，既有授權無需重複確認，不自動批准或擴權。撤權立即停止；斷線、逾時或副作用未知時唯讀查原結果，不自動重播，Stop 不保證回復。',

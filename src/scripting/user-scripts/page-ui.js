@@ -175,8 +175,12 @@ export function createPageUI({id,baseStyles=true,css='',assets={},mount,pageRule
     check(active(),'E_UI_DOCUMENT','Page UI has retired');
     return showPageToast({...options,id});
   }
+  function dismissToast(){
+    check(active(),'E_UI_DOCUMENT','Page UI has retired');
+    return showPageToast({id},'dismiss');
+  }
   onDispose(()=>showPageToast({id},'dismiss'));
   return Object.freeze({id,host,shadowRoot,content,overlay,active,destroy,close:destroy,onDispose,createFrame,
-    addStyle,getAsset,on,toast,setTimeout:setTimeoutManaged,setInterval:setIntervalManaged,observe,objectURL,
+    addStyle,getAsset,on,toast,dismissToast,setTimeout:setTimeoutManaged,setInterval:setIntervalManaged,observe,objectURL,
     verifyMount:placement.verifyMount,getMountDiagnostics:placement.getMountDiagnostics});
 }

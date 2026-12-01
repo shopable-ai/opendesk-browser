@@ -7,6 +7,8 @@
     <p id="vp-page-state" class="vp-state" role="status" aria-live="polite">正在读取活动文档</p>
     <div class="vp-actions vp-main-actions"><button id="vp-open" class="vp-primary" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>原站观看</span></button><button id="vp-copy" class="vp-icon" type="button" disabled title="复制当前视频链接" aria-label="复制当前视频链接"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><button id="vp-refresh" class="vp-icon" type="button" title="重新识别／恢复自动识别" aria-label="重新识别／恢复自动识别"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg></button><button id="vp-stop" class="vp-icon" type="button" title="停止自动识别和授权样片" aria-label="停止自动识别和授权样片"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
     <button id="vp-recheck" class="vp-secondary" type="button" hidden>重新识别</button>
+    <p id="vp-open-unknown" class="vp-state" data-kind="warn" role="alert" hidden>上次打开结果未知。请核对浏览器标签页；确认没有打开当前剧集后，才允许重试。</p>
+    <button id="vp-open-recover" class="vp-secondary" type="button" hidden aria-describedby="vp-open-unknown">已核对，允许手动重试</button>
     <p id="vp-copy-feedback" class="vp-state" role="status" hidden></p>
     <label id="vp-manual-wrap" class="vp-manual" hidden>手动复制链接<input id="vp-manual" readonly aria-label="手动复制的视频网页链接"></label>
     <details id="vp-evidence" class="vp-help"><summary>识别依据</summary><p id="vp-evidence-text">等待 Host 识别结果。</p></details>

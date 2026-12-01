@@ -9,9 +9,10 @@ import {videoSVIPSiteFor} from '../trusted/policy.js';
 const fixture=JSON.parse(await readFile(new URL('./fixtures/bilibili-197.json',import.meta.url),'utf8'));
 const item='a.EpisodeVirtualList_numberItem__GLWgO';
 const number='.EpisodeVirtualList_numberTitle__6SOS6';
+const nonce='12345678-1234-4234-8234-123456789abc';
 function page(url=fixture.activeUrl){
   const {document}=parseHTML(fixture.html),location={href:url},timers=new Map(),intervals=new Map(),messages=[];
-  let callback,disconnectListener,observed,id=0;
+  let callback,disconnectListener,accept,observed,id=0;
   const sandbox={document,location,URL,
     setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:key=>timers.delete(key),
     setInterval:fn=>{intervals.set(++id,fn);return id;},clearInterval:key=>intervals.delete(key),
@@ -20,14 +21,18 @@ function page(url=fixture.activeUrl){
       observe(_node,options){observed=options;}
       disconnect(){}
     },
-    chrome:{runtime:{connect:()=>({postMessage:m=>messages.push(m),
+    chrome:{runtime:{connect:()=>({postMessage:m=>messages.push(m),onMessage:{addListener:fn=>{accept=fn;}},
       onDisconnect:{addListener:fn=>{disconnectListener=fn;}},disconnect:()=>disconnectListener?.()})}}};
   const run=runInNewContext('('+pageVideoSVIP.toString()+')',sandbox);
   const site=videoSVIPSiteFor(url);
   return {document,location,messages,intervals,
     inspect:()=>JSON.parse(JSON.stringify(run('inspect',site))),
-    watch:()=>run('watch-on',site,'12345678-1234-4234-8234-123456789abc'),
-    mutate:()=>callback([]),close:()=>sandbox.__opendeskSVIPObserver_v1.close(),
+    watch:()=>{
+      const result=run('watch-on',site,nonce);
+      accept?.({nonce,kind:'accepted'});
+      return result;
+    },
+    mutate:()=>callback([]),close:()=>sandbox.__opendeskSVIPObserver_v2.get(nonce).close(),
     flush:()=>{const jobs=[...timers.values()];timers.clear();jobs.forEach(fn=>fn());},
     get observed(){return observed;}};
 }
@@ -95,19 +100,19 @@ test('identical current copies are allowed; conflicting current numberTitle copi
   assert.equal(p.inspect().episode,'unknown');
 });
 test('Bilibili watch ignores comments and badge styles but observes selected href and number changes',()=>{
-  const p=page();assert.equal(p.watch().watching,true);
+  const p=page();assert.equal(p.watch().started,true);
   p.document.body.insertAdjacentHTML('beforeend','<div class="comment">无关评论</div>');
   p.document.querySelector('.EpisodeVirtualList_numberBadge__2JR_S').setAttribute('style','color:red');
-  p.mutate();p.flush();assert.deepEqual(p.messages.map(m=>m.kind),['ready']);
+  p.mutate();p.flush();assert.deepEqual(p.messages.map(m=>m.kind),['ready','observing']);
   assert.ok(p.observed.attributeFilter.includes('href'));
   p.document.querySelector(item).setAttribute('href','/bangumi/play/ep3854820');
-  p.mutate();p.flush();assert.equal(p.messages.length,2);
+  p.mutate();p.flush();assert.equal(p.messages.length,3);
   assert.equal(p.inspect().episode,'unknown');
   p.document.querySelector(item).setAttribute('href','/bangumi/play/ep3854821');
   p.document.querySelector(number).textContent='198';
-  p.mutate();p.flush();assert.equal(p.messages.length,3);
+  p.mutate();p.flush();assert.equal(p.messages.length,4);
   assert.equal(p.inspect().episode.number,198);
-  p.mutate();p.flush();assert.equal(p.messages.length,3);
+  p.mutate();p.flush();assert.equal(p.messages.length,4);
   p.close();assert.equal(p.intervals.size,0);
 });
 test('localized Bilibili recognition traverses the existing document-bound Host',async()=>{

@@ -26,7 +26,7 @@ export function createControllerDraftRun({client,api,host,currentPageTarget,prog
  
   async function prepareControllerESM(source,id,check){
     if(!browserCompilerEnabled)
-      throw {code:'E_ESM_BUILD_REQUIRED',message:'Standard Edition 不包含浏览器编译器；请使用本地 ESM 项目构建，或安装 Developer Edition。'};
+      throw {code:'E_ESM_BUILD_REQUIRED',message:'请在「开发」中运行 ESM 脚本，或先构建本地 ESM 项目。'};
     const input=controllerESMInput(source,id);
     try{
       const remoteSnapshot=await componentRemote.autoLoadForRun(input,check);check();

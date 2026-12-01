@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="od-preview-kind" content="R1.5.1-INTERACTIVE-OFFLINE">
+<meta name="od-preview-source" content="projects/tab-depot/preview/r1.5.1-c-compact-directory.html">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-opendesk-preview'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TabDepot R1.5.1 · 收纳目录交互预览</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{display:flex;flex-direction:column;height:100dvh;margin:0;background:#f7f8fa;color:#202b3b;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}:is(button,input,select,summary):focus-visible{outline:2px solid #315fca;outline-offset:2px}
+.preview-fixture{flex:none;width:min(100%,460px);margin:0 auto;padding:3px 12px;color:#52647b;font-size:12px}
+.preview-fixture summary{width:max-content;max-width:100%;padding:4px 0;cursor:pointer}
+.preview-fixture label{display:grid;gap:4px;padding:4px 0 8px}
+.preview-fixture select{min-width:0;width:100%;min-height:30px;border:1px solid #dce3ec;border-radius:6px;background:white;color:#202b3b}
+.app{display:flex;flex:1;flex-direction:column;container-type:inline-size;width:min(100%,460px);margin:0 auto;min-height:0;background:white;border:1px solid #edf0f4}
+.head{display:grid;flex:none;gap:8px;padding:8px 12px;border-bottom:1px solid #e7ebf1}
+.brand{display:flex;align-items:center;gap:8px}
+.brand strong{font-size:16px;letter-spacing:.1px}
+.brand #settings-button{margin-inline-start:auto}
+.toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+#collect-scope{font-size:13px;font-weight:650}
+.collect-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.collect{min-height:34px;border:1px solid #e7ebf1;border-radius:6px;background:white;color:#202b3b;padding:0 3px;font-weight:650;font-size:12px;white-space:nowrap}
+.collect:hover{background:#f7f9fc}
+.collect:first-child{border-color:#315fca;background:#315fca;color:white}
+.collect:first-child:hover{background:#274fae}
+.collect-include{font-size:12px}
+.collect-help{margin:0;color:#607087;font-size:12px;line-height:1.5}
+.main{flex:1;min-height:0;overflow:auto;padding:8px 12px 24px;scroll-padding-block:8px}
+.menu-settings{display:grid;justify-items:start;gap:6px;padding-block:8px}
+#menu-status{color:#607087}
+#menu-status:empty{display:none}
+#grant-menu{min-height:30px;padding:0 9px;border:1px solid #e7ebf1;border-radius:6px;background:#fff;color:#52647b;font-size:11px}
+#grant-menu:hover{background:#f7f9fc}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;cursor:pointer}
+.menu-settings+.setting-row{border-top:1px solid #e7ebf1;padding-block:8px}
+.setting-switch{display:grid;place-items:center;position:relative;flex:none;width:40px;min-height:32px}
+.setting-switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.setting-switch span{position:relative;width:36px;height:22px;border-radius:11px;background:#607087;pointer-events:none}
+.setting-switch span::after{content:'';position:absolute;inset:3px auto auto 3px;width:16px;height:16px;border-radius:50%;background:white}
+.setting-switch input:checked + span{background:#315fca}
+.setting-switch input:checked + span::after{transform:translateX(14px)}
+.setting-switch input:focus-visible + span{outline:2px solid #315fca;outline-offset:2px}
+@media(forced-colors:active){
+ .setting-switch span{forced-color-adjust:none;border:1px solid ButtonText;background:ButtonFace}
+ .setting-switch span::after{inset:2px auto auto 2px;background:ButtonText}
+ .setting-switch input:checked + span{background:Highlight}
+ .setting-switch input:checked + span::after{background:HighlightText}
+ .setting-switch input:focus-visible + span{outline-color:Highlight}
+}
+.folder-list{display:grid;gap:8px}
+.folder{min-width:0;border:1px solid #e7ebf1;border-radius:8px;background:white}
+.folder-head{display:flex;align-items:center;gap:4px;min-height:52px;padding:6px 8px}
+.folder-summary{position:relative;display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:36px}
+.folder-title-row{display:flex;align-items:center;gap:2px}
+.folder-toggle{min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.folder-toggle::after{content:"";position:absolute;inset:0;border-radius:6px}
+.folder-toggle:focus-visible{outline:none}
+.folder-toggle:focus-visible::after{outline:2px solid #315fca;outline-offset:2px}
+.folder-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid #e8edf4;border-radius:8px;background:#f7f9fc;color:#63748a}
+.folder-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.folder-info{flex:1;min-width:0}
+.folder-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+button.folder-toggle:hover .folder-name{color:#3158ad}
+.folder-meta{display:block;margin-top:3px;color:#607087;font-size:10px;line-height:1.4}
+.folder-meta time,.folder-count,.folder-scope{white-space:nowrap}
+.chevron{display:grid;place-items:center;flex:none;width:14px;color:#63748a;pointer-events:none;transition:transform .15s}
+.chevron svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.folder-summary:has(.folder-toggle[aria-expanded=true]) .chevron{transform:rotate(90deg)}
+.icon-action{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#8491a2}
+.icon-action:hover{background:#f3f6fa;color:#40536b}
+.icon-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.folder-title-row .icon-action{position:relative;z-index:1;width:24px;height:24px;padding:0}
+.folder-body{border-top:1px solid #e7ebf1;padding:3px 0}
+.folder-empty{margin:0;padding:9px 10px;color:#607087;font-size:11px}
+.folder-actions{display:flex;align-items:center;gap:3px;flex:none}
+.folder-actions .open-folder{background:#f1f5ff;color:#3158ad}
+.folder-actions .open-folder:hover{background:#e7eeff;color:#244b9c}
+.folder-actions .open-folder:disabled{background:#f7f9fc;color:#a5afbc;cursor:default}
+.open-folder-control{position:relative}
+.open-folder-hint{position:absolute;z-index:3;inset-block-start:100%;inset-inline-end:0;width:max-content;padding:5px 8px;border-radius:5px;background:#263447;color:white;font-size:11px;visibility:hidden}
+.open-folder-control:not([data-hint-dismissed]):is(:hover,:has(.open-folder:focus-visible)) .open-folder-hint{visibility:visible}
+.folder-actions .delete:hover{background:#fff2f2;color:#a84752}
+.folder-tabs{margin:0;padding:0;list-style:none}
+.tab{border-bottom:1px solid #f0f2f5}
+.tab:last-child{border-bottom:0}
+.favicon{display:grid;place-items:center;flex:none;width:19px;height:19px;border:1px solid #e7ebf1;border-radius:5px;background:#f7f9fc;color:#596a7f;font-size:9px;font-weight:700}
+.open-tab{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:5px 10px;border:0;background:transparent;color:inherit;text-align:start}
+.open-tab:hover{background:#f7f9fc;color:#315fca}
+.open-tab:focus-visible{outline-offset:-2px}
+.open-tab svg{flex:none;width:14px;height:14px;fill:none;stroke:#607087;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab-info{flex:1;min-width:0}
+.tab-title,.domain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-title{font-size:12px}.domain{margin-top:2px;color:#607087;font-size:11px}
+.rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0;margin:0}
+.rename input{flex:1;width:1px;min-width:0;height:28px;padding:0 8px;border:1px solid #aebfe0;border-radius:6px;background:#fff;color:#263447;font-size:12px}
+.rename input:focus{outline:2px solid #315fca;outline-offset:1px;border-color:#315fca}
+.rename .icon-action{padding:0;border:1px solid #dce4ef;background:white;color:#52637b}
+.rename .icon-action:hover{background:#f5f7fb}
+.rename .icon-action svg{width:16px;height:16px}
+.rename .save{border-color:#315fca;background:#315fca;color:white}
+.rename .save:hover{background:#274fae}
+.status-footer{flex:none;min-height:31px;padding:6px 12px;border-top:1px solid #e7ebf1;background:#f7f9fc;color:#202b3b;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.modal{width:min(calc(100% - 32px),310px);padding:14px;border:1px solid #e7ebf1;border-radius:10px;background:white;color:inherit;box-shadow:0 15px 45px #101b2b30}
+.modal::backdrop{background:#18243855}
+.modal-title{font-weight:700}.modal-copy{margin:7px 0 13px;color:#607087;font-size:12px;line-height:1.6}
+.modal-actions{display:flex;justify-content:flex-end;gap:6px}
+.modal-actions button{min-height:30px;padding:0 10px;border:1px solid #e1e6ed;border-radius:6px;background:white;color:#607087;font-size:12px}
+.modal-actions .danger{border-color:#b42318;background:#b42318;color:white}
+@media(max-width:350px){
+ .head,.main,.status-footer{padding-inline:8px}.folder-head{padding-inline:5px}.folder-actions{gap:1px}.open-tab{gap:6px;padding-inline:8px}
+ .created-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+</style>
+</head>
+<body>
+<details class="preview-fixture">
+  <summary>仅预览 · 模拟窗口</summary>
+  <label><span id="mock-active-label">当前活动标签页</span><select id="mock-active-tab" aria-labelledby="mock-active-label" aria-describedby="mock-window-info"></select><span id="mock-window-info"></span></label>
+</details>
+<div class="app">
+<header class="head">
+  <div class="brand">
+    <button type="button" class="icon-action" id="settings-back" aria-label="返回标签收纳" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <strong id="heading" role="heading" aria-level="1">TabDepot</strong>
+    <button type="button" class="icon-action" id="settings-button" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM9.5 3h5l.6 2.6 2 .9 2.4-.9 2 3.5-1.9 1.8v2.2l1.9 1.8-2 3.5-2.4-.9-2 .9-.6 2.6h-5l-.6-2.6-2-.9-2.4.9-2-3.5 1.9-1.8v-2.2L2.5 9.1l2-3.5 2.4.9 2-.9z"/></svg></button>
+  </div>
+  <div class="toolbar" id="toolbar">
+    <span id="collect-scope">收纳当前窗口</span>
+    <div class="collect-actions" role="group" aria-labelledby="collect-scope" aria-describedby="capacity-hint">
+      <button type="button" class="collect" data-collect="window">全部</button>
+      <button type="button" class="collect" data-collect="left">左侧</button>
+      <button type="button" class="collect" data-collect="right">右侧</button>
+    </div>
+    <label class="setting-row collect-include"><span>包含当前标签页（左／右）</span><span class="setting-switch"><input id="collect-include-current" type="checkbox" role="switch" checked><span></span></span></label>
+    <p class="collect-help" id="capacity-hint" hidden></p>
+  </div>
+</header>
+<main class="main" id="main">
+  <div class="folder-list" id="folders"></div>
+</main>
+<section class="main" id="settings" hidden>
+  <div class="menu-settings">
+    <label class="setting-row"><span>标签栏右键菜单</span><span class="setting-switch"><input id="toggle-menu" type="checkbox" role="switch" aria-describedby="menu-status" checked><span></span></span></label>
+    <span id="menu-status" role="status">Chrome 右键菜单权限未授予</span>
+    <button type="button" id="grant-menu">授予 Chrome 权限</button>
+  </div>
+  <label class="setting-row"><span>右键收纳后打开空白标签页</span><span class="setting-switch"><input type="checkbox" role="switch" checked><span></span></span></label>
+</section>
+<footer class="status-footer" id="status" role="status" aria-live="polite" aria-atomic="true"></footer>
+</div>
+<dialog class="modal" id="modal" aria-labelledby="modal-title" aria-describedby="modal-copy"></dialog>
+<script nonce="opendesk-preview">
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var folderSvg='<svg viewBox="0 0 24 24"><path d="M3 6.5h7l2 2H21v10H3z"/></svg>';
+var editSvg='<svg viewBox="0 0 24 24"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM14.5 6l3.5 3.5"/></svg>';
+var checkSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+var cancelSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+var folderOpenSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h7l2 2H21l-2 9H4l-1-11Z"/><path d="M3 7.5V5a1 1 0 0 1 1-1h5l2 2h4"/></svg>';
+var tabOpenSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+var trashSvg='<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="m6 7 1 13h10l1-13M9 7V4h6v3"/></svg>';
+var chevronSvg='<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
+var hosts=['github.com','developer.chrome.com','react.dev','figma.com','docs.example.com','web.dev','developer.mozilla.org','typescriptlang.org','notion.so','google.com'];
+var defs=[
+['g1',null,1,16,30,8],
+['g2','Chrome 扩展开发',1,11,8,20],
+['g3',null,2,18,20,100],
+['g4','OpenDesk',1,15,45,1],
+['g5',null,2,14,10,3],
+['g6',null,3,10,20,8],
+['g7','技术资料',1,13,10,20],
+['g8',null,2,9,30,1],
+['g9',null,4,16,40,3],
+['g10',null,1,9,50,1],
+['g11','AI 研发',2,17,0,3],
+['g12',null,5,8,15,8],
+['g13','旧空目录',6,9,0,0]
+];
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function makeTabs(gid,n){
+ var out=[];
+ for(var i=0;i<n;i++){
+  var title=(gid==='g3'&&i<2)?'重复标题 · OpenDesk 官方文档':
+   (gid==='g1'&&i===0)?'OpenDesk Browser · TabDepot R1.5 目录与时间线整合设计评审':
+   (gid==='g2'&&i===0)?'Chrome Extensions API：Tabs、TabGroups、Sessions 完整开发文档':
+   '参考网页 '+(i+1)+' · '+gid.toUpperCase();
+  var host=(gid==='g2'&&i===0)?'very-long-documentation-subdomain.developer.chrome.com':hosts[(i+Number(gid.replace('g','')))%hosts.length];
+  out.push({title:title,host:host,mark:host[0].toUpperCase(),url:'https://'+host+'/'+gid+'/'+(i+1)});
+ }
+ return out;
+}
+var previewDate=new Date();
+var folders=defs.map(function([id,name,daysAgo,hour,minute,count]){
+ var date=new Date(previewDate);
+ date.setDate(date.getDate()-daysAgo);
+ date.setHours(hour,minute,0,0);
+ return {id:id,name:name,createdAt:date.toISOString(),tabs:makeTabs(id,count)};
+});
+var openTabs=makeTabs('g100',12),expandedFolder=foldersByCreatedAt().find(function(folder){return folder.tabs.length})?.id??null;
+openTabs[9]={title:'浏览器设置'};
+var activeTab=openTabs[5];
+var editing=null,dialogAction=null,modalReturnFocus=null,nextFolder=1;
+var scopeNames={left:'左侧',right:'右侧',window:'当前窗口'};
+function formatDay(date){
+ var year=date.getFullYear();
+ return (year===previewDate.getFullYear()?'':year+'年')+(date.getMonth()+1)+'月'+date.getDate()+'日';
+}
+function formatTime(s){
+ var date=new Date(s);
+ return formatDay(date)+' '+String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
+}
+function folderName(folder){
+ if(folder.name)return folder.name;
+ var date=new Date(folder.createdAt),hour=date.getHours();
+ var period=hour<6?'凌晨':hour<12?'上午':hour<18?'下午':'晚上';
+ return formatDay(date)+period+'收纳';
+}
+function announce(s){$('status').textContent=s}
+function folderControl(id,selector){
+ var folder=document.querySelector('[data-folder="'+id+'"]');
+ return folder&&folder.querySelector(selector);
+}
+function focusFolder(id,selector='.folder-toggle'){
+ var target=folderControl(id,selector)||document.querySelector('button.folder-toggle')||document.querySelector('[data-collect="window"]');
+ target.focus();
+}
+function tabHtml(tab,index,folderId){
+ var title=esc(tab.title),host=esc(tab.host);
+ var action=' data-action="open-tab" data-id="'+folderId+'" data-index="'+index+'"';
+ var label=' aria-label="在后台打开：'+title+'（'+host+'）"';
+ return '<li class="tab"><button type="button" class="open-tab"'+action+label+'><span class="favicon" aria-hidden="true">'+esc(tab.mark)+'</span>'+
+  '<span class="tab-info"><span class="tab-title" title="'+title+'">'+title+'</span><span class="domain" title="'+host+'">'+host+'</span></span>'+
+  tabOpenSvg+'</button></li>';
+}
+function renameForm(folder){
+ return '<form class="rename" data-form="rename" data-id="'+folder.id+'">'+
+  '<input maxlength="32" value="'+esc(folderName(folder))+'" aria-label="编辑目录名称" autocomplete="off" spellcheck="false">'+
+  '<button class="icon-action save" type="submit" aria-label="保存目录名称" title="保存（Enter）">'+checkSvg+'</button>'+
+  '<button class="icon-action" type="button" data-action="cancel-rename" aria-label="取消编辑目录名称" title="取消（Esc）">'+cancelSvg+'</button></form>';
+}
+function folderHtml(f){
+ var id=f.id,opened=id===expandedFolder,isEditing=id===editing;
+ var name=esc(folderName(f)),count=f.tabs.length;
+ var icon='<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span>';
+ var scope=f.scope?'<span class="folder-scope">· '+scopeNames[f.scope]+'</span>':'';
+ var meta='<span class="folder-meta" id="meta-'+id+'"><span class="created-label">创建于 </span><time datetime="'+f.createdAt+'" title="创建时间">'+formatTime(f.createdAt)+'</time> <span class="folder-count">· '+count+' 页</span> '+scope+'</span>';
+ var toggle=' data-action="toggle-folder" data-id="'+id+'" aria-expanded="'+opened+'" aria-controls="contents-'+id+'"';
+ var title=isEditing?renameForm(f):
+  '<div class="folder-title-row"><button class="folder-toggle"'+toggle+' aria-describedby="meta-'+id+'" title="'+name+'">'+
+  '<span class="folder-name">'+name+'</span></button>'+
+  '<button class="icon-action" data-action="rename-folder" data-id="'+id+'" aria-label="修改目录名称" title="修改名称">'+editSvg+'</button></div>';
+ var summary='<div class="folder-summary">'+icon+'<div class="folder-info">'+title+meta+'</div>'+
+  (isEditing?'':'<span class="chevron" aria-hidden="true">'+chevronSvg+'</span>')+'</div>';
+ var actions='';
+ if(!isEditing){
+  if(opened)actions+='<button class="icon-action delete" data-action="delete-folder" data-id="'+id+'" aria-label="删除目录" title="删除目录">'+trashSvg+'</button>';
+  var hintId='open-folder-hint-'+id;
+  actions+='<div class="open-folder-control"><button type="button" class="icon-action open-folder" data-action="open-folder" data-id="'+id+'" aria-label="打开整个目录：'+name+'（'+count+' 个网页）" aria-describedby="'+hintId+'"'+(count?'':' disabled')+'>'+folderOpenSvg+'</button>'+
+   '<span class="open-folder-hint" role="tooltip" id="'+hintId+'">'+(count?'打开全部网页，完成后移除目录':'空目录，没有可打开的网页')+'</span></div>';
+ }
+ var body='';
+ if(opened)body=count?'<ul class="folder-tabs">'+f.tabs.map(function(tab,index){return tabHtml(tab,index,id)}).join('')+'</ul>':'<p class="folder-empty">此目录还没有保存的网页</p>';
+ return '<section class="folder" data-folder="'+id+'" data-created-at="'+f.createdAt+'"><div class="folder-head">'+summary+
+  (actions?'<div class="folder-actions">'+actions+'</div>':'')+'</div><div class="folder-body" id="contents-'+id+'"'+(opened?'':' hidden')+'>'+body+'</div></section>';
+}
+function foldersByCreatedAt(){
+ return folders.slice().sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});
+}
+function renderMockWindow(){
+ var select=$('mock-active-tab');
+ select.innerHTML=openTabs.map(function(tab,index){
+  var edge=index===0?'（最左）':index===openTabs.length-1?'（最右）':'';
+  return '<option value="'+index+'">'+(index+1)+'. '+esc(tab.title)+edge+'</option>';
+ }).join('')||'<option>没有标签页</option>';
+ select.disabled=!openTabs.length;
+ if(activeTab)select.selectedIndex=openTabs.indexOf(activeTab);
+ $('mock-window-info').textContent='当前窗口 '+openTabs.length+' 页';
+}
+function render(){
+ renderMockWindow();
+ var hint=$('capacity-hint');
+ hint.hidden=folders.length<20;
+ hint.textContent=hint.hidden?'':folders.some(folder=>!folder.name)?
+  '已达 20 个目录。继续收纳会替换最早的未命名目录。':'已达 20 个目录。请先整理现有目录。';
+ $('folders').innerHTML=foldersByCreatedAt().map(folderHtml).join('');
+}
+function openModal(title,copy,label,fn){
+ dialogAction=fn;modalReturnFocus=document.activeElement;
+ $('modal').innerHTML='<div class="modal-title" id="modal-title">'+esc(title)+'</div><div class="modal-copy" id="modal-copy">'+esc(copy)+'</div><div class="modal-actions"><button data-action="cancel-modal" autofocus>取消</button><button class="danger" data-action="confirm-modal">'+esc(label)+'</button></div>';
+ $('modal').showModal();
+ $('modal').querySelector('[autofocus]').focus();
+}
+function closeModal(restoreFocus){
+ var target=modalReturnFocus;dialogAction=null;modalReturnFocus=null;$('modal').close();$('modal').innerHTML='';
+ if(restoreFocus!==false&&target&&target.isConnected)target.focus();
+}
+function findFolder(id){return folders.find(function(folder){return folder.id===id})}
+function removeFolder(folder){
+ folders=folders.filter(function(saved){return saved!==folder});
+ if(expandedFolder===folder.id)expandedFolder=null;
+ if(editing===folder.id)editing=null;
+}
+function openFolder(folder){
+ if(!folder||!folder.tabs.length)return;
+ var row=document.querySelector('[data-folder="'+folder.id+'"]');
+ var neighbor=row.nextElementSibling||row.previousElementSibling;
+ var restored=folder.tabs.map(function(tab){return {...tab}});
+ openTabs.push(...restored);
+ activeTab=activeTab||restored[0];
+ removeFolder(folder);
+ render();
+ focusFolder(neighbor?neighbor.dataset.folder:folder.id);
+ announce('已打开整个目录 · '+folder.tabs.length+' 个网页');
+}
+function openTab(folder,index){
+ var tab=folder?.tabs[index];
+ if(!tab)return;
+ var restored={...tab};
+ openTabs.push(restored);
+ activeTab=activeTab||restored;
+ renderMockWindow();
+ announce('已在后台打开 1 个网页。');
+}
+function deleteFolder(folder){
+ openModal('删除这个目录？','将删除「'+folderName(folder)+'」及其收纳记录，已打开的网页会保留。','删除目录',function(){
+  removeFolder(folder);
+  render();
+  focusFolder(folder.id);
+  announce('已删除目录');
+ });
+}
+function saveFolder(scope,tabs,skipped){
+ if(folders.length>=20){
+  var oldest=foldersByCreatedAt().findLast(folder=>!folder.name);
+  if(!oldest){announce('目录已满，请先整理现有目录。');return false}
+  removeFolder(oldest);
+ }
+ var folder={id:'f'+nextFolder++,name:null,createdAt:new Date().toISOString(),scope:scope,tabs:tabs};
+ folders.unshift(folder);
+ expandedFolder=folder.id;render();
+ $('main').scrollTop=0;
+ announce('已收纳 '+tabs.length+' 个网页'+(skipped?' · 跳过 '+skipped+' 个标签页':'')+' · '+folderName(folder));
+ return true;
+}
+function selectedTabs(scope,includeCurrent){
+ if(scope==='window')return openTabs;
+ var activeIndex=openTabs.indexOf(activeTab);
+ if(activeIndex<0)return null;
+ return scope==='left'?openTabs.slice(0,activeIndex+Number(includeCurrent)):openTabs.slice(activeIndex+Number(!includeCurrent));
+}
+function collect(scope){
+ var includeCurrent=scope!=='window'&&$('collect-include-current').checked;
+ var selected=selectedTabs(scope,includeCurrent);
+ if(!selected){announce('当前标签页已变化，请再试一次。');return}
+ var scopeLabel=scope==='window'?'当前窗口':'当前标签页'+(includeCurrent?'及其':'')+scopeNames[scope];
+ var tabs=selected.filter(function(tab){return tab.url});
+ if(!tabs.length){announce(scopeLabel+'没有可收纳的网页。');return}
+ saveFolder(scope,tabs,selected.length-tabs.length);
+}
+function showSettings(open){
+ $('main').hidden=$('toolbar').hidden=$('settings-button').hidden=open;
+ $('settings').hidden=$('settings-back').hidden=!open;
+ $('heading').textContent=open?'设置':'TabDepot';
+ (open?$('settings-back'):$('settings-button')).focus();
+}
+function finishRename(){
+ var id=editing;
+ editing=null;render();
+ focusFolder(id,'[data-action="rename-folder"]');
+}
+document.addEventListener('click',function(e){
+ var el=e.target.closest('[data-action]');if(!el)return;
+ var a=el.dataset.action,id=el.dataset.id;
+ if(a==='toggle-folder'){expandedFolder=expandedFolder===id?null:id;render();focusFolder(id)}
+ else if(a==='open-folder')openFolder(findFolder(id));
+ else if(a==='open-tab'&&e.detail<=1)openTab(findFolder(id),Number(el.dataset.index));
+ else if(a==='delete-folder')deleteFolder(findFolder(id));
+ else if(a==='rename-folder'){
+  editing=id;render();
+  var input=folderControl(id,'.rename input');input.focus();input.select();
+ }
+ else if(a==='cancel-rename')finishRename();
+ else if(a==='cancel-modal')closeModal();
+ else if(a==='confirm-modal'){var fn=dialogAction;closeModal(false);if(fn)fn()}
+});
+document.addEventListener('submit',function(e){
+ var form=e.target.closest('[data-form]');if(!form)return;e.preventDefault();
+ var input=form.querySelector('input'),name=input.value.trim();
+ var folder=findFolder(form.dataset.id),normalized=name.toLowerCase();
+ var unchanged=folder&&folderName(folder).toLowerCase()===normalized;
+ if(folder&&!name){announce('名称不能为空');input.focus();return}
+ if(name&&!unchanged&&folders.some(function(saved){return folderName(saved).toLowerCase()===normalized})){
+  announce('目录名称已存在');input.focus();input.select();return;
+ }
+ folder.name=name;
+ finishRename();
+ announce('名称已更新');
+});
+document.querySelectorAll('[data-collect]').forEach(function(button){
+ button.addEventListener('click',function(e){
+  if(e.detail>1)return;
+  collect(button.dataset.collect);
+ });
+});
+$('mock-active-tab').addEventListener('change',function(e){
+ activeTab=openTabs[e.currentTarget.selectedIndex];
+});
+$('settings-button').addEventListener('click',function(){showSettings(true)});
+$('settings-back').addEventListener('click',function(){showSettings(false)});
+var menuGranted=false;
+function renderMenu(enabled){
+ $('toggle-menu').checked=enabled;
+ $('menu-status').textContent=enabled?(menuGranted?'已注册到 Chrome 标签栏':'Chrome 右键菜单权限未授予'):'';
+ $('grant-menu').hidden=menuGranted||!enabled;
+}
+$('toggle-menu').addEventListener('change',function(e){
+ renderMenu(e.currentTarget.checked);
+});
+$('grant-menu').addEventListener('click',function(){
+ menuGranted=true;
+ renderMenu(true);
+ $('toggle-menu').focus();
+});
+$('modal').addEventListener('cancel',function(e){e.preventDefault();closeModal()});
+function resetOpenFolderHint(e){
+ var control=e.target.closest('.open-folder-control');
+ if(control&&!control.contains(e.relatedTarget))control.removeAttribute('data-hint-dismissed');
+}
+document.addEventListener('pointerover',resetOpenFolderHint);
+document.addEventListener('focusin',resetOpenFolderHint);
+document.addEventListener('keydown',function(e){
+ if(e.repeat&&(e.key==='Enter'||e.key===' ')&&e.target.closest('[data-collect],[data-action="open-tab"]')){
+  e.preventDefault();return;
+ }
+ if(e.key!=='Escape'||e.isComposing||dialogAction)return;
+ if(!$('settings').hidden){showSettings(false);return}
+ if(editing){finishRename();return}
+ var hints=document.querySelectorAll('.open-folder-control:not([data-hint-dismissed]):is(:hover,:has(.open-folder:focus-visible))');
+ if(hints.length){
+  hints.forEach(function(control){control.setAttribute('data-hint-dismissed','')});
+  return;
+ }
+ if(expandedFolder!==null){var id=expandedFolder;expandedFolder=null;render();focusFolder(id)}
+});
+render();
+})();
+</script>
+</body>
+</html>

@@ -1,11 +1,11 @@
 // ==OpenDeskParams==
 // @version 1
-// @param text query "搜索关键词" required minLength=1 maxLength=120
+// @param text query "搜索关键词" required minLength=1 maxLength=120 placeholder="输入要搜索的内容"
 // @param number limit "结果数量" required const=3 default=3
-// @param switch showExecutionTab "显示执行标签页" default=true
+// @param switch showExecutionTab "显示执行标签页" default=true description="关闭后仍会搜索，执行时不会主动切换到该标签页。"
 // ==/OpenDeskParams==
 
-// Fixed Controller Task. Homepage: one visible search; other Baidu pages: one same-origin navigation.
+// Fixed Controller Task. Classic homepage: one visible search. Other Baidu pages: one same-origin navigation.
 // Locator operations are ISOLATED DOM actions, not operating-system keyboard/mouse events.
 async function main() {
   const query = params?.query;
@@ -84,12 +84,13 @@ async function main() {
   try {
     if (params.showExecutionTab !== false) await page.bringToFront();
     if (blocked(await readBody())) return result('blocked');
-    if (homepage) {
-      // Both IDs were observed in the real homepage; the legacy field is hidden on the new UI.
-      const modern = await visibleControl('#chat-textarea',false);
-      const fieldSelector = modern ? '#chat-textarea' : '#kw';
-      const buttonSelector = fieldSelector === '#chat-textarea' ? '#chat-submit-button' : '#su';
-      const field = modern || await visibleControl(fieldSelector);
+    // Updating the modern textarea through the isolated DOM does not reliably
+    // enable its submit button. Choose exact same-origin navigation before any
+    // form action. A failed or unacknowledged click is never a fallback trigger.
+    if (homepage && !await visibleControl('#chat-textarea',false)) {
+      const fieldSelector = '#kw';
+      const buttonSelector = '#su';
+      const field = await visibleControl(fieldSelector);
       record('input','before',{locator:fieldSelector,value:await field.inputValue(),url:url.href,...await observeDocument()});
       record('input','started',{locator:fieldSelector});
       await field.fill(query,{timeout:10000});
@@ -100,8 +101,7 @@ async function main() {
       record('click','started',{locator:buttonSelector,url:await page.url()});
       // The observed Baidu homepage changes history inside the same document.
       // A cross-document replacement remains fenced rather than replaying this click.
-      // Baidu may retain a hidden homepage form while rendering its modern
-      // search controls. Resolve the single visible button after the redraw.
+      // Resolve the single visible button again after the redraw.
       await (await visibleControl(buttonSelector)).click({timeout:10000});
       record('click','returned',{locator:buttonSelector});
       const deadline=Date.now()+12000;

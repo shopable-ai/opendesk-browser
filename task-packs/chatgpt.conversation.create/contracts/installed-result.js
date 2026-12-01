@@ -7,7 +7,7 @@ import {decodeValue} from '../../../src/platform/page-port/codec.js';
 import {validateChatGPTCreateResult} from './result-v2.js';
 
 const TASK_ID='chatgpt.conversation.create';
-const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2']);
+const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2','0.2.3']);
 const ORIGIN='https://chatgpt.com';
 const ROOT=ORIGIN+'/';
 const failIdentity=(code,message)=>{throw Object.assign(new Error(message),{code});};
@@ -28,7 +28,7 @@ function verify(value,request,run){
   const checked=validateChatGPTCreateResult(value,request.args);
   // The immutable 0.2.2 script can fall back to DOM turn keys. Those keys
   // cannot certify official B messages, even when its messageConfirmed is true.
-  if(checked.send&&request.installation.version==='0.2.2'&&
+  if(checked.send&&['0.2.2','0.2.3'].includes(request.installation.version)&&
     ![checked.userMessageRef,checked.assistantMessageRef].every(id=>
       /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id)))
     fail('The reviewed 0.2.2 result requires official B message UUIDs, not local turn references');

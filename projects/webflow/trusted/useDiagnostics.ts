@@ -1,0 +1,268 @@
+import * as React from 'react';
+import {flushSync} from 'react-dom';
+
+export type DiagnosticEvent = {
+ time: number; sequence: number; stage: string; status: string; code?: string; evidence: string;
+ roundAlias?: string; candidateAlias?: string; requestId?: string;
+};
+export type DiagnosticRequest = {
+ requestId: string; candidateAlias?: string; state: string; approvedAt?: number; approvalMode?: string;
+ webReady?: boolean; claimedAt?: number; runId?: string; resultId?: string; runCheckedAt?: number;
+ resultCheckedAt?: number; code?: string; blockedAt?: number; runState?: string; resultState?: string; historical?: boolean;
+ queryState?: 'unknown'; roundAlias?: string;
+};
+export type DiagnosticSnapshot = {
+ fence: string; checkedAt: number;
+ probe: {
+  state: 'ready' | 'disconnected' | 'not-applicable' | 'unknown'; checkedAt: number;
+  sourceAlias?: string; documentAlias?: string; reason?: string; recoveryAllowed?: boolean; recoveryReason?: string;
+  coverage?: 'continuous' | 'interrupted' | 'unknown'; coverageThrough?: number;
+  runtimeCurrent?: boolean;
+ };
+ events: DiagnosticEvent[]; requests: DiagnosticRequest[]; targetUnavailable?: boolean;
+};
+type ReadResult<T> = {ok: boolean; data?: T; error?: unknown};
+export type DiagnosticsController = {
+ readDiagnostics?: () => Promise<ReadResult<DiagnosticSnapshot>>;
+ verifyDiagnostics?: (fence: string) => ReadResult<{validUntil: number}> | Promise<ReadResult<{validUntil: number}>>;
+ subscribeDiagnostics?: (listener: () => void) => () => void;
+ subscribeBridgeContext?: (listener: () => void) => (() => void) | void;
+};
+export type DiagnosticTarget = {
+ requestId?: string;
+ documentAlias?: string;
+ unavailable?: boolean;
+ stopOnContextChange?: boolean;
+};
+const POLL = 5_000;
+const FRESH = 10_000;
+type View = {
+ controller?: DiagnosticsController | null; intent?: DiagnosticTarget;
+ requestId?: string; targetCleared?: boolean; snapshot?: ReturnType<typeof project>;
+ validUntil?: number; probeExpired?: boolean; coverageExpired?: boolean; busy?: boolean;
+ issue?: 'unavailable' | 'range' | 'timeout'; issueCode?: string;
+};
+
+export const diagnosticId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_:.~-]{1,160}$/.test(value) ? value : undefined;
+const observedCodes = new Set(['no-task-protocol','quoted-task-protocol','missing-task-marker','multiple-task-blocks',
+ 'invalid-task-json','invalid-task-fields','invalid-task-protocol','collector-unavailable','collector-discontinuity']);
+export const diagnosticCode = (value: unknown) => typeof value === 'string' &&
+ (/^E_[A-Z0-9_]{1,64}$/.test(value) || observedCodes.has(value)) ? value : undefined;
+const token = (value: unknown) => typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value) ? value : 'unknown';
+const timestamp = (value: number | undefined) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+const flag = (value: boolean | undefined) => typeof value === 'boolean' ? value : undefined;
+
+function project({checkedAt, probe, events, requests, targetUnavailable}: DiagnosticSnapshot) {
+ // Keep the opaque fence and any extra Host response properties out of React state.
+ return {
+  checkedAt: timestamp(checkedAt)??NaN, targetUnavailable: flag(targetUnavailable),
+  probe: {
+   state: token(probe.state), checkedAt: timestamp(probe.checkedAt)??NaN,
+   sourceAlias: diagnosticId(probe.sourceAlias), documentAlias: diagnosticId(probe.documentAlias),
+   reason: diagnosticCode(probe.reason), recoveryReason: diagnosticCode(probe.recoveryReason),
+   recoveryAllowed: flag(probe.recoveryAllowed), coverage: token(probe.coverage),
+   coverageThrough: timestamp(probe.coverageThrough), runtimeCurrent: flag(probe.runtimeCurrent),
+  },
+  events: events.filter(Boolean).map(event => ({
+   time: timestamp(event.time)??NaN, sequence: Number.isSafeInteger(event.sequence)?event.sequence:NaN,
+   stage: token(event.stage), status: token(event.status), code: diagnosticCode(event.code), evidence: token(event.evidence),
+   roundAlias: diagnosticId(event.roundAlias), candidateAlias: diagnosticId(event.candidateAlias), requestId: diagnosticId(event.requestId),
+  })),
+  requests: requests.filter(row => row && diagnosticId(row.requestId)).map(row => ({
+   requestId: row.requestId, candidateAlias: diagnosticId(row.candidateAlias), state: token(row.state),
+   roundAlias: diagnosticId(row.roundAlias), queryState: row.queryState==='unknown' ? 'unknown' as const : undefined,
+   approvedAt: timestamp(row.approvedAt), approvalMode: row.approvalMode ? token(row.approvalMode) : undefined,
+   claimedAt: timestamp(row.claimedAt), webReady: flag(row.webReady), historical: flag(row.historical),
+   runId: diagnosticId(row.runId), resultId: diagnosticId(row.resultId), runCheckedAt: timestamp(row.runCheckedAt),
+   resultCheckedAt: timestamp(row.resultCheckedAt), code: diagnosticCode(row.code), blockedAt: timestamp(row.blockedAt),
+   runState: row.runState ? token(row.runState) : undefined, resultState: row.resultState ? token(row.resultState) : undefined,
+  })),
+ };
+}
+
+function retainFacts(next: ReturnType<typeof project>, previous?: ReturnType<typeof project>) {
+ if (!previous || !next.probe.documentAlias || next.probe.documentAlias!==previous.probe.documentAlias) return next;
+ if (next.probe.state==='unknown'&&next.probe.reason==='E_BRIDGE_TIMEOUT'&&previous.probe.state==='ready') {
+  next.probe.state='ready';
+  next.probe.checkedAt=previous.probe.checkedAt;
+ }
+ for (const row of next.requests) {
+  const old=previous.requests.find(item=>item.requestId===row.requestId&&item.historical===row.historical);
+  if (!old?.runId || row.runState==='conflict') continue;
+  if (row.runState==='blocked'||row.state==='dispatch-blocked'||row.runId&&row.runId!==old.runId) {
+   row.runState='conflict';row.runId=undefined;row.resultId=undefined;
+   continue;
+  }
+  if (!row.runId) {
+   row.runId=old.runId;row.runState=old.runState;row.runCheckedAt=old.runCheckedAt;row.queryState='unknown';
+  }
+  if (row.runId && old.resultId && row.resultId && row.resultId!==old.resultId) {
+   row.resultState='conflict';row.resultId=undefined;
+  }
+ }
+ return next;
+}
+
+export function useDiagnostics(controller: DiagnosticsController | null, intent: DiagnosticTarget | null, repairFocus: () => void) {
+ const [view, setView] = React.useState<View>({});
+ const life = React.useRef<{refresh: () => void; canQuery: (id: string) => boolean} | null>(null);
+ React.useLayoutEffect(() => {
+  if (!intent || !controller?.readDiagnostics || !controller.verifyDiagnostics || !controller.subscribeDiagnostics) {
+   setView({controller, intent:intent??undefined, issue: 'unavailable'});
+   return;
+  }
+  if (intent.unavailable) {
+   setView({controller, intent, issue: 'range', targetCleared: Boolean(intent.requestId)});
+   return;
+  }
+  let active = true, subscribing = true, generation = 0;
+  let contextChanged = false;
+  const requestId = intent.requestId;
+  let cancelRead: (() => void) | undefined;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  let lease = 0;
+  let lastSnapshot: View['snapshot'];
+  const scrub = (issue?: View['issue'], issueCode?: string) => {
+   generation++;
+   cancelRead?.();
+   cancelRead = undefined;
+   clearTimeout(expiry);
+   lease = 0;
+   lastSnapshot = undefined;
+   setView({controller, intent, targetCleared: Boolean(requestId), issue, issueCode});
+   repairFocus();
+  };
+  const loseScope = (issueCode?: string) => scrub('range',issueCode);
+  const invalidate = () => {
+   if (!active) return;
+   if (subscribing) loseScope();
+   else flushSync(() => loseScope());
+   queueMicrotask(() => void refresh());
+  };
+  const refresh = async () => {
+   if (!active || contextChanged || cancelRead) return;
+   if (lease && Date.now() >= lease) loseScope();
+   const ticket = generation, deadline = Date.now() + POLL;
+   const stillCurrent = () => active && generation === ticket;
+   const cancelled = Symbol();
+   const timedOut = Symbol();
+   let timer: ReturnType<typeof setTimeout>;
+   const stop = new Promise<typeof cancelled | typeof timedOut>(resolve => {
+    cancelRead = () => resolve(cancelled);
+    timer = setTimeout(() => resolve(timedOut), POLL);
+   });
+   const beforeApply = () => {
+    if (!stillCurrent()) return false;
+    // A delayed timer must never allow a reply from an expired permission window.
+    if (lease && Date.now() >= lease) {
+     flushSync(() => loseScope());
+     return false;
+    }
+    return true;
+   };
+   const timeout = () => flushSync(() => loseScope('E_BRIDGE_TIMEOUT'));
+   setView(current => ({...(current.intent===intent?current:{}), controller, intent, busy:true}));
+   try {
+    // The unselected Host read is scoped to its active document. Passing an
+    // explicit Request here could fall back to another document's history.
+    const read = await Promise.race([controller.readDiagnostics!(), stop]);
+    if (!beforeApply() || read === cancelled) return;
+    if (read === timedOut || Date.now() >= deadline) { timeout(); return; }
+    if (!read.ok) { flushSync(() => loseScope(diagnosticCode((read.error as {code?:unknown})?.code))); return; }
+    const snapshot = read.data;
+    if (typeof snapshot?.fence !== 'string' || !snapshot.fence || !snapshot.probe ||
+     !Array.isArray(snapshot.events) || !Array.isArray(snapshot.requests)) { flushSync(() => loseScope()); return; }
+    const verified = await Promise.race([controller.verifyDiagnostics!(snapshot.fence), stop]);
+    if (!beforeApply() || verified === cancelled) return;
+    if (verified === timedOut || Date.now() >= deadline) { timeout(); return; }
+    const validUntil = verified.ok ? verified.data?.validUntil : undefined;
+    const now = Date.now();
+    if (typeof validUntil !== 'number' || !Number.isFinite(validUntil) || validUntil <= now) {
+     flushSync(() => loseScope(diagnosticCode((verified.error as {code?:unknown})?.code))); return;
+    }
+    if (intent.documentAlias && snapshot.probe.documentAlias !== intent.documentAlias) {
+     flushSync(() => loseScope());
+     return;
+    }
+    const projected = project(snapshot);
+    if (requestId) {
+     const row = projected.requests.find(item => item.requestId === requestId && item.historical === false);
+     projected.requests = row ? [row] : [];
+     projected.events = row?.roundAlias ? projected.events.filter(event => event.roundAlias === row.roundAlias &&
+      (!event.requestId || event.requestId === requestId)) : [];
+     projected.targetUnavailable = !row;
+    }
+    lease = validUntil;
+    clearTimeout(expiry);
+    const safeSnapshot = retainFacts(projected,lastSnapshot);
+    lastSnapshot = safeSnapshot;
+    const probeDeadline = safeSnapshot.probe.state === 'ready'
+     ? (Number.isFinite(safeSnapshot.probe.checkedAt) ? safeSnapshot.probe.checkedAt + FRESH : now) : Infinity;
+    const coverageDeadline = snapshot.probe.coverage === 'continuous'
+     ? (safeSnapshot.probe.coverageThrough ?? 0) + FRESH : Infinity;
+    const clockState = (at: number) => ({probeExpired: probeDeadline <= at, coverageExpired: coverageDeadline <= at});
+    const nextDeadline = (at: number) => Math.min(probeDeadline > at ? probeDeadline : Infinity,
+     coverageDeadline > at ? coverageDeadline : Infinity, validUntil);
+    const expire = () => {
+     if (!stillCurrent() || lease !== validUntil) return;
+     const at = Date.now();
+     if (at >= validUntil) { flushSync(() => loseScope()); return; }
+     setView(current => ({...current,...clockState(at)}));
+     expiry = setTimeout(expire, nextDeadline(at) - at);
+    };
+    if (requestId && (safeSnapshot.targetUnavailable || !safeSnapshot.requests.some(row=>row.requestId===requestId))) repairFocus();
+    setView({controller, intent, requestId, snapshot:safeSnapshot, validUntil, ...clockState(now)});
+    expiry = setTimeout(expire, nextDeadline(now) - now);
+   } catch {
+    if (beforeApply()) flushSync(() => loseScope());
+   } finally {
+    clearTimeout(timer!);
+    if (stillCurrent()) cancelRead = undefined;
+   }
+  };
+  let unsubscribe: (() => void) | undefined;
+  let unsubscribeContext: (() => void) | void;
+  try {
+   unsubscribe = controller.subscribeDiagnostics(invalidate);
+   if (intent.stopOnContextChange) unsubscribeContext = controller.subscribeBridgeContext?.(() => {
+    contextChanged = true;
+    if (subscribing) loseScope();
+    else flushSync(() => loseScope());
+   });
+  }
+  catch { /* A readable snapshot requires a working invalidation subscription. */ }
+  subscribing = false;
+  if (typeof unsubscribe !== 'function' || intent.stopOnContextChange && typeof unsubscribeContext !== 'function') {
+   active = false;
+   unsubscribe?.();
+   setView({controller, intent, issue: 'unavailable'});
+   return;
+  }
+  life.current = {
+   refresh: () => { void refresh(); },
+   canQuery: id => {
+    if (!active || contextChanged || !lease || Date.now() >= lease) {
+     if (active && lease) loseScope();
+     return false;
+    }
+    return lastSnapshot?.requests.some(row => row.historical === false && row.requestId === id) === true;
+   },
+  };
+  queueMicrotask(() => void refresh());
+  const timer = setInterval(() => void refresh(), POLL);
+  return () => {
+   active = false;
+   lastSnapshot = undefined;
+   life.current = null;
+   cancelRead?.();
+   clearTimeout(expiry);
+   clearInterval(timer);
+   unsubscribe?.();
+   if (typeof unsubscribeContext === 'function') unsubscribeContext();
+   setView({});
+  };
+ }, [controller, intent, repairFocus]);
+ const current = intent && view.intent === intent && view.controller === controller ? view : {};
+ const display = current.validUntil && Date.now() >= current.validUntil ? {issue: 'range' as const} : current;
+ return {...display, refresh: () => life.current?.refresh(), canQueryOriginal: (id: string) => life.current?.canQuery(id) === true};
+}

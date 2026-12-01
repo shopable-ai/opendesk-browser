@@ -10,25 +10,7 @@ export default function VipApp({createDevelopmentControls,serviceDefinition}={})
     return ()=>dispose?.();
   },[createDevelopmentControls,serviceDefinition]);
   return (
-    <main className="ai-vip od-theme-shadcn" aria-label="AI VIP Share 服务连接、会员与网站使用">
-      <Card id="ai-vip-connection" aria-labelledby="ai-vip-connection-title">
-        <CardContent className="ai-vip-section-content">
-          <div className="ai-vip-section-head"><h2 id="ai-vip-connection-title">连接服务</h2>
-            <Button variant="quiet" id="ai-vip-connection-change" type="button" hidden>更换链接</Button>
-          </div>
-          <p id="ai-vip-connection-summary" className="ai-vip-note" hidden></p>
-          <div id="ai-vip-connection-form" className="ai-vip-section-content">
-            <label className="od-form-field" htmlFor="ai-vip-service-link">
-              <span className="od-field-label">服务方提供的链接</span>
-              <input id="ai-vip-service-link" className="od-field" type="url" maxLength="2048" data-sensitive
-                autoComplete="off" spellCheck="false" placeholder="粘贴服务链接或专属激活链接" />
-            </label>
-            <Button variant="primary" size="lg" id="ai-vip-connect" type="button">连接并查看权益</Button>
-            <Button variant="quiet" id="ai-vip-connection-cancel" type="button" hidden>取消更换</Button>
-          </div>
-          <p id="ai-vip-connection-status" className="ai-vip-note" role="status" aria-live="polite">粘贴服务方提供的链接，连接后查看权益；激活前会先供你核对。</p>
-        </CardContent>
-      </Card>
+    <main className="ai-vip od-theme-shadcn" aria-label="AI VIP Share 会员与网站使用">
       <section id="ai-vip-manual-development" className="ai-vip-note" aria-label="本机手测" hidden>
         <Button id="ai-vip-manual-connect" variant="secondary" type="button" aria-describedby="ai-vip-manual-status">连接本机手测服务</Button>
         <p id="ai-vip-manual-status" role="status" aria-live="polite"></p>
@@ -47,10 +29,8 @@ export default function VipApp({createDevelopmentControls,serviceDefinition}={})
             </div>
             <IconButton label="刷新会员信息" id="ai-vip-refresh" className="od-icon-button--quiet ai-vip-refresh" type="button" title="刷新会员信息" aria-label="刷新会员信息" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L21 15"/><path d="M21 20v-5h-5"/></svg></IconButton>
           </div>
-          <p id="ai-vip-member-empty" className="ai-vip-member-empty" hidden>
-            <span id="ai-vip-member-empty-text"></span>{' '}
-            <Button variant="link" size="lg" type="button" id="ai-vip-focus-redeem" hidden>前往兑换</Button>
-          </p>
+          <p id="ai-vip-member-empty" className="ai-vip-member-empty" hidden><span id="ai-vip-member-empty-text"></span></p>
+          <Button variant="secondary" size="lg" type="button" id="ai-vip-member-retry" className="ai-vip-member-retry" hidden>重新查询会员</Button>
           <div id="ai-vip-member-facts" className="ai-vip-member-facts" hidden>
             <p id="ai-vip-metric-label" className="ai-vip-metric-caption">剩余会员时间</p>
           <div className="ai-vip-metric-line">
@@ -73,12 +53,11 @@ export default function VipApp({createDevelopmentControls,serviceDefinition}={})
       <Card id="ai-vip-usage-card" className="ai-vip-redeem" aria-labelledby="ai-vip-redeem-title">
         <CardContent className="ai-vip-section-content">
         <h2 id="ai-vip-redeem-title">网站登录</h2>
-        <p id="ai-vip-usage-help" className="ai-vip-redeem-subtitle" hidden>网页显示未登录时，选择「登录并打开网站」。已有登录时可直接打开网站。</p>
         <p id="ai-vip-login-flow" className="ai-vip-note" role="status" aria-live="polite"></p>
         <Button id="ai-vip-login-recovery" variant="secondary" type="button" hidden aria-describedby="ai-vip-login-flow">刷新网站授权</Button>
       <div id="ai-vip-sites-section" className="ai-vip-sites" hidden>
         <p id="ai-vip-site-source" className="ai-vip-note"></p>
-        <p className="ai-vip-note">登录会替换该网站当前账号。浏览器将请求必要授权；已有网站登录可直接打开。</p>
+        <p className="ai-vip-note">登录会替换该网站当前账号。想保留现有登录时，选择「直接打开网站」。</p>
         <div className="ai-vip-site-content">
           <div id="ai-vip-site-options" className="ai-vip-site-options" role="group" aria-label="选择网站"></div>
           <input id="ai-vip-site-select" type="hidden" defaultValue="" />
@@ -109,14 +88,14 @@ export default function VipApp({createDevelopmentControls,serviceDefinition}={})
         <div id="ai-vip-activation-hint" className="ai-vip-link-hint" hidden>
           <strong>已识别专属激活链接 · 待确认</strong><p id="ai-vip-activation-detail"></p>
         </div>
-        <details id="ai-vip-redeem-details" className="od-disclosure od-disclosure--flat" open><summary>输入激活码</summary>
+        <details id="ai-vip-redeem-details" className="od-disclosure od-disclosure--flat"><summary id="ai-vip-redeem-toggle">输入激活码</summary>
         <form id="ai-vip-redeem-form" className="ai-vip-redeem-form" noValidate hidden>
           <label className="ai-vip-sr-only" htmlFor="ai-vip-redeem-code">激活码</label>
           <div className="ai-vip-redeem-inputs">
             <div className="ai-vip-code-field">
               <input id="ai-vip-redeem-code" className="od-field" type="text" data-sensitive
                 maxLength="120" autoComplete="off" autoCapitalize="none" spellCheck="false"
-                aria-describedby="ai-vip-redeem-status ai-vip-redeem-error" placeholder="输入兑换码或激活码" inputMode="text" disabled />
+                aria-describedby="ai-vip-redeem-status ai-vip-redeem-error" placeholder="输入激活码" inputMode="text" disabled />
               <IconButton label="清空激活码" id="ai-vip-code-clear" className="od-icon-button--quiet ai-vip-code-clear" type="button" title="清空激活码" aria-label="清空激活码" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>
               </IconButton>
@@ -140,7 +119,7 @@ export default function VipApp({createDevelopmentControls,serviceDefinition}={})
           <p id="ai-vip-recovery-status" role="status" aria-live="polite"></p>
           <Button size="lg" id="ai-vip-recovery-check" className="od-button od-button--secondary" type="button" disabled>核对上次兑换</Button>
         </div>
-        <p id="ai-vip-redeem-status" className="ai-vip-note od-field-help" role="status" aria-live="polite">会员服务接入后可使用激活码。</p>
+        <p id="ai-vip-redeem-status" className="ai-vip-note od-field-help" role="status" aria-live="polite"></p>
         <p id="ai-vip-redeem-error" className="ai-vip-error od-alert od-alert--error" role="alert" hidden></p>
         <p id="ai-vip-redeem-fine" className="ai-vip-fine-print" hidden>确认兑换后才会领取权益。</p>
         </CardContent>

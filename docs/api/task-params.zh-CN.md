@@ -1,6 +1,6 @@
 # OpenDesk Task 参数契约（R10.3）
 
-状态：**设计规范候选；正式 v2 运行、安装、调度和 Chrome 验收尚未实施。** 基准 `e2e2a82e50d978b9a181b1fa22465c4030d38ef7`。本页是 Controller Task 参数设计的开发者规范，不适用于 Page USER_SCRIPT 自定义网页表单、Sidebar Tool 或权限声明。不得将 R9 离线演示视为正式能力。作者当前发布必须使用下述 legacy 子集；v2 示例不得直接安装。
+状态：**v2 已接入本地项目的冻结 Task 候选构建、原安装审阅和「我的 → 已安装任务 → 参数与运行」。** 已安装任务运行与计划保存使用同一版本化校验。草稿项目运行、Page 请求、未迁移的委派、云控和工作流入口仍有版本限制。本文适用于 Controller Task 参数，示例源码通过原候选构建和审阅后才能安装。
 
 ## 0. 开发者速查：最小脚本与文本参数声明
 
@@ -20,7 +20,7 @@ async function main() {
 }
 ```
 
-[最小双参数脚本文件](../../task-packs/examples/task-params-minimal.example.js) 是日常作者和 AI 的首选参考：同一个 JS 文件同时包含参数声明与业务代码；只返回 keyword、limit，无网页、网络或其他业务副作用。[完整 14 参数脚本文件](../../task-packs/examples/task-params-header.example.js) 仅为完整控件覆盖的唯一 fixture 作者源，对应派生 JSON 和 R9 离线预览，不是业务任务。两个示例用途不同，均不可直接视为正式安装包。预览中的 `many-params-preview`（批量整理网页）只是模拟数据，不创建 web-organizer 业务项目、Task ID、发行包或默认安装项。真实独立业务脚本只归 `task-packs/<task-family>/` 或既有已核实 owner。现有 [编译器](../../scripts/compile-task-param-items.mjs) 新增 parseTaskParamsHeader(source) 与 compileTaskSourceParams(source)，前者返回 R10.1 中间结构，后者复用 compileParamItems 生成 R10 v2 标准契约。R10.1 JSON 降为派生中间数据，不再推荐手工维护。**这是参考静态解析器与转换器，尚未接入正式构建、开发、安装、运行或 Chrome；当前宿主仍只接受 legacy v1。** 不可直接把示例作为固定任务包安装。
+[最小双参数脚本文件](../../task-packs/examples/task-params-minimal.example.js) 是日常作者和 AI 的首选参考：同一个 JS 文件同时包含参数声明与业务代码；只返回 keyword、limit，无网页、网络或其他业务副作用。[完整 14 参数脚本文件](../../task-packs/examples/task-params-header.example.js) 仅为完整控件覆盖的唯一 fixture 作者源，对应派生 JSON 和 R9 离线预览，不是业务任务。两个示例用途不同，均不可直接视为正式安装包。预览中的 `many-params-preview`（批量整理网页）只是模拟数据，不创建 web-organizer 业务项目、Task ID、发行包或默认安装项。真实独立业务脚本只归 `task-packs/<task-family>/` 或既有已核实 owner。现有 [编译器](../../scripts/compile-task-param-items.mjs) 新增 parseTaskParamsHeader(source) 与 compileTaskSourceParams(source)，前者返回 R10.1 中间结构，后者复用 compileParamItems 生成 R10 v2 标准契约。R10.1 JSON 降为派生中间数据，不再推荐手工维护。项目构建器从 Webpack 使用的入口快照调用该解析器，再将生成的参数定义写入冻结 Manifest。手头只有示例源码时，先通过现有项目构建器生成候选包。
 
 ### 一行声明语法
 
@@ -55,13 +55,13 @@ async function main() {
 
 **作者源和发布产物是两个阶段，不是两套手工配置。** 独立脚本归 [task-packs/](../../task-packs/README.md)，示例仍归 task-packs/examples。Controller 现有 ABI 是零参数 `main()`，运行器在受控 AsyncBody 中提供词法 params；不得将 `main(params)` 或 `main({keyword})` 当新标准。多文件 ESM 保留已有兼容包装器，不改 Worker ABI。见 [Controller 文档](controller.zh-CN.md)。
 
-真实源码审计（`122c7167b5b2eaef183fb674b7d773d8d27ccce5`）：`src/scripting/sandbox/worker-runtime.js` 调用 await main()；`scripts/build-program-project.mjs` 生产构建启用 Webpack/Terser，extractComments:false，不保证保留参数注释，且当前 Manifest 仍仅从 project.paramsSchema 取参数；`src/platform/tasks/contract.js` 尚拒绝 v2 参数字段。R10.2 参考解析器在 scripts/compile-task-param-items.mjs，尚未进入上述正式链路。以下是 R11 的实施门禁，不是已实现功能。
+构建器在 Webpack/Terser 之前调用静态解析器。压缩产物可以移除注释，安装读取冻结 Manifest 的参数定义并核对哈希。符合精确站点范围的 Controller 项目支持生成 v2 Task 候选；在内存构建或使用 <all_urls> 时，参数头部会触发 E_PROJECT_PARAMS_V2_PENDING。
 
 | 阶段 | 必须满足 |
 | --- | --- |
 | 源码冻结 | 从原授权入口/版本读取同一字节快照，抽取头部与编译共享该输入；多文件 ESM/TS 在 Webpack 前抽取真实入口，不在 bundle 或依赖中猜声明；保存或修改源文件不自动运行 |
 | 静态提取 | 复用/抽取原 dependency-metadata.js 的前导 trivia 扫描能力，允许合法版权注释、@require、@opendesk-lib 与参数头部共存；不把参数声明赋予权限或扩大 Page/Controller 世界；不读取正文、字符串、模板字面量或块注释内伪头部 |
-| 歧义与版本 | R11 静态提取增量已补齐前导注释共存、前导重复头部检测、残缺标记、未知版本和 UTF-8 64KiB 头部预算；正式构建尚须调用此解析器；任何已识别但错误的声明拒绝，缺失头部不等于显式零参数 |
+| 歧义与版本 | R11 静态提取增量已补齐前导注释共存、前导重复头部检测、残缺标记、未知版本和 UTF-8 64KiB 头部预算；构建使用同一解析器；任何已识别但错误的声明拒绝，缺失头部不等于显式零参数 |
 | 单一来源 | 头部、旧项目 paramsSchema/paramsUi 不允许同时作为手工来源；已有自动生成产物必须与冻结源码确定性展开一致，冲突拒绝；legacy 无头部沿原合同；v2 新包字段受原 Manifest 版本准入 |
 | 编译 | 在任何 Terser/注释删除之前完成抽取、唯一语义校验；之后可删除所有注释及换行。以现有构建前后输入校验和冻结机制拒绝并行修改；缺少声明产物不能偷偷回退旧数据 |
 | 冻结包 | 保留原 opendesk.task-package.v1 容器及 Task Manifest 身份、权限和不可变版本；sourceHash 绑定最终 sourceUtf8；manifestHash 绑定完整 canonical Manifest（含 sourceHash、v2 参数定义）；哈希只证明完整性，不是作者签名或权限授权 |
@@ -70,7 +70,7 @@ async function main() {
 
 反方测试为 R11 必需：同一原始入口的 development/production 构建参数定义语义等价，生产删除全部注释、JS 压缩为一行后仍可导入并渲染、真实执行；只改参数头部（即使最终代码相同）manifestHash 必变化；只改业务代码 sourceHash 与 manifestHash 必变化；参数头部与合法依赖声明共存；重复/残缺/伪造头部、源快照漂移、旧产物、未知版本、哈希篡改拒绝；无头部的 legacy 老包仍可安装、运行、恢复；刷新浏览器后已安装 v2 使用冻结定义；Run/Stop/计划/AI/工作流同一权威校验。检查实际 Webpack/Terser、正式安装及 Chrome 真实 runId/resultId，不能只用字符串删除模拟冒充生产通过。本文档更新不改变运行器、安装器或旧发行包。
 
-### R11 静态提取阶段进展（非正式运行验收）
+### R11 静态提取的历史记录
 
 已将参数解析的前导注释扫描抽取为 `src/scripting/source-trivia.js`，供参考解析器和原依赖元数据解析器共享。保持既有声明语法及编译投影，支持合法前导版权注释、独立依赖声明和 UTF-8 64 KiB 参数头部限制，拒绝代码前的重复、残缺标记。新增 `tests/environment/task-param-header-r11.test.mjs`；隔离 Node 22 环境针对经 Git blob SHA 核验的解析器及两份示例执行 6 项测试，均通过。该结果不等于全仓测试、依赖元数据完整回归、生产压缩、正式安装或 Chrome 运行已通过。原 v2 正式准入、构建、UI 和 Authority 接入仍待实施。教学与测试复用 [task-packs/examples/](../../task-packs/examples/README.md) 的两份 JS；R11 目录迁移将两份 JS 及两份派生 JSON 保持原字节移动至此，更新文档、Skill、测试与预览引用。旧 Lab 不搬迁，不创建虚构业务或默认安装项。
 
@@ -80,7 +80,7 @@ async function main() {
 
 维护：只修改 task-packs/examples/task-params-header.example.js 的文本声明，重新生成 task-packs/examples/task-param-items.example.json 及 task-packs/examples/task-params-v2.example.json，并同步现有离线 HTML 与文档派生片段。新增测试与既有测试分别核对源→IR→标准契约、标准契约→HTML/MD。定向 Node：`node --test tests/environment/task-param-items.test.mjs tests/environment/task-params-contract-r10.test.mjs`。正式 R11 应接入原构建、TaskWorkbench 和统一 v2 语义验证，不新增第二套安装器或渲染器。
 
-### R11.2 正式运行前置修复：规范化参数不得丢弃
+### R11.2 版本准入前的历史记录
 
 构建前置保护：现有 `build-program-project.mjs` 从 `validateProgramProject` 已记录的入口 `sourceUtf8` 快照静态提取并校验头部，在 Webpack/Terser 前拒绝尚未开放的 v2 发行（`E_PROJECT_PARAMS_V2_PENDING`），非法头部直接失败，不允许忽略声明并打成 legacy 包。无头部项目维持原路径。此保护仅是防降级，不是正式 v2 构建接入；`package.json` 旧项目 schema 仍未迁移，新增原 builder 的 production/development 拒绝回归尚未在完整环境运行。
 
@@ -94,14 +94,14 @@ async function main() {
 
 | 字段 | 职责 |
 | --- | --- |
-| paramsSchemaVersion | 参数语义版本；缺省为 legacy 1，扩展契约显式为 2（正式准入尚需迁移） |
+| paramsSchemaVersion | 参数语义版本；缺省为 legacy 1，扩展契约显式为 2 |
 | paramsSchema | 唯一数据真相：类型、title、description、required、default、enum、const、业务约束 |
 | paramsUi | 可选纯展示配置：version: 1、order、fields；不能更改业务约束或授权 |
 | params | 纯 JSON 运行参数，不夹带 schema、UI 状态、回执 |
 
 选用 JSON Schema Draft 2020-12 的**明确子集**作为语法基础，而非完整实现。参考 [标准](https://json-schema.org/draft/2020-12) 与 [JSON Forms UI Schema](https://jsonforms.io/docs/uischema/)。OpenDesk 特有行为：补入缺失字段的 default；对已支持的 format 做强制语义断言；限制字段、类型、格式与关键字。禁止远程 schema、$ref、$dynamicRef、组合条件、任意 JS/HTML/组件名、动态表达式、网络解析。通用 Schema 验证器可能不填 default、不检查 format 或不拒绝未知关键字，不能替代 OpenDesk 语义准入。组件数组方案耦合 UI，纯 Schema 自动推断不能表达 textarea、slider、radio、switch 和单位，因此选择分层方案。
 
-[机器元 Schema](../../schemas/opendesk-task-params.v2.schema.json) 验证**声明形状**：结构、字段白名单、类型和大小；不能证明 default 合法、跨字段引用一致或 widget 兼容。语义以下文为准，下一轮在既有 checkParamsSchema / validateTaskParams 中实现，不在各 UI 再造验证器。 [脚本头部文本示例](../../task-packs/examples/task-params-header.example.js) 是演示作者源；[paramItems 中间 JSON](../../task-packs/examples/task-param-items.example.json) 与 [完整多参数 JSON](../../task-packs/examples/task-params-v2.example.json) 是其确定性编译产物，离线 HTML 的内嵌镜像由定向测试比对，不运行时联网。只修改作者源，重新编译并同步内嵌对象及文档派生片段，再运行一致性测试；不得改动列表或已定窗口布局。
+[机器元 Schema](../../schemas/opendesk-task-params.v2.schema.json) 验证**声明形状**：结构、字段白名单、类型和大小；不能证明 default 合法、跨字段引用一致或 widget 兼容。语义由既有 checkParamsSchema / validateTaskParams 负责，不在各 UI 再造验证器。 [脚本头部文本示例](../../task-packs/examples/task-params-header.example.js) 是演示作者源；[paramItems 中间 JSON](../../task-packs/examples/task-param-items.example.json) 与 [完整多参数 JSON](../../task-packs/examples/task-params-v2.example.json) 是其确定性编译产物，离线 HTML 的内嵌镜像由定向测试比对，不运行时联网。只修改作者源，重新编译并同步内嵌对象及文档派生片段，再运行一致性测试；不得改动列表或已定窗口布局。
 
 ## 2. 当前正式 v1（legacy）与最小可用配置
 
@@ -233,6 +233,6 @@ quality:80 表示 80，不是 0.8 或 "80%"；format 保存 "markdown" 而不是
 
 ## 8. 作者与 AI 常见错误
 
-先确认真实宿主支持的版本与运行世界，当前正式仅支持 legacy。v2 候选不能宣传已上线；不生成独立表单、任意渲染代码、未知关键字、重复 min/max/default/required、把百分号或标签当实际值、猜测必填项、用 "false" 替代 false、用 undefined/null 伪装缺失、把敏感值放普通参数。AI 只生成已声明参数，缺项提示用户；从可信安装任务取 schema/identity，不信网页自报 schema/title/UI；参数不构成执行授权。沿用原确认、权限与幂等边界。
+从实际宿主和入口核对支持的参数版本；不生成独立表单、任意渲染代码、未知关键字、重复 min/max/default/required、把百分号或标签当实际值、猜测必填项、用 "false" 替代 false、用 undefined/null 伪装缺失、把敏感值放普通参数。AI 只生成已声明参数，缺项提示用户；从可信安装任务取 schema/identity，不信网页自报 schema/title/UI；参数不构成执行授权。沿用原确认、权限与幂等边界。
 
 最小定向测试：`node --test tests/environment/task-params-contract-r10.test.mjs`，覆盖 fixture 与离线镜像一致、旧正式包及校验兼容、R9 样例边界。机器元 Schema 可由 Draft 2020-12 标准验证器离线验证；语义、跨入口与真实 Chrome 测试需迁移后验收。本规范测试不是正式 v2 测试。

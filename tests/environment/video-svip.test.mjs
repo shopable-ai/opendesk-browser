@@ -35,12 +35,14 @@ const mockDocument=({title='示例影片',active='第 12 集',selector='[data-vi
  return {title:title||'播放页',documentElement:{},
    querySelector:selector=>nodes.get(selector)||null,nodes};
 };
-async function inPage(doc,url,fn,{chrome=null,MutationObserver=null}={}){
+const watchNonce='12345678-1234-4234-8234-123456789abc';
+async function inPage(doc,url,fn,{chrome=null,MutationObserver=null,window=null}={}){
  const saved={document:globalThis.document,location:globalThis.location,
-   chrome:globalThis.chrome,MutationObserver:globalThis.MutationObserver};
+   chrome:globalThis.chrome,MutationObserver:globalThis.MutationObserver,window:globalThis.window};
  globalThis.document=doc;globalThis.location={href:url};
  if(chrome!==null)globalThis.chrome=chrome;
  if(MutationObserver!==null)globalThis.MutationObserver=MutationObserver;
+ if(window!==null)globalThis.window=window;
  try{return await fn();}finally{
    for(const [key,value] of Object.entries(saved)){
      if(value===undefined)delete globalThis[key];
@@ -52,10 +54,20 @@ function fixture(url=urls.tencent,doc=mockDocument()){
  const top={frameId:0,documentId:'top-0001',url,documentLifecycle:'active'};
  const target={status:'available',tabId:41,windowId:2,frameId:0,documentId:top.documentId,
    url,origin:new URL(url).origin};
- const calls=[],state={allowed:true,stale:false,installed:true,doc,url,frames:[top],onCall:null};
+ const calls=[],tabs=[],listeners=new Set();
+ const state={allowed:true,stale:false,installed:true,watching:true,created:true,doc,url,frames:[top],onCall:null,afterRead:null};
+ const window={open(url,name,features){
+   assert.equal(name,'_blank');
+   if(state.created){
+     tabs.push({url,features});
+     for(const listener of listeners)listener({sourceTabId:target.tabId,sourceFrameId:0,tabId:7,url});
+   }
+   return null;
+ }};
  const api={
    permissions:{contains:async()=>state.allowed},
-   webNavigation:{getAllFrames:async()=>state.frames},
+   webNavigation:{getAllFrames:async()=>state.frames,onCreatedNavigationTarget:{
+     addListener:listener=>listeners.add(listener),removeListener:listener=>listeners.delete(listener)}},
    scripting:{executeScript:async req=>{
      calls.push(req);
      assert.equal(req.world,'ISOLATED');
@@ -63,11 +75,25 @@ function fixture(url=urls.tencent,doc=mockDocument()){
      assert.strictEqual(req.func,pageVideoSVIP);
      if(!state.allowed)throw Error('Missing host permission');
      if(state.onCall)await state.onCall(req,calls.length);
-     const result=await inPage(state.doc,state.url,()=>req.func(...req.args));
+     const result=await inPage(state.doc,state.url,()=>{
+       if(req.args[0]!=='open-official')return req.func(...req.args);
+       const observerKey='__opendeskSVIPObserver_v2',previous=globalThis[observerKey];
+       globalThis[observerKey]=state.watching?new Map([[watchNonce,{isReady:()=>true}]]):undefined;
+       const copied=JSON.parse(JSON.stringify(req.args,(_key,value)=>
+         value&&typeof value==='object'&&!Array.isArray(value)
+           ?Object.fromEntries(Object.entries(value).sort(([left],[right])=>left.localeCompare(right)))
+           :value));
+       try{return req.func(...copied);}
+       finally{
+         if(previous===undefined)delete globalThis[observerKey];
+         else globalThis[observerKey]=previous;
+       }
+     },{window});
+     state.afterRead?.(req);
      return [{frameId:0,documentId:target.documentId,result}];
    }}
  };
- const options={api,tool:{id:VIDEO_SVIP_ID,capabilities:[VIDEO_SVIP_CAPABILITY]},
+ const options={api,watchNonce,tool:{id:VIDEO_SVIP_ID,capabilities:[VIDEO_SVIP_CAPABILITY]},
    currentPageTarget:{capture:()=>({...target}),revalidate:async()=>{
      if(state.stale)throw Object.assign(Error('document changed'),{code:'E_DOCUMENT_STALE'});
      return {...target};
@@ -75,7 +101,7 @@ function fixture(url=urls.tencent,doc=mockDocument()){
    assertCurrent:()=>{},assertInstalled:async()=>{
      if(!state.installed)throw Object.assign(Error('revoked'),{code:'E_TOOL_CHANGED'});
    }};
- return {options,calls,state,target,top};
+ return {options,calls,state,target,top,tabs,listeners};
 }
 
 test('R0.3 package capability and official catalog are bound to one source',async()=>{
@@ -95,17 +121,81 @@ test('R0.3 package capability and official catalog are bound to one source',asyn
 test('opening uses a freshly recognized official URL and refuses stale or revoked reads',async()=>{
  const url='https://www.bilibili.com/zh-Hans/bangumi/play/ep3854821?from_spmid=example#player';
  const options=fixture(url,mockDocument({title:'示例作品'}));
- const {options:env,state}=options,tabs=[];
- env.api.tabs={create:async params=>{tabs.push(params);return {id:7};}};
+ const {options:env,state,tabs}=options;
  const {contentRevision:revision}=await requestVideoSVIP({...env,operation:'videoSVIP.inspect'});
  await assert.rejects(openVideoSVIPOfficial(env,{revision,url:'https://example.org/'}),{code:'E_SCHEMA'});
- assert.deepEqual(await openVideoSVIPOfficial(env,{revision}),{opened:true});
- assert.deepEqual(tabs,[{url:'https://www.bilibili.com/zh-Hans/bangumi/play/ep3854821',windowId:2,active:true}]);
+ assert.deepEqual(await openVideoSVIPOfficial(env,{revision}),{targetObserved:true});
+ assert.deepEqual(tabs,[{url:'https://www.bilibili.com/zh-Hans/bangumi/play/ep3854821',features:'noopener,noreferrer'}]);
  state.doc=mockDocument({title:'同一地址的新作品'});
  await assert.rejects(openVideoSVIPOfficial(env,{revision}),{code:'E_DOCUMENT_STALE'});
  state.allowed=false;
  await assert.rejects(openVideoSVIPOfficial(env,{revision}),{code:'E_VIDEO_SITE_ACCESS'});
  assert.equal(tabs.length,1);
+});
+
+test('a dispatched renderer call without a matching Chrome navigation receipt is unknown',async()=>{
+ const {options,state,tabs,listeners}=fixture(urls.bilibili);
+ const {contentRevision:revision}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ state.created=false;
+ state.afterRead=request=>{
+   if(request.args[0]!=='open-official')return;
+   for(const listener of listeners)listener({sourceTabId:999,sourceFrameId:0,tabId:7,url:urls.bilibili});
+ };
+ await assert.rejects(openVideoSVIPOfficial(options,{revision}),{code:'E_OUTCOME_UNKNOWN'});
+ assert.deepEqual(tabs,[]);
+ assert.equal(listeners.size,0);
+});
+
+test('opening rejects an episode change after host dispatch even if invalidation has not arrived',async()=>{
+ const {options,calls,state,tabs}=fixture(urls.bilibili,mockDocument({active:'第 196 集'}));
+ const {contentRevision:revision}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ calls.length=0;
+ state.onCall=request=>{
+   if(request.args[0]==='open-official')state.doc=mockDocument({active:'第 197 集'});
+ };
+ await assert.rejects(openVideoSVIPOfficial(options,{revision}),{code:'E_DOCUMENT_STALE'});
+ assert.deepEqual(calls.map(call=>call.args[0]),['inspect','inspect','open-official']);
+ assert.deepEqual(tabs,[]);
+});
+
+test('revision covers the full structured recognition on long URLs and binds the exact document',async()=>{
+ const url=urls.bilibili+'?tracking='+'x'.repeat(1400);
+ const {options,state,tabs,top,target}=fixture(url,mockDocument({active:'第 196 集'}));
+ const inspect=()=>requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ const old=await inspect();
+ state.doc=mockDocument({active:'第 197 集'});
+ const updated=await inspect();
+ assert.equal(old.episode.number,196);
+ assert.equal(updated.episode.number,197);
+ assert.notEqual(old.contentRevision,updated.contentRevision);
+ await assert.rejects(openVideoSVIPOfficial(options,{revision:old.contentRevision}),{code:'E_DOCUMENT_STALE'});
+ top.documentId=target.documentId='different-doc';
+ assert.notEqual((await inspect()).contentRevision,updated.contentRevision);
+ await assert.rejects(openVideoSVIPOfficial(options,{revision:updated.contentRevision}),{code:'E_DOCUMENT_STALE'});
+ assert.deepEqual(tabs,[]);
+});
+
+test('opening stops if the Host received an invalidation before dispatch',async()=>{
+ const {options,state,calls,tabs}=fixture(urls.bilibili);
+ let invalidated=false;
+ const {contentRevision:revision}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ calls.length=0;
+ state.afterRead=()=>{if(calls.length===2)invalidated=true;};
+ options.assertCurrent=()=>{
+   if(invalidated)throw Object.assign(Error('episode changed'),{code:'E_DOCUMENT_STALE'});
+ };
+ await assert.rejects(openVideoSVIPOfficial(options,{revision}),{code:'E_DOCUMENT_STALE'});
+ assert.equal(invalidated,true);
+ assert.deepEqual(tabs,[]);
+});
+
+test('opening fails closed when the active document cannot monitor episode changes',async()=>{
+ const {options,state,tabs}=fixture(urls.bilibili);
+ const {contentRevision:revision}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ await assert.rejects(openVideoSVIPOfficial({...options,watchNonce:'wrong'},{revision}),{code:'E_VIDEO_WATCH_UNAVAILABLE'});
+ state.watching=false;
+ await assert.rejects(openVideoSVIPOfficial(options,{revision}),{code:'E_VIDEO_WATCH_UNAVAILABLE'});
+ assert.deepEqual(tabs,[]);
 });
 
 test('all five domestic fixtures plus YouTube and Netflix use reviewed DOM adapters',async()=>{
@@ -156,7 +246,7 @@ test('one exact inspected top-level Document yields independent stable DOM proof
  assert.equal(result.episode.number,12);
  assert.equal(result.recognitionState,'recognized');
  assert.equal(result.partial,false);
- assert.match(result.contentRevision,/^[a-f0-9]{8}$/);
+ assert.match(result.contentRevision,/^[a-f0-9]{64}$/);
  assert.equal(f.calls.length,2);
  assert.equal(result.evidence.episode,'selected:[aria-current="page"]');
  assert.equal(typeof result.canonicalPageUrl,'string');
@@ -262,13 +352,14 @@ test('iframe is explicitly partial; unrelated frame is never injected into',asyn
 
 test('the mutation listener only signals invalidation; its port disconnect is cleanup',async()=>{
  const doc=mockDocument(),site=videoSVIPSiteFor(urls.tencent),messages=[];
- let callback=null,disconnected=false,unwatch=null,disconnectListener=null;
+ let callback=null,observed=false,disconnected=false,unwatch=null,disconnectListener=null,accept=null;
  class FakeObserver{
    constructor(fn){callback=fn;}
-   observe(){this.observed=true;}
+   observe(){observed=true;}
    disconnect(){disconnected=true;}
  }
  const port={onDisconnect:{addListener:fn=>{disconnectListener=fn;}},
+   onMessage:{addListener:fn=>{accept=fn;}},
    postMessage:m=>messages.push(m),disconnect(){disconnectListener?.();}};
  const chrome={runtime:{connect:({name})=>{
    assert.equal(name,'opendesk.video-svip.watch.v1');return port;
@@ -276,15 +367,32 @@ test('the mutation listener only signals invalidation; its port disconnect is cl
  const nonce='12345678-1234-4234-8234-123456789abc';
  const result=await inPage(doc,urls.tencent,()=>pageVideoSVIP('watch-on',site,nonce),
    {chrome,MutationObserver:FakeObserver});
- assert.equal(result.watching,true);
+ assert.equal(result.started,true);
  assert.deepEqual(messages,[{nonce,kind:'ready'}]);
  assert.equal(typeof callback,'function');
  assert.equal(doc.documentElement!==null,true);
- unwatch=globalThis.__opendeskSVIPObserver_v1?.close;
+ await inPage(doc,urls.tencent,async()=>{
+   assert.equal(observed,false,'an unclaimed observer never starts monitoring the DOM');
+   const {ok,...snapshot}=pageVideoSVIP('inspect',site);
+   const binding={url:urls.tencent,nonce,snapshot:JSON.stringify(snapshot),deadline:Date.now()+1000,destination:urls.tencent};
+   assert.equal(pageVideoSVIP('open-official',site,binding).reason,'watch-unavailable');
+   accept({nonce:'unrelated',kind:'accepted'});
+   assert.equal(observed,false);
+   accept({nonce,kind:'accepted'});
+   assert.equal(observed,true);
+   assert.equal(pageVideoSVIP('open-official',site,{...binding,nonce:'wrong'}).reason,'watch-unavailable');
+   callback();
+   assert.deepEqual(messages,[{nonce,kind:'ready'},{nonce,kind:'observing'}]);
+   doc.nodes.set('[aria-current="page"]',node('第 13 集'));
+   callback();
+   await new Promise(resolve=>setTimeout(resolve,200));
+   assert.deepEqual(messages,[{nonce,kind:'ready'},{nonce,kind:'observing'},{nonce,kind:'changed'}]);
+ });
+ unwatch=globalThis.__opendeskSVIPObserver_v2?.get(nonce)?.close;
  assert.equal(typeof unwatch,'function');
  unwatch();
  assert.equal(disconnected,true);
- assert.equal(globalThis.__opendeskSVIPObserver_v1,undefined);
+ assert.equal(globalThis.__opendeskSVIPObserver_v2,undefined);
  assert.ok(messages.every(m=>!Object.hasOwn(m,'title')));
 });
 

@@ -2,6 +2,9 @@
 // content-script world; never exposes a DOM node to the sidebar tool sandbox.
 export const REGION_PICK_TIMEOUT_MS=90000;
 const BLOCKED='input,textarea,select,option,button,[role="button"],[role="textbox"],[contenteditable]:not([contenteditable="false"]),nav,aside,header,footer,form,dialog,[inert],[aria-hidden="true"],[role="navigation"],[role="banner"],[role="toolbar"]';
+const INTERACTIVE='a[href],area[href],input,textarea,select,option,button,label,summary,[draggable="true"],[role="button"],[role="link"],[role="textbox"],[role="checkbox"],[role="radio"],[role="switch"],[role="slider"],[role="spinbutton"],[role="combobox"],[role="option"],[role="tab"],[role^="menuitem"],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
+const APPEND_WIDTH=82;
+const BORDER_WIDTH=2;
 const STREAMING='[aria-busy="true"],[data-streaming="true"],[data-state="streaming"]';
 // Virtualized ChatGPT turns may be divs with a turn key and no article or message ID.
 const TURN='article,[role="article"],[data-message-id],[data-turn-id],[data-turn-key],[data-message-author-role]';
@@ -56,42 +59,89 @@ export function preferredRegionIndex(candidates){
   return 0; // DOM hit first; parents are opt-in with ArrowUp.
 }
 
+function visibleRegion(node,win){
+  const r=node.getBoundingClientRect();
+  let left=Math.max(0,r.left),top=Math.max(0,r.top);
+  let right=Math.min(win.innerWidth,r.right),bottom=Math.min(win.innerHeight,r.bottom);
+  for(let parent=node.parentElement;parent&&parent!==node.ownerDocument?.body&&parent!==node.ownerDocument?.documentElement;parent=parent.parentElement){
+    const style=win.getComputedStyle?.(parent);
+    const clipX=style?.overflowX&&style.overflowX!=='visible';
+    const clipY=style?.overflowY&&style.overflowY!=='visible';
+    if(!clipX&&!clipY)continue;
+    const bounds=parent.getBoundingClientRect();
+    const x=bounds.left+parent.clientLeft,y=bounds.top+parent.clientTop;
+    if(clipX){left=Math.max(left,x);right=Math.min(right,x+parent.clientWidth);}
+    if(clipY){top=Math.max(top,y);bottom=Math.min(bottom,y+parent.clientHeight);}
+  }
+  return {left,top,width:right-left,height:bottom-top};
+}
+
 export function beginRegionPick({doc=globalThis.document,win=globalThis.window,extract,timeoutMs=REGION_PICK_TIMEOUT_MS}={}){
   if(!doc?.documentElement||!doc.body||typeof extract!=='function')
     throw new Error('当前网页不能进行区域点选');
   const startUrl=win.location?.href;
-  let finished=false,timer=null,monitor=null,candidates=[],index=0,lastTarget=null,lastMoveAt=0,appendMode=false,point=null;
+  let finished=false,timer=null,monitor=null,candidates=[],index=0,lastTarget=null,point=null,manualLevel=false;
   let resolvePromise,rejectPromise;
   const promise=new Promise((resolve,reject)=>{resolvePromise=resolve;rejectPromise=reject;});
   const overlay=doc.createElement('div');
   overlay.setAttribute('data-opendesk-clip-root','');
-  overlay.setAttribute('aria-hidden','true');
   overlay.style.cssText='all:initial!important;position:fixed!important;inset:auto!important;display:none!important;z-index:2147483647!important;pointer-events:none!important;border:2px solid #2563eb!important;background:rgba(37,99,235,.07)!important;box-sizing:border-box!important;border-radius:6px!important;';
-  const plus=doc.createElement('span');
-  plus.textContent='+';
-  plus.style.cssText='all:initial!important;display:none!important;position:absolute!important;right:0!important;top:0!important;width:15px!important;height:15px!important;text-align:center!important;font: bold 13px/15px system-ui,sans-serif!important;background:#0284c7!important;color:white!important;border-radius:3px!important;pointer-events:none!important;';
-  overlay.append(plus);
-  const setAppend=value=>{
-    if(appendMode===Boolean(value))return;
-    appendMode=Boolean(value);
-    overlay.style.setProperty('border-color',appendMode?'#0ea5e9':'#2563eb','important');
-    overlay.style.setProperty('background',appendMode?'rgba(14,165,233,.09)':'rgba(37,99,235,.07)','important');
-    plus.style.setProperty('display',appendMode?'block':'none','important');
-  };
-  const wantsAppend=event=>event.ctrlKey===true||event.metaKey===true;
+  const shadow=overlay.attachShadow({mode:'closed'});
+  if(typeof win.CSSStyleSheet?.prototype.replaceSync==='function'){
+    // A constructed sheet keeps the interactive states inside the picker on strict-CSP pages.
+    const sheet=new win.CSSStyleSheet();
+    sheet.replaceSync(
+      'button:hover,button:focus-visible{background:rgb(18 107 158 / 96%) !important;-webkit-text-stroke:0 !important}'+
+      'button:focus-visible{outline:2px solid white !important}'+
+      'button:active{background:#095581 !important}');
+    shadow.adoptedStyleSheets=[sheet];
+  }
+  const appendButton=doc.createElement('button');
+  appendButton.type='button';
+  appendButton.setAttribute('aria-label','追加');
+  appendButton.style.cssText=`
+    all:initial;direction:ltr;position:absolute;inset:0 auto 0 0;width:82px;height:100%;
+    box-sizing:border-box;display:none;align-items:center;justify-content:flex-end;
+    gap:.28em;padding-inline-end:7px;white-space:nowrap;overflow:hidden;
+    pointer-events:auto;cursor:pointer;user-select:none;background:rgb(3 105 161 / 20%);
+    color:white;font:600 14px/1 system-ui,sans-serif;paint-order:stroke fill;
+    -webkit-text-stroke:2.5px #082f49;outline:revert;outline-offset:-3px;
+  `;
+  const icon=doc.createElement('span');
+  icon.textContent='＋';
+  icon.setAttribute('aria-hidden','true');
+  appendButton.append(icon,doc.createTextNode('追加'));
+  shadow.append(appendButton);
   doc.documentElement.append(overlay);
-  let domDirty=false;
+  let domDirty=false,pointerFrame=null,bandBounds=null,passThrough=false;
+  const pointerInsideBand=()=>point&&bandBounds&&point[0]>=bandBounds.left&&point[0]<bandBounds.right&&
+    point[1]>=bandBounds.top&&point[1]<bandBounds.bottom;
+  function schedulePointerCheck(){
+    if(pointerFrame!==null||!win.requestAnimationFrame)return;
+    pointerFrame=win.requestAnimationFrame(()=>{
+      pointerFrame=null;
+      if(!currentDocument()||!point)return;
+      syncPointer();
+      // A compositor animation can move a page control under a stationary
+      // cursor without any DOM mutation or scroll event.
+      if(pointerInsideBand())schedulePointerCheck();
+    });
+  }
   const observer=typeof win.MutationObserver==='function'?new win.MutationObserver(records=>{
-    if(point&&!domDirty)domDirty=records.some(record=>!overlay.contains(record.target));
+    if(point&&records.some(record=>!overlay.contains(record.target))){
+      domDirty=true;
+      schedulePointerCheck();
+    }
   }):null;
   const listeners=[];
   const listen=(target,name,fn)=>{target.addEventListener(name,fn,true);listeners.push([target,name,fn]);};
   const cleanup=()=>{
     if(timer!==null)win.clearTimeout(timer);
     if(monitor!==null)win.clearInterval(monitor);
+    if(pointerFrame!==null)win.cancelAnimationFrame(pointerFrame);
     observer?.disconnect();
     for(const [target,name,fn] of listeners)target.removeEventListener(name,fn,true);
-    overlay.remove();candidates=[];lastTarget=null;
+    overlay.remove();candidates=[];lastTarget=null;point=null;
   };
   const settle=(error,result)=>{
     if(finished)return;
@@ -107,28 +157,48 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
     }
     return true;
   };
+  const fit=()=>{
+    const enoughWidth=node=>{
+      const {width,height}=visibleRegion(node,win);
+      return width>=APPEND_WIDTH&&height>0;
+    };
+    if(manualLevel||!candidates[index]||enoughWidth(candidates[index]))return;
+    const parent=candidates.findIndex((node,i)=>i>index&&enoughWidth(node));
+    if(parent>=0)index=parent;
+  };
   const highlight=()=>{
     const node=candidates[index];
-    if(!node?.isConnected){overlay.style.setProperty('display','none','important');return;}
-    const r=node.getBoundingClientRect();
-    const left=Math.max(0,r.left),top=Math.max(0,r.top);
-    const right=Math.min(win.innerWidth,r.right),bottom=Math.min(win.innerHeight,r.bottom);
-    if(right<=left||bottom<=top){overlay.style.setProperty('display','none','important');return;}
+    const box=node?.isConnected?visibleRegion(node,win):null;
+    bandBounds=null;
+    if(!box||box.width<=0||box.height<=0){overlay.style.setProperty('display','none','important');return false;}
+    const {left,top,width,height}=box,canAppend=width>=APPEND_WIDTH;
+    const blockBorder=Math.min(BORDER_WIDTH,Math.floor(height/4));
+    const inlineBorder=canAppend?Math.min(BORDER_WIDTH,Math.floor((width-APPEND_WIDTH)/2)):BORDER_WIDTH;
     overlay.style.setProperty('display','block','important');
     overlay.style.setProperty('left',left+'px','important');
     overlay.style.setProperty('top',top+'px','important');
-    overlay.style.setProperty('width',(right-left)+'px','important');
-    overlay.style.setProperty('height',(bottom-top)+'px','important');
-
+    overlay.style.setProperty('width',width+'px','important');
+    overlay.style.setProperty('height',height+'px','important');
+    overlay.style.setProperty('border-width',blockBorder+'px '+inlineBorder+'px','important');
+    appendButton.style.setProperty('display',canAppend?'flex':'none');
+    const buttonHeight=height-2*blockBorder;
+    appendButton.style.setProperty('font-size',Math.min(14,buttonHeight*.85)+'px');
+    // Keep the label above the middle of taller regions without shrinking the hit area.
+    appendButton.style.setProperty('padding-block-end',Math.min(24,Math.max(0,buttonHeight-20))+'px');
+    if(canAppend){
+      bandBounds={left:left+inlineBorder,right:left+inlineBorder+APPEND_WIDTH,top:top+blockBorder,bottom:top+height-blockBorder};
+      syncPointer();
+      if(pointerInsideBand())schedulePointerCheck();
+    }
+    return canAppend;
   };
-  const update=(target)=>{
-    if(target&&overlay.contains(target))return;
-    if(target===lastTarget&&candidates[index]?.isConnected){highlight();return;}
-    const next=regionCandidates(target,doc,win);
-    lastTarget=target;
-    candidates=next;
-    index=preferredRegionIndex(next);
-    highlight();
+  const update=target=>{
+    if(target!==lastTarget||!candidates[index]?.isConnected){
+      lastTarget=target;
+      candidates=regionCandidates(target,doc,win);
+      index=preferredRegionIndex(candidates);manualLevel=false;
+    }
+    fit();highlight();
   };
   const refreshCandidates=target=>{
     const previous=candidates[index];
@@ -136,91 +206,124 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
     candidates=regionCandidates(target,doc,win);
     const liveIndex=candidates.indexOf(previous);
     index=liveIndex<0?preferredRegionIndex(candidates):liveIndex;
-    highlight();
-    return liveIndex>=0;
+    if(liveIndex<0)manualLevel=false;
+    fit();
+    const canAppend=highlight();
+    return {same:candidates[index]===previous&&liveIndex>=0,canAppend};
   };
+  const path=event=>event.composedPath?.()||[event.target];
+  const isInteractive=nodes=>nodes.some(node=>node?.matches?.(INTERACTIVE));
+  const pageTargetAtPoint=(coordinates=point)=>{
+    const target=doc.elementFromPoint(...coordinates);
+    if(target!==overlay)return target;
+    return doc.elementsFromPoint(...coordinates).find(node=>node!==overlay)||null;
+  };
+  function syncPointer(target=point&&pageTargetAtPoint(),interactive=false,coordinates=point){
+    if(coordinates){
+      let node=target;
+      while(node){
+        if(node.closest?.(INTERACTIVE)){interactive=true;break;}
+        const inner=node.shadowRoot?.elementFromPoint?.(...coordinates);
+        node=inner&&inner!==node?inner:null;
+      }
+    }
+    if(interactive!==passThrough){
+      passThrough=interactive;
+      appendButton.style.setProperty('pointer-events',interactive?'none':'auto');
+    }
+    return interactive;
+  }
   const onMove=event=>{
+    const nodes=path(event);
     if(event.isTrusted===false||!currentDocument())return;
+    if(event.buttons)return; // Preserve native drag and text selection.
     if(Number.isFinite(event.clientX)&&Number.isFinite(event.clientY))point=[event.clientX,event.clientY];
-    setAppend(wantsAppend(event));
-    const now=Date.now();
-    if(event.target!==lastTarget||now-lastMoveAt>60){lastMoveAt=now;update(event.target);}
+    if(pointerInsideBand())schedulePointerCheck();
+    // Let real page controls beneath the strip receive pointer and focus events.
+    const onOverlay=nodes.includes(overlay);
+    const underlying=onOverlay&&point?pageTargetAtPoint():null;
+    const pageControl=syncPointer(onOverlay?underlying:nodes[0],!onOverlay&&isInteractive(nodes));
+    if(onOverlay&&!pageControl&&(!underlying||candidates[index]?.contains(underlying)))return;
+    update(onOverlay?underlying:nodes[0]);
   };
-  const consume=event=>{
-    if(finished||event.isTrusted===false)return;
-    event.preventDefault?.();event.stopImmediatePropagation?.();event.stopPropagation?.();
-  };
-  const commit=(target,append=false,keepHighlighted=false)=>{
-    if(!currentDocument())return;
-    if(!keepHighlighted&&target!==lastTarget)update(target);
-    // A live page can change the candidate chain without dispatching another
-    // pointer event. Never extract a newly ineligible or different region.
-    if(!refreshCandidates(keepHighlighted&&point?doc.elementFromPoint(...point):lastTarget))return;
+  const consume=event=>{event.preventDefault();event.stopImmediatePropagation();};
+  const commit=(target,append=false)=>{
+    const {same,canAppend}=refreshCandidates(target);
+    if(!same||(append&&!canAppend))return;
     const node=candidates[index];
-    if(!node.isConnected)return;
-    // Conversion is synchronous at click time: the result is a DOM snapshot,
-    // not a later re-read that could include new streamed tokens.
+    if(!node?.isConnected)return;
     const streaming=Boolean(node.closest?.(STREAMING)||node.querySelector?.(STREAMING));
-    try{settle(null,{markdown:extract(node),streaming,loadedOnly:true,append:append===true});}
+    // Convert synchronously while the chosen DOM still represents this click.
+    try{settle(null,{markdown:extract(node,append),streaming,loadedOnly:true,append});}
     catch(error){settle(error);}
   };
-  const onClick=event=>{
-    if(finished||event.isTrusted===false||event.button!==0)return;
+  const onAppendClick=event=>{
+    if(event.isTrusted===false||event.button!==0||!path(event).includes(appendButton))return;
     consume(event);
     if(!currentDocument())return;
-    setAppend(wantsAppend(event));
-    commit(event.target,wantsAppend(event));
+    const coordinates=event.detail>0?[event.clientX,event.clientY]:point;
+    const target=coordinates?pageTargetAtPoint(coordinates):lastTarget;
+    if(coordinates&&(!candidates[index]?.contains(target)||syncPointer(target,false,coordinates))){
+      refreshCandidates(target);return;
+    }
+    if(event.detail>0){
+      if(!highlight())return;
+      const r=appendButton.getBoundingClientRect();
+      if(coordinates[0]<r.left||coordinates[0]>=r.right||coordinates[1]<r.top||coordinates[1]>=r.bottom)return;
+    }
+    commit(target,true);
+  };
+  const onClick=event=>{
+    if(event.isTrusted===false||event.button!==0)return;
+    const nodes=path(event);
+    if(nodes.includes(overlay)||!currentDocument()||isInteractive(nodes)||win.getSelection?.()?.isCollapsed===false)return;
+    if(nodes[0]!==lastTarget)update(nodes[0]);
+    commit(nodes[0]);
   };
   const onKey=event=>{
-    if(finished||event.isTrusted===false)return;
-    // Consume picker controls before document validation can settle and clean
-    // the session, so a stale Enter/Space cannot activate the focused page link.
-    if(['Escape','Enter',' '].includes(event.key)||
-      ((event.key==='ArrowUp'||event.key==='ArrowDown')&&candidates.length))consume(event);
-    if(!currentDocument())return;
-    setAppend(wantsAppend(event)||event.key==='Control'||event.key==='Meta');
-    if(event.key==='Escape'){consume(event);cancel();return;}
-    if(event.key==='Enter'||event.key===' '){
-      // Commit the highlighted range, including ↑/↓ adjustments. A stale
-      // focus (for example the launch button or an editor) must not replace it.
-      const focus=doc.activeElement;
+    if(event.isTrusted===false||!currentDocument())return;
+    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return;
+    const nodes=path(event);
+    const onOverlay=nodes.includes(overlay);
+    const interactive=onOverlay||isInteractive(nodes)||nodes.some(node=>node?.hasAttribute?.('tabindex')&&node.tabIndex>=0);
+    if(event.key==='Escape'){
+      if(!interactive||onOverlay)consume(event);
+      cancel();return;
+    }
+    // The button and the website's own focused controls keep native keyboard activation.
+    if(interactive)return;
+    if((event.key==='Enter'||event.key===' ')&&candidates[index]){
       consume(event);
-      if(point||candidates[index])commit(lastTarget,wantsAppend(event),true);
-      else if(focus&&focus!==doc.body&&focus!==doc.documentElement)commit(focus,wantsAppend(event));
+      commit(point?pageTargetAtPoint():lastTarget);
       return;
     }
     if((event.key==='ArrowUp'||event.key==='ArrowDown')&&candidates.length){
       consume(event);
       index=Math.max(0,Math.min(candidates.length-1,index+(event.key==='ArrowUp'?1:-1)));
-      highlight();
+      manualLevel=true;highlight();
     }
   };
   const onViewportChange=()=>{
     if(!currentDocument())return;
-    if(point)update(doc.elementFromPoint(...point));else highlight();
+    if(point)update(pageTargetAtPoint());else{fit();highlight();}
   };
   const onHide=()=>cancel('网页已离开，区域点选取消');
-  for(const name of ['pointerdown','mousedown','pointerup','mouseup','auxclick','contextmenu'])
-    listen(doc,name,consume);
+  listen(shadow,'click',onAppendClick);
   listen(doc,'click',onClick);
   listen(doc,'pointermove',onMove);
-  listen(doc,'mousemove',onMove);
   listen(doc,'keydown',onKey);
-  listen(doc,'keyup',event=>{if(event.isTrusted!==false&&currentDocument())setAppend(wantsAppend(event));});
-  listen(win,'blur',()=>setAppend(false));
   listen(win,'scroll',onViewportChange);
   listen(win,'resize',onViewportChange);
   listen(win,'pagehide',onHide);
   listen(win,'popstate',currentDocument);
   listen(win,'hashchange',currentDocument);
   listen(doc,'visibilitychange',currentDocument);
-  // Reuse the route heartbeat to coalesce streamed DOM changes. The observer
-  // only marks dirty; candidate scans run at most once per tick while picking.
+  // Reuse the route heartbeat to coalesce streamed DOM changes.
   observer?.observe(doc,{subtree:true,childList:true,attributes:true,characterData:true});
   monitor=win.setInterval(()=>{
     if(!currentDocument()||!domDirty||!point)return;
     domDirty=false;
-    refreshCandidates(doc.elementFromPoint(...point));
+    refreshCandidates(pageTargetAtPoint());
   },250);
   timer=win.setTimeout(()=>cancel('区域点选超时，请重新开始'),timeoutMs);
   return Object.freeze({promise,cancel});

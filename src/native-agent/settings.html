@@ -42,6 +42,51 @@
   <p id="bridge-feedback" class="settings-error" role="alert" hidden></p>
   <p id="bridge-switch-note" class="settings-note">开启连接需要浏览器授权 Native Messaging；已有授权不会重复申请。连接开启不等于 Codex 已就绪。</p>
  </section>
+ <section id="local-agent" class="settings-card" aria-labelledby="local-agent-heading">
+  <h2 id="local-agent-heading">本机 Codex 任务</h2>
+  <details id="local-agent-prepare" class="advanced-card">
+   <summary>准备 ChatGPT 提示词</summary>
+   <div class="advanced-content">
+    <p>首次使用时，先通过 OpenDesk 本机 CLI 为当前连接添加可写工作区。</p>
+    <p>选择工作区、写下任务并生成提示词，在 ChatGPT 新对话中粘贴并发送一次。ChatGPT 生成命令后，核对地址里的对话 ID、同一工作区和完整命令，再通过本机 CLI 批准。</p>
+    <label for="local-agent-workspace">已授权的工作区</label>
+    <select id="local-agent-workspace" disabled></select>
+    <button id="local-agent-workspaces-refresh" class="secondary" type="button">刷新工作区</button>
+    <label for="local-agent-task-prompt">本机 Codex 要执行的任务</label>
+    <textarea id="local-agent-task-prompt" rows="3" maxlength="4000"></textarea>
+    <button id="local-agent-make-prompt" type="button" disabled>生成提示词</button>
+    <textarea id="local-agent-copy-prompt" aria-label="可复制的 ChatGPT 提示词" rows="5" readonly hidden></textarea>
+    <p id="local-agent-prepare-status" role="status"></p>
+    <details class="advanced-card">
+     <summary>查看本机 CLI 授权步骤</summary>
+     <ol>
+      <li>用 <code>opendesk browser connections</code> 找到与上方 Native 连接 ID 一致的连接。</li>
+      <li>用 <code>opendesk browser --connection &lt;连接 ID&gt; workspace add --path &lt;目录&gt; --access read-write</code> 添加工作区。</li>
+      <li>待 ChatGPT 回复后，将 JSON 保存到本机文件。核对地址中 <code>/c/</code> 后的对话 ID、工作区和具体任务。</li>
+      <li>用 <code>opendesk browser --connection &lt;连接 ID&gt; workspace local-agent-authorize --workspace-id &lt;工作区 ID&gt; --conversation-id &lt;对话 ID&gt; --return-mode none --command-file &lt;已审阅的 JSON&gt; --command-sha256 &lt;文件 SHA-256&gt;</code> 批准本次命令。</li>
+     </ol>
+    </details>
+   </div>
+  </details>
+  <p id="local-agent-status" role="status" aria-live="polite"></p>
+  <ul id="local-agent-recent" aria-labelledby="local-agent-heading"></ul>
+  <p id="local-agent-inspection-status" role="status"></p>
+  <section id="local-agent-inspection" hidden aria-labelledby="local-agent-inspection-heading">
+   <h3 id="local-agent-inspection-heading">本机任务结果</h3>
+   <p id="local-agent-inspection-identity"></p>
+   <pre id="local-agent-inspection-output" class="connection-diagnostics" tabindex="0"></pre>
+  </section>
+  <section id="local-agent-disclosure" hidden aria-labelledby="local-agent-disclosure-heading">
+   <h3 id="local-agent-disclosure-heading"></h3>
+   <p id="local-agent-disclosure-target"></p>
+   <pre id="local-agent-disclosure-text" class="connection-diagnostics" tabindex="0"></pre>
+   <div class="connection-actions">
+    <button id="local-agent-disclosure-deny" class="secondary" type="button"></button>
+    <button id="local-agent-disclosure-allow" type="button"></button>
+   </div>
+  </section>
+  <p id="local-agent-disclosure-status" role="status"></p>
+ </section>
  <section id="markdown-viewer-settings" class="settings-card" aria-labelledby="markdown-viewer-heading">
   <h2 id="markdown-viewer-heading">Markdown 实时阅读器 / Markdown Viewer</h2>
   <p class="settings-note">直接打开本地 .md / .markdown 文件即可阅读与实时更新，无需连接本机服务。首次使用：打开 chrome://extensions（Edge：edge://extensions），进入本扩展详情，开启「允许访问文件网址 / Allow access to file URLs」，再重新打开 Markdown 文件。</p>

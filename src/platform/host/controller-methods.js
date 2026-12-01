@@ -2,7 +2,7 @@ import {CONTROLLER_SOURCE_LIMIT,TASK_PACKAGE_LIMIT} from '../source-budgets.js';
 import {CONTROLLER_DRAFT_MAX_DEADLINE_MS} from '../controller-deadlines.js';
 import {assertTaskDelegationApp,readTaskDelegationApp} from '../tasks/delegation-installation.js';
 import {assertAppControllerBinding} from '../tasks/app-controller-installation.js';
-import {validateTaskParams} from '../tasks/contract.js';
+import {requireLegacyTaskParams,validateTaskParams} from '../tasks/contract.js';
 import {sameTaskPin,normalizeDelegatedTask} from '../tasks/delegation-contract.js';
 import {createNetworkService} from '../chrome/network.js';
 import {createIsolatedHttpTransport} from '../chrome/network-transport.js';
@@ -738,6 +738,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     const {candidate,installation}=await assertInstalledTask(transaction,ns,{
       scriptId:`task:${pin.taskId}:${pin.version}`,contentHash:pin.contentHash,
       origin:httpUrl(pin.targetUrl).origin,params,builtinIdentity:environment});
+    requireLegacyTaskParams(candidate.package.manifest);
     invariant(installation.manifestHash===pin.manifestHash,'E_REVISION');
     const task={taskId:installation.taskId,version:installation.version,manifestHash:installation.manifestHash,
       contentHash:pin.contentHash,installationId:installation.authorization?.installationId,generation:installation.authorization?.generation};
@@ -1099,6 +1100,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         const installed=await assertInstalledTask(transaction,namespace(host),{...source,origin,
           params:request.params,migrate:true,builtinIdentity:environment,
           expectedGeneration:request.task.generation,expectedInstallationId:request.task.installationId});
+        if(request.binding||pageRequest)requireLegacyTaskParams(installed.candidate.package.manifest);
         invariant(installed.installation.manifestHash===request.task.manifestHash,'E_REVISION');
         const at=now(),executionDeadlineMs=installed.candidate.package.manifest.deadlineMs??30000;
         const row={tag:'task-run-preparation',namespace:namespace(host),principal:host.principal,...request,source,
@@ -1450,7 +1452,10 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         expectedGeneration:request.expectedTaskGeneration,expectedInstallationId:request.expectedTaskInstallationId}):null;
       // Keep request/preparation/delegation fingerprints bound to the original
       // submitted params; only the durable Worker input uses reviewed defaults.
-      if(installedTask)executionParamsWire=encodeValue(installedTask.normalizedParams);
+      if(installedTask){
+        if(request.taskDelegation||request.cloudRequestId)requireLegacyTaskParams(installedTask.candidate.package.manifest);
+        executionParamsWire=encodeValue(installedTask.normalizedParams);
+      }
       if(request.taskDelegation&&!isAppController){
         const pin=request.taskDelegation.task,installation=installedTask.installation;
         invariant(sameTaskPin(pin,{...installation,contentHash:saved.contentHash})&&

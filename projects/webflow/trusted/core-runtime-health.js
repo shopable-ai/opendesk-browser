@@ -55,11 +55,12 @@ async function readTask(storage,namespace,environment,catalog){
         return catalog.state==='failed'?catalog:{state:catalog.state==='starting'?'starting':'missing',code:'E_TASK_NOT_AVAILABLE'};
       }
       if(task.enabled===false)return {state:'disabled',version:task.version,code:'E_TASK_DISABLED'};
-      if(task.version!==release.version)return {state:'version-mismatch',version:task.version,code:'E_WEBFLOW_RETURN_MODE_SCOPE'};
+      const installedRelease=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===task.version);
+      if(!installedRelease)return {state:'version-mismatch',version:task.version,code:'E_WEBFLOW_RETURN_MODE_SCOPE'};
       if(!environment)return catalog;
       const {installation}=await assertInstalledTask(tx,namespace,{scriptId:task.scriptId,
-        contentHash:release.sourceHash,origin,builtinIdentity:environment});
-      if(installation.manifestHash!==release.manifestHash||!installation.authorization)
+        contentHash:installedRelease.sourceHash,origin,builtinIdentity:environment});
+      if(installation.manifestHash!==installedRelease.manifestHash||!installation.authorization)
         return {state:'review-required',version:task.version,code:'E_TASK_AUTHORIZATION'};
       return {state:'ready',version:task.version};
     });

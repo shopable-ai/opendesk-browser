@@ -4,7 +4,21 @@ export function installAppPageRuntime(binding,managed,send){
   const pending=new Set();
   const check=()=>{if(closed||managed.isRetiring())throw Object.assign(new Error('App Page disposed'),{code:'E_DISPOSED'});};
   const request=async(operation,payload={})=>{
-    check();const receipt=await send({...binding,operation,payload});check();
+    check();
+    const message={...binding,operation,payload};
+    let receipt;
+    try{receipt=await send(message);}
+    catch(error){
+      if(operation!=='readContext')throw error;
+    }
+    if(operation==='readContext'&&receipt==null){
+      // A stopped MV3 worker can close the port during a policy read. Retry
+      // once through the same binding so the new worker rechecks all grants.
+      await new Promise(resolve=>setTimeout(resolve,250));
+      check();
+      receipt=await send(message);
+    }
+    check();
     if(!receipt?.ok)throw Object.assign(new Error(receipt?.error?.message||'App Page request failed'),{code:receipt?.error?.code||'E_EFFECT_UNKNOWN'});
     return receipt.data;
   };

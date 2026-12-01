@@ -187,6 +187,24 @@ export function createChatGPTBridgeSite({doc = document, win = window} = {}) {
       fresh.users.some((node,i)=>node!==token.before.users[i]||messageText(node)!==token.before.userTexts[i]))return null;
     return fresh.draft;
   }
+  function discardPreparedDraft(token){
+    if(verifyPreparedDraft(token)===null||doc.activeElement!==token.editor||typeof doc.execCommand!=='function')return false;
+    if(token.editor.isContentEditable){
+      const selection=win.getSelection();
+      if(!selection)return false;
+      const range=doc.createRange();
+      range.selectNodeContents(token.editor);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }else{
+      if(typeof token.editor.setSelectionRange!=='function')return false;
+      token.editor.setSelectionRange(0,token.text.length);
+    }
+    if(verifyPreparedDraft(token)===null||doc.activeElement!==token.editor)return false;
+    tokens.delete(token);
+    try{return doc.execCommand('delete',false,null)&&inspect().draft==='';}
+    catch{return false;}
+  }
   function commit(token) {
     if(!tokens.has(token)||attempted.has(token))return {ok:false,reason:'未知或已尝试的发送，禁止重试'};
     // All checks are repeated on a separate poll to allow React to enable the
@@ -263,5 +281,5 @@ export function createChatGPTBridgeSite({doc = document, win = window} = {}) {
     if(typeof text!=='string'||!text||new TextEncoder().encode(text).byteLength>8192)return null;
     return {messageId,text,route:snap.route};
   }
-  return Object.freeze({inspect,prepare,verifyPreparedDraft,commit,confirm,readUserMessagesAfter,readUserMessageById});
+  return Object.freeze({inspect,prepare,verifyPreparedDraft,discardPreparedDraft,commit,confirm,readUserMessagesAfter,readUserMessageById});
 }

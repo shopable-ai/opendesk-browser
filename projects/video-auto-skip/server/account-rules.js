@@ -1,5 +1,5 @@
-import {parseAccountRuleChange} from '../src/account-rule-change.js';
-import {EMPTY, readScope, updateScope} from '../src/rules.js';
+import {applyAccountRuleChange, parseAccountRuleChange} from '../src/account-rule-change.js';
+import {EMPTY} from '../src/rules.js';
 
 export const PRODUCT_ID = 'video-auto-skip';
 export const TIMING_RULES_PATH = '/v1/products/' + PRODUCT_ID + '/timing-rules';
@@ -48,14 +48,7 @@ export function createAccountRulesHandler({verifySession, store}) {
       catch { return reply({code: 'INVALID_CHANGE'}, 400); }
       const before = await store.get(key) ?? {revision: 0, rules: EMPTY};
       if (before.revision !== patch.revision) return reply({code: 'REVISION_CONFLICT'}, 409);
-      const {target, changes} = patch.change;
-      const context = {...target, episodeKey: target.episodeKey ?? 'unused'};
-      const scope = {...readScope(before.rules, context, target.scope)};
-      for (const [field, change] of Object.entries(changes)) {
-        if (change.op === 'remove') delete scope[field];
-        else scope[field] = change.rule;
-      }
-      const rules = updateScope(before.rules, context, target.scope, scope);
+      const rules = applyAccountRuleChange(before.rules, patch.change);
       if (new TextEncoder().encode(JSON.stringify(rules)).length > maxRulesBytes) {
         return reply({code: 'RULES_LIMIT'}, 413);
       }

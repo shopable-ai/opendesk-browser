@@ -135,7 +135,7 @@ test('successful manual member refresh clears the stale post-redemption refresh 
   assert.equal(e.get('remaining').textContent,'20');
   assert.equal(e.get('history-count').textContent,'1 条');
   assert.equal(e.get('refresh').disabled,false);
-  assert.match(e.get('redeem-status').textContent,/输入兑换码并预检/);
+  assert.equal(e.get('redeem-status').hidden,true);
   assert.equal(e.get('redeem-error').hidden,true);
   assert.deepEqual(e.calls.slice(before).map(({method,url})=>[method,new URL(url).pathname]),[['GET','/api/member']]);
   assert.equal(JSON.stringify([...e.fixture.ledger]),ledger);

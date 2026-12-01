@@ -35,7 +35,7 @@ export function assertInstalledPageDispatch(slot,{nonce,executionKey,session,nam
 // One shared Authority slot, no Page RunHost or invented Controller runId.
 export function createPreviewAdmission({storage,assertHost,currentHost,session}) {
   const unknown=new Set(),waiters=new Set(),invocations=new Map();
-  let recovering=false;
+  let recovering=false,observingUnknown;
   const changed=()=>{for(const wake of waiters)wake();waiters.clear();};
   const assertDispatch=()=>invariant(!recovering&&!unknown.size,'E_OWNER','存在未知页面效果；不派发新源码');
   const blockInstalled=nonce=>{
@@ -55,7 +55,20 @@ export function createPreviewAdmission({storage,assertHost,currentHost,session})
       const invocation=invocations.get(nonce);if(invocation)invocation.retired=true;}
     changed();
   }
-  return {
+  async function releaseGoneInstalled(rows,observeGone){
+    const isGone=async row=>{
+      try{return await observeGone(row)===true;}catch{return false;}
+    };
+    for(const row of rows){
+      for(const child of row.children){
+        if(child.unknown&&await isGone({...row,resourceNonce:child.nonce}))
+          await admission.release({nonce:child.nonce});
+      }
+      if(row.unknown&&await isGone({...row,...(row.resource?{resourceNonce:row.nonce}:{})}))
+        await admission.release({nonce:row.nonce});
+    }
+  }
+  const admission={
     assertDispatch,blockInstalled,
     assertInstalledTarget(slot,binding){
       assertDispatch();
@@ -187,23 +200,23 @@ export function createPreviewAdmission({storage,assertHost,currentHost,session})
       let pending=[];
       await updateSlot(slot=>{
         const rows=entries(slot);if(!rows)return false;
-        pending=structuredClone(rows);
         for(const row of rows){if(!row.settled||row.unknown){row.unknown=true;unknown.add(row.nonce);}
           for(const child of row.children){child.unknown=true;unknown.add(child.nonce);}}
+        pending=structuredClone(rows);
         return true;
       });
       // No replay; cached, live and unobservable UUIDs retain their fence.
-      for(const row of pending){
-        for(const child of row.children){
-          let gone=false;try{gone=await observeGone({...row,resourceNonce:child.nonce})===true;}catch{}
-          if(gone)await this.release({nonce:child.nonce});
-        }
-        if(!row.settled||row.unknown){
-          let gone=false;try{gone=await observeGone({...row,...(row.resource?{resourceNonce:row.nonce}:{})})===true;}catch{}
-          if(gone)await this.release({nonce:row.nonce});
-        }
-      }
+      await releaseGoneInstalled(pending,observeGone);
       recovering=false;
+    },
+    observeUnknownInstalled(observeGone){
+      if(recovering||!unknown.size)return;
+      // Do not treat live reservations as a worker restart would. Only
+      // inspect reservations which already have an unknown outcome on disk.
+      return observingUnknown??=storage.transaction(['runs'],'readonly',async tx=>
+        (entries(await tx.get('runs','@slot'))??[]).filter(uncertain))
+        .then(rows=>releaseGoneInstalled(rows,observeGone))
+        .finally(()=>{observingUnknown=undefined;});
     },
     async release({nonce,removedTabId,legacyOnly=false,installedResource}) {
       await updateSlot((slot,cleared)=>{
@@ -249,4 +262,5 @@ export function createPreviewAdmission({storage,assertHost,currentHost,session})
       });
     }
   };
+  return admission;
 }

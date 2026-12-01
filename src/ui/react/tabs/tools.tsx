@@ -7,8 +7,6 @@ import {ConversationAiGlyph} from '../components/conversation.tsx';
 import {extensionCenterText} from '../../extension-center-localization.js';
 import {localeManagerText} from '../../locale-manager-localization.js';
 import {ExtensionAbout} from '../components/extension-about.tsx';
-import {ExtensionRecoveryPage} from './extension-recovery.tsx';
-import {recoveryText} from '../../extension-recovery-localization.js';
 
 const LocaleManager=React.lazy(()=>import('./locale-manager.tsx'));
 
@@ -656,7 +654,7 @@ export function ExtensionDetail({model,container,onScrollNavigation,scrollNaviga
 // Search and filter UI belongs to React. The existing Extension Center owns
 // query/filter values, refresh, installation/Host actions and locale storage.
 // Existing IDs/ARIA/CSS are preserved for accessibility and legacy contracts.
-export function ExtensionToolbar({model,locale=model?.locale||model?.language||'zh-CN',onWebFeatures,onRecovery}){
+export function ExtensionToolbar({model,locale=model?.locale||model?.language||'zh-CN',onWebFeatures}){
   const t=(key,params={})=>extensionCenterText(locale,key,params);
   const current=model||{};
   const kind=current.kind||'all',scope=current.scope||'smart';
@@ -708,8 +706,6 @@ export function ExtensionToolbar({model,locale=model?.locale||model?.language||'
             onClick={event=>current.onReload?.(event.nativeEvent)}>{t('reload')}</button>
           <button id="extension-center-web-features" className="ec-menu-action" type="button"
             onClick={onWebFeatures}>{t('webFeatures')}</button>
-          {current.extensionRecovery&&<button id="extension-center-open-recovery" className="ec-menu-action" type="button"
-            onClick={onRecovery}>{recoveryText(locale,'title')}</button>}
         </div>
       </div>
     </div>
@@ -973,6 +969,8 @@ export function ExtensionCenterPage({
 }){
   const locale=toolbarModel?.locale||toolbarModel?.language||detailModel?.locale||'zh-CN';
   const t=(key,params={})=>extensionCenterText(locale,key,params);
+  const restoring=view==='restoring';
+  const opening=view==='opening',loading=restoring||opening;
   const languageVisible=Boolean(toolbarModel?.localeManager);
   const detailVisible=view==='detail'&&!languageVisible;
   const [preinstallInfo,setPreinstallInfo]=React.useState(false);
@@ -980,25 +978,6 @@ export function ExtensionCenterPage({
   const webFeatures=webFeaturesOverride??openWebFeaturesOnLoad;
   const webFeaturesVisible=webFeatures&&!detailVisible&&!languageVisible;
   const webFeaturesTitle=React.useRef(null),webFeaturesReturn=React.useRef(null);
-  const [recoveryOpen,setRecoveryOpen]=React.useState(false);
-  const recoveryVisible=recoveryOpen&&Boolean(toolbarModel?.extensionRecovery)&&!detailVisible&&!languageVisible;
-  const recoveryTitle=React.useRef(null),recoveryReturn=React.useRef(null);
-  const closeRecovery=()=>setRecoveryOpen(false);
-  const openRecovery=()=>{
-    toolbarModel?.onCloseMenu?.(false);
-    const scroll=[];
-    for(let node=pageRef.current;node;node=node.parentElement)scroll.push([node,node.scrollTop]);
-    recoveryReturn.current=scroll;
-    setRecoveryOpen(true);
-  };
-  React.useLayoutEffect(()=>{
-    if(recoveryVisible)recoveryTitle.current?.focus();
-    else if(!recoveryOpen&&recoveryReturn.current){
-      for(const [node,top] of recoveryReturn.current)node.scrollTop=top;
-      recoveryReturn.current=null;
-      pageRef.current?.ownerDocument.getElementById('extension-center-more')?.focus({preventScroll:true});
-    }
-  },[recoveryOpen,recoveryVisible]);
   const [preinstallSettingsVisited,setPreinstallSettingsVisited]=React.useState(false);
   const preinstallHelpVisible=preinstallInfo&&!detailVisible&&!languageVisible;
   const preinstallTitleRef=React.useRef(null),preinstallReturn=React.useRef(null);
@@ -1058,20 +1037,20 @@ export function ExtensionCenterPage({
   const fileDragDepth=React.useRef(0);
   const isFileDrag=event=>Array.from(event.dataTransfer?.types||[]).includes('Files');
   const onDragEnter=event=>{
-    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||recoveryVisible||!isFileDrag(event))return;
+    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||!isFileDrag(event))return;
     event.preventDefault();fileDragDepth.current++;setFileOver(true);
   };
   const onDragOver=event=>{
-    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||recoveryVisible||!isFileDrag(event))return;
+    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||!isFileDrag(event))return;
     event.preventDefault();event.dataTransfer.dropEffect='copy';
   };
   const onDragLeave=event=>{
-    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||recoveryVisible||!isFileDrag(event))return;
+    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||!isFileDrag(event))return;
     fileDragDepth.current=Math.max(0,fileDragDepth.current-1);
     if(!fileDragDepth.current)setFileOver(false);
   };
   const onDrop=event=>{
-    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||recoveryVisible||!isFileDrag(event))return;
+    if(languageVisible||preinstallHelpVisible||webFeaturesVisible||!isFileDrag(event))return;
     event.preventDefault();event.stopPropagation();
     fileDragDepth.current=0;setFileOver(false);
     toolbarModel?.onImportFiles?.(Array.from(event.dataTransfer.files||[]));
@@ -1091,29 +1070,31 @@ export function ExtensionCenterPage({
         preinstallTitleRef.current.closest('[hidden],[inert]')))return;
       if(webFeaturesVisible&&(!webFeaturesTitle.current?.getClientRects().length||
         webFeaturesTitle.current.closest('[hidden],[inert]')))return;
-      if(recoveryVisible&&(!recoveryTitle.current?.getClientRects().length||recoveryTitle.current.closest('[hidden],[inert]')))return;
       if(toolbarModel?.menuOpen){event.preventDefault();toolbarModel.onCloseMenu?.(true);}
       else if(preinstallHelpVisible){event.preventDefault();setPreinstallInfo(false);}
       else if(webFeaturesVisible){event.preventDefault();closeWebFeatures();}
-      else if(recoveryVisible){event.preventDefault();closeRecovery();}
       else if(detailVisible){event.preventDefault();detailBackRef.current(event);}
     };
     doc.addEventListener('click',clickOutside);doc.addEventListener('keydown',keyDown);
     return ()=>{doc.removeEventListener('click',clickOutside);doc.removeEventListener('keydown',keyDown);};
-  },[toolbarModel,detailVisible,preinstallHelpVisible,webFeaturesVisible,recoveryVisible,onBack]);
-  const listHidden=detailVisible||languageVisible||preinstallHelpVisible||webFeaturesVisible||recoveryVisible;
+  },[toolbarModel,detailVisible,preinstallHelpVisible,webFeaturesVisible,onBack]);
+  const listHidden=loading||detailVisible||languageVisible||preinstallHelpVisible||webFeaturesVisible;
+  const statusHidden=!loading&&(!statusModel?.text||Boolean(detailVisible&&detailModel?.scrollStatusRead&&statusModel.pageReadOnly));
   return <div className="ec-drop-surface"
-    onDragEnter={onDragEnter} onDragOver={onDragOver}
-    onDragLeave={onDragLeave} onDrop={onDrop}>
+    onDragEnter={loading?undefined:onDragEnter} onDragOver={loading?undefined:onDragOver}
+    onDragLeave={loading?undefined:onDragLeave} onDrop={loading?undefined:onDrop}>
     <div id="extension-center-toolbar" className="ec-toolbar" hidden={listHidden}>
-      <ExtensionToolbar locale={locale} model={toolbarModel} onWebFeatures={openWebFeatures} onRecovery={openRecovery}/>
+      <ExtensionToolbar locale={locale} model={toolbarModel} onWebFeatures={openWebFeatures}/>
     </div>
     <div id="extension-center-results" className="ec-results">
       <p id="extension-center-status" className="ec-message" role="status"
         aria-live="polite" data-state={statusModel?.state||'info'}
-        hidden={!statusModel?.text||Boolean(detailVisible&&detailModel?.scrollStatusRead&&statusModel.pageReadOnly)}>
-        <ExtensionStatus model={statusModel}/>
+        hidden={statusHidden}>
+        {loading&&statusModel?.state!=='error'?t(opening?'detailMemorySaving':'loadingInstalled'):<ExtensionStatus model={statusModel}/>}
       </p>
+      {!statusHidden&&!loading&&statusModel?.onRetry&&
+        <button type="button" className="ec-read-retry od-button od-button--secondary"
+          onClick={event=>statusModel.onRetry(event.nativeEvent)}>{t('retryRead')}</button>}
       <div ref={pageRef} id="extension-center-list-view" hidden={listHidden}>
         <ExtensionPreinstallNotice model={preinstallModel} locale={locale} onAction={preinstallAction}
           settingsVisited={preinstallSettingsVisited} onInfo={openPreinstallInfo}/>
@@ -1147,8 +1128,6 @@ export function ExtensionCenterPage({
       settingsVisited={preinstallSettingsVisited} titleRef={preinstallTitleRef}/>}
     {webFeaturesVisible&&<WebFeaturesView model={toolbarModel?.webFeatures} t={t}
       onBack={closeWebFeatures} titleRef={webFeaturesTitle}/>}
-    {recoveryVisible&&<ExtensionRecoveryPage controller={toolbarModel.extensionRecovery} locale={locale}
-      onBack={closeRecovery} titleRef={recoveryTitle}/>}
     <section id="extension-center-detail" className="ec-detail" aria-label={t('detailAria')}
       data-scroll-app={detailModel?.scrollManager?'true':undefined}
       hidden={!detailVisible}>

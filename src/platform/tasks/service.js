@@ -5,7 +5,7 @@ import {loadBuiltinWorkerSource} from '../../libs/loader.js';
 import {builtinIdentity,assertBuiltinIdentity} from '../../libs/identity.js';
 import {BUILTIN_ABI} from '../../libs/runtime-contract.js';
 import {installedKey, taskKey, taskScriptId, scriptStorageKey,
-  validateTaskParams, verifyTaskPackage} from './contract.js';
+  validateManifestTaskParams, verifyTaskPackage} from './contract.js';
 
 const candidateStates = new Set(['candidate','verified','available']);
 function requireVerificationEvidence(candidate){
@@ -88,7 +88,7 @@ export async function assertInstalledTask(tx,namespace,{scriptId,contentHash,ori
     candidate.package.manifest.siteOrigins.includes(origin) &&
     taskScriptId(install.taskId,install.version)===scriptId,'E_PERMISSION',
     'Installed task does not match its Available version or website');
-  const normalizedParams=params===undefined?undefined:validateTaskParams(candidate.package.manifest.paramsSchema,params);
+  const normalizedParams=params===undefined?undefined:validateManifestTaskParams(candidate.package.manifest,params);
   if(!install.authorization&&migrate){
     // Only the new-run admission readwrite transaction upgrades a proven old
     // installation. A previous live run cannot acquire this new identity.

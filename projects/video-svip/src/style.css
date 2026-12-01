@@ -19,8 +19,9 @@
 .vp-current .vp-help{font-size:11px}
 .vp-current .vp-help p{overflow-wrap:anywhere}
 .vp-evidence{min-width:0}
-#vp-recheck{justify-self:start}
-#vp-recheck[hidden]{display:none}
+#vp-recheck,#vp-open-recover{justify-self:start}
+#vp-recheck[hidden],#vp-open-recover[hidden]{display:none}
+#vp-open[aria-disabled=true]{opacity:.48;cursor:not-allowed}
 .vp #vp-copy[hidden],.vp #vp-copy-feedback[hidden]{display:none}
 .vp-route,.vp-section-title,.vp-member-row{flex-wrap:wrap}
 .vp-route>div,.vp-section-title span,.vp-form label{min-width:0;overflow-wrap:anywhere}

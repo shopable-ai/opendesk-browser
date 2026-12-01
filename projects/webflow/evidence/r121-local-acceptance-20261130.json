@@ -1,0 +1,853 @@
+{
+  "taskId": "OD-WEBFLOW-R12.1-LOCAL-ACCEPTANCE",
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "status": "NOT_ACCEPTED",
+  "repository": {
+    "branch": "main",
+    "localHead": "20024a17f31843ac41815638dbebec9d71d55626",
+    "remoteMainObserved": "7b4764ffe5bcd804490d46abc18b2dd71a64369a",
+    "remoteMainObservedAtInitialHandoff": "5572a3e039d2b96ab868d499be239145299e2723",
+    "previousRemoteMainObserved": "d7f56ba7e2dccfd24288b2f79827fe17e74dec4d",
+    "remoteWebFlowVersion": "1.0.1",
+    "r121SourceBaseline": "41fc14ba6207e37f4506d941aaf16e342ca3bc41",
+    "thisTaskCommit": null
+  },
+  "isolatedT02Candidate": {
+    "snapshotCommit": "20024a17f31843ac41815638dbebec9d71d55626",
+    "mode": "production",
+    "edition": "standard",
+    "output": "artifacts/webflow-r121-local-acceptance/t02-source-6HYN8M/dist/production",
+    "buildReceipt": "artifacts/webflow-r121-local-acceptance/t02-source-6HYN8M/acceptance-build/build-production.json",
+    "buildAttemptId": "7d402538-0f52-45b7-a2f2-d5250996927b",
+    "build": "PASS",
+    "packageVerification": "PASS",
+    "packageHash": "bd271d4b02be5dc06387237b35e5238b543325fb08896411b188b0fdfebab3d9",
+    "fileCount": 151,
+    "sourceDriftCount": 0,
+    "manifestVersion": 3,
+    "browserPackageVersion": "2.0.0",
+    "readerSourceSha256": "55e3ce05c81432496cd7d0e2c1bd955e4e9c8a81db700b6c0f305df5399e1a47",
+    "sourcePatchSha256": "c8940bb50790931bc1ab3f420d0601799c2340c7ef8f4ecfc7c881cc5806c4f1",
+    "regressionPatchSha256": "0397b5b17016649ff38d1dd44deadf45cf409aba4d4ff56dee6e601d166972e4",
+    "readerInProductionServiceWorker": true,
+    "readerAndSubmissionFenceNode": {
+      "passed": 73,
+      "failed": 0,
+      "skipped": 0,
+      "log": "artifacts/webflow-r121-local-acceptance/t02-source-6HYN8M/t02-reader-node.tap",
+      "logSha256": "5c3a9ee08af02c3879e203d6345e77baa4198a47f0fe449dc6e44f4c03adeb29"
+    },
+    "webFlow": {
+      "version": "1.0.0",
+      "sha256": "01a4d8a5bd7880d0ba29c99c68f75062baec8d471f95b5197ed450fc4b08650d",
+      "officialProjectPackageMatch": true
+    },
+    "fixedTask": {
+      "taskId": "chatgpt.conversation.create",
+      "version": "0.2.2",
+      "packageSha256": "e4814d080165cab5221085fbfe4d491746a2d35269d04b47ae9ca5130871c517",
+      "manifestHash": "907ed4de341c42dc3aa7890a8ce99afee30a63b8a971a8b28126e74271083050",
+      "contentHash": "0d9eea01b8e5f4ff4433cba0f52b5fd80979870e7c0a118b0beffcb9fa02b8b4"
+    },
+    "sharedReaderIntegration": "NO_INTEGRATION_OR_HANDOFF_RECEIPT",
+    "installation": "NOT_TESTED",
+    "liveT02": "NOT_TESTED",
+    "profileSlots": {
+      "registered": 3,
+      "leasedToOtherOwners": 3,
+      "associatedRunningInstances": 0
+    }
+  },
+  "r11ReadOnlyRecheck": {
+    "originalLedgerRunResultAndHistoricalOfficialReadback": "CHECKED",
+    "frozenBodySha256": "c50588b49f4b1a5210667058953b29bc3146419ed67124ab04d9c46341debf45",
+    "historicalOfficialBodySha256": "a1734d174f14987508ffb86e7382b05f5c10e5c0e897899b447b31880184158c",
+    "freshReadback": "ORIGINAL_A_URL_MATCHED_MESSAGE_NOT_PRESENT_IN_DOM",
+    "egoTaskSpaceReleased": true,
+    "disposition": "UNKNOWN"
+  },
+  "installedTool": {
+    "at": "2026-11-29T17:26:54.332Z",
+    "extension": {
+      "id": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+      "version": "2.0.0"
+    },
+    "appUrl": "chrome-extension://ccfcjegpkdlgbclopjmadlcjedelidmf/app.html",
+    "settings": [
+      "已启用",
+      "已安装版本",
+      "0.3.40"
+    ]
+  },
+  "liveHostReadback": {
+    "at": "2026-11-29T17:27:52.336Z",
+    "extension": {
+      "id": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+      "version": "2.0.0"
+    },
+    "host": {
+      "protocol": "opendesk.foundation.v1",
+      "contractVersion": "1.0.0",
+      "contractHash": "1486ff9c442807c0d447e542252830731faeede5f81cd685c5f146daecdba2a1"
+    },
+    "developmentRevision": "f2bad059a127b5bfc4d158f78e677389e162648cd2ab22fe26703c0273c2a245",
+    "builtinWebFlow": {
+      "version": "1.0.0",
+      "sha256": "01a4d8a5bd7880d0ba29c99c68f75062baec8d471f95b5197ed450fc4b08650d"
+    },
+    "tasks": [
+      {
+        "taskId": "chatgpt.conversation.create",
+        "configure": {
+          "ok": true,
+          "taskId": "chatgpt.conversation.create",
+          "version": "0.2.2",
+          "scriptId": "task:chatgpt.conversation.create:0.2.2",
+          "installationId": "aa3663d9-8f52-4008-8092-b66aa5489027",
+          "generation": 3,
+          "contentHash": "0d9eea01b8e5f4ff4433cba0f52b5fd80979870e7c0a118b0beffcb9fa02b8b4",
+          "manifestHash": "907ed4de341c42dc3aa7890a8ce99afee30a63b8a971a8b28126e74271083050",
+          "runtimeCurrent": false
+        },
+        "executeResolve": {
+          "ok": false,
+          "error": {
+            "code": "E_BUILTIN_VERSION_UNAVAILABLE",
+            "message": "内置运行时已改变或旧版本未记录身份；请对同一固定程序包重新验证"
+          }
+        }
+      },
+      {
+        "taskId": "baidu.search.top3",
+        "configure": {
+          "ok": true,
+          "taskId": "baidu.search.top3",
+          "version": "1.1.5",
+          "scriptId": "task:baidu.search.top3:1.1.5",
+          "installationId": "7d9454ed-a979-40ef-ad6e-1e18a45c2654",
+          "generation": 4,
+          "contentHash": "2b0f31c0d485355576cac11968170bb9eb41c9076df5bb6659f93d0173286181",
+          "manifestHash": "f49e274aadfeed12540aff028ff267b3772ebe35a2f16c154008542b76a5bf38",
+          "runtimeCurrent": false
+        },
+        "executeResolve": {
+          "ok": false,
+          "error": {
+            "code": "E_BUILTIN_VERSION_UNAVAILABLE",
+            "message": "内置运行时已改变或旧版本未记录身份；请对同一固定程序包重新验证"
+          }
+        }
+      },
+      {
+        "taskId": "google.search.top3",
+        "configure": {
+          "ok": true,
+          "taskId": "google.search.top3",
+          "version": "1.0.3",
+          "scriptId": "task:google.search.top3:1.0.3",
+          "installationId": "afdfa5b6-e07b-4ec6-82ce-b92d42a2c7a3",
+          "generation": 5,
+          "contentHash": "241575bb72dccd1106132fc5561c7322fcb11b927e1940e30eda66bec38a09ee",
+          "manifestHash": "e1d6b92ac83fc3eb9b21a9b7b420e808e69326f4764fdb8c6d4ee88bef7271b3",
+          "runtimeCurrent": false
+        },
+        "executeResolve": {
+          "ok": false,
+          "error": {
+            "code": "E_BUILTIN_VERSION_UNAVAILABLE",
+            "message": "内置运行时已改变或旧版本未记录身份；请对同一固定程序包重新验证"
+          }
+        }
+      }
+    ]
+  },
+  "browserEvidence": {
+    "browser": "ego",
+    "developmentOutput": "dist/development",
+    "developmentServiceLastObservation": "127.0.0.1:43119 refused connection after previously observing the shared watcher",
+    "buildProvenance": "Mutable development output with parallel worktree inputs. No same-main production installation verified.",
+    "chatIdentitySha256": "2999e587711539b4abaff82190953b9ddf7cb32f8ef5df1b43abecbac03bd9a3",
+    "testScope": "T15 live model response and read-only evaluation against the official ChatGPT DOM in an isolated world. No task was admitted.",
+    "naturalLanguageResponses": [
+      {
+        "marker": "WFR121-D0",
+        "expected": {
+          "send": false,
+          "returnMode": "none"
+        },
+        "state": "complete",
+        "blockCount": 1,
+        "label": "opendesk-task",
+        "candidateId": "wf-8f6c2d91-7a34-4e5b-b902-1d63a8c47e51",
+        "protocol": "webflow.task.intent.v2",
+        "taskId": "chatgpt.conversation.create",
+        "fields": [
+          "args",
+          "candidateId",
+          "protocol",
+          "returnMode",
+          "taskId"
+        ],
+        "actual": {
+          "send": false,
+          "returnMode": "none"
+        },
+        "canonicalization": "none",
+        "blockSha256": "720c8cb725e6157a4a2e397d584635ac3a5ab9252f182527fe32169b6f829d05",
+        "pass": true
+      },
+      {
+        "marker": "WFR121-N1",
+        "expected": {
+          "send": true,
+          "returnMode": "none"
+        },
+        "state": "complete",
+        "blockCount": 1,
+        "label": "opendesk-task",
+        "candidateId": "wf-c3a72e91-5d84-4b16-a029-7f6e2c81d450",
+        "protocol": "webflow.task.intent.v2",
+        "taskId": "chatgpt.conversation.create",
+        "fields": [
+          "args",
+          "candidateId",
+          "protocol",
+          "returnMode",
+          "taskId"
+        ],
+        "actual": {
+          "send": true,
+          "returnMode": "none"
+        },
+        "canonicalization": "none",
+        "blockSha256": "319bae1e07e796771ad9a815216248925dde9d59c692a9028cff4b287298c7d4",
+        "pass": true
+      },
+      {
+        "marker": "WFR121-D2",
+        "expected": {
+          "send": true,
+          "returnMode": "draft"
+        },
+        "state": "complete",
+        "blockCount": 1,
+        "label": "opendesk-task",
+        "candidateId": "wf-6e91b3c8-2a47-4d50-9f16-8c3b7a21e605",
+        "protocol": "webflow.task.intent.v2",
+        "taskId": "chatgpt.conversation.create",
+        "fields": [
+          "args",
+          "candidateId",
+          "protocol",
+          "returnMode",
+          "taskId"
+        ],
+        "actual": {
+          "send": true,
+          "returnMode": "draft"
+        },
+        "canonicalization": "none",
+        "blockSha256": "82e005c3409e1d3e283a0527b01edb1a117ff46dbe2038932e0756b6316d28a7",
+        "pass": true
+      },
+      {
+        "marker": "WFR121-S3",
+        "expected": {
+          "send": true,
+          "returnMode": "send"
+        },
+        "state": "complete",
+        "blockCount": 1,
+        "label": "opendesk-task",
+        "candidateId": "wf-a72c91e4-6b35-4f08-9d23-c51e7a84b602",
+        "protocol": "webflow.task.intent.v2",
+        "taskId": "chatgpt.conversation.create",
+        "fields": [
+          "args",
+          "candidateId",
+          "protocol",
+          "returnMode",
+          "taskId"
+        ],
+        "actual": {
+          "send": true,
+          "returnMode": "send"
+        },
+        "canonicalization": "none",
+        "blockSha256": "e1d0bbb7dfd5f9b0d43500090addcb611933f7b74c8f17505a9dd4685ba9efd0",
+        "pass": true
+      }
+    ],
+    "ordinaryTextControl": {
+      "kind": "plain-language-control",
+      "state": "complete",
+      "blockCount": 0,
+      "protocolPresent": false,
+      "responseSha256": "e02f64a845d2afc381f5425cdc4b561699443405f75860ef9c109013e2cdb94e",
+      "readOnlyPatchedReaderOutcome": {
+        "ok": false,
+        "error": {
+          "code": "E_CHAT_FORMAT",
+          "message": "本轮完整回答没有唯一的 OpenDesk 请求或提案。",
+          "outcome": "NOT_DISPATCHED"
+        }
+      },
+      "pass": true
+    },
+    "draftOnlyReaderBefore": {
+      "at": "2026-11-29T17:18:56.829Z",
+      "buildRevision": "9878cdcd0db7d4dd65a74f40ba3a8a4ec7fe6637a3373a604b85198d34a262dc",
+      "outcome": {
+        "ok": false,
+        "error": {
+          "code": "E_CHAT_FORMAT",
+          "message": "Web Flow V2 任务必须严格包含四个意图字段，不包含 targetUrl。",
+          "outcome": "NOT_DISPATCHED"
+        }
+      }
+    },
+    "sameSendResponseReaderComparison": {
+      "at": "2026-11-29T17:23:57.789Z",
+      "revision": "f2bad059a127b5bfc4d158f78e677389e162648cd2ab22fe26703c0273c2a245",
+      "hash": "e1d0bbb7dfd5f9b0d43500090addcb611933f7b74c8f17505a9dd4685ba9efd0",
+      "records": [
+        {
+          "role": "developmentBundleSourceMap",
+          "sourceSha256": "039f4b8f1d097247eb19283fdac6ca5c513b92fb7e8e41834fe6901e83d54bdf",
+          "ok": false,
+          "error": {
+            "code": "E_CHAT_FORMAT",
+            "message": "Web Flow V2 任务必须严格包含四个意图字段，不包含 targetUrl。",
+            "outcome": "NOT_DISPATCHED"
+          },
+          "blockSha256": null,
+          "turnKey": null
+        },
+        {
+          "role": "isolatedFixedReader",
+          "sourceSha256": "55e3ce05c81432496cd7d0e2c1bd955e4e9c8a81db700b6c0f305df5399e1a47",
+          "ok": true,
+          "error": null,
+          "blockSha256": [
+            "e1d0bbb7dfd5f9b0d43500090addcb611933f7b74c8f17505a9dd4685ba9efd0"
+          ],
+          "turnKey": "turn-3"
+        }
+      ]
+    },
+    "taskSpaceCleanup": {
+      "id": 45,
+      "finished": true,
+      "agentTabs": 3,
+      "keptTabs": 0
+    }
+  },
+  "fixedReaderProposed": {
+    "repositoryApplied": true,
+    "reason": "Parallel owner handed off the exact field check and its regression; their existing changes were preserved",
+    "sourcePath": "src/native-agent/workspace-chatgpt-core.js",
+    "regressionPath": "projects/webflow/tests/reply-admission.test.mjs",
+    "baselineResult": "Reproduced E_CHAT_FORMAT before the original submission fence",
+    "isolatedNodeResult": "PASS with a test-process loader hook substituting only the proposed serialized reader",
+    "nodeCommand": "node --import ./artifacts/webflow-r121-local-acceptance/use-candidate.mjs --test projects/webflow/tests/reply-admission.test.mjs projects/webflow/tests/r12-explicit-return-policy.test.mjs",
+    "localPatchFiles": [
+      "artifacts/webflow-r121-local-acceptance/webflow-reply-reader.patch",
+      "artifacts/webflow-r121-local-acceptance/webflow-reply-admission-test.patch"
+    ],
+    "isolatedParallelInputTest": {
+      "currentInputSha256": "039f4b8f1d097247eb19283fdac6ca5c513b92fb7e8e41834fe6901e83d54bdf",
+      "patchedInputSha256": "8d2d4f9cd5ed3de047227401c58c02883b578f2b9b9df7246424bf89260fec6d",
+      "patchSha256": "ed21217fdc0b641820bd1e5d0831cffb964bf7ab637026a95e1f0f3e7cd8ae40",
+      "passed": 73,
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "67ccb805f3d0a3c31ab3035910e91f7feb3670b21ecd2d0c3af07a5b202555b6",
+      "combinedPatch": "artifacts/webflow-r121-local-acceptance/webflow-reply-reader-current-worktree.patch",
+      "combinedPatchCheck": "PASS",
+      "command": "node --import ./artifacts/webflow-r121-local-acceptance/use-parallel-candidate.mjs --test projects/webflow/tests/reply-admission.test.mjs projects/webflow/tests/r12-explicit-return-policy.test.mjs"
+    }
+  },
+  "r11": {
+    "file": "r11-original-a-reconciliation-20261113.json",
+    "sha256": "4f63873bdabba698bd3dbcd9b6e038a61aefe8938b9693c7f79e66e6c0039458",
+    "status": "UNKNOWN",
+    "freshOfficialReadback": "NOT_TESTED",
+    "replayed": false
+  },
+  "reviews": {
+    "product": "NOT_SCORED",
+    "protocol": "NOT_SCORED",
+    "architecture": "NOT_SCORED",
+    "reliability": "NOT_SCORED",
+    "securityConcurrency": "NOT_SCORED",
+    "uiQuality": "NOT_SCORED",
+    "average": "NOT_SCORED"
+  },
+  "independentReviewRecords": {
+    "product": {
+      "agentId": "01a22843-0098-7e12-9a2a-d9eade709bdb",
+      "finding": "T16 cannot be verified with the delivered-turn exclusion and without evidence for a shared workflow budget."
+    },
+    "protocol": {
+      "agentId": "01a22843-01b3-7a71-96d7-1e2b13bc78e0",
+      "finding": "The five-field explicit V2 protocol must be accepted by the actual shared reply-admission reader; preserve the historical four-field case."
+    },
+    "architecture": {
+      "agentId": "01a22843-02b4-74c1-bb7e-c8edda172a0c",
+      "finding": "Require real lifecycle evidence for original result access across Offscreen document replacement; Package CI built a Sidebar Tool candidate."
+    },
+    "reliability": {
+      "agentId": "01a2284b-fc6c-7653-8c40-d639153cec8c",
+      "finding": "Missing same-candidate official text readback, close-A lifecycle settlement, and ACK reconciliation after a real side effect."
+    },
+    "securityConcurrency": {
+      "agentId": "01a2284b-fb8e-7e02-9efc-97061484c768",
+      "finding": "Rejected the baseline because of the five-field reader and missing continuation authorization/budget. Real composer competition and revocation timing remain unverified."
+    },
+    "uiQuality": {
+      "agentId": "01a2284e-6d6c-7820-afb3-28cf38121bf3",
+      "finding": "Reviewed the approval labels and continuing authorization, the URL-bound history view after closing A, and outdated return-mode help; trusted Side Panel evidence is missing."
+    }
+  },
+  "egoDevelopmentT02": {
+    "environment": "ego continuous development, shared Profile, dedicated TaskSpace 49",
+    "extensionId": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+    "extensionVersion": "2.0.0",
+    "developmentOutput": "dist/development",
+    "developmentServiceConnected": true,
+    "sidePanelRevision": "adfe43058caa15b1a6a0f32e7750cbfcac08dd34c1eed80c433ae254a9588cf5",
+    "readerRegression": {
+      "passed": 110,
+      "failed": 0,
+      "log": "artifacts/webflow-r121-local-acceptance/t02-dev-reader-node.tap",
+      "logSha256": "a19d4934e30362a2d2637940e4e3a08df5ed0a9c9ad34f073586fb27a078ae3e"
+    },
+    "fixedTaskRevalidation": {
+      "version": "0.2.2",
+      "manifestHash": "907ed4de341c42dc3aa7890a8ce99afee30a63b8a971a8b28126e74271083050",
+      "contentHash": "0d9eea01b8e5f4ff4433cba0f52b5fd80979870e7c0a118b0beffcb9fa02b8b4",
+      "realDevelopmentRunId": "125ceb66-a6f6-4746-8655-212a3df37511",
+      "runObservedAt": "2026-11-30T04:05:34.875Z",
+      "status": "draft-prepared",
+      "send": false,
+      "messageConfirmed": false,
+      "readbackConfirmed": true,
+      "resourceReleased": true,
+      "catalogInstallUpdateReceipt": true,
+      "updatedHostIdentityReadBack": false,
+      "ledgerInstallationReadBack": {
+        "generation": 4,
+        "installationId": "aa3663d9-8f52-4008-8092-b66aa5489027",
+        "revision": 1,
+        "runtimeCurrentIndependentlyReadBack": false
+      },
+      "countsAsLiveWebFlowT02": false
+    },
+    "toolUpdateReview": {
+      "fromVersion": "0.3.40",
+      "toVersion": "1.0.0",
+      "localPackageSha256": "01a4d8a5bd7880d0ba29c99c68f75062baec8d471f95b5197ed450fc4b08650d",
+      "sameSha256InNativeReview": true,
+      "permissionsUnchangedInReview": true,
+      "confirmed": true,
+      "versionReadBackInNativeSidePanel": "1.0.0"
+    },
+    "sourceChatSetup": {
+      "identitySha256": "fcf75c93da54d6f4d0dc93133876fce65383542dee5db49f6f8efceeae33d399",
+      "observedUserTurns": 1,
+      "observedAssistantTurns": 1,
+      "observedCandidateCodeBlocks": 0,
+      "composerEmpty": true,
+      "t02RequestSent": true
+    },
+    "t02": {
+      "status": "PASS_EGO_CONTINUOUS_DEVELOPMENT",
+      "candidateId": "wf-7d3a9c21-6f84-4b52-9e17-a83c5d20f641",
+      "protocol": "webflow.task.intent.v2",
+      "fieldCount": 5,
+      "taskId": "chatgpt.conversation.create",
+      "send": false,
+      "returnMode": "none",
+      "requestId": "e55704e1-783f-48d8-af9d-2fcc0e48e24f",
+      "runId": "d1055a9c-a865-4558-81ef-23510ad62c18",
+      "resultId": "a1b950b0-e6d1-4252-99ad-47f2fcdcb3db",
+      "singleApprovalAndOriginalHistoryReadBack": true,
+      "historyRowCount": 1,
+      "execution": "completed",
+      "persistence": "verified",
+      "release": "released",
+      "delivery": "not-required",
+      "builtinIdentity": {
+        "abi": "opendesk-builtins.v10",
+        "catalogSha256": "fbfe268a29787fe25480d3e788ad001ad1515880ac0dee1dbf984561336155dd",
+        "bundleSha256": "dd6371b8983f3c5eb3de38a9b44cb738d7af460061dddcdd4bd98209447fafde"
+      },
+      "durableResult": {
+        "status": "draft-prepared",
+        "send": false,
+        "messageConfirmed": false,
+        "readbackConfirmed": true,
+        "conversationId": null,
+        "promptChars": 26,
+        "observedAt": "2026-11-30T04:16:01.895Z"
+      },
+      "sourceReadBack": {
+        "identityMatched": true,
+        "composerEmpty": true,
+        "userTurns": 2,
+        "assistantTurns": 2
+      },
+      "retainedTargetVerifiedByDurableResultAdapter": true,
+      "independentBPageReadBack": {
+        "observer": "ego native accessibility tree after activating the retained ChatGPT tab",
+        "newConversationLanding": true,
+        "exactComposerText": true,
+        "composerSha256": "2884cf74432def71b8276657831f62dbc664af647c943e70fe13ffa2dcdc3d9b",
+        "messageTurnsVisible": 0,
+        "sendControlVisible": true,
+        "retainedTabWithThisDraftObserved": 1
+      },
+      "taskSpaceTabDelta": []
+    },
+    "t03BeforeDevelopmentRecovery": {
+      "status": "FIVE_FIELD_CANDIDATE_OBSERVED_DISPATCH_NOT_APPROVED",
+      "sourceUrlSha256": "92a775181d70953f985e294599cc2d4cfcac5b69cda5d3a0e9a669436913bfa5",
+      "candidateId": "wf-c82e5a71-9d43-4f06-a2b8-7e31d95c604f",
+      "send": true,
+      "returnMode": "none",
+      "originalHistoryRows": 1,
+      "onlyHistoryRow": "T02",
+      "sourceListener": "refresh-required; intermittent E_BRIDGE_TIMEOUT",
+      "trustedRefreshAllowed": false,
+      "developmentServiceConnectedAfterReload": true,
+      "developmentRevisionAfterReload": "6273761708274c55df773294fe8cfbeda24eb203993d5dac4684425f04b6ab4a",
+      "oldCandidateApproved": false
+    },
+    "t03OriginalSubmission": {
+      "status": "UNKNOWN",
+      "sourceUrlSha256": "92a775181d70953f985e294599cc2d4cfcac5b69cda5d3a0e9a669436913bfa5",
+      "candidateId": "wf-3f8a6d21-7c94-4e5b-a102-9d6c7f31b845",
+      "protocol": "webflow.task.intent.v2",
+      "fieldCount": 5,
+      "send": true,
+      "returnMode": "none",
+      "requestId": "3fad4ea6-59a5-42a0-84b6-63e8197e1d8d",
+      "approvalCountObserved": 1,
+      "sourceReadBack": { "composerEmpty": true, "userTurns": 3, "assistantTurns": 3, "testPromptCount": 1 },
+      "ledger": {
+        "status": "consumed",
+        "webReady": true,
+        "controllerSubmitted": true,
+        "createdAt": "2026-11-30T04:30:40.305Z",
+        "consumedAt": "2026-11-30T04:31:16.902Z",
+        "approvalExpiresAt": "2026-11-30T04:33:15.483Z"
+      },
+      "readOnlyReconciliation": {
+        "readAt": "2026-11-30T04:37:44.084Z",
+        "runId": null,
+        "resultId": null,
+        "controllerStartJournalFound": false,
+        "slotOccupied": false,
+        "originalHostLive": false,
+        "originalHostRegistrationRevoked": true,
+        "sameHostAsT02": false,
+        "diagnosticCode": null,
+        "log": "artifacts/webflow-r121-local-acceptance/t03-dev-original-reconciliation.json",
+        "logSha256": "0005947d2da7bc9ae1eed95de52f8835ba6eb0d63170b1a37cc6229a26bc901e"
+      },
+      "developmentRevisionReadBackAfterSubmission": "4c056782a617d8b7294bafc38d3933220035e0280b33bea09493d8dba47b9832",
+      "developmentRevisionAtSubmission": null,
+      "causeConfirmed": false,
+      "replayed": false
+    },
+    "t03IndependentSample": {
+      "status": "PASS_EGO_CONTINUOUS_DEVELOPMENT",
+      "sourceUrlSha256": "cf83494ae5dfb26b90a5079e7560de0e124775e6d03bf1fe9e1da4619a48756d",
+      "candidateId": "wf-8d73c9a2-6b41-4e85-a0f2-91c7d35e624b",
+      "protocol": "webflow.task.intent.v2",
+      "fieldCount": 5,
+      "taskVersionObservedInTrustedSidebar": "0.2.2",
+      "requestId": "540013bf-4301-459b-a6a6-d2c36a523469",
+      "runId": "22c7a771-01f1-49b4-8c17-6a69ace462d0",
+      "resultId": "40739a39-8cc5-4b14-9a4d-20c707504509",
+      "approvalCountObserved": 1,
+      "sourceHistoryRowCount": 1,
+      "send": true,
+      "returnMode": "none",
+      "execution": "completed",
+      "persistence": "verified",
+      "release": "released",
+      "delivery": "not-required",
+      "durableStatus": "reply-complete",
+      "messageConfirmed": true,
+      "readbackConfirmed": true,
+      "durableObservedAt": "2026-11-30T04:49:00.811Z",
+      "durableAssistantMessageRef": "0c70679a-3823-4bc6-966e-b594a9e78678",
+      "sourceReadBack": { "userTurns": 3, "assistantTurns": 3, "composerEmpty": true, "deliveryMessagePresent": false },
+      "targetReadBack": {
+        "urlSha256": "12cf39996ba257fc345a370ec1f358a4f87dc30ffc97ff4336827edd15c69f2d",
+        "distinctFromSource": true,
+        "userTurns": 1,
+        "assistantTurns": 1,
+        "exactSingleTask": true,
+        "replyComplete": true,
+        "replyParagraphs": 1,
+        "replyUtf8Bytes": 25,
+        "officialReplySha256": "3b09db6aee298f8d141b8e5897802a0e6dc86b78688195f1da80d3584afc6720",
+        "durableReplySha256": "3b09db6aee298f8d141b8e5897802a0e6dc86b78688195f1da80d3584afc6720",
+        "byteForByteEqual": true,
+        "log": "artifacts/webflow-r121-local-acceptance/t03-dev-independent-dom.json",
+        "logSha256": "373bae914bae31a6facefbff90a0c64af2040ef2e4c0d7c18420ba0c72fb5378"
+      },
+      "diskDevelopmentRevision": "b9cbd64e6ae1cd28f9aa55b98f2d29497269e5d531c02bd4607e8818d2da39a1",
+      "runtimeDevelopmentRevisionIndependentlyReadBack": false
+    },
+    "t04DraftProtection": {
+      "status": "BLOCKED_BEFORE_B_WRITE",
+      "sourceUrlSha256": "cf83494ae5dfb26b90a5079e7560de0e124775e6d03bf1fe9e1da4619a48756d",
+      "candidateId": "wf-c4e8b219-7a63-4d05-9f12-6b83a0e7d541",
+      "requestId": "8b1bc951-f38c-4538-8041-4e761755f9f9",
+      "runId": "813eb6c9-059e-4883-a573-c7cd8f655d32",
+      "resultId": "71dade42-7a81-44ec-b229-0c92c8aca126",
+      "approvalCountObserved": 1,
+      "send": true,
+      "returnMode": "draft",
+      "ledgerStatus": "consumed",
+      "controllerSubmitted": true,
+      "execution": "failed",
+      "release": "released",
+      "errorCode": "E_CHAT_CREATE_DRAFT",
+      "targetReadBack": {
+        "homepage": true,
+        "visibleComposerCount": 1,
+        "attachmentCount": 0,
+        "userMessageCount": 0,
+        "generationIndicatorCount": 0,
+        "draftMatchesIndependentT03Prompt": true,
+        "fillOperations": 0,
+        "clickOperations": 0,
+        "targetClosedWhenQueried": true
+      },
+      "draftedReceipt": false,
+      "separateTestHomepage": {
+        "restoredExactIndependentT03Prompt": true,
+        "clearedThroughSiteComposer": true,
+        "verifiedEmptyAfterReload": true
+      }
+    },
+    "t04NewCandidate": {
+      "candidateId": "wf-7b92e4d1-6c35-48a0-bf17-9d2e5c83a641",
+      "sourceUrlSha256": "cf83494ae5dfb26b90a5079e7560de0e124775e6d03bf1fe9e1da4619a48756d",
+      "send": true,
+      "returnMode": "draft",
+      "candidateVisibleOnOfficialPage": true,
+      "approvalCountObserved": 0,
+      "ledgerRowsBeforeSourceReload": 0,
+      "sourceComposerEmptyBeforeReload": true,
+      "listenerStateAfterSourceReload": "E_BRIDGE_TIMEOUT",
+      "runtimeRevisionReadBackDuringReconciliation": "57d431021d5743e72f8d894c737a20a31e5762feaa918cea0288ff57a38e6e4f",
+      "laterListenerState": "ready",
+      "unadmittedHistoricalCandidateReplayed": false
+    },
+    "t04IndependentSample": {
+      "status": "PASS_EGO_CONTINUOUS_DEVELOPMENT",
+      "sourceUrlSha256": "cf83494ae5dfb26b90a5079e7560de0e124775e6d03bf1fe9e1da4619a48756d",
+      "candidateId": "wf-f8c31a72-9d46-4b05-ae83-61d2c7f9045b",
+      "requestId": "b0927c50-a322-4228-8dbc-24ad4e09b661",
+      "runId": "bf7530f9-6b68-44d1-b7cc-532141873115",
+      "resultId": "25d5de8f-c0f4-4454-a105-3602075e5b7d",
+      "approvalCountObserved": 1,
+      "send": true,
+      "returnMode": "draft",
+      "execution": "completed",
+      "persistence": "verified",
+      "release": "released",
+      "delivery": "drafted",
+      "sourceReadBack": {
+        "composerEditable": true,
+        "officialDeliveryMessageCount": 0,
+        "draftUtf8Bytes": 1042,
+        "draftSha256": "16054bf5b0f4a06ca1c85467528a102db6a2ec7ce0de697ac98987c6f3042388",
+        "matchesFrozenDispatchAndDraftReceipt": true,
+        "replyMarkerInDraftAndDurableResult": true
+      }
+    },
+    "t05IndependentSample": {
+      "status": "PASS_EGO_CONTINUOUS_DEVELOPMENT",
+      "sourceUrlSha256": "0fbd686393075e6771e97c1f130b48c4c013bbeb5f3f6ac4ac0a6994ebeba2f6",
+      "candidateId": "wf-8f42c91d-7b36-4e15-a620-9d3b5c71e842",
+      "requestId": "9e084a69-e8d5-4138-9e14-1316a6b868e4",
+      "runId": "8c3c5729-979b-4fbe-92d4-ca99cd7d286d",
+      "resultId": "af04cacc-32b0-4584-87ee-e598aa503e28",
+      "approvalCountObserved": 1,
+      "send": true,
+      "returnMode": "send",
+      "execution": "completed",
+      "persistence": "verified",
+      "release": "released",
+      "delivery": "confirmed",
+      "aiReplyObserved": true,
+      "sourceReadBack": {
+        "composerEmpty": true,
+        "officialDeliveryMessageCount": 1,
+        "originalAnchorMessageId": "a7f9c7d1-d94b-4140-8c6c-01d437a1aac8",
+        "officialMessageId": "21d586ee-ce4b-4944-93cd-ec6b4eb7cb2a",
+        "receiptMessageId": "21d586ee-ce4b-4944-93cd-ec6b4eb7cb2a",
+        "officialBodyUtf8Bytes": 1042,
+        "officialBodySha256": "342f97ed6425ca486e8ee665c7ceec11c354e12ed26de3185dd3ac8df2ba81cf",
+        "frozenDispatchSha256": "342f97ed6425ca486e8ee665c7ceec11c354e12ed26de3185dd3ac8df2ba81cf",
+        "receiptSha256": "342f97ed6425ca486e8ee665c7ceec11c354e12ed26de3185dd3ac8df2ba81cf"
+      },
+      "runtimeRevisionReadBackDuringReconciliation": "3e82d4b7e91754e1733f328dc46c5dfdeba0c41e158a51a313047e838aa16751"
+    }
+  },
+  "continuationReadback": {
+    "date": "2026-11-30",
+    "repository": {
+      "branch": "main",
+      "localHeadAtStart": "fa1750700018f4ad0429c19d70ed4a7297ca3271",
+      "remoteMainAtStart": "fa1750700018f4ad0429c19d70ed4a7297ca3271",
+      "r121SourceBaseline": "41fc14ba6207e37f4506d941aaf16e342ca3bc41",
+      "thisTaskCommit": null
+    },
+    "egoContinuousDevelopment": {
+      "taskSpaceId": 49,
+      "developmentOutput": "dist/development",
+      "extensionId": "ccfcjegpkdlgbclopjmadlcjedelidmf",
+      "extensionVersion": "2.0.0",
+      "installedWebFlow": {
+        "settings": ["已启用", "已安装版本", "1.0.0"],
+        "previouslyReviewedPackageSha256": "01a4d8a5bd7880d0ba29c99c68f75062baec8d471f95b5197ed450fc4b08650d"
+      },
+      "projectAndBuiltInPackageOnDisk": {
+        "version": "1.0.1",
+        "sha256": "00dd2c2c6358e91b64b78e25c3e55028ea789226583cb5b3c6ac51624c51c075",
+        "projectAndBuiltInSha256Match": true
+      },
+      "revisionReadback": {
+        "sidePanelApplied": "37f95376ab63f770fbd589763d033316dd8da5df237e37ef54c1d9de5f7f3d3a",
+        "extensionResourceAndDisk": "d918f788132fe0f757c75582684c6d8086c8811f86dfe0fa92940e40525c732a",
+        "sidePanelStatus": "源码已编译；任务、原生请求或未知结果仍未释放，自动刷新已延后。"
+      },
+      "currentHostContractReadBack": false,
+      "currentRuntimeCurrentIndependentlyReadBack": false,
+      "taskSpaceCleanup": {
+        "finished": true,
+        "spaceRetainedForUser": true,
+        "keptManagedTabs": 7,
+        "nativeUiLockReleased": true
+      }
+    },
+    "t07OriginalReadOnlyReconciliation": {
+      "status": "CLOSE_A_CASE_VERIFIED_DEV",
+      "candidateId": "wf-8d2a6f91-7c43-4e5b-a019-6b35d2e8c741",
+      "requestId": "de67a3c8-4037-4ec2-a92d-30f84bd9643f",
+      "runId": "9de0cef7-3857-4f0b-a167-b97293860d99",
+      "resultId": "dc05ad02-4524-40d9-ba8f-e4268e9553f5",
+      "marker": "WFR121-DEV-T07-CLOSE-Q4V8",
+      "approvalCountObserved": 1,
+      "sourceClosedAfterRunCreated": true,
+      "send": true,
+      "returnMode": "none",
+      "ledger": {
+        "webSourceClosed": true,
+        "status": "revoked",
+        "controllerSubmitted": true,
+        "execution": "completed",
+        "persistence": "verified",
+        "release": "released",
+        "delivery": "not-required",
+        "fixedTaskInstallation": {
+          "taskId": "chatgpt.conversation.create",
+          "version": "0.2.2",
+          "generation": 4,
+          "revision": 1
+        }
+      },
+      "officialBAndDurableResult": {
+        "officialUserMessages": 1,
+        "officialAssistantMessages": 1,
+        "durableResultCommittedAt": "2026-11-30T05:21:39.869Z",
+        "decodeImplementation": "src/platform/page-port/codec.js",
+        "decodedReplyTextMatchesOfficialBodyByteForByte": true,
+        "lines": 60,
+        "utf8Bytes": 3719,
+        "sha256": "343e55a35a2aa8e06b33248ff1d621e2fdf48bac1fb5c6c91d5aa13c8baf984d"
+      },
+      "sourceAfterExactUrlReopen": {
+        "userTurns": 2,
+        "assistantTurns": 2,
+        "composerEmpty": true,
+        "resultMessages": 0
+      },
+      "trustedHistory": {
+        "exactSourceRows": 1,
+        "sameRequestId": true,
+        "terminalStatus": "已完成 · 不需要回填",
+        "listenerStatus": "消息检测就绪",
+        "historicalReplyNoReplayNoticeObserved": true,
+        "nativeAxTruncatedBeforeRunResultAndReplyText": true,
+        "byteProofSource": "Separate read-only original Durable Result and official B reply"
+      },
+      "reapproved": false,
+      "resent": false,
+      "actualRevocationControl": "NOT_TESTED",
+      "workerRecreationBeforeFirstSettlement": "NOT_TESTED"
+    },
+    "t16AfterConfirmedReturn": {
+      "status": "BLOCKED_BY_LISTENER_NOT_READY",
+      "originalT05RequestId": "9e084a69-e8d5-4138-9e14-1316a6b868e4",
+      "originalDeliveryMessageCount": 1,
+      "assistantTurnAfterDelivery": {
+        "completed": true,
+        "t05MarkerObserved": true,
+        "candidateCountOnOfficialPage": 0
+      },
+      "newNaturalLanguageTestTurnCount": 1,
+      "newOfficialCandidate": {
+        "candidateId": "wf-b63e91a2-4d75-48c0-9f31-7a2e5d86c104",
+        "marker": "WFR121-DEV-T16-NEXT-H6M2",
+        "protocol": "webflow.task.intent.v2",
+        "fieldCount": 5,
+        "taskId": "chatgpt.conversation.create",
+        "send": false,
+        "returnMode": "none"
+      },
+      "trustedPanelAfterStatusRead": {
+        "historicalRequestCount": 1,
+        "status": "需要刷新当前对话",
+        "reason": "监听连接已断开或版本已更新",
+        "refreshCurrentChatEnabled": false,
+        "refreshGuard": "Draft, IME or in-flight state could not be verified"
+      },
+      "ledger": {
+        "originalT05Rows": 1,
+        "newCandidateRows": 0,
+        "newCandidateRowsAfterSameSourceNewDocument": 0
+      },
+      "sameSourceNewDocumentComposerEmpty": true,
+      "sameSourceNewDocumentListenerReadyVerified": false,
+      "newApprovalCount": 0,
+      "deliveredTurnExclusionCausedNewCandidateBlock": "NOT_ESTABLISHED",
+      "newCandidateReplayAllowed": false,
+      "nextOperation": "Read listener ready on the exact test A before submitting a fresh natural-language turn"
+    },
+    "pending": {
+      "t01": ["current Host contract", "independent same-installation runtimeCurrent", "T16 exact-source listener readiness"],
+      "t06": ["complete reply through the trusted UI"],
+      "t07": ["actual revocation before dispatch or disclosure", "Worker recreation before first settlement"],
+      "t08ToT11": ["live A guards, concurrent input and native IME", "live recovery, replay protection and ACK loss"],
+      "t12ToT14": ["live input and authority controls", "UTF-8 limit and full-result retrieval", "official message and receipt hashes"],
+      "t15": ["quoted candidate control", "illustrative example control"],
+      "t16": ["fresh candidate admission on a ready listener", "independent trusted approval", "durable budget and exhaustion", "actual revocation", "instructions in result-only control"]
+    },
+    "historicalUnknown": {
+      "firstT03RequestId": "3fad4ea6-59a5-42a0-84b6-63e8197e1d8d",
+      "r11EvidenceSha256": "4f63873bdabba698bd3dbcd9b6e038a61aefe8938b9693c7f79e66e6c0039458",
+      "disposition": "READ_ONLY_NO_REPLAY"
+    },
+    "productionInstallation": "NOT_ACCEPTED",
+    "independentReviews": "NOT_SCORED"
+  }
+}

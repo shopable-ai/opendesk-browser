@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabShelf UI fixture</title>
+<link rel="stylesheet" href="../../src/directory.css">
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; }
+  [data-opendesk-toc-root] { display: none !important; }
+  #root { width: min(460px, 100vw); height: 100dvh; margin: auto; }
+  dialog { width: min(calc(100% - 44px), 310px); border: 1px solid #e7ebf1; border-radius: 10px; padding: 14px; color: #202b3b; box-shadow: 0 15px 45px #101b2b30; }
+  dialog::backdrop { background: #18243855; }
+  dialog h2 { margin: 0; font-size: 13px; }
+  dialog p { color: #607087; line-height: 1.6; }
+  dialog button { min-height: 30px; border: 1px solid #e7ebf1; border-radius: 6px; background: white; color: inherit; }
+  dialog [value="confirm"] { background: #315fca; color: white; }
+  .dialog-actions { display: flex; gap: 6px; justify-content: flex-end; }
+</style>
+<div id="root"></div>
+<dialog aria-labelledby="confirm-title" aria-describedby="confirm-message">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <div class="dialog-actions"><button value="cancel" autofocus></button>
+    <button value="confirm"></button></div>
+  </form>
+</dialog>
+<script type="module">
+  import {mountTabShelf} from '../../src/main.js';
+  import {FOLDER_NAME_LIMIT, RECENT_LIMIT, folderName} from '../../trusted/contract.js';
+
+  const storage = 'tab-shelf-fixture' + location.search;
+  const pages = Array.from({length: 7}, (_, index) => ({
+    title: '网页 ' + (index + 1), url: 'https://example.test/page-' + (index + 1),
+  }));
+  const batches = () => JSON.parse(sessionStorage.getItem(storage) ?? '[]');
+  const writeBatches = next => sessionStorage.setItem(storage, JSON.stringify(next));
+  const writeCloseReceipt = next => sessionStorage.setItem(storage + ':receipt', JSON.stringify(next));
+  const dialog = document.querySelector('dialog');
+  const opened = [];
+  const calls = [];
+  let loseCollectReceipt = false, breakRestore = false, notify = null;
+  let collectPause, resumeCollect;
+  let restorePause, resumeRestore;
+  let menuEnabled = sessionStorage.getItem(storage + ':menu') !== 'false';
+  let menuGranted = sessionStorage.getItem(storage + ':granted') === 'true';
+  let declineMenuGrant = false, failMenuRegistration = false;
+  let loseMenuReceipt = false;
+  let openBlankAfterMenu = sessionStorage.getItem(storage + ':blank') !== 'false';
+  const registration = () => !menuGranted ? 'permission-required' : failMenuRegistration ? 'unsupported' : 'ready';
+  const menuState = () => ({menuEnabled, menuStatus: menuEnabled ? registration() : 'disabled'});
+  let closeReceipt = JSON.parse(sessionStorage.getItem(storage + ':receipt') ?? 'null');
+  let windowCount = Number(sessionStorage.getItem(storage + ':windowCount') ?? pages.length);
+  let activePage = Math.min(4, windowCount);
+  const windowTabs = () => {
+    const tabs = pages.slice(0, windowCount);
+    if (tabs.length > 2) tabs.splice(2, 0, {title: 'Chrome 设置', url: 'chrome://settings/'});
+    return tabs;
+  };
+  const select = (scope, includeCurrent) => {
+    const tabs = windowTabs();
+    if (scope === 'window') return tabs;
+    const anchor = tabs.indexOf(pages[activePage - 1]);
+    if (anchor < 0) throw Error('当前标签页已变化，请再试一次。');
+    return scope === 'left' ? tabs.slice(0, includeCurrent ? anchor + 1 : anchor)
+      : tabs.slice(includeCurrent ? anchor : anchor + 1);
+  };
+  const eligible = tabs => tabs.filter(tab => tab.url.startsWith('https://'));
+  let restoreReceipt = null, readPause, resumeRead;
+  window.fixture = {
+    loseNextCollectReceipt: () => { loseCollectReceipt = true; },
+    pauseNextCollect() { collectPause = new Promise(resolve => { resumeCollect = resolve; }); },
+    resumeCollect: () => resumeCollect(),
+    pauseNextRead() { readPause = new Promise(resolve => { resumeRead = resolve; }); },
+    resumeRead: () => resumeRead(),
+    breakNextRestore: () => { breakRestore = true; },
+    pauseNextRestore() { restorePause = new Promise(resolve => { resumeRestore = resolve; }); },
+    resumeRestore: () => resumeRestore(),
+    declineNextMenuGrant() { declineMenuGrant = true; },
+    loseNextMenuReceipt() { loseMenuReceipt = true; },
+    revokeMenuGrant() {
+      menuGranted = false;
+      sessionStorage.removeItem(storage + ':granted');
+      notify();
+    },
+    failMenuRegistration(value) { failMenuRegistration = value; notify(); },
+    addMenuBatch() {
+      writeBatches([{id: crypto.randomUUID(), at: Date.now(), scope: 'left', pages: pages.slice(0, 2)}, ...batches()]);
+      notify();
+    },
+    seedCloseReceipt(receipt) {
+      closeReceipt = receipt;
+      writeCloseReceipt(receipt);
+      notify();
+    },
+    notify: () => notify(),
+    activate(page, publish = true) {
+      if (!Number.isInteger(page) || page < 1 || page > windowCount) throw Error('Invalid active page');
+      activePage = page;
+      if (publish) notify();
+    },
+    seed(folders, count) {
+      writeBatches(folders);
+      if (count !== undefined) {
+        sessionStorage.setItem(storage + ':windowCount', count);
+        windowCount = count;
+        activePage = Math.min(activePage, count);
+      }
+      notify();
+    },
+    calls, opened, batches, windowUrls: () => windowTabs().map(tab => tab.url),
+  };
+  mountTabShelf({root: document.getElementById('root'), subscribe: callback => { notify = callback; return () => {}; },
+    requestMenuPermission(event) {
+      calls.push({operation: 'requestMenuPermission', payload: {trusted: event.isTrusted}});
+      if (declineMenuGrant || !event.isTrusted) {
+        declineMenuGrant = false;
+        return false;
+      }
+      menuGranted = true;
+      sessionStorage.setItem(storage + ':granted', 'true');
+      notify();
+      return true;
+    },
+    async confirm(options, {signal}) {
+      calls.push({operation: 'confirm', payload: options});
+      if (!(signal instanceof AbortSignal)) throw Error('Expected a confirmation signal');
+      dialog.querySelector('h2').textContent = options.title;
+      dialog.querySelector('p').textContent = options.message;
+      dialog.querySelector('[value="cancel"]').textContent = options.cancelLabel;
+      dialog.querySelector('[value="confirm"]').textContent = options.confirmLabel;
+      dialog.returnValue = '';
+      dialog.showModal();
+      return new Promise(resolve => dialog.addEventListener('close', () => {
+        resolve({action: dialog.returnValue === 'confirm' ? 'confirm' : 'cancel'});
+      }, {once: true}));
+    },
+    async request(operation, payload) {
+      calls.push({operation, payload});
+      if (operation === 'read') {
+        if (payload?.acknowledgeRestore === restoreReceipt?.id) restoreReceipt = null;
+        if (closeReceipt && payload?.acknowledgeClose === closeReceipt.id) {
+          closeReceipt = {...closeReceipt, acknowledged: true, status: 'complete'};
+          writeCloseReceipt(closeReceipt);
+        }
+        const result = {batches: batches(), menuEnabled, openBlankAfterMenu, menuError: null, closeReceipt, restoreReceipt};
+        const delay = readPause;
+        readPause = null;
+        await delay;
+        return result;
+      }
+      if (operation === 'menuStatus') return menuState();
+      if (operation === 'menu') {
+        menuEnabled = payload.enabled;
+        sessionStorage.setItem(storage + ':menu', String(menuEnabled));
+        if (loseMenuReceipt) {
+          loseMenuReceipt = false;
+          throw Object.assign(new Error('菜单设置回执中断'), {code: 'E_OUTCOME_UNKNOWN'});
+        }
+        return menuState();
+      }
+      if (operation === 'setOpenBlankAfterMenu') {
+        openBlankAfterMenu = payload.enabled;
+        sessionStorage.setItem(storage + ':blank', openBlankAfterMenu);
+        return {openBlankAfterMenu};
+      }
+      if (operation === 'collect') {
+        const {scope, includeCurrent, name} = payload;
+        if (!['window', 'left', 'right'].includes(scope) ||
+            Object.keys(payload).some(key => !['scope', 'includeCurrent', 'name'].includes(key)) ||
+            (Object.hasOwn(payload, 'includeCurrent') && (scope === 'window' || includeCurrent !== true))) {
+          throw Error('Expected a valid scope and an optional includeCurrent flag for side scopes');
+        }
+        const selected = select(scope, includeCurrent);
+        const savedPages = eligible(selected);
+        const pause = collectPause;
+        collectPause = undefined;
+        if (pause) await pause;
+        if (!savedPages.length) {
+          const anchor = includeCurrent ? '当前标签页及其' : '当前标签页';
+          const range = {window: '当前窗口', left: anchor + '左侧', right: anchor + '右侧'}[scope];
+          throw Object.assign(Error(range + '没有可收纳的网页。'), {code: 'E_TAB_SHELF_EMPTY'});
+        }
+        const batchId = crypto.randomUUID();
+        if (name && (name.length > FOLDER_NAME_LIMIT || batches().some(row => folderName(row).toLowerCase() === name.toLowerCase()))) {
+          throw Object.assign(Error('目录名称已存在。'), {code: 'E_FOLDER_NAME'});
+        }
+        const next = [{id: batchId, at: Date.now(), scope, pages: savedPages}, ...batches()];
+        if (name) next[0].name = name;
+        if (next.length > RECENT_LIMIT) {
+          const oldest = next.findLastIndex((row, index) => index > 0 && !Object.hasOwn(row, 'name'));
+          if (oldest < 0) throw Error('目录已满，请先整理现有目录。');
+          next.splice(oldest, 1);
+        }
+        writeBatches(next);
+        if (loseCollectReceipt) {
+          loseCollectReceipt = false;
+          throw Object.assign(new Error('收纳回执中断，请重新读取。'), {code:'E_OUTCOME_UNKNOWN'});
+        }
+        return {batches: next, batchId, saved: savedPages.length, skipped: selected.length - savedPages.length};
+      }
+      if (operation === 'renameFolder' || operation === 'deleteFolder') {
+        const existing = batches();
+        const {batchId} = payload;
+        const name = payload.name?.trim();
+        if (name && existing.some(row => row.id !== batchId && folderName(row).toLowerCase() === name.toLowerCase())) {
+          throw Error('目录名称已存在。');
+        }
+        if (name === '' && operation === 'renameFolder') throw Error('请输入 1 到 32 字的目录名称。');
+        const revision = crypto.randomUUID();
+        const next = operation === 'renameFolder' ? existing.map(row => row.id === batchId ? {...row, revision, name} : row)
+          : existing.filter(row => row.id !== batchId);
+        writeBatches(next);
+        return {batches: next, batchId};
+      }
+      if (operation === 'restore' || operation === 'openFolder') {
+        const pause = restorePause;
+        restorePause = undefined;
+        if (pause) await pause;
+        const batch = batches().find(item => item.id === payload.batchId);
+        const targets = payload.pageIndex === undefined ? batch.pages : [batch.pages[payload.pageIndex]];
+        const unknown = breakRestore;
+        breakRestore = false;
+        const confirmed = unknown ? targets.slice(0, 1) : targets;
+        opened.push(...confirmed.map(page => page.url));
+        if (unknown) {
+          restoreReceipt = {id: crypto.randomUUID(), opened: confirmed.length, total: targets.length};
+          return {...restoreReceipt, receiptId: restoreReceipt.id, unknown};
+        }
+        if (operation === 'openFolder') writeBatches(batches().filter(row => row.id !== batch.id));
+        return {opened: confirmed.length, total: targets.length, unknown, batches: batches()};
+      }
+      throw Error('Unexpected operation ' + operation);
+    },
+  });
+</script>
+</html>
