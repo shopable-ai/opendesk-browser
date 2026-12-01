@@ -24,13 +24,13 @@
 
 - [Tab Manager AI for Chrome](https://chromewebstore.google.com/detail/tab-manager-ai-for-chrome/kjgadldkkfhbhpcbckghhocekgcgklbh)（A）
 - [Tabme](https://chromewebstore.google.com/detail/tabme-%E2%80%94-tab-bookmark-mana/jnhiookaaldadiimlgncedhkpmhlmmip)（A）
-- [Smart Sessions](https://chromewebstore.google.com/detail/smart-sessions-tab-manage/hhfefdiablijkjnbkmdfbopiimjilchh)（A）
+- [Smart Sessions](https://chromewebstore.google.com/detail/smart-sessions-tab-manage/hhfefdiablijkjnbkmdfbopiimjilchh)（B：第三方页面索引）
 - [Tab Keeper](https://chromewebstore.google.com/detail/tab-keeper-chrome-tab-man/gpibgniomobngodpnikhheifblbpbbah)（A）
-- [SeshTab](https://chromewebstore.google.com/detail/seshtab/defgijmmbdfmjmmimlnpoijbohacbcbf)（A）
-- [Restorely](https://chromewebstore.google.com/detail/restorely/opmgfchimbbpcpbbicpngpdjiocadlbl)（A）
+- [SeshTab](https://chromewebstore.google.com/detail/seshtab/defgijmmbdfmjmmimlnpoijbohacbcbf)（A；商店用户数与官网宣传数不一致）
 - [TabMan](https://chromewebstore.google.com/detail/tabman/kdehcdfclkbdgkkkeomlkelaamphcgni)（A）
-- [TabBunker 对比与功能说明](https://elitekid.github.io/tabbunker/guides/tab-backup-extensions-compared/)（B/C）
+- [TabBunker 功能/竞品比较说明](https://elitekid.github.io/tabbunker/guides/tab-backup-extensions-compared/)（B/C；非官方商店统计）
 - [ContextBay 开发者披露](https://www.reddit.com/r/chrome_extensions/comments/1y62kum/i_built_a_100_local_side_panel_workspace_manager/)（D）
+- Restorely：2026-11 下旬公开的新项目，尚未找到可核验的官方商店用户页面，不纳入安装量表。
 
 ## Firefox 官方数据和反馈
 
