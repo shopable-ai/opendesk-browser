@@ -60,10 +60,16 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .tab-info{flex:1;min-width:0}.tab-title,.domain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab-title{font-size:12px}.domain{margin-top:2px;color:#96a0ad;font-size:10px}
 .tab-restore{flex:none;color:#6d7e96;font-size:10px;white-space:nowrap}
-.rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
-.rename input{flex:1;width:1px;min-width:0;height:27px;padding:0 7px;border:1px solid #b9c9e6;border-radius:5px}
-.rename button{height:27px;padding:0 7px;border:1px solid #dce4ef;border-radius:5px;background:white;color:#52637b;font-size:10px;white-space:nowrap}
+.rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0;margin:0}
+.rename input{flex:1;width:1px;min-width:0;height:28px;padding:0 8px;border:1px solid #aebfe0;border-radius:6px;background:#fff;color:#263447;font-size:12px}
+.rename input:focus{outline:2px solid #315fca;outline-offset:1px;border-color:#315fca}
+.rename button{flex:none;min-width:34px;height:28px;padding:0 7px;border:1px solid #dce4ef;border-radius:6px;background:white;color:#52637b;font-size:10px;white-space:nowrap}
+.rename button:hover{background:#f5f7fb}
 .rename .save{border-color:#315fca;background:#315fca;color:white}
+.rename .save:hover{background:#274fae}
+.folder-toggle-editing{cursor:default}
+.folder-toggle-editing .folder-info{display:flex;flex-direction:column;justify-content:center;gap:3px}
+.folder-toggle-editing .folder-meta{margin-top:0}
 .create{display:flex;gap:5px;margin:0 0 9px;padding:8px;border:1px solid #e7ebf1;border-radius:7px;background:#fafbfd}
 .create input{flex:1;min-width:0;height:31px;padding:0 8px;border:1px solid #dbe1e9;border-radius:6px}
 .create button{padding:0 9px;border:1px solid #315fca;border-radius:6px;background:#315fca;color:white;font-size:11px}
@@ -137,9 +143,17 @@ function formatTime(s){var d=new Date(s);return (d.getMonth()+1)+'月'+d.getDate
 function groupName(g){return g.userName||formatTime(g.createdAt)}
 function stats(id){var a=groups.filter(function(g){return g.folder===id});return{groups:a.length,tabs:a.reduce(function(n,g){return n+g.tabs.length},0)}}
 function toast(s){var n=$('toast');n.textContent=s;n.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){n.classList.remove('show')},1900)}
+function focusRename(kind){
+ var input=document.querySelector('[data-form="'+kind+'"] input');
+ if(input){input.focus();input.select()}
+}
 function tabHtml(t){return '<button class="tab" data-action="restore-one" data-tab="'+esc(t.id)+'" aria-label="恢复网页：'+esc(t.title)+'"><span class="favicon">'+esc(t.mark)+'</span><span class="tab-info"><span class="tab-title">'+esc(t.title)+'</span><span class="domain">'+esc(t.host)+'</span></span><span class="tab-restore">恢复</span></button>'}
 function renameForm(kind,id,name){
- return '<form class="rename" data-form="'+kind+'" data-id="'+esc(id)+'"><input maxlength="'+(kind==='folder'?32:48)+'" value="'+esc(name)+'" aria-label="修改名称"><button class="save" type="submit">保存</button><button type="button" data-action="cancel-rename">取消</button></form>';
+ var label=kind==='folder'?'目录名称':'收纳批次名称';
+ return '<form class="rename rename-inline" data-form="'+kind+'" data-id="'+esc(id)+'">'+
+  '<input maxlength="'+(kind==='folder'?32:48)+'" value="'+esc(name)+'" aria-label="编辑'+label+'" autocomplete="off" spellcheck="false">'+
+  '<button class="save" type="submit" aria-label="保存'+label+'" title="保存（Enter）">保存</button>'+
+  '<button type="button" data-action="cancel-rename" aria-label="取消编辑'+label+'" title="取消（Esc）">取消</button></form>';
 }
 function batchHtml(g){
  var isEditing=editing==='group:'+g.id;
@@ -166,15 +180,20 @@ function folderHtml(f){
  var opened=f.id===expandedFolder,s=stats(f.id),isEditing=editing==='folder:'+f.id;
  var batches=groups.filter(function(g){return g.folder===f.id}).sort(function(a,b){return Date.parse(b.createdAt)-Date.parse(a.createdAt)});
  var body=opened&&batches.length?batches.map(batchHtml).join(''):'';
- var folderLabel='<span class="folder-name">'+esc(f.name)+'</span>';
- var rename=isEditing?renameForm('folder',f.id,f.name):'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称">'+editSvg+'</button>';
  var meta=s.groups?s.groups+' 次收纳 · '+s.tabs+' 个网页':'空目录';
- return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+
- '<button class="folder-toggle" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录：':'展开目录：')+esc(f.name)+'">'+
- '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info">'+folderLabel+
- '<span class="folder-meta">'+meta+
- '</span></span><span class="chevron" aria-hidden="true">›</span></button>'+rename+'</div>'+
- (opened&&batches.length?'<div class="folder-body">'+body+'</div>':'')+'</section>';
+ var folderTitle;
+ if(isEditing){
+  folderTitle='<div class="folder-toggle folder-toggle-editing" aria-label="正在编辑目录名称">'+
+   '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info">'+
+   renameForm('folder',f.id,f.name)+'<span class="folder-meta">'+meta+'</span></span></div>';
+ }else{
+  folderTitle='<button class="folder-toggle" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录：':'展开目录：')+esc(f.name)+'">'+
+   '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info"><span class="folder-name">'+esc(f.name)+'</span>'+
+   '<span class="folder-meta">'+meta+'</span></span><span class="chevron" aria-hidden="true">›</span></button>';
+ }
+ var rename=isEditing?'':'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称" title="修改名称">'+editSvg+'</button>';
+ return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+folderTitle+rename+'</div>'+
+  (opened&&batches.length?'<div class="folder-body">'+body+'</div>':'')+'</section>';
 }
 function render(){
  $('openCount').textContent=openTabs;
@@ -234,8 +253,8 @@ document.addEventListener('click',function(e){
  else if(a==='delete-group')deleteGroup(id);
  else if(a==='new-folder'){creating=true;render();$('new-folder-name')&&$('new-folder-name').focus()}
  else if(a==='cancel-create'){creating=false;render();var addButton=document.querySelector('[data-action="new-folder"]');if(addButton)addButton.focus()}
- else if(a==='rename-folder'){editing='folder:'+id;render();var x=document.querySelector('[data-form="folder"] input');if(x)x.focus()}
- else if(a==='rename-group'){editing='group:'+id;render();var y=document.querySelector('[data-form="group"] input');if(y)y.focus()}
+ else if(a==='rename-folder'){editing='folder:'+id;render();focusRename('folder')}
+ else if(a==='rename-group'){editing='group:'+id;render();focusRename('group')}
  else if(a==='cancel-rename'){
   var form=el.closest('form'),kind=form&&form.dataset.form,renameId=form&&form.dataset.id;
   editing=null;render();
@@ -247,7 +266,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('submit',function(e){
  var f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
- var input=f.querySelector('input'),name=input.value.trim();if(!name){toast('名称不能为空');return}
+ var input=f.querySelector('input'),name=input.value.trim();if(!name){toast('名称不能为空');input.focus();input.select();return}
  if(f.dataset.form==='create'){
   if(folders.some(function(x){return x.name.toLowerCase()===name.toLowerCase()})){toast('目录名称已存在');return}
   var id=Math.max.apply(null,folders.map(function(x){return x.id}))+1;
@@ -256,8 +275,22 @@ document.addEventListener('submit',function(e){
   toast('已创建目录');return;
  }
  var renameKind=f.dataset.form,renameId=f.dataset.id;
- if(renameKind==='folder'){var folder=folders.find(function(x){return x.id===Number(renameId)});if(folder)folder.name=name}
- if(renameKind==='group'){var group=groups.find(function(x){return x.id===renameId});if(group)group.userName=name}
+ if(renameKind==='folder'){
+  var folder=folders.find(function(x){return x.id===Number(renameId)});
+  if(!folder){editing=null;render();return}
+  if(folders.some(function(x){return x.id!==folder.id&&x.name.trim().toLowerCase()===name.toLowerCase()})){
+   toast('目录名称已存在');input.focus();input.select();return;
+  }
+  folder.name=name;
+ }
+ if(renameKind==='group'){
+  var group=groups.find(function(x){return x.id===renameId});
+  if(!group){editing=null;render();return}
+  if(groups.some(function(x){return x.id!==group.id&&x.folder===group.folder&&groupName(x).trim().toLowerCase()===name.toLowerCase()})){
+   toast('当前目录中已有同名收纳批次');input.focus();input.select();return;
+  }
+  group.userName=name;
+ }
  editing=null;render();
  var renameAction=renameKind==='folder'?'rename-folder':'rename-group';
  var renameTarget=document.querySelector('[data-action="'+renameAction+'"][data-id="'+renameId+'"]');if(renameTarget)renameTarget.focus();
