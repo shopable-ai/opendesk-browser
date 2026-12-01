@@ -26,7 +26,7 @@
 - [Tabme](https://chromewebstore.google.com/detail/tabme-%E2%80%94-tab-bookmark-mana/jnhiookaaldadiimlgncedhkpmhlmmip)（A）
 - [Smart Sessions](https://chromewebstore.google.com/detail/smart-sessions-tab-manage/hhfefdiablijkjnbkmdfbopiimjilchh)（B：第三方页面索引）
 - [Tab Keeper](https://chromewebstore.google.com/detail/tab-keeper-chrome-tab-man/gpibgniomobngodpnikhheifblbpbbah)（A）
-- [SeshTab](https://chromewebstore.google.com/detail/seshtab/defgijmmbdfmjmmimlnpoijbohacbcbf)（A；商店用户数与官网宣传数不一致）
+- [SeshTab](https://chromewebstore.google.com/detail/seshtab/defgijmmbdfmjmmimlnpoijbohacbcbf)（A；当前商店用户数样本极小）
 - [TabMan](https://chromewebstore.google.com/detail/tabman/kdehcdfclkbdgkkkeomlkelaamphcgni)（A）
 - [TabBunker 功能/竞品比较说明](https://elitekid.github.io/tabbunker/guides/tab-backup-extensions-compared/)（B/C；非官方商店统计）
 - [ContextBay 开发者披露](https://www.reddit.com/r/chrome_extensions/comments/1y62kum/i_built_a_100_local_side_panel_workspace_manager/)（D）
