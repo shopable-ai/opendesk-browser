@@ -12,7 +12,7 @@ const icons = {
   settings: ['M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z', 'M9.5 3h5l.6 2.6 2 .9 2.4-.9 2 3.5-1.9 1.8v2.2l1.9 1.8-2 3.5-2.4-.9-2 .9-.6 2.6h-5l-.6-2.6-2-.9-2.4.9-2-3.5 1.9-1.8v-2.2L2.5 9.1l2-3.5 2.4.9 2-.9z'],
 };
 
-export function mountTabShelf({root, request, requestMenuPermission, subscribe, confirmClose}) {
+export function mountTabShelf({root, request, requestMenuPermission, subscribe, confirmClose, onSettingsBack}) {
   const doc = root.ownerDocument;
   const element = (tag, label, className) => {
     const node = doc.createElement(tag);
@@ -47,6 +47,7 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   const settingsButton = iconButton('settings', '收纳设置', 'settings-trigger');
   const headerTitle = element('div', null, 'header-title');
   const headerActions = element('div', null, 'header-actions');
+  headerTitle.hidden = settingsButton.hidden = Boolean(onSettingsBack);
   const collect = element('button', '收纳当前窗口', 'primary');
   const count = element('span', null, 'open-count');
   collect.append(count);
@@ -199,13 +200,19 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   }
 
   function showSettings(open) {
+    if (settings.hidden === !open) return;
     settings.hidden = back.hidden = !open;
-    settingsButton.hidden = collect.hidden = main.hidden = open;
+    collect.hidden = main.hidden = open;
     heading.textContent = open ? '设置' : 'TabShelf';
     if (open) settings.append(receipt);
     else main.insertBefore(receipt, list);
-    (open ? back : settingsButton).focus();
+    if (onSettingsBack) header.hidden = open;
+    else {
+      settingsButton.hidden = open;
+      (open ? back : settingsButton).focus();
+    }
   }
+  const leaveSettings = onSettingsBack ?? (() => showSettings(false));
 
   async function readMenu() {
     if (checkingMenu || changingMenu) return;
@@ -636,9 +643,9 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   closeWindow.addEventListener('click', () => void closeTabs('window', closeWindow));
   closeAll.addEventListener('click', () => void closeTabs('all', closeAll));
   settingsButton.addEventListener('click', () => showSettings(true));
-  back.addEventListener('click', () => showSettings(false));
+  back.addEventListener('click', leaveSettings);
   receiptBatch.addEventListener('click', () => {
-    if (!settings.hidden) showSettings(false);
+    if (!settings.hidden) leaveSettings();
     setExpanded(closeReceipt.batchId)?.focus();
   });
   async function changeMenu(event, enabled) {
@@ -680,7 +687,7 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   });
   app.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || busy) return;
-    if (!settings.hidden) showSettings(false);
+    if (!settings.hidden) leaveSettings();
     else if (editing) finishRename(editing.batchId);
     else if (creating) { toggleCreate(false); add.focus(); }
     else if (expanded) { const id = expanded; setExpanded(null); focusFolder(id); }
@@ -694,5 +701,8 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   void read().finally(() => {
     if (!disposed && status.textContent === '正在读取收纳记录…') announce('', false);
   });
-  return () => { disposed = true; clearTimeout(statusTimer); lifetime.abort(); unsubscribe(); app.remove(); };
+  return {
+    setSettingsOpen: showSettings,
+    dispose() { disposed = true; clearTimeout(statusTimer); lifetime.abort(); unsubscribe(); app.remove(); },
+  };
 }

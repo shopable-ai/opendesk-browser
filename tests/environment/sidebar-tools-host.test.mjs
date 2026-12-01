@@ -568,6 +568,33 @@ test('installed Bookmark UI opens without a catalog and provenance edits do not 
   assert.equal(disposals,1,'a real installation epoch change still retires the component');
 });
 
+test('the host gear opens the admitted fixed app settings in the current mount', async t=>{
+  const tool=JSON.parse(await readFile('projects/tab-shelf/tab-shelf.opendesk-tool.json','utf8'));
+  const original=globalThis.__opendeskTrustedTabShelfUI;
+  let back,open,mounts=0,disposed=0;
+  globalThis.__opendeskTrustedTabShelfUI={matches:row=>row.id===tool.id,mount({onSettingsBack}){
+    mounts++;back=onSettingsBack;
+    return {setSettingsOpen(value){open=value;},dispose(){disposed++;}};
+  }};
+  t.after(()=>{globalThis.__opendeskTrustedTabShelfUI=original;});
+  const f=await hostFixture(t,{tool,startTool:false,store:new Map([[SIDEBAR_TOOL_STORE,[tool]],
+    [TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:'fixed-tool-installed'}]])});
+  f.host.openTool(tool.id);
+  await settle(()=>mounts===1);
+  const gear=f.elements['sidebar-tool-settings-open'],settings=f.elements['sidebar-tool-settings-view'];
+  assert.equal(open,false);
+  assert.equal(gear.hidden,false);
+  f.emit(gear,'click');
+  assert.equal(open,true);
+  assert.equal(settings.hidden,false);
+  assert.equal(f.runtime.frameRoot.hidden,false);
+  back();
+  assert.equal(open,false);
+  assert.equal(settings.hidden,true);
+  assert.equal(mounts,1);
+  assert.equal(disposed,0);
+});
+
 test('installed Clipper navigation rejects malformed state without hijacking Back',async t=>{
  const lookalike={...sample,id:'web-markdown-clipper',title:'用户自定义剪藏'};
  const f=await hostFixture(t,{tool:lookalike,store:new Map([[SIDEBAR_TOOL_STORE,[lookalike]]])});

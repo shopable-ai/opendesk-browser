@@ -1037,10 +1037,10 @@ const tabShelfPins = Object.freeze({
   'trusted/service.js': ['d026b5e8236c801fab82d664bef66b305a78e889', tabShelfWorker],
   'trusted/tab-menu.js': ['e77e57a86e80cf4ba11c7c298a06177b87c010c3', tabShelfWorker],
   'trusted/close-tabs.js': ['c34e8d6eb74d9405c70ec738d061d8add93919bf', tabShelfWorker],
-  'trusted/tool-host.js': ['86b8ac850d558da2dda595f2adf72730d967fd61', tabShelfSidebar],
+  'trusted/tool-host.js': ['3931673d65a8045a5ba6aa1606e7b756bf33c42a', tabShelfSidebar],
   'src/compatibility.html': ['d7bcc1274dc4abfd6b16e9addef39d2b9c054708', tabShelfSidebar],
   'src/compatibility.js': ['29435cc62659859033612d2f3d5eee9e0a66ac3e', tabShelfSidebar],
-  'src/main.js': ['1f1628b90cb33bb0603e44b76a4f86fa69b1afe6', tabShelfSidebar],
+  'src/main.js': ['31d18608d000d4844188152ec2031aa351aceb75', tabShelfSidebar],
   'src/style.css': ['29de296ae59fea126bbb2206eefcaa8466c33541', tabShelfSidebar],
   'src/directory.css': ['a2d73edeafc00d615d45275f8b60d22690d36701', tabShelfSidebar],
 });

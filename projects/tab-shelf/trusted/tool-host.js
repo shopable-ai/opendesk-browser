@@ -14,7 +14,7 @@ export const trustedTabShelfUI = Object.freeze({
     return tool.id === TAB_SHELF_ID && tool.capabilities.includes(TAB_SHELF_CAPABILITY) &&
       tool.html === html && tool.css === css && tool.js === js;
   },
-  mount({api, container, packageHash, epoch, current, confirmClose}) {
+  mount({api, container, packageHash, epoch, current, confirmClose, onSettingsBack}) {
     const view = container.ownerDocument.createElement('div');
     view.style.cssText = 'display:block;height:100%;min-height:0';
     container.append(view);
@@ -29,7 +29,7 @@ export const trustedTabShelfUI = Object.freeze({
     const permissionChanged = ({permissions}) => permissions?.includes('contextMenus');
     const pendingError = () => Object.assign(new Error('操作回执中断。请核对当前状态后重新读取。'), {code: 'E_OUTCOME_UNKNOWN'});
 
-    const dispose = mountTabShelf({root, confirmClose,
+    const {dispose, setSettingsOpen} = mountTabShelf({root, confirmClose, onSettingsBack,
       async request(operation, payload) {
         if (!current()) throw Error('TabShelf 界面已关闭。');
         const window = await api.windows.getCurrent();
@@ -86,6 +86,6 @@ export const trustedTabShelfUI = Object.freeze({
         };
       },
     });
-    return () => { dispose(); view.remove(); };
+    return {setSettingsOpen, dispose() { dispose(); view.remove(); }};
   },
 });

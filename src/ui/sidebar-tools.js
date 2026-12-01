@@ -1694,7 +1694,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       disabled:busy||toolSaving||enableReadError||!enabled});
     // Only legacy trusted enrollment cards share space with their live UI.
     // Cookie apps use the same dedicated Settings page as Cookie Editor.
-    const trustedInline=show&&(id===TIME_REVIEW_ID||id===FOCUS_ID||legacyAiProxyTool);
+    const trustedInline=show&&(id===TIME_REVIEW_ID||id===FOCUS_ID||legacyAiProxyTool||Boolean(nativeUI?.setSettingsOpen));
+    nativeUI?.setSettingsOpen?.(show);
     // Native approval/stop remains visible above a live sandbox, never inside it.
     setToolFieldAttribute(view, display, 'data-trusted-tool-inline', String(trustedInline));
     const appSettings=show&&hasAppSettings();
@@ -2007,9 +2008,10 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         const packageHash=admitted?await sidebarToolPackageHash(tool):null;
         if(!current())return;
         if(!admitted){mountTool(tool,{forceSandbox:true});return;}
-        const dispose=nativeTabShelf.mount({api,container:frameRoot,packageHash,epoch,current,
-          confirmClose:(options,client)=>requestToolConfirmation(tool,token,epoch,options,client)});
-        nativeUI={dispose,kind:'tab-shelf'};nativePending=false;
+        const adapter=nativeTabShelf.mount({api,container:frameRoot,packageHash,epoch,current,
+          confirmClose:(options,client)=>requestToolConfirmation(tool,token,epoch,options,client),
+          onSettingsBack:()=>{if(current())closePromptSettings();}});
+        nativeUI={...adapter,kind:'tab-shelf'};nativePending=false;
         render();reportReadyOpen(token);
       })().catch(()=>{
         if(!current())return;
