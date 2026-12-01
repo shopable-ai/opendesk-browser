@@ -23,18 +23,20 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .add:hover{background:#f7f9fc;border-color:#dce3ec}
 .folder-list{display:grid;gap:8px}
 .folder{border:1px solid #e7ebf1;border-radius:8px;background:white;overflow:hidden}
-.folder-head{display:flex;align-items:center;gap:5px;min-height:52px;padding:6px 8px}
-.folder-toggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:36px;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.folder-head{display:flex;align-items:center;gap:4px;min-height:52px;padding:6px 8px}
+.folder-toggle{display:flex;align-items:center;gap:8px;flex:0 1 auto;max-width:calc(100% - 68px);min-width:0;min-height:36px;padding:0;border:0;background:transparent;color:inherit;text-align:left}
 .folder-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid #e8edf4;border-radius:8px;background:#f7f9fc;color:#63748a}
 .folder-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.folder-info{flex:1;min-width:0}
-.folder-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
-.folder-meta{display:block;margin-top:3px;color:#8994a3;font-size:10px}
-.chevron{color:#a5afbc;transition:transform .15s}
+.folder-info{flex:0 1 auto;min-width:0;max-width:100%}
+.folder-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.folder-meta{display:block;max-width:100%;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8994a3;font-size:10px}
+.chevron{display:block;color:#a5afbc;transition:transform .15s}
 .folder[aria-expanded=true] .chevron{transform:rotate(90deg)}
 .icon-action{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#8491a2}
 .icon-action:hover{background:#f3f6fa;color:#40536b}
 .icon-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.folder-chevron{margin-left:auto}
+.folder-chevron:hover{background:#f3f6fa;color:#40536b}
 .folder-body{border-top:1px solid #e7ebf1;padding:3px 0}
 .batch{padding:4px 0 5px;border-bottom:1px solid #edf0f4}
 .batch:last-child{border-bottom:0}
@@ -49,17 +51,21 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .batch-title-line .edit-name:hover{background:#f0f4fa}
 .batch-title-line .edit-name svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .batch-count{flex:none;color:#8a96a6;font-size:10px;white-space:nowrap}
-.batch-actions{display:flex;align-items:center;gap:2px;flex:none}
-.batch-actions button{min-height:25px;padding:0 5px;border:0;border-radius:5px;background:transparent;color:#60718a;font-size:10px;white-space:nowrap}
-.batch-actions button:hover{background:#f0f4fa}
-.batch-actions .restore{background:#f1f5ff;color:#3158ad;font-weight:650}
+.batch-actions{display:flex;align-items:center;gap:3px;flex:none}
+.batch-actions button{display:grid;place-items:center;flex:none;width:27px;height:27px;padding:0;border:0;border-radius:6px;background:transparent;color:#718097}
+.batch-actions button:hover{background:#f0f4fa;color:#40536b}
+.batch-actions button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.batch-actions .restore{background:#f1f5ff;color:#3158ad}
+.batch-actions .restore:hover{background:#e7eeff;color:#244b9c}
 .batch-actions .delete:hover{background:#fff2f2;color:#a84752}
 .tab{display:flex;align-items:center;gap:8px;width:100%;min-height:35px;padding:5px 10px;border:0;border-bottom:1px solid #f0f2f5;background:white;color:inherit;text-align:left}
 .tab:last-child{border-bottom:0}.tab:hover{background:#f8faff}
 .favicon{display:grid;place-items:center;flex:none;width:19px;height:19px;border:1px solid #e7ebf1;border-radius:5px;background:#f7f9fc;color:#596a7f;font-size:9px;font-weight:700}
 .tab-info{flex:1;min-width:0}.tab-title,.domain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab-title{font-size:12px}.domain{margin-top:2px;color:#96a0ad;font-size:10px}
-.tab-restore{flex:none;color:#6d7e96;font-size:10px;white-space:nowrap}
+.tab-restore{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:6px;color:#6d7e96}
+.tab:hover .tab-restore{background:#edf2fb;color:#3158ad}
+.tab-restore svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .rename{display:flex;align-items:center;gap:4px;flex:1;min-width:0;margin:0}
 .rename input{flex:1;width:1px;min-width:0;height:28px;padding:0 8px;border:1px solid #aebfe0;border-radius:6px;background:#fff;color:#263447;font-size:12px}
 .rename input:focus{outline:2px solid #315fca;outline-offset:1px;border-color:#315fca}
@@ -82,7 +88,7 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 .modal-actions{display:flex;justify-content:flex-end;gap:6px}
 .modal-actions button{min-height:30px;padding:0 10px;border:1px solid #e1e6ed;border-radius:6px;background:white;color:#788596;font-size:11px}
 .modal-actions .primary{border-color:#315fca;background:#315fca;color:white}
-@media(max-width:350px){.head{padding-inline:8px}.main{padding-inline:8px}.folder-head{padding-inline:5px}.batch-head{padding-inline:5px}.batch-actions button{padding-inline:3px}.tab{gap:6px;padding-inline:8px}}
+@media(max-width:350px){.head{padding-inline:8px}.main{padding-inline:8px}.folder-head{padding-inline:5px}.folder-toggle{max-width:calc(100% - 66px)}.batch-head{padding-inline:5px}.batch-actions{gap:1px}.batch-actions button{width:25px;height:25px}.tab{gap:6px;padding-inline:8px}}
 </style>
 </head>
 <body>
@@ -101,6 +107,10 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus
 var $=function(id){return document.getElementById(id)};
 var folderSvg='<svg viewBox="0 0 24 24"><path d="M3 6.5h7l2 2H21v10H3z"/></svg>';
 var editSvg='<svg viewBox="0 0 24 24"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM14.5 6l3.5 3.5"/></svg>';
+var openSvg='<svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="m20 4-10 10"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></svg>';
+var folderOpenSvg='<svg viewBox="0 0 24 24"><path d="M3 7.5h7l2 2H21l-2 9H4l-1-11Z"/><path d="M3 7.5V5a1 1 0 0 1 1-1h5l2 2h4"/></svg>';
+var trashSvg='<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="m6 7 1 13h10l1-13M9 7V4h6v3"/></svg>';
+var chevronSvg='<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
 var groups=[],folders=[
 {id:1,name:'AI 研发'},
 {id:2,name:'OpenDesk'},
@@ -147,7 +157,7 @@ function focusRename(kind){
  var input=document.querySelector('[data-form="'+kind+'"] input');
  if(input){input.focus();input.select()}
 }
-function tabHtml(t){return '<button class="tab" data-action="restore-one" data-tab="'+esc(t.id)+'" aria-label="恢复网页：'+esc(t.title)+'"><span class="favicon">'+esc(t.mark)+'</span><span class="tab-info"><span class="tab-title">'+esc(t.title)+'</span><span class="domain">'+esc(t.host)+'</span></span><span class="tab-restore">恢复</span></button>'}
+function tabHtml(t){return '<button class="tab" data-action="restore-one" data-tab="'+esc(t.id)+'" aria-label="打开网页：'+esc(t.title)+'" title="打开网页"><span class="favicon">'+esc(t.mark)+'</span><span class="tab-info"><span class="tab-title">'+esc(t.title)+'</span><span class="domain">'+esc(t.host)+'</span></span><span class="tab-restore" aria-hidden="true">'+openSvg+'</span></button>'}
 function renameForm(kind,id,name){
  var label=kind==='folder'?'目录名称':'收纳批次名称';
  return '<form class="rename rename-inline" data-form="'+kind+'" data-id="'+esc(id)+'">'+
@@ -173,8 +183,8 @@ function batchHtml(g){
  var tabs=g.tabs.map(tabHtml).join('');
  return '<section class="batch" data-batch="'+esc(g.id)+'" data-created-at="'+esc(g.createdAt)+'"><div class="batch-head"><span class="batch-icon" aria-hidden="true">▱</span>'+title+
  '<span class="batch-count">'+g.tabs.length+' 页</span><div class="batch-actions">'+
- '<button class="restore" data-action="restore-group" data-id="'+esc(g.id)+'">恢复整批</button>'+
- '<button class="delete" data-action="delete-group" data-id="'+esc(g.id)+'" aria-label="删除收纳批次">删除</button></div></div>'+tabs+'</section>';
+ '<button class="restore" data-action="restore-group" data-id="'+esc(g.id)+'" aria-label="打开整批 '+g.tabs.length+' 个网页" title="打开整批网页">'+folderOpenSvg+'</button>'+
+ '<button class="delete" data-action="delete-group" data-id="'+esc(g.id)+'" aria-label="删除收纳批次" title="删除收纳批次">'+trashSvg+'</button></div></div>'+tabs+'</section>';
 }
 function folderHtml(f){
  var opened=f.id===expandedFolder,s=stats(f.id),isEditing=editing==='folder:'+f.id;
@@ -189,10 +199,11 @@ function folderHtml(f){
  }else{
   folderTitle='<button class="folder-toggle" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录：':'展开目录：')+esc(f.name)+'">'+
    '<span class="folder-icon" aria-hidden="true">'+folderSvg+'</span><span class="folder-info"><span class="folder-name">'+esc(f.name)+'</span>'+
-   '<span class="folder-meta">'+meta+'</span></span><span class="chevron" aria-hidden="true">›</span></button>';
+   '<span class="folder-meta">'+meta+'</span></span></button>';
  }
  var rename=isEditing?'':'<button class="icon-action" data-action="rename-folder" data-id="'+f.id+'" aria-label="修改目录名称" title="修改名称">'+editSvg+'</button>';
- return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+folderTitle+rename+'</div>'+
+ var chevron='<button class="icon-action folder-chevron" data-action="toggle-folder" data-id="'+f.id+'" aria-expanded="'+opened+'" aria-label="'+(opened?'收起目录':'展开目录')+'" title="'+(opened?'收起目录':'展开目录')+'">'+chevronSvg+'</button>';
+ return '<section class="folder" data-folder="'+f.id+'" aria-expanded="'+opened+'"><div class="folder-head">'+folderTitle+rename+chevron+'</div>'+
   (opened&&batches.length?'<div class="folder-body">'+body+'</div>':'')+'</section>';
 }
 function render(){
