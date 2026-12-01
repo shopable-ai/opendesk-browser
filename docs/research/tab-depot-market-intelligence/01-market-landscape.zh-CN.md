@@ -59,7 +59,7 @@ Safari 扩展通常以 App Store 应用形式分发，公开下载量不足。�
 
 ## 5. 新进入者
 
-2026 年仍出现 TabBunker、Tab Keeper、Tabme、Tab Manager AI、SeshTab、Restorely、ContextBay 等新产品或原型，主打本地优先、备份、原生标签组保留、AI 聚类和低后台资源。其用户规模多数只有个位数至数千，说明方向仍有人试，但尚未形成新的头部。
+2026 年仍出现 TabBunker、Tab Keeper、Tabme、Tab Manager AI、SeshTab、Restorely、ContextBay 等新产品或原型，主打本地优先、备份、原生标签组保留、AI 聚类和低后台资源。大多数规模只有个位数至数千。SeshTab 商店页约 16 用户，而其官网另称 2,400+ installs，口径无法核实；这类冲突说明产品方数字不能直接当作商店活跃用户。
 
 这同时否定了“本地优先/可靠备份完全无人做”的说法：TabDepot 必须靠真实体验而不是概念差异化。
 
