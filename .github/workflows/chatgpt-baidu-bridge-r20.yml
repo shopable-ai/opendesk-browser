@@ -40,6 +40,12 @@ on:
       - 'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.1.opendesk-task.json'
       - 'task-packs/chatgpt.conversation.create/src/chatgpt-conversation-create-v0.2.2.js'
       - 'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.2.opendesk-task.json'
+      - 'task-packs/chatgpt.conversation.create/src/chatgpt-conversation-create-v0.2.3.js'
+      - 'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json'
+      - 'task-packs/chatgpt.conversation.create/tests/paragraph-composer.test.mjs'
+      - 'tests/environment/independent-task-pack-identity.test.mjs'
+      - 'tests/environment/independent-chatgpt-result-provenance.test.mjs'
+      - 'src/scripting/packaged/locator-dom.js'
       - 'task-packs/chatgpt.conversation.create/src/chatgpt-conversation-create-v0.3.js'
       - 'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.3.0.opendesk-task.json'
       - 'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.0.opendesk-task.json'
@@ -277,6 +283,7 @@ jobs:
         if: ${{ always() }}
         run: |
           node --test tests/environment/independent-task-pack-identity.test.mjs tests/environment/independent-chatgpt-result-provenance.test.mjs
+          node --test task-packs/chatgpt.conversation.create/tests/paragraph-composer.test.mjs
           node --test task-packs/baidu.search/tests/search-actions.test.mjs task-packs/google.search/tests/google-search-actions.test.mjs
       - name: Original trusted fixed entry production build (not native Chrome)
         id: r10_build
