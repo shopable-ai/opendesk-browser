@@ -58,12 +58,43 @@ test('all seven reviewed Task sources and package bytes retain pre-migration Git
   }
 });
 
+// 0.2.3 was added after the migration. Keep the seven historical witnesses
+// unchanged and pin the new immutable release separately.
+const paragraphRelease={
+  source:'chatgpt.conversation.create/src/chatgpt-conversation-create-v0.2.3.js',
+  package:'chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json',
+  sourceBlob:'4728f0fac3ef77a5336f17466d5392856a6d5653',
+  packageBlob:'197119bafa1b7dd090734e5f91abd472e378ec71'
+};
+
+test('0.2.3 paragraph-compatible ChatGPT release is immutable and remains explicitly installable',async()=>{
+  const source=await readFile(path(paragraphRelease.source));
+  const bytes=await readFile(path(paragraphRelease.package));
+  const pkg=JSON.parse(bytes.toString('utf8'));
+  assert.equal(sha(source),paragraphRelease.sourceBlob);
+  assert.equal(sha(bytes),paragraphRelease.packageBlob);
+  assert.equal(pkg.sourceUtf8,source.toString('utf8'));
+  assert.equal(await digestUtf8(pkg.sourceUtf8),pkg.manifest.program.sourceHash);
+  await assertPackagedTask(pkg);
+  assert.equal(pkg.manifest.taskId,'chatgpt.conversation.create');
+  assert.equal(pkg.manifest.version,'0.2.3');
+  assert.deepEqual(pkg.manifest.permissions,['page.automation']);
+  assert.deepEqual(pkg.manifest.siteOrigins,['https://chatgpt.com']);
+  assert.ok(!BUILTIN_TASK_RELEASES.some(row=>row.taskId===pkg.manifest.taskId));
+  const row=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===pkg.manifest.taskId&&row.version===pkg.manifest.version);
+  assert.equal(row?.manifestHash,pkg.manifestHash);
+  assert.equal(row?.sourceHash,pkg.manifest.program.sourceHash);
+  const resource=PACKAGED_TASK_RESOURCES.find(row=>row.taskId===pkg.manifest.taskId&&row.version===pkg.manifest.version);
+  assert.equal(resource?.sourcePath,'task-packs/'+paragraphRelease.package);
+  assert.equal(resource?.path,'tasks/builtin/chatgpt.conversation.create/0.2.3.json');
+});
+
 test('directory names never become Task IDs; reviewed identities and private resource paths are stable',()=>{
   assert.deepEqual(BUILTIN_TASK_RELEASES.map(x=>[x.taskId,x.version]),
     [['baidu.search.top3','1.1.6'],['google.search.top3','1.0.7']]);
   assert.deepEqual(OPTIONAL_TASK_RELEASES.map(x=>[x.taskId,x.version]),
-    [['chatgpt.conversation.create','0.2.2']]);
-  assert.equal(PACKAGED_TASK_RESOURCES.length,fixtures.length+5);
+    [['chatgpt.conversation.create','0.2.2'],['chatgpt.conversation.create','0.2.3']]);
+  assert.equal(PACKAGED_TASK_RESOURCES.length,fixtures.length+1+5);
   for(const row of PACKAGED_TASK_RESOURCES){
     assert.ok(row.sourcePath.startsWith('task-packs/'));
     assert.equal(row.path,`tasks/builtin/${row.taskId}/${row.version}.json`);
@@ -75,7 +106,9 @@ test('legacy active source copies are absent; one family owns each reviewed file
     ...fixtures.slice(0,2).map(([src])=>'examples/tasks/'+src.split('/').at(-1)),
     ...fixtures.slice(0,2).map(([,p])=>'examples/tasks/'+p.split('/').at(-1)),
     ...fixtures.slice(2).map(([src])=>'projects/webflow/src/tasks/'+src.split('/').at(-1)),
-    ...fixtures.slice(2).map(([,p])=>'projects/webflow/tasks/'+p.split('/').at(-1))
+    ...fixtures.slice(2).map(([,p])=>'projects/webflow/tasks/'+p.split('/').at(-1)),
+    'projects/webflow/src/tasks/'+paragraphRelease.source.split('/').at(-1),
+    'projects/webflow/tasks/'+paragraphRelease.package.split('/').at(-1)
   ];
   for(const file of legacy)await assert.rejects(stat(file),{code:'ENOENT'});
 });
