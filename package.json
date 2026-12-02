@@ -1,6 +1,6 @@
 {
   "name": "opendesk-browser",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "private": true,
   "description": "OpenDesk Browser MV3 extension; stage 02A environment",
   "type": "module",
@@ -47,6 +47,7 @@
     "pack:developer": "node scripts/pack-page-edition-r245.mjs production",
     "verify:developer": "node scripts/verify-package.mjs dist/production-developer production",
     "cws:package": "npm run check:brand && npm run build && npm run pack",
+    "cws:readability": "node scripts/verify-package.mjs --cws-readability",
     "check:brand": "node scripts/check-brand-spelling.mjs"
   },
   "devDependencies": {

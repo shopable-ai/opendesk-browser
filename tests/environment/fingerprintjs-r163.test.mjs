@@ -79,6 +79,8 @@ for(const mode of ['production','development']){
     assert.equal(row.bytes,Buffer.byteLength(code));
     assert.equal(row.sha256,digest(code));
     assert.match(code,/^var\s+OpenDeskFingerprintJSBundle\s*=/);
+    assert.match(code, /#Box-Banner-ads/);
+    assert.doesNotMatch(code, /\b(?:atob|fromB64)\b/);
     let requests=0;
     const scope=vm.createContext({
       document:{},URL,TextEncoder,TextDecoder,

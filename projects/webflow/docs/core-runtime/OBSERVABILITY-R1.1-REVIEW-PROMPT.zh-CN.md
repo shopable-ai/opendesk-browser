@@ -1,4 +1,4 @@
-# GOAL：GreyDove / OpenDesk Browser — Web Flow Observability & Diagnostics R1.1 独立审计与方案收敛
+# GOAL：GrayDove / OpenDesk Browser — Web Flow Observability & Diagnostics R1.1 独立审计与方案收敛
 
 任务 ID：OD-WEBFLOW-OBSERVABILITY-R1.1-DESIGN-CLOSURE
 
@@ -9,7 +9,7 @@
 
 ## 一、用户真正要解决的问题
 
-用户在 ChatGPT 网页发送请求后，期待固定格式的助手回复触发 GreyDove 的 Web Flow。当前故障难以定位，因为无法清楚区分：
+用户在 ChatGPT 网页发送请求后，期待固定格式的助手回复触发 GrayDove 的 Web Flow。当前故障难以定位，因为无法清楚区分：
 
 - 扩展是否已安装、核心应用是否注册、Service Worker 是否完成必要初始化；
 - ChatGPT 目标页是否被正确识别；

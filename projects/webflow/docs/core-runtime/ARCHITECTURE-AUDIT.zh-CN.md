@@ -1,7 +1,7 @@
 # GrayDove / Web Flow 核心运行体系 R1 · 源码审计
 任务：OD-WEBFLOW-CORE-RUNTIME-R1。日期：2026-11-30。状态：设计候选，NOT_ACCEPTED。
 审计源基线：[6852cc5cc123ff400bf07d5674c193f225ded19f](https://github.com/shopable-ai/opendesk-browser/commit/6852cc5cc123ff400bf07d5674c193f225ded19f)。文档写入前 main 为 f42aa4516ea95dcb27dc6979785651679982948e，比较结果显示其后的变更在 web-markdown-clipper，不覆盖其成果。以下是该基线的源码阅读，不是重新构建、Node 或真实 Chrome 验收。
-原始目标：GrayDove 安装后 Web Flow 默认随包提供、默认启用、无需额外安装应用；核心监听、接入和调度尽早就绪、可观测、可恢复、可独立验收；真实性能前后对比，证据支持综合评分≥95。用户本轮称 GreyDove/Workflow，实际 Manifest 名为 GrayDove；本专题指 projects/webflow 的网页响应触发业务，不等于宿主 Workflows Tab，不改品牌，不新建产品。遵循原 [产品合同](../product-contract.zh-CN.md)、[执行计划](../execution-plan.zh-CN.md)、项目 AGENTS、根 AGENTS；R12.1 业务契约及并行验收保持不变。
+原始目标：GrayDove 安装后 Web Flow 默认随包提供、默认启用、无需额外安装应用；核心监听、接入和调度尽早就绪、可观测、可恢复、可独立验收；真实性能前后对比，证据支持综合评分≥95。本轮讨论 GrayDove/Workflow，Manifest 名为 GrayDove；本专题指 projects/webflow 的网页响应触发业务，不等于宿主 Workflows Tab，不改品牌，不新建产品。遵循原 [产品合同](../product-contract.zh-CN.md)、[执行计划](../execution-plan.zh-CN.md)、项目 AGENTS、根 AGENTS；R12.1 业务契约及并行验收保持不变。
 ## 一、逐层事实
 | 层 | 真实位置（行号基于审计提交） | 已证实 / 未证实 |
 |---|---|---|

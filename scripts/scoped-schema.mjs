@@ -155,12 +155,12 @@ export function createSchemaSpecializer(schema,{root=process.cwd()}={}) {
       '} from '+JSON.stringify(modulePath(id,schemaPath))+';');
     return {code:imports.join('\n')+'\n'+source,map:null};
   }
-  function schemaModuleSource(source,{background=false}={}) {
+  function schemaModuleSource(source,{background=false,readable=false}={}) {
     const marker='export default ';
     const start=source.indexOf(marker);
     if(start<0||JSON.stringify(JSON.parse(source.slice(start+marker.length).trim().replace(/;$/,'')))!==JSON.stringify(schema))
       throw Error('Schema changed after build configuration loaded; restart the build');
-    let code=compactSchemaSource(source,{adaptive:background,fixedDeflate:background});
+    let code=compactSchemaSource(source,{adaptive:background,fixedDeflate:background,readable});
     const ast=parse(code,{ecmaVersion:'latest',sourceType:'module'});
     const exported=ast.body.find(node=>node.type==='ExportDefaultDeclaration');
     const initializer=exported?.declaration;

@@ -287,12 +287,14 @@ function packModuleFixed(value) {
 }
 
 
-export function compactSchemaSource(source,{adaptive=false,fixedDeflate=false}={}) {
+export function compactSchemaSource(source,{adaptive=false,fixedDeflate=false,readable=false}={}) {
   const marker = 'export default ';
   const start = source.indexOf(marker);
   if (start < 0) throw new Error('Expected generated schema default export');
   const schema = JSON.parse(source.slice(start + marker.length).trim().replace(/;$/, ''));
-  const shared = factorObjects(schema), packed = fixedDeflate ? packModuleFixed(schema) : adaptive ? packModuleAdaptive(schema) : packModule(schema);
+  const shared = factorObjects(schema);
+  if (readable) return shared;
+  const packed = fixedDeflate ? packModuleFixed(schema) : adaptive ? packModuleAdaptive(schema) : packModule(schema);
   // The explicit SW codec is chosen by measured minified bytes. Backrefs are
   // shorter as source but larger after Terser; keep upstream adaptive behavior
   // for all callers that have not selected fixedDeflate.

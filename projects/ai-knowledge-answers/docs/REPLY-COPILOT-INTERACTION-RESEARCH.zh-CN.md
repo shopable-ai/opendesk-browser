@@ -1,7 +1,7 @@
 # AI 客服回复副驾驶：产品交互研究与设计决策
 
 > 研究记录：2026-11-30
-> 适用范围：GreyDove / OpenDesk Browser 的 AI 客服（AI 知识问答）产品研究，以及关联 Desktop AI Customer Support 的跨应用侧栏交互参考。
+> 适用范围：GrayDove / OpenDesk Browser 的 AI 客服（AI 知识问答）产品研究，以及关联 Desktop AI Customer Support 的跨应用侧栏交互参考。
 > 状态：研究与设计建议；不是已批准实现合同，不代表源码已修改、功能已实现或真机已验收。
 > 本文只保存与本产品交互设计直接相关的结论。商业收入、产品族数据、完整竞品矩阵与许可证审计继续以跨产品研究主文档为准。
 

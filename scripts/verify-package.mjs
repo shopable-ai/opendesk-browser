@@ -1,6 +1,7 @@
 import {readdir, readFile, stat} from 'node:fs/promises';
 import {join, resolve, dirname, basename} from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {load} from 'cheerio';
@@ -375,8 +376,50 @@ function approvedNativeImport(callee,call,file) {
     call?.type==='CallExpression' && call.callee===callee && call.arguments?.length===1 &&
     call.arguments[0]?.type==='Literal' && REVIEWED_SW_IMPORTS.includes(call.arguments[0].value);
 }
+const fingerprintBundle = BUILTIN_CATALOG.libraries.fingerprintjs.output;
+const pageAgentBundle = 'agents/page-agent.js';
+
+function inspectCwsCodeReadability(ast, file) {
+  if (file === fingerprintBundle) {
+    walk(ast, node => {
+      if (node.type === 'Identifier' && ['atob', 'fromB64'].includes(node.name)) {
+        throw Error(file + ' must use readable CSS literals for the FingerprintJS selector table');
+      }
+    });
+  }
+
+  if (file === pageAgentBundle) {
+    const key = property => property.key?.name ?? property.key?.value;
+    let hasReadableRules = false;
+    walk(ast, node => {
+      if (node.type !== 'ObjectExpression') return;
+      const rules = node.properties.find(property => key(property) === '$defs')?.value;
+      if (rules?.type !== 'ObjectExpression') return;
+      const names = rules.properties.map(key);
+      if (names.includes('Command') && names.includes('RulePlan')) hasReadableRules = true;
+    });
+    if (!hasReadableRules) throw Error(file + ' must expose the Command and RulePlan validation definitions as readable data');
+  }
+}
+
+export function verifyCwsArchiveReadability(archive) {
+  const files = [fingerprintBundle, pageAgentBundle];
+  const failures = [];
+  for (const file of files) {
+    try {
+      const text = execFileSync('unzip', ['-p', resolve(archive), file], {encoding:'utf8'});
+      inspectCwsCodeReadability(parseScript(text, file, 'script'), file);
+    } catch (error) {
+      failures.push(error.message.trim());
+    }
+  }
+  if (failures.length) throw Error(failures.join('\n'));
+  return {status:'passed', check:'chrome-web-store-code-readability', files};
+}
+
 export function inspectScript(text, file, options = {}) {
   const ast = parseScript(text, file, options.sourceType || 'script');
+  inspectCwsCodeReadability(ast, file);
   const scopes = new WeakMap(), declarations = [], bindings = new WeakMap();
   let scope = {parent: null, names: new Map(), kind: 'function'};
   // Resolve the approved captured constructor lexically; minified local names are not an allowlist.
@@ -757,5 +800,11 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
     approvedDynamicExecution: boundaries, sandbox: {pages: [SANDBOX_HTML, TOOL_SANDBOX_HTML], csp: SANDBOX_CSP}, ...await packageFingerprint(root)};
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  console.log(JSON.stringify(await verifyPackage(process.argv[2] || 'dist/production', {mode:process.argv[3]})));
+  const [target, mode] = process.argv.slice(2);
+  if (target === '--cws-readability') {
+    if (!mode) throw Error('Usage: npm run cws:readability -- <extension.zip>');
+    console.log(JSON.stringify(verifyCwsArchiveReadability(mode)));
+  } else {
+    console.log(JSON.stringify(await verifyPackage(target || 'dist/production', {mode})));
+  }
 }
