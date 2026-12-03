@@ -14,7 +14,7 @@ const result=spawnSync('git',['grep','--untracked','-n','-I','-i','-E',stale,'--
 });
 const retired=new RegExp(stale,'i');
 const matches=(result.stdout||'').split('\n').filter(line=>retired.test(
-  line.startsWith('README.md:')?line.replaceAll('docs/release/'+'grey'+'dove/','docs/release/'):line
+  line.replaceAll('docs/release/'+'grey'+'dove/','docs/release/')
 ));
 if(result.error){
   console.error('Brand spelling audit unavailable:',result.error.message);
