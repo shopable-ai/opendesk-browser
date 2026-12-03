@@ -50,7 +50,6 @@ src/libs/
     axios.js                   R15.9 已接线，真实上游 Axios 1.20.0（Page opt-in，待验收）
     store.js                   R16.0 已接线，真实 store 2.0.12 按程序持久前缀（待验收）
     cheerio.js                 R16.1 已接线，真实 Cheerio 1.2.0 的 browser slim（待验收）
-    fingerprintjs.js           R16.3 已接线，真实 FP v5.3.0，强制关闭 npm monitoring（待验收）
   adapters/
     axios-transport.js         已连接 Controller 的真实 Axios 与 Broker；逐请求取消/二进制仍不支持
   page-frameworks/
@@ -141,6 +140,31 @@ async function main() {
 这不等于网页隐私沙箱：工具代码自己的网络请求仍受原有用户授权、
 目标页 CORS/CSP 和浏览器行为约束。
 
+FingerprintJS `5.3.0` 的固定脚本与 [MIT 许可](vendor/fingerprintjs/5.3.0/LICENSE.txt)原样取自 2026-11-28 送审、随后上线的 GrayDove `2.0.5 / 2.0.5` ZIP。送审记录绑定上传文件的 SHA-256，后续商店记录确认线上版本为 2.0.5。
+
+| 项目 | SHA-256 |
+| --- | --- |
+| 2.0.5 实际送审 ZIP | `d7f8e40b5006217d825eeb76f06f571de0c4d494564be7cbf2cdaf436ec84174` |
+| `libs/packages/fingerprintjs.js`（77,348 字节） | `386b8580574061dfa38ab8076a583e4d9cd9b23574ca33652aa222b623e331b8` |
+| `licenses/fingerprintjs-MIT.txt` | `b7eeaf845cbd307fbabdde266a01c632ab9ca30d08355dbfc7acc463b5ea8ee9` |
+
+[catalog.js](catalog.js) 锁定脚本和许可。生产、开发和 serve 通过 WXT 静态资源路径原字节复制到上表路径，内置资源清单记录实际字节。打包读取最终 ZIP 查验这两个条目、资源清单和独立的 page-agent 可读定义后写入回执，商店发布入口再次核对。运行时库版本、目录身份和原有授权入口沿用现有合同。
+
+要从源码复现，使用下面的独立维护入口。它以历史 Git 提交中的 facade、npm 锁及 esbuild `0.28.2` 为输入，检查 FingerprintJS 上游 `v5.3.0`（提交 `dac5ae59409669f09aa09c0b2f44b7615b0520da`）的 npm 归档完整性与 ESM SHA-256，验证 100 个解码值、45 个分组、205 个选择器及顺序，随后生成与送审脚本同字节的文件。
+
+```bash
+snapshot="$(mktemp -d)"
+output="$(mktemp -d)"
+git archive a6e747c66ef19c30442b2a61b9746d87d6aa53e6 \
+  package.json package-lock.json src/libs/packages/fingerprintjs.js | tar -xf - -C "$snapshot"
+(cd "$snapshot" && npm ci --ignore-scripts --include=dev --no-audit --no-fund)
+node docs/release/greydove/reproduce-fingerprintjs.mjs "$snapshot" "$output"
+cmp "$output/fingerprintjs.js" src/libs/vendor/fingerprintjs/5.3.0/fingerprintjs.js
+cmp "$output/LICENSE.txt" src/libs/vendor/fingerprintjs/5.3.0/LICENSE.txt
+```
+
+升级时在独立目录锁定新版标签、归档及 ESM。以维护脚本为依据复核更新后的选择器、公开 API、monitoring/debug 约束及原许可，再把审查过的 IIFE 和 MIT 许可按原字节登记到 `vendor/`。同步更新 `runtime-contract.js` 的版本、`catalog.js` 的脚本与许可身份及本节来源记录。重跑生产、开发构建、`tests/environment/fingerprintjs-r163.test.mjs` 和发布入口的最终 ZIP 验证。
+
 Cheerio slim 只做本地 HTML 文本解析，明确 opt-in：
 
 ```js
@@ -228,7 +252,7 @@ async function main() {
 | Papa Parse | vendor/papaparse/5.7.0/papaparse.min.js | 官方 5.7.0 MIT 原样资源，Page USER_SCRIPT `@opendesk-lib papa-parse` 按需，原生 `Papa.parse/unparse`；真实 Chrome 原生验收待核验 |
 | FileSaver | packages/file-saver.js | R15.8 已接入真实 file-saver@2.0.5，仅允许 Blob/File 与显式 Page 声明；下载用户手势及落盘回执仍待 Chrome 验收 |
 | Cheerio | packages/cheerio.js | R16.1 真实 Cheerio 1.2.0 browser slim 入口，仅 Page USER_SCRIPT `cheerio.load(html)`，无网络抓取/HTML 清洗功能；同候选工程与 Chrome 验收待核查 |
-| FingerprintJS | packages/fingerprintjs.js | R16.3 已接入 MIT 的真实 @fingerprintjs/fingerprintjs@5.3.0，仅显式 Page opt-in；导入时不执行 load/get、任何 load 都强制 monitoring:false，debug:true 拒绝；正式 CI 与实际 Chrome 待验收，不宣称自动授权上报 |
+| FingerprintJS | vendor/fingerprintjs/5.3.0/fingerprintjs.js | 5.3.0 MIT 固定资源；仅显式 Page opt-in；导入时不执行 load/get、任何 load 都强制 monitoring:false、拒绝 debug:true |
 | Socket.IO Client | packages/socket-io.js | **不存在**；须用户明确连接、授权/断开/停止/重连生命周期 |
 | Tailwind 用户 UI 样式 | styles/ | **不存在**；当前根工程有 Tailwind 构建工具不代表已向用户提供类名预编译 CSS |
 

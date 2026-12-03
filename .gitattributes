@@ -1,0 +1,2 @@
+# These audited release assets must keep their locked bytes on every checkout.
+/src/libs/vendor/fingerprintjs/** -text

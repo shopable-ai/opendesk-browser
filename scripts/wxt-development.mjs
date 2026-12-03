@@ -4,6 +4,8 @@ import {resolve,dirname,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {watch} from 'node:fs';
 import {STATIC_RESOURCES} from './prepare-public.mjs';
+import {BUILTIN_CATALOG} from '../src/libs/catalog.js';
+import {assertFingerprintJsResources} from './pack-archive.mjs';
 import {BROWSER_EDITION_RECORD,readEditionRecord} from './browser-editions-r245.mjs';
 import {buildOfficialTools,officialToolInputs,writeOfficialToolResources} from './build-official-tools.mjs';
 import {createOfficialPageResources,officialPageInputs,writeOfficialPageResources} from './build-official-pages.mjs';
@@ -169,7 +171,9 @@ export async function publishDevelopment(wxt,output) {
   // WXT serve has a different output lifecycle from scripts/build.mjs. Page
   // USER_SCRIPT loads this manifest before any user code; omitting it makes
   // npm run dev fail even while npm run build:dev produces a valid package.
-  await writeFile(resolve(wxt.config.outDir,BUILTIN_RESOURCE_MANIFEST),JSON.stringify(await createBuiltinResourceManifest(wxt.config.outDir),null,2)+'\n');
+  const builtins=await createBuiltinResourceManifest(wxt.config.outDir);
+  assertFingerprintJsResources(builtins.resources,builtins,BUILTIN_CATALOG.libraries.fingerprintjs);
+  await writeFile(resolve(wxt.config.outDir,BUILTIN_RESOURCE_MANIFEST),JSON.stringify(builtins,null,2)+'\n');
   for(const path of [SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST])if(!paths.includes(path))paths.push(path);
   const files=Object.fromEntries(await Promise.all(paths.filter(path=>!path.endsWith('.map')).map(async path=>[
     path,sha256(await readFile(resolve(wxt.config.outDir,path)))])));

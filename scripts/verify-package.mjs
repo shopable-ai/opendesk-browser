@@ -18,6 +18,8 @@ import {createOfficialPageResources} from './build-official-pages.mjs';
 import {OFFICIAL_CATALOG_PATH,officialPackagePath} from '../src/sidebar-tools/official-catalog.js';
 import {resolveMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH} from './market-channel.mjs';
 import {PACKAGED_TASK_RESOURCES,verifyPackagedTaskResources} from './packaged-task-resources.mjs';
+import {assertFingerprintJsResources} from './pack-archive.mjs';
+import {verifyReleaseHostCapabilities, hostCapabilityArguments} from './verify-release-host-capabilities.mjs';
 const require = createRequire(import.meta.url);
 const {parse} = require('acorn');
 // Only React/ReactDOM 19.2.0's npm-locked implementation can inherit the
@@ -225,6 +227,7 @@ export async function verifyBuiltinResourceManifest(directory) {
        (vendor&&info.bytes!==vendor.bytes))
       throw new Error('Pinned raw library source drift: '+pinned);
   }
+  assertFingerprintJsResources(generated.resources, row, BUILTIN_CATALOG.libraries.fingerprintjs);
   return generated;
 }
 export function verifyManifest(manifest,{mode='production',source=false,edition='standard',channel=resolveMarketChannel({mode})}={}) {
@@ -801,7 +804,9 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [target, mode] = process.argv.slice(2);
-  if (target === '--cws-readability') {
+  if (target === '--host-capabilities') {
+    console.log(JSON.stringify(await verifyReleaseHostCapabilities(hostCapabilityArguments(process.argv.slice(2)))));
+  } else if (target === '--cws-readability') {
     if (!mode) throw Error('Usage: npm run cws:readability -- <extension.zip>');
     console.log(JSON.stringify(verifyCwsArchiveReadability(mode)));
   } else {

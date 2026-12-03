@@ -5,44 +5,41 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {createHash,webcrypto} from 'node:crypto';
-import actual from '@fingerprintjs/fingerprintjs';
-import {installPageFingerprintJS} from '../../src/libs/packages/fingerprintjs.js';
 import {BUILTIN_ABI,BUILTIN_RUNTIME_CATALOG as catalog} from '../../src/libs/runtime-contract.js';
 import {pageSelectedPackagedLibrary,compileLockedPageSource} from '../../src/scripting/user-scripts/execution-source.js';
 import {fakeBuiltinSource} from './builtin-support.mjs';
+import {BUILTIN_CATALOG} from '../../src/libs/catalog.js';
 globalThis.crypto ||= webcrypto;
 const digest=s=>createHash('sha256').update(s).digest('hex');
 
-test('genuine upstream v5.3.0 API is present but opt-in installation collects nothing',async()=>{
-  assert.equal(typeof actual.load,'function');
-  assert.equal(typeof actual.hashComponents,'function');
-  assert.equal(typeof actual.componentsToDebugString,'function');
+const pin=BUILTIN_CATALOG.libraries.fingerprintjs;
+
+function pageContext(extra={}){
+  const scope=vm.createContext({document:{},URL,TextEncoder,TextDecoder,
+    navigator:{userAgent:'Mozilla/5.0 (Chrome VM fixture)'},setTimeout,clearTimeout,...extra});
+  scope.window=scope;scope.self=scope;
+  return scope;
+}
+
+test('the fixed facade passes only monitoring:false and debug:false to upstream',async()=>{
+  const code=await readFile(pin.source,'utf8');
+  const upstreamLoad='async function load(options = {}) {';
+  assert.equal(code.split(upstreamLoad).length,2);
   const calls=[];
-  const spy=Object.freeze({
-    load:async options=>{calls.push(options);return Object.freeze({get:async()=>({visitorId:'not-collected'})})},
-    hashComponents:()=> 'reviewed-hash',
-    componentsToDebugString:()=> 'reviewed-debug'
-  });
-  const scope={document:{}};
-  installPageFingerprintJS(scope,spy);
-  assert.deepEqual(calls,[],'module import or install must not call upstream load');
-  assert.equal(scope.FingerprintJS.hashComponents({}),'reviewed-hash');
-  assert.equal(Object.isFrozen(scope.FingerprintJS),true);
-  assert.equal(Object.getOwnPropertyDescriptor(scope,'FingerprintJS').writable,false);
-  assert.throws(()=>scope.FingerprintJS.load({monitoring:true}),
-    e=>e.code==='E_MONITORING_DISABLED');
-  assert.throws(()=>scope.FingerprintJS.load({debug:true}),
-    e=>e.code==='E_CONFIG_UNSUPPORTED');
-  assert.throws(()=>scope.FingerprintJS.load({delayFallback:-1}),
-    e=>e.code==='E_CONFIG_UNSUPPORTED');
-  assert.deepEqual(calls,[],'invalid options cannot initialize upstream');
-  const agent=await scope.FingerprintJS.load({delayFallback:120});
-  assert.equal(typeof agent.get,'function');
-  assert.deepEqual(calls,[{monitoring:false,debug:false,delayFallback:120}]);
+  const scope=pageContext({observeLoad:options=>{calls.push({...options});return {get(){}};}});
+  // Observe the exact facade at its upstream call boundary without collecting signals.
+  const instrumented=code.replace(upstreamLoad,upstreamLoad+' return observeLoad(options);');
+  vm.runInContext(instrumented,scope,{timeout:5000});
+  assert.deepEqual(calls,[]);
+  assert.throws(()=>scope.FingerprintJS.load({delayFallback:-1}),e=>e.code==='E_CONFIG_UNSUPPORTED');
+  assert.throws(()=>scope.FingerprintJS.load({monitoring:true}),e=>e.code==='E_MONITORING_DISABLED');
+  assert.throws(()=>scope.FingerprintJS.load({debug:true}),e=>e.code==='E_CONFIG_UNSUPPORTED');
+  assert.deepEqual(calls,[]);
+  assert.equal(typeof (await scope.FingerprintJS.load({delayFallback:120})).get,'function');
   await scope.FingerprintJS.load();
-  assert.deepEqual(calls.at(-1),{monitoring:false,debug:false});
-  assert.throws(()=>installPageFingerprintJS(scope,spy),e=>e.code==='E_BUILTIN_COLLISION');
-  assert.throws(()=>installPageFingerprintJS({},spy),e=>e.code==='E_BUILTIN_WORLD');
+  assert.deepEqual(calls,[{monitoring:false,debug:false,delayFallback:120},{monitoring:false,debug:false}]);
+  assert.throws(()=>vm.runInContext(instrumented,scope),e=>e.code==='E_BUILTIN_COLLISION');
+  assert.throws(()=>vm.runInNewContext(instrumented,{}),e=>e.code==='E_BUILTIN_WORLD');
 });
 
 test('a sole declared USER_SCRIPT package locks FingerprintJS ABI/bytes/SHA',async()=>{
@@ -76,25 +73,26 @@ for(const mode of ['production','development']){
     const manifest=JSON.parse(await readFile(root+catalog.resourceManifest,'utf8'));
     const row=manifest.resources.find(x=>x.path===path);
     assert(row);
+    assert.equal(code,await readFile(pin.source,'utf8'));
+    assert.deepEqual(await readFile(root+pin.licensePath),await readFile(pin.licenseSource));
+    assert.equal(digest(code),pin.sha256);
     assert.equal(row.bytes,Buffer.byteLength(code));
     assert.equal(row.sha256,digest(code));
     assert.match(code,/^var\s+OpenDeskFingerprintJSBundle\s*=/);
     assert.match(code, /#Box-Banner-ads/);
     assert.doesNotMatch(code, /\b(?:atob|fromB64)\b/);
     let requests=0;
-    const scope=vm.createContext({
-      document:{},URL,TextEncoder,TextDecoder,
-      navigator:{userAgent:'Mozilla/5.0 (Chrome VM fixture)'},
-      XMLHttpRequest:class XMLHttpRequest {constructor(){requests++}},
-      setTimeout,clearTimeout
-    });
-    scope.window=scope;scope.self=scope;
+    const scope=pageContext({XMLHttpRequest:class XMLHttpRequest {constructor(){requests++}}});
     vm.runInContext(code,scope,{timeout:5000});
     assert.equal(typeof scope.FingerprintJS?.load,'function');
     assert.equal(typeof scope.FingerprintJS?.hashComponents,'function');
+    assert.equal(typeof scope.FingerprintJS?.componentsToDebugString,'function');
+    assert.equal(Object.isFrozen(scope.FingerprintJS),true);
+    assert.equal(Object.getOwnPropertyDescriptor(scope,'FingerprintJS').writable,false);
     assert.equal(requests,0,'import/installation may not initiate upstream telemetry');
     assert.throws(()=>scope.FingerprintJS.load({monitoring:true}),
       e=>e.code==='E_MONITORING_DISABLED');
+    assert.throws(()=>scope.FingerprintJS.load({debug:true}),e=>e.code==='E_CONFIG_UNSUPPORTED');
     assert.equal(requests,0);
     assert.equal(Object.getOwnPropertyDescriptor(scope,'FingerprintJS').configurable,false);
   });

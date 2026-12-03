@@ -2,7 +2,6 @@ import {createSchemaSpecializer} from './scripts/scoped-schema.mjs';
 import protocolSchema from './src/platform/schema.js';
 import {recordBundle} from './scripts/bundle-provenance.mjs';
 import {transformPinnedAxiosBrowserSource} from './scripts/axios-browser-csp.mjs';
-import {transformPinnedFingerprintJsSource} from './scripts/fingerprintjs-readable.mjs';
 import {transformPinnedPublicSuffixRaw} from './scripts/pinned-public-suffix-raw.mjs';
 import {transformPinnedReactPrototype,transformPinnedReactDomInputTracker,transformPinnedReactDomReplayClone,transformPinnedReactDomDevBind} from './scripts/react-dom-input-csp.mjs';
 import {defineConfig} from 'wxt';
@@ -164,18 +163,6 @@ export default defineConfig({
       if (target === 'libs/packages/axios.js') config.build.lib.name = 'OpenDeskAxiosBundle';
       if (target === 'libs/packages/store.js') config.build.lib.name = 'OpenDeskStoreBundle';
       if (target === 'libs/packages/cheerio.js') config.build.lib.name = 'OpenDeskCheerioBundle';
-      if (target === 'libs/packages/fingerprintjs.js') {
-        config.build.lib.name = 'OpenDeskFingerprintJSBundle';
-        config.build.minify = false;
-        config.plugins.push({
-          name: 'opendesk-readable-fingerprintjs',
-          enforce: 'pre',
-          transform(code, id) {
-            const readable = transformPinnedFingerprintJsSource(code, id);
-            if (readable !== null) return {code: readable, map: null};
-          },
-        });
-      }
       if(target==='ui/tool-shell.js'||target==='native-agent/settings.js') {
         const reactVersion=JSON.parse(readFileSync(resolve('node_modules/react/package.json'),'utf8')).version;
         const reactDomVersion=JSON.parse(readFileSync(resolve('node_modules/react-dom/package.json'),'utf8')).version;

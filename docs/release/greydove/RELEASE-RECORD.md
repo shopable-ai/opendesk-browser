@@ -1,11 +1,11 @@
 # GrayDove 发布记录与证据账本
 
-> 每次提交 Chrome Web Store 或正式发布一个版本，新增一条记录。不得覆盖历史记录，不得用旧 ZIP、旧测试或其他 commit 的证据填充新版本。
+> 每个 Chrome Web Store 候选在 ZIP 预检时建立记录，并追加同一 ZIP 的上传、审核和发布回执。版本、源码提交或 ZIP 字节变化时建立新的候选记录，保留历史证据。
 
 ## 1. 当前状态
 
-- 首次 Chrome Web Store 提交：尚未记录
-- 首次审核通过：尚未记录
+- 已知审核事件：`2.0.6` 于 2026-12-02 收到 Red Titanium 拒绝，见 [§7](#7-2026-12-02-可读性修复与归档预检)。
+- 首次审核通过时间：留存记录未给出。2.0.5 已上线，见 §8。
 - 首次正式发布：尚未记录
 - 当前已发布版本：未知/尚未核实
 - 当前商店商品 ID：未知/尚未核实
@@ -29,8 +29,8 @@
 ### 源码与构建身份
 - 远端分支：
 - Git commit SHA：
-- 工作区状态：
-- Manifest version：
+- 构建工作区状态及源码副本路径：
+- ZIP 内 Manifest version / version_name：
 - package-lock 身份：
 - Node 版本：
 - 构建时间：
@@ -38,12 +38,19 @@
 - packageHash：
 - ZIP 路径：
 - ZIP SHA-256：
+- 上一次实际送审 ZIP SHA-256：
+- 产品范围指纹、差异报告及确认人：
+- 出包回执（cws-release.json）：
+- 宿主承诺声明 SHA、host-tools 包 SHA 与 required-host-capabilities.json 检查结果：
+- 上传前对实际文件的复验（commit、SHA-256、退出码）：
 
 ### 验证证据
 - 源码检查：
 - 定向测试：
 - 完整测试：
 - 包验证：
+- 最终 ZIP 可读性检查（命令、退出码、日志）：
+- 旧包负例（版本、路径、SHA-256、退出码、诊断及日志）：
 - 真实 Chrome 版本：
 - 干净 Profile 安装：
 - 核心功能验收：
@@ -51,7 +58,8 @@
 - 未测试项目：
 
 ### 商店审核
-- 提交时间：
+- Draft 上传时间与安装测试回执：
+- 正式提交时间：
 - 审核状态：
 - 审核反馈：
 - 修复 commit：
@@ -69,7 +77,7 @@
 
 ## 3. 证据规则
 
-- 每条记录绑定一个明确的 commit 和生产 ZIP。
+- 每条发行候选记录绑定一个明确的构建 commit 和生产 ZIP。历史样本若含工作区输入差异，保留基线、差异及验证范围。
 - ZIP SHA-256 必须对实际上传文件计算。
 - packageHash 必须来自该候选包的实际验证回执。
 - 测试结果必须注明实际运行的命令、环境和候选身份。
@@ -156,3 +164,31 @@
 - 原体积 soft review 提示保留；tool-shell 3,081,121 B / 3,145,728 B，上限余量 64,607 B，没有放宽预算来完成构建。
 - 完整 CI、同候选真实 Chrome 安装/核心操作/权限撤销、真实商店截图、最低 Chrome 138/当前稳定版、Native 配对和升级路径均 **NOT_RUN / NOT_TESTED**；没有商店上传、审核或公开发布回执。
 - 提交前仍需：同包 Chrome 验收和至少一张 1280×800 真实截图；公开隐私政策及准确数据、权限、远程代码/Native/AI 披露；发布者、账号资格、两步验证、Trader 和地区核对。后台商品 ID 和已有版本未核实，不能假定 `0.1.0` 可以升级现有商品。
+
+## 7. 2026-12-02 可读性修复与归档预检
+
+- `2.0.6` 当日收到 Red Titanium 拒绝。反馈指向 `libs/packages/fingerprintjs.js` 中用 Base64 表示的 FingerprintJS CSS 选择器。修复提交 `e7f6cf1d09b89fd4ac57d717de378acda29c780b` 将其改为可读 CSS 字面量，并保留 `agents/page-agent.js` 中可读的 `Command`/`RulePlan` 校验定义。页面代理这一项来自仓库回归预检范围。
+- 这次是发布回归。2.0.5 的实际送审候选曾把相关选择器改成明文，当时的修复只进入那份 ZIP。2.0.6 常规构建重新带入了原依赖，FingerprintJS 文件与被拒的 2.0.4 逐字节相同。发布记录使用 ZIP 的 SHA-256 区分同版本号的不同归档。
+- 旧包负例为 Mac96 的 [2.0.6 原始归档](../../../artifacts/graydove/2.0.6-20261201/GrayDove-2.0.6-chrome-web-store.zip)，ZIP 内版本 `2.0.6` / `v2.0.6`，SHA-256 `1f5b1e63ab45f36fe55683d5fb89d3971c1f0f9e8b3e3baffaf30e6bc80e5292`，与[原打包记录](../../../artifacts/graydove/2.0.6-20261201/release.json)一致。当前 `cws:readability` 返回退出码 1，日志同时报告 FingerprintJS 选择器和页面代理校验定义两项诊断。
+- 从与远端修复提交一致的源码完成的完整构建，版本 `2.0.7`，ZIP SHA-256 `25da9321574f4a9cfafadb548ee149f17194ca84e208fa71749ad13053d310ad`，`packageHash` `b83c449c4491306ce96a6fbf3db6ccbdd1823b1dccc8cf164c087bcd79987bce`。复核确认构建回执中的 884 个输入与 `e7f6cf1d0` 完全一致。`cws:package` 和最终 ZIP 可读性检查均通过。对比实际送审 2.0.6，新增 11 个文件、另有 30 个文件内容变化，增量包含浏览器编译器资源。
+- 独立送审复核推荐四文件最小包 `GrayDove-2.0.7-chrome-web-store.zip`，SHA-256 `391dd9acf3af6f7dd333ad22774c03b3591f645c3a584b1662c7e2cd7bc8db5d`。以实际被拒的 2.0.6 为底本，151 个 ZIP 条目均保留，仅变更 `manifest.json`、`libs/packages/fingerprintjs.js`、`agents/page-agent.js`、`libs/builtin-resources.json`。Manifest 只改两个版本字段，ZIP 可读性检查通过。送审对话已在该候选的解包内容上验证 Chrome 148 的公网页和 Chrome 138 的独立测试页原生侧栏流程。上传、送审及审核状态以开发者后台回执为准。
+- Mac96 的工作区构建归档为 [2.0.7 已留存归档](../../../artifacts/cws-readability-2.0.7.JmJbXs/opendesk-browser-production.zip)，ZIP 内版本 `2.0.7` / `v2.0.7`，SHA-256 `97cc6ccaa3e6291d84ee7361b1b3f26ac02d3b4d8466f02b7ac20cd18130d8c8`，`packageHash` `29a336fbe4705c8d4b8de9dea9606a562dfe889424d0796dbd8c4a9a3c0abf27`。ZIP 的 162 个文件与[构建回执](../../../artifacts/cws-readability-2.0.7.JmJbXs/evidence/build-production.json)逐文件匹配，ZIP SHA-256 与[打包回执](../../../artifacts/cws-readability-2.0.7.JmJbXs/evidence/pack-production.json)一致。`cws:readability` 返回退出码 0，两项检查通过。
+- 回执的构建输入与 `e7f6cf1d0` 相比，包含 `official-pages/sources.json`、`scripts/bundle-provenance.mjs`、`src/page-events/web-task-ingress.js` 三处已跟踪文件差异，以及本机未跟踪的依赖和元数据输入。此 ZIP 的可读性结果仅绑定上述 SHA-256。后续发行按[检查清单 §0](RELEASE-CHECKLIST.zh-CN.md#0-standard-商店包预检)从固定提交生成新候选，并记录其独立身份。
+- 本轮在 Mac96 使用 Node `v24.16.0` 离线复核，将两份诊断、SHA-256 和构建输入比对保存到 [work/graydove-cws-preflight-20261202/](../../../work/graydove-cws-preflight-20261202/)。原对话和独立送审复核的 ZIP 身份与结论列于上文。Mac96 工作区归档未纳入 Chrome 冒烟，商店状态依据实际后台回执更新。
+
+
+## 8. 2026-12-03 FingerprintJS 固定资源来源复核
+
+- 2026-11-28 的送审记录留存了实际文件路径、SHA-256 和后台的 `Pending review` 状态，当时启用了审核通过后自动发布。12 月 1 日和 12 月 2 日的后续商店记录均确认线上版本为 `2.0.5`。送审与上线记录共同构成该归档的证据链。Google 的留存回执未提供归档哈希。
+- 归档 `GrayDove-2.0.5-chrome-web-store.zip` 位于 2026-11-27 的 Codex 发布任务输出。Manifest 版本 `2.0.5 / 2.0.5`，ZIP SHA-256 `d7f8e40b5006217d825eeb76f06f571de0c4d494564be7cbf2cdaf436ec84174`，其脚本 SHA-256 `386b8580574061dfa38ab8076a583e4d9cd9b23574ca33652aa222b623e331b8`。Mac96 常规构建另有同版本 ZIP，SHA-256 `d64014532226ab212bd2ccaee6bf9bec625dc953ce4e24958a1474424124f3f3`，内含编码选择器。
+- 复用已上线 2.0.5 的 FingerprintJS 脚本和 MIT 许可。当前的 `agents/page-agent.js` 仍独立保留可读定义及最终 ZIP 检查。来源、精确 SHA-256 和复现步骤见 [FingerprintJS 维护说明](../../../src/libs/README.md)。
+
+
+## 9. 2026-12-03 正式发布链集成复核
+
+- 本地生产重建已验收。正式构建、同提交 CI、商店审核及上线待证。复核时官方 `main` 是 `68a53a45505695a74a79cf35272edcc2f04d302b`，尚缺固定资源和门禁。维护者尚未给出下一实际发行版本及对应提交。当前门禁在此提交上以退出码 1 停止，诊断为 `Selected commit lacks required CWS source: scripts/cws-package.mjs`。
+- 官方提交加本地发行补丁，在两个独立的干净源码快照上按锁文件重编，产出相同的本地 Standard 2.0.7 / v2.0.7。5,027,335 B，162 项。ZIP SHA-256 `8a3380c279b057aa2766cb6c10ba1654af4b344b70c76faa10d555c2f95efd74`，包内 Manifest SHA-256 `2334671b04088a847cea6067b2fdfec8e624fcee1a8c481fae16a74aebb33aac`。FingerprintJS 5.3.0 和 MIT 许可分别为 `386b8580574061dfa38ab8076a583e4d9cd9b23574ca33652aa222b623e331b8`、`b7eeaf845cbd307fbabdde266a01c632ab9ca30d08355dbfc7acc463b5ea8ee9`。包内资源、源码锁、构建与打包回执逐字节核对通过。
+- 相比 §7 上次实际送审归档，本地重建新增 11 项，删除 0 项，另有 32 项内容变化。Manifest 与市场渠道一致。范围差异包括浏览器组件编译资源及 ChatGPT Conversation 0.2.3 任务声明，交维护者审阅后对实际发行提交重新计算范围。
+- 历史 2.0.4 和 2.0.6 的 FingerprintJS 文件逐字节相同，两份归档的可读性检查均退出 1。分别只恢复历史 FingerprintJS 或 page-agent，以及替换可读脚本同时改内置资源清单，三次实际 `pack` 都退出 1，且无候选 ZIP 或成功回执。旧脚本回写至固定源码也被生产构建拒绝。
+- 此次重建 ZIP 与已验收 Chrome 158.0.8127.91 / 138.0.7204.183 的本地归档逐字节相同。原生证据对应同一内容，属于此前跑次。待实际发行 ZIP 生成后，用届时稳定版及 Chrome 138 重新走侧栏。最近相关 CI 的 D1 失败且没有产物。独立的本地基线与发行补丁都复现 D1 33 项失败。[最近相关 GitHub Actions 作业](https://github.com/shopable-ai/opendesk-browser/actions/runs/46925565829/job/143619176017)
+- 发布负责人需留存已选同一 ZIP 的 SHA-256、选包和上传回执、实际送审时间与状态、审核决定（包括 Red Titanium 是否重现）、上线版本及可取得的商店分发资源身份。正式构建和商店状态按对应回执更新。[发布检查清单](RELEASE-CHECKLIST.zh-CN.md)

@@ -146,7 +146,7 @@ try{
   config.entry['libs/packages/dayjs']='./tests/framework/page-content-native-dayjs.js';
   // Keep the native Webpack fixture's optional assets in sync with the one
   // approved Catalog: missing entries must fail the real resource manifest.
-  for(const id of ['jsCookie','cryptoJs','fileSaver','queryString','axios','store','cheerio','fingerprintjs']){
+  for(const id of ['jsCookie','cryptoJs','fileSaver','queryString','axios','store','cheerio']){
     const row=BUILTIN_CATALOG.libraries[id];
     // Axios was explicitly approved in BOTH Controller and USER_SCRIPT.
     // Every other optional npm bundle remains Page-only. Guard the exact
@@ -177,8 +177,7 @@ try{
     ['node_modules/query-string/license','licenses/query-string-MIT.txt'],
     ['node_modules/axios/LICENSE','licenses/axios-MIT.txt'],
     ['node_modules/store/LICENSE','licenses/store-MIT.txt'],
-    ['node_modules/cheerio/LICENSE','licenses/cheerio-MIT.txt'],
-    ['node_modules/@fingerprintjs/fingerprintjs/LICENSE','licenses/fingerprintjs-MIT.txt']
+    ['node_modules/cheerio/LICENSE','licenses/cheerio-MIT.txt']
   ])await copyFile(path.join(root,source),path.join(extension,destination));
   // Always copy the actual one-Catalog vendor assets, never maintain a
   // second native-fixture allowlist that forgets newly reviewed libraries.

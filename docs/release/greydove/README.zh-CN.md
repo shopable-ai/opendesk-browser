@@ -19,13 +19,19 @@
 
 产品品牌和工程身份分离。除非有单独的迁移计划，不要为了对外改名而重命名仓库、包名、Native Messaging 协议、Storage 数据键或扩展身份。
 
-## 2. 当前工作状态
+## 2. Chrome Web Store 发布入口
 
-**当前阶段：2026-11-18 已生成新的 GrayDove 0.1.0 Standard production ZIP，通过源码、品牌、16 项定向检查、严格包验证及 ZIP 逐文件核验；真实 Chrome、隐私、账号和商店发布仍未完成。**
+从[发布检查清单 §0](RELEASE-CHECKLIST.zh-CN.md#0-standard-商店包预检)开始。使用 `npm run cws:package -- --host-tool <已选工具包> …` 从官方 main 构建 Standard，核对上一份实际送审 ZIP 的产品范围，并登记构建提交、版本、发行范围和 ZIP SHA-256。上传前使用同一入口的 `--verify` 核对手中的实际文件，将证据写入[发布记录](RELEASE-RECORD.md#2-发布记录模板)。
+
+2026-12-02，`2.0.6` 收到 Red Titanium 拒绝，反馈指向 FingerprintJS 的 Base64 选择器。修复提交 `e7f6cf1d0` 将选择器保留为可读 CSS 字面量，也将 `agents/page-agent.js` 的 `Command` 和 `RulePlan` 校验定义保留为可读数据。此前的同类问题在 `2.0.5` 的送审候选里修过一次，常规构建在 `2.0.6` 中又带回了旧文件。完整构建、四文件送审候选和原始负例的身份见[发布记录 §7](RELEASE-RECORD.md#7-2026-12-02-可读性修复与归档预检)。
+
+### 2026-11-18 首发准备（历史）
+
+**候选状态：2026-11-18 已生成新的 GrayDove 0.1.0 Standard production ZIP，通过源码、品牌、16 项定向检查、严格包验证及 ZIP 逐文件核验；真实 Chrome、隐私、账号和商店发布仍未完成。**
 
 **合并前的历史候选：Standard「GreyDove（灰鸽）」0.1.0 生产候选 ZIP 已生成并通过严格包验证；Developer 内部 production 也通过，34 项定向测试通过。真实 Chrome、商店截图、最终品牌复核、隐私披露和账号资料尚未完成，不是可直接提交审核的发行版。**
 
-最新候选为 main `cdff7e777d45c7b3d0867042f0483a2c72c0b629` 加 37 个明确发布覆盖路径的独立源码副本；32 个未完成的并行路径未纳入。没有回退原工作区、覆盖日常开发输出，也没有提交、推送或上传。新的 [GrayDove 商店候选包](../../../artifacts/graydove/0.1.0-20261118/GrayDove-0.1.0-chrome-web-store.zip) 及图标、文案、回执已集中交付，候选身份与完整哈希见 [发布记录 §6](RELEASE-RECORD.md)。
+当时的候选为 main `cdff7e777d45c7b3d0867042f0483a2c72c0b629` 加 37 个明确发布覆盖路径的独立源码副本；32 个未完成的并行路径未纳入。没有回退原工作区、覆盖日常开发输出，也没有提交、推送或上传。新的 [GrayDove 商店候选包](../../../artifacts/graydove/0.1.0-20261118/GrayDove-0.1.0-chrome-web-store.zip) 及图标、文案、回执已集中交付，候选身份与完整哈希见 [发布记录 §6](RELEASE-RECORD.md)。
 
 2026-11-17 用户已确认支持邮箱 `thinkido666@gmail.com` 及中文商店文案；2026-11-18 明确英文名称统一为 GrayDove，中文保持灰鸽，见 [STORE-LISTING.md](STORE-LISTING.md)。发布者显示名称、官网、隐私政策 URL、账号资格和分发地区仍待定。
 

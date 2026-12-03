@@ -46,7 +46,7 @@
     "build:developer:dev": "node scripts/build-page-edition-r245.mjs development",
     "pack:developer": "node scripts/pack-page-edition-r245.mjs production",
     "verify:developer": "node scripts/verify-package.mjs dist/production-developer production",
-    "cws:package": "npm run check:brand && npm run build && npm run pack",
+    "cws:package": "node scripts/cws-package.mjs",
     "cws:readability": "node scripts/verify-package.mjs --cws-readability",
     "check:brand": "node scripts/check-brand-spelling.mjs"
   },
@@ -68,7 +68,6 @@
     "terser": "5.34.1"
   },
   "dependencies": {
-    "@fingerprintjs/fingerprintjs": "5.3.0",
     "axios": "1.20.0",
     "cheerio": "1.2.0",
     "crypto-js": "4.2.0",

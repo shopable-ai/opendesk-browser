@@ -1,25 +1,71 @@
 # GrayDove 生产构建与 Chrome Web Store 发布检查清单
 
-> 本文保留完整验收要求，但优先帮助完成 **Standard 首发审核**。勾选项必须有证据；任何 ZIP 的生成或商店 Draft 上传均不等于审核通过。
+> 适用于 GrayDove Standard 在 Chrome Web Store 的后续更新。Developer 沿用内部发行。每一步使用同一候选 ZIP，并保存对应回执。
 
-> 用于候选准备和正式提交；合规、真实 Chrome 及后台要求未满足前不能提交。勾选项必须有证据。2026-11-17 用户确认首发 Standard，Developer 内部发行；支持邮箱 `thinkido666@gmail.com`，中文文案已登记，官网/隐私政策 URL/发布者名称待定。
+## 0. Standard 商店包预检
 
-## 0. 首发最短链路：先生成 ZIP、再补齐审核条件
+### 从官方 main 构建并交付 Standard ZIP
 
-**目标：仅上传 Standard，不上传 Developer。** 请先确保工作区已经同步远端 `main`，并保存/协调其他 Agent 的未提交改动，不要为发布执行 `reset --hard` 或 `clean -fd`。
+在 Mac96 的原仓库执行。入口从官方 `main` 的指定提交创建独立构建快照，按锁文件安装依赖，并使用该快照的品牌检查、Standard 生产构建和打包器。原工作区的未提交文件和本机依赖不会进入包。构建前先把下一发行版本的 Manifest 和 npm 版本提交到官方 `main`，并在后台核对目标商品版本。
 
 ```bash
-git status --short
+set -euo pipefail
+cd /Users/shopme/Documents/workspace/opendesk-browser
 git fetch origin main
-git pull --ff-only
-npm ci --ignore-scripts
-npm run cws:package
-shasum -a 256 artifacts/opendesk-browser-production.zip
+release_commit="$(git rev-parse origin/main)"
+read -r -p '上一份实际送审 ZIP 的绝对路径: ' previous_zip
+read -r -p '账本记录的上一份实际送审 ZIP SHA-256: ' previous_sha
+read -r -p '本候选已选定工具包的绝对路径（须匹配 required-host-capabilities.json）: ' host_tool
+out="$PWD/work/graydove-cws-$(date +%Y%m%d-%H%M%S)"
+npm run cws:package -- --commit "$release_commit" --host-tool "$host_tool" --out "$out" \
+  --baseline "$previous_zip" --baseline-sha256 "$previous_sha" 2>&1 | tee "$out.log"
 ```
 
-`npm run cws:package` 按顺序执行 `npm run check:brand`、现有 `npm run build` 与 `npm run pack`。**打包器会对 `dist/production` 执行 `verifyPackage`；无需为只做 Standard 的本轮额外执行检查 `dist/development` 的 `npm run verify`。** 失败时停止上传，核查原日志；不得关闭包验证器或更改脚本/权限安全检查绕过失败。
+命令对最终 ZIP 执行可读性、CRC、逐文件大小及 SHA-256 比对，并校验构建和打包回执。打包器和商店入口都会从最终 ZIP 核对 FingerprintJS 脚本、MIT 许可的锁定哈希和内置资源清单，并把两项归档身份写入打包和交付回执。来源与升级步骤见 [FingerprintJS 维护说明](../../../src/libs/README.md)。`$out/cws-scope.json` 记录实际 ZIP 与上一份送审包的新增、删除、内容变化，以及 Manifest、edition 和市场渠道差异。发行范围指纹覆盖全部 ZIP 路径和除版本号外的 Manifest 字段，也覆盖 edition、市场渠道、内置工具权限与安装策略、页面匹配规则和任务站点权限。文件内容变化在范围报告列出，并由最终 ZIP SHA-256 与构建证据逐一绑定。出包回执另有门禁文件指纹，发布、CI 和交付校验入口均要求门禁文件与选定提交中的原始字节一致。交付校验还核对选定提交的库锁，以及实际 ZIP 内脚本和 MIT 许可的身份。
 
-**先上传 Draft（非提交审核）：** 只有构建/包检查通过，才能在 Chrome Web Store 开发者后台上传 ZIP，以利用 Google 的上传后安装预检反馈。此动作不会自动公开上架；若预检失败先修复再上传。
+若范围变化，命令退出非零，只保留范围报告和调用方日志。负责产品范围的维护者核对新增资源和 Manifest 差异后，如确认本次允许变更，在同一固定提交上用新 `--out` 重跑，并加 `--scope-sha256 <经确认的 scope.sha256>`。内容范围确认和指纹记入发行账本。本地 `--check-only` 也强制宿主门禁并要求 `--host-tool`；仅保留 `checked/`，不创建可上传发行回执。CI 接入本入口时同样必须提供匹配声明的工具包；现有未提交的 CI 修订尚未接入该材料，不宣称 CI 已通过。
+
+宿主承诺只在 [required-host-capabilities.json](required-host-capabilities.json) 维护。本轮绑定 TabDepot `tab-shelf` 1.0.3 的 `cfe199…` 包 SHA；owner 工作目录仅为来源提示，不声称该工具 JSON 已在提交树中。入口将明确提供的工具字节复制到 `host-tools/`，同时核对 SW 与侧栏 adapter 的同提交源码/构建图和真实注册；缺失、旧包或混装即拒绝。交付时须携带 `host-tools/` 与 `required-host-capabilities.json` 证据，原 `--verify` 重新核对；这些检查不授予权限，也不证明 Native PASS。
+
+只有成功输出的 `candidate/` 目录可进入人工上传流程。登记候选版本、提交、`scopeSha256` 和 `zipSha256`，并把 ZIP 与 `cws-release.json`、`build-production.json`、`pack-production.json` 一起交接。上传负责人从账本取已选定的提交和 ZIP SHA-256，校验在后台文件选择器中将要选中的文件：
+
+```bash
+read -r -p '已选候选的提交: ' selected_commit
+read -r -p '账本中已选候选的 ZIP SHA-256: ' selected_sha
+read -r -p '实际要上传的 ZIP 的绝对路径: ' zip_to_upload
+read -r -p '交接回执 cws-release.json 的绝对路径: ' receipt
+npm run cws:package -- --verify --commit "$selected_commit" \
+  --zip "$zip_to_upload" --receipt "$receipt" --zip-sha256 "$selected_sha"
+```
+
+成功后选择同一个文件上传，保留后台回执。脚本的校验范围到提交给门禁的文件为止，开发者后台的文件选择与审核由发布负责人核对。
+
+### 复跑 2.0.6 负例
+
+使用当前 Mac96 仓库的检查器检查原始归档。以下为 Mac96 上的保留路径。归档迁移后，将路径替换为与[发布记录 §7](RELEASE-RECORD.md#7-2026-12-02-可读性修复与归档预检) SHA-256 一致的原始文件。
+
+```bash
+old_zip=/Users/shopme/Documents/workspace/opendesk-browser/artifacts/graydove/2.0.6-20261201/GrayDove-2.0.6-chrome-web-store.zip
+negative_dir="$(mktemp -d "$PWD/work/graydove-negative.XXXXXX")"
+unzip -tq "$old_zip"
+shasum -a 256 "$old_zip" | tee "$negative_dir/old-2.0.6.sha256"
+old_status=0
+npm run cws:readability -- "$old_zip" > "$negative_dir/old-2.0.6-readability.log" 2>&1 || old_status=$?
+printf '%s\n' "$old_status" | tee "$negative_dir/old-2.0.6-exit-code.txt"
+test "$old_status" -ne 0
+grep -F 'libs/packages/fingerprintjs.js must use readable CSS literals' "$negative_dir/old-2.0.6-readability.log"
+grep -F 'agents/page-agent.js must expose the Command and RulePlan validation definitions' "$negative_dir/old-2.0.6-readability.log"
+```
+
+记录负例版本、路径、SHA-256、退出码和两个诊断。缺少原件或检查器报读取/解析错误时，登记具体缺口和日志。归档损坏、找不到文件或检查器启动失败均不能作为预期命中的证据。
+
+### 本地预检与商店审核
+
+2026-12-02 的 `2.0.6` Red Titanium 拒绝指向 FingerprintJS 的 Base64 选择器。这次是发布回归。2.0.5 的实际送审候选曾把相关选择器改成明文，当时的修复只进入那份 ZIP。2.0.6 常规构建重新带入了原依赖，FingerprintJS 文件与被拒的 2.0.4 逐字节相同。发布记录使用 ZIP 的 SHA-256 区分同版本号的不同归档。
+
+`e7f6cf1d0` 让生产包保留可读的 CSS 字面量，同时让 `agents/page-agent.js` 保留可读的 `Command`/`RulePlan` 校验定义。`cws:readability` 读取最终 ZIP 中的这两个 JS 文件并解析语法。它检查 `libs/packages/fingerprintjs.js` 是否仍有 `atob`/`fromB64` 标识符，以及 `agents/page-agent.js` 的 `$defs` 是否保留 `Command` 和 `RulePlan`。候选成功时退出码为 0，JSON 报告含 `"status":"passed"`。
+
+这是针对已知可读性回归的离线静态检查。其余文件的代码可读性、实际 Chrome 安装和运行仍需各自的证据。Google 允许常规压缩，但禁止混淆扩展代码或隐藏功能。后台上传 Draft 后的安装测试提供安装与有效性反馈。正式提交后，Google 使用自动化和人工系统审核，结果以开发者后台回执为准。 [代码可读性政策](https://developer.chrome.com/docs/webstore/program-policies/code-readability) · [官方审核流程](https://developer.chrome.com/docs/webstore/review-process) · [上传后的安装测试](https://developer.chrome.com/blog/cws-review-updates-2026)
 
 **点击 Submit for Review 前，必须具备的最小人工条件：**
 - [ ] 已选定的正式灰鸽品牌图标（商店 128×128 PNG），不是 `icons/notification.png`；本地已保留母版、六个 PNG 与根 Manifest 图标接入；仍须核对它们与当前发行候选同源及真实视觉，不得用旧候选记录代替。
@@ -31,9 +77,9 @@ shasum -a 256 artifacts/opendesk-browser-production.zip
 
 **单一主要用途建议填法（须与真实发行版一致）：** “通过 JavaScript 脚本和经用户授权的浏览器自动化任务，自定义网页功能并执行重复的网页操作；侧栏用于管理相关脚本、任务和结果。” 可选的 Cookie/代理/拦截等工具必须证明与该用途的关联；不能仅因放在同一个界面就视为合规。
 
-**发布状态分离：** ZIP 生成 → 上传 Draft → 自动安装预检 → 提交审核 → 审核通过 → 正式发布；每一步单独记实际回执。2026-08 起商店新增上传 Draft 即进行的安装测试，但不代替真实 Chrome 使用验收。
+**发布阶段**包括本地构建与 ZIP 预检、上传 Draft、Google 自动安装测试、正式提交审核、审核决定及公开发布。发布负责人逐项登记实际回执。
 
-官方参考：[商店材料](https://developer.chrome.com/docs/webstore/cws-dashboard-listing) · [单一用途](https://developer.chrome.com/docs/webstore/program-policies/quality-guidelines-faq) · [隐私与权限](https://developer.chrome.com/docs/webstore/program-policies/policies) · [2026 上传预检](https://developer.chrome.com/blog/cws-review-updates-2026)。
+官方参考：[商店材料](https://developer.chrome.com/docs/webstore/cws-dashboard-listing) · [单一用途](https://developer.chrome.com/docs/webstore/program-policies/quality-guidelines-faq) · [隐私与权限](https://developer.chrome.com/docs/webstore/program-policies/policies)。
 
 ## 1. 发布候选身份
 
@@ -53,6 +99,8 @@ shasum -a 256 artifacts/opendesk-browser-production.zip
 - 构建回执路径：
 - ZIP 文件路径：
 - ZIP SHA-256：
+- 最终 ZIP 可读性日志：
+- 旧包负例路径、版本、SHA-256、退出码及日志：
 - packageHash：
 - 发布负责人：
 
@@ -60,7 +108,7 @@ shasum -a 256 artifacts/opendesk-browser-production.zip
 
 ## 2. 发布前冻结
 
-- [ ] 从最新远端 `main` 开始，核对本地工作区和并行改动。
+- [ ] 按 [§0](#0-standard-商店包预检) 更新原仓库并冻结发行提交，核对并行改动。
 - [ ] 确认本次只包含 GrayDove 发布范围内的变更。
 - [ ] 确认品牌规范和商店文案已批准。
 - [ ] 确认图标源文件和导出文件已固定。
@@ -75,28 +123,9 @@ shasum -a 256 artifacts/opendesk-browser-production.zip
 
 ### Standard 发行
 
-在冻结的独立源码副本中使用原流水线；它不是 Git worktree。默认以已提交 main 加明确登记的本轮发布改动生成副本，未完成的并行工作保留在原工作区，不自动纳入发行；记录所含/排除路径及真实文件哈希。依赖使用锁定版本，副本不得共享可写 node_modules。主仓库已有 dev writer 时，不在主仓库重装依赖或覆盖 `.wxt/public` / `dist/development`。守卫端口需核实空闲：
+按 [§0](#0-standard-商店包预检) 在 Mac96 仓库执行 `npm run cws:package`，出包后用同一入口的 `--verify` 核对交付文件。`npm run verify` 同时检查 `dist/production` 与 `dist/development`，适用于需要检查两种输出的场景。
 
-```bash
-npm run check
-npm run check:brand
-node --test tests/environment/branding-assets.test.mjs tests/environment/browser-editions-r245.test.mjs tests/environment/react-sidebar-style-bundle-r23.test.mjs
-OPENDESK_BROWSER_EDITION=standard OPENDESK_OUTPUT_GUARD_PORT=43130 OPENDESK_BUILD_EVIDENCE_DIR=evidence/builds node scripts/build.mjs production
-node scripts/verify-package.mjs dist/production production
-OPENDESK_BROWSER_EDITION=standard OPENDESK_PACKAGE_OUTPUT_DIR=artifacts OPENDESK_PACKAGE_EVIDENCE_DIR=evidence/packages node scripts/pack.mjs production
-# 上述命令保留冻结候选的独立守卫与证据目录；普通入口仍可用 npm run cws:package。
-# 按改动执行相关定向测试；全量 npm test 的既有失败单独记录和评估。
-```
-
-其他受影响回归按最终改动选择并记录。根 `npm test` 有跨工具 pretest，不作为重复打包的默认前置；正式发布若要求完整 CI，应在冻结候选单独执行并保留结果。
-
-已知脚本行为：
-- `npm run build`：生产 Standard 构建，默认输出 `dist/production`。
-- `npm run pack`：验证并打包 Standard 生产目录；`npm run cws:package` 已按顺序复用原构建与打包器。
-- `npm run verify`：当前脚本验证 `dist/production` 和 `dist/development`，仅在两种输出都实际存在且需要验证时使用；**只构建 Standard 不直接运行它**。
-- `npm test`：包含 pretest 构建步骤，需留意实际测试范围和运行环境要求。
-
-Standard ZIP 的当前命名规则来自 `scripts/pack.mjs`：`artifacts/opendesk-browser-production.zip`。实际文件名必须以本轮运行输出为准。
+按本轮改动选择 `npm run check` 及相关定向测试并记录结果。根 `npm test` 含跨工具 pretest 构建。正式发布若要求完整 CI，在冻结候选单独执行并保留结果。
 
 ### Developer 发行（默认不作为首发商店包）
 
@@ -137,6 +166,8 @@ Developer 构建由现有脚本设置 Developer edition；它不是 Standard 包
 - [x] `npm run pack` 成功。
 - [x] 产物 SHA-256 已记录。
 
+- [ ] 当前最终 Standard ZIP 已通过 `cws:package` 门禁，旧包负例的退出码和诊断已归档。
+
 ### 真实 Chrome
 
 使用验收专属浏览器/Profile 加载从最终 ZIP 解压的原字节 production 包（Chrome 普通 UI 不直接加载 ZIP）。记录实际浏览器版本、路径、扩展 ID 和 Native 配对；普通 ego 网页测试不能替代扩展专项能力证据：
@@ -158,7 +189,7 @@ Node 测试、构建成功或 ZIP 校验通过，都不能替代真实 Chrome �
 
 ## 6. Chrome Web Store 后台
 
-- [ ] 上传正确的 Standard ZIP。
+- [ ] 用 §0 的 `cws:package -- --verify` 核对即将上传的 ZIP，再记录 Draft 上传及安装测试回执。
 - [ ] 商品名称和描述准确。
 - [ ] 128×128 正式图标、至少一张 1280×800 真实核心流程截图（最多五张）；宣传图/视频为可选。
 - [ ] 支持邮箱 `thinkido666@gmail.com` 已核对可收信；网站如填写须可用。

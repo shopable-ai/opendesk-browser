@@ -97,6 +97,10 @@ npm run pack:dev
 
 先构建再执行包安全回归测试。Node仅构建/测试，扩展运行无需Node服务。开发/生产包分别位于dist/development与dist/production；zip在artifacts。每次构建检查classic语法、资源闭包、CSP与禁止动态代码，产物hash recipe在docs/environment/build-*.json。开发使用外部source-map，生产不发source-map；不使用eval devtool、共享runtime或动态chunk。
 
+## GrayDove Chrome Web Store 发布
+
+Standard 商店包使用 `npm run cws:package` 从官方 main 构建并检查最终 ZIP。出包和交付复验按 [GrayDove 发布检查清单](docs/release/greydove/RELEASE-CHECKLIST.zh-CN.md#0-standard-商店包预检)执行。
+
 ## 环境安装与检查
 
 开发浏览器的扩展管理页启用开发者模式，加载对应dist目录。点击扩展工具栏入口打开一个工具窗口；并发重复入口复用同一窗口。扩展在安装/更新时请求全部网站访问和核心浏览器 API。工具窗口的“授权并创建检查页”仍在用户点击中核验或恢复被 Chrome 限制的 origin 权限，并新建专用HTTP(S)标签；原页面不翻页。健康检查只返回readyState与目标绑定，不读取业务数据。原页面检查依赖工具栏点击获得的activeTab，不能假定该权限转移给新tab。目标重载/关闭/跨origin、站点权限撤销或受限页面会明确报错，不自动重新绑定旧文档。

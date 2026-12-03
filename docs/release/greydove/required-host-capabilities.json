@@ -1,0 +1,17 @@
+{
+  "schema": "opendesk.release-required-host-capabilities.v1",
+  "purpose": "Required offline PACKAGE/BUILD evidence for this release; not an approval or permission grant. Native remains NOT_TESTED.",
+  "required": [
+    {
+      "id": "tab-shelf",
+      "format": "opendesk.sidebar-tool.v1",
+      "version": "1.0.3",
+      "capabilities": ["tabs.shelf"],
+      "sha256": "cfe199853cc9cd39cdd5a0cbf57d67083c0271c1bd483ba58baa5ea2f574a563",
+      "provenance": {
+        "ownerCandidate": "work/tabdepot-graydove-2.0.8.Xu6G60/tab-depot.opendesk-tool.json",
+        "note": "Informational owner artifact location; the tool is bound by the declared SHA-256, not claimed to exist in the commit tree."
+      }
+    }
+  ]
+}
