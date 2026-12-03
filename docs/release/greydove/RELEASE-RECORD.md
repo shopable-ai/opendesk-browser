@@ -192,3 +192,16 @@
 - 历史 2.0.4 和 2.0.6 的 FingerprintJS 文件逐字节相同，两份归档的可读性检查均退出 1。分别只恢复历史 FingerprintJS 或 page-agent，以及替换可读脚本同时改内置资源清单，三次实际 `pack` 都退出 1，且无候选 ZIP 或成功回执。旧脚本回写至固定源码也被生产构建拒绝。
 - 此次重建 ZIP 与已验收 Chrome 158.0.8127.91 / 138.0.7204.183 的本地归档逐字节相同。原生证据对应同一内容，属于此前跑次。待实际发行 ZIP 生成后，用届时稳定版及 Chrome 138 重新走侧栏。最近相关 CI 的 D1 失败且没有产物。独立的本地基线与发行补丁都复现 D1 33 项失败。[最近相关 GitHub Actions 作业](https://github.com/shopable-ai/opendesk-browser/actions/runs/46925565829/job/143619176017)
 - 发布负责人需留存已选同一 ZIP 的 SHA-256、选包和上传回执、实际送审时间与状态、审核决定（包括 Red Titanium 是否重现）、上线版本及可取得的商店分发资源身份。正式构建和商店状态按对应回执更新。[发布检查清单](RELEASE-CHECKLIST.zh-CN.md)
+
+
+## 10. 2026-12-04 固定资源与 TabDepot 同候选收束（本地 check-only）
+
+- 固定源码提交 `792d99a8e89472fded7fa113359d31376e5d17be`，现有 main；发行链提交 `2ac384de9`、路径检查修复 `8d2ca9450`。保留并行改动，没有创建分支/worktree/PR，未推送。
+- 使用原 `npm run cws:package -- --check-only --commit … --host-tool … --out …`，隔离安装、构建、打包及宿主门禁通过。GrayDove Standard 2.0.8，5,027,945 B；[最终 ZIP](../../../work/graydove-final-20261204-792d99a8/checked/opendesk-browser-production.zip) SHA-256 `8ba4507afd6032a0c4734ce5acaf0ec2b8f9dfeda751f4809593bb36b83a3aae`；packageHash `74485fb8e56821d529b378c2dccc2beb672b4974eeb9d539b911f7753668a4b2`。
+- ZIP 中固定 FingerprintJS 77,348 B / SHA `386b8580574061dfa38ab8076a583e4d9cd9b23574ca33652aa222b623e331b8`；MIT SHA `b7eeaf845cbd307fbabdde266a01c632ab9ca30d08355dbfc7acc463b5ea8ee9`。版权、按需加载与禁用 monitoring/debug 保留。宿主回执核对886项sourceInputs、317个仓库bundle源码，固定SW与侧栏可执行注册通过。
+- 随附 `host-tools/tab-shelf.opendesk-tool.json`：TabDepot 1.0.3、tabs.shelf，文件/包 SHA `cfe199853cc9cd39cdd5a0cbf57d67083c0271c1bd483ba58baa5ea2f574a563`；来自owner已验文件并由提交内声明固定，不声称该外部包来自Git树。当前工作区并行1.0.4/改名包未晋升为已验1.0.3。
+- SDK唯一矩阵实际通过：83项合同、81公开注册、2 Host-only。按本次用户委托选择受控开放三项指纹控制，保留历史审批未核验的事实；修正apply/readback环境读取能力及独立站点同意依赖，独立复核P1/P2为0。完整debugger发行审查仍未执行。
+- 同一ZIP、Chrome156.0.8078.4、实际扩展ID `obnpnhfbmbllfjhabdcdflkmfpdkkjej`：从真实Side Panel安装工具，SDK代表操作/工具隔离/Worker重启旧引用拒绝、缺环境读取能力拒绝、TabDepot收纳保留原标签/重开读回/单项及整目录恢复/单次保存失败无关闭无自动重试均通过。103项同候选定向Node、77项环境Host/指纹Driver和15项矩阵/生成目录测试通过。
+- [同候选报告与逐项剩余范围](SDK-HOST-RECONCILIATION-20261203.zh-CN.md)、[证据文件SHA索引](../../../work/sdk-graydove-final-20261204/evidence-index.json)、[83项操作账本](../../../work/sdk-graydove-final-20261204/candidate-operation-evidence.json)。源码/模块构建83、有界Node23、代表Native6分列，不能称全量Native或P0全部验收完成。
+- 没有生成cws-release.json。可选原生菜单/权限拒绝与撤回、指纹成功控制及撤权全流程、完整消费者/Document/epoch/并发租户矩阵、商店ID原位升级和Chrome138/稳定版均NOT_TESTED；完整敏感权限发行审查与商店放行未完成。旧d86…菜单反馈失败继续保留。本轮不上传、不发布、不开展全量正式验收。
+- 本轮CFT/Profile和fixture服务已关闭；日常watcher PID66940与root输出/依赖未由本轮覆盖。证据文档提交不改变上述构建源码和ZIP身份。§9旧源码缺发行入口的诊断为历史状态，本候选已包含该入口；相关CI workflow并行草案仍缺匹配host-tool材料，不宣称CI已接通。
