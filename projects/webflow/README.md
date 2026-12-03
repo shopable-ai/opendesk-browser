@@ -1,5 +1,7 @@
 # Web Flow
 
+**核心技术架构（首读）**：[真实业务与源码工程地图](docs/core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md) — 从一次用户任务理解业务执行链、源码函数、实际事件、数据所有权、耦合范围与测试。先读此图，再按需展开原架构/事件合同；其他应用复用[通用审计方法](../../docs/architecture/business-source-architecture-method.zh-CN.md)。该导航版不代表完整架构或产品已验收。
+
 **本机 Codex 单向触发**：从「扩展 → Web Flow → 右上角工具设置 → 本机 Codex 设置」准备提示词，经本机精确审阅执行，在「本机连接 → 本机 Codex 任务」查看结果。见[正式脚本、授权和独立复现](docs/local-codex-oneway.zh-CN.md)。
 
 当前随 Browser 预装的[项目安装包](webflow.opendesk-tool.json)为 **1.0.0**。本次只升版，权限与固定任务绑定均未变化；1.0.0 尚未在浏览器安装验证。
