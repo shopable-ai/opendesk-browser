@@ -1,6 +1,6 @@
 {
   "name": "opendesk-browser",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "private": true,
   "description": "OpenDesk Browser MV3 extension; stage 02A environment",
   "type": "module",
