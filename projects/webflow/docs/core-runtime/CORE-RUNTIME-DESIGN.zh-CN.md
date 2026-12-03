@@ -1,4 +1,7 @@
 # Web Flow 核心内置、快速就绪与诊断设计 R1
+
+> **2026-12-03 阅读入口更新：** 用户认可的新版核心技术架构、真实业务执行链、一次任务事件时间线及源码导航保存在[真实业务与源码工程地图](BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md)。先阅读该业务地图，再按需阅读本文的运行与事件设计。本文保留原运行/诊断合同，不以新版导航图冒充生产实现或正式验收。其他应用可复用[通用审计方法](../../../../docs/architecture/business-source-architecture-method.zh-CN.md)。
+
 设计候选，非现有实现。源码依据见 [审计](ARCHITECTURE-AUDIT.zh-CN.md)，测试、评分见 [验收矩阵](ACCEPTANCE-MATRIX.zh-CN.md)。原需求及进度仍由原产品合同、执行计划维护；本专题不覆盖 R12.1。
 ## 1. 关键架构决策
 选择产品交付强绑定、运行实现模块化、核心本地早初始化、非关键 UI 按需加载；不采用全量合并加载、远程下载核心代码、首次打开 UI 才初始化、长期保持 Worker 活跃、第二套 Installer/Registry/Authority/Scheduler/RunHost。Standard/Developer 同一核心行为，仅诊断详略与测试工具差异。Web Flow 的核心生命周期不替代任务安装/审批；保留 Native Messaging optional、Chrome 权限与用户撤权。
