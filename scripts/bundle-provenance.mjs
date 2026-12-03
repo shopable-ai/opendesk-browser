@@ -123,7 +123,7 @@ const compiledWebFlowInputs=Object.freeze({
   // distinguish reserved IDs/persistence/delivery/release; UNKNOWN never replays.
   // Reviewed same-receipt, owner-bound Toast projection; execution stays unchanged.
   // R11: distinguish the exact 0.2 send/B-to-A review from unsubmitted drafts.
-  'projects/webflow/trusted/CurrentTask.tsx':'24839b9e4716db7c569f4a153c9988e7f76d2c91',
+  'projects/webflow/trusted/CurrentTask.tsx':'58be85cf7e4b108db7dea7f7179fbf19da97fddd',
   // Reviewed display-only scripts route, consumed by the same fixed tool shell.
   'projects/webflow/src/ui/app-page-routes.js':'04468dd893393f82482123355243d8cdad4b1fb7',
   'projects/webflow/trusted/RuntimePanel.tsx':'2f83caff3760d0fe0cd0b17f83ae7893842d98c2'

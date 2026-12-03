@@ -232,6 +232,22 @@ test('allocated resources, persistence, delivery and retirement remain independe
  }
 });
 
+test('the visible status distinguishes script completion from a saved and released result',()=>{
+ const receipt={requestId:'request',runId:'host-run',resultId:'result-one',
+  execution:'completed',delivery:'not-required'};
+ const cases=[
+  ['not-confirmed','not-confirmed','脚本已结束 · 结果待核验'],
+  ['verified','not-confirmed','结果已保存 · 资源释放待核验'],
+  ['verified','released','已完成 · 结果已保存 · 不需要回填']
+ ];
+ for(const [persistence,release,expected] of cases){
+  const document=currentTaskMarkup({}, {...receipt,persistence,release});
+  const status=document.querySelector('[data-webflow-current-status]');
+  assert.equal(status.getAttribute('role'),'status');
+  assert.equal(status.textContent,expected);
+ }
+});
+
 test('unknown without a Run is not proof that resources were never created',()=>{
  const document=currentTaskMarkup({}, {execution:'unknown',release:'unknown',delivery:'unknown',persistence:'not-confirmed'});
  assert.match(receiptFields(document)['执行资源'],/未知/);

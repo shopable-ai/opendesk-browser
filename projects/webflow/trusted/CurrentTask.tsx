@@ -258,7 +258,16 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
  const chatgptDraftPending=chatgptPending&&!chatgptNoReturnPending&&!chatgptReturnDraftPending&&!chatgptSendPending;
  const options=!v2Pending&&session?.pendingAuto&&autoParameterOptions(tasks.find(task=>task.taskId===session.pendingAuto.scope?.taskId));
  const executionLabel={'prepared-account-unverified':'原 B 草稿已保留 · 账号待核验，尚未发送','not-started':'尚未执行',validating:'核验中',preparing:'准备中',starting:'正在启动',completed:'已完成',running:'执行中',stopping:'正在停止',failed:'执行失败',stopped:'已停止',paused_unknown:'已暂停，结果未知（UNKNOWN），请核对原请求',unknown:'结果未知（UNKNOWN），请核对原请求'};
- const currentStatus=receipt&&!unstarted?(executionLabel[execution]||'任务状态未知（UNKNOWN），请核对原请求'):session?.status;
+ let currentStatus=session?.status;
+ if(receipt&&!unstarted){
+  currentStatus=executionLabel[execution]||'任务状态未知（UNKNOWN），请核对原请求';
+  if(execution==='completed'){
+   if(receipt.persistence!=='verified')currentStatus='脚本已结束 · 结果待核验';
+   else if(receipt.release!=='released')currentStatus='结果已保存 · 资源释放待核验';
+   else currentStatus=receipt.delivery==='not-required'?
+    '已完成 · 结果已保存 · 不需要回填':'脚本已完成 · 结果已保存';
+  }
+ }
  React.useEffect(()=>{
   onSummary?.(error?'任务状态未确认，请打开运行与授权查看':
    currentStatus||(!view?'正在读取任务状态…':noSessionTitle));
