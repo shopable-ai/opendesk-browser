@@ -52,6 +52,33 @@ test('pending changes to the active rules are distinguished from a pending route
  }
 });
 
+test('the quick sidebar separates a verified release from pending configuration cleanup',()=>{
+ const released={...status,statusErrorCode:undefined,proxyError:null,permission:true,canStop:false,
+  managedIntent:true,stopFinalizationPending:true,pendingChanges:true,desired:{mode:'direct'},
+  control:'controllable_by_this_extension',browserMode:'system'};
+ for(locale of ['zh-CN','en','zh-TW']){
+  const render=(patch={},showStopFinalization=true)=>renderToStaticMarkup(createElement(Status,{
+   status:{...released,...patch},profiles:[],quiet:true,showStopFinalization
+  }));
+  const release=translate(locale,'connectionStopReleased');
+  const cleanup=translate(locale,'connectionStopFinalizationPending');
+  const pendingRoute=translate(locale,'connectionPendingRoute',{route:translate(locale,'sideModeDirect')});
+  const confirmed=render();
+  assert.ok(confirmed.includes(release));
+  assert.ok(confirmed.includes(cleanup));
+  assert.ok(confirmed.includes(translate(locale,'sideCurrentRoute')));
+  assert.ok(confirmed.includes(translate(locale,'popupModeSystem')));
+  assert.ok(!confirmed.includes(pendingRoute));
+  const unknown=render({control:'unknown',outcomeUnknown:true});
+  assert.ok(unknown.includes(translate(locale,'apProxyStatusUnavailable')));
+  assert.ok(unknown.includes(cleanup));
+  assert.ok(!unknown.includes(release));
+  assert.ok(!unknown.includes(pendingRoute));
+  assert.ok(render({stopFinalizationPending:false}).includes(pendingRoute));
+  assert.ok(render({},false).includes(pendingRoute));
+ }
+});
+
 test('unclassified E_TOOL status failure offers a read retry without blaming configuration',()=>{
  for(locale of ['zh-CN','en','zh-TW']){
   const html=renderToStaticMarkup(createElement(Status,{status:{...status,statusErrorCode:'E_TOOL'},quiet:true}));

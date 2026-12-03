@@ -477,7 +477,7 @@ export default function App(_props:{headerNavigation?:boolean;settingsFallback?:
       <RuntimeContainer className="r86Section r86Runtime" data-r86-section="status" aria-label={t('browserStatus')}>
         {RuntimeContainer==='details'&&<summary>{t('browserStatus')}</summary>}
         <div className={'connectionControls'+(primaryLabel&&stopLabel?' connectionControlsTwoActions':'')}>
-          <Status status={state.runtime} compact quiet profiles={profiles} labelOverride={idleStatusLabel} operationErrorShown={Boolean(error)}/>
+          <Status status={state.runtime} compact quiet profiles={profiles} labelOverride={idleStatusLabel} operationErrorShown={Boolean(error)} showStopFinalization/>
           {primaryLabel && <ConnectionButton syncing={syncing} type="button" variant={primaryAction === 'apply' || primaryAction === 'enable' || primaryAction === 'choose' ? 'primary' : 'secondary'}
             ref={primaryActionButton} data-testid="side-proxy-toggle"
             className={'connectionButton'+(primaryAction === 'apply' || primaryAction === 'enable' || primaryAction === 'choose' ? ' primary' : '')}

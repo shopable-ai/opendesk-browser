@@ -1010,6 +1010,8 @@
   "apExistingRuleSource": "Editing saved rule:",
   "apRuleAlreadyExists": "A rule for this domain and scope already exists. Cancel this edit, then open Website rules to edit the existing rule.",
   "apFinishStop": "Finish stopping",
+  "connectionStopReleased": "Chrome proxy control released",
+  "connectionStopFinalizationPending": "Stop configuration still pending",
   "apRouteRecoveryNeeded": "Route needs recovery",
   "apRouteRecoveryHelp": "Chrome is using system settings. End the previous route, then apply the selected route manually.",
   "apReleasePreviousRoute": "End previous route",

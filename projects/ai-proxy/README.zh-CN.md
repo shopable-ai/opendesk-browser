@@ -1,5 +1,7 @@
 # AI Proxy 当前交付状态
 
+**2026-12-04 · 项目安装包 0.3.50。** 快捷侧栏在确认 Chrome 释放代理控制后显示当前线路及「停止配置待收尾」。隔离 Chrome 155 的真实侧栏复验了配置写入失败、手动收尾和重开读回。首次停止和手动收尾合计只调用一次原生停止，原选线路保留。项目安装包与实测候选逐字节一致，需配套含本次固定侧栏源码的 Browser 宿主。日常 Ego 安装和 production 待验收。[收尾截图](../../artifacts/ai-proxy/status-stop-followup-20261204/native-work/candidate-050/stop-finalization-pending.png) · [操作记录](../../artifacts/ai-proxy/status-stop-followup-20261204/native-work/candidate-050/result.json)
+
 **2026-12-03 · 正式工具包 0.3.49。** 快捷侧栏运行中直接显示「暂停」「停止代理」或「结束直连」。待应用时区分当前线路与待应用的更改。隔离 Chrome 的 12 项原生场景通过，独立复评五项 96–99 分。[原预览对照、关键 UI 条件与验收记录](progress/SIDEBAR-STOP-20261203.zh-CN.md)
 
 **2026-11-23 · 正式工具包 0.3.47。** 已按当前源码重新编译并更新[项目安装包](ai-proxy.opendesk-tool.json)，原打包器同源检查通过。SHA-256 `dd8f4613b969154e34cfa2f88dbf4f864d97b6aac9f4122270731c56e3235ded`。已有 [0.3.46 的安装与运行证据](progress/UI-FUNCTIONAL-TESTS.zh-CN.md)仍对应旧包；0.3.47 未安装验证。

@@ -1010,6 +1010,8 @@
   "apExistingRuleSource": "正在編輯已儲存的規則：",
   "apRuleAlreadyExists": "相同網域與範圍的規則已存在。請先取消目前編輯，再到網站規則清單編輯既有規則。",
   "apFinishStop": "完成停止收尾",
+  "connectionStopReleased": "Chrome 已釋放代理控制",
+  "connectionStopFinalizationPending": "停止設定待收尾",
   "apRouteRecoveryNeeded": "線路待恢復",
   "apRouteRecoveryHelp": "Chrome 目前跟隨系統。請先結束上次線路，再手動套用已選線路。",
   "apReleasePreviousRoute": "結束上次線路",

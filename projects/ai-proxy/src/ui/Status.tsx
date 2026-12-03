@@ -92,9 +92,9 @@ export function statusLabelKey(status: RuntimeStatus): TranslationKey {
   return status.managedIntent ? 'proxyPendingShort' : 'browserProxyNotManaged';
 }
 
-export function Status({ status, compact = false, quiet = false, labelOverride, profiles, operationErrorShown = false }: {
+export function Status({ status, compact = false, quiet = false, labelOverride, profiles, operationErrorShown = false, showStopFinalization = false }: {
   status: RuntimeStatus; compact?: boolean; quiet?: boolean; labelOverride?: TranslationKey;
-  profiles?: Profile[]; operationErrorShown?: boolean;
+  profiles?: Profile[]; operationErrorShown?: boolean; showStopFinalization?: boolean;
 }) {
   const { t, locale } = useI18n();
   const needsRelease = needsProxyRelease(status);
@@ -118,10 +118,16 @@ const controlName: Record<RuntimeStatus['control'], string> = {
     !status.outcomeUnknown && !status.statusErrorCode && status.permission !== false &&
     status.control === 'controllable_by_this_extension';
   const tone = statusTone(status);
-  const labelKey = quiet && status.applied && tone==='ok' && !status.outcomeUnknown && !status.statusErrorCode
+  const unverified = status.outcomeUnknown || status.statusErrorCode || status.control === 'unknown';
+  const finalizingStop = showStopFinalization && status.stopFinalizationPending;
+  const releaseVerified = finalizingStop && !unverified && status.permission !== false &&
+    status.control === 'controllable_by_this_extension' && status.canStop === false;
+  const defaultLabelKey = quiet && status.applied && tone==='ok' && !status.outcomeUnknown && !status.statusErrorCode
     ? 'connectionApplied' : idle && labelOverride ? labelOverride
     : quiet && profiles && followsSystem(status) && !status.proxyError ? 'apFollowingSystem'
     : statusLabelKey(status);
+  const labelKey = releaseVerified ? 'connectionStopReleased'
+    : finalizingStop && defaultLabelKey === 'proxyPendingShort' ? 'connectionStopFinalizationPending' : defaultLabelKey;
   function routeName(route: RouteSelection) {
     return route.mode === 'profile'
       ? profiles?.find(profile => profile.id === route.profileId)?.name ?? t(modeLabel.profile)
@@ -139,7 +145,6 @@ const controlName: Record<RuntimeStatus['control'], string> = {
       : observedMode === 'pac_script' ? t('sideRoutePac')
         : observedMode === 'auto_detect' ? t('sideRouteAutoDetect') : undefined);
   const conflict = hasProxyConflict(status);
-  const unverified = status.outcomeUnknown || status.statusErrorCode || status.control === 'unknown';
   const currentRoute = !unverified && status.permission !== false && !conflict &&
     (status.applied && status.activeSelection ? routeName(status.activeSelection) : observedRoute);
   const pendingRoute = profiles && status.managedIntent && status.pendingChanges && hasSelectedRoute
@@ -157,7 +162,8 @@ const controlName: Record<RuntimeStatus['control'], string> = {
       {currentRoute && <p className="quickActual">{t('sideCurrentRoute')}<strong data-testid="side-current-route">{currentRoute}</strong></p>}
       {unverified && status.activeSelection &&
         <p>{t('connectionLastRoute',{route:routeName(status.activeSelection)})}</p>}
-      {pendingRoute && !pendingHeading && <p className="quickSelection">{pendingRoute}</p>}
+      {finalizingStop && labelKey !== 'connectionStopFinalizationPending' && <p>{t('connectionStopFinalizationPending')}</p>}
+      {!finalizingStop && pendingRoute && !pendingHeading && <p className="quickSelection">{pendingRoute}</p>}
     </div>}
     {quiet && profiles ? <>
       {conflict && <p className="notice error">{status.control === 'not_controllable' ||
