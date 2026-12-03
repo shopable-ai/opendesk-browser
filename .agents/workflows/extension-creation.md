@@ -12,6 +12,8 @@
 
 现有规范：[AGENTS.md](../../AGENTS.md) · **[五种场景与多 JS 执行位置的唯一选型指南](../../docs/api/extension-development-selection.zh-CN.md)** · [八个 Skill 路由](../skills/README.md) · [Sidebar Tool 开发](../../docs/api/sidebar-tool-development.zh-CN.md) · [预览合同](../../docs/api/sidebar-preview-kit.zh-CN.md) · [测试证据](../../docs/framework/testing-guide.md)。本工作流编排已有能力，不复制技术权威；有冲突时，以当前源码与对应正式安全合同为准。
 
+**已有复杂项目的核心架构理解与审计（可复用参考）：** 在阶段0–3及实际修改影响分析中，可使用[业务驱动的核心技术架构与源码审计方法](../../docs/architecture/business-source-architecture-method.zh-CN.md)，以真实用户操作为主索引关联实际函数、运行环境、事件、状态所有权、耦合关系和测试。该方法是现有工作流的说明模板，不新增强制阶段、Skill、权限或基础设施；简单工具按实际需要裁剪，不触发全仓重构。
+
 ## 一、普通用户只做三件事
 
 1. **描述想法**：“我想在 ChatGPT 左边有几个按钮，点一下输入完整提示词，还能把选中文字通过右键添加为按钮。”
