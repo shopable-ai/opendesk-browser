@@ -6,8 +6,8 @@
       "programId": "opendesk.ai-scroll-navigation",
       "project": "projects/ai-scroll-navigation",
       "packageFile": "ai-scroll-navigation.opendesk-page.json",
-      "version": "1.0.24",
-      "revision": 48,
+      "version": "1.0.25",
+      "revision": 71,
       "title": "AI 对话滚动导航",
       "description": "ChatGPT、DeepSeek、Gemini 的长内容及对话导航。",
       "sites": [
@@ -17,7 +17,7 @@
       ],
       "installationPolicy": "preinstalled",
       "publication": "blocked",
-      "blockedReason": "1.0.24/r48 同源构建；新候选 Chrome/Mac 安装及三站操作 NOT_TESTED，发行保持阻断。"
+      "blockedReason": "1.0.25/r71 已通过 Ego 的 ChatGPT 写作块交互测试；正式安装及三站操作 NOT_TESTED，发行保持阻断。"
     },
     {
       "programId": "opendesk.ai-reply-mindmap",

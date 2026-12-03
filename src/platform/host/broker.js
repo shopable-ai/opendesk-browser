@@ -122,7 +122,8 @@ export async function recoverHostTab({api, storage, session, authority, consumer
 }
 
 export async function createFoundationBroker({api = chrome, ports = new Map(), clock = {now:()=>Date.now()}, indexedDB = globalThis.indexedDB,
-  templateConsumer,downloadEventsAttached=false,onToolUninstalled,withControllerAdmission,readMediaAsset,withTaskRunRecovery,projectPageTaskResult} = {}) {
+  templateConsumer,downloadEventsAttached=false,onToolUninstalled,withControllerAdmission,verifyOffscreenAdmissionFence,
+  readMediaAsset,withTaskRunRecovery,projectPageTaskResult} = {}) {
   // The fixed SW package must never opt back into the legacy Template consumer
   // after its storage methods were eliminated at build time.
   if (!INCLUDE_DORMANT_TEMPLATE_RUNTIME && templateConsumer !== undefined)
@@ -239,7 +240,7 @@ export async function createFoundationBroker({api = chrome, ports = new Map(), c
       await requireCloudRunnerSender(api,sender);
     if(['cloudStatus','cloudPair','cloudApprove','cloudRevokeResults','cloudCancelRequest','cloudStop','cloudUnpair','cloudClients','cloudClientGrant','cloudClientRevoke','cloudProgramInbox','cloudProgramFetch','cloudProgramReceived','cloudNext','cloudResolve'].includes(message.type)&&!runnerSender)
       await requireCloudSidePanelSender(api,sender);
-    if(runnerSender&&!['registerHost','cloudStatus','cloudNext','cloudResolve','listDueSchedules','startControllerRun','controllerOperation','stopControllerRun','finishControllerRun','snapshotControllerRun','retireControllerTarget'].includes(message.type))
+    if(runnerSender&&!['registerHost','cloudStatus','cloudNext','cloudResolve','listDueSchedules','startControllerRun','controllerOperation','stopControllerRun','finishControllerRun','snapshotControllerRun','retireControllerTarget','fenceControllerAdmission'].includes(message.type))
       throw new FoundationError('E_OWNER','Cloud runner only owns original Controller execution');
     if(runnerSender&&message.type==='listDueSchedules')invariant(message.payload?.profile==='app-service','E_OWNER','Offscreen only claims installed app services');
     if (!consumer && templateOperations.has(message.type)) unavailable();
@@ -247,6 +248,10 @@ export async function createFoundationBroker({api = chrome, ports = new Map(), c
     invariant(route,'E_CAPABILITY','Unknown or unavailable foundation operation');
     if (message.type !== 'registerHost') await authenticate(message,sender);
     const p = message.payload ?? {};
+    if(runnerSender&&message.type==='fenceControllerAdmission'){
+      invariant(typeof verifyOffscreenAdmissionFence==='function','E_OWNER','Task admission recovery is unavailable');
+      await verifyOffscreenAdmissionFence(p,sender);
+    }
     if (p.identity) {
       // This is the legacy Template Identity. Modern Controller/SDK/Task/Page
       // methods retain their own authority checks; never silently ignore a
@@ -256,7 +261,7 @@ export async function createFoundationBroker({api = chrome, ports = new Map(), c
         {ignoreRevision:['ackPageFrame'].includes(message.type),allowSettled:['ackPageFrame'].includes(message.type)}));
     }
     if(message.type==='startControllerRun'&&withControllerAdmission)
-      return createMethodRoutes(authority,['startControllerRun'],{startControllerRun:withControllerAdmission}).startControllerRun(p,sender);
+      return withControllerAdmission(p,sender,assertAdmission=>authority.startControllerRun(p,sender,assertAdmission));
     return route(p,sender);
   }
   async function issueGestureTicket(tab) {

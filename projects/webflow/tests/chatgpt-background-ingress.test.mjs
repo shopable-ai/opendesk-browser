@@ -9,19 +9,22 @@ import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {encodeValue} from '../../../src/platform/page-port/codec.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
+import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
+import {SIDEBAR_TOOL_ENABLE_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
 import {requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}
   from '../trusted/chatgpt-result-adapter.js';
 const originalAProofPolicy=Object.freeze({requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt});
 const strictVersions=['0.2.0','0.2.1','0.2.2'];
+const webflowApp=JSON.parse(await readFile(new URL('../webflow.opendesk-tool.json',import.meta.url),'utf8'));
 const strictManifests=Object.fromEntries(await Promise.all([...strictVersions,'0.2.3'].map(async version=>[
   version,JSON.parse(await readFile(new URL(`../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.${version}.opendesk-task.json`,import.meta.url),'utf8')).manifest
 ])));
 
 for(const version of strictVersions){
-function strictAFixture(returnMode,releaseVersion=version){
+function strictAFixture(returnMode,releaseVersion=version,{send=true}={}){
   const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>
     row.taskId==='chatgpt.conversation.create'&&row.version===releaseVersion);
-  const taskScope={...scope,taskId:release.taskId,args:{prompt:'Review the issue',send:true},
+  const taskScope={...scope,taskId:release.taskId,args:{prompt:'Review the issue',send},
     ...(returnMode!==undefined?{returnMode}:{}),
     targetUrl:'https://chatgpt.com/',installation:{...scope.installation,version:release.version,
       scriptId:'task:'+release.taskId+':'+release.version,
@@ -128,9 +131,13 @@ if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12.1 
     if(deny==='permission')h.state.permissionDenied=true;
     if(deny==='result')h.state.resultDenied=true;
     h.restart();
-    const receipt=(await h.handle('history',{},h.panel))[0].receipt;
+    const history=(await h.handle('history',{},h.panel))[0];
+    const {receipt}=history;
     assert.equal(receipt.persistence,'not-available',deny);
     assert.equal(receipt.value,undefined,deny);
+    assert.equal(history.candidate,undefined,deny);
+    assert.equal(history.scope.args,undefined,deny);
+    assert.doesNotMatch(JSON.stringify(history),/Review the issue/u,deny);
     assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
     assert.equal(await h.handle('claim'),null);
   }
@@ -201,6 +208,139 @@ if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12 ${
       hostDocumentId:h.owner.documentId,execution:state,error:{code:'E_DIFFERENT',message:'changed'}}));
   }
 });
+if(version==='0.2.2')test('V2 Worker admits with no Side Panel, then submits its reviewed no-return request only once',async()=>{
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;h.state.panelClosed=true;
+  const pending=await h.admit('fresh-candidate',{...h.page,url:'https://chatgpt.com/'});
+  assert.deepEqual(pending.source,source);
+  assert.equal(pending.pendingApproval,true);
+  assert.equal(pending.executionOwner,'background');
+  assert.equal(pending.installation.version,'0.2.3');
+  assert.equal(await h.handle('claim'),null);
+  await assert.rejects(h.ready(pending),{code:'E_WEBFLOW_V2_DENIED'});
+  assert.equal(h.state.ensures,0);assert.equal(h.runs.length,0);
+  await assert.rejects(h.admit(),{code:'E_BRIDGE_REPLAY'});
+  const request=await h.ledger.inspectWebTask(pending.requestId);
+  await h.ledger.approveV2Pending({source,requestId:pending.requestId,candidate:request.candidate,scope:request.scope});
+  await assert.rejects(h.ledger.approveV2Pending({source,requestId:pending.requestId,candidate:request.candidate,scope:request.scope}));
+  await h.ready(pending);
+  await assert.rejects(h.ready(pending),{code:'E_BRIDGE_REPLAY'});
+  const claimed=await h.handle('claim');
+  assert.equal(claimed.requestId,pending.requestId);
+  assert.equal(claimed.reconcileAdmission,true);
+  assert.deepEqual(claimed.target,{mode:'owned',url:'https://chatgpt.com/'});
+  await h.ingress.verifyOffscreenAdmissionFence(claimed,h.owner);
+  await assert.rejects(h.ingress.verifyOffscreenAdmissionFence(claimed,h.panel),{code:'E_WEB_TASK_OWNER'});
+  let controllerCalls=0;
+  const start=()=>h.ledger.withControllerAdmission({...claimed,paramsWire:encodeValue(claimed.params)},()=>{
+    controllerCalls++;throw Error('start ACK lost');
+  },row=>h.ingress.verifySubmission(row,h.owner));
+  await assert.rejects(start(),/start ACK lost/);
+  h.restart();
+  assert.equal((await h.handle('query',{requestId:pending.requestId},h.page)).state,'UNKNOWN');
+  assert.equal(await h.handle('claim'),null);
+  await assert.rejects(start());
+  assert.equal(controllerCalls,1);
+  assert.equal(h.sent.filter(m=>['deliver','workflow-read-a'].includes(m.message.kind)).length,0);
+});
+
+if(version==='0.2.2')test('V2 draft-once reaches the original runner only after receipt by the original document',async()=>{
+  const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
+  const pending=await h.admit(),{requestId}=pending;
+  const row=await h.ledger.inspectWebTask(requestId);
+  const expectedPolicyRevision=h.ledger.captureAutoPolicyEpoch(),assertCurrent=()=>{};
+  const {cardRevision}=await h.ledger.markV2DraftOnceReviewable({source,requestId,candidate:row.candidate,
+    scope:row.scope,assertCurrent});
+  const permit=await h.ledger.approveV2DraftOnce({source,requestId,candidate:row.candidate,
+    scope:row.scope,cardRevision,expectedPolicyRevision,assertCurrent});
+  await assert.rejects(h.ready(pending),{code:'E_WEBFLOW_V2_DENIED'});
+  assert.equal(h.state.ensures,0);
+  let handoff;
+  const receipt=await h.ledger.dispatchV2DraftOnceHandoff({source,requestId,grantId:permit.grantId,
+    expectedPolicyRevision,assertCurrent,async dispatch(message){
+      handoff=message;
+      await assert.rejects(h.ready(pending,'11111111-1111-4111-8111-111111111111'),{code:'E_WEBFLOW_V2_DENIED'});
+      assert.equal(h.state.ensures,0);
+      return h.ready(pending,message.handoffKey);
+    }});
+  assert.deepEqual(receipt,{requestId,dispatched:true,ack:{requestId,ready:true,draftOnce:true}});
+  assert.equal(h.state.ensures,1);
+  await assert.rejects(h.ready(pending,handoff.handoffKey),{code:'E_BRIDGE_REPLAY'});
+  const claimed=await h.handle('claim');
+  assert.equal(claimed.requestId,requestId);
+  assert.deepEqual(claimed.params,row.scope.args);
+  assert.equal(await h.handle('claim'),null);
+  assert.equal(h.state.ensures,1);
+  assert.equal(h.runs.length,0,'arming and claiming do not submit a Controller Run');
+});
+
+if(version==='0.2.2')test('V2 close-only history stops disclosing the original Result at its body deadline',async()=>{
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;
+  const pending=await h.completed(),original=await h.ledger.inspectWebTask(pending.requestId);
+  await h.ledger.closeSource(original.source.tabId);h.state.sourceValid=false;
+  const settled=await h.handle('settle',{requestId:pending.requestId});
+  assert.equal(settled.delivery,'not-required');
+  h.state.now=original.expiresAt-1;
+  const before=(await h.handle('history',{},h.panel))[0].receipt;
+  assert.equal(before.value.replyText,'Complete B reply');
+  h.state.onSnapshot=()=>{h.state.now=original.expiresAt;};
+  const crossed=(await h.handle('history',{},h.panel))[0].receipt;
+  assert.equal(crossed.value,undefined);
+  assert.equal(crossed.error.code,'E_WEB_TASK_HISTORY_EXPIRED');
+  h.state.onSnapshot=()=>assert.fail('expired bodies cannot invoke the Result snapshot');
+  h.restart();
+  const expired=(await h.handle('history',{},h.panel))[0].receipt;
+  assert.equal(expired.value,undefined);
+  assert.equal(expired.error.code,'E_WEB_TASK_HISTORY_EXPIRED');
+  assert.equal(h.results.length,1,'history cutoff leaves the original Durable Result intact');
+  assert.equal(h.results[0].resultId,settled.resultId);
+});
+
+if(version==='0.2.2')test('V2 separates Web Flow registration, installation and source denials',async()=>{
+  for(const [arrange,code] of [
+    [h=>delete h.values[SIDEBAR_TOOL_STORE],'E_WEBFLOW_NOT_REGISTERED'],
+    [h=>{h.values[SIDEBAR_TOOL_ENABLE_STORE]={webflow:false};},'E_TOOL_DISABLED'],
+    [h=>{h.state.taskError=Object.assign(Error('available, not installed'),{code:'E_TASK_NOT_INSTALLED'});},'E_TASK_NOT_INSTALLED'],
+    [h=>{h.state.manifest={...h.state.manifest,taskId:'different.script'};},'E_WEBFLOW_TARGET_BINDING'],
+    [h=>{h.state.permissionDenied=true;},'E_WEB_TASK_SOURCE'],
+    [h=>{h.state.documentChanged=true;},'E_WEB_TASK_SOURCE']
+  ]){
+    const h=strictAFixture('none','0.2.3');h.state.v2=true;arrange(h);
+    await assert.rejects(h.admit(),{code});
+    assert.deepEqual(await h.ledger.listWebTasks({source}),[]);
+    assert.equal(h.state.ensures,0);assert.equal(h.runs.length,0);
+  }
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;
+  const row=await h.admit();const saved=await h.ledger.inspectWebTask(row.requestId);
+  await h.ledger.approveV2Pending({source,requestId:row.requestId,candidate:saved.candidate,scope:saved.scope});
+  await h.ready(row);
+  h.values[SIDEBAR_TOOL_ENABLE_STORE]={webflow:false};
+  assert.equal(await h.handle('claim'),null);
+  assert.equal(h.runs.length,0);
+});
+
+if(version==='0.2.2')test('Developer simulation shares V2 parsing and exact matching without the online ledger',async()=>{
+  const h=strictAFixture('none','0.2.3');
+  const raw={protocol:'webflow.task.intent.v2',candidateId:'simulate-001',taskId:'chatgpt.conversation.create',
+    args:{prompt:'private fixture text',send:true},returnMode:'none'};
+  const preview=async input=>h.handle('diagnostic-simulate',{input:typeof input==='string'?input:JSON.stringify(input)},h.panel);
+  assert.deepEqual(await preview(raw),{source:'simulation',stages:[{stage:'parse',status:'confirmed'},
+    {stage:'match',status:'confirmed'}],match:{taskId:raw.taskId,version:'0.2.3'}});
+  const fence=String.fromCharCode(96).repeat(3);
+  assert.deepEqual(await preview(fence+'opendesk-task\n'+JSON.stringify(raw)+'\n'+fence),await preview(raw));
+  for(const [input,code,stage] of [
+    ['{bad JSON','E_BRIDGE_FORMAT','parse'],
+    [{...raw,taskId:'unknown.script'},'E_WEBFLOW_TARGET_UNBOUND','match'],
+    [{...raw,args:{...raw.args,strictField:'wrong'}},'E_WEBFLOW_RETURN_MODE_SCOPE','match']
+  ])assert.deepEqual((await preview(input)).stages.at(-1),{stage,status:'rejected',code});
+  h.state.taskError=Object.assign(Error('contains private data'),{code:'E_TASK_NOT_INSTALLED'});
+  assert.deepEqual((await preview(raw)).stages.at(-1),{stage:'match',status:'rejected',code:'E_TASK_NOT_INSTALLED'});
+  await assert.rejects(h.handle('diagnostic-simulate',{input:JSON.stringify(raw)},h.page));
+  h.state.standard=true;h.restart();
+  await assert.rejects(preview(raw),{code:'E_WEBFLOW_DEVELOPER_REQUIRED'});
+  assert.equal(h.values[CHATGPT_BRIDGE_LEDGER_KEY],undefined);
+  assert.equal(h.replyChecks,0);assert.equal(h.runs.length,0);assert.equal(h.state.ensures,0);assert.deepEqual(h.sent,[]);
+});
+
 if(version==='0.2.2')test('R12 no-return failure cannot settle a denied or mismatched Durable Result',async()=>{
   for(const invalid of ['denied','revision','identity','outcome','uncertain']){
     const h=strictAFixture('none','0.2.3');h.state.v2=true;
@@ -552,24 +692,30 @@ const scope={taskId:'baidu.search.top3',args:{query:'OpenDesk Browser',limit:3},
 const event=()=>({addListener(){}});
 function fixture({taskScope=scope}={}){
   const scope=taskScope;
-  const values={},sent=[],runs=[],results=[],framework=new Map();
+  const values={[SIDEBAR_TOOL_STORE]:[webflowApp]},sent=[],runs=[],results=[],framework=new Map();
   let serial=0,replyChecks=0,taskChecks=0;
   const state={deliveryError:false,replyValid:true,sourceValid:true,ensures:0,resultDenied:false,taskEpoch:0,originalAProofPolicy};
-  const storage={get:async key=>{state.onStorageRead?.();return {[key]:structuredClone(values[key])};},
+  const storage={get:async key=>{state.onStorageRead?.();return Object.fromEntries(
+    (Array.isArray(key)?key:[key]).map(name=>[name,structuredClone(values[name])]));},
     set:async next=>{
       if(state.failDeliveryReceiptWrite&&Object.values(next[CHATGPT_BRIDGE_LEDGER_KEY]??{})
         .some(row=>row.webDelivery==='delivered'))
         throw Object.assign(new Error('simulated atomic receipt write failure'),{code:'E_TEST_STORAGE'});
       Object.assign(values,structuredClone(next));state.onStorageWrite?.(next);
     }};
+  const sessionValues={};
+  const revocationStorage={get:async key=>({[key]:structuredClone(sessionValues[key])}),
+    set:async next=>Object.assign(sessionValues,structuredClone(next))};
   const id='test-extension',getURL=path=>'chrome-extension://'+id+'/'+path;
+  const clock=()=>state.now??Date.now();
   const page={id,frameId:0,documentId:source.documentId,url:source.url,tab:{id:4,url:source.url}};
   const owner={id,frameId:0,documentId:'original-offscreen',url:getURL('cloud-control/runner.html')};
   const panel={id,frameId:0,documentId:'panel',url:getURL('sidepanel.html?hostInstanceId=review')};
   const api={runtime:{id,getURL,getContexts:async filter=>[
     {contextType:'OFFSCREEN_DOCUMENT',documentId:owner.documentId,documentUrl:owner.url,frameId:0},
     {contextType:'SIDE_PANEL',documentId:panel.documentId,documentUrl:panel.url,frameId:0}]
-    .filter(row=>(!filter.documentIds||filter.documentIds.includes(row.documentId))&&
+    .filter(row=>(!state.panelClosed||row.contextType!=='SIDE_PANEL')&&
+      (!filter.documentIds||filter.documentIds.includes(row.documentId))&&
       (!filter.documentUrls||filter.documentUrls.includes(row.documentUrl))&&filter.contextTypes.includes(row.contextType))},
     storage:{local:storage,onChanged:event()},permissions:{onRemoved:event(),contains:async()=>!state.permissionDenied},
     tabs:{onRemoved:event(),get:async()=>({id:4,url:state.sourceValid?source.url:'https://chatgpt.com/c/other'}),
@@ -588,7 +734,7 @@ function fixture({taskScope=scope}={}){
         return {ok:true,data:{sent:true,userObserved:true,aiReplyObserved:true}};}},
     webNavigation:{onCommitted:event(),onHistoryStateUpdated:event(),onReferenceFragmentUpdated:event(),getFrame:async()=>({
       documentId:state.documentChanged?'replacement-document':source.documentId,url:source.url,documentLifecycle:'active'})}};
-  const newLedger=()=>createChatGPTBridgeTriggerLedger({storage,originalAProofPolicy:state.originalAProofPolicy,
+  const newLedger=()=>createChatGPTBridgeTriggerLedger({storage,revocationStorage,originalAProofPolicy:state.originalAProofPolicy,clock,
     generateId:()=>`11111111-1111-4111-8111-${String(++serial).padStart(12,'0')}`});
   let ledger=newLedger();
   const broker={storage:{transaction:async(stores,mode,read)=>read({
@@ -603,6 +749,7 @@ function fixture({taskScope=scope}={}){
       return {run:structuredClone(runs.find(row=>row.runId===runId)),results:state.resultDenied?[]:structuredClone(results),
         resultDeliveryDenied:state.resultDenied?[runId]:[]};}}};
   const newIngress=()=>createWebTaskIngress({api,ledger,loadFoundation:async()=>broker,ensureRunner:async()=>{state.ensures++;},
+    developerDiagnostics:!state.standard,clock,
     verifyChatGPTCandidate:async()=>{replyChecks++;if(!state.replyValid)throw Object.assign(Error('reply changed'),{code:'E_BRIDGE_CONTEXT'});
       return state.officialUserMessageId?{officialUserMessageId:state.officialUserMessageId}:{};},
     verifyTaskScope:async()=>{taskChecks++;state.onTaskVerified?.();if(state.taskError)throw state.taskError;
@@ -617,11 +764,12 @@ function fixture({taskScope=scope}={}){
     const message={protocol:WEB_TASK_PROTOCOL,kind,...body};
     return issueHost.accepts(message)?issueHost.handle(message,sender):ingress.handle(message,sender);
   };
-  const admit=(candidateId='fresh-candidate')=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'auto-task',persistentAuto:true,
+  const admit=(candidateId='fresh-candidate',sender=page)=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'auto-task',persistentAuto:true,
     candidateText:JSON.stringify({protocol:state.v2?'webflow.task.intent.v2':'webflow.task.intent.v1',candidateId,
       taskId:scope.taskId,args:scope.args,...(scope.returnMode!==undefined?{returnMode:scope.returnMode}:{}),...(state.v2?{}:{targetUrl:scope.targetUrl})}),
-    turnKey:'turn-new',answerKey:'answer-new'},page);
-  const ready=async row=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'background-ready',requestId:row.requestId},page);
+    turnKey:'turn-new',answerKey:'answer-new'},sender);
+  const ready=async (row,handoffKey)=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'background-ready',requestId:row.requestId,
+    ...(handoffKey===undefined?{}:{handoffKey})},page);
   const completed=async(candidateId='fresh-candidate',runId='run-one',resultId='result-one',{lostStartAck=false}={})=>{
     const row=await admit(candidateId);
     if(state.v2){

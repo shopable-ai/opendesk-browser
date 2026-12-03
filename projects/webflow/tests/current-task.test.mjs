@@ -168,14 +168,14 @@ test('review distinguishes the fixed 0.2 send recipe from unsubmitted drafts',()
  assert.ok(sent.textContent.includes('独立新对话 B'));
  assert.ok(sent.textContent.includes('批准同时包含这两次发送'));
  assert.ok(!sent.textContent.includes('当前仅准备未发送草稿'));
- assert.ok([...sent.querySelectorAll('button')].some(button=>button.textContent==='批准 B 单次发送与原 A 单次回传'));
+ assert.ok([...sent.querySelectorAll('button')].some(button=>button.textContent==='持续批准 · B 发送，A 回传'));
  assert.ok(review(version,{send:true},'webflow.task.intent.v1').textContent.includes('批准同时包含这两次发送'));
  }
  for(const [version,args] of [['0.2.0',{send:false}],['0.3.0',{phase:'prepare'}]]){
   const draft=review(version,args);
   assert.ok(draft.textContent.includes('当前仅准备未发送草稿'));
   assert.ok(!draft.textContent.includes('批准同时包含这两次发送'));
-  assert.ok([...draft.querySelectorAll('button')].some(button=>button.textContent==='批准此草稿范围'));
+  assert.ok([...draft.querySelectorAll('button')].some(button=>button.textContent==='持续批准 · 仅拟稿'));
  }
 });
 
@@ -186,7 +186,7 @@ test('R12.1 explicit A draft approval and receipt never present a sent message',
    .querySelector('[aria-label="任务范围审核"]');
  assert.ok(review.textContent.includes('仅填写原 A 空闲输入框，不发送'));
  assert.ok(!review.textContent.includes('批准同时包含这两次发送'));
- assert.ok([...review.querySelectorAll('button')].some(button=>button.textContent==='批准 B 执行 · A 仅填草稿'));
+ assert.ok([...review.querySelectorAll('button')].some(button=>button.textContent==='持续批准 · B 发送，A 仅拟稿'));
  const receipt={requestId:'request',runId:'run-1',resultId:'result-1',execution:'completed',persistence:'verified',
    release:'released',delivery:'drafted'};
  assert.equal(receiptFields(currentTaskMarkup({},receipt))['原聊天交付'],'已填入草稿，未发送');

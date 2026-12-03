@@ -22,12 +22,12 @@ button,input,select{font:inherit}button{cursor:pointer}:is(button,input,select,s
 .brand strong{font-size:16px;letter-spacing:.1px}
 .brand #settings-button{margin-inline-start:auto}
 .toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.collect-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px}
 #collect-scope{font-size:13px;font-weight:650}
-.collect-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.collect{min-height:34px;border:1px solid #e7ebf1;border-radius:6px;background:white;color:#202b3b;padding:0 3px;font-weight:650;font-size:12px;white-space:nowrap}
-.collect:hover{background:#f7f9fc}
-.collect:first-child{border-color:#315fca;background:#315fca;color:white}
-.collect:first-child:hover{background:#274fae}
+.collect-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.collect{min-height:34px;border:1px solid #7f8da1;border-radius:8px;background:white;color:#202b3b;padding:4px 6px;font-weight:600}
+.collect:is(:hover,:active){border-color:#315fca;background:#f7f9fc}
+@media(pointer:coarse){.collect{min-height:44px}}
 .collect-include{font-size:12px}
 .collect-help{margin:0;color:#607087;font-size:12px;line-height:1.5}
 .main{flex:1;min-height:0;overflow:auto;padding:8px 12px 24px;scroll-padding-block:8px}
@@ -104,7 +104,7 @@ button.folder-toggle:hover .folder-name{color:#3158ad}
 .rename .icon-action svg{width:16px;height:16px}
 .rename .save{border-color:#315fca;background:#315fca;color:white}
 .rename .save:hover{background:#274fae}
-.status-footer{flex:none;min-height:31px;padding:6px 12px;border-top:1px solid #e7ebf1;background:#f7f9fc;color:#202b3b;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.status-footer{flex:none;min-height:31px;padding:6px 12px;border-top:1px solid #e7ebf1;background:#f7f9fc;color:#202b3b;font-size:12px;line-height:1.5;text-wrap:balance;overflow-wrap:anywhere}
 .modal{width:min(calc(100% - 32px),310px);padding:14px;border:1px solid #e7ebf1;border-radius:10px;background:white;color:inherit;box-shadow:0 15px 45px #101b2b30}
 .modal::backdrop{background:#18243855}
 .modal-title{font-weight:700}.modal-copy{margin:7px 0 13px;color:#607087;font-size:12px;line-height:1.6}
@@ -130,13 +130,13 @@ button.folder-toggle:hover .folder-name{color:#3158ad}
     <button type="button" class="icon-action" id="settings-button" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM9.5 3h5l.6 2.6 2 .9 2.4-.9 2 3.5-1.9 1.8v2.2l1.9 1.8-2 3.5-2.4-.9-2 .9-.6 2.6h-5l-.6-2.6-2-.9-2.4.9-2-3.5 1.9-1.8v-2.2L2.5 9.1l2-3.5 2.4.9 2-.9z"/></svg></button>
   </div>
   <div class="toolbar" id="toolbar">
-    <span id="collect-scope">收纳当前窗口</span>
-    <div class="collect-actions" role="group" aria-labelledby="collect-scope" aria-describedby="capacity-hint">
-      <button type="button" class="collect" data-collect="window">全部</button>
-      <button type="button" class="collect" data-collect="left">左侧</button>
-      <button type="button" class="collect" data-collect="right">右侧</button>
+    <div class="collect-title"><span id="collect-scope">当前窗口</span><p class="collect-help" id="collect-range-hint">左右以当前标签页为界</p></div>
+    <div class="collect-actions" role="group" aria-labelledby="collect-scope">
+      <button type="button" class="collect" data-collect="window" aria-describedby="capacity-hint">收纳全部</button>
+      <button type="button" class="collect" data-collect="left" aria-describedby="collect-range-hint capacity-hint">收纳左侧</button>
+      <button type="button" class="collect" data-collect="right" aria-describedby="collect-range-hint capacity-hint">收纳右侧</button>
     </div>
-    <label class="setting-row collect-include"><span>包含当前标签页（左／右）</span><span class="setting-switch"><input id="collect-include-current" type="checkbox" role="switch" checked><span></span></span></label>
+    <label class="setting-row collect-include"><span>左右收纳时包含当前标签页</span><span class="setting-switch"><input id="collect-include-current" type="checkbox" role="switch" checked><span></span></span></label>
     <p class="collect-help" id="capacity-hint" hidden></p>
   </div>
 </header>

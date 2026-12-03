@@ -127,6 +127,7 @@ jobs:
           import assert from 'node:assert/strict';
           import {readFileSync,existsSync} from 'node:fs';
           import {createHash} from 'node:crypto';
+          import {sidebarToolPackageFilename} from './scripts/build-sidebar-tool.mjs';
           const read=p=>JSON.parse(readFileSync(p,'utf8'));
           const {APP,APP_DIR,CANDIDATE,RECEIPT,HEAD_SHA,EXPECTED_SHA}=process.env;
           const candidateBytes=readFileSync(CANDIDATE),candidate=JSON.parse(candidateBytes);
@@ -144,7 +145,7 @@ jobs:
           assert.equal(meta.version,candidate.version,
             'preview-only React candidate cannot be released as a different installed version');
           assert.deepEqual(meta.capabilities||[],candidate.capabilities||[]);
-          const target=APP_DIR+'/'+candidate.id+'.opendesk-tool.json';
+          const target=APP_DIR+'/'+sidebarToolPackageFilename(meta);
           if(existsSync(target)){
             const old=readFileSync(target),previous=JSON.parse(old);
             assert.equal(previous.id,candidate.id);
@@ -173,7 +174,7 @@ jobs:
           }
           node scripts/build-sidebar-tool.mjs "$APP_DIR" --promote-from "$CANDIDATE"
           node scripts/build-sidebar-tool.mjs "$APP_DIR" --check-project
-          DEST="$APP_DIR/$(node -p "require('./$APP_DIR/tool.config.json').id").opendesk-tool.json"
+          DEST="$APP_DIR/$(node --input-type=module -e 'import {readFileSync} from "node:fs"; import {sidebarToolPackageFilename} from "./scripts/build-sidebar-tool.mjs"; console.log(sidebarToolPackageFilename(JSON.parse(readFileSync(process.argv[1]+"/tool.config.json", "utf8"))));' "$APP_DIR")"
           git diff --check -- "$DEST"
           git add -- "$DEST"
           if git diff --cached --quiet; then

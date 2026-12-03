@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {createChatGPTTriggerObservations,createChatGPTTriggerDiagnosticReader,readDiagnosticController,
+import {createChatGPTTriggerObservations,createChatGPTTriggerDiagnosticReader,readDiagnosticController,projectDiagnosticRequest,
   DIAGNOSTIC_EVENT_MS} from '../trusted/chatgpt-trigger-diagnostics.js';
 
 const source={tabId:4,documentId:'fixed-doc',url:'https://chatgpt.com/c/01234567-89ab-cdef-0123-456789abcdef'};
@@ -15,17 +15,38 @@ test('fixed page, trusted ingress and Ledger correlate through a source-local pr
   await observations.page(source,{...attempt,stage:'protocol',status:'recognized',candidateId:'candidate-should-not-leak'});
   await observations.page(source,{...attempt,stage:'delivery',status:'attempted'});
   await observations.receipt(source,attempt,'receive','received');
+  await observations.receipt(source,attempt,'parse','confirmed');
+  await observations.receipt(source,attempt,'registration','confirmed');
+  await observations.receipt(source,attempt,'match','confirmed',undefined,{match:{taskId:'baidu.search.top3',taskVersion:'1.1.6'}});
   await observations.receipt(source,attempt,'admission','pending');
+  await observations.receipt(source,attempt,'dispatch','unknown','E_WEB_TASK_RUNNER_UNAVAILABLE');
   await observations.page(source,{...attempt,stage:'delivery',status:'ack-unknown'});
   const trusted=await observations.read(source,[{requestId,diagnosticLink,candidate:{text:'private'}}]);
   assert.deepEqual(trusted.events.map(({stage,status})=>[stage,status]),[
-    ['protocol','recognized'],['send','attempted'],['receive','received'],['admission','pending-approval'],['ack','unconfirmed']
+    ['protocol','recognized'],['send','attempted'],['receive','received'],['parse','confirmed'],['registration','confirmed'],
+    ['match','confirmed'],['admission','pending-approval'],['dispatch','unknown'],['ack','unconfirmed']
   ]);
+  assert.equal(trusted.events.find(event=>event.stage==='dispatch').code,'E_WEB_TASK_RUNNER_UNAVAILABLE');
+  assert.equal(trusted.events.find(event=>event.stage==='match').taskId,'baidu.search.top3');
   assert.ok(trusted.events.every(event=>event.requestId===requestId&&event.candidateAlias===diagnosticLink.candidateAlias));
   assert.doesNotMatch(JSON.stringify(trusted),/candidate-should-not-leak|private|https:/);
   assert.deepEqual((await observations.read(scopeB,[])).events,[]);
   assert.deepEqual((await observations.read(source,[],[diagnosticLink])).events,[]);
   assert.deepEqual((await observations.read(source,[])).events,[]);
+});
+
+test('a confirmed match before a refusal reports only the verified task and version without a Request',async()=>{
+  const observations=createChatGPTTriggerObservations(),attempt=correlation();
+  const match={taskId:'baidu.search.top3',taskVersion:'1.1.6',args:{query:'private argument'}};
+  await observations.page(source,{...attempt,stage:'match',status:'confirmed',match});
+  await observations.receipt(source,attempt,'match','confirmed',undefined,{match});
+  await observations.receipt(source,attempt,'admission','rejected','E_BRIDGE_CONTEXT');
+  const {events}=await observations.read(source,[]);
+  assert.deepEqual(events.map(({stage,requestId,taskId,taskVersion,code})=>({stage,requestId,taskId,taskVersion,code})),[
+    {stage:'match',requestId:undefined,taskId:match.taskId,taskVersion:match.taskVersion,code:undefined},
+    {stage:'admission',requestId:undefined,taskId:undefined,taskVersion:undefined,code:'E_BRIDGE_CONTEXT'}
+  ]);
+  assert.doesNotMatch(JSON.stringify(events),/private argument/);
 });
 
 test('50 events per document across SPA scopes, exact 24-hour read cutoff, and trusted collector cutoff',async()=>{
@@ -89,7 +110,7 @@ test('only an original unique Run proves dispatch; a conflicting Result does not
   const revision={scriptId:pin.scriptId,revision:pin.revision,sourceHash:pin.contentHash};
   const row={requestId,webHostDocumentId:'original-runner',controllerSubmitted:true,scope:{taskId,installation:pin}};
   const run={tag:'controller-run',namespace:'tool:ext',requestId,runId,resultId,hostDocumentId:row.webHostDocumentId,
-    sourceKind:'saved',scriptId:pin.scriptId,contentHash:pin.contentHash,revision,state:'completed',
+    sourceKind:'saved',scriptId:pin.scriptId,contentHash:pin.contentHash,revision,state:'completed',retirementState:'released',
     installedTaskAuthorization:{taskId,manifestHash:pin.manifestHash,version:pin.version,
       authorization:{installationId:pin.installationId,generation:pin.generation}}};
   const result={tag:'controller-result',namespace:'tool:ext',runId,resultId,state:'completed',sourceKind:'saved',revision,
@@ -110,7 +131,17 @@ test('only an original unique Run proves dispatch; a conflicting Result does not
   const durable=await read();
   assert.equal(durable.resultId,resultId);
   assert.equal(durable.resultState,'confirmed');
+  const receipt=projectDiagnosticRequest({...row,webObservation:{runId,resultId,delivery:'not-required'}},durable);
+  assert.equal(receipt.taskId,taskId);assert.equal(receipt.taskVersion,'1.0.0');
+  assert.equal(receipt.executionState,'completed');assert.equal(receipt.releaseState,'released');
+  assert.equal(receipt.deliveryState,'not-required');
+  assert.equal(projectDiagnosticRequest({...row,webObservation:{runId,resultId:randomUUID(),delivery:'confirmed'}},durable).deliveryState,undefined);
   assert.doesNotMatch(JSON.stringify(durable),/private-result/);
+  run.outcomeUncertain=true;run.state='failed';result.state='failed';
+  result.outcome={error:{code:'E_ACTION_STATE_NOT_REACHED',message:'private-failure-detail'}};
+  const uncertain=await read();
+  assert.equal(uncertain.executionState,'unknown');assert.equal(uncertain.executionCode,'E_ACTION_STATE_NOT_REACHED');
+  assert.doesNotMatch(JSON.stringify(uncertain),/private-failure-detail/);
   runs=[run,{...run,runId:randomUUID()}];
   assert.deepEqual(await read(),{runState:'conflict'});
 });

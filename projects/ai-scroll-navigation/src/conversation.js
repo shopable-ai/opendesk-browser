@@ -8,7 +8,6 @@ const NATIVE_EDITOR = 'button[aria-label="Open editor"],button[aria-label="打�
 const VIEWER_CLOSE = 'button[aria-label="Close viewer"],button[aria-label="关闭查看器"]';
 const ASSISTANT_KEY = `[${SEARCH_KEY}$=":assistant"]`;
 const ASSISTANT_TURN = `${SEARCH_TURN}[data-chatgpt-search-unit-key],${ASSISTANT_KEY}`;
-// Shared with older Mind Map and Page installs.
 const OWN = 'data-opendesk-chatgpt-jump-top';
 const MODERN_OWN = 'data-opendesk-ai-scroll-navigation';
 const LEGACY_LIFECYCLE = '[data-opendesk-ui-owner][data-od-id="opendesk.chatgpt-jump-top.lifecycle"]';
@@ -29,7 +28,7 @@ const PIN_BLOCKER = 'dialog[open],[aria-modal="true"],' + MINDMAP_VIEWER +
 const EXCLUDED = '[role="dialog"],[aria-modal="true"],[hidden],[inert],[aria-hidden="true"]';
 const GAP = 12;
 const MAX_REPLY_CONTEXT = 72;
-const sessions = new WeakMap(); // per-document, per owner
+const sessions = new WeakMap();
 
 export function legacyNavigationPresent(doc,win=doc.defaultView) {
   return [...doc.querySelectorAll(`[${OWN}]`)].some(node => {
@@ -515,7 +514,6 @@ function messageActions(marker, copySelector, peerSelector, boundary, win) {
 }
 
 function assistantActions(original, main, win) {
-  // DIL puts regenerate inside More; bind the outer turn footer.
   const turn = original.closest('[data-talvt-turn-state]');
   if (turn && original.matches(ASSISTANT_KEY)) {
     if (turn.getAttribute('data-talvt-turn-state') !== 'complete' ||
@@ -585,7 +583,9 @@ function writingBindings(main, doc, win) {
     if (!reply || !main.contains(reply) || !rendered(target, win) || !isLong(target, doc, win) ||
         target.parentElement?.closest(WRITING_BLOCK + ',' + EDITOR + ',button,a[href]') ||
         target.closest(BUSY_REPLY) || target.querySelector(WRITING_BLOCK)) continue;
-    const headers = [...target.children].filter(node => node.matches('header') && rendered(node, win));
+    const headers = [...target.querySelectorAll('header')].filter(node =>
+      (node.parentElement === target || node.querySelector(NATIVE_EDITOR)) &&
+      !node.closest(EDITOR) && rendered(node, win));
     const header = headers.length === 1 ? headers[0] : null;
     const anchor = header && findHeaderAction(header, win);
     const editors = [...target.querySelectorAll(EDITOR)];
@@ -607,7 +607,8 @@ function replyContainsOnlyWriting(target, widget, win) {
   for (let child = widget; child !== target; child = child.parentElement) {
     if ([...child.parentElement.childNodes].some(sibling => sibling !== child && (
       sibling.nodeType === 3 ? Boolean(sibling.textContent?.trim()) :
-        sibling.nodeType === 1 && !sibling.matches(`[${OWN}][${MODERN_OWN}="reply"]`) && rendered(sibling, win)
+        sibling.nodeType === 1 && !sibling.matches(
+          `[${OWN}][${MODERN_OWN}="reply"],h4.sr-only[data-conversation-role="assistant"]`) && rendered(sibling, win)
     ))) return false;
   }
   return true;
@@ -616,7 +617,9 @@ function replyContainsOnlyWriting(target, widget, win) {
 export function findRegionBindings(doc, win) {
   const main = findConversationMain(doc, win);
   if (!main) return [];
-  const bindings = writingBindings(main, doc, win);
+  const writing = writingBindings(main, doc, win);
+  const onlyWriting = target => writing.some(item => replyContainsOnlyWriting(target, item.target, win));
+  const bindings = [...writing];
   const used = new Set(bindings.map(binding => binding.target));
   const headers = [...main.querySelectorAll('header')];
   const idIndex = new Map();
@@ -650,6 +653,7 @@ export function findRegionBindings(doc, win) {
     bindings.push({header, anchor, target, main, kind});
   }
   for (const binding of messageBindings(main, doc, win)) {
+    if (binding.target === binding.answerRoot && onlyWriting(binding.target)) continue;
     if (!used.has(binding.target) && !bindings.some(item => item.header === binding.header)) {
       used.add(binding.target);
       bindings.push(binding);
@@ -663,7 +667,7 @@ export function findRegionBindings(doc, win) {
         turn.querySelector('.turn-action-controls,button[aria-label="评价回复"],button[aria-label="反馈"]') ||
         target.closest(BUSY_REPLY) || target.querySelector(MINDMAP_VIEWER + ',' + EDITOR) ||
         !rendered(target, win) || !isLong(target, doc, win)) continue;
-    if (bindings.some(binding => binding.writing && replyContainsOnlyWriting(target, binding.target, win))) continue;
+    if (onlyWriting(target)) continue;
     used.add(target);
     bindings.push({header:target, anchor:target, target, main, kind:'reply', beforeTarget:true});
   }
@@ -1298,7 +1302,6 @@ export function installJumpToTop({doc, win, owner, resolveBindings = findRegionB
   function advanceRoute(event) {
     const path = conversationPath(win);
     if (!pinReplies || path === pathname) return;
-    // Flush the departing route.
     if (event?.type === 'currententrychange') observeTurnChanges(observer.takeRecords?.() ?? []);
     carryDraftTurns(event, path);
     draft = new Set();

@@ -4,9 +4,12 @@ import {verifyControllerTarget} from '../platform/target/index.js';
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 
 const sameTarget=(left,right)=>left?.tabId===right?.tabId&&
-  left?.frameId===right?.frameId&&left?.documentId===right?.documentId&&
+  left?.windowId===right?.windowId&&left?.frameId===right?.frameId&&left?.documentId===right?.documentId&&
   left?.targetSessionId===right?.targetSessionId&&left?.targetVersion===right?.targetVersion&&
   left?.allowedOrigin===right?.allowedOrigin;
+const holdsExecutionSlot=(snapshot,runId)=>snapshot?.run?.runId===runId&&
+  snapshot.run.state==='running'&&!snapshot.run.retirementId&&!snapshot.run.cancelSeq&&
+  snapshot.slot?.currentRunId===runId&&snapshot.slot.state==='held'&&!snapshot.slot.retirementId;
 
 // Only trusted callers supply readRun/assertAuthorized/reserveActivation. All
 // identities are read from original durable records, never from page arguments.
@@ -16,8 +19,7 @@ export async function activateWebFlowExecutionTarget({api,runId,readRun,assertAu
     typeof reserveActivation!=='function'||typeof runId!=='string'||!runId)
     throw fail('E_WEB_TASK_VIEW','缺少原运行身份或可信验证');
   const first=await readRun(),run=first?.run,target=run?.target;
-  if(run?.runId!==runId||run.state!=='running'||run.retirementId||
-    first?.slot?.currentRunId!==runId||target?.mode!=='owned'||target.frameId!==0||
+  if(!holdsExecutionSlot(first,runId)||target?.mode!=='owned'||target.frameId!==0||
     !Number.isSafeInteger(target.tabId)||target.tabId<0||
     typeof target.documentId!=='string'||!target.documentId)
     throw fail('E_WEB_TASK_VIEW','当前没有可查看的原运行目标页面');
@@ -38,9 +40,12 @@ export async function activateWebFlowExecutionTarget({api,runId,readRun,assertAu
     watch(api.tabs?.onReplaced,(added,old)=>{if(added===target.tabId||old===target.tabId)invalidated=true;});
     await assertAuthorized();
     const observed=await verifyTarget({api,target});
+    const observedTab=await api.tabs.get(target.tabId);
     const current=await readRun();
-    if(invalidated||current?.run?.runId!==runId||current.run.state!=='running'||
-      current?.slot?.currentRunId!==runId||!sameTarget(current.run.target,target))
+    const windowId=observedTab?.windowId;
+    if(invalidated||!holdsExecutionSlot(current,runId)||!sameTarget(current.run.target,target)||
+      observedTab?.id!==target.tabId||!Number.isSafeInteger(windowId)||windowId<0||
+      (target.windowId!==undefined&&target.windowId!==windowId))
       throw fail('E_WEB_TASK_VIEW','运行已结束或目标身份改变，未激活');
     await assertAuthorized();
     const checked=await verifyTarget({api,target});
@@ -51,16 +56,17 @@ export async function activateWebFlowExecutionTarget({api,runId,readRun,assertAu
     await reserveActivation();
     // Revocation or Run retirement after the durable view fence must cause a
     // no-effect UNKNOWN, never a second attempt on another tab.
-    const last=await readRun();
-    if(invalidated||last?.run?.runId!==runId||last.run.state!=='running'||
-      last?.slot?.currentRunId!==runId||!sameTarget(last.run.target,target))
-      throw fail('E_WEB_TASK_VIEW_UNKNOWN','最终运行身份已改变，不再触发标签激活');
-    await assertAuthorized();
+    const assertAuthorizationCurrent=await assertAuthorized();
     const finalTarget=await verifyTarget({api,target});
-    if(invalidated||finalTarget?.url!==checked.url)
-      throw fail('E_WEB_TASK_VIEW_UNKNOWN','最终网页身份不一致，不再触发标签激活');
+    const finalTab=await api.tabs.get(target.tabId);
+    const last=await readRun();
+    if(invalidated||!holdsExecutionSlot(last,runId)||!sameTarget(last.run.target,target)||
+      finalTarget?.url!==checked.url||finalTab?.id!==target.tabId||finalTab.windowId!==windowId||
+      finalTab.incognito!==false||finalTab.pendingUrl||finalTab.url!==checked.url)
+      throw fail('E_WEB_TASK_VIEW_UNKNOWN','最终运行或目标身份已改变，未触发标签激活');
+    assertAuthorizationCurrent();
     const tab=await api.tabs.update(target.tabId,{active:true});
-    if(invalidated||tab?.id!==target.tabId||tab.active!==true||tab.incognito||
+    if(invalidated||tab?.id!==target.tabId||tab.windowId!==windowId||tab.active!==true||tab.incognito||
       tab.pendingUrl||tab.url!==checked.url)
       throw fail('E_WEB_TASK_VIEW_UNKNOWN','激活结果未知；不会重新激活或重跑任务');
     return {runId,tabId:target.tabId,shown:true};

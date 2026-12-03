@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 jobs:
-  r3-package:
+  r3-source-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,40 +28,49 @@ jobs:
         run: node --test tests/environment/basic-browser-page.test.mjs
       - name: R8 backlog feature ID traceability (not native acceptance)
         run: node --test tests/environment/r8-backlog-contract.test.mjs
+  r3-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Source and vendor integrity
         run: npm run check
-      - name: Production build and verification
-        run: npm run build
+      - name: Fixed library package locks
+        run: node --test tests/environment/builtin-package-manifest.test.mjs
+      - name: Verify the final Standard ZIP with the Chrome Web Store packaging gate
+        run: npm run cws:package -- --check-only --commit "$GITHUB_SHA" --out artifacts/cws-ci
       - name: Development build and verification
         run: npm run build:dev
-      - name: Both packages retain exact manifest and vendored hashes
-        run: npm run verify
-      - name: Verify ZIP archives exactly match validated WXT dist bytes (not Chrome installation)
+      - name: Verify the Development ZIP exactly matches validated WXT dist bytes
         run: |
-          npm run pack
           npm run pack:dev
           python3 - <<'PY'
           import hashlib, json, zipfile
           from pathlib import Path
-          for mode in ('production', 'development'):
-              root = Path('dist') / mode
-              build = json.loads((Path('docs/framework/evidence/wxt/builds') / f'build-{mode}.json').read_text())
-              receipt = json.loads((Path('docs/framework/evidence/wxt/packages') / f'pack-{mode}.json').read_text())
-              archive = Path('artifacts') / f'opendesk-browser-{mode}.zip'
-              raw = archive.read_bytes()
-              assert receipt['status'] == 'passed' and receipt['mode'] == mode
-              assert receipt['packageHash'] == build['report']['packageHash']
-              assert receipt['bytes'] == len(raw)
-              assert receipt['zipSha256'] == hashlib.sha256(raw).hexdigest()
-              expected = {file.relative_to(root).as_posix(): file.read_bytes()
-                          for file in root.rglob('*') if file.is_file()}
-              with zipfile.ZipFile(archive) as compressed:
-                  assert compressed.testzip() is None
-                  assert len(compressed.namelist()) == len(expected)
-                  assert set(compressed.namelist()) == set(expected)
-                  for name, content in expected.items():
-                      assert compressed.read(name) == content, f'{mode}/{name}'
-              print(f'ZIP_EXACT_DIST_BYTES=PASS mode={mode} files={len(expected)} sha256={receipt["zipSha256"]}')
+          mode = 'development'
+          root = Path('dist') / mode
+          build = json.loads((Path('docs/framework/evidence/wxt/builds') / f'build-{mode}.json').read_text())
+          receipt = json.loads((Path('docs/framework/evidence/wxt/packages') / f'pack-{mode}.json').read_text())
+          archive = Path('artifacts') / f'opendesk-browser-{mode}.zip'
+          raw = archive.read_bytes()
+          assert receipt['status'] == 'passed' and receipt['mode'] == mode
+          assert receipt['packageHash'] == build['report']['packageHash']
+          assert receipt['bytes'] == len(raw)
+          assert receipt['zipSha256'] == hashlib.sha256(raw).hexdigest()
+          expected = {file.relative_to(root).as_posix(): file.read_bytes()
+                      for file in root.rglob('*') if file.is_file()}
+          with zipfile.ZipFile(archive) as compressed:
+              assert compressed.testzip() is None
+              assert len(compressed.namelist()) == len(expected)
+              assert set(compressed.namelist()) == set(expected)
+              for name, content in expected.items():
+                  assert compressed.read(name) == content, f'{mode}/{name}'
+          print(f'ZIP_EXACT_DIST_BYTES=PASS mode={mode} files={len(expected)} sha256={receipt["zipSha256"]}')
           PY
       - name: Archive verified ZIPs and immutable build/pack receipts (not a release)
         uses: actions/upload-artifact@v4
@@ -70,9 +79,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: |
-            artifacts/opendesk-browser-production.zip
+            artifacts/cws-ci/checked/opendesk-browser-production.zip
+            artifacts/cws-ci/checked/pack-production.json
+            artifacts/cws-ci/checked/build-production.json
+            artifacts/cws-ci/cws-scope.json
             artifacts/opendesk-browser-development.zip
-            docs/framework/evidence/wxt/packages/pack-production.json
             docs/framework/evidence/wxt/packages/pack-development.json
-            docs/framework/evidence/wxt/builds/build-production.json
             docs/framework/evidence/wxt/builds/build-development.json

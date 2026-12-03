@@ -52,7 +52,7 @@ function controller(){
  return {api,calls,get snapshot(){return snapshot;},set snapshot(next){snapshot=next;}};
 }
 
-async function fixture(t,{sheet=false,entry=false,localCodexSettings=null,host=controller()}={}){
+async function fixture(t,{sheet=false,entry=false,navigation=null,localCodexSettings=null,host=controller()}={}){
  const {window,document}=parseHTML('<html><body><div id="opendesk-react-app"></div></body></html>');
  const previous=new Map(['window','document','HTMLElement','Element','SVGElement','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
  Object.assign(globalThis,{window,document,HTMLElement:window.HTMLElement,Element:window.Element,SVGElement:window.SVGElement,IS_REACT_ACT_ENVIRONMENT:true});
@@ -68,7 +68,7 @@ async function fixture(t,{sheet=false,entry=false,localCodexSettings=null,host=c
  const render=()=>React.act(async()=>root.render(sheet
   ?React.createElement(SharedProviderSettingsSheet,{doc:document,open,providerSettings,webflowAuto:host.api,onClose(){closed++;}})
   :entry?React.createElement(React.Fragment,null,
-   React.createElement(WebflowAutoControls,{webflowAuto:host.api,display,visible:open}),
+   React.createElement(WebflowAutoControls,{webflowAuto:host.api,display,visible:open,navigation}),
    localCodexSettings&&React.createElement(WebflowLocalCodexSettings,{webflowAuto:host.api,display,
     visible:open,onOpenNativeSettings:localCodexSettings}))
   :React.createElement(WebflowAutoSettings,{webflowAuto:host.api})));
@@ -653,6 +653,13 @@ test('runtime details occupy a separate panel; navigation preserves scope drafts
  Object.defineProperty(escape,'key',{value:'Escape'});
  await React.act(async()=>f.find('webflow-auto-args').dispatchEvent(escape));
  assert.ok(panel().closest('[hidden]'),'ordinary Escape dismisses the panel');
+ const display={hidden:false,data:{toolId:'webflow',enabled:true,preview:false,settingsOpen:false}};
+ await f.setDisplay({...display,data:{...display.data,settingsOpen:true}});
+ assert.equal(f.find('webflow-runtime-open'),null,'tool settings hide runtime controls');
+ await f.setDisplay(display);
+ await f.click('webflow-runtime-open');
+ assert.equal(f.find('webflow-auto-args').value,'{"query":"保留草稿","limit":3}',
+  'the unsaved authorization draft survives a round trip through tool settings');
  assert.deepEqual(f.host.calls.map(([kind])=>kind),['read'],'opening or switching views only reads settings');
  assert.deepEqual(controls,[]);
 });
@@ -1298,6 +1305,7 @@ function diagnosticHost(requestId='wf-request-one') {
   host.api[key]=async(...args)=>{writes.push([key,...args]);};
  }
  host.api.readDiagnostics=async options=>{calls.push(['read',options]);return {ok:true,data:snapshot};};
+ host.api.diagnosticsAvailable=true;
  host.api.verifyDiagnostics=fence=>{calls.push(['verify',fence]);return {ok:true,data:{validUntil:Date.now()+10_000}};};
  host.api.subscribeDiagnostics=callback=>{listener=callback;return ()=>{listener=undefined;};};
  return {host,calls,writes,snapshot,view,invalidate:()=>listener?.(),changeContext:()=>contextListeners.forEach(fn=>fn())};
@@ -1308,6 +1316,109 @@ function diagnosticFocusFixture(f) {
   Object.defineProperty(f.document,'activeElement',{configurable:true,value:this});
  };
 }
+
+test('Standard keeps runtime and authorizations but exposes neither diagnostic route',async t=>{
+ const d=diagnosticHost();delete d.host.api.diagnosticsAvailable;
+ const f=await fixture(t,{entry:true,host:d.host});
+ assert.equal(f.find('webflow-diagnostics-home'),null);
+ await f.click('webflow-runtime-open');
+ assert.ok(f.find('webflow-runtime-tab-scope'));
+ assert.ok(f.find('webflow-current-task-heading'));
+ assert.equal(f.find('webflow-diagnostics-open'),null);
+ assert.deepEqual(d.calls,[]);
+});
+
+test('event log shows a confirmed match even when later admission leaves no Request',async t=>{
+ const d=diagnosticHost();
+ const {requestId:_requestId,...event}=d.snapshot.events[0];
+ d.snapshot.events=[event,{...event,sequence:2,stage:'match',status:'confirmed',taskId:'fixture-task',taskVersion:'1.2.3'},
+  {...event,sequence:3,stage:'admission',status:'rejected',code:'E_WEBFLOW_V2_DENIED',taskId:'unprojected-id'}];
+ d.snapshot.requests=[];
+ const f=await fixture(t,{entry:true,host:d.host});
+ await f.click('webflow-diagnostics-home');
+ const timeline=f.find('webflow-runtime-diagnostics').querySelector('[aria-label="本次事件时间线"]');
+ assert.match(timeline.textContent,/脚本匹配 · 已匹配 fixture-task · 版本 1\.2\.3/);
+ assert.match(timeline.textContent,/准入 · 明确失败.*E_WEBFLOW_V2_DENIED/);
+ assert.doesNotMatch(timeline.textContent,/unprojected-id|PRIVATE_|wf-request-one/);
+});
+
+test('a rejected match exposes the downstream evidence and a read-only next action in the event log',async t=>{
+ const d=diagnosticHost();
+ const {requestId:_requestId,...event}=d.snapshot.events[0];
+ d.snapshot.events=[event,{...event,sequence:2,stage:'parse',status:'confirmed'},
+  {...event,sequence:3,stage:'match',status:'rejected',code:'E_WEBFLOW_TARGET_UNBOUND'}];
+ d.snapshot.requests=[];
+ const f=await fixture(t,{entry:true,host:d.host});
+ diagnosticFocusFixture(f);
+ await f.click('webflow-diagnostics-home');
+ const panel=f.find('webflow-runtime-diagnostics');
+ const summary=panel.querySelector('[aria-label="当前状态与下一步"]');
+ assert.match(summary.textContent,/首个停止阶段 · 脚本匹配.*没有已审阅的固定入口/);
+ assert.match(summary.textContent,/任务批准 · 未观测 \/ 实际派发 · 未观测/);
+ assert.equal(summary.querySelector('[aria-label^="查询原请求"]'),null);
+ assert.equal(panel.querySelector('[aria-label="执行阶段"]').closest('details').hasAttribute('open'),false);
+ assert.match(summary.textContent,/在「脚本」核对已安装脚本及其版本/);
+ assert.equal(panel.querySelector('textarea, [aria-label="诊断视图"]'),null);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('copying event details writes only that redacted event',async t=>{
+ const d=diagnosticHost();
+ d.snapshot.events.push({...d.snapshot.events[0],sequence:2,stage:'match',status:'confirmed'});
+ const original=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ let copied='';
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async text=>{copied=text;}}}});
+ t.after(()=>{if(original)Object.defineProperty(globalThis,'navigator',original);else delete globalThis.navigator;});
+ const f=await fixture(t,{entry:true,host:d.host,navigation:{selected:'diagnostics',blocked:false,select(){}}});
+ const event=[...f.find('webflow-runtime-diagnostics').querySelectorAll('.webflow-diagnostic-event')]
+  .find(row=>row.querySelector('summary').textContent.includes('可信入口'));
+ event.open=true;
+ const copy=[...event.querySelectorAll('button')].find(button=>button.textContent==='复制详情');
+ await React.act(async()=>copy.click());
+ assert.deepEqual(JSON.parse(copied),{
+  time:d.snapshot.events[0].time,sequence:1,stage:'receive',status:'received',
+  evidence:'ingress',roundAlias:'round-one',requestId:'wf-request-one',
+ });
+ assert.match(event.querySelector('[role="status"]').textContent,/已复制诊断回执/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('the main diagnostic page keeps the current log while querying its original Request',async t=>{
+ const d=diagnosticHost();
+ const f=await fixture(t,{entry:true,host:d.host,navigation:{selected:'diagnostics',blocked:false,select(){}}});
+ diagnosticFocusFixture(f);
+ const panel=f.find('webflow-runtime-diagnostics');
+ const log=f.find('webflow-diagnostic-log');
+ const trigger=panel.querySelector('[aria-label="查询原请求 wf-request-one"]');
+ assert.ok(trigger);
+ trigger.focus();
+ await React.act(async()=>trigger.click());
+ const summary=f.find('webflow-diagnostic-reconciliation-summary');
+ assert.match(summary.textContent,/wf-request-one/);
+ assert.equal(f.document.activeElement.id,'webflow-diagnostic-reconciliation');
+ assert.equal(trigger.getAttribute('aria-expanded'),'true');
+ assert.equal(f.find('webflow-diagnostic-log'),log);
+ const back=[...f.find('webflow-diagnostic-lookup').querySelectorAll('button')]
+  .find(button=>button.textContent==='返回事件时间线');
+ await React.act(async()=>back.click());
+ assert.equal(f.find('webflow-diagnostic-lookup'),null);
+ assert.equal(f.document.activeElement,trigger);
+ assert.equal(f.find('webflow-diagnostic-log'),log);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('diagnostic first stop uses the earlier authoritative Run failure before release',async t=>{
+ const d=diagnosticHost();
+ const event=d.snapshot.events[0];
+ d.snapshot.events.push({...event,sequence:2,stage:'release',status:'failed'});
+ Object.assign(d.snapshot.requests[0],{state:'dispatched',runId:'fixture-run',executionState:'failed'});
+ const f=await fixture(t,{entry:true,host:d.host});
+ await f.click('webflow-diagnostics-home');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.match(panel.querySelector('[aria-label="执行阶段"]').textContent,/B 执行 · 明确失败/);
+ assert.match(panel.querySelector('[aria-label="当前状态与下一步"]').textContent,/首个停止阶段 · Controller Run/);
+ assert.deepEqual(d.writes,[]);
+});
 
 test('diagnostics home and current-task routes, exact reconciliation and return use only diagnostic reads',async t=>{
  const d=diagnosticHost(),f=await fixture(t,{entry:true,host:d.host});
@@ -1344,6 +1455,7 @@ test('diagnostics home and current-task routes, exact reconciliation and return 
  assert.match(panel.textContent,/可信入口已接收/);
  assert.match(panel.textContent,/本轮未知 · 缺本轮发送见证/);
  assert.match(panel.textContent,/待批准 · 尚未执行/);
+ assert.match(panel.querySelector('[aria-label="当前状态与下一步"]').textContent,/任务批准 · 待批准 \/ 实际派发 · 未观测/);
  assert.doesNotMatch(panel.textContent,/PRIVATE_|repeat-round/);
  assert.ok(tabs[0].closest('[hidden]'));
  const reconcile=panel.querySelector('button[aria-label="查询原请求 wf-request-one"]');
@@ -1371,7 +1483,8 @@ test('a current task without a Request does not offer reconciliation for an earl
  assert.ok(panel.textContent.includes('当前活动文档 · 最近可核对轮次。本轮未知'));
  assert.match(panel.textContent,/可信入口已接收/);
  assert.equal(panel.querySelector('button[aria-label^="查询原请求"]'),null);
- assert.deepEqual([...panel.querySelectorAll('button')].map(button=>button.textContent),['刷新诊断','返回当前任务']);
+ assert.deepEqual([...panel.querySelectorAll('button')].filter(button=>!button.closest('details:not([open])'))
+  .map(button=>button.textContent),['刷新诊断','返回当前任务']);
  assert.deepEqual(d.calls.slice(-2),[['read',undefined],['verify','opaque-fence']]);
  assert.deepEqual(d.writes,[]);
 });
@@ -1515,8 +1628,8 @@ test('diagnostics separates ACKs and retains verified Run and Result during an i
  await f.click('webflow-runtime-open');await f.click('webflow-diagnostics-open');
  const panel=f.find('webflow-runtime-diagnostics');
  const refresh=[...panel.querySelectorAll('button')].find(button=>button.textContent==='刷新诊断');
- assert.match(panel.textContent,/批准 ACK · 未确认/);
- assert.match(panel.textContent,/后台交接 ACK · 未确认/);
+ assert.match(panel.textContent,/批准 ACK · UNKNOWN · 未确认/);
+ assert.match(panel.textContent,/后台交接 ACK · UNKNOWN · 未确认/);
  assert.match(panel.textContent,/本次批准 · 等待后台交接/);
  assert.match(panel.textContent,/尚未执行/);
  assert.doesNotMatch(panel.textContent,/派发未知/);

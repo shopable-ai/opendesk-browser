@@ -68,6 +68,8 @@ export function validateTaskIntent(text,protocol){
     (!v2&&!validTarget(value.targetUrl)))
     throw fail('E_BRIDGE_SCHEMA','任务意图字段、候选身份或目标不合法');
   const args=genericArgs(value.args);
+  if(v2&&Object.values(args).some(item=>typeof item==='string'&&!item.isWellFormed()))
+    throw fail('E_BRIDGE_SCHEMA','任务参数包含无法逐字编码为 UTF-8 的字符');
   const returnMode=v2?explicitReturnMode(value):undefined;
   return Object.freeze({protocol:value.protocol,candidateId:value.candidateId,taskId:value.taskId,
     ...(!v2?{targetUrl:value.targetUrl}:{}),args,...(returnMode!==undefined?{returnMode}:{})});

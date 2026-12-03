@@ -27,7 +27,7 @@
 </dialog>
 <script type="module">
   import {mountTabShelf} from '../../src/main.js';
-  import {FOLDER_NAME_LIMIT, RECENT_LIMIT, folderName} from '../../trusted/contract.js';
+  import {RECENT_LIMIT, folderName} from '../../trusted/contract.js';
 
   const storage = 'tab-shelf-fixture' + location.search;
   const pages = Array.from({length: 7}, (_, index) => ({
@@ -165,9 +165,9 @@
         return {openBlankAfterMenu};
       }
       if (operation === 'collect') {
-        const {scope, includeCurrent, name} = payload;
+        const {scope, includeCurrent} = payload;
         if (!['window', 'left', 'right'].includes(scope) ||
-            Object.keys(payload).some(key => !['scope', 'includeCurrent', 'name'].includes(key)) ||
+            Object.keys(payload).some(key => !['scope', 'includeCurrent'].includes(key)) ||
             (Object.hasOwn(payload, 'includeCurrent') && (scope === 'window' || includeCurrent !== true))) {
           throw Error('Expected a valid scope and an optional includeCurrent flag for side scopes');
         }
@@ -182,11 +182,7 @@
           throw Object.assign(Error(range + '没有可收纳的网页。'), {code: 'E_TAB_SHELF_EMPTY'});
         }
         const batchId = crypto.randomUUID();
-        if (name && (name.length > FOLDER_NAME_LIMIT || batches().some(row => folderName(row).toLowerCase() === name.toLowerCase()))) {
-          throw Object.assign(Error('目录名称已存在。'), {code: 'E_FOLDER_NAME'});
-        }
         const next = [{id: batchId, at: Date.now(), scope, pages: savedPages}, ...batches()];
-        if (name) next[0].name = name;
         if (next.length > RECENT_LIMIT) {
           const oldest = next.findLastIndex((row, index) => index > 0 && !Object.hasOwn(row, 'name'));
           if (oldest < 0) throw Error('目录已满，请先整理现有目录。');

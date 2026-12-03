@@ -756,7 +756,7 @@ test('short writing blocks and separate code controls do not replace whole-reply
   assert.deepEqual(targets(),[code],'unverified native footer does not gain duplicate controls');
 });
 
-test('a finished native writing widget binds its inline editor only when it shares the transcript scroller', () => {
+test('a finished native writing widget supports both toolbar layouts and requires a shared transcript scroller', () => {
   const {doc, view} = environment();
   const main = element({tag: 'main', parent: doc.body, overflowY: 'auto', height: 730, scrollHeight: 4000});
   const reply = element({parent: main, height: 2500, attributes: {'data-content-search-unit-key': 'b:assistant'}});
@@ -771,6 +771,21 @@ test('a finished native writing widget binds its inline editor only when it shar
   assert.equal(initial.length, 1);
   assert.ok(initial[0].target === widget && initial[0].header === toolbar && initial[0].anchor === anchor);
   assert.equal(initial[0].writing, true);
+
+  const surface = element({parent: widget, height: 2460, overflowY: 'clip',
+    attributes: {'data-testid': 'chatgpt-writing-block'}});
+  const content = element({parent: surface, height: 2460});
+  content.append(toolbar, wrap);
+  header({parent: editor, editor: true});
+  const nested = bindings();
+  assert.equal(nested.length, 1, 'the wrapped native toolbar should get one control group');
+  assert.ok(nested[0].target === widget && nested[0].header === toolbar && nested[0].anchor === anchor);
+  surface.removeAttribute('data-testid');
+  assert.equal(bindings()[0]?.header, toolbar, 'wrapping containers need no identifying attribute');
+  const duplicate = header({parent: content, editor: true});
+  assert.equal(bindings().length, 0, 'ambiguous native toolbars should not get navigation');
+  duplicate.remove();
+
   wrap.style.overflowY = 'auto';
   assert.equal(bindings().length, 0, 'the outer controls must not capture an independent editing scroller');
   wrap.style.overflowY = 'visible';
@@ -1910,6 +1925,31 @@ test('current DIL assistant footer uses More without requiring a closed regenera
   }
   element({parent:f.pair,attributes:{class:'turn-action-controls'}});
   assert.equal(binding(), undefined, 'never choose between duplicate direct footers');
+});
+
+test('a writing-only reply skips native footer navigation but keeps it for surrounding prose', () => {
+  const {doc, view, pair, target: reply, toolbar, buttons} = nativeMessages({assistant: true});
+  pair.setAttribute('data-talvt-turn-state', 'complete');
+  reply.setAttribute('data-content-search-unit-key', 'turn:writing:assistant');
+  reply.removeAttribute('data-chatgpt-search-unit-key');
+  toolbar.setAttribute('class', 'turn-action-controls');
+  buttons[2].setAttribute('aria-label', '更多操作');
+  const roleHeading = element({tag: 'h4', parent: reply, height: 1,
+    attributes: {class: 'sr-only', 'data-conversation-role': 'assistant'}});
+  const body = element({parent: reply, height: 1400});
+  const widget = element({parent: body, height: 1400,
+    attributes: {'data-client-defined-widget': 'writing_block'}});
+  const surface = element({parent: widget, height: 1400});
+  const writingToolbar = header({parent: surface, position: 'sticky', editor: true});
+  element({parent: surface, height: 1300, attributes: {contenteditable: 'true', role: 'textbox'}});
+  const bindings = () => conversation.findRegionBindings(doc, view)
+    .filter(({target}) => reply.contains(target));
+  assert.deepEqual(bindings().map(({header}) => header), [writingToolbar]);
+  const paragraph = element({tag: 'p', parent: body, height: 30});
+  assert.deepEqual(bindings().map(({header}) => header), [writingToolbar, toolbar]);
+  paragraph.remove();
+  roleHeading.removeAttribute('class');
+  assert.deepEqual(bindings().map(({header}) => header), [writingToolbar, toolbar]);
 });
 
 const jumpHostSelector = '[data-opendesk-chatgpt-jump-top]';

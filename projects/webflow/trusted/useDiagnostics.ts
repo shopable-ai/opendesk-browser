@@ -3,12 +3,13 @@ import {flushSync} from 'react-dom';
 
 export type DiagnosticEvent = {
  time: number; sequence: number; stage: string; status: string; code?: string; evidence: string;
- roundAlias?: string; candidateAlias?: string; requestId?: string;
+ roundAlias?: string; candidateAlias?: string; requestId?: string; taskId?: string; taskVersion?: string;
 };
 export type DiagnosticRequest = {
  requestId: string; candidateAlias?: string; state: string; approvedAt?: number; approvalMode?: string;
  webReady?: boolean; claimedAt?: number; runId?: string; resultId?: string; runCheckedAt?: number;
  resultCheckedAt?: number; code?: string; blockedAt?: number; runState?: string; resultState?: string; historical?: boolean;
+ taskId?: string; taskVersion?: string; executionState?: string; executionCode?: string; deliveryState?: string; releaseState?: string;
  queryState?: 'unknown'; roundAlias?: string;
 };
 export type DiagnosticSnapshot = {
@@ -27,6 +28,7 @@ export type DiagnosticsController = {
  verifyDiagnostics?: (fence: string) => ReadResult<{validUntil: number}> | Promise<ReadResult<{validUntil: number}>>;
  subscribeDiagnostics?: (listener: () => void) => () => void;
  subscribeBridgeContext?: (listener: () => void) => (() => void) | void;
+ diagnosticsAvailable?: boolean;
 };
 export type DiagnosticTarget = {
  requestId?: string;
@@ -49,6 +51,7 @@ const observedCodes = new Set(['no-task-protocol','quoted-task-protocol','missin
 export const diagnosticCode = (value: unknown) => typeof value === 'string' &&
  (/^E_[A-Z0-9_]{1,64}$/.test(value) || observedCodes.has(value)) ? value : undefined;
 const token = (value: unknown) => typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value) ? value : 'unknown';
+const receiptState = (value: unknown) => typeof value === 'string' ? token(value.replaceAll('_','-')) : undefined;
 const timestamp = (value: number | undefined) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const flag = (value: boolean | undefined) => typeof value === 'boolean' ? value : undefined;
 
@@ -67,6 +70,8 @@ function project({checkedAt, probe, events, requests, targetUnavailable}: Diagno
    time: timestamp(event.time)??NaN, sequence: Number.isSafeInteger(event.sequence)?event.sequence:NaN,
    stage: token(event.stage), status: token(event.status), code: diagnosticCode(event.code), evidence: token(event.evidence),
    roundAlias: diagnosticId(event.roundAlias), candidateAlias: diagnosticId(event.candidateAlias), requestId: diagnosticId(event.requestId),
+   ...(event.stage==='match'&&event.status==='confirmed' ?
+    {taskId:diagnosticId(event.taskId),taskVersion:diagnosticId(event.taskVersion)} : {}),
   })),
   requests: requests.filter(row => row && diagnosticId(row.requestId)).map(row => ({
    requestId: row.requestId, candidateAlias: diagnosticId(row.candidateAlias), state: token(row.state),
@@ -76,6 +81,9 @@ function project({checkedAt, probe, events, requests, targetUnavailable}: Diagno
    runId: diagnosticId(row.runId), resultId: diagnosticId(row.resultId), runCheckedAt: timestamp(row.runCheckedAt),
    resultCheckedAt: timestamp(row.resultCheckedAt), code: diagnosticCode(row.code), blockedAt: timestamp(row.blockedAt),
    runState: row.runState ? token(row.runState) : undefined, resultState: row.resultState ? token(row.resultState) : undefined,
+   taskId: diagnosticId(row.taskId), taskVersion: diagnosticId(row.taskVersion),
+   executionState: receiptState(row.executionState), executionCode: diagnosticCode(row.executionCode),
+   deliveryState: receiptState(row.deliveryState), releaseState: receiptState(row.releaseState),
   })),
  };
 }
@@ -105,7 +113,10 @@ function retainFacts(next: ReturnType<typeof project>, previous?: ReturnType<typ
 
 export function useDiagnostics(controller: DiagnosticsController | null, intent: DiagnosticTarget | null, repairFocus: () => void) {
  const [view, setView] = React.useState<View>({});
- const life = React.useRef<{refresh: () => void; canQuery: (id: string) => boolean} | null>(null);
+ const life = React.useRef<{
+  refresh: () => void; canQuery: (id: string) => boolean;
+  canUseSnapshot: (snapshot: NonNullable<View['snapshot']>) => boolean;
+ } | null>(null);
  React.useLayoutEffect(() => {
   if (!intent || !controller?.readDiagnostics || !controller.verifyDiagnostics || !controller.subscribeDiagnostics) {
    setView({controller, intent:intent??undefined, issue: 'unavailable'});
@@ -238,15 +249,15 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
    setView({controller, intent, issue: 'unavailable'});
    return;
   }
+  const hasReadLease = () => {
+   if (active && !contextChanged && lease && Date.now() < lease) return true;
+   if (active && lease) loseScope();
+   return false;
+  };
   life.current = {
    refresh: () => { void refresh(); },
-   canQuery: id => {
-    if (!active || contextChanged || !lease || Date.now() >= lease) {
-     if (active && lease) loseScope();
-     return false;
-    }
-    return lastSnapshot?.requests.some(row => row.historical === false && row.requestId === id) === true;
-   },
+   canQuery: id => hasReadLease() && lastSnapshot?.requests.some(row => row.historical === false && row.requestId === id) === true,
+   canUseSnapshot: snapshot => hasReadLease() && lastSnapshot === snapshot,
   };
   queueMicrotask(() => void refresh());
   const timer = setInterval(() => void refresh(), POLL);
@@ -264,5 +275,7 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
  }, [controller, intent, repairFocus]);
  const current = intent && view.intent === intent && view.controller === controller ? view : {};
  const display = current.validUntil && Date.now() >= current.validUntil ? {issue: 'range' as const} : current;
- return {...display, refresh: () => life.current?.refresh(), canQueryOriginal: (id: string) => life.current?.canQuery(id) === true};
+ return {...display, refresh: () => life.current?.refresh(),
+  canQueryOriginal: (id: string) => life.current?.canQuery(id) === true,
+  canUseSnapshot: (snapshot: NonNullable<View['snapshot']>) => life.current?.canUseSnapshot(snapshot) === true};
 }

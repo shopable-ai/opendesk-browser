@@ -20,7 +20,9 @@ export function resolveWebFlowV2FixedTarget({intent,manifest,installation}={}){
     typeof intent.taskId!=='string'||!intent.args||typeof intent.args!=='object'||Array.isArray(intent.args))
     throw fail('E_WEBFLOW_V2_SCHEMA','需要严格 V2 意图（显式回填为五字段）');
   const entryUrl=webFlowV2ReviewedEntry(intent.taskId);
-  const pin=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===intent.taskId&&row.version===manifest?.version);
+  const reviewed=REVIEWED_BUILTIN_TASK_RELEASES.filter(row=>row.taskId===intent.taskId&&row.version===manifest?.version);
+  if(reviewed.length>1)throw fail('E_WEBFLOW_TARGET_AMBIGUOUS','同一脚本和版本存在多个受审绑定');
+  const [pin]=reviewed;
   if(!pin||manifest?.taskId!==pin.taskId||manifest.version!==pin.version||
     manifest.program?.sourceHash!==pin.sourceHash||
     !Array.isArray(manifest.siteOrigins)||manifest.siteOrigins.length!==1||

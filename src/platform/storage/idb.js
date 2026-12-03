@@ -20,6 +20,11 @@ export const STORE_SCHEMA = Object.freeze({...V1_STORE_SCHEMA,
   commandJournal: {...V1_STORE_SCHEMA.commandJournal, commandId: [['identity.runId', 'commandId'], true]},
   scriptHeads: {}, scriptRevisions: {}, results: {}, frameworkKV: {}});
 export const STORE_NAMES = Object.freeze(Object.keys(STORE_SCHEMA));
+const unopenedTransactions = new WeakSet();
+
+export function isUnstartedClosedTransaction(error) {
+  return unopenedTransactions.has(error);
+}
 
 export function storageError(error) {
   if (error instanceof FoundationError) return error;
@@ -184,7 +189,7 @@ function openRequest(factory, name, version, install, backup) {
       if (settled) { try { request.transaction.abort(); } catch {} return; }
       const abort = error => { failure ||= error; try { request.transaction.abort(); } catch {} };
       try {
-        invariant(install, 'E_VERSION', 'Cannot create a recovery database');
+        invariant(install, 'E_STORAGE_MISSING', 'The existing installation database is unavailable');
         const apply = () => installSchema(request.result, request.transaction, previousVersion);
         if (previousVersion === 1 && request.result.version === 2) checkUpgradeBackup(request.result, request.transaction, previousVersion, backup, apply, abort);
         else apply();
@@ -218,7 +223,11 @@ export async function openConnection(factory, name, version, {readOnly = false} 
     if (readOnly) return {db: await openRequest(factory, name, undefined, false), readOnly: true, migrationError: null, migrationBackup: null};
     if (version === 2) {
       try {existing = await openRequest(factory, name, undefined, false);}
-      catch (error) {if (error.previousVersion !== 0) throw error;}
+      catch (error) {
+        // Only the native creation event proves this was a new database.
+        // Chrome can fail the probe before delivering any version event.
+        if (error.code !== 'E_STORAGE_MISSING') throw error;
+      }
       if (existing?.version === 1) {
         try {migrationBackup = await captureBackup(existing, {readOnly: true});}
         catch (error) {existing.close(); error.previousVersion = 1; throw error;}
@@ -280,7 +289,7 @@ export function transact(db, stores, mode, work, {raw = false} = {}) {
       try { native?.abort(); } catch {}
       const failure = storageError(error);
       // Only failure to create the native transaction proves work never ran.
-      failure.storageConnectionClosed = error?.name === 'InvalidStateError';
+      if (error?.name === 'InvalidStateError' && !native) unopenedTransactions.add(failure);
       reject(failure); return;
     }
     const enqueue = action => new Promise((yes, no) => {

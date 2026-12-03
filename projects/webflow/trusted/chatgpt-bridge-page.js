@@ -17,6 +17,7 @@ const RECONCILE_INTERVAL_MS=5000;
 const COLLECTOR_GAP_MS=10000;
 const MAX_DELIVERY_BYTES=8192;
 const REFRESH_PROBE_TTL_MS=10000;
+const DRAFT_HANDOFF_KEY=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iu;
 const CONVERSATION_HELP='尚未触发新请求。保持同窗口 Web Flow 侧栏打开，可在空白 ChatGPT 对话直接发送指令；已有精确批准且自动运行开启时，新完整任务协议将自动执行。';
 const REQUEST_HELP='尚未触发新请求。已有精确批准且自动运行开启时，发送新指令并等待完整任务协议即可自动执行，无需建立请求或再次批准。';
 const INSTALLED_CHOICE='__installed__';
@@ -1313,6 +1314,40 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     return {allowed:true,reason:'idle'};
   };
   const onMessage=(message,sender,reply)=>{
+    if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&message.kind==='draft-once-handoff'){
+      if(sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js'))return false;
+      const owner=state,now=Date.now();
+      if(closed||win.document!==doc||win!==win.top||win.location.href!==message.sourceUrl||
+        owner?.requestId!==message.requestId||owner?.url!==message.sourceUrl||!owner?.backgroundOwner||
+        !owner.pendingAuto||owner.cancelled||owner.attempted||pending||cancelPending||deliveryPending||
+        owner.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||owner.taskId!=='chatgpt.conversation.create'||
+        owner.installation?.version!=='0.2.3'||owner.args?.send!==false||owner.returnMode!=='none'||
+        typeof message.handoffKey!=='string'||!DRAFT_HANDOFF_KEY.test(message.handoffKey)||
+        !Number.isSafeInteger(owner.expiresAt)||!Number.isSafeInteger(message.expiresAt)||
+        now>=message.expiresAt||message.expiresAt>Math.min(owner.expiresAt,now+120000)){
+        reply({ok:false,error:{code:'E_BRIDGE_CONTEXT',message:'原文档、本次拟稿或交接期限已改变'}});
+        return false;
+      }
+      const confirm=async()=>{
+        observe();
+        owner.attempted=true;owner.pendingAuto=false;owner.mode='auto';
+        update();
+        try{
+          const data=await send({kind:'background-ready',requestId:owner.requestId,handoffKey:message.handoffKey});
+          assertActive(owner);
+          if(data?.requestId!==owner.requestId||data.ready!==true||data.draftOnce!==true)
+            throw fail('E_BRIDGE_OUTCOME_UNKNOWN','原拟稿启动回执未确认，请核对原请求');
+          return {requestId:owner.requestId,ready:true,draftOnce:true};
+        }catch(error){
+          if(owner===state&&!owner.cancelled&&!owner.settled)
+            note('原拟稿未确认启动，请查询原请求。',true);
+          throw error;
+        }
+      };
+      void confirm().then(data=>reply({ok:true,data}),error=>reply({ok:false,error:{
+        code:error?.code||'E_BRIDGE_OUTCOME_UNKNOWN',message:'原拟稿未确认启动，请查询原请求。'}}));
+      return true;
+    }
     if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&message.kind==='runtime-readiness'){
       if(closed||sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js')||
         message.sourceUrl!==win.location.href)return false;

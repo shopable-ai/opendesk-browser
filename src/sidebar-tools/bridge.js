@@ -56,6 +56,7 @@ export function initSidebarToolSandbox() {
   const status=document.getElementById('tool-status');
   let instance=null, toolId=null, sequence=0, scriptUrl=null,disposed=false, navigationAllowed=false;
   let currentNavigation=null,navigationRevision=0,headerActionsAllowed=false,settingsPageAllowed=false;
+  let workspaceSectionsAllowed=false;
   let navigationDirty=false,navigationBusy=false;
   // A handle's monotonically increasing index is minted by this original Bridge,
   // never provided by an installed tool to an API constructor.
@@ -645,6 +646,7 @@ export function initSidebarToolSandbox() {
     navigationAllowed=message.navigationAllowed===true;
     headerActionsAllowed=navigationAllowed&&message.headerActionsAllowed===true;
     settingsPageAllowed=navigationAllowed&&message.settingsPageAllowed===true;
+    workspaceSectionsAllowed=headerActionsAllowed&&message.workspaceSectionsAllowed===true;
     // Snapshot installed capabilities before any package script can run.
     cookieExports=Array.isArray(tool.capabilities)&&tool.capabilities.some(capability=>
       typeof capability==='string'&&capability.startsWith('browser.cookies.'));
@@ -786,7 +788,8 @@ export function initSidebarToolSandbox() {
       initialPage:displaySurface==='page'?normalizeOwnPageTarget(message.initialPage):null,
       ...(navigationAllowed&&exportPort&&displaySurface==='sidebar'?{openOwnPage}:{}),
       ...(navigationAllowed?{setNavigation}:{}),
-      navigationFeatures:freeze({headerActions:headerActionsAllowed,settingsPage:settingsPageAllowed}),
+      navigationFeatures:freeze({headerActions:headerActionsAllowed,settingsPage:settingsPageAllowed,
+        ...(workspaceSectionsAllowed?{workspaceSections:true}:{})}),
       get locale(){return uiLocale;},
       get messages(){return uiMessages;},
       onLocaleChange(callback){

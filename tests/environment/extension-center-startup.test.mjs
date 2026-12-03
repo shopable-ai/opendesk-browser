@@ -672,6 +672,47 @@ test('progressive rendering does not turn a pending or failed full readback into
   assert.match(f.state.statusModel.text,/Page authority unavailable/);
 });
 
+test('inventory read failures leave validated rows visible and offer retry in the React list',async t=>{
+  for(const [source,failedKey,validatedKey] of [
+    ['apps','app:quick-notes','page:reader'],['pages','page:reader','app:quick-notes']
+  ])await t.test(source,async t=>{
+    let fail=false;
+    const f=fixture(t,{apps:async()=>{
+      if(fail&&source==='apps')throw Error('fixture inventory unavailable');
+      return [app];
+    },pages:async()=>{
+      if(fail&&source==='pages')throw Object.assign(Error('The existing installation database is unavailable'),{code:'E_STORAGE_MISSING'});
+      return {installed:[page]};
+    }});
+    await until(()=>f.row(failedKey)&&f.row(validatedKey));
+    fail=true;
+    const calls=f.calls.length;
+    assert.equal(await f.ui.refresh(),false);
+    assert.equal(f.calls.length,calls+1,'a true read error does not trigger the development retry loop');
+    assert.equal(f.row(failedKey),null,'stale rows from the failed source are unverified');
+    assert.ok(f.row(validatedKey)?.getClientRects().length);
+    const status=f.doc.getElementById('extension-center-status');
+    assert.equal(status.getAttribute('role'),'status');
+    assert.equal(status.dataset.state,'error');
+    assert.match(status.textContent,source==='pages'?/无法找到原安装数据库.*重试读取/:/fixture inventory unavailable/);
+    const retry=f.doc.querySelector('.ec-read-retry');
+    assert.ok(retry?.getClientRects().length,'inventory failures offer a visible retry');
+    assert.equal(retry.textContent,'重试读取');
+    retry.dispatch('click',{isTrusted:false});
+    assert.equal(f.calls.length,calls+1);
+
+    fail=false;
+    retry.dispatch('click');
+    assert.equal(status.dataset.state,'loading');
+    assert.ok(f.row(validatedKey)?.getClientRects().length);
+    await until(()=>f.row(failedKey)&&status.dataset.state!=='loading');
+    assert.equal(f.calls.length,calls+2);
+    assert.equal(f.doc.querySelector('.ec-read-retry'),null);
+    assert.ok(f.row(validatedKey)?.getClientRects().length);
+    assert.doesNotMatch(status.textContent,/无法找到原安装数据库|fixture inventory unavailable|正在刷新扩展/);
+  });
+});
+
 const developmentHold=()=>Object.assign(new Error('developer worker diagnostic'),{code:'E_DEV_RELOADING'});
 
 test('an update hold rechecks only the Page inventory and restores it from fresh readback',async t=>{

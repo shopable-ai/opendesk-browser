@@ -569,7 +569,7 @@ test('installed Bookmark UI opens without a catalog and provenance edits do not 
 });
 
 test('the host gear opens the admitted fixed app settings in the current mount', async t=>{
-  const tool=JSON.parse(await readFile('projects/tab-depot/tab-shelf.opendesk-tool.json','utf8'));
+  const tool=JSON.parse(await readFile('projects/tab-depot/tab-depot.opendesk-tool.json','utf8'));
   const original=globalThis.__opendeskTrustedTabShelfUI;
   let back,open,mounts=0,disposed=0;
   globalThis.__opendeskTrustedTabShelfUI={matches:row=>row.id===tool.id,mount({onSettingsBack}){
@@ -4334,7 +4334,9 @@ test('R4.7 settings live next to retained TOC iframe; appearance remains separat
   const gear=f.elements['sidebar-tool-settings-open'],back=f.elements['sidebar-tool-back'];
   assert.equal(gear.hidden,false);
   const iframe=f.elements['sidebar-tool-frame'].children[0];
+  f.view.takeEffects();
   f.emit(gear,'click');
+  assert.ok(f.view.takeEffects().some(effect=>effect.key==='sidebar-tool-back'&&effect.method==='focus'));
   assert.equal(f.elements['sidebar-tool-settings-view'].hidden,false);
   assert.equal(f.elements['sidebar-tool-frame'].hidden,true);
   assert.equal(f.elements['sidebar-tool-frame'].children[0],iframe,'the sandbox is retained, not reloaded');
@@ -4348,6 +4350,7 @@ test('R4.7 settings live next to retained TOC iframe; appearance remains separat
   assert.equal(f.elements['sidebar-tool-frame'].hidden,false);
   assert.equal(f.elements['sidebar-tool-frame'].children[0],iframe);
   assert.equal(f.elements['sidebar-tool-settings-view'].hidden,true);
+  assert.ok(f.view.takeEffects().some(effect=>effect.key==='sidebar-tool-settings-open'&&effect.method==='focus'));
   f.emit(back,'click');
   assert.equal(f.elements['sidebar-tool-frame'].children.length,0,'leaving the tool really tears down the sandbox');
 });

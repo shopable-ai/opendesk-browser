@@ -16,10 +16,9 @@ try {
   const contains = (selector, text) => page.waitForFunction(
     ([target, value]) => [...document.querySelectorAll(target)].some(node => node.textContent.includes(value)), [selector, text]);
   await page.goto(origin + '/tests/fixtures/recent.html?' + randomUUID());
-  const scopeSelect = '.collect-scope';
-  const collect = '.collect-submit';
-  const nameInput = '.collect-fields input';
-  const chooseScope = scope => page.selectOption(scopeSelect, {value: scope});
+  const collect = '[data-collect="window"]';
+  const left = '[data-collect="left"]';
+  const right = '[data-collect="right"]';
   const includeCurrent = '.collect-include [role="switch"]';
   const refresh = '.notices button:has-text("重新读取")';
   const settled = () => page.waitForFunction(() => document.querySelector('.tab-shelf').getAttribute('aria-busy') === 'false');
@@ -50,20 +49,17 @@ try {
   };
   const checkLayout = width => page.waitForFunction(expectedWidth => {
     const root = document.querySelector('#root');
-    const controls = [...root.querySelectorAll('.collect-scope, .collect-fields input, .collect-submit')];
+    const controls = [...root.querySelectorAll('.collect-actions button')];
     const boxes = controls.map(control => control.getBoundingClientRect());
     return innerWidth === expectedWidth && root.scrollWidth === root.clientWidth && boxes.length === 3 &&
-      boxes.every(box => box.width >= 24 && box.height >= 24 && box.left >= 0 && box.right <= expectedWidth);
+      boxes.every(box => box.width >= 24 && box.height >= 34 && box.left >= 0 && box.right <= expectedWidth && box.top === boxes[0].top);
   }, width);
 
   await page.waitForSelector('.empty');
-  await contains('.collect-heading', '收纳当前窗口');
-  await contains('.collect-form', '原标签页保持打开');
-  assert.equal(await page.evaluate(() => document.querySelector('.close-actions, [data-close-scope]')), null);
-  await contains(collect, '收纳到新目录');
-  assert.deepEqual(await page.evaluate(selector => [...document.querySelector(selector).options].map(o => o.textContent), scopeSelect),
-    ['全部标签页', '当前页左侧', '当前页右侧']);
-  assert.ok(await page.evaluate(() => document.querySelector('.collect-include').hidden));
+  await contains('.collect-heading', '当前窗口');
+  assert.equal(await page.evaluate(() => document.querySelector('.close-actions, [data-close-scope], .header-actions :is(form, select, input[type="text"])')), null);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.collect-actions button')].map(button => button.textContent)),
+    ['收纳全部', '收纳左侧', '收纳右侧']);
   const switchMatches = state => page.waitForFunction(selector => Boolean(document.querySelector(selector)), includeCurrent + state);
   await switchMatches(':checked');
   assert.equal(await page.evaluate(() => document.querySelector('.add-folder, .create')), null);
@@ -80,48 +76,40 @@ try {
 
   await page.focus('.settings-trigger');
   await page.keyboard.press('Tab');
-  await page.waitForSelector(scopeSelect + ':focus-visible');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
-  assert.deepEqual(await collected(), []);
-  await chooseScope('left');
-  await page.fill(nameInput, '保留收纳草稿');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector(nameInput + ':focus');
-  assert.equal(await page.evaluate(selector => document.querySelector(selector).value, nameInput), '保留收纳草稿');
-  await page.waitForSelector(legacy + ' .folder-toggle[aria-expanded="true"]');
-  await page.fill(nameInput, '');
+  await page.waitForSelector(collect + ':focus-visible');
+  await page.keyboard.press('Tab');
+  await page.waitForSelector(left + ':focus-visible');
+  await page.keyboard.press('Tab');
+  await page.waitForSelector(right + ':focus-visible');
 
   await page.evaluate(() => window.fixture.activate(7));
-  await chooseScope('right');
   await switchMatches(':checked');
   assert.equal(await batchCount(), 1);
   assert.deepEqual(await collected(), []);
-  await page.focus(collect);
   await page.keyboard.press('Enter');
   await contains('.status', '已收纳 1 个网页');
   const activeOnly = await checkNewFolder('right', [7]);
   await page.evaluate(() => window.fixture.activate(4));
-  await chooseScope('left');
-  await page.click(collect);
+  await page.click(left);
   await contains('.status', '已收纳 4 个网页');
   const leftWithActive = await checkNewFolder('left', [1, 2, 3, 4]);
   await page.click('.collect-include > span:first-child');
   await switchMatches(':not(:checked)');
+  await page.waitForSelector(folderRow(leftWithActive) + ' .folder-toggle[aria-expanded="true"]');
+  assert.equal((await collected()).length, 2);
   await removeFolder(folderRow(activeOnly));
   await removeFolder(folderRow(leftWithActive));
 
   await page.evaluate(() => window.fixture.activate(1));
-  await page.click(collect);
+  await page.click(left);
   await contains('.status, .error:not([hidden])', '左侧没有可收纳的网页');
   await page.evaluate(() => window.fixture.activate(7));
-  await chooseScope('right');
-  await page.focus(collect);
+  await page.focus(right);
   await page.keyboard.press('Space');
   await contains('.status, .error:not([hidden])', '右侧没有可收纳的网页');
   assert.deepEqual((await folders()).map(batch => batch.id), ['legacy-empty']);
 
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
   await switchMatches(':focus-visible:not(:checked)');
   await page.keyboard.press('Space');
   await switchMatches(':focus-visible:checked');
@@ -129,18 +117,29 @@ try {
   await switchMatches(':focus-visible:not(:checked)');
 
   await page.evaluate(() => { window.fixture.activate(4); window.fixture.pauseNextCollect(); });
-  await chooseScope('left');
-  await page.waitForSelector(collect + '[aria-disabled="false"]');
+  await page.waitForSelector(left + '[aria-disabled="false"]');
   const beforeLeft = (await collected()).length;
-  await page.click(collect);
-  await page.waitForSelector(collect + '[aria-disabled="true"]:focus');
+  const leftPoint = await page.evaluate(selector => {
+    const rect = document.querySelector(selector).getBoundingClientRect();
+    return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+  }, left);
+  for (const clickCount of [1, 2]) {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page.cdp('Input.dispatchMouseEvent', {...leftPoint, type, button: 'left', clickCount});
+    }
+  }
+  await page.waitForSelector(left + '[aria-disabled="true"]:focus');
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.waitForSelector(right + ':focus');
+  await page.keyboard.press('Space');
   assert.deepEqual((await collected()).slice(beforeLeft), [{scope: 'left'}]);
   assert.equal((await folders()).length, 1);
   await page.evaluate(() => window.fixture.resumeCollect());
   await contains('.status', '跳过 1 个标签页');
   const leftFolder = await checkNewFolder('left', [1, 2, 3]);
   assert.deepEqual((await collected()).slice(beforeLeft), [{scope: 'left'}]);
+  await page.focus(left);
   await page.keyboard.press('Space');
   await contains('.status', '已收纳 3 个网页');
   const secondLeftFolder = await checkNewFolder('left', [1, 2, 3]);
@@ -149,15 +148,14 @@ try {
   await resize(460);
   await checkLayout(460);
   await page.waitForSelector('.tab-shelf[aria-busy="false"]');
-  await chooseScope('right');
   // A passive read starts before a new activation. The first click uses the live scope.
   await page.evaluate(() => {
     window.fixture.pauseNextRead();
     window.fixture.activate(2);
     window.fixture.activate(3, false);
   });
-  await page.waitForSelector('.tab-shelf[aria-busy="true"] ' + collect + '[aria-disabled="false"]');
-  await page.focus(collect);
+  await page.waitForSelector('.tab-shelf[aria-busy="true"] ' + right + '[aria-disabled="false"]');
+  await page.focus(right);
   await page.keyboard.press('Enter');
   await contains('.status', '已收纳 4 个网页');
   const rightFolder = await checkNewFolder('right', [4, 5, 6, 7]);
@@ -170,39 +168,27 @@ try {
 
   await resize(300);
   await page.click(legacy + ' .folder-toggle');
-  await chooseScope('window');
-  await page.fill(nameInput, '本轮研究');
   assert.equal((await collected()).length, 7);
-  await page.keyboard.press('Enter');
+  await page.click(collect);
   await contains('.status', '已收纳 7 个网页');
   const folder = await checkNewFolder('window', [1, 2, 3, 4, 5, 6, 7]);
   const saved = folderRow(folder);
-  await contains(saved + ' .folder-name', '本轮研究');
-  assert.equal(await page.evaluate(selector => document.querySelector(selector).value, nameInput), '');
+  await contains(saved + ' .folder-name', 'example.test');
+  assert.equal(Object.hasOwn((await folders())[0], 'name'), false);
   await capture('fixture-collect-saved-300');
   assert.equal((await folders()).length, 5);
   assert.deepEqual((await folders()).find(batch => batch.id === 'legacy-empty').pages, []);
   assert.deepEqual(await windowUrls(), originalTabs);
   assert.deepEqual(await collected(), [{scope: 'right', includeCurrent: true}, {scope: 'left', includeCurrent: true},
     {scope: 'left'}, {scope: 'right'},
-    {scope: 'left'}, {scope: 'left'}, {scope: 'right'}, {scope: 'window', name: '本轮研究'}]);
-  await page.fill(nameInput, '本轮研究');
-  await page.click(collect);
-  await contains('.collect-form .field-error', '目录名称已存在');
-  await page.waitForSelector(nameInput + '[aria-invalid="true"]:focus');
-  assert.equal(await page.evaluate(selector => document.querySelector(selector).value, nameInput), '本轮研究');
-  assert.equal(await batchCount(), 5);
-  await capture('fixture-collect-duplicate-300');
-  await page.fill(nameInput, '');
+    {scope: 'left'}, {scope: 'left'}, {scope: 'right'}, {scope: 'window'}]);
   await removeFolder(folderRow(rightFolder));
   await removeFolder(folderRow(secondLeftFolder));
   await removeFolder(folderRow(leftFolder));
   await page.reload();
-  await chooseScope('left');
   await switchMatches(':checked');
-  await chooseScope('window');
   await contains(saved + ' .folder-count', '7 页');
-  await contains(saved + ' .folder-name', '本轮研究');
+  await contains(saved + ' .folder-name', 'example.test');
   await page.focus(saved + ' .folder-toggle');
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.querySelector('.folder-toggle').getAttribute('aria-expanded')), 'false');
@@ -454,6 +440,30 @@ try {
   assert.equal(await batchCount(), 20);
   assert.ok((await folders()).some(({id}) => id === 'capacity-19'));
   assert.ok(!(await folders()).some(({id}) => id === 'capacity-18'));
+
+  await page.evaluate(() => window.fixture.seed([{
+    id: 'large', name: '大目录', at: Date.now(), scope: 'window',
+    pages: Array.from({length: 201}, (_, index) => ({title: '测试网页 ' + index, url: 'https://example.test/large/' + index})),
+  }]));
+  const large = folderRow('large');
+  const visiblePages = () => page.evaluate(selector => document.querySelectorAll(selector + ' .folder-tabs li').length, large);
+  await page.click(large + ' .folder-toggle');
+  await contains(large + ' .folder-paging', '1–100 / 201');
+  assert.equal(await visiblePages(), 100);
+  await page.click(large + ' button:has-text("下一页")');
+  await contains(large + ' .folder-paging', '101–200 / 201');
+  assert.equal(await visiblePages(), 100);
+  await page.click(large + ' button:has-text("下一页")');
+  await contains(large + ' .folder-paging', '201–201 / 201');
+  assert.equal(await visiblePages(), 1);
+  await page.waitForSelector(large + ' .tab-info:focus');
+  await page.keyboard.press('Enter');
+  await contains('.status', '已在后台打开 1 个网页');
+  assert.equal(await page.evaluate(() => window.fixture.opened.at(-1)), 'https://example.test/large/200');
+  await settled();
+  await page.click(large + ' button:has-text("上一页")');
+  await contains(large + ' .folder-paging', '101–200 / 201');
+  assert.equal((await folders())[0].pages.length, 201);
   console.log('TabShelf directory and native close receipt smoke passed');
 } finally {
   if (providedSpace === undefined) await task.finish({keep: []});

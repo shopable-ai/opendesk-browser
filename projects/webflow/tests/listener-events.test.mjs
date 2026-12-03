@@ -121,6 +121,41 @@ test('the Worker can distinguish attached observer and site readiness without an
  }finally{h.page.dispose();}
 });
 
+test('only the fixed Worker can hand an exact pending draft back once, including when readiness is unknown',async()=>{
+ const taskId='chatgpt.conversation.create',version='0.2.3';
+ const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===version);
+ const installation={version,manifestHash:release.manifestHash,contentHash:release.sourceHash,
+  scriptId:'task:'+taskId+':'+version,revision:1,installationId:randomUUID(),generation:1};
+ const worker={id:'extension',url:'chrome-extension://extension/sw.js'};
+ for(const confirmed of [true,false]){
+  const h=fixture({v2:true,installation,intentFields:{taskId,args:{prompt:' leading\n\ntrailing ',send:false}},
+   sendHook:(message,prepare)=>{
+    if(message.kind==='auto-task')return {ok:true,data:{...prepare(message),targetUrl:'https://chatgpt.com/',expiresAt:Date.now()+10000}};
+    if(message.kind==='background-ready')return {ok:true,data:{requestId:message.requestId,ready:true,draftOnce:confirmed}};
+   }});
+  try{
+   h.reply();await settle();
+   const {requestId,pendingAuto}=(await h.read()).data;
+   assert.equal(pendingAuto.scope.args.send,false);
+   const command={kind:'draft-once-handoff',requestId,handoffKey:randomUUID(),expiresAt:Date.now()+5000};
+   assert.equal(await h.receive(command),undefined,'a Side Panel runtime message cannot supply the Worker receipt');
+   assert.equal(await h.receive(command,{...worker,tab:{id:9}}),undefined);
+   assert.equal((await h.receive({...command,requestId:randomUUID()},worker)).ok,false);
+   assert.equal((await h.receive({...command,expiresAt:Date.now()},worker)).ok,false);
+   assert.equal((await h.receive({...command,expiresAt:Date.now()+30000},worker)).ok,false);
+   assert.deepEqual(h.sends.map(row=>row.kind),['auto-task']);
+   const receipt=await h.receive(command,worker);
+   assert.equal(receipt.ok,confirmed);
+   if(confirmed)assert.deepEqual(receipt.data,{requestId,ready:true,draftOnce:true});
+   else assert.match((await h.read()).data.status,/未确认启动/u);
+   assert.equal((await h.receive(command,worker)).ok,false);
+   await settle();
+   assert.deepEqual(h.sends.filter(row=>row.kind!=='auto-task'),[{
+    protocol:'opendesk.chatgpt.bridge.r12.v1',kind:'background-ready',requestId,handoffKey:command.handoffKey}]);
+  }finally{h.page.dispose();}
+ }
+});
+
 test('streaming mutations and untrusted sends cannot admit; completion can admit the witnessed turn once',async()=>{
  for(const trusted of [false,true]){
   const h=fixture();try{
@@ -165,6 +200,7 @@ test('an admission ACK deadline leaves one durable original request and never st
  }});
  const adapter=createChatGPTBackgroundAdapter({ledger,
   api:{webNavigation:{getFrame:async()=>({url,documentId:source.documentId})}},captureSource:async()=>source,
+  captureApplication:async()=>()=>{},
   ensureRunner:async()=>{runnerCalls++;},verifyTaskScope:async()=>({...manifest,installation}),
   verifyCandidate:async()=>({officialUserMessageId:'official-test-user'})});
  const h=fixture({v2:true,intentFields:{taskId,args},sendHook:async message=>{
@@ -391,7 +427,7 @@ test('real page observations correlate with the receiver projection after the or
   captureSource:async current=>{
    assert.equal(current.documentId,source.documentId);assert.equal(current.tab.id,source.tabId);assert.equal(current.url,url);
    return source;
-  },ensureRunner:async()=>{runnerCalls++;},
+  },captureApplication:async()=>()=>{},ensureRunner:async()=>{runnerCalls++;},
   verifyCandidate:async(_api,current,candidate)=>{
    assert.deepEqual(current,source);assert.equal(candidate.turnKey,'user-1');assert.equal(candidate.answerKey,'answer-1');
    assert.deepEqual(JSON.parse(candidate.text).args,args);verified++;
@@ -426,7 +462,8 @@ test('real page observations correlate with the receiver projection after the or
   const round=trusted.events.filter(event=>event.roundAlias===diagnosticLink.roundKey);
   assert.deepEqual(round.map(event=>[event.stage,event.status]),[
    ['witness','witnessed'],['reply','waiting-reply'],['reply','complete'],['protocol','recognized'],['send','attempted'],
-   ['receive','received'],['admission','pending-approval'],['ack','unconfirmed']
+   ['receive','received'],['parse','confirmed'],['registration','confirmed'],['match','confirmed'],
+   ['admission','pending-approval'],['ack','unconfirmed']
   ]);
   assert.ok(round.every(event=>event.requestId===requestId&&event.candidateAlias===diagnosticLink.candidateAlias));
   assert.doesNotMatch(JSON.stringify(trusted),/https:|wf-events|private test prompt|ACK unavailable/u);

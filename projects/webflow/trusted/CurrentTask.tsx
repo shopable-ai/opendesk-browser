@@ -256,6 +256,8 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
  const chatgptSendPending=chatgptPending&&!chatgptNoReturnPending&&!chatgptReturnDraftPending&&['0.2.0','0.2.1','0.2.2'].includes(session.pendingAuto.scope.installation?.version??'')&&
   session.pendingAuto.scope.args?.send===true;
  const chatgptDraftPending=chatgptPending&&!chatgptNoReturnPending&&!chatgptReturnDraftPending&&!chatgptSendPending;
+ const v2ApprovalEffect=chatgptNoReturnPending?(session.pendingAuto.scope.args.send?'B 发送，A 不回填':'B 拟稿，A 不回填'):
+  chatgptReturnDraftPending?'B 发送，A 仅拟稿':chatgptSendPending?'B 发送，A 回传':chatgptDraftPending?'仅拟稿':'执行本次任务';
  const options=!v2Pending&&session?.pendingAuto&&autoParameterOptions(tasks.find(task=>task.taskId===session.pendingAuto.scope?.taskId));
  const executionLabel={'prepared-account-unverified':'原 B 草稿已保留 · 账号待核验，尚未发送','not-started':'尚未执行',validating:'核验中',preparing:'准备中',starting:'正在启动',completed:'已完成',running:'执行中',stopping:'正在停止',failed:'执行失败',stopped:'已停止',paused_unknown:'已暂停，结果未知（UNKNOWN），请核对原请求',unknown:'结果未知（UNKNOWN），请核对原请求'};
  let currentStatus=session?.status;
@@ -327,7 +329,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
    {pendingReview&&<div className="od-surface od-surface--padded od-stack" aria-label="任务范围审核">
     <strong>待批准 · 尚未执行</strong>
     <p className="od-note">{v2Pending?
-     '首次审阅并批准固定网站、已安装版本和精确参数后，同范围新任务自动运行；参数或版本变化、撤销权限后仍需重新审阅。V2 不继承 V1 授权。':
+     '持续批准会执行本次任务并保存授权。后续任务的站点、安装版本及参数均匹配时会自动运行。范围改变或撤销后需要重新审阅。':
      options?'现有授权仅限固定输入或尚未批准此任务。可一次允许更换关键词，以后同范围自动执行。':
      '本任务的目标、参数或安装版本尚未获准。请审阅后执行。'}</p>
     <p className="od-body" style={{overflowWrap:'anywhere'}}>目标：{session.pendingAuto.scope.targetUrl}</p>
@@ -347,7 +349,10 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
     {options?<details className="od-disclosure od-disclosure--flat"><summary>高级：仅允许此关键词</summary>
      <p className="od-note">仅保存这组固定输入，并替换旧授权；下次换关键词仍需批准。</p>
      <Button disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent)}>批准此精确范围并执行</Button>
-    </details>:<Button variant="primary" disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent)}>{chatgptNoReturnPending?(session.pendingAuto.scope.args.send?'批准 B 单次执行 · 不回填':'批准 B 草稿 · 不回填'):chatgptReturnDraftPending?'批准 B 执行 · A 仅填草稿':chatgptSendPending?'批准 B 单次发送与原 A 单次回传':chatgptDraftPending?'批准此草稿范围':v2Pending?'批准此范围并自动执行':'批准此精确范围并执行'}</Button>}
+    </details>:<Button variant="primary" disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent)}>
+     {v2Pending?`持续批准 · ${v2ApprovalEffect}`:
+      chatgptSendPending?'批准 B 单次发送与原 A 单次回传':chatgptDraftPending?'批准此草稿范围':'批准此精确范围并执行'}
+    </Button>}
    </div>}
    {(session.actions?.cancel||session.actions?.run||session.actions?.view)&&<div className="od-toolbar" style={{flexWrap:'wrap'}}>
     {session.actions?.cancel&&action('cancel')}{session.actions?.run&&action('run')}{session.actions?.view&&action('view')}</div>}

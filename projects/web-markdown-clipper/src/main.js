@@ -56,7 +56,7 @@ const emptyHints=Object.freeze({
  article:'点击「提取当前文章」',
  selection:'请先在网页选中文字',
  quote:'先选择文字，再生成 Markdown 引用',
- link:'生成当前网页链接',region:'点击「点选网页区域」，然后在网页单击目标内容'
+ link:'生成当前网页链接',region:'选中的网页内容会显示在这里'
 });
 const actions=Object.freeze({article:'提取当前文章',selection:'提取选中文字',
  quote:'生成引用',link:'生成链接',region:'点选网页区域'});
@@ -189,9 +189,13 @@ function updateExportButtons(){
 }
 function updateFetchButton(){
  const button=q('clip-fetch');
- const label=mode==='region'?(extracting?'取消点选':results.region?'重新选择区域':'点选网页区域'):actions[mode];
+ const isRegion=mode==='region';
+ const label=isRegion?(extracting?'取消点选':results.region?'重新选择区域':'点选网页区域'):actions[mode];
  button.textContent=label;button.setAttribute('aria-label',label);
- button.disabled=saving||(extracting&&mode!=='region');
+ button.disabled=saving||(extracting&&!isRegion);
+ q('clip-region-instructions').hidden=!isRegion;
+ if(isRegion)button.setAttribute('aria-describedby','clip-region-instructions');
+ else button.removeAttribute('aria-describedby');
  for(const item of modes){
   item.setAttribute('aria-pressed',String(item.dataset.clipMode===mode));
   item.disabled=saving;

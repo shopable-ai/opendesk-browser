@@ -322,11 +322,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       // historical document/Worker epochs or hiding results after navigation.
       for (const run of deliveryRuns)
         if (permissionRemovals.slice(permissionEpoch).some(patterns => removedRunGrant(run, patterns))) denied.add(run.runId);
-      // Exact request lookups must not return unrelated historical Runs or
-      // full Result histories to the trusted Markdown reconciliation caller.
-      const returnedRuns=request.requestId?snapshot.runs.filter(row=>row.runId===snapshot.run?.runId):
-        snapshot.runs;
-      return {...snapshot,run:project(snapshot.run),runs:returnedRuns.map(project),
+      // Both lookup keys select the same scope, including the auxiliary Runs.
+      return {...snapshot,run:project(snapshot.run),runs:deliveryRuns.map(project),
         results:snapshot.results.filter(row=>!denied.has(row.runId)),resultDeliveryDenied:[...denied]};
     });
   }
@@ -361,7 +358,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       await new Promise(resolve => setTimeout(resolve, 25));
     }
   }
-  async function createOwned(run, host, sender) {
+  async function createOwned(run, host, sender, assertStartup) {
     const creationKey = `controller-create:${run.runId}`;
     const intent = await tx(RUN_WRITE, async transaction => {
       const current = await owner(transaction, await transaction.get(RUN_STORE, run.runId), host, sender, {active: true});
@@ -385,7 +382,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       await transaction.put(COMMAND_JOURNAL,journal,creationKey);
       return ready;
     });
-    try{createReady?.();}catch(error){
+    try{createReady?.();assertStartup?.();}catch(error){
       // A consumed proof is never refreshed/replayed. Record definite absence
       // because tabs.create has not been invoked, preserving the consumed proof.
       await tx(RUN_WRITE,async transaction=>{
@@ -423,6 +420,18 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       return ready;
     });
     navigateReady?.();
+    if(assertStartup){
+      try{assertStartup();}catch(error){
+        await tx(RUN_WRITE,async transaction=>{
+          const journal=await transaction.get(COMMAND_JOURNAL,creationKey);
+          invariant(journal?.state==='created'&&journal.tabId===created.id&&
+            journal.navigationState==='dispatched'&&journal.navigationSubmissionCount===1,EFFECT_UNKNOWN);
+          journal.navigationState='not-dispatched';journal.navigationSubmissionCount=0;
+          await transaction.put(COMMAND_JOURNAL,journal,creationKey);
+        });
+        throw error;
+      }
+    }
     await api.tabs.update(created.id, {url: run.startUrl});
     const observed = await waitDocument(run, created.id, {changedFrom: bootstrap.documentId});
     return {...observed, creationId: intent.creationId};
@@ -1210,18 +1219,18 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       return {requestId, state:'admitted', run:project(run)};
     }, [RUN_STORE, COMMAND_JOURNAL]);
   }
-  async function startControllerRun(request, sender) {
+  async function startControllerRun(request, sender, assertAdmission) {
     request=structuredClone(request);
     if(request?.taskPreparationId!==undefined)id(request.taskPreparationId);
     const operation=()=>request?.profile==='app-service'?prepareAppServiceRun(request,sender):
       withRecovery(request?.taskDelegation,sender,(lockedAppIds=[])=>request?.taskPreparationId?
-        withPreparationBinding(request.taskDelegation,()=>startControllerRunDelegated(request,sender),lockedAppIds):
-        withTaskDelegation(request?.taskDelegation,()=>startControllerRunDelegated(request,sender),lockedAppIds));
+        withPreparationBinding(request.taskDelegation,()=>startControllerRunDelegated(request,sender,assertAdmission),lockedAppIds):
+        withTaskDelegation(request?.taskDelegation,()=>startControllerRunDelegated(request,sender,assertAdmission),lockedAppIds));
     return request?.cloudRequestId&&cloud?.withStartupFailure?
       cloud.withStartupFailure(request,sender,'admission',operation):operation();
   }
-  async function startControllerRunDelegated(request, sender) {
-    return withRunAdmissionLock(()=>startControllerRunLocked(request,sender),{allowWithoutLocks:api!==globalThis.chrome});
+  async function startControllerRunDelegated(request, sender, assertAdmission) {
+    return withRunAdmissionLock(()=>startControllerRunLocked(request,sender,assertAdmission),{allowWithoutLocks:api!==globalThis.chrome});
   }
   async function withPageSourceFence(source,work){
     if(!source)return work(()=>{});
@@ -1238,7 +1247,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     try{return await work(()=>invariant(!changed,'E_DOCUMENT_STALE','Page approval source changed during admission'));}
     finally{for(const [event,listener]of events)event?.removeListener(listener);}
   }
-  async function startControllerRunLocked(request, sender) {
+  async function startControllerRunLocked(request, sender, assertAdmission) {
     selection(request.target);
     let changed = false;
     const target = request.target;
@@ -1270,7 +1279,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
           return row?pageApproval(row).pageSource:null;
         });
       }
-      return await withPageSourceFence(source,assertSource=>prepareControllerRun(request,sender,()=>{assertCandidate();assertSource();}));
+      return await withPageSourceFence(source,assertSource=>prepareControllerRun(request,sender,()=>{assertCandidate();assertSource();},assertAdmission));
     }
     finally { if (target.expectedWindowId !== undefined) for (const [event, listener] of fences) event?.removeListener(listener); }
   }
@@ -1321,7 +1330,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       });
     },{allowWithoutLocks:api!==globalThis.chrome})),lockedAppIds));
   }
-  async function prepareControllerRun(request, sender, assertCandidate) {
+  async function prepareControllerRun(request, sender, assertCandidate, assertAdmission) {
     const admissionStartedAt=now();
     // A single admission API supports exact saved revisions and immutable draft
     // snapshots. The original top-level saved request remains compatible.
@@ -1563,6 +1572,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         request.deadlineAt=now()+preparation.executionDeadlineMs;
         requestDigest=await digest(request,wireCanonicalOptions);
       }
+      assertAdmission?.();
       const runId = newId(), scriptId = isAppController?`app-controller:${variant.appId}`:isDraft ? `draft:${runId}` : saved.scriptId;
       const run = {tag: CONTROLLER_RUN_TAG, runId, namespace: namespace(host), principal: host.principal,
         registrationId: host.registrationId, hostDocumentId: host.hostDocumentId, hostInstanceId: host.hostInstanceId,
@@ -1622,18 +1632,25 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       if(preparation?.pageRequestId)await assertPageRequestInTransaction(transaction,preparation.pageRequestId,namespace(host),{submission:true});
       if(preparation)invariant(now()<preparation.expiresAt,CONTROLLER_TIMEOUT_ERROR);
       assertCandidate();
+      assertAdmission?.();
       return {run, pinned, duplicate: false};
     }, frozenSource ? stores : [...stores, 'scriptHeads', 'scriptRevisions', ...(isInstalledTask?['frameworkKV']:[])]);
     const run = admitted.run;
     if (admitted.duplicate) return {runId: run.runId, state: run.state, duplicate: true, runRevision: run.runRevision};
     try {
+      // If the commit acknowledgement crosses the approval cutoff, the
+      // original Run exists but cannot prove timely admission. Settle and
+      // retire it below before creating a tab or returning any Worker input.
+      assertAdmission?.();
+      const assertStartup=assertAdmission&&(()=>assertAdmission('startup'));
       const pinned = admitted.pinned;
       if(run.cloudRequestId){await cloud.permit(run);await cloud.start(run);}
-      if (!observed) observed = await createOwned(run, host, sender);
+      if (!observed) observed = await createOwned(run, host, sender, assertStartup);
       await verifyControllerTarget({api, target: observed, expectedUrl: request.target.expectedUrl, expectedWindowId:request.target.expectedWindowId});
-      return await tx(RUN_WRITE, async transaction => {
+      const ready=await tx(RUN_WRITE, async transaction => {
         const current = await owner(transaction, await transaction.get(RUN_STORE, run.runId), host, sender, {active: true});
         assertCandidate();
+        assertStartup?.();
         current.target = {...observed, targetSessionId: newId(), targetVersion: 1, mode: request.target.mode, browserSessionIncarnation: session};
         current.identity = {tag: CONTROLLER_RUN_TAG, runId: current.runId, hostInstanceId: host.hostInstanceId, hostDocumentId: host.hostDocumentId,
           ownerEpoch: current.ownerEpoch, scriptId: current.scriptId, revision: current.revision.revision, contentHash: current.contentHash, target: current.target};
@@ -1645,9 +1662,12 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         await transaction.put(RUN_STORE, current, current.runId);
         await lease(transaction, current);
         assertCandidate();
+        assertStartup?.();
         return {...project(current), sourceUtf8: frozenSource ? current.draftSourceUtf8 : pinned.revision.sourceUtf8,
           paramsWire: current.paramsWire};
       });
+      assertStartup?.();
+      return ready;
     } catch (error) {
       // No control realm has been created yet. Preserve uncertain creation facts;
       // the host can explicitly retire known targets without guessing absence.

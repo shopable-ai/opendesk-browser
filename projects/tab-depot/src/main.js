@@ -1,5 +1,6 @@
 import {FOLDER_NAME_LIMIT, RECENT_LIMIT, SCOPE_LABELS, folderName, folderTime} from '../trusted/contract.js';
 
+const PAGES_PER_VIEW = 100;
 const icons = {
   folder: ['M3 6.5h7l2 2H21v10H3z'],
   edit: ['m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM14.5 6l3.5 3.5'],
@@ -59,42 +60,34 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   const headerTitle = element('div', null, 'header-title');
   const headerActions = element('div', null, 'header-actions');
   headerTitle.hidden = Boolean(onSettingsBack);
-  const collectHeading = element('h3', '收纳当前窗口', 'collect-heading');
+  const collectTitle = element('div', null, 'collect-title');
+  const collectHeading = element('h3', '当前窗口', 'collect-heading');
   collectHeading.id = 'tab-shelf-collect-heading';
-  const collectForm = element('form', null, 'collect-form');
-  collectForm.setAttribute('aria-labelledby', collectHeading.id);
-  const fields = element('div', null, 'collect-fields');
-  const scopeLabel = element('label', '标签页范围');
-  const scopeSelect = element('select', null, 'collect-scope');
-  for (const [value, label] of [['window', '全部标签页'], ['left', '当前页左侧'], ['right', '当前页右侧']]) {
-    const option = element('option', label);
-    option.value = value;
-    scopeSelect.append(option);
-  }
-  scopeLabel.append(scopeSelect);
-  const nameLabel = element('label', '新目录名称');
-  const collectName = nameField('新目录名称');
-  collectName.id = 'tab-shelf-collect-name';
-  collectName.placeholder = '留空自动命名';
-  nameLabel.append(collectName);
-  fields.append(scopeLabel, nameLabel);
-  const {row: includeSetting, input: includeSwitch} = switchRow('包含当前标签页', 'collect-include');
-  includeSwitch.checked = true;
-  includeSetting.hidden = true;
-  scopeSelect.addEventListener('change', () => { includeSetting.hidden = scopeSelect.value === 'window'; });
-  const collect = element('button', '收纳到新目录', 'collect-submit primary');
-  collect.type = 'submit';
+  const rangeHint = element('p', '左右以当前标签页为界', 'collect-hint');
+  rangeHint.id = 'tab-shelf-collect-range-hint';
+  collectTitle.append(collectHeading, rangeHint);
+  const collectActions = element('div', null, 'collect-actions');
+  collectActions.setAttribute('role', 'group');
+  collectActions.setAttribute('aria-labelledby', collectHeading.id);
   const capacityHint = element('p', null, 'collect-hint');
   capacityHint.id = 'tab-shelf-capacity-hint';
   capacityHint.hidden = true;
-  const collectHint = element('p', '原标签页保持打开', 'collect-hint');
-  collectHint.id = 'tab-shelf-collect-hint';
-  collect.setAttribute('aria-describedby', collectHint.id + ' ' + capacityHint.id);
-  collectForm.append(fields, includeSetting);
-  const showCollectNameError = formFeedback(collectForm, collectName);
-  collectForm.append(capacityHint, collect, collectHint);
+  const collectButtons = new Map();
+  for (const [scope, label] of [['window', '收纳全部'], ['left', '收纳左侧'], ['right', '收纳右侧']]) {
+    const button = element('button', label, 'collect-action');
+    button.dataset.collect = scope;
+    button.setAttribute('aria-describedby', scope === 'window' ? capacityHint.id : rangeHint.id + ' ' + capacityHint.id);
+    button.addEventListener('click', event => {
+      if (event.detail <= 1 && button.getAttribute('aria-disabled') === 'false') void collectScope(scope);
+    });
+    collectActions.append(button);
+    collectButtons.set(scope, button);
+  }
+  const collectAll = collectButtons.get('window');
+  const {row: includeSetting, input: includeSwitch} = switchRow('左右收纳时包含当前标签页', 'collect-include');
+  includeSwitch.checked = true;
   headerTitle.append(back, heading, settingsButton);
-  headerActions.append(collectHeading, collectForm);
+  headerActions.append(collectTitle, collectActions, includeSetting, capacityHint);
   header.append(headerTitle, headerActions);
 
   const settings = element('section', null, 'settings directory-main');
@@ -139,7 +132,7 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   let openBlankAfterMenu = true;
   let loaded = false, busy = false, pendingRead = false, explicitRead = false, skipReadResult = false;
   let suspended = false, queued = false;
-  let expanded = null, menuError = null, restoreReceiptId = null;
+  let expanded = null, pageStart = 0, menuError = null, restoreReceiptId = null;
   let closeReceipt = null, recoverError = false;
   let changingMenu = false, checkingMenu = false, menuRevision = 0;
   let menuReadRequired = false;
@@ -164,8 +157,8 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     const awaitingCloseRead = closeNeedsRead();
     const controlsBlocked = busy || pendingRead || blocked;
     const collectBlocked = busy || blocked || explicitRead;
-    collect.setAttribute('aria-disabled', String(collectBlocked));
-    scopeSelect.disabled = includeSwitch.disabled = collectName.readOnly = collectBlocked;
+    for (const button of collectButtons.values()) button.setAttribute('aria-disabled', String(collectBlocked));
+    includeSwitch.disabled = collectBlocked;
     menuSwitch.setAttribute('aria-disabled', String(controlsBlocked || changingMenu || menuReadRequired || (!menuEnabled && awaitingCloseRead)));
     grantMenu.setAttribute('aria-disabled', String(controlsBlocked || changingMenu || menuReadRequired || awaitingCloseRead));
     readMenuAgain.setAttribute('aria-disabled', String(controlsBlocked || checkingMenu));
@@ -278,10 +271,11 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   }
 
   function focusFolder(id, selector) {
-    (folderControl(id, selector) ?? folderControl(id) ?? list.querySelector('.folder-toggle') ?? collect).focus();
+    (folderControl(id, selector) ?? folderControl(id) ?? list.querySelector('.folder-toggle') ?? collectAll).focus();
   }
 
   function setExpanded(id) {
+    if (expanded !== id) pageStart = 0;
     expanded = id;
     renderList();
   }
@@ -361,7 +355,10 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     capacityHint.textContent = !atCapacity ? '' : batches.some(folder => !Object.hasOwn(folder, 'name'))
       ? '已达 ' + RECENT_LIMIT + ' 个目录。继续收纳会替换最早的未命名目录。'
       : '已达 ' + RECENT_LIMIT + ' 个目录。请先整理现有目录。';
-    if (expanded && !batches.some(folder => folder.id === expanded)) expanded = null;
+    if (expanded && !batches.some(folder => folder.id === expanded)) {
+      expanded = null;
+      pageStart = 0;
+    }
     if (editing && !batches.some(folder => folder.id === editing.batchId)) editing = null;
     const active = root.activeElement ?? doc.activeElement;
     const activeFolder = active?.closest('[data-folder]')?.dataset.folder;
@@ -442,8 +439,11 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
         head.append(actions);
       }
       if (opened && pages.length) {
+        pageStart = Math.min(pageStart, Math.floor((pages.length - 1) / PAGES_PER_VIEW) * PAGES_PER_VIEW);
+        const pageEnd = Math.min(pageStart + PAGES_PER_VIEW, pages.length);
         const links = element('ul', null, 'folder-tabs');
-        pages.forEach((page, index) => {
+        for (let index = pageStart; index < pageEnd; index++) {
+          const page = pages[index];
           const line = element('li', null, 'tab');
           const host = new URL(page.url).hostname;
           const favicon = element('span', host[0].toUpperCase(), 'favicon');
@@ -459,8 +459,25 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
           button.addEventListener('click', () => void restorePages(folder, index, button));
           line.append(button);
           links.append(line);
-        });
+        }
         contents.append(links);
+        if (pages.length > PAGES_PER_VIEW) {
+          const paging = element('div', null, 'folder-paging');
+          const previous = element('button', '上一页');
+          const next = element('button', '下一页');
+          previous.disabled = pageStart === 0;
+          next.disabled = pageEnd === pages.length;
+          for (const [button, offset] of [[previous, -PAGES_PER_VIEW], [next, PAGES_PER_VIEW]]) {
+            button.addEventListener('click', () => {
+              pageStart += offset;
+              renderList();
+              focusFolder(id, '.tab-info');
+            });
+          }
+          const range = element('span', (pageStart + 1) + '–' + pageEnd + ' / ' + pages.length);
+          paging.append(previous, range, next);
+          contents.prepend(paging);
+        }
       } else if (opened) {
         contents.append(element('p', '此目录没有网页', 'folder-empty'));
       }
@@ -608,38 +625,24 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     }
   }
 
-  collectForm.addEventListener('keydown', event => {
-    if (event.repeat && (event.key === 'Enter' || (event.key === ' ' && event.target === collect))) event.preventDefault();
+  collectActions.addEventListener('keydown', event => {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
   });
-  collect.addEventListener('click', event => {
-    const active = root.activeElement ?? doc.activeElement;
-    if (event.detail > 1 || (event.detail === 0 && active === scopeSelect)) event.preventDefault();
-  });
-  collectForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (collect.getAttribute('aria-disabled') === 'true') return;
-    const scope = scopeSelect.value;
+  async function collectScope(scope) {
     const payload = {scope};
     if (scope !== 'window' && includeSwitch.checked) payload.includeCurrent = true;
-    const name = collectName.value.trim();
-    if (name) payload.name = name;
     await run(async () => {
-      showCollectNameError();
       announce('正在收纳网页…', false);
       const result = await request('collect', payload);
       if (disposed) return;
-      collectName.value = '';
       batches = result.batches;
       setExpanded(result.batchId);
       main.scrollTop = 0;
       announce('已收纳 ' + result.saved + ' 个网页 · ' + folderName(batches.find(folder => folder.id === result.batchId)) +
         (result.skipped ? '，跳过 ' + result.skipped + ' 个标签页。' : ''), false);
-    }, {collecting: true, onError(message, code) {
-      if (code === 'E_FOLDER_NAME') showCollectNameError(message);
-      else showError(message);
-    }});
-    if (!disposed && recoverError && collectForm.contains(root.activeElement ?? doc.activeElement)) refresh.focus();
-  });
+    }, {collecting: true});
+    if (!disposed && recoverError && headerActions.contains(root.activeElement ?? doc.activeElement)) refresh.focus();
+  }
   settingsButton.addEventListener('click', () => showSettings(true));
   back.addEventListener('click', leaveSettings);
   async function changeMenu(event, enabled, grantPermission = false) {
@@ -695,11 +698,11 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     await read({explicit: true});
     const active = root.activeElement ?? doc.activeElement;
     if (!disposed && refresh.hidden && (active === doc.body || active === root.host)) {
-      (settings.hidden ? collect : menuSwitch).focus();
+      (settings.hidden ? collectAll : menuSwitch).focus();
     }
   });
   app.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.isComposing || busy || collectForm.contains(event.target)) return;
+    if (event.key !== 'Escape' || event.isComposing || busy || headerActions.contains(event.target)) return;
     if (!settings.hidden) leaveSettings();
     else if (editing) finishRename(editing.batchId);
     else if (expanded) { const id = expanded; setExpanded(null); focusFolder(id); }

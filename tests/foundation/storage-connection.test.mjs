@@ -10,11 +10,17 @@ function engine() {
   const list = values => Object.assign([...values], {contains: name => values.includes(name)});
   let rows = Object.fromEntries(names.map(name => [name, new Map()]));
   const connections = [], opens = [];
-  let missing = false, version = 2, badSchema = false, duringValidation;
+  let missing = false, version = 2, badSchema = false, duringValidation, nextOpenError;
   const factory = {open(name, requestedVersion) {
     opens.push({name, requestedVersion});
     const request = {};
     setImmediate(() => {
+      if (nextOpenError) {
+        request.error = nextOpenError;
+        nextOpenError = null;
+        request.onerror?.();
+        return;
+      }
       if (missing) {
         request.transaction = {abort() {
           request.error = new DOMException('Missing database', 'AbortError');
@@ -90,6 +96,8 @@ function engine() {
   return {factory, connections, opens,
     get current() { return connections.at(-1); },
     remove() { missing = true; },
+    restore() { missing = false; },
+    failNextOpen(error) { nextOpenError = error; },
     upgrade() { version++; },
     duringValidation(observe) { duringValidation = observe; },
     breakSchema() { badSchema = true; }
@@ -141,6 +149,32 @@ test('silent native close rejects the current request without work, then reconne
   assert.equal(e.opens.length, 2);
   assert.equal(await read(storage), undefined);
   assert.equal(e.opens.length, 3);
+  storage.close();
+});
+
+test('a read whose native transaction never started reconnects and runs once', async () => {
+  const e = engine(), storage = await open(e);
+  const installation = {installationId: 'same-installation', generation: 7, enabled: false, config: {label: 'saved'}};
+  await storage.transaction(['frameworkKV'], 'readwrite', tx => tx.put('frameworkKV', installation, 'install'));
+  e.current.silentClose = true;
+  let executions = 0;
+  const result = await storage.transaction(['frameworkKV'], 'readonly', tx => {
+    executions++;
+    return tx.get('frameworkKV', 'install');
+  });
+  assert.deepEqual(result, installation);
+  assert.equal(executions, 1);
+  assert.equal(e.opens.length, 3);
+  storage.close();
+});
+
+test('an unresolved existing database probe never attempts a versioned create', async () => {
+  const e = engine();
+  e.failNextOpen(new DOMException('Storage temporarily unavailable', 'UnknownError'));
+  await assert.rejects(open(e), {code: 'E_VERSION'});
+  assert.deepEqual(e.opens.map(row => row.requestedVersion), [undefined]);
+  const storage = await open(e);
+  assert.equal(storage.readOnly, false);
   storage.close();
 });
 
@@ -219,15 +253,29 @@ test('close before a pending backup starts retires the backup as well', async ()
 });
 
 test('reconnect refuses missing, upgraded or incompatible databases before installation work', async () => {
-  for (const change of [e => e.remove(), e => e.upgrade(), e => e.breakSchema()]) {
+  for (const [change, code] of [[e => e.remove(), 'E_STORAGE_MISSING'],
+    [e => e.upgrade(), 'E_VERSION'], [e => e.breakSchema(), 'E_VERSION']]) {
     const e = engine(), storage = await open(e);
     e.current.forceClose(); change(e);
     let executions = 0;
-    await assert.rejects(storage.transaction(['frameworkKV'], 'readwrite', () => { executions++; }), {code: 'E_VERSION'});
+    await assert.rejects(storage.transaction(['frameworkKV'], 'readwrite', () => { executions++; }), {code});
     assert.equal(executions, 0);
     assert.equal(e.opens.at(-1).requestedVersion, undefined);
     storage.close();
   }
+});
+
+test('a later read finds the original installation after the database becomes available', async () => {
+  const e = engine(), storage = await open(e);
+  const installation = {installationId: 'original', generation: 3, enabled: true, config: ['original']};
+  await storage.transaction(['frameworkKV'], 'readwrite', tx => tx.put('frameworkKV', installation, 'install'));
+  e.current.forceClose();
+  e.remove();
+  await assert.rejects(read(storage), {code: 'E_STORAGE_MISSING'});
+  e.restore();
+  assert.deepEqual(await read(storage), installation);
+  assert.deepEqual(e.opens.slice(2).map(row => row.requestedVersion), [undefined, undefined]);
+  storage.close();
 });
 
 test('raw backup can reconnect, while storage errors retain native type and quota classification', async () => {

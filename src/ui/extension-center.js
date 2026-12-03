@@ -70,7 +70,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   const errorText=error=>error?.uiMessageKey?t(error.uiMessageKey):String(error?.message||error);
   const dataErrorText=reads=>{
     const errors=reads.filter(row=>!row.updateDeferred);
-    const failure=errors.length?t('readFailed')+errors.map(row=>t(row.key)+errorText(row.error)).join('；'):'';
+    const failure=errors.length?t('readFailed')+errors.map(row=>t(row.key)+
+      (row.error?.code==='E_STORAGE_MISSING'?t('installationDatabaseMissing'):errorText(row.error))).join('；'):'';
     return [failure,reads.length!==errors.length?t('pageReadUpdateDeferred'):''].filter(Boolean).join(' ');
   };
   const scrollText=(key,params={})=>scrollNavigationText(language(),key,params);
@@ -448,7 +449,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     statusOrigin=origin;
     extensionList.renderStatus({text:typeof value==='function'?value():value,state,
       pageReadOnly:origin==='read'&&(dataError?.length===1?dataError[0].key==='pagesError':!dataError&&pageUpdatePending),
-      onRetry:origin==='read'&&hasLoaded&&dataError?.some(row=>row.updateDeferred)?retryRead:null});
+      onRetry:origin==='read'&&hasLoaded&&dataError?retryRead:null});
   };
   function showReadStatus(){
     const errors=dataError;
@@ -633,9 +634,27 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       };
       menuItems.push({id:actionId,label,onClick:activate});
     };
+    if(pinStateKnown&&row.stateKnown!==false){
+      const pinned=pinnedKeys.has(row.key);
+      add(t(pinned?'unpinAction':'pinAction'),event=>{void setExtensionPinned(row,!pinned,event);},pinned?'unpin':'pin');
+    }
     if(row.kind==='app'){
-      if(!row.queueProduct&&row.stateKnown!==false&&typeof sidebarTools.toggleEnabled==='function')
-        add(row.enabled?t('disableApp'):t('enableApp'),event=>{
+      if(row.stateKnown!==false)
+        add(t('settingsAction'),()=>{backIfNeeded();openAppSettings(row,'more');},'settings');
+      if(row.queueReviewRelease)
+        add(t('reviewUpdateAction'),event=>{void reviewQueueProduct(row,event);},'queue-review');
+      else if(row.update&&row.release)add(t('reviewUpdateAction'),event=>openReview(row.key,event),'update');
+    }else if(row.kind==='page'){
+      add(t(pageUpdateAction(row)),()=>openPageUpdateReview(row),'update');
+      add(t('developAction'),()=>{if(taskWorkbench.navigate('develop')!==false)backIfNeeded();},'develop');
+    }
+    if(row.queueProduct)add('管理发送队列',()=>openDetail(key,'more'),'queue-manage');
+    else if(row.kind==='app'&&row.stateKnown===false)
+      add(t('refreshTrusted'),event=>{if(event?.isTrusted===true)void refresh();},'refresh-status');
+    if(row.stateKnown!==false&&!row.queueProduct)
+      add(t('uninstallAction'),event=>openListUninstallReview(row.key,event),'uninstall');
+    if(row.kind==='app'&&!row.queueProduct&&row.stateKnown!==false&&typeof sidebarTools.toggleEnabled==='function'){
+      add(row.enabled?t('disableApp'):t('enableApp'),event=>{
           if(pendingKey)return;
           // Dispatch under the originating trusted click, before any Promise
           // or await; the original Sidebar Host keeps package/epoch/draft authority.
@@ -668,28 +687,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
             if(selectedKey)renderDetail();
             else restoreRowFocus(row.key,'more');
           })();
-        },'toggle');
-      if(row.stateKnown!==false)
-        add(t('settingsAction'),()=>{backIfNeeded();openAppSettings(row,'more');},'settings');
-      if(row.queueReviewRelease)
-        add(t('reviewUpdateAction'),event=>{void reviewQueueProduct(row,event);},'queue-review');
-      else if(row.update&&row.release)add(t('reviewUpdateAction'),event=>openReview(row.key,event),'update');
-    }else if(row.kind==='page'){
-      if(row.stateKnown!==false&&!pageRequiresInstallReview(row.record.installed))add(pageActionLabel(row.record.installed,true),
+      },'toggle');
+    }else if(row.kind==='page'&&row.stateKnown!==false&&!pageRequiresInstallReview(row.record.installed)){
+      add(pageActionLabel(row.record.installed,true),
         event=>{void togglePage(row,event);},'toggle');
-      add(t(pageUpdateAction(row)),()=>openPageUpdateReview(row),'update');
-      add(t('developAction'),()=>{if(taskWorkbench.navigate('develop')!==false)backIfNeeded();},'develop');
     }
-    if(row.queueProduct)add('管理发送队列',()=>openDetail(key,'more'),'queue-manage');
-    else if(row.kind==='app'&&row.stateKnown===false)
-      add(t('refreshTrusted'),event=>{if(event?.isTrusted===true)void refresh();},'refresh-status');
-    // Keep the destructive uninstall action last for existing keyboard End behavior.
-    if(pinStateKnown&&row.stateKnown!==false){
-      const pinned=pinnedKeys.has(row.key);
-      add(t(pinned?'unpinAction':'pinAction'),event=>{void setExtensionPinned(row,!pinned,event);},pinned?'unpin':'pin');
-    }
-    if(row.stateKnown!==false&&!row.queueProduct)
-      add(t('uninstallAction'),event=>openListUninstallReview(row.key,event),'uninstall');
     extensionList.renderRowMenu(menuItems,{
       key,title:titleOf(row),trigger,onClose:closeRowMenu
     });

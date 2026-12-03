@@ -1,0 +1,269 @@
+# WF-20261203-R10 · Web Flow 双入口设计候选
+
+按 UTF-8 全文取 SHA-256。适用于 OpenDesk Browser 持续开发阶段的「我的」和固定 Web Flow V2，修订 [R4 对应决策](../docs/product-contract.zh-CN.md#决策与取舍)。复用原 Authority、Controller、RunHost、Trigger Ledger 与 Durable Result。正式发布、旧回填复验、全矩阵和运行表现评分延期。独立设计分与实施凭证分开，四位各至少 95 且所有实施阻塞有同候选实证后才冻结。
+
+## 用户操作
+
+「仅本次拟稿」的审阅卡显示两个有名称的截止。第一项「最晚可启动」在审阅前按原 Request 截止展示上界，明确点击后另受最多 120 秒接纳窗口限制。原批准读回后显示权威 approvalExpiresAt。第二项「正文最晚可回看」按原 Request 的正文硬截止，可能晚于可启动截止。权限撤回可提前结束回看。E15 用两个不同截止核对日期与剩余量，分别在启动截止后尝试接纳（零新 Run）和已成功完成后仍受权的正文窗口内查回原 Result。
+
+原审批卡直接提供「查看本次拟稿」，展开同候选 revision 冻结的全文及空白、安装名称／taskId／版本、确定的 B 目标与本次站点范围，旁边保留效果、期限与原请求引用。只在原可信面板同一授权响应内渲染，保留首尾空格和空行，不记诊断日志。正文、身份或 revision 无法读回时说明原因、禁用批准，原轮改变使旧按钮和挑战同时失效。「仅本次拟稿」确认前可读到完整冻结参数，批准和实际 B Fill 使用同 revision 的原参数。E15 对读效果相同而正文及空白不同的两条审阅卡、各自实际写入与旧卡零许可/Run 的反例。
+
+1. **「我的」拟稿。** 用户用 Chrome 原生入口开一个普通独立调试窗，在该窗非 ChatGPT 启动页打开「我的 → 已安装任务 → ChatGPT 新对话 → 参数与运行」。核对 0.2.3 及「将新建独立网页」，只运行一次 `send:false`。按原运行引用读回同一个 Run 和 Result，证明 B 草稿逐字一致、零发送，B 交还后仍可复查。
+2. **Web Flow。** 用户在官网 A 提交一次明确获准的新需求，固定 Content 见证当前轮，只收同轮唯一完整 V2 围栏。Worker 复核来源、解析并唯一匹配，再持久化待审 Request。原侧栏「运行与授权 → 当前任务」显示本次拟稿审阅及同卡的发送、回填和期限。使用说明、空态及批准卡对齐这一入口。可复用的持续授权有独立的范围设置和操作。
+3. **查回。** 「当前任务」在原 Request 持久化且当前来源可读时显示可直接复制的稳定「请求引用」，旁边可进入「查询原请求」。收据无需记录聊天内容。侧栏重开后在可信历史按该引用选中同源多条中的原项，再点「查看完整结果」。手动从「我的」原运行结果入口查原 Run。用原 deadlineAt 判定运行中，至原截止加 30 秒仍无证据就标未观测；有已派发未知效果时显示 UNKNOWN，只查原项。
+
+首轮审批卡显示「仅本次拟稿」「B 只拟稿，不发送」「A 不回填」及可读正文截止，旁边有「拒绝本次」。回执保留原引用：「已拒绝 · 未运行」「批准已失效 · 未派发」须有原账本确证，提供查看原因；重复显示「本次已处理」，指回原项；已有派发但效果未知显示「动作可能已经发生 · 查原请求」，只留查询或原停止。截止加 30 秒后「查询原请求」按原证据显示「截止后未取得回执」及最后已证阶段，或「已派发，结果未知」及已证的动作类型，均只读。
+
+Web Flow「当前任务」收到原 `completed + draft-prepared/readbackConfirmed + not-required + released` 时，显示「B 草稿已准备 · 未发送 · A 未回填」「资源已释放」及「查询原请求」。原 Run 必须为 running、持有原槽、未启退役且原 B 有效，才提供「查看执行页面」。转为 pending/0 即隐藏按钮，已在途的查看只按原操作对账，E03 用同 Run 验证此转换。已证交还后，原 B 仍在 A 窗且身份当前可验时显示「请在原窗口手动切换到已交还的草稿标签」。分别核对 B 仍在、已导航、已关或身份未证。后面三种显示「原草稿标签不可验证」，仍可按引用读取原允许结果。已释放视图和历史查回都不激活、不重建 B。若同一 Result 已持久化但退役未证，则显示「结果已保存 · 等待退役确认」，只在原 Result 已证拟稿时加「B 草稿已准备 · 未发送」。
+
+交接有两条独立事实。原定向 API 已调用仅显示「已发出交接」，原因果凭证被同 A background-ready 核销才显示「原页面已收到交接」。若权威账本确证未接纳，附「未启动运行」。未证则显示「运行状态未知 · 查询原请求」，保留最后已证事实。验收将实际操作、可见回执、同一原引用及许可/交接/Run/B/Send 增量放进一张收据。
+
+| 最早停止点 | 可信使用者看到的状态与动作 |
+|---|---|
+| 回复还在流式输出或当前轮候选未完整 | 「等待本轮回复完成」。到原观察期限仍未完成，显示「本轮指令不完整 · 查看本次诊断」，提示回原 A 检查围栏。 |
+| 同一轮多个完整围栏或无法唯一见证原轮 | 「本轮指令有歧义 · 查看本次诊断」，提示在 A 检查该轮内容。 |
+| 唯一候选无已启、已审核的匹配 | 「没有可用的已安装任务」，从原安装管理查看候选 taskId 的可见状态。 |
+| 安装身份冲突或多匹配 | 「无法确认唯一安装」，从原安装管理核对版本与状态，保留匹配失败原因。 |
+| 已持久待审、尚无许可 | 「拒绝本次」只作废该原请求，返回「已拒绝 · 未运行」。 |
+| 从未批准的候选跨过原审阅截止 | 原卡禁用批准并显示「审阅已到期 · 未运行」，保留有权读取的原引用。用仍开着的旧卡再点、关闭重开各一次，许可、handoff、Run 和 B 增量为零。 |
+| 许可已写，实际 handoff 尚未派发 | 「取消本次授权」使原许可及未用交接凭证失效。确证零派发时显示「授权已取消 · 未派发」。 |
+| 已派发 handoff 或接纳状态未知 | 使用原停止链。先作废原许可并尝试停止已知原 Run，未观测效果保留 UNKNOWN。权威确证无 Run 才显示「未启动」。停止仅阻止原 Run 的后续受保护动作。 |
+| Authority 已接纳，初始化明确失败 | 两入口显示「运行已接纳 · 初始化失败」，附 B 创建、首导航、绑定或 Worker 初始化的安全失败阶段及原项入口，分别显示待退役或已释放。各做一次 E09 失败注入，原引用唯一查回同 Run/Result，零补 start/Worker。 |
+| 原槽待退役，新请求无法开始 | 「上一运行正在释放资源 · 查看原运行」，只从原作用域读取允许的安全引用。Web Flow 保留原新请求及期限，展示「等待资源」或到期终止。手动入口无原点击接纳时保留参数、禁用运行，提示先查上一项状态。 |
+
+前四项通过固定 Content、Worker、当前任务及原诊断表达，批准入口、Run 和 B 的增量均为零。只有独立新事件且用户授权当次 A 提交，才从 A 开新尝试。拿不到原账本或停止 ACK 时保留原引用和「停止待确认」。同 Run 的停止终态或未启动的权威回执到达后更新状态。重复点击返回原状态。
+
+原 Ledger 的持久记录与「可审批」分两步。首次占用原候选键用于防重和查证，只记原引用及安全状态，待审卡不可操作。固定 Worker 做原轮完整唯一、顶层来源、应用注册和安装的最终复验，持原 fence 和卡片 revision 在原串行边界标记可审阅，发布卡片。停点、写入未知或末次复验失败仅投影当时允许的安全引用和原因，不能发挑战。迟到点击必须再次校验当前原文档/原轮、可审阅状态、卡 revision 和同作用域。E15 在首次账本持久化与最终复验之间分别切换原轮、原文档和安装，检查原引用、可审批卡、迟到 RPC、许可、handoff、Run 和 B 都无未经授权增量。
+
+精确匹配旧持续 grant 的候选也必须先通过同一原轮复验标记。早期 grant 匹配仅在原键保留候选状态，实际有效授权、handoff、arm、claim 都检验原文档/轮次及其最终复验 revision；任何写入不明或换代使标记不可用。用合法持续授权分别注入占键后的切轮、导航、换代，要求零 handoff、有效 arm、claim、Run、B，再用独立未变化候选证原授权只推进一次。
+
+原槽待退役时，手动可见 Host 在原结果已保存且命令门已封后显示「关闭本次运行所在侧栏，再打开查询释放结果」。受保护的新请求在原槽确证释放前不跨接纳边界。手动由用户重新确认原参数并对新请求点击一次，已排队且仍有效的 Web Flow 新请求沿现有队列继续；已过期的显示「授权已到期 · 未运行」。E09/E13 验上述可见提示、原 Result 不变及一次释放，新旧请求的点击和派发分别计数。
+
+「我的」原结果显示「草稿已准备」和「查看本次草稿」。只在原 Run 已交还且 Chrome 复核 retainedTarget 的原 window/tab/document 时启用。该可信动作仅选择原普通标签，变窗、导航或关闭显示「原草稿标签不可验证」，继续显示原结果。E01 对照同窗多个标签，点击只选原 B，零新标签及 Run。
+
+接纳尚未观测时，先用原批准记录的 approvalExpiresAt 加 30 秒作为仅有许可／交接的观察上限；若原持久 dispatcher 凭证已有精确原 start.deadlineAt，改用该截止加 30 秒，有 Run 后以其原 deadlineAt 为准。上限只结束观察，状态为「截止后未取得准入回执」，有未知派发时另标未知；迟到的原 Run 可被同引用只读查出，不能自动新开。手动起始读回使用同次原开始记录的 deadlineAt，丢 ACK 同理。
+
+手动的可信同步点击收据在等待 client.ready 前固定原 requestId 与同次 start.deadlineAt。即便 Broker 原 start 记录未取得，也用该原 deadlineAt 加 30 秒收束 UI 观察，显示「点击已记录 · 启动回执未取得」及原引用。只有原权威账本或精确派发键能证明未启动和本地解占。隔离样本阻断这次从点击到 Broker 的原回执，不能补派。另将官网回复观察上限定为真实 A 可信起始提交起 180 秒，独立于从原许可、start 或 Run 截止起的准入观察。收据记所用权威截止及起算事件。
+
+实际输入沿用[双入口复跑手册的固定向量](execution-chain-reproduction-20261203.zh-CN.md#固定输入与最小命令)。该手册早期版本的审批、固定准入观察秒数和冻结先后作为历史。当前复跑期限、准入门和冻结判定按本候选。事件首轮用新 candidateId、`send:false` 和 `returnMode:none`。B 拟稿，A 除获准的起始提交外零程序写入和回传。官网 B 的 `send:true` 使用另一新候选并另获该次明确授权。夹具已证单次提交和完整回答。Developer 模拟复用可信解析和匹配，只出安全投影，零业务写入、Run、B 和发送。
+
+## D-02 · 可信窗口及 B 绑定
+
+| 入口 | 创建和归属 | 继续凭证与失败停止点 |
+|---|---|---|
+| M1「我的」 | 用户创建调试窗。原可信 Side Panel 在真实上下文调用 windows.getCurrent()，Worker 用真实 SIDE_PANEL document、当前注册及 Chrome 确认的普通窗口与选中起始页建可信绑定。原 Authority 依该绑定停放 B。 | 原创建意图、Chrome 创建回执与 B 首次顶层绑定均证明同一 windowId。A 留原窗，启动页不借用。窗、标签、文档不符或证据不明时停在创建前或已派发只读对账，零后续写入。B 交还后用户可手动选择。 |
+| M3 Web Flow | Browser Worker 从原 Content sender 与 Chrome 当前顶层 A 导出窗口，并在同一 Request 持久绑定。仍由原 Offscreen 托管。Authority 在 A 窗建 owned 后台 B，默认 A 保持选中及原系统前台。 | 同 R/Host/slot/B 的实际原窗凭证。A 经证明已启动后关闭，仅在 B 原身份及权限仍有效时可继续。关窗导致 B 失联按原动作对账，零补建。 |
+
+用原 owned 入口，强制放置身份从可信 Host/A 导出并随原 Run 与 creation journal 保存，网页参数、调用方自报 windowId、最近活动窗均不参与取值。保留既有 borrowed Current Page 的 active 谓词。新 owned 分支调用 `tabs.create({windowId, active:false})`，查 Chrome 回执、bootstrap 和 B 顶层文档的原 tab.windowId。占槽先于创建，原 B 首次绑定先于脚本命令。核对 windowId/tabId/frameId:0/documentId/targetSessionId/targetVersion/origin/browserSessionIncarnation；捕获 detach/replace/remove、关窗和导航。错窗、移窗或首写前身份不符即停。原 Run 管理中的 B 不移窗。Authority/Controller owner 持有目标合同，②连固定事件入口，①保有脚本，④取原生证据。现有 owned 只传 active:false，且现有 expectedWindowId 会要求该标签 active。[已有可核侧栏](../../../src/ui/current-page-target.js#L200) · [创建](../../../src/platform/host/controller-methods.js#L367) · [目标检查](../../../src/platform/target/index.js#L39)
+
+Web Flow 同时持久绑定原 A 的 windowId、documentId、浏览器会话及源 placement epoch。接收后订阅到的原 A detach/attach 会递增并持久作废旧放置，即使移回原窗、URL 未变。创建前已知变化使 create 零派发。若创建已派发才观测到移窗或无法定序，则用原 creationId 只查原动作，最多退休原 B，停在首次导航或业务动作前，禁止移动目标或新建。已起 Worker 的原 A 移窗同样使下一条动作失效，不套用 A 关闭的 close-only 例外。E13 分别验移出未回、移出又移回、事件迟到，记录原 A/B 窗、证据裁决和 create/navigation/业务差量。单纯切换活动窗口不更改已认证的放置身份。
+
+Worker 按原 port 的 documentId/URL 求唯一 SIDE_PANEL，核对当前注册、hostInstance 及浏览器 session。原 context.windowId、固定侧栏 windows.getCurrent()、该窗选中启动页/tab/top document 一致才建可信绑定。Chrome 全局面板和 windowId=-1 需通过已有面板上下文能力预检，无法确认原面板文档与窗口唯一对应时停于预检。原生开调试窗之前订阅 windows.onCreated，关联其原回执与原绑定。另做两扇普通窗的焦点切换对照，从原可信窗口作出的点击后焦点切换不应改变 B 的放置，另一面板文档不得提交原绑定。M1 正常主验收的焦点门槛以 E01W/E11 统一判据为准。焦点变化对照独立执行。[已有侧栏原生窗校验](../../../src/marketplace/intent.js#L268)
+
+查「我的」本次草稿时，可信面板以原 Authority 已释放且交还的原 retainedTarget 为唯一目标。从验证开始订阅原 tab 移窗、导航、关闭，读取原 tab.windowId 和顶层 documentId。最后一次真实读回与原 `tabs.update({active:true})` 调用之间在同一同步执行段核对已有失效、窗口身份和代次。此时已知失效记 `not-dispatched`，原 native 激活差量为零。E01 为移窗、导航和关闭各留一例。Chrome 激活按 tabId 受理，读回与调用无法原子绑定 window/document。若实际调用后才观察到失效（包括迟到事件无法定序），或 ACK 丢失，记录一次原派发及「打开结果待确认」，只查询原 operationId 与原标签，不选替代标签或补发。仅原调用回执及同 window/tab/document 活动结果均可证且无未决变更时显示已打开。另用已调用后变化、ACK 丢失及同窗多标签对照分别验一次派发、零补发。
+
+预检窗口归属不唯一时，「我的」原参数区显示「无法确认当前侧栏所属窗口」，禁用运行。用户关闭该侧栏，在自己新建的普通调试窗的非 ChatGPT 启动页从 Chrome 原入口重新打开侧栏，再点现有的「重新检查」。刷新只重查绑定；失败继续禁用且零 B/Run/写入。用两窗和全局面板报告 -1 的样本验证。
+
+owned B 的独立原窗谓词用在每次有副作用的命令的实际 native 派发、导航换代和交还；借用 Current Page 继续用 active 校验。attach/detach/replace/remove 同步改变 placement epoch，移出再移回同样失效。导航仍按原受控顶层文档交接，但须保持原窗口和 placement epoch。失配零下一副作用、不执行错误交还，身份不明走原保留/隔离。验绑定后首次写入前移窗、拟稿后 Send 前移窗、移出又移回、导航换代及交还前移窗。已派发仅凭原效果对账。
+
+**移窗的裁决边界。** 浏览器没有把 tab.windowId 与 Locator 写入合成原子操作。最后一次真实 tab/document/placement 读回通过，在原 Chrome/native API 调用的同步交接前最后校验本 Worker 同一 placement epoch；已收到 detach/attach/replace 的同步失效则在日记记 not-dispatched，零 API 调用。实际调用后才观测到移窗，或调用前后无法确定顺序，按原 operationId、Chrome 回执和效果查证，不能把动作标零；必要时保留 effect_unknown。已知移出又移回也拒绝下一条命令。隔离复查最后读回之前、读回后到 API 调用之前、实际调用后收到事件三个时点，同时查 Fill/Send 计数及原 B。
+
+## E01W/E03/E11 · ④ 的被动复跑
+
+按同一观察约定做有界 E03 回环、无暂停回环拟稿、官网。E03 用专属原生测试 Profile 与原回环工具，记录网络策略及至少两个外部对照，证明非回环出站受阻。单次 response hold 最长 15 秒且早于原 deadline。原持槽且 B 在 A 窗时点一次「查看执行页面」，应只让同窗 B 变活动标签，OS 前台进程和窗口保持原值；退休后原入口不可用。E01W/E11 正常流程不使用 hold，E11 不手动切换或点「查看执行页面」。Ego 先执行 `ego-browser skill`，仅④操作共享 Ego；既有原生隔离专项保留其配置。以下是取证约定，合流的只读观察器与 AX 能力仍需④同原 owner 落地预检。
+
+| 步骤 | 采集与判据 |
+|---|---|
+| 1. 确认候选与就绪 | 记录观察器源 SHA-256、候选文档 SHA-256、实际开发 revision/扩展 ID、Chrome/Ego 版本、Profile/TaskSpace 与安装六元组。开窗前可信 Chrome 侧先订阅 windows.onCreated、tabs.onCreated/onActivated/onUpdated/onAttached/onDetached/onReplaced/onRemoved、windows.onFocusChanged/onRemoved、webNavigation.onCommitted，基线采唯一 SIDE_PANEL context、A/启动页及各窗 selected tab。Mac 侧读 NSWorkspace.frontmostApplication，订阅应用激活与原浏览器 PID 的 AXFocusedWindowChanged。以同 PID 的 AX 窗口几何、候选窗口数量及 Chrome 窗口坐标唯一映射；有歧义停于预检。每流输出 ready、序号、单调时钟校准区间、断线标记。 |
+| 2. 首次绑定 | 从原 Authority 只读投影取 creationId、原 slot、首次 target commit；Chrome onCreated 与原 bootstrap token、tabs.get 和 webNavigation.getAllFrames 证明原 tab/window/top document。E03 隔离回环若复用旧 harness 只复用其只读目标映射和账本查询，禁启旧 headless/暂停配置。Chrome documentId 由 Chrome 原 API 提供。输出 authority-bound 与 native-top-document，关联同一 Run。 |
+| 3. 首次写入 | 从现有受控 driver 与原命令边界观察同一个 B 的空 composer 读回、首个 Locator 写入派发与回执，记录原 operationId、目标代次、document、空值及期望向量逐字相等布尔量。原源序列证持槽绑定、空 composer 早于首写，读回证实际写入；两端完整事件流覆盖该区间。E11 原 A 选中且原 OS 窗口前台。CDP 的页面焦点只作辅助。无采集能力、错过首写、时间区间有空窗、活动窗映射不唯一或碰到身份变更则未观测或失败。 |
+| 4. 结账 | 查同一原 Run、Result、释放和 B 交还；保存 A 与启动页前后、B/Run/写/Send/A 回传差量。去敏后停观测，按手册仅清理自有已交还资源。回环与官网证据分别存，官网复用已过无暂停回环预检的观察器哈希。 |
+
+只读观察不暂停 Worker、不打开 DevTools 面板、不激活 B、不写页面。正文和凭证不进日志。现有 harness 可以复用，缺少同候选观察收据时保持开放。[已有回环入口](../../../artifacts/webflow-r11-dev-01a230a9/native-dev-paragraph.mjs) · [原生验证工具](../../../tests/framework/k5-controller-product-native.mjs) · [运行中激活](../../../src/native-agent/webflow-execution-view.js#L13)
+
+**原生回环启动约定。** ④ 仅为既有 Side Panel/AX 原生专项复用历史脚本的 CFT 固定版本、受审快照加载及临时独享 user-data-dir，以本机有窗进程启动，保留其 PID/Profile/扩展 ID/构建哈希；移除旧 headless 参数，将 CDP 自动附着设为 waitForDebuggerOnStart:false（官网不用 CDP）。用已审核的隔离网络入口把该 Profile 的浏览器出站限制为回环，保留策略关联的 PID/Profile、实际 Chromium net-log 或受控代理的拒绝计数。可使用本轮专有的回环拒绝代理配合浏览器禁用非代理 UDP/QUIC，并用原环境出站防护验证全非回环；仅有 resolver 规则或只有 HTTP 代理不足以宣称全网络隔离。回环服务端正常、授权的外部测试域名、非本地直接地址各一次，逐项核对在该 PID/策略下：回环成功、其他两项目的拒绝。实际能力不成立则止于原生预检。手动及官网主路径继续用④持有的现有浏览器和连续开发环境。[旧专项启动配置，仅作来源](../../../artifacts/webflow-r11-dev-01a230a9/native-dev-paragraph.mjs#L244)
+
+**观察器允许的动作。** ④ 在专用任务窗口固定实际 revision、浏览器 PID、侧栏、回环 Profile 或官网 TaskSpace。Chrome 侧只开可信事件和只读 get/getContexts/getAllFrames、原 Authority 投影，绑定后只看 A/启动页及原 B，不启用通用 CDP Runtime.evaluate、Debugger 或跨目标 DOM 读取。AX 只读本浏览器 PID 焦点窗及其通知，无输入或切换。回环对照记录生效网络规则、同 Profile 回环成功、外部 DNS 域名及外部直接地址均在连接阶段拒绝；外部对照不发业务内容。以同观察器哈希过范围拒绝、无暂停回环与官网预检。
+
+**取证的精确顺序。** 先做一次预检可控焦点切换，确认 Chrome active/window 和 AX 两流能捕获预期转移并回到基线。开窗前两个观察源均 ready 并订阅 windows.onCreated。原 Task 的最后一次写前 editor.inputValue 预期为空，记录它的原 operationId。紧接着把该原 operationId、首个 fill 操作 ID、后续 inputValue 的原 ID 加入同一 B 目标代次和首写关联键。记录三个由 driver 发出的边界：空值的已读回、实际 native fill 派发、同 B 写后读回。权威源用单调序号证三者顺序，写后读回跟首写 ID 关联；不靠最终草稿猜时点。跨流用往返同步产生的时间区间：仅当两区间严格分离才称某事件先于另一事件；焦点/激活变动的区间碰到原点击至首写观测窗的任一边界，或事件序列/心跳有缺口，一律未观测。只有从点击前到写后完整覆盖、两头快照一致且无可能落入边界的活动/焦点变动，才可断言 E01W 的启动页或 E11 的 A 保持前台。报告不记录正文或凭据。[Task 真实前后读回](../../../task-packs/chatgpt.conversation.create/src/chatgpt-conversation-create-v0.2.3.js#L21)
+
+**观察窗与结账。** M1 起于固定可信侧栏在「运行任务」同步手势中记录的原 manual requestId；面板在该手势内分配原 ID 后带入原 RunHost，不额外分配第二请求。E11 起于固定侧栏「仅本次拟稿」的可信同步手势，日志关联原 R 和当前审阅 revision；A 的起始提交另有候选引用，不用作 E11 的该区间起点。原侧栏观测器以单调钟记录两类点击收据并与 Chrome/AX 时钟校准，缺原点击收据即未观测。窗口止于同 B 写后原 inputValue 读回，再取两端最终快照与流结束水位。每个事件源须证其队列已被消费到写后采样水位并覆盖完整区间；普通连接在线、静默或接收端连续序号不足以证明完整。隔离预检在区间内执行切走再切回，至少一端延迟交付越过写后，以可信源事件时间将转移纳入窗口。无法证源时间或排空有界时，最迟原截止加 30 秒归未观测，不能从首尾一致宣称连续前台。
+
+Chrome 和 AX 分别记录能力、源时间类型、独立时钟、可靠水位或缺项。每个可证明时点记录实际 Chrome 选中 tab 与真实 AX 前台窗（前置、同 B 写后及返回交还时）。跨流无法对齐则逐流报告。只提供回调收包时间或焦点快照的 API 可取离散证据，连续前台写为「未观测」。延迟切走并返回的对照须记录转移或明示能力缺失，首尾相同无权得出连续前台结论。已证的 B 放置、首写关联、零程序激活及离散焦点仍可分别结账。
+
+E01W/E11 的主判据是原窗放置、B 的首次绑定到写后读回、原生离散时点的正确窗口及 tab、零程序激活，以及独立延迟切走再返回对照。正常主样本如确证有过切走或 tab/窗变化，则本条主样本不通过，即使末尾返回或操作来自用户。误激活、原窗错误、任一必取离散时点缺证或省略对照也保持阻塞。若这些主判据和反例均完整，平台仅缺可靠源时间或排空水位且没有已证主样本切走，主样本可通过，连续前台字段及其能力限制明确记「未观测」。两个同首尾样本必须分别得到「主判据通过，连续未观测」与「主样本发现切走，不通过」。
+
+零程序激活由实际派发而非 `onActivated` 缺席证明。⑤段对已审产品路径在最后一次原 native 调用处计 `tabs.update(active:true)`、创建活动标签、`windows.update(focused:true)` 等原激活/前台请求，记录原 Run 或同原 operationId、目标及调用/回执顺序。无法确认原链涉及的派发边界全覆盖时，零调用未观测。E01W/E11 主样本要求从入口手势到写后读回零此类程序调用。E03 点击「查看执行页面」只允许同原 B 一次激活派发，零另窗聚焦、零补派。反例向专属已活动标签发一次当前态不变的调用，计数须增加，即使事件与最终状态不变。
+
+固定回环入口由④在原 Web Flow 原生夹具入口落地 `node projects/webflow/tests/generic-product-chromium.mjs --webflow-window-draft <同候选快照目录>`，该模式是 R9 实施项，待脚本实跑才能引用回执。单例配置只吃开发候选快照、原无暂停观察器及三个网络对照地址，固定调用手册的两条拟稿向量，V2 使用独立新 candidateId、`send:false/returnMode:none`。入口启动时输出候选 revision、快照与观察器摘要、隔离策略 ID/摘要、PID/Profile 及回环域名/外域名/外部地址三项探测回执，候选或隔离不符在用户路径前停。E01W/E11 段关闭所有 hold 和调试等待，E03 独立模式才用受控回环响应 hold，仍不暂停浏览器线程。旧原生采集工具只取确认过的原生只读投影。
+
+两入口均先用原结果、原 cleanup 证实同 Run `released / releaseCount:1` 和 B 交还，再完成交还后查回。随后④按原 windowId/tabId/documentId 复验专用任务资源，只清理同例且确认仍属于该例的 B、启动页或独立回环窗口，官网 A 与共享 Profile 内其他资源由用户保留。每个测试清理回执记录同 Run、安全资源标识、尝试/ACK/复查时间及 `closed | retained | unknown`，以及保留原因、观察订阅解除、回环 server/Profile 退出。身份或关闭效果未知时不再操作该目标，标明接手人。Authority 的一次 release 和测试是否关闭标签分别存证。
+
+首写日志的逐字比较仅在可信观察端内存进行，持久化只存空值已证、精确相等布尔量、原 ID、目标代次和序号。生产/官网观察导出不含任何可反推草稿的长度、稳定 hash/HMAC、原文、候选输入或响应正文；测试固定向量在其用例文件单独可见。
+
+首写以原 native-driver 的最终 locatorCommit 为派发证据。记录父 Locator operationId、每次实际 commit 的 dispatchId、action、scrollOnly、原 target/version/document，以及第一次 `action=fill,scrollOnly=false` 的调用与写后读回。视口外 composer 对照要求先滚动、后一次写入。另一个隔离对照在滚动后使原目标失效，证零实际写入派发。进度日志或 scrollOnly 均不能充当首写。
+
+## D-03/E15 · 一次审批、拒绝与撤权
+
+从原可信 CurrentTask → controlBridge → Worker Gate 执行。复验真实审阅点击、原 R、原 A/候选、安装六元组及冻结 scope（协议、任务、入口 origin/URL、规范化 args、returnMode）。原 Gate 串行事务比较当前政策/撤权和原待审行，只在该 Request 写 `v2Authorization`、原 policy epoch、许可 ID、期限及 approved 状态。settings/enabled/grants/epoch 的原值、其持久化写计数均保持原样。一次许可不可借给第二请求；既有明确持续批准单独处理。`checkAuto` 中已有单次读取逻辑，可信写、下游校验及失效仍要验证。[现行持续写入](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L520) · [可信控制](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L761)
+
+Worker 无法从普通 Chrome 消息证明 DOM isTrusted。可信来源沿固定编译 Side Panel。Worker 为原卡发短时挑战，绑定同真实 port、registration/host document、当前卡片 revision、原 Request/pin/scope/action。原静态按钮在同步的 isTrusted 且 navigator.userActivation.isActive 时使用仅内部可达的发送器立即提交当前挑战，不对普通 RPC、扩展脚本桥、网页和沙箱开放。Worker 用原 Ledger 串行写边界核验挑战绑定和当前卡，再消费一次并落许可；端口销毁及卡片变化使挑战作废。nonce 只代替可重放请求，不冒充浏览器手势认证。验真实点击/键盘、合成事件、普通侧栏 RPC、另一张卡、旧挑战和重复。单次记录写原 Request 的 V2 标识，以及原授权分流所需的同请求 permit ID/epoch，零持续 grant 或 policy 写入。
+
+全局暂停是两种 V2 启动的硬否决。原 Gate 把初始合法空设置（`enabled:false, epoch:0, grants:{}` 且无撤权围栏）作为逐条审阅，只可点原卡「仅本次」。已启用时沿当前可信 scope 受审。`enabled:false` 且已有变更代次时视为已暂停或无法安全识别旧设置，显示「全局已暂停」并封新许可。设置不可读、非初始关闭状态、撤权恢复围栏在场时一律不签发、不交接、不接纳。按钮一直不写 settings/grants/epoch。用户从原设置显式暂停时立即同步废止该代许可，并持久改变原 epoch；随后重启或恢复也不会复活旧许可。E15/E13 在合法初始状态、主动暂停后、批准后 handoff 前、handoff 后准入前、实际 Fill/Send 前，以及恢复/重启各验一次。区分允许的显式设置操作写入与仅本次按钮自身的零设置写入。
+
+原持久许可成功读回后，负责撤权和定向发送的同一可信 Worker 在实际派发前同步复验原 document/许可/政策与安装 fence。失效信号同步拒绝旧 fence，最后检查与调用定向发送之间无业务 await。定向原 documentId 的 handoff 只能一次。A 的 background-ready 仍须该 document 和同一许可，再 arm/ensureRunner。只观察到许可写入或 handoff ACK 丢失时只读查原手势、许可、原交接和 arm。②与原授权/UI owner 实施，③核对状态，④取实载收据。
+
+原 Gate 的 handoff 和 arm 是原 R 各一次的推进。交接前占用序号并读回，再由实际发送方在同一任务最后同步校验原 document/permit/安装 fence。读取失败、写后至派发前撤权零 handoff 且不释放序号重发。原 background-ready 进入同一串行 Ledger 的 arm 写路径，原行复验 permit/期限/pin/document/同步撤权代次后才占用一次 webReady。最后检查与发出写入之间无 await；写已经发出后失效时不启动 runner，追记失效并按原栅栏拒绝 claim，分别保留物理 armed 位和有效 arm。屏障在最后复验前后测撤权、到期和换代，要求失效先行时零有效 arm、ensureRunner、claim、Run、B。
+
+原 handoff 在原 R 序号下附一次 CSPRNG 回执凭证，明文只随定向发送给原 A 的固定 Content。Ledger 只存该凭证摘要、原 document/permit/序号/session 和期限，不经任何日志或查询投影。A 的 background-ready 必须回送同一凭证；真实 Chrome sender 和原原子 arm 边界同时复核并一次核销。只有原消息已到 A 才可能提供凭证，发送意图或仅确认许可不能 arm。原 handoff ACK 丢失但原回执确证送达可正常接续；回执丢失/写入未知时按原 R 查并保留 UNKNOWN，重启只读原消费状态，零补 handoff，旧凭证不能用于新请求或新文档。
+
+| 动作 | 真凭证及停点 |
+|---|---|
+| 一次批准 | 原 R 的许可 ID、期限、原 epoch、pin 和 scope；批准前零 Run/B/Send，后恰一 handoff，读原账本和重启后的 settings/grants/epoch 全值。相同 scope 的新候选在无适用持续授权时仍待审。 |
+| 重复、错身份、显式拒绝 | 重复返回原安全终态或稳定重复原因，零新许可/交接/Run。错 request/pin/scope 拒绝且原行不变。显式拒绝持久绑定原 R，零许可/交接/Run/B/Send。 |
+| 撤权、换代、到期、写入或读回未知 | 写前失败零许可；写后到实际 handoff 前失效零 handoff/Run/B。已跨派发边界读原账本和计数，拒绝下一受保护动作。重启不复活旧许可。 |
+
+E13 的全局暂停用现有持续批准（匹配且已启用）基线。取消本次、精确撤权、换代、关闭双序与 ACK 丢失用隔离的一次许可，初始无适用持续 grant；另设旧持续批准对照。每例独立 R/Host，保存原设置、许可和动作差量。
+
+E15 的取消用隔离屏障停在原许可已持久、handoff 尚未派发，真实侧栏原卡先显示同引用的「取消本次授权」。④ 从该卡做一次可信点击并读回原许可作废，再释放屏障，核对原 handoff、Run、B 和 Send 差量为零，以及长期设置写入计数原样。另制 handoff 已先派发的样本，原卡进「停止待确认」或只读查询，按已证明的原阶段记录，不能显示未派发。仅在账本注入取消不通过 UI 样本。
+
+领取回执沿用原许可的绝对 `approvalExpiresAt`，原 Authority 依据经验证的账本记录读取该值。接纳等待及队列重试沿用该截止。以同一原接纳事务检查原 requestId、原 dispatch key、安装、权威许可代次和当前服务端时间，在首次接纳写入前复验期限。E13 在 claim 确认后、接纳写入提交前持屏障，跨原期限后释放，以原拒绝或同事务 abort 证明零 Run、槽、B 和 Worker。已写未落定的事务在可中止阶段尝试 abort；若已提交但无法证明先于到期，保留原 Run 与不确定性，封 B/Worker/脚本动作，识别并退休原项。
+
+开放 B 创建及 Worker 启动门的充分凭证是原写事务的正向 oncomplete 由该 Authority 在同一可信时钟的原许可截止前观察，而且原许可与来源围栏仍有效。凭证绑定原事务/dispatch key/Run 和观测时间，重启后只消费这一原凭证。E13 的跨期写场景分别验 deadline 前 oncomplete、原 onabort 与零接纳、写入后跨期才收到 oncomplete。最后一例即使读到原 Run，也只有同一安全终态/退役，B、Worker、业务派发均零。领取时刻和最后写入时刻不能提供这一凭证。
+
+原 Gate 在短串行段验原行、许可、Host、安装 pin/scope 和 dispatch key，然后传给同 Worker 内的 Broker/Authority 一个不可外部构造的单次准入凭证。只携带原身份和截止，加可同步核验的来源、权限、安装及 policy fence。Gate 在调用或等待 Authority 之前释放自己的队列。Authority 同 admission key 的 origin transaction 内凭该原凭证做最后守卫，不排队回读 Gate。只有同 Worker 的原 Chrome 生命周期监听器同步失效相应 fence，并向原活跃事务调原受限 abort。事务退出撤销 abort 句柄。Gate 先验证、事务前收到关闭、事务活跃时收到关闭三处留同序回执，存储异常不能代替 native onabort。
+
+
+原 start journal 的 B/Worker 门初值为封闭。Authority 在原 oncomplete 同步记录观察时间，再将上段匹配凭证落回同一 admission key，写成功和重验之前保持封闭。进程在提交后、凭证持久化前消失时，新 Worker 以原 Run 已存在、门仍闭结算和清理原项。零 create、首次导航、Worker、业务调用。E13 故障例分别读取原已提交 Run 和缺失凭证、同 Result 与一次释放。
+
+每条有副作用的 Fill/Send 在原 Controller 操作取得目标校验后，实际进入原 native 调用的最后一个同步执行段再校验撤权、安装、目标代次和当前时间。跨层 await 后的最后 dispatch guard 仍须验证这些原身份。撤销当次、原范围撤回、Chrome 权限变更或安装换代的信号一经观察，立即使对应 Run 的命令门失效，并经原 Authority 账本持续生效。新 Worker 遇到缺失或无法验证的代次先停。仅关闭 A 的 `none` 续跑分支持有原已启动及 close-only 证明，也须通过硬撤权检查。E13 分别在一次拟稿 Fill 前和独立已授权的 Send 前注入硬撤权，读原命令 journal、实际 native 调用计数、B 页面计数及终态。到派发前已知撤权时该动作的调用、页面差量均为零；已派发且效果不明时只查该动作原键，零补发。
+
+准入最晚可启动期限只限形成有效接纳。已在期限内确证接纳后，原 Run 的执行截止采用原 Authority deadlineAt，并继续受原动作授权与硬撤权围栏约束。正文硬截止独立生效。隔离 E13 分别在合法接纳后、受权 Fill 前和独立获准 Send 前跨越原准入截止，在原 run deadlineAt 之前且所有动作权限有效时，只允许同次原动作一次。再以原 run deadlineAt 已过或硬撤权先到为对照，要求该动作零派发，已知未派发存原停止/超时 Result 并正常退役，已派发未知按原命令和 Run 对账。
+
+现有沙箱只检查 Task 参数及目标。为防同一文档的用户编辑竞态，原 Controller 在安装 pin 及原业务意图核准后，将受审站点 adapter 的闭合 composer 条件带入实际目标文档的可信 locatorCommit。Web Flow 保有站点选择器与内容条件，通用提交保留原 token/唯一元素/文档及派发门，只消费固定受审条件，无外部脚本或新任意执行面。Fill 的确认条件是原 composer 唯一、空、无附件、无生成、无 IME 输入。Send 还需独立可信授权、原文逐字等于预览并核对无附件、无 IME 和当前控制可操作。条件在实际 setter/文本编辑命令或点击前同步读回，无 await；Fill 若先 focus，因 focus handler 可同步改变内容，必须再次读回。已有用户输入、内容/附件失配或输入状态无法确证时终止同一 Locator 动作，驱动区分已滚动或 focus 与实际正文写入/点击，不走通用重试。E13 在最后脚本读与 commit 前、及 Fill focus handler 内分别注入编辑、附件和组合输入变化，证用户内容保留、写入和发送零差量。已实际调用但回执未知继续按原操作对账。此要求覆盖两个入口的同一受审任务。
+
+## T3 · A 关闭与原 Authority 接纳
+
+以 Browser Worker 观察到原 Chrome 关闭事件与原 Authority 接纳提交的顺序裁决。来源由原 Ledger/Chrome 提供，接入既有来源 fence 和 Authority 接纳事务：关闭事件在事务前同步使 guard 失效；在原 Run/slot/start journal 写事务活跃时直接尝试 abort，成功回滚三项；若事务已提交且不可撤销，读原 journal 确定 Authority 先接纳。事务结束回调排队时点、物理关闭但 Worker 未收到事件的时点，以及 controllerSubmitted 都不能代替提交结果。Worker 重建或回执不明时先查原记录。保留导航与显式撤权的独立否决语义。[原接纳写入](../../../src/platform/host/controller-methods.js#L1560) · [前置 Gate](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L449)
+
+| E13 顺序 | 继续或停止时的回执 |
+|---|---|
+| 关闭先被 Worker 看到 | 分别在事务前和事务已写待提交设屏障。记录原 R 的拒绝、事务回滚或权威零接纳、slot 无该 Run、Run/B/Worker/脚本命令/Send 零差量。证据中断标 UNKNOWN。 |
+| Authority 先提交 | 原 Request/registration/host document/安装一致，同原 start journal、唯一 Run/resultId 和原 slot。只有 none 且原 Worker 启动证据已登记时可继续原 B。接纳后但未签发一次 Worker 启动许可时关闭，则拒绝签发。B 尚未派发则停止建 B，已经派发则只对账和退休原 B；启动许可已发但物理创建未证的分支见下。覆盖已接纳未建 B、首次绑定后 ACK 丢失、已起 Worker 三种证据。 |
+
+S4 接纳后，以同一原 Authority 的一次 Worker 启动和原 Worker 确认为另两个边界。仅原 Offscreen 已收到 start ACK 后以原 Run/Host/ownerEpoch/R 请求启动许可，该许可由原 Run 串行写边界持久消费并受来源关闭/撤回守卫。原 Offscreen 仅构造 sandbox 一次，返回可信 bound/worker-created 证据。Authority 只在有该原凭证、原启动证明已经登记且早于观察到 A 关闭时，允许 none 继续原 B；在该证明之前保持原业务命令关闭。关闭先于发证时零新 Worker；许可已经发出而物理创建/ACK 未知时只对账本次启动和退休，零业务命令，不把物理创建数写成零。加测 ACK 已到未取许可、许可已发而启动证明未到两序。原存储层提供只供该接纳事务使用的受限 abort 及 committed/aborted 回执。
+
+原 RunHost 扣住 `controller.execute`，原 Sandbox 的 `bound/worker-created` 只确认资源绑定。原 Authority 登记回执绑定原 R/Run、Host、ownerEpoch、一次启动凭证及最新撤权代次，RunHost 收到完整、当前的 ACK 后才一次调用 execute。Authority 在实际命令入口也检查该原执行授权。登记 ACK 不明时只从原 Authority 读取/退休，绑定回执、迟到消息或新 Host 都不补 execute。E13 在 bound 与 ACK 间关闭 A、撤权、丢 ACK，联读实际 Worker 创建、execute 和第一条 Controller 命令。未证放行的例子后两项为零。A 在原放行证据之后关闭的 none 样本继续原 Run，仍受硬撤权与 B 身份围栏。
+
+接纳之后将 B 的创建和首次导航作为两个独立 Chrome 派发。A 关闭在创建前被观测，记 create not-dispatched，B 为零；原 tabs.create 已发、A 关闭先于 tabs.update，保留原 create 结果，记 navigation not-dispatched，退休原可确认 bootstrap；首次导航已发再观察到 A 关闭，仅读原 create/navigation journal 与实际 B/顶层文档回执并退休。三组都须证明零业务命令。未知哪个浏览器边界先发生时按原副作用停留 UNKNOWN。E13 用原 creationId 分别取 create、navigation 的双计数。
+
+②与原 Authority owner 在真实 Broker 路由取两序原账本、Run、slot、B/create、Worker 和命令计数，③投影，④只读核对实际候选。
+
+## S4/S6 · 原 start fence 与 Worker 退役
+
+RunHost 仅在自己确实已发原 start、具 `reconcileAdmission` 且回复 UNKNOWN 时发原 fence 请求。真实 Broker 完成 Host 和原 R/pin/scope 验证后交给原 Authority dispatcher。仅接收方确认收到并验证该实际 start 后，在原 commandJournal 写 dispatcher-received，绑定原 registrationId/host instance/document/browser session、requestId 和规范化 start 摘要。Broker 仅写意图后未交付或接手证据不明，只读 UNKNOWN。接手记录早于实际接纳事务；后者核对同一接手记录，以同一 admission key 与 fence 串行裁决。确定拒绝写原 rejected，禁止把已知拒绝转换为未知恢复。收到 fence 时重新核对原派发键、原 Host 与原 R、无确定拒绝。Authority 在原 admission key 的原子事务返回已提交的原 Run 或证明 not-admitted 并封迟到接纳。换 Host、仅领取、最终拒绝、仅自报 UNKNOWN 均不能写 fence；无可信派发键保持只读。接纳但 start ACK 丢失时只对账/退休原项，零新 Worker 和补 start。E09 注入实际 Broker 的仅领取、复验拒绝、派发意图已存但 dispatcher 未收、dispatcher 收到尚未接纳、接纳后丢 ACK、换 Host、重复 fence；比较 journal/slot 和副作用计数。现有入口夹具在 start 之前也能通过核验，仍需收紧。[原 RunHost](../../../src/run-host.js#L84) · [原 Broker](../../../src/platform/host/broker.js#L237) · [现有夹具](../tests/chatgpt-background-ingress.test.mjs#L218)
+
+真实 Broker 的原 dispatcher 记录绑定两个入口。Web Flow 多验原 Offscreen R、permit、scope 和安装 pin；「我的」按原可信侧栏 registration/document/session、可信手势的原手动 requestId、同一 dispatch key 和原安装 pin。原手动入口已有 RunHost 对账方法，两条各丢一次 start ACK 并交叉 Host 各拒一次。只有原 Authority 账本和原 slot 能证未接纳才写 rejected；原接纳事务已提交时，如果建 B/首导航或绑定明确失败，返回「已接纳，初始化失败」及同一安全 R/U/S 和真实退休证据，若错误通道裁剪身份，从原已认证对账读取。E09 分别复查接纳前明确拒绝、接纳后明确初始化失败、接纳后 ACK 丢失，三组都零补 start/Worker。
+
+共享 Broker 在收发同一次 start 时由真实 Host 类型、原领取凭证或已有 Cloud/计划/安装服务凭证判定调用类型。确认是 Web Flow 的 start 必须能读取同一原 Ledger 行、permit、来源、Host、安装 pin 与 scope。缺失、不可读、同键冲突或换代时拒绝该身份进入其他 start 分支。只写原拒绝或 UNKNOWN 原因，Run/B/slot 零新增。不能由调用方填类型标签来冒充手动、Cloud 或计划，也不能以未找到 Ledger 行推断合法手动。E09 经真实 Broker 做失踪行、坏存储和不匹配 pin 的隔离例，再对照合法手动、Cloud、计划与现有安装服务沿各自凭证接纳。
+
+**已发出但未证 dispatcher 接手。** 原 Broker 一次 start 调用在进入 dispatcher 前沿原 journal 登记身份及 digest 的待接手键。只有认证到该原调用才能申请关闭接收入口。用与 dispatcher 接手、接纳共用的原 admission key 序列化，事务核对同一原 journal、Run 和 `@slot`。若实际 dispatcher 尚未接手，在同事务封存该键禁止任何迟到接手/接纳，读回「原键已关闭、当前无此 Run 或占槽」。重启后的 dispatcher 同样先核这个终态。关闭先赢和接手先赢均用实际 Broker 重放消息传输的迟到交付夹具验证，夹具只交付一次先前拦下的原消息。若无原身份键、原 journal 不可读或提交未知，只查原事件并维持 UNKNOWN。不能从空账本单独推出未接手。RunHost 收到与自己原 pending admission 指针匹配的确证后，仅清原 `active` 和该等待器。UI 仍保留真实交接证据和原效果状态。E09 验迟到 start 被拒、旧项零补发，独立新请求在同 Host 可以走正常接纳。存储恢复前无法给出确证时，保留本地停点并走原 Host 正常销毁与恢复，复验原权威槽和同派发键后再允许新 Host 接办新请求。
+
+| 退休观察 | 同一原 Run 的处理 |
+|---|---|
+| 退休 ACK / 正向未创建凭证 | 原 ACK 或原未创建证据绑定 runId/owner epoch。原 finish 持久化同一 Result，原 retire 验证同一 B、一次释放与交还。没有看到 Worker 事件不能断言从未创建。 |
+| 退休 ACK 超时或未知 | iframe 清理不足以证明 Worker 已退休。原 finish 以 `workerRetired:false` 封命令并可存原 Result；原 slot fenced，`pending / releaseCount:0`。UI 分开显示执行/持久结果和待退役。零重发、零新 Run，未证前不交还。 |
+| finish/retire ACK 丢失、超时后原 Host 消失 | 先按原 snapshot/journal 查同一 Result、retirementId、slot 与已派发效果。超时清理已关闭 port，随后不等该通道迟到 ACK，也不重发不同参数的同一次 finish。复用原 recoverControllers/loseControllerHost，在 Chrome 成功返回的完整上下文清单确证原注册所持精确 hostDocumentId 已消失后，Authority 按原事务结算同 Run，释放至多一次。原 Host 仍在或 inventory 不可读均保留 pending/0；跨会话 B 无法证其身份时用原 quarantine 路径，不能关闭猜测标签。UNKNOWN 效果保留。 |
+
+原 RunHost/Sandbox/Authority owner 验正常 ACK、确认未创建、超时有/无后续证据。候选测试跨实际 RunHost/Broker/Authority；当前直连只证明原 Run 可以保有 Result 与 pending 槽及后来一次释放。[原清理](../../../src/scripting/sandbox/controller.js#L85) · [原门禁](../../../src/platform/host/controller-methods.js#L2134) · [现有直连测试](../../../tests/framework/k3-controller-authority.test.mjs#L1100)
+
+**原 Offscreen 仍在的恢复。** 原 sandbox 确认终止时，将绑定原 Run/ownerEpoch/启动凭证的终止事实由原可信 Host 经独立的可信回执路径写入原退役 journal，再给正常清理返回。原 Run/Result/retirementId 一致时此证据可供原 Authority 再次读回并完成原 retire，外层 ACK 丢失不需补发 finish 或业务命令。若 sandbox 内层 ACK 丢失且原 journal 无该凭证，原生命周期可在现有 Offscreen 队列及 admission lock 内安排一次限定恢复关闭。先证明原 Result 已保存、原 Run 处于 terminal/pending、业务命令门已封、原槽只指该 Run，请求精确绑定同注册/session 的唯一原 Offscreen documentId，且该文档无并行处理的领取、运行或结账。新请求保留排队。复用原生命周期阻止后台新建或接纳至恢复查证结束。不能从「仍有唯一 Offscreen」推断就是原文档。上下文有遗漏、同域竞争、原文档身份无法验证或任务仍活跃时保留 pending/0。
+
+只在持有上述围栏时调用一次原 `offscreen.closeDocument`，同样持围栏待完整 Chrome 上下文清单确认原文档消失，由原 `loseControllerHost/recoverControllers` 校验同一 Run 与 slot，保存一次 release 及 B 交还或隔离回执。如果 close 回执未知，只读原关闭意图、上下文与原退休记录，零再关闭。可由退役超时、原 Host 断开或 Worker 恢复启动原有查证，读取历史不触发有副作用的恢复。E13 分别验仅丢外层 ACK、仍存活且原文档可安全关闭、仍活跃或清单失效时 pending/0、完整清单确认消失后一次释放。各时点保留同一 Result；关闭和释放都可证以后，新请求沿原常规队列继续。手动可见 Host 不代关用户侧栏，原文档存活且缺终止证时保留 pending，由原可信 UI 提示检查原次运行，原面板正常关闭后走消失查证。
+
+原 Host 仍存活时，从原控制通道只读原 Run/ownerEpoch/retirementId 的 release 回执。同一 Host 的 pending 指针、Run 和 retirementId 均一致且 releaseCount=1 时，原 RunHost 原子清除该次本地 active/settlement 等待，通知现有 Runner 解除对应 executionPending。其他等待器、失配或读取失败不受影响。该回执只含原安全结账身份，正文撤回不妨碍确证释放。E13 单独丢外层 ACK、保持原 Offscreen 及连接存活，读同一 Result、全局释放一次、本地解占一次，下一独立新请求沿同 Host 进入常规队列，原项零补派。同 Run 的重复回执不再解占。
+
+原 Offscreen 已证消失时，原 Worker 在生命周期恢复中按 release 回执绑定原 R、原 Run/Result、原执行 Host 注册/文档、安装 pin 和明确 returnMode:none。仅能幂等结清原 Ledger 的交付元数据 `not-required` 和原关联 ID，保留 Run 终态和未知动作，不读取或披露结果正文，不冒名原 Offscreen，也无 A 回填、重走交付或新派发。站点或正文权限已收回时仍保留安全结账，读取沿 T5 另验。E13 丢内层 ACK、确证原 Offscreen 消失并重复唤醒恢复，查同一 Result、一次释放、同原 R 的 not-required、原窗合法 close-only 回看及零 A API 派发。缺同一原关联时保持原交付 UNKNOWN。
+
+**只用于隔离夹具的故障屏障。** 每条 E09/E13 用独立新 R/Host，原步骤先发 barrier-ready，记录候选 revision/原 R、阶段（写事务是否仍活跃或接手是否提交）和计数基线。夹具控制器凭一张 release token 只注入一次关闭/丢 ACK，再只释放一次。看门狗是就绪后至多 15 秒，运行边界已有 Run 时再取 run.deadlineAt 较早者。针对跨准入期限的样本，安排 `approvalExpiresAt < 计划放开时间 < 夹具看门狗截止`，准备时先记录三个时间点并读回原 IDB 状态。此样本以 approvalExpiresAt 触发原保护，夹具无权延长原许可或 Run 期限。超时只解绑本例 hold 和结束测试。未命中指定边界或序列丢失记 UNKNOWN。清理仅本例已证拥有的资源，原 Run/Result 和账本保留。
+
+E13「已写待提交」在原 IndexedDB 事务回调返回前、同一事务仍实际保活时记录 barrier-ready（事务/原 R／已写字段、尚无提交）。隔离控制器关闭原 A 一次，等待同一 Worker 的 native onRemoved 收据并尝试 abort，确认同一事务 onabort 后解除本例 hold，最后读原三个对象的零提交。释放 timeout 不再注入；事务已 oncomplete、Worker 未见事件、没有原 onabort 或不能关联原事务，均不能计作该分支通过，保留原状态。
+
+故障屏障只由原隔离测试入口注入现有生命周期依赖，固定日常 Developer 和官网构建中不注册屏障 handler、测试 port 或回执凭证。命中时再核专用隔离候选、原测试进程/profile 指纹和本例 R。E16 的丢通知、续签延迟与渲染暂停同样只注入已核的隔离连接及侧栏渲染目标，观察端单独存活。任何一个身份不符停在注入前。E09/E13/E16 留同版依赖和打包入口检查，并从网页、沙箱、普通侧栏 RPC 和 Developer 模拟各试同一测试能力，拒绝且零屏障、事务 hold、渲染暂停、Run 和业务写入。
+
+## T5 · 历史 scope 与原 Run 对账
+
+原可信 Host 在服务端基于真实当前来源和读权限得出查询 scope，先筛允许范围再读 Run。省略 source 不扩大到所有账本。网页同 URL 新 document 不获得旧原文档权限；可信历史仅在独立核实原来源或合法 close-only、原 Host、原安装、现站点权限及原审批后允许展开。关闭 A 的例外限原已启且独立结算 none。旧无 Host 行不得按时间或 Request ID 推断原 Run。
+
+**原 Authority 的所有快照出口。** 在原接纳事务记录受信调用类型，以已核准入凭证将 Web Flow Run 不可变地关联原 Trigger Ledger Request、原执行 Host 注册/文档/session 与安装 pin。归属由 Broker/Authority 真实路由和原记录给出，Task ID、参数和由调用方填写的来源字段均无权标记。对历史数据，可用原账本与原 Host 准入凭证证明归属的行沿该规则。归属缺失或冲突的行只保留经授权的安全状态，正文不发。对 `snapshotControllerRun({runId})`、`{requestId}`、`{}` 共用 Authority 投影。定向调用的主行及附带列表均限该原项，遍历列表时每行同样校验。`run`、`runs`、`results`、下载回执及 slot/拒绝信息在返回前一并重构，禁止在旁字段泄漏失权目标、URL、参数或正文。共享 slot 只报不可辨认的占用状态。
+
+确认归属为 Web Flow 的 Run，在通用快照向「我的」和其他侧栏消费者只出本读者有权的安全状态。需要完整正文时，由原可信 Web Flow 历史以原引用和真实授权行走同一 Authority 投影，正文权利受下表及租期约束。原执行 Host 可按精确原 Run 在机器结账路径取所需的终态、原 Result 和退役凭证。真实 Host 注册/document/原 runId 与预期原 owner epoch 必须一致，不接列表和任意 requestId，不将机器回执供侧栏读取。正常脚本及参数继续由原 start claim 提供。已确认属手动的 Result 沿原 Source、namespace 及 Authority 权限合同，保留「我的」常规读取。测试用同 Task 同 pin 并存的手动和 Web Flow Run，批量及单项遍历三种入口和原历史；另验无来源的旧行、另一窗、同 URL 新文档、到期、安装换代、撤权、scope 改变及合法手动读取。每例核对整个响应及可见 UI，无正文借道。
+
+**close-only 的读取者。** 审批卡明确允许本次已启动的 none 在关闭 A 标签后，从原 A 窗内可信历史查原项。服务端按原 R 持久的窗口与 session/placement 证明、原冻结 scope 和原已启动/close-only 证据，认证当前读取者是同扩展有效注册、同浏览器会话且 Chrome 独立确认仍属于原普通窗口的真实 Side Panel。正常关闭再重开该窗侧栏可以用新 Host 读原行，原执行 Host 仍绑定原 Run。原窗已关、incarnation 改变、窗口连续性未知或无法取得唯一 context 的，拒绝该例外；新同 URL 文档 Content、另一窗的真实侧栏与仅持引用者均不能从该例外获权。列表、直接引用与展开共用此准入；换窗或精确 scope 失效均按失权。
+
+| 响应 | 服务端字段和 UI 行为 |
+|---|---|
+| 默认列表/诊断 | 可访问引用、时间、taskId/version、已核执行/持久/交付/释放、已证 Run/Result ID、安全原因码。来源仅受权别名。Content 只取原同文档同 R 的状态。 |
+| 获准单项展开 | 可信 UI 按原引用选单行；服务端复验原范围、当前期限、原 Host 和安装，按原 Run/Result 定位 Durable Result，只构造受权结果及必要受权会话引用。候选/参数只在单独的原待审入口披露。 |
+| 部分或整体失权 | 每行在批次最后复验，依据当前权限整行重构，至多保留仍可访问引用、受限态和通用原因；无来源权限整行去掉。不得保留 scope/candidate、正文、参数、原始错误、URL 查询、凭证或 B 草稿审阅材料。 |
+
+UI 绑定 `{requestId, source/document, scopeRevision, policyRevision, expiresAt, readGeneration}`。失权通知、范围切换、安装变化、到期、读回核验失败或连接失去时，立即作废相应 generation 并收回正文、展开状态和缓存；到期按本地已知期限收回，不等轮询。恢复前台/连接时先收回，重验后可再展开，拦截旧代次迟到响应。焦点回原引用或历史标题。历史正文期限与一次启动许可分开，单次审批的正文展期至多到原 Request expiresAt；永久/持续权限沿原期限、epoch 与精确 scope。原 Result 保存沿 Authority，手动及旧数据沿其原合同。E12/E16 取多条同源、同 URL 新 doc、旧无 Host、到期/撤权/scope 变、批末失权与迟到响应的原 JSON 和 UI。②持有历史服务，③与原可信 UI owner 持有通知、投影和焦点，④取实载。[现有服务](../../../src/page-events/web-task-ingress.js#L502) · [现有 UI](../trusted/CurrentTask.tsx)
+
+**服务端响应与撤权顺序。** 正文响应和失效通知使用原可信 Host 同一有序 port。服务端最后一次同步核验与发送共用授权读取边界，按同一连接单调 readSequence 排序，携带该行权威 policy/scope 代次。UI 接收时在同一同步 reducer 核对本地读取代次及期限，只接受当前连续序号；渲染提交再次核验待呈现状态，不能让异步详情回调复活先前已作废代次。若先收到失效，旧响应不入 DOM；若获准响应先按合法顺序提交，允许在新失效尚未送达前显示，收到该事件立即收回 DOM/缓存/展开及焦点。已知本地切换和到期优先，不等 port。批末复验前、复验后但渲染前、已展开后三时点都验；连接断开、乱序、丢序号、重连先收回再重新授权。不得把信号仍在途推断为屏幕已清空。
+
+原可信服务签发的可见租期以服务端绝对 `leaseExpiresAt = min(服务端签发时刻 + 5 秒, 原正文截止)` 为上限，并签带原硬截止、同 scope/读代次、连接序号。客户端用同连接的保守时钟校准换算，选择最早可能到期的单调时钟时点作为失效点。校准不明时收回正文。收到续签只更新元数据，不从到达时间重新起计。上一租期已经到期、同 scope/代次已作废、连接重置或收到的截止已到时，拒绝续签，要再次展开必须走新受权读取。失效投递失败立即关原 port。任何事务或 UI commit 再核期限，无法调度到清除回调的时段不声称屏幕已清空。用可测非零校准误差与迟到续签分别证不会延长客户端显示。
+
+每次续签都在原 Authority 复用首次正文披露的当前读取围栏。复核实际读者及原来源或 close-only、当前站点/安装/审批、scope 和原期限，并在同一有序 port 的最终 fence 与发送之间同步检查这些代次。缓存的授予不能签新租期。测试保持 port 在线，在服务端即将续签前注入撤权、安装换代及 scope 切换，采新签发次数为零，原已签截止不变。重连按新授权读取且无旧代次复活。
+
+原可信待审卡的全文、候选、精确参数及预览缓存同样采用这套服务端复验、有序 port、原截止、当前读代次和保守租期。截止取原待审权限更早者，原卡 revision 变化、切文档、撤权、批准/拒绝后清除原展开和缓存。只保留安全回执，未经新读回不再显示。E15/E16 保持卡片打开，切换原文档或撤权并丢最后失效帧，再投递旧代次响应，要求原租期到点时敏感字段从当前卡、DOM 和内存缓存撤回，迟到响应不能恢复显示或可批准。
+
+
+E16 以正常可调度渲染、丢最后失效帧并停止续签、过期后迟到续签、侧栏仍可见但渲染线程暂停跨截止分别验证。用不暂停的观察端保存服务端截止、最后一帧正文时间、能确定时的第一帧空白、恢复后首个可独立观察的帧与 DOM/缓存/readGeneration 状态。渲染正常时按上述最早可能截止失效，实际首次空白帧及其偏差以观察结果记账。线程被冻结时，清理任务在恢复时阻止下一次受控渲染提交并清空旧缓存，再验恢复首帧是否为空。平台无法证旧合成帧何时消失、或恢复首帧缺失时，屏幕收回上界标「未观测」。如恢复首帧可观察且仍有旧正文，记失败。服务端从截止停止发正文、恢复后 UI 不复活旧授权与屏幕画面收回分别验，5 秒只限定受控显示租期。
+
+正常可调度 E16 的唯一计时基准是服务端原租期截止，在独立观察端换算成单调时间区间。预检须证时钟校准误差加帧采样间隔的总上界至多 100 ms。最早可确定在截止之后的采样帧必须无正文，有正文即失败。观察到截止上界加预检误差仍无可判定帧，或误差超过 100 ms，则标未观测。应用不得把采集误差用作额外显示时间。暂停样本仍以上一段的恢复首帧单独判定。
+
+E16 冻结判据要求服务端停止披露有证、正常可调度收回通过、暂停样本有最后可见帧和恢复首帧且该恢复首帧无正文，另证旧缓存或迟到响应不能复活权限。恢复首帧或最后可见帧缺采样就保留该阻塞，恢复首帧仍含正文则失败。其余条件都证实且仅缺「冻结线程期间旧合成帧何时消失」，可把准确消失时点标「未观测」并结账，不声称暂停时存在固定的屏幕时限。
+
+E16 的独立观察端把真实 Chrome 窗口、同应用 PID／AX 窗、原 SIDE_PANEL documentId、其屏幕范围和正文 ROI 单独绑定。校准时用固定无敏感测试正文比对有正文、真空白、窗口遮挡和缓存帧四类。验收帧必须是原窗未遮挡、侧栏仍可见且像素帧时间／帧序可证为新，观察端同时保存单调时间及目标可见性。目标丢失、遮挡、超龄或帧序不明均未观测。恢复后首帧取同一原绑定的第一张可证明为新且未遮挡的帧，若中间缺采样以致无法证明它为首帧则保留阻塞。只存时间和判定结果，完整正文及可复原像素不入回执。
+
+**用户可见期限与回看。** 一次许可正文的硬截止用原 Request.expiresAt，即候选持久准入后最多 10 分钟；若该原行期限更早使用更早值。批准前卡片显示真实截止及剩余时长。撤销/范围改变可提前终止。期限内完成且仍受权可展开；若完成晚于期限，原引用仍按安全白名单显示执行状态与可见的原 Run/Result 关联，正文显示「本次查看期限已过」，原 Durable Result 按原策略保留。不得自动延长。E12 从批准前复制引用开始，完成后重开可信侧栏，在同源两条以上记录用该引用命中原项并展开同一 Result，全程零新 Run；另测临近到期批准、期内完成、超期完成。
+
+稳定引用有效期沿原 Trigger Ledger 的固定候选行保留方式：只要原事件候选账本仍保留、当前来源仍允许读安全状态，就能查同一引用。固定 V2 候选行同时承担原防重墓碑，不按七天淘汰普通行的规则删除，正文的 10 分钟上限不变。若原记录已按原官方数据清理策略消失，或该引用/来源不获准，统一显示「此请求已不可查询」，无身份/正文泄露，无还原或重跑；若用户对仍可访问的记录仅失去正文权限，保留安全状态及真实原因。管理员或旧数据的保留行为与本次稳定引用无关。
+
+### 两条入口的凭证关联
+
+保留 `requestId/runId/resultId`、原认证 Host 和安装 `{taskId,version,manifestHash,sourceHash,installationId,generation}`。源码哈希从已装 manifest/program 与 Authority saved revision/contentHash 交叉验证。按原 Run 的 pin/安装授权和原 Result 主键关联；禁止以 taskId/version、时间或 URL 代替。可见诊断遵守前述白名单，完整六元组从原可信安装与运行证据核对。
+
+「我的」读可信运行点击分配的原 Request、精确安装、start 和 `snapshotControllerRun({runId})`，以 Run.resultId 与 Result.runId 连接。验 `draft-prepared/readbackConfirmed`、B 逐字、零 Send 和释放。Web Flow 按候选安全引用找原 Request，经其原 Offscreen Host、pin 和同一 Run 定位原 Durable Result，查 `completed / not-required / released`。12 月 1 日旧链 `9631f561-bb94-43a6-bdfe-b2e090fa61b4 → 8a1ed67c-7d35-4fe6-9be6-e86e944a056e → 1d84c472-44f4-4530-b199-a5b9e414e6ac` 只证明一次 B、一次 fill 派发 `No tab with id`、零 Send 和原槽释放。原 fill 实效及 B 失联原因未知。禁止重放。
+
+两入口各加同版本、同源哈希重新安装但 installationId 或 generation 不同的对照，原旧执行许可/旧 pin 不可借给新安装，旧结果的读取按原权限及本次历史白名单决策。
+
+## 六段执行表
+
+以 2026-12-03 本地 `main b2ac2e089` 的证据为起点。④ 上次在真实侧栏观察到 GrayDove Developer 2.0.6、ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、Task 0.2.3、`dist/development`，已应用旧 revision `7749859d0274508af43d129c49d9809c472bf8cd8b6fd68bbf4081a65e834813`。接手时无 43119/43120 监听。随后在 `main 944f67741` 查到唯一 watcher PID 91575 在原仓库恢复监听，磁盘标记更新为 `349c8c7ae817f50e818c87c129f6d292164aed7d71683bcc17dd2afde6d9f86a`，GrayDove Developer 2.0.7。当前真实侧栏应用 revision、官网登录和连通性仍待④读回。④ 上次官网和公网对照均停在登录前的代理错误。两条新官网回执均缺。
+
+**同一候选归档。** 候选清单固定本文件 SHA-256、全体生产相关源码路径与字节摘要（含工作树未提交版本、构建依赖锁和 Task 包）、指定开发 revision、扩展 ID 和观察器 SHA-256。两条官网主链必须实际读回该组相同身份并分别保存真实安装六元组及原回执。隔离回环与故障屏障可以有独立构建、扩展 ID/Profile 和安装 ID/generation，清单逐一登记派生构建指纹、来源摘要及明确测试专用输入和注入差异，保持与主链相同的生产运行路径。未登记、关联源码漂移、官网主链 revision 不同均不能用于本次冻结。纯夹具或脱离候选的历史收据仅作对照。④ 先核该清单，再取新实载。
+
+| 段 | 「我的」已有回执与下一操作 | Web Flow 已有回执与下一操作 | 补证 owner |
+|---|---|---|---|
+| 1. 接收解析 | ④ 已读已安装 0.2.3 参数入口，① 在夹具读回包含空行与首尾空格的参数。由④在非 ChatGPT 调试窗读回新实载参数和同次引用。 | Node 覆盖本轮 V2 固定接收及解析，Developer 模拟独立。④ 待官网可访问、已登录、当次 A 提交获明确授权后，从新原轮读解析 ACK。E15 验不完整、歧义的可见出口及零审批、Run、B。 | ①输入、②接收、③投影、④实载。 |
+| 2. 唯一匹配 | 0.2.3 仅已见安装。确认实际安装六元组与手动 Run saved pin，失败停于原参数面板。 | 固定 matcher 与模拟已有夹具。用新原 Request 核对原安装六元组及同 Run saved pin，另用无匹配/多匹配停点，零审批、Run、B。 | ①Task、②匹配、③投影、手动入口 owner、④取证。 |
+| 3. 授权 | 原可信运行按钮及安装/站点许可已有源码与夹具边界。取一次实际点击、原请求和 Chrome 权限。 | 原夹具批准前零运行，现 V2 控件写持续 grant。实载未见可信「仅本次」则停待审。E15 对照拒绝、重复、取消、仅本次、过期、撤权、换代和独立新候选仍待审，原 settings/grants/epoch 数值及写入计数原样。 | ②和原 Gate/可信侧栏 owner；③回执；④实载。 |
+| 4. 准入与 B 绑定 | ①夹具提供 B 身份。待无暂停原生预检、可信调试窗绑定及原 B 创建/首导航/首绑。E09 看原 Broker 和手动 start ACK 丢失。 | 离线持续批准一次 Run/B。用 E09/E13 验原 dispatcher、未接手本地解占、原截止、A 关闭双序、建 B 与首导航之间关 A。④ 从同真实原 A 窗验后台 B。 | 原 Authority、Controller、Broker、RunHost owner，②接入、③投影、④原生。 |
+| 5. 执行 | ① Ego 自有夹具拟稿逐字且零提交。夹具另一 Run 的 Send 一次且回答完整。待 E01W/E03/E11 回环预检及官网拟稿的原 B 空读、首写、逐字读回和焦点收据。 | 离线拟稿通过。待新官网拟稿原动作、零 B Send、零 A 回填。独立隔离样本验 Fill 前或受权 Send 前撤权。12 月 1 日原动作仍 effect_unknown，只查原项。 | ①原 Task、Controller 派发 owner、④原生。 |
+| 6. 持久结果与交付 | 夹具 Result 已持久/已释放。待新实载 `snapshotControllerRun` 按原 Request/Run/Result 联读，交还后选原 B 或显示不可验证，确认释放一次。 | 离线持续批准为 completed/verified/not-required/released。待新官网同原 Request/Run/Result、零回填与一次释放。E09/E13 同 Result 证 pending/0 与确证后释放，E12/E16 同引用和所有历史出口验证收回、手动仍可读。 | 原 Authority/RunHost/Sandbox 生命周期、②原服务端、③可信投影、④取证。 |
+
+④ 独占共享 Ego、官网登录和原生 UI。读实际侧栏/Worker/磁盘 revision 与唯一开发服务状态，复跑 E01W/E03/E11 无暂停预检后再取真实入口。手动用例等官网可达且读回精确安装，V2 还需原 Gate 与可信侧栏具备同版单次审批，当次 A 提交需明确授权。已派发效果未知的旧项保持只读。①、②、③及各原框架 owner 维护各自文件；当前评审对话写候选、复评和证据整合。两条新入口各保存原 Request、Run、Result 与原 cleanup 的安全引用，以及同一候选的构建、观察身份和关联证明。
+
+**④ 本版实载顺序。** 先取清单和无暂停预检回执，再从非 ChatGPT 的专属原生窗经「我的」取同次拟稿及交还后原结果。若原 Run 开始回执丢失，读原请求，依原手动开始或 Authority deadlineAt 加 30 秒结束观察。随后从已核可达、已登录的官网 A 例开始。在明确获准后仅提交一次，拿到唯一完整回复、原轮复验和待审账本。准备期看原 Request 原期限。仅本次已批准时，准入尚无可用原 start 截止则从实际 approvalExpiresAt 加 30 秒结束观察。已知原 start/Run 时沿其 deadlineAt 加 30 秒。两个观察期限都只决定证据采集，旧项永远不补派。官网有代理或登录墙时记录最早停点。候选实载仍只有持续授权时固定停待审。验收收齐后再判冻结。
+
+## 独立评审
+
+回报全文 SHA-256、逐维度分数、逐项扣分及严重度、复核路径和仍开放的实施阻塞。设计分评估合同是否具体、可实现、可判定；实施证据单列。同一轮不读取其他评审分数。
+
+| 角色 | 固定维度 |
+|---|---|
+| 产品 | 操作与用户意图 30；范围、优先级和决策 25；异常与恢复 20；可验收性与证据 25 |
+| Browser/Controller 架构 | 真实链与 owner 30；身份及安装绑定 25；执行/回执/失败生命周期 30；复用与证据边界 15 |
+| 信任与授权 | 来源/身份 25；审批、撤权与冻结范围 30；未知、重放、结果权限 30；诊断与夹具隔离 15 |
+| Ego UI 验收 | 前置/操作/可见与证据 30；身份及成功/失败覆盖 30；环境区分与可复现 25；停损及并行保护 15 |

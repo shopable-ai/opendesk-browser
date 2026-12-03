@@ -1,3 +1,885 @@
+## Web Flow 事件链核心交付（2026-12-03）
+
+评审候选 **WF-20261203-R4**。产品操作与决策见 [同版 PRD](product-contract.zh-CN.md#web-flow-协议调度与开发验收2026-12-03)。写入仅限这两份文档的本日章节。原对话独立初稿、旧请求及在途工作保留。
+
+### 执行时序
+
+~~~mermaid
+sequenceDiagram
+    actor U as 用户
+    participant A as ChatGPT A
+    participant C as 固定 Content 适配器
+    participant W as Browser Worker
+    participant F as Web Flow 准入与原 Ledger
+    participant H as 可信原侧栏
+    participant O as Offscreen RunHost
+    participant K as Worker Foundation Broker
+    participant R as Foundation Authority / Controller
+    participant J as Controller 脚本 Worker
+    participant B as 独立执行标签 B
+    U->>A: 原生提交一条请求
+    C->>C: 见证提交并发现同轮唯一完整助手 V2 围栏
+    C->>W: 固定 bridge auto-task
+    W->>F: 校验 Chrome sender、当前 A、应用、固定任务及安装
+    F-->>C: 持久 Request 回执或阶段拒绝
+    H-->>U: 显示原 Request 及匹配参数，待批准
+    U->>H: 点击仅批准本次 B 执行
+    H->>F: controlBridge 经原 Gate 写入 Request 专属许可（本版要求）
+    H->>C: sidebar-control 定向同一 A documentId
+    C->>W: 原文档 background-ready
+    W->>F: 重验并 arm 同一 Request
+    W->>O: ensureRunner
+    O->>F: claim 同一 Request，记录原 offscreen 后复验安装
+    F-->>O: 原领取及复验回执
+    O->>K: RunHost.start 发送 startControllerRun
+    K->>F: withControllerAdmission 持久 controllerSubmitted 围栏，再复验
+    F->>R: 按同一 Request / Host / 安装接纳并占槽
+    R->>B: 原 Authority 建立并绑定 owned tab
+    R-->>K: 原 Run、占槽及 B 绑定回执
+    K-->>O: start ACK
+    O->>J: 收到 ACK 后创建脚本 Worker
+    J->>R: 受控 Locator 命令
+    R->>B: 执行或拟稿
+    B-->>R: 目标、动作和结果证据
+    R-->>J: 原 Locator 回执
+    J-->>O: 脚本终态，随后确认 Worker 退休
+    O->>R: finishControllerRun 保存原 Run/Result（经 Worker Broker）
+    R-->>O: 原终态与 Durable Result（丢 ACK 查原 snapshot）
+    O->>R: retireControllerTarget 验证原 B 与槽释放（经 Worker Broker）
+    R-->>O: 原 Run 退休回执（不明时查原 Run）
+    O->>F: settle 同一 Request，none 记 not-required
+    H->>F: 可信 history / 诊断读取
+    F-->>H: 受权结果/交付/释放和关联身份
+~~~
+
+读取已有源码及未提交差异。下表「目前」为静态核证，「验收证据」须由候选运行取得。拒绝、撤权、ACK 丢失和结果歧义按原权威停在对应边界。
+
+| 边界、owner 与入口 | 可信输入 → 输出 | 失败与验收证据 |
+|---|---|---|
+| B01 Web Flow 固定页面。`chatgpt-fixed-bridge` → `initChatGPTFixedBridgePage` / `witnessSubmission` / `observe` | 固定 Content 在顶层 A 见证本轮可信提交，关联 route/turn 与唯一完整回复 → 候选文本和轮次键。见证仅由固定 Content 采集；Worker 复读的是当前 DOM 与候选字节。 | 无见证、旧轮次或未完成回复在 Content 停止，无候选消息，零 R/U/B。Content 发送与 Worker 收到分别取证。[固定入口](../../../src/entrypoints/chatgpt-fixed-bridge.js) · [轮次发现](../../../src/native-agent/chatgpt-task-discovery.js) · [Worker DOM 复核](../../../src/native-agent/workspace-chatgpt.js) |
+| B02 Browser Worker / Page Events。`initServiceWorker`、`handleChatGPT`、`captureSource` / `assertSource` | Runtime 消息与 Chrome sender.id、顶层 frame、tab/document、当前 URL/路由、站点权限 → 可信原 A 和接收回执。来源由 Chrome 取得 | 错扩展、过期文档、frame/站点不符拒绝。接收与持久 ACK 分别记录，缺失显示未观测。[Worker](../../../src/sw.js) · [入口](../../../src/page-events/web-task-ingress.js) |
+| B03 Web Flow 固定业务适配。`admit` → `matchV2` → `resolveWebFlowV2FixedTarget` | 解析 V2、有效注册及仍是同轮的候选、固定入口、Authority 安装 → 冻结的 taskId、targetUrl、args、mode、安装 pin，原 Ledger 准入后才回 Request | 格式/无绑定/未装/身份或范围冲突分别记录。校验成功仅表示匹配，review 待决仍零 Run。复核实际准入行及去重，而非仅看 UI。[适配](../../../src/native-agent/chatgpt-background-adapter.js) · [绑定](../../../src/native-agent/webflow-v2-target.js) |
+| B04 可信当前任务 / Trigger Ledger。`CurrentTask → controlBridge → 原 Worker Gate` | 可信侧栏用户手势、原 A、候选及冻结 scope → D-03 的 Request 专属许可。事务读回通过才由原宿主发送绑同一 documentId 的 `sidebar-control`，A 回送 `background-ready`；持续批准仍走现行独立入口。 | 分别记录写入、原设置和 epoch、定向交接 ACK、`armWebTask`、`ensureRunner`。未经核实不交接，未返回按 S2/S3 查。现代码尚缺仅本次可信写入口。[控件](../trusted/CurrentTask.tsx#L215) · [可信宿主](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L761) · [Ledger](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L520) |
+| B05 Browser Offscreen / Worker Broker / Foundation。`cloud-runner → runWeb → claim → RunHost.start → startControllerRun` | 原 offscreen documentId 领取后复验安装。Worker 的 Broker 包装 `withControllerAdmission`，写入一次性提交围栏并最终复验后进原 Authority。以持久 Request/Host/安装接纳、占槽、B 绑定为实际执行身份；RunHost 收到 start ACK 才创建脚本 Worker。 | 领取、写围栏、Authority 接纳、B 绑定与 Worker 已启动分开。S3c 查原 claim；S4 允许已发 start 且 ACK 不明的原 RunHost 用原 fence/退休对账。关闭 A 时旧标记与接纳凭证分开（E13）。[Offscreen](../../../src/entrypoints/cloud-runner.js) · [Broker](../../../src/platform/host/broker.js#L263) · [围栏](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L474) · [RunHost](../../../src/run-host.js#L118) |
+| B06 Controller / 独立 Task。owned target → ChatGPT Task Manifest、Locator、站点回执 | native owned tab、顶层文档、targetSession/version 和 origin → 新 B、草稿或一次发送及同条完整回复。 | 采集同一次 B 的创建、绑定、导航/替换/移除、Locator 派发及退休；无生命周期证据显示未观测。run 失败和 fill 效果 UNKNOWN 可并存。运行内不可更换 B。已交还的 B 通过浏览器手动打开。[Controller](../../../src/platform/host/controller-methods.js#L399) · [失效监控](../../../src/sw.js) · [Task](../../../task-packs/chatgpt.conversation.create/README.md) |
+| B07 原 Authority → Web Flow 结算与查询。`settle`、`history`、`diagnostic-read/verify` | Request、offscreen owner、唯一 Run/Result、安装和当前授权 → 独立读回完整结果或受控状态。RunHost 先等脚本 Worker 退休，调用 finishControllerRun 保存原结果，再调用 retireControllerTarget，之后 Web Flow 独立核对同 Run 的 release 并保存 none 的 not-required。 | 可信历史回显完整值须满足 PRD 的披露围栏和字段合同。源码 `history` 有受限时仍带 `scope/candidate` 的差异，设计要求服务端复验后裁剪。诊断为只读投影，无回填或重投权限。[RunHost 结算](../../../src/run-host.js#L176) · [结算和历史](../../../src/page-events/web-task-ingress.js) · [诊断投影](../trusted/chatgpt-trigger-diagnostics.js) |
+| B08 Developer 诊断 Preview。`previewDiagnosticSimulation` → `diagnostic-simulate` → `simulate` | 实际可信侧栏和 Developer Edition、受限 JSON/围栏 → 共用 V2 parser / 安装 matcher，仅返回脱敏阶段、taskId、version。 | 匹配使用只读路径（`initializeCatalog:false`），不纳入真实 A 的 trace、不写业务账本、不分配 R/U/S、不运行脚本。Standard broker 拒绝，沙箱无此 API。E08 另行执行夹具。[宿主](../../../src/ui/tool-shell.js#L220) · [入口](../../../src/page-events/web-task-ingress.js#L650) · [适配](../../../src/native-agent/chatgpt-background-adapter.js#L92) |
+
+### 独立验收里程碑
+
+| 里程碑 | 范围和独立完成条件 | 所需输入与集成验收角色 |
+|---|---|---|
+| M1「开发／我的」独立脚本 | E00、E01、E01W、E02。从「开发」定位或打开只读来源，覆盖「我的」实载草稿、新调试窗内从占槽开始绑定同一 B，之后交还原 B。夹具另证单次提交和结果。 | 使用受审安装和原 Controller。独立 Task 取证者交任务身份、入口、B 及回执给 Ego 联调取证者。可独立于网页准入。 |
+| M2 开发日志与协议模拟 | E04–E09、E13、E15–E16。原可信诊断可核对阶段/拒绝，预览零副作用。离线可信链夹具和 Ego 回环行为分别取证。 | 诊断 UI 与 Browser/Worker 核对投影和回执格式。独立夹具需有受审测试 Task，官网安装和真发送可后置。由 Ego 联调取证者汇合技术与 UI 证据。 |
+| M3 实际官网 | E03、E10–E12、E14。相同实载候选完成可信批准、后台 B、确切回复、可信历史和失败恢复。 | M1/M2 的身份、拒绝和回执已核对，且开发实载入口可用。Ego 联调取证者串行保全官网回执，一个授权候选对应一个 Run。历史行只读。 |
+
+### 原请求查询与停止点
+
+同一 Request 发生歧义时，从「运行与授权 → 当前任务 → 查询原请求 → 后台原请求与对账」查询；可信历史按权限展开同一结果。闭合的负例要有原权威证据。诊断项缺失时记未观测，不能用加载状态反推零副作用。下面注入点仅用于隔离夹具，预先暂停原步骤，记录触发时的 Request/Run/Result、运行槽、B 和命令基线，放行一次并只读对账。稳定状态在 30 秒内无证据即记录 UNKNOWN/未观测并停该用例。绝不重投或手动清理原账本。
+
+| 编号 | 屏障与模拟故障 | 原身份应查到的证据和禁止动作 |
+|---|---|---|
+| S1 准入 ACK | 原 Ledger 持久 Request 后丢回复，另做未持久前已明确拒绝的对照 | 现有持久行或权威零行。按原候选找到原 Request，未获批准零 Run/B。未知跨重启不再准入。 |
+| S2 批准交接 | 分别在许可写入后但最终读回前，注入精确撤权、换代或读回不明；另做许可及读回成功后定向 A 的 sidebar-control ACK 丢失 | 前组读取原 Request、settings、撤权／代次与 Hand-off 记录，零定向 hand-off、零 Run/B。后组按原许可、A 的交接 ACK、arm 分别对账；无证据保持未观测，禁止再次批准或通知 A。已 arm 走 S3。 |
+| S3 arm / Runner | 原 `webReady` 写入后 `ensureRunner` 未返回 | 查同一行 armed/consumed、offscreen 原实例和 slot。无 Run 可观测时等待原调度至期限或只读查询；用户停止用原取消。没有上层重试、并行 Runner 或新 Request。 |
+| S3c claim / 安装复验 | 分别在同一行写为 consumed、原 offscreen documentId 已持久后丢 claim ACK，以及领取后 resolveInstalledTask 明确拒绝处设屏障。各用原 owner 仍存和重建后新 owner 两组。 | 原 owner 只读核对原行、原 Host、Authority 原 slot/Run/B 与命令记录。权威证实未进 Authority 时记已领取未启动或已拒绝，原行仍消费；看不到可信接纳记录且无法证零时保留 UNKNOWN。新 owner 只查与提示，不接管原 claim。所有分支零再次领取、零重投、零补发。这两类屏障尚未派发 start，不能调用 startup fence。[领取](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L977) · [安装复验](../../../src/page-events/web-task-ingress.js#L203) |
+| S4 Authority startup | 分别在提交标记已写但最终复验拒绝、最终复验通过已调用 submit 但 Authority 接纳事务未提交、已接纳且占槽但未建 B、已绑定 B 但 start ACK 未回设屏障。第二组分别让 Worker 先观察到 A 关闭与 Authority 先持久接纳。 | 已知最终拒绝按原结果报告。只在原 RunHost 已发 start、reconcileAdmission 有效且回执丢失／UNKNOWN 时，以其可信 registrationId 和原 Request 走原 fenceControllerAdmission；无需预先证明接纳。该原子事务返回原 Run 或写围栏并证明 not-admitted。S3c 未发 start 或替换 Host 仅只读。Worker 先看到 A 关闭须零持久接纳/Run/B；先接纳应读同 R/Host/安装的原 journal、slot 及 B。无 start ACK 时零 Worker/脚本命令、已接纳仅退休；未获权威回执维持 UNKNOWN，零补 start。[RunHost 对账](../../../src/run-host.js#L118) · [Authority fence](../../../src/platform/host/controller-methods.js#L1195) |
+| S5 B fill/Send | B fill 发出后让原标签失联。另在填入前、fill 后 Send 前暂停触发停止；最后让夹具确认收到一次 Send 但丢 ACK | 检查创建/当前绑定、Chrome 生命周期或未观测、Locator 派发、站点实际计数、原 Result 或 UNKNOWN 和退休。停止被原 Host 观察后零新写入。已发命令不补发。没有独立的站点或 native 证据不宣称动作未发生。 |
+
+### 验收环境、输入与夹具证据
+
+- 真正开发实载记实际 Browser/应用/Task 版本、原生 SIDE_PANEL 的 documentId 与实际窗口、扩展 ID 和加载来源。逐项对照调试 UI 已应用 revision、当前连接、Worker／磁盘标记与唯一 watcher。待刷、错版、没有输出来路、存在其他 owner 时只记原因，不刷新或挪用其会话。DevTools 只读记录和 OS/原生面板各有权限边界。已有共用 Profile 仅用于已有配置只读与自有官网窗口；需全新安装、停用、tombstone 或 Standard 时使用各自获分配的专用测试 Profile，原生条件需要专属 CFT 的按原专项合同单独记证，Ego 网页证据不得补齐。无专用环境则该子项待测。Ego 必须绑定自己 TaskSpace 和确切标签；结束释放本任务资源。
+- 官网 E10 使用当前版本「运行与授权 → 使用说明 → ChatGPT 一次接入」生成的 0.2.3 能力说明。候选文案须说明「仅批准本次」不要求开启自动运行或批准持续范围；仅在主动选择以后自动执行时才开启并审阅持续范围。none 告知 A 无回填，结果从可信侧栏原请求主动查。现行文案未满足，E10 前先核对更新产物，并保留说明 SHA 与 A 项目指令读回。准备独立自有 A，确认已登录、可写空闲 composer、网站许可及监听 ready，测试前记录当前账号标识的去敏凭据；B 创建后单独检查页面可操作、登录墙、空 composer 与独立上下文。官网测试正文固定为「请让独立的新 ChatGPT 对话完成以下任务，执行一次，不回填本对话。任务原文（请逐字作为 prompt）：『[OD-WF-R3]<换行><换行>请仅回复“已收到验收标记”。』」。“<换行>”在发送前替换为真实 LF。期望助手唯一完整 `opendesk-task` 代码围栏，严格五字段 `protocol=webflow.task.intent.v2`、新且合法 `candidateId`、`taskId=chatgpt.conversation.create`、`args={prompt:上述两段原文,send:true}`、`returnMode=none`。先读回再提交一次，180 秒还未见完整回复即停止，完整回复后最多再观察 30 秒原准入。分别报告普通回复无围栏、缺 submit witness、以及 Worker 已拒绝。禁止补发原意图或转入另一个 A；未归因按原轮次对账。[能力说明来源](../trusted/AutoSettings.tsx#L225)
+- **离线链（E07/E08a/E09/E13/E15/E16）。** 复用 [diagnostic-controller-fixture.test.mjs](../tests/diagnostic-controller-fixture.test.mjs)，从仓库根用 `node --test projects/webflow/tests/diagnostic-controller-fixture.test.mjs` 跑基线。它在进程内用 JSDOM 合成 A/B 与浏览器 sender/context，复用真实 Ledger、V2 parser、Gate、Authority/Controller 和结果编解码。在测试注入边界映射原受信测试安装、Chrome 站点身份，由离线 harness 同原 Gate 分别核对页面 sender 拒绝和可信 panel sender 批准。现有样本 send:false；本轮只要求该边界产生一个拟稿 Run/Result，新增失败屏障和仅本次许可用例仍待后续实现。fixture 不证明原生手势、真实安装、网络、原生窗口或 B 单次真实发送。使用专属测试 runner、临时存储和网络拒绝脚手架；受测构建继续接受固定 HTTPS 正常身份，生产代码不接受夹具身份，不增加站点允许项。测试数据或 test seam 只能从测试入口注入，必须验证实际 Browser 丢弃非受信 sender，Standard 拒绝诊断模拟。
+- **Ego 回环行为（E02/E08b）。** 按 [Task README 的原命令](../../../task-packs/chatgpt.conversation.create/README.md) 从 Ego 导入 `standalone-ego.mjs`。适配器注入合成 Chrome Tab、顶层文档、测试安装、授权 sender 及 origin 映射，Browser 只请求 loopback。真实 Controller Worker、Locator 与结果编解码会执行；Ego 可见草稿／发送，回环服务中的记录是一次真实夹具表单提交。该夹具不证明 Web Flow 网页接收、原生批准或窗口身份。使用单独 TaskSpace 和临时 loopback 服务；记录网络外部请求为零，任何真实 Host 请求即停。Developer UI 夹具通过原控件和预置诊断快照读回界面状态；其预置数据只证 UI。
+
+- **原生占槽与前台预检（E01W/E03/E11）。** 历史专项 CFT 已在隔离夹具中绑定原生侧栏和 B，复用其已知 Chrome 启动/回环封闭配置、只读 SIDE_PANEL context、原账本查询、B 的 CDP target 与顶层 frame 关联。现有历史脚本只证明当时跑通的回环，未提供运行中暂停、查看 B 或 OS 前台证据。候选使用专属 Profile、带窗口的实载实例及经原证据路径复核的回环封闭配置，绑定候选 revision，记外网阻断对照。E03 在回环服务收到一次 B 提交后暂停发布 assistant 完成标记，一个独立的有界释放动作才允许该次回复完成；该点以服务端单次计数和 hold/release 回执确认。候选预检必须证明 hold 同时观测到 original Run running + 原 slot + B native tab/top-frame document，且文档与浏览器 UI 可关联。Hold 最长 15 秒或早于 Run deadline，超限释放回环并停止本项。记录持槽时和退休后两个快照。E01W 的 send:false 另用隔离拟稿路径的 Authority 已持槽并绑定 B、首个 Locator 尚未派发的有界夹具屏障，存同 U/slot、调试窗、B 文档、原 A 草稿与零 Send 基线后放行，仍以同 U 的退休和 B 读回结算。此屏障不进入实际候选的正常执行路径。E11 前先在隔离原生回环验证无需暂停、点击或切换标签的被动采集，同时间线收齐 B 首绑、空 composer、首个 Locator 写入和 Chrome/OS 焦点变更，并核实观察器不改变焦点。E11 在官网沿相同观测方法，不注入回环屏障，预置同一只读观察器，使用不激活目标的 Chrome tab/导航及 B 顶层 DOM 读取，取首次绑定、写入前 composer 空闲及其 documentId、浏览器选中 A；以本机受支持的原生读接口单独取 frontmost application 与 focused window，关联 Chrome 窗口和 A，核对观察期窗口焦点变更记录。CDP 焦点或 `tabs.active` 仅证 Chrome 内部状态；缺少系统前台、变更序列或 B 写入前读回，行保持待证。复跑前验证当前 Ego/专项 Chrome 暴露文档、窗口及只读原生接口；先确认能力与绑定，禁止切换共享会话或尝试从代码反推焦点。[历史回环脚本](../../../artifacts/webflow-r11-dev-01a230a9/native-dev-paragraph.mjs) · [历史专项回执](../../../artifacts/webflow-r11-dev-01a230a9/native-controller-05/receipt.json)
+
+- **E05/E06 固定输入。** 基准 JSON 为 `{"protocol":"webflow.task.intent.v2","candidateId":"wf-dec03-fixture-001","taskId":"chatgpt.conversation.create","args":{"prompt":"[OD-WF-PREVIEW]\n\n只验证匹配","send":false},"returnMode":"none"}`；围栏是相同 JSON 置于唯一 `opendesk-task` fenced block。每次只变一项：去掉最外层右花括号或复制同一 `candidateId` 字段 → parse rejected/E_BRIDGE_FORMAT；令 `args.prompt` 为对象 → parse rejected/E_BRIDGE_SCHEMA；将 taskId 改 `webflow.fixture.unbound` → match rejected/E_WEBFLOW_TARGET_UNBOUND；同基准包实际未装 → match rejected/E_TASK_NOT_INSTALLED；离线把实际安装验证后的固定 matcher 输入 manifest.program.sourceHash 替换成另一合法 SHA-256，其余 pin 原样 → match rejected/E_WEBFLOW_TARGET_BINDING。百度／Google 使用各自已审包 README 的合法参数，去掉回填字段。线上监听的反例独立执行：将相同围栏移到旧轮、引用、流式未完成或没有提交见证的轮次 → Content 无候选发送；在离线链对照真实 Chrome sender 的原 documentId，换成旧/不同文档或撤权 → Worker 来源／权限拒绝。每样保存阶段与基线差量，全部零真实 R/U/B/S／发送。[结构 parser](../src/task-intent-contract.js) · [Worker 匹配](../../../src/native-agent/chatgpt-background-adapter.js#L85)
+
+### Ego UI 验收矩阵
+
+本表是后续运行条件。运行前按当时安装的 ego-browser skill 绑定任务自己的 TaskSpace、标签与原生侧栏，确认当前标签和目标动作。TaskSpace 共享 Profile。网络回环夹具另证隔离、原入口身份，不借用登录数据。在每项前记录计数基线，有关「零」及「一次」须以差量和权威账本核对。每项记录可适用的候选身份、时间、动作、权威证据文件及缺项。夹具记所读源码和预置/运行身份，真机记上面的实际安装和 revision。以下缩写 R/U/S 分别为 Request/Run/Result。日志和报告可只含摘要，完整正文通过受权入口取证。
+
+| 编号、环境 | 初始状态与用户动作 | 可见断言 | 权威证据和停止条件 |
+|---|---|---|---|
+| E00 Developer 脚本发现，开发实载 | 从「我的 → 添加任务 → 选择任务文件」打开同一固定源码进入「开发 → 直接编辑」；从「任务目录」核对只读发行源码，退出未保存草稿 | 能区分开发草稿和受审已安装版本；单看源码不会启动。执行证据另取 E01/E02。 | 版本/哈希、开发当前未保存状态，零新 U。发现已有其他 owner 草稿时停。 |
+| E01 独立 owned 标签，开发实载 | A 有对照草稿；在新调试窗口从非 ChatGPT 同源的独立启动标签打开「我的 → 已安装任务 → ChatGPT 新对话 → 参数与运行」，确认「将新建独立网页」，粘贴 README 的草稿 JSON，点「运行任务」一次 | B 有新 tabId、空白起始页，逐字等于草稿向量。A 与启动页不被借用，B 在 E01W 所证的同一调试窗。 | A/启动/B 的 window/tab/document，独立 U/S，`draft-prepared/readbackConfirmed`、零发送和原 A 未改。身份不符或借用即停。 |
+| E01W 独立调试窗，开发实载 | E01 前用户通过 Chrome 原入口新建窗口并在非 ChatGPT 启动页打开其侧栏；只读绑定调试 windowId、启动页和 A；点击运行后在原 Run 持槽并绑定 B、首写前读 B（拟稿屏障只供隔离预检），再在交还后查原 B | 原持槽 B 从建立到交还均位于调试窗；A 保持原窗口及会话，启动页未被借用。 | 同次 U/S，原 native Side Panel/window，Chrome 创建 B 的 windowId/tabId/top documentId，持槽和退休回执。B 落错窗、无法绑定或错过占槽观测时该项待证，移窗不能记通过。 |
+| E02 单次提交，Ego 回环行为 | 原 Task README 回环命令，受审测试安装，B 为空。使用夹具已知多段 `send:true` 向量 | Ego B 有一次精确输入、一次提交及完成的可见回复。 | 合成原生身份、真实夹具发送计数=1、U/S、完整回复 UTF-8 长度及 SHA、release；R 不适用。失败或歧义只查原 U。 |
+| E03 运行中激活，隔离原生实载 | 按原生预检，在回环 hold 回执且原 U running/持槽/绑定后，从 A 承载的原生侧栏点一次「查看执行页面」；记录原 B 后释放原回环，再查已退休入口 | 只激活原 B；当前 Chrome tab active 与 OS focused window 各有读数。原入口在退休后不可用。 | 同 R/U/slot/B/top document，专属 Profile、实际候选与封闭回环配置及外网阻断回执，可信点击和 Chrome/OS 焦点前后读数、hold/release 和退休回执，零新 U/标签。无原生预检、提前退休、身份不符或焦点证据缺失即待测。E11 禁用此观察动作。 |
+| E04 就绪和 Edition，实载或专项 CFT | 专用 Profile 分别试 Web Flow 首次注册、已注册启用、旧停用、旧卸载四组，以及 ChatGPT Task 首次未安装、已审安装、旧停用、旧卸载四组。每组独立复查状态与恢复入口。真实原生面板读原「扩展 → Web Flow → 运行与授权」与「我的 → 任务目录」，关闭重开并重启已分配实例 | 功能就绪与实际安装分别可见；重启后旧停用保持，恢复走原启用；旧卸载保持，恢复走原安装审阅，分开记证；Developer 模拟可见且 Standard 仅基础状态。 | 逐组选实际 Profile、来源、revision、注册与 Chrome 站点权限。零新增 R/U/S。未获专属环境、实载错误或旧状态未保留即停对应行。 |
+| E05 合法预览，Developer 实载 | 已有精确 Task pin、无请求。输入上方固定 V2 JSON 和同字节围栏，分别点「验证／预览」；可用 `baidu.search.top3`／`google.search.top3` 已装对照重复此操作 | 始终标「模拟」，只显示 parse/match、精确 taskId/version；预览未检查实际批准。百度/Google 版本来源为所用真实安装，未装则显示未安装。 | 两次结果同绑定，R/U/S/真实标签/发送全零。若结果来自预置快照只记 UI；任一副作用停。 |
+| E06 非法与未匹配协议，Developer + 离线链 | 逐例使用上表前固定变体及 Content/Worker 反例；另加普通回复无围栏 | 预览显示具体拒绝阶段。Content 无见证不发候选，错文档或权限失效由 Worker 拒绝。 | 分别保存原 parser/match、Content 见证或 Worker 回执，零 R/U/B/S。合成来源只能证明门禁合同。 |
+| E07 未批准、拒绝，离线链 + Ego 可见投影 | 独立存储、安装 Task，关持续 grant。离线固定候选的新 A 进入原 Gate，读取待批准，使用原拒绝／取消；Ego UI 夹具分别读待批、拒绝状态 | 待批仅能审阅；拒绝后显示原项与原因。 | 离线 R=1，U/B/S=0，权限与拒绝变迁可核对；Ego 预置回执仅证明显示。出现任何派发停。 |
+| E08 受权夹具执行，离线链／Ego 回环 | E08a 原离线链送同源绑定的合法向量，以其测试可信 panel 经原 Gate 批准一次拟稿；E08b 用 E02 的 Task Ego 回环送另一独立测试输入 | E08a 原 R→U→S 与释放；E08b Ego 可观察一次提交和完整回答。 | 两条各保留身份链，互不冒用，E08a 不证明真 UI 或站点发送。隔离失效、真站点请求、页面 sender 能批准或多 U 即停。 |
+| E09 ACK 不确定，离线链 | 每次单独跑 S1、S2、S3、S3c、S4；达到屏障才注入，原请求窗口重开诊断只读。S3c/S4 另以真实 Worker Broker 路由记录原 offscreen、替换 offscreen、原 start ACK 丢失与仅原 Host 可 fence；直连 API 的夹具只证下游合同 | 区分拒绝、已批准、已 arm、已存在原 U 及未知各态；无可见 U 不能直接推断零，除非 Authority 原 journal/围栏已证明未接纳，诊断标事件缺口。 | 原 R/U/slot/B/S 权威快照和零新派发；30 秒无权威终态保持 UNKNOWN，不能释放未知或清账本。 |
+| E10 侧栏关闭，官网 | 使用本节锁定且文案已验证的 V2 能力说明、正文和等待期限，A 登录、许可、监听与 0.2.3 身份已确认，无适用持续 grant。关闭实际侧栏、分步读回并单次原生提交，然后重开可信面板 | 唯一候选待批准，任务、动作、模式和原会话可核对；普通回复、缺见证、准入拒绝有区别。 | 侧栏开关窗口身份、原用户消息/完整助手、R=1 和 U/B/S=0。超时、错版、代理/登录墙或来源不符立即保留记录。 |
+| E11 一次执行与 B 身份，官网 | 沿 E10 点一次「仅批准本次 B 执行 · A 不回填」。使用已通过无暂停隔离预检的被动只读观测能力，按原生预检取 Chrome 选中标签、OS 前台和 B 写入前绑定/空闲 composer；全过程不点击查看或切标签 | 新独立后台 B，焦点保持 A，逐字输入、一次发送、独立新对话。 | 原许可，R→U/B 各一，受控 window/tab/document、会话/消息回执、prompt UTF-8 长度与 SHA。失联、前台证据缺失或无回执时停该项，按 S5 的只读证据核对，禁止重建 B。 |
+| E12 完整结果及交付，官网 | 以原 Authority 同一 Run 的 deadlineAt 为准（由入口以 Task 120 秒预算预先生成，包含接纳时间），随后仅观察原结算至该时刻加 30 秒。可见当前项时在「当前任务」展开「查看完整结果（原始数据）」。重开侧栏后从「当前任务 → 查询原请求 → 后台原请求与对账」凭此前保留的稳定 Request 引用定位原项，用可信单项展开动作触发服务端复验。验收同一来源存在多条历史的样本。 | 期限内原权威 U=running 则显示仍运行；已过截止无终态读回显示未观测，Send 或其 ACK 已跨命令边界却无法证明完整结果时显示结果 UNKNOWN 并保留已知事实。完整时显示同次结果（≤64 KiB）、delivery=not-required、release；A 仅有初始提交。 | S 原值与同次官方回复长度/摘要一致，R/U/S、原退休、A 前后快照。另用有接纳延迟的夹具核对仍运行、终态及到期未观测的同源快照。到截止只查询该 R；超限、截断、未完成或授权不符留实际缺项，零补发。历史的限权展开须取候选响应，旧列表不是通过证据。[Task deadline](../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json#L62) · [当前面板](../trusted/CurrentTask.tsx#L281) |
+| E13 重复、暂停、停止、撤权和导航，离线链＋Ego 投影 | 按下方故障用例分别准备隔离样本。达到指定屏障后操作一次，重开面板查看原项。 | 重复指向原项或拒绝；暂停、撤权、停止、丢回执与 UNKNOWN 各有原态。 | 保存下方每例的原 Host 回执与命令差量。越界披露、新 U、补发或已观测拒绝后下一次受保护动作即停。 |
+| E14 原 UNKNOWN，既有历史 | 只打开 12 月 1 日同 Request 的可信结果或诊断，核对当前允许的证据 | 显示失联阶段、效果未知或读回受限，原项保留，重开无执行按钮/补发。 | 同 R/U/S 或受限代码，原浏览记录只读，零新 Run/B/发送。不能准确识别原项时仅记录未验证。 |
+| E15 许可非传递与失效，离线链＋真机待复验 | 基线无持续授权，批准原 Request 一次。另在新 A 产生同 scope 新候选；另用独立样本重启并核对原许可、撤权及换安装代次。对照单独明确的持续范围批准 | 仅本次操作后新候选仍待批、旧批准不可跨代次或撤权；持续授权范围及复用行为单独显示。 | 原 `Request.v2Authorization` 和原许可 revision；对比 settings 全值、持续 grants、epoch 均不变，含写入前后和重启后的原持久账本；新候选 U/B=0，旧 permit 无效。未落盘、意外出现持续 grant 或 UI 文案不符即停。 |
+| E16 权限读回及诊断隔离，离线链＋Ego 投影 | 对同一已完成结果保存默认 history 响应，再从可信面板点该 Request 的展开并保存单项服务端原响应。分别对照当前 A、同 URL 新文档、旧 A 关闭、显式撤权及批量读取途中单行撤权；用 Standard 与沙箱对照诊断预览 | 仅原权威允许的侧栏能展全文；失权无正文/参数/候选原文；Standard/沙箱不能预览。 | 原入口响应和真实 UI 字段均受控，分别核对默认白名单、受权展开与失权白名单；旧无 Host 行另做对照。只要有越界披露、模拟触发业务或原身份不符即停。 |
+
+E13 每例以独立原请求和原 Host 基线执行。暂停持有的夹具原动作仅允许在指定证据后放行，仍受原 deadline。
+
+| 操作与屏障 | 同一 Host 的证据与允许的继续条件 |
+|---|---|
+| 重复候选，S1 准入后未批准 | 比较同源文档、同轮、同原 R 及 R 计数；无第二 R/U/B。仅查询原项。 |
+| 暂停自动运行，S2 原批准写入前及 S4 已接纳后各一组 | 原 policy epoch 和原 Host 消费快照；提交前禁止派发。在途只按已观察到的 Host 状态报告，暂停开关不视为 stop。 |
+| 撤回范围、Task 停用/换代或站点拒绝，S3c 已领取、S5 待下一写入各组 | 读取原撤权 marker、安装代次或 Chrome gate 及拒绝回执。已越过命令边界只对账。权限栅栏拒绝后零新受保护动作。 |
+| 用户停止，S5 在 fill 前、fill 后 Send 前、Send 已派发但 ACK 丢失分别执行 | 原停止/取消行加原 RunHost 观察及退休，前两组观察停止后零写入；末组单次派发计数、UNKNOWN 和零重投，保留原 Effect。 |
+| A 导航或关闭，S3c 未接纳、S4 仅写提交标记、Worker 见关闭先于 Authority 接纳、接纳先于关闭但 ACK 丢失、已证 Run 各组 | 导航使旧 A 不可续传或披露。关闭 A 时未接纳的三组无新 Run/B；接纳 ACK 丢失按 S4 对账并退休，禁止因读到接纳记录而新建脚本 Worker 或补 start。已证且原脚本确已启动的 Run 只在持久匹配原 R/Host/安装，原 B 与许可有效时继续；否则只读查原项。 |
+
+### 证据分层与现场核对
+
+- **源码。** 读取 main `b2ac2e089` 与在途差异。固定 V2 源码、Task pin 与原 run/receipt 可对照，`diagnostic-simulate` 及入口为工作树观察。12 月 1 日/11 月 30 日原 core-runtime 的设计、审计和标准用于追溯。[原设计](core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md) · [源码审计](core-runtime/ARCHITECTURE-AUDIT.zh-CN.md) · [原验收矩阵](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md)
+- **夹具/在途回报。** ① 报告 0.2.3 多段草稿及发送 ACK 定向通过，Ego Worker 夹具仍推进。② 报告关闭侧栏的候选接收、未批零 Run、模拟零账本及另一个启动 ACK 丢失断点，待同请求对账。③ 报告 Developer/Standard 定向用例，原宿主 Ego 验证仍推进。回报只证明当时报告的层级。四个并行 Codex 对话初读均 active/inProgress，R4 定稿前只读复查均 idle。「梳理 WebFlow 事件执行链路」另行读回 idle/最新轮完成，已补 [独立 PRD 初稿](PRD.zh-CN.md)。对话状态和 Goal 独立，实际 Goal 未由本次读取确证。
+- **实际开发实载。** ④ 的本轮只读原生预检已证 GrayDove Developer 2.0.6，ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，加载本仓库 `dist/development`，已应用 revision `7749859d0274508af43d129c49d9809c472bf8cd8b6fd68bbf4081a65e834813` 与 Worker 和磁盘标记一致；Web Flow 1.0.0、Task 0.2.3 安装入口可见。同次无 43119/43120 监听，持续更新待复验。④ 的自有 Ego TaskSpace 官网/公网对照为 `ERR_PROXY_CONNECTION_FAILED`，没有官网新发送。原独立窗口草稿与新诊断未实载通过。资料见本节以下「④ Ego 实载预检与原请求对账」。
+- **官网。** 12 月 1 日记录 `9631f561-bb94-43a6-bdfe-b2e090fa61b4` → `8a1ed67c-7d35-4fe6-9be6-e86e944a056e` → `1d84c472-44f4-4530-b199-a5b9e414e6ac`。已准入和开始 Run，B fill 返回 `No tab with id`，`effect_unknown` 且 released；现场零 Send 命令；④ 通过同原身份 2026-12-03 00:35（北京时间）只读查到唯一原 Run/Result、请求状态 revoked、一次创建和一次 unknown fill、无额外 Locator。实际效果及 B 失联根因未证。另一早期 Request 的 `E_ACTION_STATE_NOT_REACHED` 为独立记录。均不可重放。当前新候选官网闭环待验。[原现场条目](#2026-12-01--当前目标与关键-ui-条件原-owner-01a23099当前-owner-01a230a9-9992-7581-a189-f7855e331c9f) · [早期回执](../evidence/default-ready-official-preflight-20261201-01a23050.json)
+- **Production。** 历史包、Node、CFT/回环、开发原生侧栏和已登录官网各归其候选。本日未重新部署或安装；正式 production、全矩阵、性能和真实产品评分延期。
+
+### 独立评审的评分标准
+
+四人各独立评分，使用同一候选 PRD 章节与本节 12 月 3 日评审输入，从首个标题至「评审记录」之前。按 UTF-8 原字节分别算 SHA-256。评审记录与后续冻结分工单列在评审输入之外，以保持已审字节。每项写扣分与证据，扣分相加为 100 减最终分，注明严重度及复核条件。阻断项不能用分数抵消。轮次内不互看评分，修订后同角色独立重读同一新版本，每位 ≥95 且所有实施阻断有识别证据证明关闭方可冻结。
+
+| 角色 | 固定评分维度与满分 |
+|---|---|
+| 产品 | 操作与用户意图 30；范围、优先级和决策 25；异常与恢复 20；可验收性与证据 25 |
+| Browser/Controller 架构 | 真实链与 owner 30；身份及安装绑定 25；执行/回执/失败生命周期 30；复用与证据边界 15 |
+| 信任与授权 | 来源/身份 25；审批、撤权与冻结范围 30；未知、重放、结果权限 30；诊断与夹具隔离 15 |
+| Ego UI 验收 | 前置/操作/可见与证据 30；身份及成功/失败覆盖 30；环境区分与可复现 25；停损及并行保护 15 |
+
+### 评审记录
+
+状态 **R4 已复审，待评审，未冻结**。四位独立专家均核对同一组 R4 原字节。架构、信任与授权、Ego UI 验收低于 95，实施阻断仍开放。本阶段交付设计与评审证据，实施分工待冻结。
+
+- R1 PRD `3e23957e1a8430decd862de59914ca7fe70707a1b555976fdbbd0e8fbfe46b8f`。
+- R1 执行计划 `7e709ba0cf6cbe3a94590c86060083bfaa2e2b23a92e6ee62403a17f51eea974`。
+
+| R1 独立角色与会话证据 | 原始分及分维度 | 原始结论 |
+|---|---|---|
+| 产品 · Confucius · `01a237a3-280b-7471-8160-d78dc3f8fd0e` | **84** · 25/30，21/25，17/20，21/25 | 3 阻断，待复审 |
+| 架构 · Wegener · `01a237a3-2f86-75c0-9823-fb2a2cd55f02` | **77** · 26/30，20/25，20/30，11/15 | 3 阻断，待复审 |
+| 信任与授权 · Galileo · `01a237a3-2baa-7623-aa2f-81b95dddc89c` | **76** · 22/25，19/30，24/30，11/15 | 4 阻断，待复审 |
+| Ego UI 验收 · Kant · `01a237a8-008d-7372-846e-01cf7c9bf1b7` | **83** · 26/30，26/30，19/25，12/15 | 2 阻断，待复审 |
+
+| R1 问题与扣分 | 原审证据及理由 | R2 修订与独立复核目标 |
+|---|---|---|
+| P1 −3 阻断 | Task README、B 创建契约。指定窗口无保证，同源启动会借用 | D-02/E01/E01W，选择 owned 新标签，非同源启动，交还后原生窗口操作 |
+| P2 −2 阻断 | E10/12 月 1 日记录。遗漏 A 的能力接入 | 官网输入合同/E10，检查说明、五字段和原轮次截止 |
+| P3 −2 主要 | FR-06/既有模式。查询和 A 交付混称回调 | D-04/B07，列草稿／执行、结算／主动查看和旧模式 |
+| P4 −2 主要 | FR-03/M2。百度、Google 对照未明确 | D-03/E05，限定只读对照与版本来源 |
+| P5 −3 主要 | E11/E14。新候选遇到失联无诊断验收 | S5/E11/E13，原 B 生命周期与命令计数 |
+| P6 −3 阻断 | E03 与激活运行门禁冲突 | D-02/E03，运行中可信激活，交还后手动选标签 |
+| P7 −1 次要 | E04 遗漏停用与卸载记忆 | E04，专属旧配置及重启对照 |
+| A1 −4 主要 | CurrentTask、可信宿主、Controller 提交栅栏 | B04/B05/时序，原定向 handoff、栅栏早于 Authority |
+| A2 −5 阻断 | Trigger Gate 当前持续 grant | D-03/E15，原 Request 专属批准和不传递断言 |
+| A3 −4 阻断 | 定向原文档、arm、Authority start、RunHost 对账 | S1–S4/E09，精确屏障、同 owner 原 Run/slot/B 对账 |
+| A4 −3 主要 | 激活入口与退休转移 | D-02/E03/E01W，运行中 active 与 OS 焦点分开 |
+| A5 −2 主要 | ④ 原对账缺 B 失联因果 | B06/S5，命令和生命周期序列，原案件根因保持未知 |
+| A6 −4 阻断 | 固定官网来源、离线链只拟稿，Ego 回环的 B 适配 | E07/E08，明确不同夹具、已审测试安装、审批、能力证据和边界 |
+| A7 −1 次要 | 0.2.3 结果最大 64 KiB | E12 选限内回复，未完成／超限不重发 |
+| T1 −3 主要 | `workspace-chatgpt.js` 只复核 DOM 和候选，见证实际在 Content | B01/B02/E06，明确来源及负例分层 |
+| T2 −7 阻断 | Trigger Gate 持续批准底层语义 | FR-04/D-03/E15，原行许可与持续 grant 审阅差异 |
+| T3 −4 阻断 | 现有暂停说明、E13 时点不足 | PRD 撤权表/S5/E13，划分各操作及已派发动作 |
+| T4 −3 主要 | E09/E14 遗漏 B 已接收但 ACK 丢失 | S5；对照站点真实命令计数、UNKNOWN 和零补发 |
+| T5 −3 阻断 | `history` 失败后仍可能带 `scope/candidate` | PRD 披露合同/B07/E16，复验、默认裁剪、读中途撤权的真实响应断言 |
+| T6 −4 阻断 | 原固定入口仅官网，不可在产品伪造测试身份 | E07/E08/E16，明确测试注入边界、隔离及 Standard/沙箱拒绝 |
+| U1 −4 阻断 | ChatGPT 固定来源与回环合成身份，预置 UI 回执不能证明真发送 | E08a/E08b、E10–E12 分别闭合，不混用 |
+| U2 −4 阻断 | 激活只适用于原运行中的占槽 B | E01W/E03/E11，查看时机、退休拒绝、真实前台证据 |
+| U3 −2 主要 | 旧 E01 只「我的」，Ego 夹具直调 host.start | E00/E02 写清入口与实际可证范围 |
+| U4 −2 主要 | 官网缺输入、前置及超时 | 官网 V2 固定文本、输入读回、两个期限和停止分支 |
+| U5 −2 主要 | 旧 E04 未锁定测试 Profile 和实际已应用候选 | 验收环境/E04，明确资源归属、原生窗口及版本基线 |
+| U6 −3 主要 | ACK/撤权缺确定时点及有界查询 | S1–S5/E09/E13，注入屏障、状态对账和并行保护 |
+
+表中 R2 引用的是修订位置。实施阻断须由各角色复核决定是否关闭。产品运行待实际证据。
+
+#### R2 原始分与逐项复核
+
+- PRD SHA-256：`97388c390bc42815fb18970cb4a78f70446e6b67748ec165e70e06d657dd4818`.
+- 执行计划 SHA-256：`7bb626d5f5a42c0256c4b9cf492a6e8afe6732698bb89a8817f2a13ee9290a89`。
+
+| 独立角色与会话证据 | 原始分及分维度 | 仍开放的原问题与已关闭项 |
+|---|---|---|
+| 产品 · Faraday · `01a237b0-311f-76a3-95fa-c4173812b7ee` | **94** · 28/30，23/25，19/20，24/25 | P1 开放。P2–P4、P6 已关闭。P5 已关闭验收定义，历史因果未知。P7 已补旧状态，样本拆分仍扣分。 |
+| 架构 · Franklin · `01a237b0-35d8-7eb2-8efe-2f3594c9383f` | **91** · 29/30，22/25，25/30，15/15 | A2、A3 开放，A5 历史因果未知。A1、A4、A7 已关闭，A6 设计已关闭。 |
+| 信任与授权 · Aquinas · `01a237b0-2d9f-73f3-aaa0-e622cdb28d5e` | **86** · 25/25，23/30，25/30，13/15 | T2、T3、T5 开放。T1、T4 已关闭，T6 设计已关闭。 |
+| Ego UI 验收 · Dewey · `01a237b4-e82d-7ea0-a453-53bb6ced48ca` | **91** · 28/30，27/30，23/25，13/15 | U2、U6 开放。U1 证据边界、U3、U4、U5 设计已关闭。 |
+
+| R2 原扣分 | 证据与理由 | R3 修订及仍需证据 |
+|---|---|---|
+| 产品 −2 阻断（P1） | R2 D-02 仅在退休后移动标签，未覆盖原用户「创建新窗口」 | D-02/E01W 以原请求约束调试窗内持槽运行。Controller 目标 windowId 和实载证据待核。 |
+| 产品 −2 主要 | `AutoSettings` 现行接入说明需要自动运行、范围批准和 A 等结果 | E10 核对候选文案，明确一次与持续、none 历史。实际文案待实施验证。 |
+| 产品 −1 主要 | E12 缺结算截止和超时分支 | E12 明确 Task 120 秒、结算 30 秒及原项查询和 UNKNOWN。 |
+| 产品 −1 次要 | E04 合并旧停用和卸载 | E04 两个独立样本、保留条件和恢复入口。 |
+| 架构 −1 次要 | 时序把 Browser Worker 内的 Gate 写入画成 Offscreen 写入 | Mermaid/B05 改为 Broker 包装 Gate，并明确 start ACK 后创建脚本 Worker。 |
+| 架构 −3／信任 −4 阻断（A2/T2） | `changeAuto` 增加 epoch，现行 V2 批准写持续授权，原夹具走该入口 | D-03/B04/E15 写明原事务和读回。需原账本证明 settings/epoch 保持、新候选仍待批、撤权或换代失效。 |
+| 架构 −4 阻断（A3） | 写 consumed 后可能丢 claim ACK 或安装复验失败，尚未进入 Authority startup | S3c/S4/E09 定义原 owner 和替换 owner 的权威查询以及零重领／重投；故障回执待核。 |
+| 架构 −1 主要（A5） | 历史 B 失联缺对应原生事件 | S5 定义前向观测。旧案归因维持未知。 |
+| 信任 −3 阻断（T3） | `controllerSubmitted` 早于 Authority 接纳，当前关闭判定使用该写入 | PRD A 关闭、B05、E13 分开写标记、Authority 接纳 ACK 丢失、已证 Worker。原运行回执待核。 |
+| 信任 −5 阻断（T5） | 原 history 旧行和普通投影都附 `scope/candidate`，批末撤权仅裁剪部分 receipt | PRD 三个服务端白名单及 E16；旧行、同 URL 新文档和撤权竞态的原响应待核。 |
+| 信任 −2 主要；Ego −3 阻断（U2） | E03/E11 缺保留 A/B 固定信任身份、原生占槽与 OS 聚焦的可复跑观测 | 历史 CFT 回环证据及本版预检、E03/E11，候选 hold/release、原 B 和 OS 前台回执待核。 |
+| Ego −2 主要 | E12 混称当前项「查看完整结果」与历史展开，未定结算期限 | E12 分开真实入口与期限，候选历史权限响应仍待核。 |
+| Ego −2 主要 | E05/E06 缺固定输入、阶段和拒绝码 | 增固定输入与变体、阶段、原回执以及零副作用断言。 |
+| Ego −2 主要（U6） | E13 子动作未绑定屏障、原 Host 和继续条件 | E13 分组明确 S1–S5 原回执和停止条件，待夹具按指定屏障取证。 |
+
+#### R3 原始分与逐项复核
+
+- PRD SHA-256 `21b1fe09dc53f518a00b45343aff41454650a390c6098cb566380469fbe55d72`。
+- 执行计划 SHA-256 `3bafe97b1ef6092ec13e35e1b525fdd84923b1be4d3701a74e7413c147d5c1d6`。
+
+| 独立角色与会话证据 | 原始分及分维度 | 盲审与结论 |
+|---|---|---|
+| 产品 · Euler · `01a237bf-9b59-7a11-9143-5047a4f2763e` | **95** · 29/30，24/25，19/20，23/25 | 读取旧问题时输出带其他角色历史分。原始分保留，该份不作严格盲审凭证。实施阻断仍开放。 |
+| 架构 · Helmholtz · `01a237bf-97be-7b12-ac2a-bb233bf77341` | **90** · 29/30，22/25，25/30，14/15 | 检索带出非本角色的历史扣分片段。原始分保留，该份不作严格盲审凭证。A2、A3 和 S4 开放。 |
+| 信任与授权 · Singer · `01a237bf-9f13-7612-a0f4-c5214e166f4d` | **93** · 25/25，26/30，28/30，14/15 | 检索带出其他角色 R1 评分。原始分保留，该份不作严格盲审凭证。T2、T3、T5 开放。 |
+| Ego UI 验收 · Sagan · `01a237c4-5816-7ec0-b7a7-532ce5cf6352` | **94** · 29/30，28/30，22/25，15/15 | 未读其他角色评分。E11 前置阻断、E01W 取证及 E12/E06 设计待补。 |
+
+| R3 原扣分 | 证据与理由 | R4 修订及仍需证据 |
+|---|---|---|
+| 产品 −1 阻断（P1） | 原对话把独立调试新窗和协议新标签分写，D-02 已明确产品决定。当前 Controller 未传 windowId | E01W 持槽拟稿、原窗和退休 B 同一性与 E11 原 A 窗证据仍待验。 |
+| 产品 −1 阻断；架构 −3 阻断（A2）；信任 −2 阻断（T2） | 原 V2 入口写持续 grant，接入模板要求开启自动运行及 A 等回填。原许可写入与读回之间的撤权未覆盖 | S2/E10/E15 明确写回前失效、零交接、原账本、文案和新候选。实际写链与回执待核。 |
+| 产品 −1 阻断；信任 −2 阻断（T5） | history 仍返回旧行及普通行的 scope/candidate。当前展开是渲染已有字段 | PRD 获准展开和 E16 明确按原 Request 触发单项服务端复验。默认、展开和失权原响应均待核。 |
+| 产品 −1 主要；Ego −1 主要 | E12 同一来源多项无选择依据，Task 120 秒预算自接纳前开始 | E12 用稳定引用定位，以权威 deadlineAt 加 30 秒为结算观察上限，含接纳延迟的原快照待核。 |
+| 产品 −1 次要 | E04 已分旧停用/卸载，未固定应用与 Task 的全组覆盖 | E04 各列四种状态，现场取各组状态及重启／恢复。 |
+| 架构 −1 次要 | 原时序省略脚本 Worker 退休、持久终态与目标释放的 owner | 时序与 B07 按原 RunHost finish、retire 与原快照对账。 |
+| 架构 −3 阻断（A3） | S3c 屏障设计已补。现有诊断可将已消费且无可见 Run 误读成未启动，普通回执保持歧义 | E09/S3c 要以原权威 journal/围栏确证零执行。需 claim ACK 丢失/安装拒绝各取原／替换 Host 证据。 |
+| 架构 −2 阻断（S4） | R3 错将实际接纳证明作为 fence 调用前置，原 RunHost 局部仅证 start 已派发且 ACK 不明 | S4 区分原 RunHost 的有写入对账及 S3c/换 Host 的只读查询，需原 journal 的未接纳或原 Run 退休凭证。 |
+| 架构 −1 主要 | 现有 Node 夹具自建 client 绕过真实 Worker Broker 路由 | E09 增真实路由原／替换 offscreen 和 ACK 丢失对照。候选证据待核。旧案 A5 因果继续未知，无本轮扣分。 |
+| 信任 −2 阻断（T3） | 最终复验通过后、Authority 接纳事务提交前的 A 关闭竞态未单列 | PRD/S4/E13 明确两种提交顺序。旧标记不证明接纳，先接纳但 ACK 不明走原退休，候选回执待核。 |
+| 信任 −1 次要 | 历史专项 headless，不能为候选证明系统前台和隔离 | 原生预检和 E03 增带窗口的候选、隔离回执与 OS 读数。 |
+| Ego −2 主要（E01W） | 现有 post-send hold 无法覆盖 send:false 拟稿 | 另用隔离拟稿首写前、持槽且已绑定 B 的屏障，需同一 Run 和退休；实载待证。 |
+| Ego −2 阻断（E11） | E03 的 post-send hold 和历史退休后读取均不能证明官网首写前被动观察 | 增设无暂停的原生隔离回环预检，需同时间线的首绑、空 composer、首写、Chrome/OS 焦点且观察自身不改变焦点；官网另证。 |
+| Ego −1 主要（E06） | 错 hash 未指定注入的位置和字段 | E06 只替换验安装后 matcher 的 manifest.program.sourceHash，期望固定原因码和零副作用。 |
+
+#### R4 原始分与问题关闭记录
+
+- PRD 原字节到历史 R12.1 标题前，12,947 字节，SHA-256 `ba38d40b185dcd1f9bcc051cc7c3fb38c783c80ce12c3eea537852a00c6e7fe6`。
+- 执行计划原字节到「评审记录」前，38,245 字节，SHA-256 `7982fe1be09dff19ebff0a9fc723d3ecdfe8dccf149703061754d7d531a6d8c4`。
+- R4 评审只读切分后的正文。旧问题只在各角色指令内提供，旧评分表在输入之外。关闭证据需对应同一候选与原业务权威。
+
+| 独立角色与会话证据 | 原始分及分维度 | 角色结论 |
+|---|---|---|
+| 产品 · Einstein · `01a237c9-b0af-7160-a9d6-466c74a66adf` | **95** · 28/30，24/25，20/20，23/25 | 达单人分数线。建窗主体、可信窗口、仅本次和限权历史仍待证。 |
+| 架构 · Averroes · `01a237c9-ad4a-7270-9d5b-b24b994bdd3b` | **93** · 29/30，22/25，27/30，15/15 | 未达门槛。接纳竞态、窗口绑定、仅本次、披露、退休和 Broker fence 尚有阻断。 |
+| 信任与授权 · Bernoulli · `01a237c9-b497-71f3-bc77-5dc7e4148d4e` | **94** · 25/25，27/30，28/30，14/15 | 未达门槛。T2、T3、T5 实施阻断仍开放。 |
+| Ego UI 验收 · Hypatia · `01a237cc-e6c6-7b62-9491-42276d1b67fa` | **94** · 29/30，29/30，22/25，14/15 | 未达门槛。原窗绑定、单项历史和官网被动观测的实施／取证仍开放。 |
+
+| R4 原始扣分与严重度 | 独立复核证据 | 关闭状态与所需凭证 |
+|---|---|---|
+| 产品 −2 重大；架构 −1 高。建窗主体与 B 窗口绑定 | 原对话分别要求独立脚本新窗口和协议新标签。D-02 决定用户先手动开调试窗；现有 owned 输入无窗口字段，Controller 创建用 active:false。 | **开放。** 产品需确定 M1 建窗主体。E01W/E11 需同一候选的可信起始窗、原 B 创建／文档／持槽绑定。官网的 A 选中与 OS 前台已定义，实载待证。[创建入口](../../../src/platform/host/controller-methods.js#L399) |
+| 产品 −1 重大；架构 −1 高；信任 −1 高。一次批准和引导（A2/T2） | 原写入仍走持续 grant 并推进 epoch；当前任务空态仍提示开自动运行。D-03/S2 已修复仅本次及写回前竞态定义。 | **开放。** E15 原行、settings/grants/epoch 前后及重启读回，新同范围仍待批、撤权/换代失效。另核对最终复验至定向交接间的原围栏，读回中或交接前失权时零 handoff/Run/B；接入说明、空态与审批控件语义一致。[Gate](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L520) · [空态](../trusted/CurrentTask.tsx#L301) |
+| 架构 −1 高；信任 −2 高。A 关闭与 Authority 接纳（T3） | S4 条件已区分关闭先到、接纳先到、启动 ACK 丢失；现有来源检查止于 submit 前，owned 接纳事务无此仲裁。 | **开放。** 需原 Worker 与接纳事务的仲裁合同及真实 Broker 路径双顺序证据。关闭先到零接纳/Run/B；接纳先到对账原 Request/Host/安装、journal 与槽。丢 ACK 只对账退休，零脚本命令/补派。[Gate](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L514) · [Authority](../../../src/platform/host/controller-methods.js#L1610) |
+| 架构 −1 高；信任 −2 高。历史披露（T5） | PRD 与 E16 已定义服务端响应三类、单项展开与批末失权。历史仍可返回 scope/candidate，UI 可能保留已加载旧数据。产品确认设计覆盖，实施仍开放。 | **开放。** E16 原响应与 UI 字段逐项对照，覆盖同 URL 新文档、旧无 Host 行、批读中单行撤权，以及 UI 收到失权后清除已披露正文。[历史响应](../../../src/page-events/web-task-ingress.js#L502) · [UI](../trusted/CurrentTask.tsx#L49) |
+| 架构 −1 高。Worker 退休 ACK 分支 | 时序已补 finish/retire，现有 Worker 退休等待可超时，RunHost 仍调用 finish 和 retire，Authority 可能存结果且保留槽。 | **设计开放。** 分别明确退休 ACK、Worker 从未建、ACK 超时。候选超时原 Run/Result、workerRetired:false、releaseCount:0 待证。[Worker 退休](../../../src/scripting/sandbox/controller.js#L86) · [Authority](../../../src/platform/host/controller-methods.js#L2140) |
+| 架构 −2 高。Broker fence 授权 | RunHost 只在原 start 已派发和 ACK 不明时本地调用；实际 Broker 许可目前只证原文档 claim，验证夹具在 start 前也可过检查。 | **开放。** E09/S4 真实 Broker 路径须证明原 Host 未派发 start 与替换 Host 均不能写 fence，只有符合原启动对账的请求可写。保留原 journal、原 Run/退休、零新 Worker/补发。[Broker](../../../src/platform/host/broker.js#L249) · [候选入站核验](../../../src/page-events/web-task-ingress.js#L219) |
+| 产品 −1 中。E01W 无屏障持槽取证 | 实载验收要求拟稿首写前取证，R4 隔离屏障只能证明隔离环境。 | **下游待证。** 正常 M1 取同一 B 首绑与首写、可信窗口、原槽和退休顺序。 |
+| 产品 −1 中。E12 稳定引用 | deadlineAt 加 30 秒与多记录按原引用定位已定义，用户首次取得引用的可见步骤仍缺。 | **设计残项。** 给出取得引用的原入口；同一来源多项时重开原项、获准展开，零新增 Run。 |
+| 信任 −1 中。E03 隔离与原生观测 | R4 已写专属 Profile、原生面板、hold/release 与双焦点。历史 headless 仅证一外部域名解析失败。 | **下游待证。** 同候选非回环出站阻断、原窗面板、原 B 激活、双焦点、退休拒绝和零新 Run/B。[历史回执](../../../artifacts/webflow-r11-dev-01a230a9/native-controller-05/receipt.json) |
+| Ego −1 中。E12 原项展开 | R4 已用权威 deadlineAt，当前 UI 仍输出整行历史数据。 | **开放。** 同源多条记录下选中稳定引用、闭合单项原响应及撤权拒绝，核对同一 Run 的截止和结算。[当前历史](../trusted/CurrentTask.tsx#L282) |
+| Ego −1 中。E03 激活后焦点 | 已定义只激活原持槽 B；目前只收集 OS／Chrome 读数，未规定点击后的具体 OS 通过值。 | **下游待证。** 产品明确点击是否改变当前 OS 前台窗，并在原 B 窗口 ID、前台应用/焦点窗和退休入口做同次对照。[激活围栏](../../../src/native-agent/webflow-execution-view.js#L60) |
+| Ego −1 高。E01W 独立窗 | 拟稿首写前持槽条件的设计已关闭；原 owned 创建仍未传 windowId。 | **开放。** 同候选创建与绑定回执、首写前和退休后同一 Run/B 的窗／标签／文档、原 A 未改与零 Send。[Controller](../../../src/platform/host/controller-methods.js#L399) |
+| Ego −2 高。E11 官网被动观测 | 隔离回环预检与官网复用条件已定义，仍缺版本固定、可复跑的无暂停观察入口及实际关联方法。 | **开放。** 同候选得到首绑、空 composer、首写及 Chrome/OS 同轴回执，先隔离后官网，两次分别取证。[原生预检](#验收环境输入与夹具证据) |
+| Ego −1 中。E13 暂停组 | 已定义原 Host 屏障和禁止重投，未固定开关试验采用持续许可还是仅本次许可。 | **设计残项。** 固定两组许可基线，按原 Host 屏障核对接纳顺序与命令差量。A 关闭竞态回执仍待证。 |
+
+同版复核关闭了这些设计缺口，并保留了对应的运行验证状态。
+
+- 架构确认 S3c 的领取后 ACK 丢失与安装复验拒绝分别建模。候选故障回执仍待验证。E09 的真实 Broker 路由已定位，直连夹具只证下游合同。[真实路由](../../../src/sw.js#L379) · [直连 fixture](../tests/diagnostic-controller-fixture.test.mjs#L235)
+- 产品确认 E04 对应用和 Task 分开设计旧停用与旧卸载。重启后状态与各恢复入口仍待实载。[Ego UI 矩阵](#ego-ui-验收矩阵)
+- Ego 确认 E06 固定更改验安装后 matcher 的 manifest.program.sourceHash，固定拒绝码为 E_WEBFLOW_TARGET_BINDING。夹具拒绝及零副作用待测。[matcher](../../../src/native-agent/webflow-v2-target.js#L26)
+- 原历史只证明同一 Request/Run/Result、一次建 B、一次失联 fill、零 Send 命令、原槽释放。fill 实际效果和 B 失联因果仍未知，原项继续只读。[去敏对账](../../../artifacts/webflow-ego-acceptance-20261203/old-request-reconciliation.json)
+
+### R5 至 R7 候选复核与执行进度（2026-12-03）
+
+**合同未冻结。** 当前固定候选 [WF-20261203-R7](../evidence/r7-review-candidate-20261203.zh-CN.md) 为 UTF-8 39,327 字节，SHA-256 `6ae7caaaefb352a7751808552d7e067ce5a5febb4a1a72928c06db0275e25a21`。R4 已审字节保留。[R6 评审正文](../evidence/r6-review-candidate-20261203.zh-CN.md) 为 28,532 字节，SHA-256 `4ba6a5250a276946eda87df6bdb67859cc734be4caa02544553a58170c10e7c2`。[R5 评审正文](../evidence/r5-review-candidate-20261203.zh-CN.md) 为 18,960 字节，SHA-256 `411f75c62e0684b4bb8ffd65c4d507c559401414cda6553edba489ca87824cae`。候选由用户创建「我的」调试窗，原 Authority 指定 B 的位置并核实身份。Web Flow 保留原 Offscreen 托管。
+
+#### R5 独立得分与 R6 修订
+
+| 独立角色 | 原得分、逐维度及各项扣分 | R6 修订与复查入口 |
+|---|---|---|
+| 产品 · Copernicus · `01a2380b-4039-74f0-9529-07ba2dc967a0` | **92** · 28/30、23/25、17/20、24/25。首轮卡片未显示拟稿/零发送后果 −1 中，成功回执找 B −1 低，正文期限和晚完成显示 −2 中，批准异常及恢复 −2 中，未观测与 UNKNOWN 呈现 −1 低，复制引用到准确回看的正向验证 −1 低。 | 同卡显示动作、截止和拒绝入口，持久结果显示「查看本次草稿」；用明确回执处理拒绝、失效、重复与未知。「查询原请求」显示最后已证阶段；E12 验批准前复制引用到重开后同一 Result。 |
+| 架构 · Euclid · `01a2380b-3c0b-7792-84cf-a2bdc0524018` | **89** · 28/30、23/25、23/30、15/15。M1 窗证明 −2 中，B 绑定有效期 −2 中，接纳后 A 关闭与启动 −3 高，实际 start 接手 −2 高，退休超时的恢复入口 −2 中。 | 绑定原 native context/注册并取开窗与焦点对照，原窗/target epoch 复验覆盖每次写入、导航和交还。Authority 串行裁决一次启动凭证及原 Worker 证明；只有 dispatcher 接手支持原 fence。超时后仅原 Authority 确证原 Host document 消失恢复原释放。 |
+| 信任与授权 · Carver · `01a2380b-3883-7dd0-aa01-b05c47c99c49` | **89** · 24/25、26/30、26/30、13/15。原窗约束到每写 −1 中，可信手势 −2 高，arm 与撤权原子边界 −2 高，dispatcher 接手 −2 高，正文和失效顺序 −2 中，观测授权 −2 中。 | 原可信动作通道的短时挑战、原 arm 边界与失效令、接手方持久凭证、同有序通道 readSequence 和同步闭合，以及原生观测目标与命令白名单；待分别走真 Broker、原历史和真实监测。 |
+| Ego UI 验收 · Ptolemy · `01a2380e-3685-7400-a6ab-d9b7879efca7` | **93** · 27/30、28/30、24/25、14/15。首写相关 ID、焦点校准/区间 −2 高，与开窗前就绪 −1 中，撤权/在途正文的渲染边界 −2 高，隔离对照 −1 中，屏障命中/释放/超时 −1 中。 | 同 B 的空读回、首 fill 和写后读回，开窗前订阅并做已知焦点切换，无连续覆盖则未观测。固定可达回环与外域名/地址拒绝；屏障有 ready、单次 release 和期限。E16 验在途失效顺序。 |
+
+R5 均分 **90.75**，四个角色均低于 95。
+
+#### R6 独立得分与 R7 修订
+
+| 独立角色 | 原得分与扣分 | R7 的裁决及复查 |
+|---|---|---|
+| 产品 · Volta · `01a23814-3f1f-77e1-b4c8-d30bb50856d5` | **94** · 28/30、24/25、18/20、24/25。Web Flow 成功和待退役可见回执 −2；安全引用有效期 −1；已交接且确证未接纳 −1；窗归属歧义的恢复动作 −1；拒绝和重复的可见回执未与原项对账 −1。 | 「当前任务」分别显示草稿已备、退役中或已释放。引用随原记录保留，确证清理时投影安全状态。确定未启动单列；窗口歧义提示在目标窗重开侧栏并重新预检。E15 真实操作联读原引用、界面及许可、交接、Run 的计数。 |
+| 架构 · Maxwell · `01a23814-42c5-7eb2-8935-a7b7f4ee292d` | **93** · 29/30、24/25、25/30、15/15。A 关闭与 B 首次导航 −2；已接纳初始化失败与接纳前拒绝的回执 −2；双入口原 start fence −1；交还后激活围栏 −1；退休超时恢复触发者 −1。 | E13 分别验证创建与首次导航的派发界限；已接纳初始化失败归原 Run/Result，UNKNOWN 只查原项。E09 双入口各走实际 Broker、原派发键和各自原 Host。E01 在激活派发前验原窗/标签/文档并注入变化。退役恢复由原 Host 断开、Worker 恢复或原项查询触发，只凭原 Host 消失证据释放一次。安装六元组加入同版本重装的反例。 |
+| 信任与授权 · Avicenna · `01a23814-3b83-7420-a27e-b6e371d715d4` | **92** · 23/25、28/30、27/30、14/15。B 移窗和首写裁决 −2；原 handoff 的因果凭证 −2；`close-only` 当前读者凭证 −2；最后一条失效通知遗漏 −1；日志可离线比对正文 −1。 | 首写按最后原生围栏、派发与迟到事件裁决；ready 需核销只随原交接发送的凭证。原审批侧栏上下文与每次原生读方证明约束查找、列表及展开；正文租期提供收回上界。观测持久字段不含正文及其可比对摘要。 |
+| Ego UI 验收 · Bohr · `01a23816-493e-7702-8ac6-419015a1a0a1` | **92** · 27/30、28/30、24/25、13/15。首写观察起点 −2；准入未知时的查回期限 −1；焦点迟到事件 −2；回环启动和 PID/Profile 关联 −1；事务待提交屏障命中及回滚判据 −2。 | 分别固定原手动点击和原 A 提交的可信时标；准入不可证时使用原交接期限。迟到的切走又返回须能识别，否则判定未观测。定义同 PID/Profile 的隔离预检；E13 验原事务保活、原 A 关闭事件、`aborted` 和各账本零提交。 |
+
+R6 均分 **92.75**。这四份回执评价 R6 设计。执行进度见下表。
+
+#### R7 独立复评与未决合同
+
+各角色独立读回上述 R7 全文和 SHA-256，沿用正文四维口径。每行按产品操作、架构、授权或原生验收职责记录设计扣分。下节另列实施进度。
+
+| 独立角色 | 得分与逐项扣分 | 下版处置与复查点 |
+|---|---|---|
+| 产品 · Mill · `01a2381c-c43b-7601-8d2f-6e963fba1422` | **91** · 28/30、23/25、17/20、23/25。Web Flow 成功后找 B −2；解析和匹配异常缺少可见出口 −2；取消和原停止语义 −2；已发与已送达混用 −1；固定候选缺六段交接表 −2。 | 沿用 D-02：持槽才显示「查看执行页面」，退役后由用户手动选择已交还的 B，侧栏按原引用查结果。分别验原 B 仍在和导航/关闭。给不完整、歧义、无匹配和多匹配各自的停止状态及下一步，零审批、Run、B。拆待审拒绝、许可作废和已派发后的 Stop，保留原 UNKNOWN；只证派发时显示「已发出交接」，有原因果回执才显示已送达。六段执行表已在本计划交付，须纳入下一固定评审输入。 |
+| Browser/Controller 架构 · Ohm · `01a2381c-c0c5-7d82-9664-27931c33909f` | **91** · 26/30、25/25、25/30、15/15。通用快照可旁路 T5 历史限制 −4；原 Offscreen 存活且退役 ACK 丢失时原槽无主动恢复路径 −3；无 dispatcher 接手凭证且准入未知时 RunHost 本地占用无解除判据 −2。 | 原 Authority 在 `snapshotControllerRun` 的单项和列表响应前区分入站与手动 Run，并统一施加 T5 投影。复查同 Task、另一窗及失权下的三条读路径，合法原手动 Result 可读。RunHost/生命周期 owner 定义原退役的独立正向证明或有界关停，证明原 Result 不变、槽至多释放一次。由实际 dispatcher 序列化域证明原派发键不可迟到进入，再核权威槽与本地解占；独立新 R 可继续，旧 R 保留未知且零补发。 |
+| 信任与授权 · Hegel · `01a2381c-bd6d-7471-a5c6-0e3aba93db11` | **93** · 23/25、27/30、28/30、15/15。激活 API 无法原子绑定原窗/文档 −2；硬撤权到实际 Fill/Send 门禁 −2；claim 后接纳前跨原期限 −1；续签原截止与 UI 线程暂停 −2。 | 已观测变更隔断激活；迟到事件导致顺序未知只查原调用，零补发。原 Controller 在每次受保护动作派发前复验原撤权代次，分别测 Fill 前和另一次受权 Send 前，和仅关闭 A 的续跑分开。原许可有效期检查进入接纳事务，屏障跨期核对零 Run/B/Worker。续签携带服务端原截止，过期帧无效；实测 UI 暂停/恢复及失效帧丢失。屏幕收回时限只承诺可实证的上界。 |
+| Ego UI 验收 · Hypatia · `01a23820-5462-79e2-9cd2-71da1b67bf87` | **93** · 28/30、28/30、22/25、15/15。Chrome/AX 连续前台缺事件源时间和排空凭证 −3；查看原草稿的零激活与未知分界 −2；渲染停顿时 5 秒上界 −2。 | ④ 在同一无暂停回环先证明两流均能提供写后水位，再用延迟送达的移出/移回做反例。若接口只给快照，报告可验证的焦点时点，区间连续性记未观测。E01 分派发前已知失效和已派发效果未知，保存原调用计数，零替代标签、零补发。E16 同时记录丢末帧、暂停跨截止的最后可见帧与恢复首帧，验证正文及缓存不复活。 |
+
+R7 独立复评均分 **92.00**，四个角色均低于 95。冻结条件还缺两条真实入口的新运行凭证、一次许可与撤权的实际账本、A 关闭和原接纳事务双序、原 Broker 派发和退役，以及服务端限权和 UI 收回。当前状态为 **未冻结**。
+
+**接手人。** ① 独立 Task（`01a2378c-147c-7381-a228-fd1076634c37`）保有脚本与逐字拟稿/发送夹具；② 原接收和匹配（`01a2378c-2330-7c73-a232-bf5c2b9d4cf5`）衔接 Gate、Broker 与 history；③ 可信诊断（`01a2378c-1d38-7640-bf05-53b7fc9f98e4`）负责原回执投影与诊断；④ 原生和官网（`01a2378c-19f9-7d93-9d9c-9b038a50a3cd`）保有共享 Ego、官网登录与原生 UI。原 Authority/Controller、RunHost/Sandbox 及可信侧栏 owner 继续持有对应模块。共享接线当前只读；正式接线由原 owner 按冻结合同推进。
+
+#### 六段执行表
+
+| 阶段 | 「我的」已有回执 | Web Flow 已有回执 | 缺项、下次复查和 owner |
+|---|---|---|---|
+| 1. 接收解析 | ④ 原实载已打开已装 Task 0.2.3 参数入口。① 回环输入包含空行、首尾空格和 Unicode。 | 固定 Content 同轮见证、Worker V2 解析及只读模拟有 Node 证据，旧回环不算官网输入。 | ④ 在非 ChatGPT 启动页做一次真实运行，保存参数读回和请求引用。另在官网连通、已登录、权限可用且当次 A 提交获准后，用全新候选记录原轮接收/解析 ACK。含歧义或未完整回复时停在解析。① Task 输入，② 真实接收，③ 诊断，④ 实载。 |
+| 2. 唯一匹配 | 实载当时显示 Task 0.2.3 已装；运行 pin 仍待读。 | ② 的固定 matcher 按真实来源、注册及 Authority 安装区分停用、未装和不匹配，夹具显示匹配版本。 | 读两入口各自实际 `taskId/version/manifestHash/sourceHash/installationId/generation`，与同 Run 的 saved revision/contentHash 重验；失败时零 Run/B。手册固定包哈希可复用，安装 ID 和 generation 每个真实环境单读。①＋原手动入口 owner、② matcher、③ 投影、④ 取证。 |
+| 3. 授权 | 正常入口是原面板点击，回环使用测试安装授权；无实际原生点击及同一 Run 关联。 | 现有 Node 在原审批前零领取/Run/B，持续批准后方能交接。当前原 V2 控件写持续 grant，不能用来验仅本次。 | ④ 等合流版可用后读真实手势及原 Request 的一次许可、重启前后 settings/grants/epoch、交接 ACK；分别验重复、拒绝、撤权/换代。若仍是持续入口停在待审，零继续。②与原授权和可信 UI owner，③诊断，④实载。 |
+| 4. 准入与 B 绑定 | 已有脚本夹具使用适配器身份；Chrome owned 创建当前无 windowId。 | 离线原 Host 确证一次 Run/B。重新核对的入口夹具在真实 start 前便可通过 Offscreen fence 核验；当前没有 authority 事务 A 关闭仲裁或可信 B 首绑定证明。 | 原 Authority/Controller owner＋②验证两个入口原 slot/B 窗、A 关闭双序、仅 claim/复验拒绝/fence/换 Host。④先过 E01W/E03/E11 无暂停回环预检，才做原生与官网；窗口不符、无派发证据或接纳 UNKNOWN 时停原项。 |
+| 5. 执行 | ① Ego 回环 `send:false` 草稿逐字、零提交，`send:true` 单次提交并取完整回答。 | 独立离线 `returnMode:none` 拟稿通过。12 月 1 日旧 Run fill 报 `No tab with id`，effect_unknown，已见零 Send 派发。 | ④ 各取一个新的、实载的拟稿 Run，把空 composer、首写、同 B 文档与焦点连上，证明 B 零提交及 A 零程序回传。启动 ACK 不明禁止起 Worker 或补 start；fill/send 未知只查原命令。① Task、原 Controller、④实载。 |
+| 6. 持久结果与交付 | 回环两原 Run 的 Result 已持久/已释放；手动仍需从真实原 `snapshotControllerRun` 取 R/U/S。 | 离线持续批准路径原 `4a2932ff-bb0f-459b-8cdf-5ac57c9867a8 → f73242d5-68b4-4c47-9f70-71210f98abe5 → 883ea16e-6241-47ee-ad2e-dfc8e6715437` 为 `completed / verified / not-required / released`。 | 原 RunHost/Authority owner 在实际 Broker 链核对 ACK 超时 pending/0 和同一 Result；②③做服务端限权历史与 UI 收回，④读两次新官网的原同 Run/Result、交还和释放，事件重开按稳定引用读回原项。旧项仅按原 R/U/S 只读，零重放。 |
+
+[两条用例与 54 项定向证据](../evidence/execution-chain-reproduction-20261203.zh-CN.md) · [R4 原评分和扣分](#r4-原始分与问题关闭记录) · [④ 官网及原请求证据](#-ego-实载预检与原请求对账2026-12-03)
+
+#### 两条真实入口
+
+**持续开发现场。** 已只读确认本仓库原 `node scripts/dev.mjs`（PID 88734）监听本地 43119/43120，`dist/development/development-update.json` 的 revision 为 `63a13ad2c5decb3f8794d80d6f643e85bf616209598c130be773f1bff6cd9bc8`。④ 上次从真实侧栏确认 GrayDove Developer 2.0.6、固定 `dist/development` 和已应用旧 revision `7749859d0274508af43d129c49d9809c472bf8cd8b6fd68bbf4081a65e834813`。当前侧栏实际已应用 revision 和持续更新连接待④从「调试 → 本地开发服务」读回。④ 的最后一次现场记录中，Ego 官网与公网对照均在登录前返回 `ERR_PROXY_CONNECTION_FAILED`。
+
+| 真实入口 | 已核回执与停点 | ④ 恢复条件及缺失回执 |
+|---|---|---|
+| 「我的」手动运行 | 已核 Task 0.2.3 与参数入口。官网导航卡在代理连接，缺新的原窗口/B 身份、Run 与 Result。 | 先读实际 revision 及官网和对照站。官网可访问并通过原生被动预检后，从非 ChatGPT 页在用户创建的调试窗执行 `send:false`，关联实际安装六元组、原 Run/Result、逐字拟稿、零提交及交还释放。 |
+| 官网 Web Flow 事件 | 官网和公网对照均在登录前失败，无本轮新事件。即使网络恢复，现有 V2 审批仍写持续 grant，停在待审。 | 官网可访问、已登录、同一实际版本具备「仅本次」审批且当次 A 提交获明确授权后，使用全新固定 V2 `returnMode:none`。证明待审零 Run、原作用域一次批准、原 Request 恰好一次 Run、同 Run Result、零 B Send、零 A 程序回填和清理。 |
+
+共享 Ego 与原生操作由④负责。12 月 1 日原 Request 只读对账，其 fill 实效及 B 离线原因仍未知。
+
+**本轮定向验证。** 当前工作树重跑 4 项通过（固定 V2 领取及一次入站、模拟只读匹配、持续批准与 UNKNOWN 路径、Authority Worker 未退休时的持久结果及释放）。用途是校准现有证据边界；源对话的 54 项仍按其快照记录。当前工作树 `main b2ac2e089`。独立评审与文档精简对话已结束，精简仅写独立初稿 `PRD.zh-CN.md`；此节增量与候选独立于其文件。① Task、②接收/匹配、③诊断、④实载及原框架 owner 继续持有各自实现；当前只核共享接线。
+
+### R7 接手续作及实载停点（2026-12-03）
+
+本轮原生 Goal 位于 `01a239d0-3fc6-7eb3-ac08-16879ee872dd`。接手读回 R7 原件 39,327 字节，SHA-256 为 `6ae7caaaefb352a7751808552d7e067ce5a5febb4a1a72928c06db0275e25a21`。原四个 91／91／93／93 评分仍属于 R7。[R7 原件](../evidence/r7-review-candidate-20261203.zh-CN.md)
+
+**持续开发。** 开始时本地 `main b2ac2e089`，磁盘 revision 为 `e13a2e0df0cb47bc460ec80b1dac74a7599215b1d1abf2bb297485eb500dcc04`，同次未见 43119/43120 监听。随后读到现有 `main 944f67741`，单一 `node scripts/dev.mjs` PID 91575 在本仓库监听两个端口，固定目录产物为 GrayDove Developer 2.0.7，磁盘 revision `349c8c7ae817f50e818c87c129f6d292164aed7d71683bcc17dd2afde6d9f86a`。④最后一次已证的侧栏应用仍是前节记录中的 2.0.6 和旧 revision。当前真实应用、连接、Native 配对与官网可达性待④查回。原 watcher、固定目录与并行改动均沿用。
+
+| 两条新真实入口 | 当前停点 | 缺失凭证与恢复条件 | 接手人 |
+|---|---|---|---|
+| 「我的」`send:false` | ④ 上次确认安装与参数页。官网及公网对照停在登录前的 `ERR_PROXY_CONNECTION_FAILED`。本轮未取得新的真实 Request。 | 当前侧栏与 Worker 实际 revision 读回、官网和对照站连通、E01W/E03/E11 无暂停回环预检。随后在用户创建的独立普通调试窗从非 ChatGPT 启动页点击一次，核六元组、原 B 窗/tab/document/空读及首写、逐字拟稿、零发送、原 `snapshotControllerRun` 的 Request → Run → Result 和交还/释放。 | ④独占实载，①保有 Task 与夹具，原侧栏和 Authority owner 补可信窗口/激活。 |
+| 官网 V2 `returnMode:none` | ④ 上次同样停在登录前。本轮无新 A 提交，也未生成新真实 Request。当前源码的 V2 待审批准仍写持续 grant，官网恢复后这一版本最多验证待审。 | ④读实际 revision、官网连通和登录，取得当次 A 提交明确授权后，用全新事件取待审原 R。原可信「仅本次」进入同一实际候选且通过账本验证，才批准一次。查零待审 Run、零 settings/grants/epoch 写入、同 A 的一次交接与原 Run/Result、后台原 B、零 B Send、零 A 回填、一次释放。 | ④独占实载；②和原 Gate/可信侧栏补单次许可；③核原诊断回执；原 Broker/Controller/RunHost 负责准入及退役。 |
+
+**同工作树定向 Node 核对。** 8 项通过，覆盖固定 V2 入站、只读模拟、入站历史的现有撤权围栏、持续批准的离线原 Controller、手动两种 start ACK 结果、Offscreen start ACK 丢失及待退役本地占用。离线持续批准本轮新链为 `1be0b8a8-3722-4aca-85e6-6be3dcdfac2d → 8979af9b-98da-47a6-ac06-733ad334a7b8 → b26f45a6-2e54-45c6-8d69-c62bd88b9ed3`，断言 `completed / verified / not-required / released`，外部网络尝试为零。真实 Broker 的未接手封键、原 Offscreen 存活时的待退役恢复、Authority 的各快照投影及 UI 收回仍待实证。12 月 1 日原请求保持只读，已证的零 Send 和释放、未知的 fill 实效和失联原因都按原回执保留。[离线定向用例](../tests/diagnostic-controller-fixture.test.mjs#L149) · [原请求去敏对账](../../../artifacts/webflow-ego-acceptance-20261203/old-request-reconciliation.json)
+
+**最小代码接线的停点。** ② 的原侧栏按钮走 `v2-approve-pending` 并在同次写持续设置，而原 Ledger 现有读取支持单候选记录。原 gate/UI owner 接可信单次写和手势挑战，保留原长期设置和撤权；原 Authority owner 收敛通用快照的三种入口；原 Broker、Controller、RunHost 和生命周期 owner 验 dispatch、A 关闭、B 放置/动作、原退休凭证。共享代码当前保留在各原 owner 的范围，本对话写固定候选、独立分数与证据。④的对话本轮开始时无活动 turn，最新结论报告 blocked；原生操作仍由④接续。[当前批准实现](../../../src/native-agent/chatgpt-bridge-trigger-gate.js#L520) · [Authority 快照](../../../src/platform/host/controller-methods.js#L260)
+
+#### R8 独立复评及 R9 候选
+
+四位各自实算同一 R8 原件 53,800 字节和 SHA-256 `98106de1ea815a38087aa9ea82bd63a925307bd519d0ebf9e801a09fc3d60f5b`。R8 设计均分 91.25，未达到逐角色要求。下表的处置均适用于新 R9 设计，实施仍按六段执行表取原证据。[R8 原件](../evidence/r8-review-candidate-20261203.zh-CN.md)
+
+| 角色及原评审 | R8 设计分及扣分 | R9 处置与复查 |
+|---|---|---|
+| 产品 · Huygens · `01a239d8-130a-76d2-bb7d-97c578d196f5` | **93** · 29/30、23/25、18/20、23/25。两种可见期限 −1 低，合法接纳后跨准入期限 −2 高，退役时新请求可见恢复 −2 中，离散焦点与主验收 −2 高。 | 卡片显示启动及回看截止。确证接纳后沿原 Run 截止及围栏。新请求显示上一运行待退役和原项恢复动作，截止后保留真实结论。主样本按原窗、原 B、离散时点和零程序激活结账，并保留延迟反例与连续性未观测。 |
+| Browser/Controller 架构 · Carson · `01a239d8-be3d-7f82-8eb8-ef818bac42ca` | **91** · 28/30、23/25、26/30、14/15。bound 到 execute 握手 −2 高，共享 start 无原 Ledger 裁决 −2 高，跨期屏障 −2 中，存活 Host 解占 −2 高，首写证据粒度 −1 中。 | RunHost 持原 Authority 放行才 execute。真实共享 Broker 判别调用类型，Web Flow 原行无证不得落入其他分支。区分许可、Run 与夹具看门狗。存活 Host 回读原 release 后只清原等待。首写关联合格 locatorCommit，增加先滚动后失效零写对照。 |
+| 信任与授权 · Poincare · `01a239d8-c2f0-7072-be8c-40a8db4a36e5` | **87** · 22/25、25/30、27/30、13/15。已记录与可审批时点 −3 中，全局暂停与单次许可 −3 高，跨期接纳凭证 −2 中，每次续签复验 −3 高，夹具注入边界 −2 中。 | Ledger 先占原键，原轮/文档/安装复验后才可审。显式关闭及撤权围栏拒绝，合法初始空设置保留逐条审阅，单次零长设置写。以同原事务的截止前完成凭证开放 B/Worker。每次续签原 Authority 复验，夹具入口仅在专属构建依赖内注入。 |
+| Ego UI 验收 · Godel · `01a239d9-9985-7a33-a3d4-c20d5744f318` | **94** · 29/30、28/30、23/25、14/15。退役中仍持槽的查看门槛 −1 轻，正常渲染最晚帧 −2 中，回环入口 −1 轻，连续焦点与冻结 −1 轻，清理顺序和字段 −1 轻。 | 按原 running/slot/B 资格显示查看。E16 对齐原服务端截止和确认帧误差，区分失败与未观测。为无暂停回环固定原入口的目标模式，未接线标明。先做交还复查，Authority 一次 release 与测试清理原 B 分证。 |
+
+**R9 固定原件。** 64,644 字节，SHA-256 `214045cbd67ef4b2c66b834135aae1578a93e93173f9eafd9c714fddcdc0b25e`。原件附[六段执行表](../evidence/r9-review-candidate-20261203.zh-CN.md#六段执行表)，两入口的实施凭证仍依上节实际停止处。状态为未冻结。[R9 原件](../evidence/r9-review-candidate-20261203.zh-CN.md)
+
+#### R9 独立复评及 R10 候选
+
+四位各自确认 R9 的 64,644 字节和 SHA-256 `214045cbd67ef4b2c66b834135aae1578a93e93173f9eafd9c714fddcdc0b25e`。R9 均分 91.75，四项仍低于独立门槛。处置纳入 R10 原件，实施取证继续按下列接手与实际停点推进。[R9 原件](../evidence/r9-review-candidate-20261203.zh-CN.md)
+
+| 角色及原评审 | R9 设计分及扣分 | R10 处置与复查 |
+|---|---|---|
+| 产品 · Heisenberg · `01a239e0-0294-7192-93e0-a22a5a4b4e75` | **92** · 28/30、24/25、18/20、22/25。原卡拟稿全文 −2 高，同候选归档 −1 中，接纳后初始化失败及从未审批的到期出口各 −1 中，焦点主判据 −2 高，E16 暂停的冻结判据 −1 中。 | 同卡展开冻结正文及安装和目标。隔离派生构建列入同候选清单，官网两链固定实际 revision。补初始化和到期回执。清楚区分主样本发现切走、离散点证全且连续未观测、主判据缺证。E16 保留服务端、正常帧、恢复首帧及缓存的验证义务。 |
+| Browser/Controller 架构 · Hubble · `01a239e0-06a7-7303-8759-4853247c02ad` | **92** · 28/30、23/25、27/30、14/15。Gate/Authority 串行 −2 高，原 A 移窗 −2 中，原 Offscreen 消失后结账 −2 高，提交后凭证断点 −1 中，复跑手册冲突 −1 低。 | Gate 放开队列后递交同 Worker 一次原凭证，原事务单点取消。绑定原 A 放置代次，移回也失效。Worker 在确证释放后幂等结同原 R 的 not-required，仅落安全元数据。持久原提交凭证前 B/Worker 默认封闭。现行复跑顺序和定时合入原件。 |
+| 信任与授权 · Hooke · `01a239df-fe5d-7542-ac7e-b0fa403f2547` | **90** · 25/25、24/30、27/30、14/15。实际动作缺 composer 围栏 −4 高，旧持续批准缺同一末次复验 −2 中，待审正文缺收回 −2 中，租期换算 −1 低，E16 注入隔离 −1 低。 | 原 locatorCommit 在写入/点击前核同原 composer 条件，Fill focus 后重核，用户内容保持。两类许可都受原候选最终复验。待审敏感参数沿服务端读取围栏和有序租期。客户端用最早可能截止，E16 仅在隔离连接与渲染目标注入。 |
+| Ego UI 验收 · Ramanujan · `01a239e2-8209-7af3-8fee-893c942e6f66` | **93** · 29/30、28/30、22/25、14/15。可信取消时点 −1 中，实际激活调用证据 −2 中，官网两套观察规则 −1 低，E16 目标和帧新鲜度 −2 中，手动点击已证但 start 缺回执的停点 −1 中。 | 实际先看到取消按钮再可信点一次。激活以原 API 派发计数，含已活动标签的空变化反例。分原 A 回复与原准入上限。E16 同原窗及文档做未遮挡新像素的判据。手动点击先冻结原 requestId 及同 start 截止。 |
+
+**R10 固定原件。** 75,897 字节，SHA-256 `0f03db807145ff312ba933a8add3a85be387ee7443f6d729901496078a720a44`。本原件独立于旧版本和评分，内含六段执行表和④实载顺序。未冻结。[R10 原件](../evidence/r10-review-candidate-20261203.zh-CN.md)
+
+#### R10 独立复评及 R11 候选
+
+四位独立角色确认 R10 的同一字节数及 SHA-256，逐角色分别为 **94／93／90／92**。处置写入 R11 固定原件，运行证据按六段表核对。
+
+| 角色及原评审 | R10 分数与扣分 | R11 处置 |
+|---|---|---|
+| 产品 · Kuhn · `01a239e7-1867-7341-8df9-fb0a8d0745d8` | 94。全局开关旧状态与恢复 −2，Broker 记键前恢复 −2，预览失效重读 −1，延迟切换判据 −1。 | 定义暂停、未知旧关闭及只恢复逐条审阅。用未发送或已封旧注册及槽回执恢复。原卡重读后以新代次再批准。按 Chrome 转移与 AX 必取快照结账。 |
+| Browser/Controller 架构 · Parfit · `01a239e7-1479-7e03-9522-07830841dda1` | 93。固定写入策略 −2，E03 最后激活门 −1，Offscreen 关闭跨 Worker −2，手动无键 −1，回环 HTTPS origin −1。 | 固定策略绑定 pin/operation/document 并终结守卫拒绝。实际激活前复查原槽和 B 窗。关闭意图跨 Worker 留原围栏。手动按原发送和注册证据恢复。回环保留真实 HTTPS 校验。 |
+| 信任与授权 · Socrates · `01a239e7-1091-7582-a4f7-1deec70c02ef` | 90。拟稿与发送动作互斥 −3，放置观察断连 −2，可信轮次防重 −2，原文落盘清理 −2，net-log 留存 −1。 | Gate 绑定冻结效果及 Send 的独立许可。观察缺口关闭后续动作；同原 Ledger 占可信轮次。限定原文清理、最小墓碑和隔离网络回执。 |
+| Ego UI 验收 · Jason · `01a239ea-0688-79d0-85cb-b5ab4f177558` | 92。旧预览仍有效 −2，零动作范围 −2，恢复首帧漏采 −2，回环模式歧义 −1，待审期间切 revision −1。 | 租期绑定按钮、键盘和挑战；动作计数到首次查回及清理。首帧取同源标记及水位。未知或未接线模式先退出。点击前核实际应用，改版保留原卡和原引用。 |
+
+**R11 固定原件。** 84,682 字节，SHA-256 `0e050f755313b4fa87459fba593d40e6ae2c52254406ecc51b800480a0e0b1f0`。包含两入口及六段执行表。固定文档正在独立复评；运行产物与原生证据仍待同版登记。[R11 原件](../evidence/r11-review-candidate-20261203.zh-CN.md)
+
+**定向接线。** E03 原 Web Flow 查看在最终核验后联读同事务原 Run 和执行槽，按最近一次原 B 窗口读回、目标生命周期及授权代次决定唯一一次激活。隔离用例在最终检查期间进入退役、移窗和撤权，三种情况均为零激活。两组 Node 回归 114 项全通过。原回环脚本拒绝不识别的选项，尚未接线的 `--webflow-window-draft` 返回 2，通用 V1 不会启动，既有帮助入口继续有效。此项仅证明拒绝未知模式，E01W/E11 专用回环仍待实现与实跑。运行中查看的正向原生回执、首绑窗口代次及中断恢复仍需④和原 Controller owner 实证。[原查看入口](../../../src/native-agent/webflow-execution-view.js) · [E03 定向测试](../tests/background-execution-view.test.mjs) · [回环 CLI](../tests/generic-product-chromium.mjs)
+
+#### R11 独立复评及 R12 候选
+
+R11 四位独立评审均核对 84,682 字节及原摘要。设计分为 **95／94／93／94**，实施证据不计入设计分。
+
+| 角色及原评审 | R11 分数与扣分 | R12 处置 |
+|---|---|---|
+| 产品 · Maxwell · `01a239ef-b10b-7452-ba09-ed5ea91a231c` | 95。待审无适用持续 grant −1，官网实发是否必验 −1，清原 scope 后的安全行授权 −2，正常与切走样本语义 −1。 | A 提交前只读确认无适用长期授权。冻结门要求隔离 Send 正反例，官网主链为拟稿。源定位按最小字段保留，丢正文与丢来源有独立结果。故意切走独立成负对照。 |
+| Browser/Controller 架构 · Franklin · `01a239ef-b5a7-7c31-bab8-f824ce3229f8` | 94。领取与占槽竞态 −2，执行与退役代次 −1，关 Offscreen 前 Worker 中断 −2，实际 Content 身份 −1。 | 已知未接纳时由原 dispatcher/槽裁决等待，未知仍只查原项。原终态事务关联代次及 retirementId。prepared 与 reserved 分开证，只有正向未派可续。原 A/B Content 参与同候选校验。 |
+| 信任与授权 · Lovelace · `01a239ef-ba20-78f2-8bad-677e9b352d0e` | 93。原轮见证重挂 −1，实际 A Content 身份 −1，同文档 B 路由和新会话条件 −3，存活 Offscreen 的结账投影 −2。 | 原 Worker 见证按同源会话与文档分配持久单调序号。批准前确认实际 Content。最后 setter/click 前验空会话精确路由。存活和恢复走同 Authority 最小结账投影。 |
+| Ego UI 验收 · Harvey · `01a239f1-dc52-7061-abdf-ffcba706d3c4` | 94。焦点必取判据冲突 −2，隔离发送正例允许零 −1，执行到结账换版 −2，无 Run 的清理 −1。 | 实际 AX 三个离散快照与连续观察分别核证。隔离 Send 正例要求恰一次实际点击及提交。原参与者单调应用代次贯穿至查回。无 Run 样本以测试例及原 Request 对账清理。 |
+
+**R12 固定原件。** 89,868 字节，SHA-256 `7a0566466bcffe6e088f239180b1acd28f8f3e587d3895b650f30377579cfe69`。四角复评使用同一固定原件，文档和六段表已核字节及链接。待运行候选身份及实证，未冻结。[R12 原件](../evidence/r12-review-candidate-20261203.zh-CN.md)
+
+#### R12 独立复评
+
+四位评审分别核对同一份 89,868 字节原件和摘要，设计分为 **95／94／92／95**，未过四角色门槛。
+
+| 角色及原评审 | R12 分数与扣分 | 下一版修订及待验证 |
+|---|---|---|
+| 产品 · Arendt · `01a239f6-71ee-74c1-849f-30f126122e3a` | 95。手动无 Run 的原引用重查 −1，A 在 Authority 登记至 RunHost ACK 间关闭 −2，180 秒内见证却迟到送达 −1，B 交还后失效与主样本判定 −1。 | 保留手动无 Run 原引用，按原接纳事务裁决 A 关闭，按 Worker 原期限裁决晚达，主样本须证交还后原 B 仍有效，另录失效反例。 |
+| Browser/Controller 架构 · Wegener · `01a239f6-7634-7dc2-aa24-5c0e4ea1baf3` | 94。Request 唯一接纳键与尝试封键 −2，交还到查看的原放置凭证 −1，Offscreen 已发 start 但 Broker 无键 −2，已出启动许可却未创建 Worker −1。 | 固定逻辑 Request 与尝试键边界，持久派发键先于 start，补原放置代次、原 dispatcher 证明和未接手原槽解除。 |
+| 信任与授权 · Boole · `01a239f6-7a38-72a1-90f3-56fd4cad77df` | 92。原提交写成但 ACK 丢失 −1，Chrome 发出到页面动作间的到期和撤权 −2，Offscreen 关闭围栏 −3，清理 scope 后安全回执授权 −2。 | 明确信任轮次收据先行和原键重查；补 Content 末次可定序围栏；分开原槽退役与全局再建；确认 scope 改变时收回所有 Authority 投影。 |
+| Ego UI 验收 · Singer · `01a239f9-aa26-7143-8d20-960cc05c45f6` | 95。交还快照采样顺序 −1，首写后到首次查回的零激活 −2，回环配置固定输入 −1，E15 空白不同审阅向量 −1。 | 固定三个采样点和完整零激活区间，加入无终态变化的激活反例；固定回环配置和 E15 逐字输入。 |
+
+**准入期限定向修复。** V2 领取后按原请求与批准中较早的截止，沿 Gate、原 Broker 和原 Authority 事务检查。末次核验跨截止时零提交，原账本记拒绝，重启零补派。事务固定修订期间越过截止会回滚 Run 和原槽。提交读回晚于截止时，保留已存在的同原 Run 及失败 Result 并走原退役，零创建 B，零 Worker 输入。四条期限回归通过。扩展组合首测 322 PASS、3 FAIL，三项在同一工作区以 HEAD 597ea8b76 的入口源码重跑均复现。原生同候选的 E13 屏障和可信「仅本次」仍待实证。[原 Gate](../../../src/native-agent/chatgpt-bridge-trigger-gate.js) · [原 Authority](../../../src/platform/host/controller-methods.js) · [账本定向回归](../tests/diagnostic-ledger.test.mjs) · [原事务回归](../../../tests/framework/k3-controller-authority.test.mjs)
+
+**持续批准提示。** 原可信「当前任务」按钮显示「持续批准」与本次动作。审阅卡说明后续精确匹配会自动运行。18 项定向 UI 回归通过，实际侧栏应用待④读回。该入口继续保存持续授权，官网待审主样本须等待独立可信「仅本次」。[原审批卡](../trusted/CurrentTask.tsx) · [UI 回归](../tests/current-task.test.mjs)
+
+**R13 固定原件。** 103,764 字节，334 行，SHA-256 `4ededa39e07716826437352f0be78f3095afeb598097fca1c25541140c45efab`。固定文档的链接、探测 URL 摘要及 E15 空白向量已核实。四位分别给出 **94／93／90／94**，未冻结。[R13 原件](../evidence/r13-review-candidate-20261203.zh-CN.md)
+
+| 角色及原评审 | R13 扣分 | 下一版处置及验证 |
+|---|---|---|
+| 产品 · Hegel · `01a23a05-6feb-7780-968f-7391374469d2` | 94。正文清理后查原引用 −2，旧项已释放但新项仍受阻 −2，回环与官网 E11 归属 −1，隔离 Send 完整回答 −1。 | 原 Authority 签安全状态凭证；分别显示旧释放与新后台恢复等待；回环及官网各有回执；隔离正例对读完整流式回答。 |
+| Browser/Controller 架构 · Hume · `01a23a05-6bd4-7a82-9ff0-b914c1222d4a` | 93。Offscreen 关闭失联后恢复 −2，A 关闭与执行登记的事务竞争 −2，清正文后 scope 来源 −2，B 放置源水位 −1。 | 全局再建依原关闭终态或旧浏览器实例已终止的确证；执行登记复用受限 commit/abort；安全回执绑定原策略代次和原 scope 承诺；B 按可证节点对账，明确事件覆盖缺口。 |
+| 信任与授权 · Beauvoir · `01a23a05-67c5-7b83-9eba-9af781b5b4ea` | 90。已清原 scope 后合法读取无权威输入 −5，孤立 UTF-16 代理项 −3，可信动作晋升实际提交 −2。 | 原 Authority 的安全读取凭证绑定不可变原范围及当前许可代次；V2 解析现已拒绝孤立代理项，18 项回归通过；可信手势须另有原文档新增用户消息的唯一身份和原基线证据。 |
+| Ego UI 验收 · James · `01a23a07-e843-7bf2-b612-96b63d9cc930` | 94。连续 B 放置缺浏览器源证明 −3，E16 恢复首帧呈现源 −2，E03 独立命令 −1。 | 固定实际读回节点及移出移回延迟反例。E16 先校准同窗口原文档的浏览器呈现序列和丢帧判据。E03 固定有窗模式命令与单次原 Run hold 回执。 |
+
+#### 实载六段补记
+
+④在原生 Side Panel 完成 2.0.7 只读预检。Worker 实际连接唯一 watcher，应用 revision 与服务、磁盘一致。侧栏自身显示的已应用 revision 仍缺。这个实载只核了当前开发环境，未与 R12 运行候选建立同版关联。[原生去敏回执](../../../artifacts/webflow-ego-acceptance-20261203/read-only-preflight-2.0.7.json)
+
+④再次进入原任务目录，读回同一 0.2.3 包、原权限和可信「确认更新安装」。当前运行标记与 Worker 已应用 revision 一致，侧栏调试字段未在可见区读回。原安装 generation 5、Run 槽、预览槽和同安装待审计数均已对账。按钮仍停在④的原同包确认，尚无点击回执。④已释放原生 UI 租约，审阅空间交还用户。Ego 的官网和公网对照均继续报代理错误，同机代理的 HTTP 对照均为 200。此次业务 Request、Run、Result、批准、发送、旧请求重放均为零。[同包审阅原去敏回执](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-review-2.0.7.json)
+
+| 段 | 「我的」拟稿 | 官网 V2 拟稿 | 下一项及接手人 |
+|---|---|---|---|
+| 接收解析 | 原生侧栏及目录读取成功，无新可信点击收据。 | 官网页及公网对照均在导航报代理错误，登录未知，无新 A 提交或原轮见证。 | Ego／网络 owner 和④核可达及固定 Content 版本，④取得原手动点击。 |
+| 唯一匹配 | 原目录提供同包更新，已启用的 0.2.3 仍为 generation 5。 | 原生诊断最早为 `E_BUILTIN_VERSION_UNAVAILABLE`，零业务 Request。 | ④沿原同包确认续接，Task Authority 和①复核新代次、原身份与 `ready`。三条定向 Node 检查已证现有补救路径。 |
+| 授权 | 零运行点击，无实际原手动授权凭证。 | 零批准。现行可信按钮仍保存持续范围。 | ②、原 Gate 与可信侧栏 owner 接真实仅本次链，同版 E15 证明长期设置零写入。④只使用该入口。 |
+| 准入与 B 绑定 | 无新 Run 或业务 B。 | 无新 Run 或业务 B。 | 原 Authority／Broker／RunHost owner 补 E09/E13 原接手和槽回执，④补 E01W/E03/E11 无暂停回环。 |
+| 执行 | 无实载 Fill、写后读回或 Send。 | 无实载 Fill、Send 或 A 回填。 | 原 Controller owner 补固定站点策略、原窗口代次和最终派发证据，④在同候选观察。 |
+| 持久结果与交付 | 无新 Result、release 或业务清理。 | 无新 Result、release 或业务清理。 | 原 Authority、③、④补同 Result、收回和一次释放。首次预检的专用 TaskSpace 与原生 UI 租约已释放，只属于现场清理。 |
+
+### R14 固定候选与 E15 原交接（2026-12-03）
+
+R14 原件为 115,723 字节、360 行，严格 UTF-8，38 个链接及锚点已核对。SHA-256 `db04441f476dd77e19c98baa223ad66eb1dcbbce31aef18c09fa1b490d9576a0`。四位在同一原件上独立给出 **94／94／92／94**。当前未冻结。[R14 原件](../evidence/r14-review-candidate-20261203.zh-CN.md)
+
+| 角色及原评审 | R14 扣分 | 下一版处置及验证 |
+|---|---|---|
+| 产品 · Erdos · `01a23a15-484e-7953-89cb-0660e201adfb` | 94。原草稿与网页当前内容 −1，持续批准历史 −2，最终 composer 保护的可见状态 −2，空白实际呈现 −1。 | 将激活原标签和读取原结果写成两项。明确各权限的读回。验证用户输入、附件和 IME 的零写端点及未知效果。加折叠空白反例。 |
+| Browser/Controller 架构 · Goodall · `01a23a15-442c-7d50-9ea9-dc01426cbb54` | 94。官网 A 生产见证来源 −2，安全凭证跨库恢复 −1，清正文后原 Result 结账 −2，持续批准迁移 −1。 | 明确来源契约与未证能力。凭证在同接纳事务写耐久原件，Ledger 只关联。正文截止不妨碍原 Authority 内部验证与幂等结账。补重启和迁移矩阵。 |
+| 信任与授权 · Mill · `01a23a15-4043-7b01-90f8-49fcb4f89051` | 92。助手回复与原用户轮绑定 −3，在途撤权顺序 −2，持续批准读权 −2，E15 合成见证的构建隔离 −1。 | 把真实用户及助手消息和当前分支绑定到受信来源。记录 Worker 派发后、B 尚未接收撤权的实际效果及终态。补各出口读回及日常构建零夹具入口。 |
+| Ego UI 验收 · Aquinas · `01a23a17-8f31-76d1-8c48-50819a591c55` | 94。隔离 Send 的真实审批 −2，Chrome/AX 同切点容差 −1，官网逐字向量 −1，E16 恢复标记与在途画面 −2。 | 明确隔离侧栏审批手势和原回执，以同钟窗口比较两流。两条官网用含空白与 emoji 的固定输入。按实际呈现排序纳入恢复前已提交的帧。 |
+
+E15 原账本已能写入精确的 0.2.3 `send:false / returnMode:none` 一次许可，期限取原请求到期和批准后 120 秒中较早者。原账本仅存交接凭证摘要。原 Content 只接受固定 Worker 定向消息，复核当前原候选、期限和本地一次状态。Worker 在核销相同凭证前复核原文档、Web Flow 应用、站点与安装，正向读回后才唤起原 Runner。测试覆盖零长期设置写入、旧准备消息拒绝、凭证错误、重复、重启、写后未知及原账本队列内的交接顺序。账本、原接收与 Content 三组共 159 项定向检查通过。[原账本](../../../src/native-agent/chatgpt-bridge-trigger-gate.js) · [原接收回归](../tests/chatgpt-background-ingress.test.mjs) · [固定 Content 回归](../tests/listener-events.test.mjs)
+
+E13 的 V2 内部准入回调同时核原批准代次、请求撤销、来源及安装围栏，并把经原事务保存的错误码带回。定向用例在进入 submit 回调后模拟原文档变化和撤销，均在写入前结束，同一请求再次提交被拒绝。E12 已收窄 V2 可信历史消息的旁字段，直接移除候选全文与拟稿参数，保留任务及安装身份和经独立校验的 Result。撤权及原来源不可用用例验证该历史出口零正文。原 Authority 单项与全量投影、可读期限和恢复首帧仍各自待证。[准入回归](../tests/diagnostic-ledger.test.mjs) · [历史回归](../tests/chatgpt-background-ingress.test.mjs)
+
+原生现场无新回执。当前系统 HTTP／HTTPS 代理仍为回环 7897，既有进程在监听，命令行经该代理取官网 HTTP 200；该结果只核本机进程路径。Ego／网络 owner 需在原 Ego 环境恢复并重查实际导航，随后由④回原审阅和原站登录检查。[④ 去敏停点](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-review-2.0.7.json)
+
+可信 Side Panel 的原卡可审阅标记、受信端口挑战、正文租期及真实按钮尚待接通。现场待 ④ 原生读回同包确认、Task `ready` 与当前应用代次，以及 Ego／网络 owner 恢复官网原路。两条新实载的业务 Request、Run、Result 和一次释放仍无回执。E09/E13 原接手及退役、E12/E16 原 Authority 投影与真实首帧、E01W/E03/E11 实际窗口和写后逐字读回继续按六段表归原 owner。[固定复跑手册](../evidence/execution-chain-reproduction-20261203.zh-CN.md)
+
+### R15 固定候选、独立复评与六段实证（2026-12-03）
+
+R15 原件共 123,035 字节、384 行，严格 UTF-8，38 个 Markdown 链接的相对文件均存在。四位分别复核了同一 SHA-256 `1d596bbf16b85e9904dc3ff8391680cefb29361dc30daa8e8187b6ac75f1a66c`。未冻结。[R15 原件](../evidence/r15-review-candidate-20261203.zh-CN.md)
+
+| 独立角色 | 得分与扣分 | R16 处置 |
+|---|---|---|
+| 产品 · Avicenna | **92**。官网 A 一次提交与预期 V2 缺完整向量 −2，手动 Host 丢失后原引用缺权威收据 −2，双流焦点与动作切点可一起错开 −2，同标题 B 缺可辨线索 −1，零写状态误导 −1。 | 固定 A 提交模板和逐字解码向量，持久读回原手动点击后才展示可查引用，设置切点相对上界，核验用户凭原窗提示辨认同标题 B，显示「本次未写入 · 未发送」。 |
+| Browser/Controller 架构 · Laplace | **92**。Broker 记键前 Web Flow 失联 −2，可信同文档分支的同步准入失效 −2，清参数后迟到退役与撤权结账 −2，交还与释放的耐久边界 −1，原 IDB 事务保活 −1。 | 在同原接纳键裁决发送前 journal 与活跃注册，原 Worker 收可信分支失效并请求 abort，按原 Result 与原退役键单调合并，交还处置随释放持久化，隔离夹具保持原事务有界存活并读真实事务终态。 |
+| 信任与授权 · Gauss | **86**。等文提交及切回分支的见证 −3，待审正文／挑战／核销的同窗裁决 −2，撤权与重启间缺耐久保护 −3，期限内接纳与历史读取的关联 −2，安全状态行的丢通知回收 −2，手动可重查的开始收据 −2。 | 要求可唯一核销的 provider 提交收据及分支切换代次，复用唯一同窗 Side Panel 谓词，明确先内存失效和重启封闭条件，历史披露验证有效接纳凭证，安全状态行独立到期，原窗可信手动收据持久读回。 |
+| Ego UI 验收 · Noether | **90**。焦点切点绝对偏移 −3，官网 A/回复的固定向量 −3，E03 屏障缺已首绑持槽证明 −1，待审与历史各自恢复首帧 −1，待清理资源的未知终态门槛 −2。 | 记录两流彼此跨度和各自到切点的偏移，固定唯一 V2 正例，E03 核原 Run 持槽且同 B 首绑的屏障，两个正文界面各验首帧，未确认清理保持该项开放。 |
+
+E15 的原 Gate 先持久读回可审阅的卡片 revision，再允许精确一次批准。定向交接、原文档凭证核销和重启的围栏保留。E13 的 V2 提交在启动原 Authority 调用后释放 Ledger 串行队列，让撤权能在 Authority 等待期间落盘，已落盘的同请求撤权继续封住旧准入。E12 的 V2 历史正文在原 Request 截止、批末跨截止和重启后均停止披露。`runId` 和 `requestId` 的 Authority 定向快照都只返回原项。四个 Web Flow 定向文件 179 项通过，另有一项 Authority 历史定向回归。原生产 provider／受信侧栏挑战、全量 Authority 的站点读取投影、真实 E13/E16 及实际应用 revision 仍待取证。[Gate](../../../src/native-agent/chatgpt-bridge-trigger-gate.js) · [历史服务](../../../src/page-events/web-task-ingress.js) · [Authority](../../../src/platform/host/controller-methods.js)
+
+| 段 | 「我的」官网拟稿 | 官网 Web Flow V2 拟稿 | 缺口、恢复操作及接手人 |
+|---|---|---|---|
+| 接收解析 | 上轮读到原生侧栏，零新可信运行点击。 | 上轮官网和公网对照都报 Ego 代理连接错误，零新 A 提交及原轮回执。 | ④ 核 Ego 实际路由、官网及登录。原 provider owner 与②交付权威提交／分支／终结回复凭证，再按本次明确授权执行。 |
+| 唯一匹配 | 0.2.3 generation 5，同包更新审阅已打开。 | 原诊断报 `E_BUILTIN_VERSION_UNAVAILABLE`，零原业务 Request。 | ④沿原审阅核对确认及实际应用 revision；①和原 Task Authority 核安装六元组与 ready。 |
+| 授权 | 零原手动点击收据。 | 原 Gate 夹具通过，零真实侧栏挑战或一次批准收据；当前可见 V2 持续批准路径保持待审。 | ②和可信侧栏 owner 以已证 provider 接可审阅及一次批准、拒绝、取消、撤回。④只在原可信 UI 取证。 |
+| 准入与 B 绑定 | 零新原 Run、B。 | 零新原 Run、B。 | Authority、Broker 和 RunHost owner 补 E09/E13 接手、双序、ACK 和退役；④先验 E01W/E03/E11 隔离回环与 Chrome/AX。 |
+| 执行 | ① 的 Ego 自有夹具证原 Task 逐字和零提交，实载零原 B 首写。 | 官网实载零 Fill、Send 或 A 回填。 | Controller owner 接最后实际派发围栏和原 B 首写收据，④取两条同候选实载。仅有离散焦点时标未观测。 |
+| 持久结果与交付 | 零新官网 Result、释放或业务清理。 | 零新官网 Result、释放或业务清理。 | 原 Authority、③和④核 E12/E16、原 Result、交还、一次释放和资源清理。预检 TaskSpace 和租约的释放只计预检清理。 |
+
+### R16 固定候选与现场待证（2026-12-03）
+
+R16 原件共 126,250 字节、412 行，严格 UTF-8，37 个 Markdown 链接的相对文件均存在。SHA-256 `efc1bda386b748b1c354b83f1f3cce00b28e8ddb65e369c3a318fb03ba6b4197`。同一原件送四位独立角色，未冻结。R16 保留两条精确拟稿正文，并固定官网 A 的原实际提交模板、唯一变量和完整预期 V2 围栏。[R16 原件](../evidence/r16-review-candidate-20261203.zh-CN.md) · [同版六段表](../evidence/r16-review-candidate-20261203.zh-CN.md#六段执行表)
+
+| 独立角色 | 得分与扣分 | R17 处置 |
+|---|---|---|
+| 产品 · Ampere | **93**。手动点击到读回期间重复操作 −2，入账前诊断定位及期限 −2，打开动作已发但未证的可见反馈 −2，正文到期后状态期限 −1。 | 首次可信点击同步挡重复，使用原提交和原窗查询该轮短期安全诊断，显示待确认且禁止二次激活，安全状态单列真实截止。 |
+| Browser/Controller 架构 · Kepler | **91**。跨库结账缺明文清理前的冻结证明及已释放复用槽验证 −3，创建 ACK 丢失缺唯一 B 关联 −2，Host 在线但 Broker 未接手时不能封单键 −2，两类 ACK 缺裁决表 −2。 | 机器结账证明随原 Authority 接纳持久化，原 journal 继续确认释放，原创建调用携带既有 bootstrap 标记，在线 Host 也按单一接纳键封旧项，按两类 ACK 的原凭证和顺序裁决。 |
+| 信任与授权 · Gibbs | **90**。权威 provider 当前轮证明未持续覆盖审批和接纳 −4，常规 MV3 回收与撤权未知的恢复条件 −3，截止后暂停期已证仍可见的裁决 −2，120 秒可信起算 −1。 | 只有权威比较或可验证排他承诺覆盖实际关键点才推进，使用耐久撤权检查点和独立的新请求授权，分别裁决服务端、暂停间画面和首帧，由可信点击时刻保守计算启动截止。 |
+| Ego UI 验收 · Popper | **92**。实际送达撤权无画面判据 −3，迟到事件的 CFT/Ego 证据缺适用约束 −2，停止观察和清理顺序冲突 −2，收回后的实际焦点和可访问树 −1。 | 分测正常投递和丢通知，按原失效到达／清除提交／呈现帧闭合。迟到须同环境同来源调用与校时。按业务对账、清理终态、末序号、解绑的顺序完成，收回后实读 AX 焦点和树。 |
+
+当前 `main` HEAD 为 `597ea8b76`，43119/43120 仍由原 watcher PID 91575 监听。磁盘 `dist/development` revision 为 `3fae073200cfeee8b0819a92bd745389df07d7ee45a48b24466c0ccb8e5853f5`。待④把同一现场的侧栏、Worker、A/B Content 实际运行 revision 和任务安装六元组读回。原 Authority 定向通过 4 项，其中 A 在 B 创建后、首导航前被判失效的夹具，读回了原 Run 失败 Result、零首导航、一次关闭与释放。Web Flow 的四组 Node 检查通过 179 项。现场与夹具各凭实际环境登记。[Authority 定向回归](../../../tests/framework/k3-controller-authority.test.mjs) · [Web Flow 定向回归](../tests/diagnostic-ledger.test.mjs)
+
+原生现场仍停在原任务目录的同包确认。④读回的 Task 0.2.3 是 generation 5，原诊断为 `E_BUILTIN_VERSION_UNAVAILABLE`，原同包页及用户空间保留。官网和公网对照最近一次都在 Ego 导航时报代理连接错误，登录状态未知。原固定 Worker 当前使用 DOM 重新读取原轮、围栏和原 user ID。官网还缺可信 provider 的唯一提交与分支代次、终结 assistant 收据，可信侧栏审批端口仍未接。④负责同包确认后读回和 Ego 连通，原 provider owner 与②负责生产输入，原可信侧栏 owner 负责一次批准手势。两条新官网的原 Request／Run／Result、一次释放和业务清理均未取得。[④ 去敏同包审阅](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-review-2.0.7.json) · [原 Worker 现行读取](../../../src/native-agent/workspace-chatgpt.js#L28)
+
+### ② 固定 Worker 接收与诊断接线（2026-12-03）
+
+- 固定 Content 把合格回复交给 Worker。Worker 核对 Chrome 的实际顶层 tab、document、消息发送者和网站许可，再读取 Web Flow 的现有注册与启用状态。Task 按精确 taskId 查安装主键及该版本的 Available 记录，复验固定发行身份、安装代次、目标 origin 和参数。已供应候选、本机安装及本次执行批准各自独立。目录里但未安装、停用或发生身份冲突时，原入口返回具体拒绝原因。
+- 事件日志复用 `diagnostic-read` 和 `diagnostic-verify` 的原来源围栏。Worker 补充 `parse`、`registration`、`match`、`dispatch`。`match:confirmed` 投影已核验的 `taskId`、`taskVersion`，后续准入被拒且未生成 Request 时也可读到匹配结果。派发的 `armed` 证明账本就绪及 RunHost 唤起调用已返回。运行、结果、回调和释放从原 Ledger、Run 与 Durable Result 对账。回执只投影有证据的关联身份、状态和受限原因码。
+- ③ 模拟预览走原 `WEB_TASK_PROTOCOL` 的 `diagnostic-simulate`，入参只有 `input` 字符串，可粘贴 JSON 或单一 `opendesk-task` 围栏。Worker 核对原可信 Side Panel 与 Developer 构建资格后返回 `{ok:true,data:{source:"simulation",stages,match?}}`。阶段为 `parse` 和 `match`，每项提供 `stage`、`status` 和可选 `code`。匹配成功只显示 `taskId`、`version`。模拟复用线上解析及匹配，在只读安装事务内核验。
+- 新启动 ACK 丢失时，原 offscreen RunHost 只能凭自己已领取的 V2 Request 从原 Authority 回查。已存在的 Run 进入原停止与释放路径。任务源码无重复执行，历史 UNKNOWN 使用原记录对账。
+- ② 定向 Node 回归 338 项通过，覆盖无侧栏接收、审核安装版本匹配、来源及审批拒绝、同次 Request／Run／Result、`returnMode:none`、只读模拟和 ACK 丢失零重放。`npm run check` 通过；本轮的新源码还需由④验证在实际开发扩展中的加载和官网操作。
+
+### ④ Ego 实载预检与原请求对账（2026-12-03）
+
+- **12:41 北京时间只读复核。** 空间 16 原窗口 1114147058、目录标签 1114147059 和同一原生侧栏文档均读回，目录为 Chrome 选中标签，窗口当时无前台焦点。审阅卡仍选中 0.2.3，generation 5。Worker 和原生调试侧栏的已应用 revision 仍是 `b6637171c1839c46c8808dfb1fb955eda33f612047cf3c2e6527c5521be1dc74`；唯一 writer PID 91575 的固定 `dist/development` 磁盘标记已推进至 `3fae073200cfeee8b0819a92bd745389df07d7ee45a48b24466c0ccb8e5853f5`。Worker 返回等待全部工具页连接开发服务。Ego 临时标签上的官网和公网对照均为 `ERR_PROXY_CONNECTION_FAILED`，未到登录页面。同机原 7897 代理对两站均返回 HTTP 200。[只读复核与释放回执](../../../artifacts/webflow-ego-acceptance-20261203/space-16-recheck-and-release-20261203.json)
+- **12:45 北京时间同包恢复。** 核验具体用户授权、原窗口标签、运行时、六元组和空槽后，从原任务目录点击一次「确认更新安装」。同一安装、固定 0.2.3 的 Manifest 和源码、`https://chatgpt.com`、`page.automation` 和零额外网络 origin 保持原样，generation 5 → 6。目录反馈「已更新」，按钮为「已安装」，原生 `diagnostics.snapshot` 的 Web Flow、Base Runtime、Task 均就绪。该 Task 的历史 Request/Run/Result 计数仍为 18/19/19，旧请求仍 `revoked`。临时标签已关，原目录留在空间 16 并交还用户，原生 UI 租约已释放。官网连通、R12 同版运行映射及 E01W/E03/E11 无暂停回环仍待证。[同包确认前记录](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-attempt-2.0.7.json) · [原生确认后读回](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-rebind-readback-2.0.7.json)
+
+- **R12 同包恢复预检。** 仍为 GrayDove Developer 2.0.7、同扩展 ID 和唯一 writer PID 91575。Worker、扩展内标记、原生侧栏调试输出 DOM 一致读到 revision `b6637171c1839c46c8808dfb1fb955eda33f612047cf3c2e6527c5521be1dc74`。该调试输出未展开。R12 原件哈希匹配，上述 revision 与 R12 的运行映射和 E01W/E03/E11 无暂停回环仍待证。
+- **恢复入口已就绪。** 正式任务目录的内置 0.2.3 已按当前内置运行时显示 Available，旧实载安装仍为 generation 5，`diagnostics.snapshot` 停在 `taskCapability / E_BUILTIN_VERSION_UNAVAILABLE`。原 Manifest 与源码哈希一致，范围仍为 `https://chatgpt.com` 和 `page.automation`，无额外网络 origin，Chrome 已有该站点授权。原 Run／预览槽空，同任务未释放 Run 与待处理入口请求均为零。目录已选中精确版本并保留「确认更新安装」停点，待用户明确授权同包持久确认。旧请求仍为 `revoked`，未产生新 Request、Run、Result 或发送。[去敏回执](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-review-2.0.7.json) · [审阅截图](../../../artifacts/webflow-ego-acceptance-20261203/task-same-package-review-2.0.7.png)
+- **Ego 路由对照。** 同一轮 Ego 两站仍在导航时报 `ERR_PROXY_CONNECTION_FAILED`，未到登录页。同机既有回环代理 7897 由 `verge-mih` 持有，命令行经该代理对两站均取到 HTTP 200。Ego 路由待其 owner 恢复，Task 同包确认与浏览器连通可分别核对。
+
+- **2.0.7 只读复查。** GrayDove Developer 实载 2.0.7，ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，加载本仓库 `dist/development`。唯一 `node scripts/dev.mjs`（PID 91575）持有开发服务 43119 和输出守卫 43120，与锁一致。Worker 已连接，revision `349c8c7ae817f50e818c87c129f6d292164aed7d71683bcc17dd2afde6d9f86a` 与服务及磁盘标记一致。自有普通窗口的原生 `SIDE_PANEL` 文档归属已核对，侧栏「本地开发服务」的已应用 revision 未读到。R11 原件 SHA-256 已复核，同版运行映射及 E01W/E11 无暂停回环待证。
+- **最早停点。** 原生 `diagnostics.snapshot` 读回 Web Flow 1.0.0、Base Runtime `ready`。安装六元组显示已启用的 `chatgpt.conversation.create` 0.2.3、generation 5，原生 Task 就绪检查返回 `E_BUILTIN_VERSION_UNAVAILABLE`，整体 `not-ready`。Browser/Task Authority 或内置目录 owner 联同①核对该错误。同一 Ego TaskSpace 的 `chatgpt.com` 和 `example.com` 均返回 `ERR_PROXY_CONNECTION_FAILED`，登录态未知，待 Ego/网络 owner 恢复。此次未产生新 Request、Run、Result、业务 B、批准或发送。已结束专用 TaskSpace 并释放原生 UI 租约。[去敏只读回执](../../../artifacts/webflow-ego-acceptance-20261203/read-only-preflight-2.0.7.json)
+
+- **此前 2.0.6 预检。** Ego 自有 TaskSpace 读回同一扩展 ID 和本仓库 `dist/development`。原生 `SIDE_PANEL` 以唯一文档和上下文内 `windows.getCurrent()` 绑定到本任务窗口。调试 UI 已应用 revision `7749859d0274508af43d129c49d9809c472bf8cd8b6fd68bbf4081a65e834813`，与 Worker 端口及磁盘标记一致，当时服务端口连接被拒绝。原生侧栏读回 Web Flow 1.0.0、「我的」ChatGPT Task 参数运行入口及目录中的 0.2.3 安装状态。
+- **旧请求已按原身份只读对账。** `9631f561…61b4` → `8a1ed67c…056e` → `1d84c472…e6ac`。12 月 1 日原账本显示请求已批准并持久准入，启动一次 Run 并建立 B。此次读回仍为唯一同身份 Run 和同一失败 Result。B 建立命令一次，读取编辑器后 `locatorAction(fill)` 派发一次并进入 `effect_unknown`，原错误为 `E_EFFECT_UNKNOWN / No tab with id`。日志内其余 Locator 动作为零，无 Send 命令或发送回执。Run 已释放，Request 投影现为 `revoked`，无已验证的交付。B 失联原因和 fill 的实际副作用仍未知。零重放。[去敏对账](../../../artifacts/webflow-ego-acceptance-20261203/old-request-reconciliation.json)
+
+| 本轮检查 | 当前结果 |
+|---|---|
+| 独立 Task `send:false` | ① 的 Ego 自有夹具通过。④ 已恢复实载 Task 就绪；Ego 官网连通、同版运行及 E01W/E03/E11 无暂停回环回执仍待取证。具备前提后，从用户创建的独立普通调试窗非 ChatGPT 页在「我的」运行一次，核对原 B 空读和首写、逐字草稿、零 Send、同次回执、交还／释放和清理。 |
+| Developer 模拟与可执行夹具 | ③ 的 Ego 独立 UI 夹具与 Node 授权执行夹具通过，详见下方。合流候选的原生入口、模拟 RPC 及可执行夹具的一次 Run 待实测。 |
+| 官网 A→B→Durable Result | 官网和公网对照的主文档均停在 Ego 代理连接，未到登录检查。等官网连通、核实登录与同版条件，并取得当次动作的明确授权。若当前仅提供持续授权，停在原待审。`returnMode:none` 的官网零回填待实测。 |
+
+- **① 独立 Task 夹具证据。** Ego 自有夹具用原 Task 0.2.3 和 Controller Worker。`send:false` 的 B 逐字保留空行、首尾空格与标记，零次提交，A 的地址与草稿保持原样（Run `19198ed5…b6b0` → Result `f525dddd…d874`）。`send:true` 对自有页面提交一次，页面完整两段回答与同次 Durable Result 逐字相符（Run `77d91860…52b6` → Result `3663dd07…a3cb`）。两个 Run 均已释放。夹具以适配器提供窗口、标签与文档身份和本地授权，原生窗口归属与焦点仍待实载取证。[脚本回执](../../../task-packs/chatgpt.conversation.create/README.md#复跑本机夹具)
+- **③ Developer 夹具证据。** Ego 独立 320px 夹具验证「事件日志／模拟事件」、Tab／Enter／Escape、关闭后重开查询。六次模拟预览的 Run 与发送均为零，Standard 保留原三页且不显示两处诊断入口。Node 离线夹具复用原注册及批准、RunHost 和 Controller Worker，读回一次 Request → Run → Durable Result（`854431a3…02d2` → `b3965b4b…aac5` → `3d80a002…0b78`），`completed / not-required / released`，零外部调用和发送。两项回执分别来自 [Ego UI 夹具](../tests/webflow-diagnostics-ego.js) 和 [Controller 离线夹具](../tests/diagnostic-controller-fixture.test.mjs)。④ 待从合流实载的常规原生侧栏核对 Developer UI、可信 RPC 和真实 A → B → Result。
+
+去敏截图见[已安装 Task](../../../artifacts/webflow-ego-acceptance-20261203/task-installed.png)和[Ego 代理错误对照](../../../artifacts/webflow-ego-acceptance-20261203/ego-proxy-control.png)。当前证据供 PRD 和执行链评审使用。后续等评审通过、唯一 writer 与候选实载核验完成、Ego 官网连通后，按冻结后的链路继续。production、全矩阵、性能、旧回填复验及产品实测评分仍延期。
+
+### 诊断定向复跑
+
+**同状态预览对照（2026-12-03）。** 唯一视觉基准为 [Web Flow 交互预览](../preview/index.html)，SHA-256 `ce459d9ef14d909f59a72855f9f434f4145212beba68e576cdce0228b0c0913d`。Developer 主导航保留「概览／脚本／记录／诊断」、2px 直线选中态和箭头、Tab、Shift+Tab 的焦点关系。诊断在同页顺排首屏结论与下一步、场景运行链路、待评审的运行规则、事件日志。刷新和原运行入口由状态或相关区块提供。按用户随后对同一页面的调整，协议模拟输入与固定样例运行放在独立预览测试。Standard 在实际侧栏验证原三页及「运行与授权」。往返前三页核对选择、滚动及运行面板的未保存草稿。
+
+320px、380px 分别对照同一实载 Developer 候选的空态、有数据首屏、展开时间线或日志后的滚动位置以及操作后状态。逐对打开截图，核对按钮、内容、顺序、间距、层级、可见性与折行。独立预览验证合法围栏、填入示例、编辑、提交、固定 Run／Result 和清理。实载验证真实拒绝、待批、原请求、日志搜索／筛选／展开、系统复制、下载读回与原审批回焦。实载日志只读并自然淘汰，所有取证标明实际观察范围。按 [同候选评分量表](../preview/runtime-review-rubric.md) 独立实评至少 95 分。证据归档 [本轮目录](../../../artifacts/webflow-preview-parity-20261203/)。
+
+**原生修订候选 4ece9a03（2026-12-03）。** 两宽空态的「查看事件日志」可用 Enter 进入并聚焦日志标题。诊断正文独立滚动，保留 Web Flow 页头及四页签。待批首屏三列事实、日志搜索与筛选可见。查询回执在状态卡下按需出现，可信审批及返回保留原 Request 与焦点。待批、未知入口、坏 JSON、固定入口存在但未安装、丢 ACK 均有原生回执。验收夹具中未批准执行。开发服务已连接，Developer revision、扩展 ID、Standard 原生入口、逐对视觉判定及原始操作回执见[候选证据索引](../../../artifacts/webflow-preview-parity-20261203/pairs-4ece9a03/README.md)。R7 原可信「仅本次」仍待原 owner 接线，批准后的拟稿与结算待复跑。
+
+**核心截图验收（2026-12-03）。** 从「扩展 → Web Flow → 诊断」打开默认「事件日志」。320px 和 380px 的完整 Side Panel 首屏须同时看见可信接收、实际匹配的已安装脚本 ID／版本（如已匹配）、最早停止或未确认阶段，以及可用的下一步。待审批显示审批／派发状态和「查询原请求」，批准前核实零 Run、零 Result、零 B。拒绝例显示最早可证原因、下游审批／派发的观测状态和适用入口。两种状态均核对可见键盘焦点、长原因折行和横向溢出。
+
+**同候选验收结果。** 十种状态在 320px、380px 各完成一对截图并复核。两宽实载通过搜索、筛选、展开、系统剪贴板、JSON 下载、原 Request 查询和原审批 Escape 回焦。Standard 使用同轮独立静态开发构建验证原三页和「运行与授权」。三位独立评审实得 95、97、98 分。原生回归覆盖前三页往返和未保存授权草稿，历史版本切换与已有手动记录仍未测。拒绝态筛选和 320px 原审批按钮在首屏底边，滚动可达。R7 单次入口仍待可信审批 owner 接通，原请求保持待批。[逐对判定及操作回执](../../../artifacts/webflow-preview-parity-20261203/pairs-4ece9a03/README.md) · [评分与扣分](../../../artifacts/webflow-preview-parity-20261203/pairs-4ece9a03/independent-review.md)
+
+从待审批首屏查询原 Request，再进入原可信审批。对自有 A／B 回环只批准一次，保留待批、原审批及完成后同一 Request／Run／持久 Result 的完整侧栏截图，并读回服务端结算和释放状态。在 380px 的原「运行与授权」填写专用未保存参数，从「当前任务」经诊断往返并重开抽屉，滚动到实际字段截图，逐字核对输入、往返和重开三个状态及业务计数。开发 revision、扩展 ID、窗口和原生侧栏文档、截图 SHA-256 与行为回执均写入本节证据索引。
+
+**本轮目标与写入范围（2026-12-03）。** 从「扩展 → Web Flow → 诊断」进入可信诊断，在首屏确认事件接收、实际匹配、最早停止及下一步，并从同一原请求查询运行和持久结果。改动限于 Web Flow 可信组件、脱敏诊断投影、固定 V2 匹配与确认入口的错误传递、对应源码锁及本执行计划。沿用原安装与 Task Authority、Ledger、RunHost 及持久记录。Standard 保留概览、脚本、记录和原「运行与授权」。Worker 模拟仍要求原生侧栏身份和 Developer。[可信侧栏入口](../trusted/AutoSettings.tsx) · [Worker 校验](../../../src/page-events/web-task-ingress.js)
+
+| 原编号 | 本轮复跑动作 | 通过条件与证据 |
+|---|---|---|
+| E04 | 核对本地开发服务已应用 revision 和安装身份。从真实「扩展 → Web Flow → 诊断」「运行与授权」往返。分别在 320px、380px 输入长 JSON，测试 Tab、Shift+Tab、Enter、Escape、入口回焦，再对照 Standard。 | 全宿主无横向溢出，长 JSON 和错误可读，动作可达，原抽屉及业务草稿完好。关闭诊断清空模拟输入。保存完整宿主截图、焦点及尺寸读数，注明开发实载或组件夹具。 |
+| E05、E06 | 逐例预览合法围栏、裸 JSON、坏 JSON、未知脚本、已知未装、同版本绑定歧义和匹配未知。当前安装无法验证的样本单独读回原错误。 | 显示模拟来源、接收/解析/匹配、实际版本或具体停止原因。比较调用前后 Request、Run、标签、授权和发送计数，差量均为零。已知未装、歧义通过隔离安装或夹具构造。 |
+| E07、E08、E09 | 在受控原 Gate 走待审批、原授权和派发，保持同一 Request 查询；分别复跑 ACK 丢失。E01/E02 另用固定 Task 夹具核对拟稿和单次发送。 | 待批零 Run、零 B；受控批准恰好一条原 R/U/S，核对持久结果、重开对账和释放。独立拟稿要求 B 逐字相符、A 不变、发送为零；独立单次发送核对完整回复与同 Run 的持久结果。 |
+| E13–E16 | 在原请求上对照授权变化、重复、ACK 丢失和 UNKNOWN。用事件日志筛选阶段、得到空态、复制并粘贴回执，下载后重新打开 JSON；核对失权后的可见字段。 | 原请求身份不变，零重复派发。导出只包含权限内脱敏字段，并可核对原 Result。当前合同仅有只读诊断与自然淘汰，清理及其确认/取消不适用。已有历史仅在现行权限内读取。[旧请求只读回执](../../../artifacts/webflow-ego-acceptance-20261203/old-request-reconciliation.json) |
+| E10–E12 | 仅在相关语义冻结、环境可用且本次官网动作获授权后，从全新官网 A 复跑。 | 侧栏关闭仍接收，待审批时零 Run、零 B，之后逐一核对同一 R/U/S。官网回执单独记录。 |
+
+**离线成功与只读对账。** 在仓库根目录运行下列测试。首个用例在自有 A 夹具读到固定 V2 候选，经原可信批准与原页面 ready 派发。批准前零 Run、零 B。批准后同一 Request 恰好一个 Run、一个 B、一次精确拟稿、一个 Durable Result，结算为 `completed / not-required / released`。夹具禁止站点发送和外部调用。末两组用例覆盖模拟、诊断读取和 ACK 丢失，核对原 Request／Run／Result 保持一致，未知副作用保留 UNKNOWN，零新增业务记录或发送。
+
+~~~sh
+node --test projects/webflow/tests/diagnostic-controller-fixture.test.mjs \
+  projects/webflow/tests/auto-settings-ui.test.mjs \
+  projects/webflow/tests/trigger-diagnostics.test.mjs \
+  projects/webflow/tests/chatgpt-background-ingress.test.mjs
+~~~
+
+**Ego 组件步骤。** 在仓库根目录运行 `node projects/webflow/tests/auto-trigger-ui-server.mjs --diagnostics`，记录输出的回环 URL。在本任务 Ego TaskSpace 的 p1 运行 [诊断驱动](../tests/webflow-diagnostics-ego.js)，管道输入前声明 `EGO_TEST_SPACE` 为该空间 ID、`EGO_TEST_BASE` 为回环 URL。可选 `EGO_TEST_EVIDENCE` 指向已有截图及下载目录。打开「事件日志」，读回 `fixture-request-001`、`fixture-run-001`、`fixture-result-001`，回调显示 UNKNOWN，释放显示未观测。切换「模拟事件」，合法围栏和裸 JSON 显示 `chatgpt.conversation.create@0.2.3`，坏 JSON 为 `E_BRIDGE_FORMAT`，未知 taskId 为 `E_WEBFLOW_TARGET_UNBOUND`，已知未装为 `E_TASK_NOT_INSTALLED`，歧义为 `E_WEBFLOW_TARGET_AMBIGUOUS`，读回不确定为 `E_WEB_TASK_UNKNOWN`。七次预览的 Request、Run、标签、授权和发送增量均为零。Tab 到输入与预览，Enter 执行预览，Escape 返回入口。重开后查询同一原请求，Standard 保留概览、脚本、记录及原运行授权入口。
+
+以下示例中的空间 ID 和端口替换为本次实际值。
+
+~~~sh
+{
+  printf '%s\n' 'const EGO_TEST_SPACE = 5;' 'const EGO_TEST_BASE = "http://127.0.0.1:56888";'
+  cat projects/webflow/tests/webflow-diagnostics-ego.js
+} | ego-browser nodejs
+~~~
+
+**真实拒绝与未知的读回。** 自有夹具准备一个最早失败在匹配的候选。事件日志应显示原解析成功、匹配拒绝及受限原因，后续批准和派发无执行证据。再用已有 UNKNOWN 请求验证回读，只查原 Request，核对最早缺证的命令、后续未观测阶段及原 Run／Result。对两种情况分别核对刷新和重开前后的计数。对应用户操作结束后，键盘焦点回到实际进入诊断的控件。
+
+**合流实载取证。** 评审冻结后，以唯一 Watcher 的输出核对 `dist/development`、实际扩展 ID、Developer／Standard、调试应用 revision 和已审 Task 安装身份。打开原生侧栏「扩展 → Web Flow」，复查两个诊断视图、上述输入和键盘返回。记录模拟前后的真实 Request、Run、B 和发送计数，四项差量均为零。已知未装只在测试安装环境中构造。另由冻结合同指定的自有夹具经原页面提交和可信批准触发一次，记录批准前后差量、同一 Request／Run／Result、结果交付、资源释放与最早失败原因。刷新或重开时，用「查询原请求」读回原身份。历史 UNKNOWN 仅依现有权限查询，保留失败原因及未知效果。官网连通且授权语义放行时，在全新自有 A 用带唯一标记的自然语言发起，核对 B 单次提交、固定回复、持久结果和 `returnMode:none` 的 A 零写入。行为断言通过后截取去敏诊断及持久结果，记录同一 revision 与差量回执。
+
+**本轮实测回执（2026-12-03）。** Developer 2.0.7 的原生侧栏读回已应用 revision，并通过可信 Worker 验证了合法围栏、坏 JSON、未知脚本及已知脚本对照。合法围栏解析通过，ChatGPT 和 Google 两项安装匹配均返回运行时版本过期，界面给出原任务目录的恢复路径。320px、380px 无横向溢出，标签数维持 3。最终候选的原生预览使用绑定侧栏内的 DOM 驱动；完整键盘和截图证据来自 Ego 组件宿主。实载成功匹配、其余计数及真实原请求 UI 待测。[开发候选指纹](../../../artifacts/webflow-diagnostics-01a237ff/candidate.json) · [原生预览回执](../../../artifacts/webflow-diagnostics-01a237ff/native-preview-final.json)
+
+- Ego 组件七项预览通过，含五类零差量、原请求、筛选、空态、Standard 和脱敏下载；复制粘贴通过隔离剪贴板边界核对，系统剪贴板待测。[组件回执](../../../artifacts/webflow-diagnostics-01a237ff/ego-fixture.json) · [320px 拒绝截图](../../../artifacts/webflow-diagnostics-01a237ff/fixture-error-320.png) · [380px 原请求截图](../../../artifacts/webflow-diagnostics-01a237ff/fixture-result-380.png) · [复制回执](../../../artifacts/webflow-diagnostics-01a237ff/fixture-copy.json)
+- 定向 Node 187 项通过，受控链在待批时零 Run、零 B，批准后原 R/U/S 唯一且完成释放。独立 Ego Task 夹具确认零发送拟稿和单次发送；Chrome 原生独立任务窗口归属、官网新请求和回调冻结条件仍待证。[Node 回执](../../../artifacts/webflow-diagnostics-01a237ff/node-final.tap) · [独立 Task 回执](../../../artifacts/webflow-diagnostics-01a237ff/ego-task.json)
+
+**同一开发候选的隔离原生复跑。** 复用已有 CFT 155 专项回环，在独享临时 Profile 从真实侧栏打开 Web Flow。保持日常扩展目录与 ID，逐文件核对已载候选与 watcher 指纹。两处外部对照均报告 DNS 拒绝；官网发送为零。安装前原匹配器报告已知未装。经原任务目录审阅安装 0.2.3 后，合法围栏和裸 JSON 均显示实际安装匹配，坏 JSON 和未知脚本显示各自停止点。五次预览前后的 Request、Run、Result、命令日记、标签、授权及回环发送基线一致。320px、380px 无溢出，Escape 回到「诊断」。[隔离原生复跑脚本](../../../artifacts/webflow-diagnostics-01a237ff/native-isolated.mjs) · [安装前预览](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-current/previews-not-installed.json) · [安装后预览](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-current/previews-installed.json) · [原生 320px 匹配截图](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-current/diagnostic-legal-fence.png)
+
+隔离回环在关闭侧栏后用自有 A 建立一条待审 Request，批准前零 Run、零 B，沿现行可信审批执行一次回环 B 发送。原生诊断以原 Request `86f8ef96…2015` 查到 Run `f22749ec…03c3` 与 Result `a70d959f…8073`。持久终态为 `completed / verified / not-required / released`。此回执沿用当前实现的精确授权，R7 单次许可、窗口归属和官网动作沿冻结条件复验。[原请求截图](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-current/diagnostic-original-request-380.png) · [实际审批、执行和结算回执](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-current/receipt.json)
+
+「我的」用同一个候选在另一独享临时 Profile 单独复跑，从非 ChatGPT 启动页在原已安装任务卡选择 ChatGPT 0.2.3，经「参数与运行 → JSON → 运行任务」提交一次 `send:false`。原 Run `e46e95b0…6703`、原 Result `72604bf5…d6a4` 和 B 顶层文档同次关联。B 逐字读回空行、空格和标记，零发送，A URL 和草稿保持原值，原 Run 已释放。[原生拟稿回执](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-my-draft-v5/manual-receipt.json) · [参数面板](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-my-draft-v5/my-run-before.png) · [B 草稿](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-my-draft-v5/my-b-draft.png)
+
+同一开发候选补测 E04 的原生侧栏键盘路径。320px 和 380px 的宿主均无横向溢出；Shift+Tab、Tab 和 Enter 到达诊断操作，焦点样式可见，Escape 返回真实入口。从「运行与授权」填写未保存参数，经「当前任务 → 查看事件与诊断」往返并重开抽屉，读回草稿逐字一致；关闭诊断后重开，模拟输入为空。Request、Run、Result、授权、标签及回环发送基线保持一致。Standard 由 Ego 组件及 Worker 门禁覆盖，复制粘贴由隔离剪贴板覆盖。原生复跑在已连接的日常开发目录用独享 CFT 155 Profile，在现有 UI 锁持有期间运行以下命令。[E04 回执](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-e04-final/previews-installed.json) · [320px 完整侧栏](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-e04-final/diagnostic-legal-fence.png) · [380px 原授权抽屉](../../../artifacts/webflow-diagnostics-01a237ff/isolated-cft-e04-final/original-authorization-draft-380.png)
+
+~~~sh
+WEBFLOW_NATIVE_ONLY_PREVIEW=1 WEBFLOW_NATIVE_KEYBOARD=1 node artifacts/webflow-diagnostics-01a237ff/native-isolated.mjs dist/development
+~~~
+
+#### 核心截图实测回执（2026-12-03）
+
+**运行身份。** 上述历史回执保留。现有 main 的日常 `dist/development` 先以原 revision `e13a2e0df0cb…` 实载复现拒绝首屏缺少下游读数和下一步。本轮增补 Web Flow 可信诊断展示、对应源码锁和定向测试。确认原 watcher 已退出且输出守卫空闲后，从原开发入口恢复唯一 watcher（PID 91575）。新实测为 GrayDove Developer 2.0.7、Web Flow 1.0.1、扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、revision `349c8c7ae817f50e818c87c129f6d292164aed7d71683bcc17dd2afde6d9f86a`。独享 CFT 155.0.8059.39 读回 Worker 应用版本、WXT 连接与 162 项产物 SHA。用原生 `SIDE_PANEL` 文档和 `windows.getCurrent()` 核对窗口。证据索引收录 13 张完整侧栏截图的尺寸及 SHA-256。[本轮索引](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/candidate.json) · [历史索引](../../../artifacts/webflow-diagnostics-01a237ff/candidate.json)
+
+- **待批准首屏。** 320px／380px 均可读「可信入口已接收」、实际已审查安装的 `chatgpt.conversation.create@0.2.3`、任务批准待确认和实际派发尚未执行。「查询原请求」有可见焦点，按 Enter 查到同一 Request。批准前为 1 Request、零 Run、零 Result、零 B、零 B 发送。两档无横向溢出。[320px](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/event-pending-320.png) · [380px](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/event-pending-380.png) · [首屏读数](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/event-pending-readings.json)
+- **拒绝首屏。** 自有 A 的实事件成功解析，最早在脚本匹配被拒绝，原因 `E_WEBFLOW_TARGET_UNBOUND`。两档的长原因均折成两行，无横向溢出。审批、派发显示未观测，焦点可达的「在模拟中检查脚本 ID」打开空的模拟输入。Request、Run、Result、B 和 B 发送均为零。[320px](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/reject-b22e38e6/event-rejected-320.png) · [380px](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/reject-b22e38e6/event-rejected-380.png) · [阶段与零副作用回执](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/reject-b22e38e6/event-receipt.json)
+- **原 Request 和持久结算。** 从待批对账点「前往原审批」，经原可信手势批准一次。Request `8c6344bd…2635` → Run `1f96e486…e619` → Result `e24af8a2…2da5`；一条原来源记录、一个 B 顶层文档、自有回环单次 B 发送、回复 SHA 与 Durable Result 一致。状态为已完成、持久化已核实、无需回填、释放一次。A 零追加发送，官网发送为零。审批后草稿定位这一驱动步骤未展开原表单折叠区，先保留成功的执行回执，草稿改用同 revision 的另一独享实例补测。[原请求待批](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/original-pending-request-380.png) · [原可信审阅](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/original-trusted-approval-380.png) · [完成后原请求](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/diagnostic-original-request-380.png) · [原始回执](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/diagnostics.json)
+- **380px 未保存草稿。** 在原「运行与授权 → 任务授权」选择 ChatGPT 0.2.3 并输入专用参数，经「当前任务 → 查看事件与诊断」往返，关闭并重开原抽屉，再滚动到实际参数字段。输入、往返、重开逐字及 SHA 一致，授权和业务计数不变。驱动定向写入字段并读回，未调用系统剪贴板。[实际字段截图](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/draft-4aacddf5/authorization-reopened-draft-380.png) · [草稿读数](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/draft-4aacddf5/draft-readback.json)
+- **定向回归及延期项。** 同新 revision 的五例原生模拟均无副作用，Web Flow UI／诊断投影 Node 79 项通过。Standard、筛选、空态、下载和隔离复制粘贴沿用前述证据。系统剪贴板、官网新请求、R7 单次许可／窗口归属／正式回调、正式验收、全量矩阵和独立评分仍待验证，旧 UNKNOWN 仍按原只读回执。[合法围栏](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/diagnostic-legal-fence.png) · [坏 JSON](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/pending-d90a5110/diagnostic-bad-json.png) · [定向 Node 回执](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/node-final.tap) · [本轮复跑驱动](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/native-first-screen.mjs)
+
+#### 现有 main 的实载验收续跑（2026-12-03）
+
+**候选与隔离。** 本轮在 main `d17e4fdcd` 核实已落地交互。离线预览与冻结 R8 SHA-256 均为 `ce459d9ef14d909f59a72855f9f434f4145212beba68e576cdce0228b0c0913d`。现有 watcher PID `44095` 监听 43119／43120，固定目录 `dist/development`。独享临时 Profile 中，Chrome for Testing `155.0.8059.39` 的原生「调试 → 本地开发服务」显示 GrayDove Developer `2.0.7` 已连接，扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，侧栏与 Worker 均应用 revision `2d0c5bda62180c0557a60c838734097480f684e2b3ac0a1d16078f1a4f1e0924`。HMR WebSocket 已打开，产物始末校验一致。经原目录审阅安装了 `chatgpt.conversation.create@0.2.3` 并读回安装指纹。Ego TaskSpace 19 可到扩展标签页，未取得自有原生 SIDE_PANEL 绑定，官网报告 `ERR_PROXY_CONNECTION_FAILED`。空间已释放，共享 Profile 的 Task 状态未重新读回。[离线回执](../../../artifacts/webflow-offline-01a2379e/r8/ego.json) · [原生运行身份及安装](../../../artifacts/webflow-native-01a23b06/pending-b46d1444/diagnostics.json)
+
+- **Developer 首屏与位置恢复。** 两档完整原生侧栏均可见可信接收、实际 Task ID／0.2.3 或匹配失败原因、停止阶段及可用下一步。两种状态均无横向溢出，拒绝原因折行。读回 Tab、Shift+Tab、Enter、Escape、回焦、关闭后模拟输入为空，以及授权参数填写、往返、重开后的逐字一致。[待批 320](../../../artifacts/webflow-native-01a23b06/draft-reconciliation-55c55476/event-pending-320.png) · [待批 380](../../../artifacts/webflow-native-01a23b06/draft-reconciliation-55c55476/event-pending-380.png) · [拒绝 320](../../../artifacts/webflow-native-01a23b06/reject-a9dd31a0/event-rejected-320.png) · [拒绝 380](../../../artifacts/webflow-native-01a23b06/reject-a9dd31a0/event-rejected-380.png) · [焦点及草稿](../../../artifacts/webflow-native-01a23b06/pending-b46d1444/previews-installed.json)
+- **实载模拟与只读日志。** 合法围栏、裸 JSON、坏 JSON、未知脚本及已知未装实测通过，Request、Run、Result、业务标签、授权、发送差量均为零。阶段筛选及脱敏下载实测通过，下载重读同一 Request 及所选阶段。探针完成后空态显示「观测范围内尚无新轮次」。另一同 revision 实例从原「复制回执」写入 macOS 系统剪贴板，定向粘贴到原生模拟输入框。859 字节与同次下载 JSON 逐字一致，原剪贴板已恢复。歧义、匹配未知及筛选后空结果由原隔离夹具取证。[筛选、空态及下载](../../../artifacts/webflow-native-01a23b06/readonly-log-a1afe040/log-receipt.json) · [系统剪贴板](../../../artifacts/webflow-native-01a23b06/readonly-log-033375db/log-receipt.json) · [歧义／未知](../../../artifacts/webflow-native-01a23b06/matcher-fixture.json) · [筛选后空结果](../../../artifacts/webflow-diagnostics-01a237ff/ego-fixture.json)
+- **Standard 原生对照。** 独立静态开发产物确认概览、脚本、记录及「运行与授权」可打开。Web Flow 首页和当前任务均未暴露诊断。GrayDove Standard 2.0.7，实载 ID `ndgminhffhjbclbjpennmieahindalgf`，包 SHA-256 `cba77d106597574dce3410d5ee294034ce4e05eace3f59b562b8d3ff89270aaf`。两种 Edition 的六个关联 bundle 校验各自发布回执，源映射中的 38 个 Web Flow 模块源码逐字节一致。Developer marker 覆盖 bundle 文件，源映射与全量源码清单的发布归属仍未证。[Standard 320](../../../artifacts/webflow-standard-01a23b06/standard-overview-320.png) · [Standard 380](../../../artifacts/webflow-standard-01a23b06/standard-runtime-380.png) · [原生身份及复跑](../../../artifacts/webflow-standard-01a23b06/README.md) · [Edition 源码比较](../../../artifacts/webflow-native-01a23b06/edition-source-receipt.json)
+- **单次审批闭环仍待接通。** Developer 自有 `send:false / returnMode:none` 回环可查原 Request `28ad5805-bc68-4c29-822c-2d6e61b820e4` 并打开原审阅，页面只提供「持续批准 · B 拟稿，A 不回填」。审批未提交，读回 1 Request、0 Run、0 Result、0 B、0 授权差量。等 R7 可信审批 owner 将已有的原 Request 单次拟稿许可及定向交接接入真实审批后，使用全新自有 A 复跑同一 Request／Run／Result、逐字草稿、零发送、释放及重开对账。定向 Node 检查通过 23 项，含丢 ACK、原身份与禁止重派。旧 UNKNOWN 按原记录只读对账。Developer 同 revision 的独立「我的 → 运行任务」验证了 B 拟稿逐字一致、A 不变、零发送、持久 Result、一次释放。该 Task 链的 Request 为 `ec4198bd-46b5-43a1-a3a9-8500a65197f0`，Run 为 `1bf78276-21e4-4ac2-8bd7-52159e613c85`，Result 为 `d30366fd-76b4-4b7b-aa73-992c1d3ef15f`。[原审批边界](../../../artifacts/webflow-native-01a23b06/readonly-log-a1afe040/approval-boundary-380.png) · [待批原 Request](../../../artifacts/webflow-native-01a23b06/readonly-log-a1afe040/same-request-before-approval-380.png) · [独立 Task 回执](../../../artifacts/webflow-native-01a23b06/pending-1199aaf1/manual-receipt.json) · [ACK 定向检查](../../../artifacts/webflow-native-01a23b06/targeted-fixtures.tap)
+
+**首屏停止阶段修复。** 旧候选的隔离组件复现：原 Request 持有 Controller Run 失败回执时，后续释放失败会把「首个停止阶段」改成「释放」。现有可信诊断按共同阶段顺序比较两条证据，保留更早的 Controller Run 停止阶段。同阶段优先采用原运行回执。新增组件回归先红后绿，五项定向交互通过。只更新本组件的固定来源锁，实测新 blob 只可进入原可信 tool-shell。此混合证据取自组件夹具。[诊断阶段选择](../trusted/Diagnostics.tsx#L220) · [旧候选复现](../../../artifacts/webflow-native-01a23b06/diagnostic-stage-order.json) · [失败回执](../../../artifacts/webflow-native-01a23b06/stage-order-red.tap) · [修复回执](../../../artifacts/webflow-native-01a23b06/stage-order-green.tap)
+
+**修复后实载复跑。** TabDepot CSS 已与其审阅锁一致。原 watcher PID 44095 的增量编译仍读到旧 Web Flow 来源锁。沿已有恢复方式触发原配置重读，配置字节一致。同一 PID 在原端口发布 `b9d235c81ad15370b65ce14c090c13c4322df85bb27538886eda05666a26aa6b`，manifest、tool-shell、Worker 哈希与 marker 相符，产物源映射中的诊断源码与修复文件一致。独享 CFT Profile 从原 `dist/development` 加载同一 Developer 扩展 ID，复跑待批／拒绝首屏各 320px 和 380px、键盘回焦与草稿、五类只读模拟、日志导出和 macOS 系统剪贴板。剪贴板定向粘贴逐字读回 859 字节，原值已恢复，UI 租约已释放。混合失败顺序由上述组件回归覆盖。Standard 对照的原生回执仍对应本节前述静态包。[发布指纹](../../../artifacts/webflow-native-01a23b06/stage-order-published.json) · [原 watcher](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/watcher-restored.log) · [待批 320](../../../artifacts/webflow-native-01a23b06/draft-reconciliation-d35eb0de/event-pending-320.png) · [待批 380](../../../artifacts/webflow-native-01a23b06/draft-reconciliation-d35eb0de/event-pending-380.png) · [拒绝 320](../../../artifacts/webflow-native-01a23b06/reject-1e706fc1/event-rejected-320.png) · [拒绝 380](../../../artifacts/webflow-native-01a23b06/reject-1e706fc1/event-rejected-380.png) · [键盘与模拟](../../../artifacts/webflow-native-01a23b06/pending-2bbd9b65/previews-installed.json) · [日志与系统剪贴板](../../../artifacts/webflow-native-01a23b06/readonly-log-0179764a/log-receipt.json)
+
+**同源码范围的 Standard 原生复跑。** Standard 由当前主工作树冻结快照在独立目录构建，实载扩展 ID `gadfdpbbphfhflocjlmnknckkeljnoof`，包 SHA-256 `66f8933be23651a980097622a69d62cfc4f284e43ff7d105fb508c288991ffec`。在临时 CFT 155 Profile 内，320px 与 380px 均保留概览、脚本、记录和运行与授权，当前任务、任务授权与使用说明可见，诊断节点为零，侧栏无横向溢出。885 条 Standard 构建输入与冻结快照一致。与实载 Developer `b9d235c81ad1…` 的相关 bundle 核对各自发布哈希后，源映射中 763 个共同仓库文件内容一致，含 38 个 Web Flow 文件。另有八个映射仅在 Developer 出现，均归 `src/development/`。Developer marker 覆盖 bundle，源映射与全量构建输入未由该 marker 确认。[原生回执](../../../artifacts/webflow-standard-b9d235c81-01a23b06/native-receipt.json) · [源码比较](../../../artifacts/webflow-standard-b9d235c81-01a23b06/edition-source-receipt.json) · [概览 320](../../../artifacts/webflow-standard-b9d235c81-01a23b06/standard-overview-320.png) · [概览 380](../../../artifacts/webflow-standard-b9d235c81-01a23b06/standard-overview-380.png) · [运行与授权 320](../../../artifacts/webflow-standard-b9d235c81-01a23b06/standard-runtime-320.png) · [运行与授权 380](../../../artifacts/webflow-standard-b9d235c81-01a23b06/standard-runtime-380.png)
+
+**新候选的审批停点。** 全新自有 A 的 `send:false / returnMode:none` Request `a6def9eb-0d26-40a0-bd10-32db4db16ca4` 可查原请求和原审批页，唯一可用动作仍是「持续批准 · B 拟稿，A 不回填」。停在审批前，1 Request、0 Run、0 Result、0 B、授权差量 0。复查确认 Worker ingress 已接收一次交接的 ready 核验。冻结审阅卡、可信签发和定向交接的三项 Ledger 操作仍无产品调用，原侧栏继续通过 Host 调用 `v2-approve-pending`。当前侧栏审批和 Ledger 源文件包含原 owner 的并行变更。恢复条件为原 gate/UI owner 发布单次许可接线到固定开发候选，或明确移交对应写入范围。接通后用另一全新自有 A 复跑，既有 UNKNOWN 和本轮待批记录保留原身份。[新候选审批现场](../../../artifacts/webflow-native-01a23b06/readonly-log-0179764a/approval-boundary-380.png) · [原 Host 审批路由](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L761) · [Worker ready 核验](../../../src/page-events/web-task-ingress.js#L80)
+
+从仓库根目录复跑。系统剪贴板项使用原生 UI 租约，取得租约后给日志驱动设置 `WEBFLOW_PROBE_SYSTEM_CLIPBOARD=1`。原审批探针只进入审批页并记录可用动作。
+
+~~~sh
+WEBFLOW_NATIVE_ONLY_PREVIEW=1 WEBFLOW_NATIVE_KEYBOARD=1 node artifacts/webflow-native-01a23b06/native-diagnostics.mjs dist/development
+WEBFLOW_FIRST_SCREEN_OBSERVE=1 node artifacts/webflow-native-01a23b06/native-draft-reconciliation.mjs dist/development
+WEBFLOW_FIRST_SCREEN_REJECTED=1 node artifacts/webflow-native-01a23b06/native-diagnostics.mjs dist/development
+node artifacts/webflow-native-01a23b06/native-readonly-log.mjs dist/development
+WEBFLOW_NATIVE_MANUAL_DRAFT=1 node artifacts/webflow-native-01a23b06/native-diagnostics.mjs dist/development
+node artifacts/webflow-standard-b9d235c81-01a23b06/native-standard.mjs --hidden
+node artifacts/webflow-standard-b9d235c81-01a23b06/check-edition-sources.mjs
+node --test --test-name-pattern='earlier authoritative Run|a rejected match exposes|confirmed match|Standard keeps runtime|diagnostic preview discards' projects/webflow/tests/auto-settings-ui.test.mjs
+node --test --test-name-pattern='draft-once|lost.*ACK|simulation uses|ambiguous|UNKNOWN' projects/webflow/tests/{diagnostic-controller-fixture,background-task-verification,chatgpt-background-ingress,task-v2-live-ledger,trigger-diagnostics}.test.mjs
+~~~
+
+重建 Standard 对照时，在本轮冻结快照 `artifacts/webflow-standard-b9d235c81-01a23b06/source` 内执行 `OPENDESK_OUTPUT_GUARD_PORT=43137 OPENDESK_BROWSER_EDITION=standard OPENDESK_BUILD_EVIDENCE_DIR=../build-evidence node scripts/build.mjs development`。该目录持有独立依赖和产物，主工作树的唯一 watcher 保持连接。
+
+#### Developer 第四项主导航（2026-12-03）
+
+- **Ego 首测与第一处差异。** TaskSpace 2 核对离线预览 SHA-256 为 ce459d9ef14d909f59a72855f9f434f4145212beba68e576cdce0228b0c0913d。Developer 第四项点击后显示诊断选中态和面板关联，Standard 切换后三项。Ego 从实载扩展标签页触发了原生侧栏打开按钮，取得 SIDE_PANEL 上下文和对应 CDP target，Ego 的 TaskSpace 没有提供可绑定的侧栏 Page。普通扩展标签可读取自身 revision。项目支持的 CFT 155 隔离原生侧栏最先复现了差异。Developer 应用 b9d235c81ad15370b65ce14c090c13c4322df85bb27538886eda05666a26aa6b 时，主导航只有概览、脚本、记录，诊断另在运行状态栏。[Ego 预览](../../../artifacts/webflow-nav-20261203/preview-developer.png) · [修复前 320px](../../../artifacts/webflow-nav-20261203/developer-before-320.png) · [修复前 380px](../../../artifacts/webflow-nav-20261203/developer-before-380.png) · [原生回执](../../../artifacts/webflow-nav-20261203/native-receipt.json)
+- **修改与实载发布。** Web Flow 的 src/ui/main.js 经现有 Header Action 端口发布三个业务页，由可信 AutoSettings.tsx 和 React 宿主在同一 tablist 渲染四项，继续复用 Diagnostics.tsx、useDiagnostics.ts 和原可信审批抽屉。框架接线在 src/sidebar-tools/bridge.js、src/ui/sidebar-tools.js、src/ui/tool-shell.js、src/ui/tool-shell.css、src/ui/react/app-shell.tsx 和 src/ui/react/tabs/tool-host.tsx。沿原脚本更新 AutoSettings 来源 pin。原打包器验证并晋升 Web Flow 1.0.2 的 tool.config.json 和 webflow.opendesk-tool.json，包 SHA-256 f9cbcb78b645b575afaf5421d6298b415e6402826ead68b6b7da5514bc5eccce。现有 watcher PID 44095 的增量编译起初保留旧来源 pin。触发同一 watcher 重读配置，配置字节一致，43119／43120 的原 writer 发布新候选。原生「调试 → 本地开发服务」和 Worker 回执绑定固定 dist/development、扩展 ID ccfcjegpkdlgbclopjmadlcjedelidmf、应用 revision a3ee3e747c62ed975db91a3970c560d86ef5459d049da59e5b7252ae3f08f5c8，Vite HMR 已连接。[发布日志](../../../artifacts/webflow-diagnostics-first-screen-01a239cf/watcher-restored.log) · [实载导航回执](../../../artifacts/webflow-nav-20261203/native-navigation-receipt.json)
+- **Developer 主导航。** CFT 155.0.8059.39 原生侧栏实读「概览 → 脚本 → 记录 → 诊断」。同一文档在两档宽度保存完整诊断选中截图。点击、方向键、Home／End、Tab／Shift+Tab 均核对焦点、选中态和面板关联。返回前三项后脚本搜索逐字保留。原「运行与授权」草稿经第四项往返、关闭抽屉和重开逐字保留，持久状态读数一致。两档文档和面板均无横向溢出。[修复后 320px](../../../artifacts/webflow-nav-20261203/developer-diagnostics-320.png) · [修复后 380px](../../../artifacts/webflow-nav-20261203/developer-diagnostics-380.png) · [草稿与布局读回](../../../artifacts/webflow-nav-20261203/draft-reconciliation-cc35bebd/draft-readback.json)
+- **Developer 第四项的事件日志和模拟。** 已审阅安装 0.2.3 后，单次合法围栏显示匹配 chatgpt.conversation.create 及「实际运行仍需原任务授权」。模拟前后 Request、Run、Result、业务标签、授权和发送读数一致，切出再进入后模拟字段为空。真实扩展与自有离线 A 回环的待批首屏显示可信接收、0.2.3 和最早停止在任务批准，拒绝首屏显示可信接收及匹配停止 E_WEBFLOW_TARGET_UNBOUND，原因两档均折为两行。筛选匹配阶段后，从第四项内下载的 JSON 对应原 Request，核验脱敏和零业务差量。[模拟读回](../../../artifacts/webflow-nav-20261203/draft-reconciliation-e67f8f0e/previews-installed.json) · [待批首屏](../../../artifacts/webflow-nav-20261203/draft-reconciliation-e67f8f0e/event-pending-readings.json) · [拒绝首屏](../../../artifacts/webflow-nav-20261203/draft-reconciliation-fb2cb394/event-rejected-readings.json) · [筛选及下载回执](../../../artifacts/webflow-nav-20261203/draft-reconciliation-a621c19b/event-receipt.json)
+- **Standard、组件和官网。** 独立 Standard 静态开发候选的扩展 ID 为 dljilmacgdocfiefbekeblidmgmkdkno，包指纹 2ea04579b450d8b1b54a8e15b70fbf317433a71cc13699d042ebe54af8a9b369。原生两档确认三项、运行与授权及诊断入口数量为零。Ego 组件夹具另覆盖七例、原记录、重开、下载和零差量，定向 Node 81 项通过。macOS 系统剪贴板沿用旧 Developer b9d235c81ad1 的原生复制、定向粘贴、逐字读回与恢复证据。官网访问沿用上一轮 Ego 的 ERR_PROXY_CONNECTION_FAILED 读数，本轮回环为离线；官网发送和提交未执行。[Standard 回执](../../../artifacts/webflow-nav-20261203/standard/native-receipt.json) · [Ego 组件回执](../../../artifacts/webflow-nav-20261203/ego-diagnostics.log) · [Node 回执](../../../artifacts/webflow-nav-20261203/targeted.tap) · [旧候选系统剪贴板](../../../artifacts/webflow-native-01a23b06/readonly-log-0179764a/log-receipt.json)
+- **R7 停点。** 从第四项查询原 Request 1c02628b-2396-48e8-aec5-899d7923bfbf 并打开原审批，关闭后焦点回到「前往原审批」，诊断保持选中。审批前为 1 Request、0 Run、0 Result、0 B、0 B 发送。可用动作仍只有「持续批准 · B 拟稿，A 不回填」，保持待批。复查时 markV2DraftOnceReviewable、approveV2DraftOnce、dispatchV2DraftOnceHandoff 在 Ledger 内有定义和测试调用，实际可信 Host 仍走 v2-approve-pending。恢复条件是 R7 gate/UI owner 把单次审阅、签发、交接接入原审批并发布固定候选。其后用新的自有 A 验证唯一 Run、B、持久 Result、逐字拟稿、A 原状、零发送、一次释放和重开对账。旧 UNKNOWN 和丢 ACK 保留原请求身份。[原审批与回焦](../../../artifacts/webflow-nav-20261203/draft-reconciliation-e67f8f0e/event-receipt.json) · [可信 Host 路由](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L780)
+
+从仓库根目录复跑。导航驱动核对加载时的候选身份，事件与草稿驱动核对开始及结束时的候选身份。
+
+~~~sh
+node artifacts/webflow-nav-20261203/native-navigation.mjs dist/development --hidden
+WEBFLOW_NATIVE_DOWNLOAD=1 node artifacts/webflow-nav-20261203/native-event.mjs dist/development
+WEBFLOW_FIRST_SCREEN_REJECTED=1 node artifacts/webflow-nav-20261203/native-event.mjs dist/development
+WEBFLOW_FIRST_SCREEN_DRAFT=1 node artifacts/webflow-nav-20261203/native-event.mjs dist/development
+node artifacts/webflow-nav-20261203/standard/native-standard.mjs --hidden
+~~~
+
+#### Developer 选中态视觉修正（2026-12-03）
+
+- 原生侧栏读到共享按钮圆角为 8px。先在同一侧栏验证直角及品牌色，再仅调整 Web Flow 主导航 CSS。实载 revision 67e23767193ab769a49838f5b791ed096de3c76133953f6a894953b3eeb5874a 的计算样式为 0px 圆角与 2px 品牌色下划线，和外层主导航配色一致。现有 watcher PID 44095 发布到原 dist/development，扩展 ID ccfcjegpkdlgbclopjmadlcjedelidmf。Ego 可打开并识别 SIDE_PANEL，未暴露可绑定的侧栏 Page。下面的原生证据来自隔离 CFT 155。[修复前](../../../artifacts/webflow-tab-style-20261203/before-diagnostics-380.png) · [计算样式与导航](../../../artifacts/webflow-tab-style-20261203/native-navigation-receipt.json)
+- 同一修复候选已目视检查有数据的真实待批首屏。两档均可见接收、已装 0.2.3、停在任务批准、查询原请求。320px 脚本版本自然换行，文档无横向溢出。合法围栏复跑及原审批回焦通过。此次状态仍只有持续批准，停在 1 Request、0 Run、0 Result、0 B。视觉全状态与独立专家评分待后续验收。[待批 320px](../../../artifacts/webflow-tab-style-20261203/draft-reconciliation-c64bfb01/event-pending-320.png) · [待批 380px](../../../artifacts/webflow-tab-style-20261203/draft-reconciliation-c64bfb01/event-pending-380.png) · [回环回执](../../../artifacts/webflow-tab-style-20261203/draft-reconciliation-c64bfb01/event-receipt.json)
+
+#### Developer 带数据原生侧栏复评 · 用户调整前基线（2026-12-03）
+
+- **候选与环境。** 主工作树 `main` 起点为 `d17e4fdcd`。Ego TaskSpace 4 从开发入口打开并识别原生 `SIDE_PANEL`，只有启动标签可绑定，随后释放本任务空间。隔离 CFT 155.0.8059.39 复用现行 `dist/development`，实读扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、已应用 revision `ed280c84473b12aecefd89708762a21a53afa785c59877c44415b22e91ba4036`、原生侧栏文档及 Worker，侧栏「调试」显示开发服务已连接。原 watcher PID 44095 首次使用缓存摘要拒绝诊断源码。更新该文件精确 pin 后通知同一 watcher 重读配置，现有进程发布新候选。各 Developer 运行按 receipt 绑定同 revision，自有 A／B 目标使用本地夹具。Standard 静态开发对照以既有冻结指纹 `2ea04579b450d8b1b54a8e15b70fbf317433a71cc13699d042ebe54af8a9b369` 重跑，320px 和 380px 均为概览、脚本、记录三项，「运行与授权」可用，诊断入口数为零。[Developer 加载与键盘回执](../../../artifacts/webflow-visual-acceptance-20261203/native-navigation-receipt.json) · [Standard 回执](../../../artifacts/webflow-visual-acceptance-20261203/standard/native-receipt.json) · [固定诊断来源核验](../../../artifacts/webflow-visual-acceptance-20261203/source-provenance.json)
+- **视觉修正。** 原生基线复现待批状态重复、对账导航按钮各占一行、长关联标识在每条事件重复，并把回执动作推到长日志底部。修复在原 `Diagnostics.tsx`。待批首屏保留批准和派发各自状态；对账页将导航排为可折行工具栏，突出「前往原审批」；阶段展开后先提供筛选和回执动作；同轮所有事件共享的已脱敏标识只展示一次，差异保留逐条显示。事件／模拟沿用原按钮增加可见选中态。固定来源仅更新该组件在 `bundle-provenance.mjs` 中的精确 blob。[基线对账](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-6085acc8/original-request-380.png) · [修复后对账 320px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/original-request-320.png) · [修复后对账 380px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/original-request-380.png)
+- **可见状态与交互。** 同 revision 在两档取空态、待批及拒绝首屏、合法围栏匹配、展开阶段、滚动后的时间线和回执控件。关键动作可达，侧栏文档和诊断内容无横向溢出。第四项点击、2px 品牌色直线、方向键、Home／End、Tab／Shift+Tab、原审批 Escape 回焦均复核。筛选后实际下载回执，文件内容匹配筛选及原 Request，业务状态和授权读数零差量。合法模拟匹配已安装脚本 0.2.3，模拟前后业务计数一致。原授权草稿在切页、关闭和重开后逐字保留。保留本轮系统剪贴板缺口。[空态 320px](../../../artifacts/webflow-visual-acceptance-20261203/developer-diagnostics-320.png) · [空态 380px](../../../artifacts/webflow-visual-acceptance-20261203/developer-diagnostics-380.png) · [待批 320px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/event-pending-320.png) · [待批 380px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/event-pending-380.png) · [拒绝 320px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-12f4408d/event-rejected-320.png) · [拒绝 380px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-12f4408d/event-rejected-380.png) · [合法模拟 320px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/diagnostic-legal-fence-320.png) · [合法模拟 380px](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/diagnostic-legal-fence-380.png) · [时间线](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/pending-timeline-320.png) · [回执动作](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/receipt-actions-380.png) · [授权草稿读数](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-235371a4/diagnostics.json)
+- **单次审批停点。** 从第四项查询自有 A 的原 Request `2513a1ee-4aac-4803-b08e-7c92246f00d7`，进入原可信审阅时只有「持续批准 · B 拟稿，A 不回填」。退出后焦点回到「前往原审批」，诊断保持选中；审批观察前后均为 1 Request、0 Run、0 Result、0 B、0 B 发送。`markV2DraftOnceReviewable`、`approveV2DraftOnce`、`dispatchV2DraftOnceHandoff` 当前有 Ledger 定义及定向测试，原可信 Host 仍走 `v2-approve-pending`。由 R7 原 Gate／可信侧栏 owner 分别接入原候选的单次审阅、许可和定向交接并发布可读候选后，用新的自有 A 复跑恰一 Run、B、持久 Result、逐字拟稿、A 原状、零发送、一次释放和重开对账。旧 UNKNOWN、丢 ACK 只沿原身份查询。可信 UI 定向 75 项、授权／未知效果定向 23 项通过。[同 Request 原生回执](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/event-receipt.json) · [可信审批图](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-da7bd582/original-approval-380.png) · [原 Host 路由](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L780) · [组件测试](../../../artifacts/webflow-visual-acceptance-20261203/auto-settings-ui.tap) · [授权及 UNKNOWN 回归](../../../artifacts/webflow-visual-acceptance-20261203/authorization-fences.tap)
+- **独立拟稿结果。** 同 revision 的「我的 → 运行任务」在自有隔离 CFT 中产生一个 Run、一个 B 和一个持久 Result。B 草稿逐字一致，A 原草稿及发送计数保持原值，B 零发送，Run 一次释放。两档实际侧栏均可展开 Result，结果为 `draft-prepared`。该回执属于独立任务入口。[320px Result](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-27f6c5be/my-result-320.png) · [380px Result](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-27f6c5be/my-result-380.png) · [B 草稿与持久 Result 回执](../../../artifacts/webflow-visual-acceptance-20261203/draft-reconciliation-27f6c5be/manual-receipt.json)
+
+从仓库根目录串行复跑。事件驱动的待批与拒绝分支只观察原请求和审阅，独立任务分支执行本地 `send:false` 拟稿。
+
+~~~sh
+node artifacts/webflow-visual-acceptance-20261203/native-navigation.mjs dist/development --hidden
+WEBFLOW_NATIVE_DOWNLOAD=1 node artifacts/webflow-visual-acceptance-20261203/native-event.mjs dist/development
+WEBFLOW_FIRST_SCREEN_REJECTED=1 node artifacts/webflow-visual-acceptance-20261203/native-event.mjs dist/development
+WEBFLOW_FIRST_SCREEN_DRAFT=1 node artifacts/webflow-visual-acceptance-20261203/native-event.mjs dist/development
+WEBFLOW_NATIVE_MANUAL_DRAFT=1 node artifacts/webflow-visual-acceptance-20261203/native-event.mjs dist/development
+node artifacts/webflow-visual-acceptance-20261203/standard/native-standard.mjs --hidden
+~~~
+
+#### Developer 诊断与独立模拟入口（2026-12-03）
+
+- **诊断入口。** 原生「诊断」展示实际采集的事件、最早停止原因、原 Request 和回执。移除模拟表单、侧栏模拟调用及混合日志数据。未知脚本拒绝保留明确原因，按 Enter 进入已安装「脚本」页，焦点落在原标签。模拟改由独立测试驱动调用原解析和匹配。Standard 对照仍为「概览／脚本／记录」，可打开「运行与授权」。[拒绝与脚本焦点](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-cccbee07/event-receipt.json) · [Standard 原生对照](../../../artifacts/webflow-visual-acceptance-20261203/standard/native-receipt.json)
+- **候选。** 原 watcher PID 44095 输出 `d43a145420bd5642fa215caad568e0d63971986b5f39cd700427f28739025f9b`，隔离 CFT 155.0.8059.39 从实际 `dist/development` 加载。扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，实读 Chrome `SIDE_PANEL`、Worker 及开发服务应用回执。保留原源码审查锁及安全刷新。Ego 的原生 Side Panel Page 缺口记录在上一节，独立组件测试的 Ego TaskSpace 6 已释放。[原生加载与导航回执](../../../artifacts/webflow-diagnostics-observed-20261203/native-navigation-receipt.json)
+- **视觉与键盘。** 两档实拍空态、待批、拒绝、展开阶段、滚动时间线、筛选后回执和原请求。脚本匹配占整行，320px 下长 ID 与版本自然折行。事件展开箭头向内留出间距，修复两档各 2px 的日志区溢出。两档待批与拒绝的诊断区 `scrollWidth` 等于 `clientWidth`。复核第四项 2px 选中态、左右键、Home／End、Tab／Shift+Tab、Enter 展开及查询、筛选保持焦点、下载回执、原审批退出回焦。阶段筛选从 11 条缩到 1 条。实下 JSON 对应同一 Request 且无业务差量。授权草稿经切页及重开逐字保持。系统剪贴板读回未测。[空态 320px](../../../artifacts/webflow-diagnostics-observed-20261203/developer-diagnostics-320.png) · [空态 380px](../../../artifacts/webflow-diagnostics-observed-20261203/developer-diagnostics-380.png) · [待批 320px](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-3efbdb66/event-pending-320.png) · [拒绝 380px](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-cccbee07/event-rejected-380.png) · [展开时间线 320px](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-3efbdb66/pending-timeline-320.png) · [筛选及回执 380px](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-3efbdb66/receipt-actions-380.png) · [授权草稿](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-ad26df8b/draft-readback.json)
+- **独立测试。** 独立夹具对合法围栏、合法 JSON、坏 JSON、未知脚本、未安装、歧义和读取未知取得七份区分明确的回执。夹具读数为 0 Request、0 Run、0 Result、0 标签、0 授权、0 发送。离线预览另验证模拟日志清理取消、确认和原 UNKNOWN 查询，实际历史 UNKNOWN 未重放。定向组件 74 项、模拟与只读对账 18 项通过。[七组测试回执](../../../artifacts/webflow-diagnostics-observed-20261203/fixture-simulation.json) · [独立预览回执](../../../artifacts/webflow-preview-parity-20261203/preview/ego.json) · [组件检查](../../../artifacts/webflow-diagnostics-observed-20261203/auto-settings-ui.tap) · [定向后台检查](../../../artifacts/webflow-diagnostics-observed-20261203/independent-tests.tap)
+- **单次拟稿停点。** 自有 A 原 Request `e31f30ce-83b4-4323-afcd-a69ba0eee5d4` 以 `send:false / returnMode:none` 查询后取得原可信审批回执，界面仍只提供「持续批准 · B 拟稿，A 不回填」。Enter 打开审批，Escape 回到「前往原审批」。审批未提交，前后均为 1 Request、0 Run、0 Result、0 B、0 B 发送。R7 原 Gate／可信侧栏 owner 接通单次审阅、批准和定向交接后，用全新自有 A 验证唯一 Run、B、持久 Result、逐字拟稿、A 原状、零发送、一次释放与重开对账。同候选「我的 → 运行任务」独立手动路径有逐字拟稿及持久 Result 回执，A 原状、B 零发送、一次释放。[原请求与审批回执](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-3efbdb66/event-receipt.json) · [原可信 Host](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L780) · [手动拟稿结果 320px](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-7eca1e74/my-result-320.png) · [手动拟稿持久回执](../../../artifacts/webflow-diagnostics-observed-20261203/draft-reconciliation-7eca1e74/manual-receipt.json)
+
+原生工具设置打开、关闭后可返回「诊断」，原脚本筛选值保持。[工具设置回执](../../../artifacts/webflow-diagnostics-observed-20261203/native-settings-receipt.json)
+
+按原五维量表，三位独立评审对同一实载候选分别给出 **96／100、96／100、96／100**，均超过本次 95 分目标。操作与状态理解均 25／25。扣分主要来自部分状态提示重复、少数辅助区间距和后续键盘顺序证据，以及原生记录保留或脚本版本切换证据。单次拟稿仍停在可信审批入口。[三份独立分项和补证](../../../artifacts/webflow-diagnostics-observed-20261203/independent-reviews.md)
+
+| 评审 | 信息层级 /25 | 操作与状态 /25 | 视觉与空间 /20 | 可访问性 /20 | 范围与证据 /10 | 总分 /100 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mendel | 24 | 25 | 19 | 19 | 9 | 96 |
+| Heisenberg | 24 | 25 | 19 | 19 | 9 | 96 |
+| Euclid | 23 | 25 | 20 | 19 | 9 | 96 |
+
+从仓库根串行复跑。两个事件分支沿受控自有页面产生待批和拒绝，并观察原 Request。独立手动拟稿分支使用 `send:false`。
+
+~~~sh
+node artifacts/webflow-diagnostics-observed-20261203/native-navigation.mjs dist/development --hidden --settings
+WEBFLOW_NATIVE_DOWNLOAD=1 node artifacts/webflow-diagnostics-observed-20261203/native-event.mjs dist/development
+WEBFLOW_FIRST_SCREEN_REJECTED=1 node artifacts/webflow-diagnostics-observed-20261203/native-event.mjs dist/development
+WEBFLOW_FIRST_SCREEN_DRAFT=1 node artifacts/webflow-diagnostics-observed-20261203/native-event.mjs dist/development
+WEBFLOW_NATIVE_MANUAL_DRAFT=1 node artifacts/webflow-diagnostics-observed-20261203/native-event.mjs dist/development
+node --test projects/webflow/tests/auto-settings-ui.test.mjs
+node --test --test-name-pattern='simulation|lost ACK|unknown|Unknown|UNKNOWN' projects/webflow/tests/chatgpt-background-ingress.test.mjs projects/webflow/tests/diagnostic-controller-fixture.test.mjs projects/webflow/tests/task-v2-live-ledger.test.mjs
+~~~
+
+#### Web Flow 工具设置与 Ego 关键 UI 验证（2026-12-03）
+
+本轮从现有 main 的「扩展 → Web Flow → 工具设置」开始。日常环境使用原 watcher 与固定 `dist/development`。项目的可信设置与诊断仍由原 Web Flow 组件和 Side Panel 宿主管理，测试数据由独立驱动产生。只修复实测复现的设置或诊断缺陷。
+
+| 用户目标 | 最短操作和通过条件 |
+| --- | --- |
+| 找到工具设置，返回原工作 | 同一原生侧栏用鼠标和键盘打开现有设置。展开属性与可见性一致，焦点进入返回控件。通过返回关闭后焦点回到设置入口。用同一诊断 Request、脚本筛选和未提交授权草稿往返，读回原 Request 与逐字草稿。 |
+| 在 Developer 找到诊断及原审阅 | 点击或用方向键进入第四项「诊断」，确认直线选中态、Tab 与 Shift+Tab 顺序。展开时间线并查询原 Request，前往原可信审批后返回，焦点与原请求关联保持，回执可见。Standard 实加载仍为三项且可用「运行与授权」，没有可进入的 Developer 诊断。 |
+| 窄侧栏能看清并操作 | 在实际侧栏的 320px、380px 留存空态、代表性数据首屏、滚动后及设置截图。逐图标明数据来源并核对操作区纵向间距、阅读顺序、操作可发现性、长值折行、横向溢出、拒绝及回执。设置与诊断只展示现有产品操作。模拟通过隔离驱动进入，Request、Run、Result、标签、授权及发送均为零。 |
+
+**完成门槛。** 本轮须取得 Ego 实际更新凭据及原生关键交互证据，并由独立评审依据[项目量表](../preview/runtime-review-rubric.md)对同候选的实截图、键盘和业务回执分项评分，总分严格大于 95/100。记录实际加载目录、扩展 ID、连接、应用 revision、Worker、截图来源、缺口与最短复跑命令。隔离 CFT 原生证据可用于定位和复查，对 Ego 尚不能操作的部分注明缺口。完成 Ego 工作后释放本任务 TaskSpace。
+
+**R7 单次拟稿的前置条件。** 只有原 Gate 及可信侧栏 owner 交付「仅批准本次」真实入口后，才用全新自有 A 以 `send:false / returnMode:none` 核验原审批。审批前零 Run、Result、B；审批后恰好一个关联 Run、持久 Result 和 B。读回 B 草稿逐字一致、A 原状、零发送、释放一次及重开对账。缺入口时停在原 Request，记录恢复条件。旧 UNKNOWN 或丢 ACK 只读对账。官网提交、真实发送、持续批准、发布、production 正式验收及全量矩阵均延期。
+
+##### 最终候选与实载（2026-12-03）
+
+本轮在 `main@d17e4fdcd` 的并行工作区验证。隔离原生侧栏先复现两个问题。退出设置时焦点丢失，设置切换也会销毁未提交授权草稿。现有宿主在返回后恢复齿轮焦点，Web Flow 在设置可见期间保留原可信组件状态、隐藏「运行与授权」和诊断控件。原 watcher PID `44095` 通过 `127.0.0.1:43119` 发布。为让该 watcher 重读更新后的固定来源锁，核对 `wxt.config.mjs` 字节后仅触碰其修改时间。最终产物的宿主与 Web Flow 源映射逐字节匹配本轮修复，构建标记和运行资源哈希一致。[构建身份](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/final-build-identity.json)
+
+| 检查 | 本轮实际结果 |
+| --- | --- |
+| Ego 原生侧栏更新 | TaskSpace 7 从「打开 OpenDesk 侧栏」发现原生 `SIDE_PANEL`，实载路径 `/Users/shopme/Documents/workspace/opendesk-browser/dist/development`，ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，版本 `2.0.7`。侧栏 target `3AE03E8D8F597052245A132A21108B0D` 经安全刷新切到新文档 `E66566D7EE81F92CEB452F7C3B14D647`。Worker 在运行，启动页显示开发服务已连接，应用 revision 为 `57fec2dc4b2e2f5f18f731b6e6d17f53534f5d37579c2a457ef2301b86515ae9`。启动页实取 Worker、侧栏和工具宿主资源与应用基线相符。[Ego 读回](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-final.log) |
+| Ego 定向操作与释放 | 最后一次定位仍返回 `managed:false`、`adoptable:false`，受管 Page 只有启动标签和独立夹具标签。CDP 发现及 attach 回执未提供可定向操作的原生 Page，设置与诊断的 Ego 原生交互保留缺口。`finish({keep:[]})` 返回关闭 TaskSpace，随后只读确认 TaskSpace 7 已从列表移除。[目标定位](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-final.log) · [关闭回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-finish.log) · [释放读回](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-release-followup.log) |
+| Developer 原生设置与诊断 | 隔离 CFT 155 加载同一 Developer revision。320px 鼠标、380px 键盘打开及返回时，设置可见性、`aria-expanded`、进入返回键和回到齿轮焦点均一致。同一 Request `bf70d93f-874c-4d26-aeb6-40295f0dc39d`、原脚本筛选及未提交授权草稿往返保持，草稿 SHA-256 前后一致，业务计数零差量。诊断第四项可点击，2px 直线选中，方向键、Home/End、Tab 和 Shift+Tab 通过。原 Request 由 Enter 打开，进入原可信审批后 Escape 回到「前往原审批」。展开时间线，实际下载并读回同 Request 的脱敏回执。导航首次等待 CDP target 超时，串行复跑通过。系统剪贴板未测。[设置回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/settings-evidence.json) · [原生导航](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-navigation-receipt.json) · [Request 和下载回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/event-receipt.json) · [首次驱动结果](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-final-navigation-first-attempt.json) |
+| Standard 原生对照 | 隔离静态开发包 ID `njcibgepkciabdbnkmanekonkddmigjn`，包 SHA-256 `06e8f38a56a691fbe4a16c9e3493d826bbf68185a0f22990d93dbb67ced89488`。38 个 Web Flow 模块、15 个共享宿主模块及工具包字节与最终 Developer 候选一致。原生侧栏只显示「概览／脚本／记录」，「运行与授权」可打开，诊断入口为零。鼠标及键盘设置回焦、草稿保留均通过。[原生回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/native-receipt.json) · [同源回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/source-receipt.json) |
+| 模拟与 R7 | Ego 独立回环组件夹具实际跑七组模拟。Request、Run、Result、标签、授权、发送均为零。原生 CFT 离线回环的原 Request 仍只提供「持续批准 · B 拟稿，A 不回填」。停在可信审阅，实读 1 Request、0 Run、0 Result、0 B、0 发送。恢复条件是 R7 owner 将单次批准接入原 Gate 及原可信审阅，再按本节前置条件跑全新自有 A。[模拟回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/final-fixture/fixture-simulation.json) · [原可信审阅](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/original-approval-380.png) |
+
+| 截图场景与来源 | 320px | 380px |
+| --- | --- | --- |
+| Developer 原生空态，全新隔离 Profile | [空态](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/settings-developer-diagnostics-320.png) | [空态](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/settings-developer-diagnostics-380.png) |
+| Developer 原生设置及待批首屏，同一离线回环 Request | [设置](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/settings-320.png) · [待批](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/event-pending-320.png) | [设置](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/settings-380.png) · [待批](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/event-pending-380.png) |
+| Developer 原生展开并滚动，同一离线回环 Request | [时间线](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/pending-timeline-320.png) · [回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/receipt-actions-320.png) | [时间线](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/pending-timeline-380.png) · [回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-ec3e4291/receipt-actions-380.png) |
+| Developer 原生拒绝，另一次独立离线回环 | [拒绝](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-d0f688e4/event-rejected-320.png) | [拒绝](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-d0f688e4/event-rejected-380.png) |
+| Standard 原生对照，全新隔离 Profile | [概览](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/standard-overview-320.png) · [运行与授权](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/standard-runtime-320.png) | [概览](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/standard-overview-380.png) · [运行与授权](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/standard-runtime-380.png) |
+
+两档截图及几何读回覆盖操作区间距、阅读顺序、可见操作、长标识折行、横向溢出、拒绝原因和回执。设置与诊断保留现行操作，七组模拟从独立夹具运行。定向回归为 Web Flow UI 76 项、宿主回焦与授权草稿 3 项、模拟和 UNKNOWN 围栏 10 项通过。[Web Flow UI](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/auto-settings-ui-final.tap) · [宿主回焦](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/focus-after.tap) · [授权草稿](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-after.tap) · [模拟围栏](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/simulation-fence.tap)
+
+评审后在同一候选用隔离原生侧栏补走 Tab 顺序。从诊断内部连续按键到达阶段、待评审规则、时间线详情、筛选、导出、查询及「前往原审批」，八处目标均有可见焦点。规则三项已展开，实际筛选后的焦点仍在阶段控件，Escape 回到原审批入口。此补测为另一条离线回环 Request，业务计数仍是 1 Request、0 Run、0 Result、0 B、0 发送。初次补测停在驱动选择了「级别」控件，经定向到「阶段」后通过。[键盘与业务回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-43c2b123/event-receipt.json) · [规则 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-43c2b123/pending-review-rules-320.png) · [规则 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-43c2b123/pending-review-rules-380.png)
+
+证据文件限制。Ego 独立路径日志为空，加载路径及刷新前后文档链来自本轮操作，独立评审只能从现存证据核对最终 Ego 文档和应用基线；绝对路径另有 CFT 原生对照。Standard 的来源回执含旧请求字段 `requestedRevision=4ece9a03…`，同源对照采用实读 `observedMarkerRevision=57fec2dc…`、实际加载包哈希和文件逐字节比对。[Ego 最终读回](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-final.log) · [Standard 来源回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard/source-receipt.json)
+
+##### 独立评审与完成判定
+
+两位评审均用原量表「原主预览与 Developer 事件诊断」五项标准查看同一候选的原生截图、键盘和业务回执。同候选补测前为 92/100、90/100，补测后两位实得均为 **93/100**。[原量表](../preview/runtime-review-rubric.md#原主预览与-developer-事件诊断--2026-12-03) · [独立评审二的补测回报](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/final-review-goodall.md)
+
+| 分项 | 评审一 | 评审二 | 保留的观察差异 |
+| --- | ---: | ---: | --- |
+| 信息层级与阅读顺序 | 24/25 | 24/25 | 评审一指出空态主操作进入空日志，评审二指出拒绝原因重复呈现。 |
+| 操作与状态理解 | 23/25 | 24/25 | 评审一按原量表记录清理及取消缺回执。评审二按现行只读日志将清理标为不适用，补入待评审规则的原生读回。同次持久结果和 UNKNOWN 只查仍只有隔离夹具或 Node 支持。 |
+| 视觉与空间 | 19/20 | 20/20 | 评审一记录复制与下载的相邻图标缺常驻可见文字。两位均核对两档折行、间距和关键操作可达。 |
+| 本轮受影响的可访问性 | 20/20 | 20/20 | 补测覆盖连续 Tab、筛选更新后的焦点及 Escape 回到原审批入口。 |
+| 范围与回归证据 | 7/10 | 5/10 | Ego 原生定向操作仍无回执。实际下载已读回，系统剪贴板未测。 |
+| 实得 | **93/100** | **93/100** | 门槛严格大于 95/100，本轮未通过。 |
+
+本轮状态为部分完成。设置焦点和草稿修复已由同候选的隔离原生侧栏复验，Ego 原生操作及其独立证据仍有缺口。下一次先核对 Ego 是否能定向绑定原生侧栏，留存加载路径和刷新前后同 target 文档的原始回执，再走设置和诊断交互。随后用该候选的原生截图、键盘和业务回执复评。R7 仍按上面的可信单次入口恢复条件执行。
+
+##### 续测候选（2026-12-03）
+
+按评审一的可发现性扣分，将日志头的两个图标按钮改为可见文字「复制当前日志」「导出 JSON」，继续使用原诊断脱敏回执及原读取围栏。现有 watcher 以同一 PID 发布 revision `b1293f54e916abc239a7aa98b6e65224cdaa7e259ff9ba5e5d08948f04980e96`。隔离 CFT 实载 320px、380px 均可见文字、无横向溢出，连续 Tab 可进入导出并下载同 Request 回执。实测设置往返仍保留脚本筛选及授权草稿，返回原审批后计数为 1 Request、0 Run、0 Result、0 B、0 发送。系统剪贴板未测。Web Flow UI 76 项通过。[原生回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4c90ff32/event-receipt.json) · [320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4c90ff32/receipt-actions-320.png) · [380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4c90ff32/receipt-actions-380.png) · [组件测试](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/receipt-label-ui.tap)
+
+同 revision 另获原生空态、Developer 第四项和 2px 选中线、左右键与 Tab 往返证据。拒绝样本的「查看脚本」可由键盘进入并回焦到脚本标签，Request、Run、Result、B、发送均为零。回环模拟与 UNKNOWN 围栏定向检查 18 项通过。导航首次因新证据目录的 CFT 相对路径错误未启动，修正驱动后通过。下一候选首次复跑覆盖了这三份同名文件。上一候选保留当时的[导航控制台日志](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/developer-receipt-labels/navigation.log) · [拒绝回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-0d6e9df5/event-receipt.json) · [拒绝 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-0d6e9df5/event-rejected-320.png) · [拒绝 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-0d6e9df5/event-rejected-380.png) · [围栏测试](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/developer-receipt-labels/simulation-fence.tap)
+
+在同 revision 的隔离 CFT 原生侧栏补测两条拒绝路径，均由本地夹具 A 触发，证据来自实际固定桥与原生侧栏。坏 JSON 显示 `E_DIAG_INVALID_JSON`，键盘「查看事件日志」回焦日志标题。任务未安装显示 `E_TASK_NOT_INSTALLED`，键盘「查看脚本」选中并回焦脚本标签，隔离 Profile 保持未安装。两条均为 0 Request、0 Run、0 Result、0 B、0 发送，授权无改动。首次坏 JSON 回执已显示正确提示，驱动因空元素的可见性判定失败，修正后重跑通过。两条均记录原生 `SIDE_PANEL`、候选哈希及 320px、380px 原图。[坏 JSON 回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-cebb109e/event-receipt.json) · [320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-cebb109e/event-rejected-320.png) · [380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-cebb109e/event-rejected-380.png) · [任务未安装回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4fbb139a/event-receipt.json) · [320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4fbb139a/event-rejected-320.png) · [380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4fbb139a/event-rejected-380.png)
+
+Standard 静态开发对照实载 ID `dhgcikfkbigojjfddgapnamjgegogedo`，包 SHA-256 `e5ff44724ade030feb731537b3079d625005c8b44c337a3cf80fb8cb501eb56f`。与 Developer 实读 revision 相比，38 个 Web Flow 模块、138 个共享宿主模块与安装包字节一致。原生侧栏三项「概览／脚本／记录」、「运行与授权」、鼠标与键盘设置回焦、授权草稿保持均通过。无 Developer 诊断入口。首轮面板窗口 ID 为空，重跑确认唯一隔离窗口、可信点击新建 target 及 Worker 与侧栏读回同一文档 ID。专属 Profile 已清理。[Standard 原生回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-receipt-labels/native-receipt.json) · [同源回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-receipt-labels/source-receipt.json) · [运行与授权 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-receipt-labels/standard-runtime-320.png) · [运行与授权 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-receipt-labels/standard-runtime-380.png)
+
+两个 93/100 对应前一候选 `57fec2dc4b2e…`。Ego 0.6.4.28 识别出 `SIDE_PANEL`，target 回执为 `managed:false`、`adoptable:false`，原生侧栏未出现在受管 Page。TaskSpace 7 已释放且读回不在列表。续测候选的 Ego 实载及定向交互均未取得回执。隔离 CFT 另实读固定 `dist/development`、扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、开发服务 `127.0.0.1:43119`、已应用的 `b1293f54e916…` 和 `/sw.js` Worker 响应。原可信 Host 的 `v2-approve-pending` 仍由「持续批准」控件进入，指定的 R7 单次入口未就绪。[Ego 旧候选实证](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-final.log) · [CFT 原生回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-4c90ff32/event-receipt.json) · [原可信入口](../../../src/native-agent/chatgpt-fixed-bridge-host.js#L780)
+
+同候选的隔离 CFT 再用原丢 ACK 驱动验证 UNKNOWN。自有离线 A 的固定桥消息只转交原 Worker 一次，夹具扣留成功且待批的 ACK。原生诊断显示 ACK 未确认，查询及刷新均读回原 Request `c9f9c1e5-f4b3-4929-89da-88ef42e46fd2`。回到时间线后焦点落在「查询原请求」。前后均为 1 Request、0 Run、0 Result、4 条原日志、0 B，A 和持久状态逐字一致，无重放、审批或聊天发送。恢复 ACK 夹具后释放隔离 Profile。[丢 ACK 原生回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-b1293f54e916-183240a4/event-receipt.json) · [阶段 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-b1293f54e916-183240a4/chain-320.png) · [阶段 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-b1293f54e916-183240a4/chain-380.png) · [原请求 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-b1293f54e916-183240a4/original-query-320.png) · [原请求 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-b1293f54e916-183240a4/original-query-380.png)
+
+同候选的隔离 CFT 在 320px 和 380px 使用键盘复制过滤后的日志与单条详情。操作绑定本次 Chrome PID、原生侧栏文档和焦点。系统剪贴板读回的日志和下载文件逐字一致，两宽的两次复制均核对回执并恢复原系统剪贴板。拒绝样本无 Request、Run、Result、B 或聊天发送，A 和持久状态未变。首轮驱动仍寻找已替换成可见文字的图标标签，修正定位后通过。测试结束退出隔离 CFT、清理 Profile 并释放桌面租约。[原生复制与下载回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-clipboard/rejected-b1293f54e916-7a2a1865/event-receipt.json) · [复制反馈 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-clipboard/rejected-b1293f54e916-7a2a1865/log-copied-320.png) · [复制反馈 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-clipboard/rejected-b1293f54e916-7a2a1865/log-copied-380.png)
+
+两位独立评审按原量表核对同候选的 Developer 和 Standard 原生截图、键盘回执及业务计数。首评分别为 86/100、87/100，补齐坏 JSON 与未安装后为 88/100、89/100，丢 ACK 只读对账补证后均为 **92/100**。复制补证关闭了剪贴板缺口，量表原条款已给足该项分数，最终仍均为 **92/100**。
+
+| 分项 | 评审一 | 评审二 | 本候选扣分证据 |
+| --- | ---: | ---: | --- |
+| 信息层级与阅读顺序 | 24/25 | 24/25 | 评审一记录时间线「已见证本轮发送」未就地标明来源页 A。评审二记录 R7 持久 Result 详情缺实载证据。 |
+| 操作与状态理解 | 23/25 | 23/25 | 坏 JSON、未安装和丢 ACK 已有原生回执，UNKNOWN 查询与刷新只读同一请求。原量表的清理确认及取消缺回执，现行产品日志为只读。 |
+| 视觉与空间 | 20/20 | 20/20 | 两档实图核对文字操作、长值折行和横向边界。 |
+| 本轮受影响的可访问性 | 20/20 | 20/20 | 鼠标、方向键、Tab、Shift+Tab、Enter、Escape 和设置回焦有原生回执。 |
+| 范围与回归证据 | 5/10 | 5/10 | 当前候选缺 Ego 生效及原生交互。Standard 同源、系统剪贴板恢复、JSON 下载读回及独立模拟已有证据。 |
+| 实得 | **92/100** | **92/100** | 门槛严格大于 95/100，续测未通过。 |
+
+##### 最短复跑
+
+先执行 `ego-browser skill`。在本轮复跑的唯一 TaskSpace 中，从已安装扩展的启动标签点「打开 OpenDesk 侧栏」，用 [Ego 观察脚本](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-observe.js) 传入现场 `EGO_SPACE`、`EGO_LAUNCHER`、`EGO_NATIVE_TARGET`，核对已应用 revision、新侧栏文档和 Worker。待 Ego 支持定向绑定原生 Page，从「扩展 → Web Flow → 工具设置」按本节表格复验鼠标、键盘和原 Request，记录绑定与回焦结果，再释放空间。独立模拟启动 `node projects/webflow/tests/auto-trigger-ui-server.mjs --diagnostics`，按现场回环 URL 和受管 Page 替换[夹具驱动](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-fixture-final-run.js)首行的旧参数，结束停止该回环服务。
+
+同一开发目录上的隔离 CFT 补诊，从仓库根逐条执行。先核对 `dist/development/development-update.json` 的 revision，保持原 watcher 和刷新栅栏。Standard 脚本复用本次隔离源码快照和原构建器，可重建其同源对照。
+
+~~~sh
+evidence=artifacts/webflow-settings-ego-20261203-01a23bc4
+node "$evidence/developer-receipt-labels/native-navigation.mjs" dist/development --hidden --settings
+WEBFLOW_NATIVE_KEYBOARD=1 WEBFLOW_NATIVE_DOWNLOAD=1 WEBFLOW_NATIVE_SETTINGS=1 \
+  node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_TAB_ORDER=1 WEBFLOW_NATIVE_KEYBOARD=1 WEBFLOW_NATIVE_DOWNLOAD=1 \
+  node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_RECEIPT_TEXT=1 WEBFLOW_NATIVE_TAB_ORDER=1 WEBFLOW_NATIVE_KEYBOARD=1 \
+  WEBFLOW_NATIVE_DOWNLOAD=1 WEBFLOW_NATIVE_SETTINGS=1 node "$evidence/native-event.mjs" dist/development
+WEBFLOW_FIRST_SCREEN_REJECTED=1 node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_DIAGNOSTIC_CASE=malformed node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_DIAGNOSTIC_CASE=not-installed node "$evidence/native-event.mjs" dist/development
+rev=b1293f54e916abc239a7aa98b6e65224cdaa7e259ff9ba5e5d08948f04980e96
+node "$evidence/native-negative-receipts/negative-receipts.mjs" lost-ack dist/development "$rev"
+node "$evidence/native-clipboard/native-data.mjs" rejected dist/development "$rev" parity
+zsh "$evidence/standard-receipt-labels/rerun.zsh"
+~~~
+
+##### 来源页标识候选（2026-12-03）
+
+事件日志原行「发送见证 · 已见证本轮发送」未就地标明来源。本次把原事件标签改为「来源页 A 发送见证」，并刷新可信源码锁。原 watcher 44095 编译时因 V8 堆耗尽退出，确认开发服务及输出守卫均已释放后，以原命令恢复。新进程 33145 使用 8192 MiB V8 堆上限，继续使用 `dist/development` 和端口 43119／43120。Developer revision 为 `e2300a3d9f3015ce58b5f4e1ca78ab28a208e28d24535d2a1b7e8720b86fc375`，固定 ID 为 `ccfcjegpkdlgbclopjmadlcjedelidmf`。与上一 revision 相比，发布标记只变动 `ui/tool-shell.js`。隔离 CFT 实读当前 applied revision、开发服务与 `/sw.js` Worker。五项定向 UI 测试与三项相关来源锁测试通过。合并入口图专项测试因并行 Tab Depot 的 `compatibility.js?raw` 导出失败，实际 watcher 编译通过。 [watcher 日志](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/watcher-recovered-heap.log) · [UI 定向测试](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/source-witness-ui.tap)
+
+新候选隔离 CFT 复验 Developer 第四项、2px 选中线、方向键与 Tab、鼠标与键盘设置往返、原筛选与授权草稿保持、时间线、导出及原 Request 的可信审阅焦点。坏 JSON、任务未安装、拒绝和只查询原 UNKNOWN 均有原生回执。丢 ACK 夹具只转交一次原入站消息，320px、380px 的可见日志行均明确显示来源页 A，查询与刷新保持同一 Request，0 Run、0 Result、0 B、0 聊天发送。两档日志与详情复制均读回，日志与下载逐字一致，已恢复原剪贴板并释放租约。复制驱动首轮未读回目录搜索的输入，隔离串行重跑后通过。[导航与空态](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/developer-source-witness/native-navigation-receipt.json) · [待批及设置](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-300e223c/event-receipt.json) · [坏 JSON](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-1c1a4a3b/event-receipt.json) · [任务未安装](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/draft-reconciliation-7f777b5f/event-receipt.json) · [丢 ACK](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-e2300a3d9f30-70b6bf4d/event-receipt.json) · [来源 320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-e2300a3d9f30-70b6bf4d/source-witness-320.png) · [来源 380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-negative-receipts/lost-ack-e2300a3d9f30-70b6bf4d/source-witness-380.png) · [剪贴板与下载](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/native-clipboard/rejected-e2300a3d9f30-6ff9f754/event-receipt.json)
+
+原离线预览的 SHA-256 仍为 `ce459d9ef14d909f59a72855f9f434f4145212beba68e576cdce0228b0c0913d`。历史 Ego 回执实证取消两次、确认仅清理模拟日志，原记录和 UNKNOWN 保持。现行产品日志只读。当前 Ego 公共命令仍要求已绑定的 Page target session，TaskSpace 7 读回已释放，新 revision 缺 Ego 原生实载和交互。R7 可信单次入口仍未就绪。[原预览模拟回执](../../../artifacts/webflow-preview-parity-20261203/preview/ego.json)
+
+Standard 隔离开发对照实载三项导航与「运行与授权」，鼠标和键盘设置回焦、授权草稿保持均通过。Chrome ID 为 kfhokmlphbomecclkbnfekpanmbnjdje，包 SHA-256 为 df8ea0e6b53abd9269c9288241dbbb6cfa4582116a2f7e53ee8af3145f78fb7c。与当前 Developer revision 比对，38 个 Web Flow 模块、138 个共享宿主模块及工具包字节一致。首轮同源脚本预期的登记来源文件列表含多一项，修正断言后隔离重建仅复核同一包哈希和来源，沿用首轮原生回执。专用 Profile 与构建快照均已清理。[Standard 原生回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-source-witness/native-receipt.json) · [同源回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-source-witness/source-receipt.json) · [320px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-source-witness/standard-runtime-320.png) · [380px](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/standard-source-witness/standard-runtime-380.png)
+
+两位独立评审按原量表复评同一 Developer 候选和 Standard 对照。实际得分为 **93/100** 和 **92/100**，本轮门槛严格大于 95/100。
+
+| 分项 | 评审一 | 评审二 | 实测与缺口 |
+| --- | ---: | ---: | --- |
+| 信息层级与阅读顺序 | 25/25 | 24/25 | 原生两档均已标明来源页 A。评审二保留 R7 持久 Result 详情扣分。 |
+| 操作与状态理解 | 23/25 | 23/25 | 拒绝、只查原 UNKNOWN、筛选与回执已复验。清理取消与确认有原离线模拟回执，实载日志只读。 |
+| 视觉与空间 | 20/20 | 20/20 | 320px 与 380px 的关键动作可达，未见横向溢出。 |
+| 本轮受影响的可访问性 | 20/20 | 20/20 | 方向键、Tab、Shift+Tab、Enter、Escape 和设置、原审批回焦均有原生回执。 |
+| 范围与回归证据 | 5/10 | 5/10 | 实际剪贴板和下载已读回，Ego 同候选原生生效与回归仍缺证据。 |
+| 实得 | **93/100** | **92/100** | 本轮未达标。 |
+
+21:11 CST 续跑复核。文件逐一匹配当前 `e2300a3d…fc375` 发布标记，33145 仍持有开发服务 43119 和输出守卫 43120，隔离原生及 Standard 同源回执仍对应当前候选。Ego 0.6.4.28 官方帮助确认 `TaskSpace.cdp` 仅向 Target／Browser 发命令，`Page.cdp` 依赖已绑定 target session，`TaskSpace.adopt` 仅接受未管理的 tab Page。此前原生 target 未出现在受管或可 adopt 列表，TaskSpace 7 读回已释放。恢复条件是 Ego 原生 `SIDE_PANEL` 支持通过公开接口精确定向，再从原扩展入口实读当前候选并复评。原量表的 Ego 回归占 5 分，即使其余项目全得分，缺该项也只有 95/100。R7 原可信 Host 仍未接通指定单次入口。[Ego 原观测回执](../../../artifacts/webflow-settings-ego-20261203-01a23bc4/ego-final.log)
+
+从仓库根确认开发服务已发布下列 revision，再顺序复跑隔离检查。剪贴板检查沿用项目原桌面租约。
+
+~~~sh
+evidence=artifacts/webflow-settings-ego-20261203-01a23bc4
+rev=e2300a3d9f3015ce58b5f4e1ca78ab28a208e28d24535d2a1b7e8720b86fc375
+node "$evidence/developer-source-witness/native-navigation.mjs" dist/development --hidden --settings
+WEBFLOW_NATIVE_RECEIPT_TEXT=1 WEBFLOW_NATIVE_TAB_ORDER=1 WEBFLOW_NATIVE_KEYBOARD=1 WEBFLOW_NATIVE_DOWNLOAD=1 WEBFLOW_NATIVE_SETTINGS=1 node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_DIAGNOSTIC_CASE=malformed node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_DIAGNOSTIC_CASE=not-installed node "$evidence/native-event.mjs" dist/development
+WEBFLOW_NATIVE_WITNESS_SOURCE=1 node "$evidence/native-negative-receipts/negative-receipts.mjs" lost-ack dist/development "$rev"
+node "$evidence/native-clipboard/native-data.mjs" rejected dist/development "$rev" parity
+zsh "$evidence/standard-source-witness/rerun.zsh"
+~~~
+
 ## 本机 Codex 入口调整（2026-11-30）
 
 - Web Flow 主界面移除临时按钮。侧栏和独立应用页通过右上角「工具设置 → 本机 Codex 设置」打开原本机连接页面。改动归固定 Web Flow 控件、React 宿主设置区与对应源码锁。

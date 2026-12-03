@@ -12,6 +12,13 @@ import {packageFingerprint} from '../../../scripts/verify-package.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const args = process.argv.slice(2);
+const valueOptions = ['mode', 'source-manifest', 'build-receipt', 'binary', 'ui-timeout', 'timeout'];
+const unsupported = args.find(arg => arg.startsWith('--') && arg !== '--help' &&
+  !valueOptions.some(name => arg.startsWith(`--${name}=`)));
+if (unsupported) {
+  console.error('Unsupported Web Flow native test option:', unsupported);
+  process.exit(2);
+}
 const option = (name, fallback) => args.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 if (args.includes('--help')) {
   console.log(`node projects/webflow/tests/generic-product-chromium.mjs /absolute/frozen/development

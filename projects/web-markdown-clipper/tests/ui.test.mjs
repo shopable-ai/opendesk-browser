@@ -11,6 +11,7 @@ class Node {
   async fire(name){await Promise.all((this.events[name]||[]).map(fn=>fn()));}
   setAttribute(key,value){this[key]=value;}
   getAttribute(key){return this[key]??null;}
+  removeAttribute(key){delete this[key];}
   append(...items){this.children.push(...items);}
   replaceChildren(...items){this.children=[...items];}
   focus(){this.focused=true;}
@@ -19,7 +20,7 @@ class Node {
 function mounted({request=async()=>({}),clipboard=async()=>({copied:true}),download=async()=>({started:true}),
   launch=async()=>{throw Error('E_LAUNCH_EXPIRED');},notesFactory=null,initialMode='article',preferences=null,notify,
   sourceStorage=(op)=>Promise.resolve(op==='storage.get'?{value:null}:{saved:true})}={}){
-  const ids=['clip-source','clip-preview','clip-status','clip-site','clip-title','clip-meta','clip-fetch',
+  const ids=['clip-source','clip-preview','clip-status','clip-site','clip-title','clip-meta','clip-fetch','clip-region-instructions',
     'clip-show-source','clip-show-preview','clip-copy','clip-download','clip-home','clip-selection-hint','clip-mode-status',
     'clip-include-source','clip-source-options','clip-link-output','clip-source-status','clip-source-message','clip-retry-source'];
   const nodes=Object.fromEntries(ids.map(id=>[id,new Node(id)]));
@@ -561,8 +562,11 @@ test('switching modes before the right-click ticket is consumed keeps the newly 
 test('region mode: one Host request waits for webpage click and renders only its returned Markdown',async()=>{
  const started=deferred(),calls=[];
  const {nodes,modes}=mounted({request:(operation,args)=>{calls.push({operation,args});return started.promise;}});
+ assert.equal(nodes['clip-region-instructions'].hidden,true);
  await modes[4].fire('click');
  assert.equal(nodes['clip-fetch'].textContent,'点选网页区域');
+ assert.equal(nodes['clip-region-instructions'].hidden,false);
+ assert.equal(nodes['clip-fetch'].getAttribute('aria-describedby'),'clip-region-instructions');
  assert.match(nodes['clip-selection-hint'].textContent,/＋ 追加/);
  const reading=nodes['clip-fetch'].fire('click');
  assert.equal(nodes['clip-fetch'].textContent,'取消点选');
@@ -576,6 +580,9 @@ test('region mode: one Host request waits for webpage click and renders only its
  assert.equal(nodes['clip-fetch'].textContent,'重新选择区域');
  assert.match(nodes['clip-status'].textContent,/DOM 快照/);
  assert.equal(nodes['clip-copy'].disabled,false);
+ await modes[0].fire('click');
+ assert.equal(nodes['clip-region-instructions'].hidden,true);
+ assert.equal(nodes['clip-fetch'].getAttribute('aria-describedby'),null);
 });
 function mountedRegion(options={}){
  const picks=[],cancels=[];

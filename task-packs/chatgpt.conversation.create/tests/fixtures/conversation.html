@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>独立 ChatGPT 任务夹具</title>
+<style>
+  body { max-width: 40rem; margin: 1rem auto; font: 1rem system-ui; }
+  [contenteditable] { min-height: 6rem; padding: .5rem; border: 1px solid; }
+  [contenteditable], [data-message-author-role] { white-space: pre-wrap; }
+  p { min-height: 1em; }
+</style>
+<h1>独立 ChatGPT 任务夹具</h1>
+<div id="conversation"></div>
+<form data-chatgpt-composer>
+  <div id="prompt-textarea" data-composer-markdown contenteditable="true" role="textbox"><p><br></p></div>
+  <button type="submit" data-testid="send-button">发送</button>
+</form>
+<script type="module" src="/conversation.js"></script>
+</html>

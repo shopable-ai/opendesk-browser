@@ -1,4 +1,4 @@
-import {installedKey} from '../../../src/platform/tasks/contract.js';
+import {installedKey,taskScriptId} from '../../../src/platform/tasks/contract.js';
 import {validChatGPTBridgeSource} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
 
@@ -18,9 +18,15 @@ const safeCodes=new Set([
   'E_BRIDGE_DISCONNECTED','E_BRIDGE_PROBE_UNCONFIRMED','E_BRIDGE_REFRESH_BLOCKED',
   'E_BRIDGE_DIAGNOSTIC_RECOVERY_PENDING','E_BRIDGE_DIAGNOSTIC_STALE',
   'E_CHAT_TURN','E_CHAT_FORMAT','E_CHAT_ROUTE','E_CHAT_REQUEST_MARKER','E_CHAT_DELIVERY_PROOF',
-  'E_WEBFLOW_V2_SCHEMA','E_WEBFLOW_V2_DENIED','E_WEBFLOW_AUTO_DENIED','E_WEBFLOW_TARGET_BINDING',
+  'E_WEBFLOW_V2_SCHEMA','E_WEBFLOW_V2_DENIED','E_WEBFLOW_AUTO_DENIED','E_WEBFLOW_TARGET_BINDING','E_WEBFLOW_TARGET_AMBIGUOUS',
   'E_WEBFLOW_TARGET_UNBOUND','E_WEB_TASK_REVOKED','E_WEB_TASK_PERMISSION','E_WEB_TASK_SOURCE','E_TASK_NOT_INSTALLED',
-  'E_TASK_DISABLED','E_TASK_REMOVED','E_BUILTIN_VERSION_UNAVAILABLE','E_PERMISSION','E_REVISION',
+  'E_WEB_TASK_RUNNER_UNAVAILABLE',
+  'E_TASK_DISABLED','E_TASK_REMOVED','E_TASK_NOT_AVAILABLE','E_TASK_INITIALIZATION',
+  'E_TOOL_DISABLED','E_TOOL_CLEANUP_PENDING','E_WEBFLOW_NOT_REGISTERED','E_WEBFLOW_REGISTRY',
+  'E_WEBFLOW_REGISTRY_MISSING','E_WEBFLOW_INSTALL_HISTORY_UNKNOWN','E_STORAGE_CORRUPT',
+  'E_WEBFLOW_RETURN_MODE_SCOPE','E_WEBFLOW_RETURN_MODE_UNSUPPORTED',
+  'E_BUILTIN_VERSION_UNAVAILABLE','E_PERMISSION','E_REVISION','E_PARAMS','E_SCHEMA','E_HASH','E_OWNER','E_VERIFICATION',
+  'E_ACTION_STATE_NOT_REACHED','E_EFFECT_UNKNOWN',
   'E_CHAT_DIAG_NO_PROTOCOL','E_CHAT_DIAG_QUOTED','E_CHAT_DIAG_UNMARKED','E_CHAT_DIAG_MULTIPLE',
   'E_CHAT_DIAG_FORMAT','E_CHAT_DIAG_COVERAGE_GAP','E_CHAT_DIAG_NO_WITNESS',
   'no-task-protocol','quoted-task-protocol','missing-task-marker','multiple-task-blocks',
@@ -39,6 +45,10 @@ const protocolReason={
 };
 export const diagnosticCode=value=>safeCodes.has(value)?(Object.hasOwn(protocolReason,value)?protocolReason[value]:value):undefined;
 const timestamp=value=>Number.isSafeInteger(value)&&value>=0?value:undefined;
+function taskIdentity(taskId,taskVersion){
+  if(typeof taskId!=='string'||typeof taskVersion!=='string')return {};
+  try{taskScriptId(taskId,taskVersion);return {taskId,taskVersion};}catch{return {};}
+}
 const stageStatus={
   collector:new Set(['baseline','heartbeat','interrupted']),
   witness:new Set(['witnessed','unknown','missing']),
@@ -47,8 +57,12 @@ const stageStatus={
   send:new Set(['attempted','not-delivered','unknown']),
   delivery:new Set(['attempted','blocked','acknowledged','ack-rejected','ack-unknown']),
   receive:new Set(['received']),
+  parse:new Set(['confirmed','rejected']),
+  registration:new Set(['confirmed','rejected','unknown']),
+  match:new Set(['confirmed','rejected','unknown']),
   admission:new Set(['pending','approved','rejected','unknown','duplicate']),
   'admission-recheck':new Set(['rejected','unknown']),
+  dispatch:new Set(['armed','rejected','unknown']),
   ack:new Set(['confirmed','unknown','rejected'])
 };
 const fixedPageStages=new Set(['collector','witness','reply','protocol','delivery']);
@@ -75,7 +89,8 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
     const coverageCheck=negativeWitness?{key:input.collectorKey,from:timestamp(input.coveredFrom),through:timestamp(input.observedAt)}:undefined;
     const event={time:now,sequence:++document.sequence,stage,status,evidence,scope,coverageCheck,
       duplicate:status==='duplicate'?input.duplicate:undefined,
-      ...(code?{code}:{}),...(roundAlias?{roundAlias}:{}),...(attemptKey?{attemptKey}:{})};
+      ...(code?{code}:{}),...(roundAlias?{roundAlias}:{}),...(attemptKey?{attemptKey}:{}),
+      ...(stage==='match'&&status==='confirmed'?taskIdentity(input.match?.taskId,input.match?.taskVersion):{})};
     document.events=[...currentEvents(document,now),event].slice(-DOCUMENT_LIMIT);
   }
   async function writable(source){
@@ -118,10 +133,11 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
     append(document,scope,action?{...message,stage:action[0],status:action[1]}:message,action?'bridge':'collector');
     return {observed:true};
   }
-  async function receipt(source,message,stage,status,code,duplicate){
+  async function receipt(source,message,stage,status,code,{duplicate,match}={}){
     if(!randomKey(message.roundKey)||!randomKey(message.attemptKey))return;
     const {document,scope}=await writable(source);
-    append(document,scope,{roundKey:message.roundKey,attemptKey:message.attemptKey,stage,status,code,duplicate},stage==='admission'?'ledger':'ingress');
+    append(document,scope,{roundKey:message.roundKey,attemptKey:message.attemptKey,stage,status,code,duplicate,match},
+      stage==='admission'?'ledger':'ingress');
   }
   function link(message){
     if(!randomKey(message.roundKey)||!randomKey(message.attemptKey))return undefined;
@@ -173,12 +189,18 @@ export function projectDiagnosticRequest(row,authority){
   if(submitBlocked)state='dispatch-blocked';
   const execution=submitBlocked?(authority.runId||authority.runState==='conflict'?
     {runState:'conflict'}:{...authority,runState:'blocked'}):authority;
+  const observation=row.webObservation;
+  const tiedResult=execution.resultId&&observation?.runId===execution.runId&&observation?.resultId===execution.resultId;
+  const deliveryState=tiedResult&&['not-required','confirmed','drafted','refused','unknown'].includes(observation.delivery)?
+    observation.delivery:undefined;
   return {requestId:row.requestId,state,createdAt:timestamp(row.createdAt),
+    ...taskIdentity(row.scope?.taskId,row.scope?.installation?.version),
     candidateAlias:candidateKey(row.diagnosticLink?.candidateAlias)?row.diagnosticLink.candidateAlias:undefined,
     roundAlias:randomKey(row.diagnosticLink?.roundKey)?row.diagnosticLink.roundKey:undefined,
     ...(approvedAt!==undefined?{approvedAt,approvalMode:row.v2Authorization?'once':'standing',webReady:row.webReady===true}:{}),
     claimedAt:timestamp(row.consumedAt),
     code:diagnosticCode(row.diagnosticSubmission?.code),blockedAt:timestamp(row.diagnosticSubmission?.at),
+    ...(deliveryState?{deliveryState}:{}),
     ...execution};
 }
 
@@ -216,7 +238,12 @@ export async function readDiagnosticController({broker,row,sender,namespace,cloc
     !revisionMatches(run.revision)||installed?.taskId!==row.scope.taskId||installed.version!==pin.version||
     installed.manifestHash!==pin.manifestHash||installed.authorization?.installationId!==pin.installationId||
     installed.authorization?.generation!==pin.generation)return {runState:'conflict'};
-  const proof={runId:run.runId,runState:'confirmed',runCheckedAt:clock(),resultState:'unknown'};
+  const executionState=run.outcomeUncertain===true?'unknown':
+    ['preparing','running','stopping','paused_unknown','completed','failed','stopped','interrupted'].includes(run.state)?
+      run.state:undefined;
+  const releaseState=['not-started','fenced','released'].includes(run.retirementState)?run.retirementState:undefined;
+  const proof={runId:run.runId,runState:'confirmed',runCheckedAt:clock(),resultState:'unknown',
+    ...(executionState?{executionState}:{}),...(releaseState?{releaseState}:{})};
   if(!stored.results.length)return proof;
   const [result]=stored.results;
   if(stored.results.length!==1||result.tag!=='controller-result'||!diagnosticId(result.resultId)||
@@ -227,7 +254,10 @@ export async function readDiagnosticController({broker,row,sender,namespace,cloc
     if(access==='denied')return {...proof,resultState:'unavailable'};
     if(access!=='confirmed')return {...proof,queryState:'unknown'};
   }catch{return {...proof,queryState:'unknown'};}
-  return {...proof,resultId:result.resultId,resultState:'confirmed',resultCheckedAt:clock()};
+  const executionCode=diagnosticCode(result.outcome?.error?.code)??
+    (run.outcomeUncertain===true?'E_BRIDGE_OUTCOME_UNKNOWN':undefined);
+  return {...proof,resultId:result.resultId,resultState:'confirmed',resultCheckedAt:clock(),
+    ...(executionCode?{executionCode}:{})};
 }
 
 export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,diagnostics,

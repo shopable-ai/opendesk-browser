@@ -181,4 +181,48 @@ with sync_playwright() as pw:
     page.evaluate('window.__fixture.reinstall()'); assert_count(mark,4)
     assert errors==[],errors
     print('PASS dispose/reinstall; no pageerror')
+    # Same visible name, distinct identities, including a rename after binding.
+    page.close()
+    page=browser.new_page(viewport={'width':900,'height':750})
+    page.set_content(html)
+    page.wait_for_function('!!window.__fixture',timeout=5000)
+    page.locator('#project-title').evaluate("title=>title.textContent='Same QA name'")
+    page.locator('#project-only .title').evaluate("title=>title.textContent='Same QA name'")
+    page.evaluate("""()=>{
+      const port=document.createElement('section');port.id='source-scroll';
+      port.style.cssText='height:80px;width:240px;overflow:auto';
+      const content=document.createElement('p');content.style.height='700px';
+      content.textContent='Synthetic source conversation';port.append(content);document.body.append(port);
+      window.__sourceDocument=document;
+      window.__fixture.fakeWindow.open=(url,target,features)=>{
+        window.__fixture.calls.push([url,target,features]);
+        return window.open('about:blank',target,features);
+      };
+    }""")
+    port=page.locator('#source-scroll')
+    port.evaluate('node=>node.scrollTop=240')
+    source_url=page.url
+    old_count=len(calls())
+    for row,identity in [('#project-row','6'),('#project-only','4')]:
+        page.locator(row).hover()
+        before=len(page.context.pages)
+        with page.context.expect_page(timeout=5000) as popup:
+            button(row).click()
+        opened=popup.value
+        opened.wait_for_load_state()
+        assert len(page.context.pages)==before+1 and opened.evaluate('window.opener===null')
+        assert calls()[-1]==expected(identity)
+        opened.close()
+        assert page.url==source_url and page.evaluate('window.__sourceDocument===document')
+        assert port.evaluate('node=>node.scrollTop')==240
+        expect(page.locator('#draft')).to_have_value('preserved synthetic draft')
+    assert calls()[old_count:]==[expected('6'),expected('4')]
+    page.locator('#project-only .title').evaluate("title=>title.textContent='Renamed QA project'")
+    page.wait_for_timeout(470)
+    page.locator('#project-only').hover()
+    with page.context.expect_page(timeout=5000) as renamed_popup:
+        button('#project-only').click()
+    renamed_popup.value.close()
+    assert calls()[old_count:]==[expected('6'),expected('4'),expected('4')]
+    print('PASS same-name and renamed project IDs, independent tabs, source document, draft and transcript scroll')
     browser.close()

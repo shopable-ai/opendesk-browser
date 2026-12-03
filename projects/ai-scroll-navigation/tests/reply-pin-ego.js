@@ -49,6 +49,30 @@ await mid('#with-header');await pin();await click(0,'second writing start');
 const second=await data();assert(second.second.top>=52&&second.second.top<190,'wrong reply selected');
 await mid('#reply');await pin();await click(1,'regular reply end');
 const regular=await data();assert(regular.reply.bottom<=regular.composer.top&&regular.reply.bottom>=regular.composer.top-20,'wrong regular end');
+const wrapped='#wrapped-writing';
+const writingButton=key=>p.evaluate(({wrapped,inline,key})=>{
+  const host=document.querySelector(wrapped+' header '+inline);
+  const button=host?.shadowRoot.querySelector(`[data-scroll-nav-key="${key}"]`);
+  if(!button)return null;
+  const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+  return {x,y,hit:document.elementFromPoint(x,y)===host};
+},{wrapped,inline,key});
+const writingEdge=edge=>p.evaluate(({wrapped,edge})=>
+  document.querySelector(wrapped).getBoundingClientRect()[edge],{wrapped,edge});
+for(const [key,label] of [['regionTop','Jump to writing start'],['regionBottom','Jump to writing end']]){
+  await mid(wrapped);await pin(false);
+  const button=await writingButton(key);
+  assert(await writingEdge('top')<0&&button?.hit&&Math.abs(button.y-52)<32,'wrapped writing controls did not stay at the top');
+  await p.mouse.click(button.x,button.y,{label});
+  if(key==='regionTop'){
+    const y=await writingEdge('top');
+    assert(y>=52&&y<190,'wrong wrapped writing start');
+  }else{
+    const y=await writingEdge('bottom'),{composer}=await data();
+    assert(y<=composer.top&&y>=composer.top-20,'wrong wrapped writing end');
+  }
+}
+console.log('PASS wrapped writing toolbar stays visible and both buttons jump within its transcript');
 await mid('#nested-writing');await pin();await click(0,'mixed reply start');
 const mixedStart=await data();assert(mixedStart.mixed.top>=52&&mixedStart.mixed.top<190&&
   mixedStart.nested.top>mixedStart.mixed.top+240,'fixed start switched to the nested writing block');

@@ -175,6 +175,66 @@ test('the original final guard persists a definite pre-submit rejection and keep
   assert.deepEqual(await h.onlyReads(()=>h.read()),unavailable);
 });
 
+test('a claimed V2 request cannot submit when the original approval expires during final verification',async()=>{
+  const h=fixture();
+  await h.admit();await h.approve();await h.ledger.armWebTask(requestId,source);
+  const claimed=await h.ledger.claimWebTask({documentId:'trusted-runner',verify:async()=>{}});
+  let submitCalls=0,verifications=0;
+  const submit=()=>{submitCalls++;};
+  await assert.rejects(h.ledger.withControllerAdmission(controllerRequest,submit,async()=>{
+    if(++verifications===2)h.advance(claimed.approvalExpiresAt-claimed.consumedAt);
+  }),{code:'E_BRIDGE_TIMEOUT'});
+  assert.equal(verifications,2);
+  h.restart();
+  const {row}=await h.onlyReads(()=>h.read());
+  assert.equal(row.status,'consumed');
+  assert.deepEqual(row.diagnosticSubmission,{submitted:false,code:'E_BRIDGE_TIMEOUT',at:claimed.approvalExpiresAt});
+  await assert.rejects(h.ledger.withControllerAdmission(controllerRequest,submit),{code:'E_BRIDGE_REPLAY'});
+  assert.equal(submitCalls,0);
+});
+
+test('the trusted Controller call receives the original V2 approval deadline fence',async()=>{
+  const h=fixture();
+  await h.admit();await h.approve();await h.ledger.armWebTask(requestId,source);
+  const claimed=await h.ledger.claimWebTask({documentId:'trusted-runner',verify:async()=>{}});
+  let starts=0;
+  await assert.rejects(h.ledger.withControllerAdmission(controllerRequest,async assertAdmission=>{
+    assertAdmission();
+    h.advance(claimed.approvalExpiresAt-claimed.consumedAt);
+    assertAdmission();
+    starts++;
+  }),{code:'E_BRIDGE_TIMEOUT'});
+  assert.equal(starts,0);
+});
+
+test('the V2 Authority fence denies changed source and lets revocation persist during submit',{timeout:2000},async()=>{
+  for(const change of ['source','request']){
+    const h=fixture();
+    await h.admit();await h.approve();await h.ledger.armWebTask(requestId,source);
+    await h.ledger.claimWebTask({documentId:'trusted-runner',verify:async()=>{}});
+    let changed=false,writes=0,revocation;
+    const verify=async()=>()=>{
+      if(changed)throw Object.assign(new Error('original document changed'),{code:'E_WEB_TASK_SOURCE'});
+    };
+    try{
+      await assert.rejects(h.ledger.withControllerAdmission(controllerRequest,async assertAdmission=>{
+        assertAdmission();
+        if(change==='source')changed=true;
+        else {
+          revocation=h.ledger.revokeRequest({source,requestId});
+          assert.deepEqual(await revocation,{requestId,revoked:true});
+          assert.equal((await h.ledger.inspectWebTask(requestId)).status,'revoked');
+        }
+        assertAdmission();
+        writes++;
+      },verify),{name:'FoundationError',code:change==='source'?'E_WEB_TASK_SOURCE':'E_BRIDGE_REVOKED'});
+    }finally{await revocation;}
+    assert.equal(writes,0);
+    await assert.rejects(h.ledger.withControllerAdmission(controllerRequest,()=>{writes++;},verify),{code:'E_BRIDGE_REPLAY'});
+    assert.equal(writes,0);
+  }
+});
+
 test('a submit callback error is not recorded as a guard rejection',async()=>{
   const h=fixture();
   await h.admit();await h.approve();await h.ledger.armWebTask(requestId,source);

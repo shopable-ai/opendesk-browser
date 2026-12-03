@@ -706,7 +706,8 @@ test('R4.7 stopped app main opens Settings; overflow enable uses the sole truste
   assert.equal(f.store.get(SIDEBAR_TOOL_ENABLE_STORE)[app.id],false,'opening Settings does not enable the app');
   f.button('app:quick-notes','more').dispatch('click');
   assert.equal(f.rowMenu().hidden,false);
-  assert.ok(f.menuItem('启用'));
+  assert.equal(f.rowMenu().firstElementChild.textContent,'置顶');
+  assert.equal(f.rowMenu().lastElementChild.textContent,'启用');
   assert.equal(f.rowMenu().dataset.align,'center','the whole short Chinese app menu shares a centered axis');
   f.menuItem('启用').dispatch('click');
   await settle(()=>f.store.get(SIDEBAR_TOOL_ENABLE_STORE)[app.id]===true);
@@ -1043,12 +1044,12 @@ test('R4.7 installed Page menu is keyboard usable, invokes original generation-b
   assert.equal(more.getAttribute('aria-expanded'),'true');
   assert.equal(f.rowMenu().hidden,false);
   const menuLabels=[...f.rowMenu().children].map(node=>node.textContent);
-  assert.deepEqual(menuLabels,['停用','导入网页增强包…','开发','置顶','卸载']);
+  assert.deepEqual(menuLabels,['置顶','导入网页增强包…','开发','卸载','停用']);
   f.doc.dispatch('keydown',{key:'End'});
-  assert.match(f.doc.activeElement.textContent,/卸载/,'End moves to the last (destructive) menu item');
+  assert.equal(f.doc.activeElement.textContent,'停用','End focuses the last menu item');
   assert.equal(f.menuItem('查看'),undefined,'Page main is the detail entry');
   f.doc.dispatch('keydown',{key:'Home'});
-  assert.equal(f.doc.activeElement.textContent,'停用');
+  assert.equal(f.doc.activeElement.textContent,'置顶');
   const esc=f.doc.dispatch('keydown',{key:'Escape'});
   assert.equal(esc.prevented,true);
   assert.equal(f.rowMenu(),null);
@@ -1065,7 +1066,7 @@ test('R4.7 installed Page menu is keyboard usable, invokes original generation-b
   await settle(()=>f.button('page:reader','more')?.disabled===false);
   assert.equal(f.programs[0].installed.enabled,false);
   f.button('page:reader','more').dispatch('click');
-  assert.equal(f.rowMenu().firstElementChild.textContent,'启用');
+  assert.equal(f.rowMenu().lastElementChild.textContent,'启用');
 });
 
 // DOM-double regression only; the Chromium fixture separately proves trusted clicks.

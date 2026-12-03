@@ -44,6 +44,22 @@ async function click(key,count,condition,{disabled=false}={}){
   console.log({key,disabled,...after});
 }
 
+const protectedState=()=>page.evaluate(()=>({
+  draft:document.querySelector('#qa-draft').value,
+  comparison:document.querySelector('#comparison').scrollTop,
+  documentScroll:document.scrollingElement.scrollTop
+}));
+await page.fill('#qa-draft','不发送的测试草稿');
+const comparisonPoint=await page.evaluate(()=>{
+  const rect=document.querySelector('#comparison').getBoundingClientRect();
+  return [rect.left+12,rect.top+12];
+});
+await page.mouse.move(...comparisonPoint);
+await page.mouse.wheel(0,155);
+// Wait for the initial wheel animation to reach its full requested offset.
+await page.waitForFunction(()=>document.querySelector('#comparison').scrollTop>=155);
+const protectedBefore=await protectedState();
+assert(protectedBefore.draft==='不发送的测试草稿','test draft baseline missing');
 console.log({initial:await expect('initial bottom','3/3',{bottom:true})});
 await click('floatingTop','1/3',{question:1,top:true});
 await click('conversationTop','1/3',{question:1,top:true},{disabled:true});
@@ -55,3 +71,17 @@ await click('turnPrevious','1/3',{question:1,landing:true});
 await click('turnPrevious','1/3',{question:1,landing:true},{disabled:true});
 await click('conversationBottom','3/3',{bottom:true});
 await click('conversationBottom','3/3',{bottom:true},{disabled:true});
+
+
+const beforeWheel=await read();
+await page.mouse.move(250,300);
+await page.mouse.wheel(0,-300);
+await page.waitForFunction(previous=>document.querySelector('main').scrollTop<previous-40,beforeWheel.top);
+const afterWheel=await read();
+await new Promise(resolve=>setTimeout(resolve,900));
+const settled=await read();
+assert(settled.top<beforeWheel.top-40,'manual scrolling returned to the old bottom');
+const protectedAfter=await protectedState();
+assert(JSON.stringify(protectedAfter)===JSON.stringify(protectedBefore),
+  'draft, comparison area or document scroll changed: '+JSON.stringify({protectedBefore,protectedAfter}));
+console.log({manualWheel:{before:beforeWheel.top,after:afterWheel.top,settled:settled.top},protected:protectedBefore});

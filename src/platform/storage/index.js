@@ -1,5 +1,5 @@
 import {invariant} from '../protocol.js';
-import {captureBackup, openConnection, reopenConnection, STORE_NAMES, transact} from './idb.js';
+import {captureBackup, isUnstartedClosedTransaction, openConnection, reopenConnection, STORE_NAMES, transact} from './idb.js';
 import {createStorageMethods} from './repository.js';
 
 export {STORE_NAMES, STORE_SCHEMA, V1_STORE_NAMES, V1_STORE_SCHEMA, decodeRawBackup} from './idb.js';
@@ -44,6 +44,16 @@ export async function createStorage({indexedDB = globalThis.indexedDB, name = 'o
       }).finally(() => { reconnecting = null; });
       return reconnecting;
     };
+    const transactOnce = async (stores, mode, work) => {
+      const connection = await connected();
+      invariant(!closed, 'E_VERSION', 'Storage connection closed');
+      invariant(stores.every(s => connection.objectStoreNames.contains(s)), 'E_SCHEMA', 'Invalid transaction stores');
+      try { return await transact(connection, stores, mode, work); }
+      catch (error) {
+        if (isUnstartedClosedTransaction(error) && db === connection) { connection.close(); db = null; }
+        throw error;
+      }
+    };
     const service = {
       name, version: databaseVersion, readOnly: effectiveReadOnly, migrationError, migrationBackup,
       // Version 2 keeps its existing stores; cursor access is an additive
@@ -56,14 +66,10 @@ export async function createStorage({indexedDB = globalThis.indexedDB, name = 'o
         invariant(mode === 'readonly' || mode === 'readwrite', 'E_SCHEMA', 'Invalid transaction mode');
         invariant(!effectiveReadOnly || mode === 'readonly', 'E_VERSION', 'Recovery database is read-only; preserve backup before migration');
         invariant(typeof work === 'function', 'E_SCHEMA', 'Transaction callback required');
-        return connected().then(connection => {
-          invariant(!closed, 'E_VERSION', 'Storage connection closed');
-          invariant(stores.every(s => connection.objectStoreNames.contains(s)), 'E_SCHEMA', 'Invalid transaction stores');
-          return transact(connection, stores, mode, work).catch(error => {
-            if (error.storageConnectionClosed && db === connection) { connection.close(); db = null; }
-            // Never replay a failed transaction, especially an installation.
-            throw error;
-          });
+        return transactOnce(stores, mode, work).catch(error => {
+          // Only a read whose native transaction never began can be retried.
+          if (mode === 'readonly' && isUnstartedClosedTransaction(error)) return transactOnce(stores, mode, work);
+          throw error;
         });
       },
       async rawBackup() {

@@ -6,9 +6,11 @@ import {createChatGPTBridgeTriggerLedger,CHATGPT_BRIDGE_LEDGER_KEY}
   from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {CHATGPT_TASK_PROFILE,WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {encodeValue} from '../../../src/platform/page-port/codec.js';
+import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
 
 const origin='https://chatgpt.com/',A='https://chatgpt.com/c/0be71d2c-7f21-4d98-963a-5edbcabca394';
 const pkg=JSON.parse(await readFile(new URL('../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.3.0.opendesk-task.json',import.meta.url),'utf8'));
+const webflowApp=JSON.parse(await readFile(new URL('../webflow.opendesk-tool.json',import.meta.url),'utf8'));
 const install={version:'0.3.0',manifestHash:pkg.manifestHash,
   contentHash:pkg.manifest.program.sourceHash,
   scriptId:'task:chatgpt.conversation.create:0.3.0',revision:1,
@@ -22,9 +24,9 @@ const candidate={candidateId,turnKey:'turn-b-prepare',answerKey:'answer-b-prepar
   text:JSON.stringify({protocol:'webflow.task.intent.v2',candidateId,taskId:scope.taskId,args})};
 const on=()=>({addListener(){}});
 function harness(){
-  const store={},runRows=[],resultRows=[],delivery=[];
+  const store={[SIDEBAR_TOOL_STORE]:[webflowApp]},runRows=[],resultRows=[],delivery=[];
   let seq=0,ledger,ingress;
-  const local={get:async key=>({[key]:structuredClone(store[key])}),
+  const local={get:async key=>Object.fromEntries((Array.isArray(key)?key:[key]).map(name=>[name,structuredClone(store[name])])),
     set:async value=>Object.assign(store,structuredClone(value))};
   const id='test-extension';
   const owner={id,frameId:0,documentId:'original-offscreen',url:'chrome-extension://test-extension/cloud-control/runner.html'};

@@ -78,6 +78,7 @@
   };
 
   function App(){
+    const workspaceSections=tool.navigationFeatures?.workspaceSections===true;
     // A first-entry hint is read-only and NEVER starts/retries any Task.
     const [page,setPage]=R.useState(
       tool.surface==='page'&&tool.initialPage?.view==='scripts'&&
@@ -303,20 +304,22 @@
     // R1.5 Host gear owns the settings entry; the sandbox owns its view.
     R.useEffect(()=>{
       const child=page==='settings'||page==='help'||page==='md';
-      const view=child?page:'home';
+      const view=child||workspaceSections?page:'home';
       const base={page:view,title:child?(page==='help'?'帮助':page==='md'?'Markdown 任务队列':'Web Flow 设置'):'Web Flow',
         canBack:child,primary:null,secondary:null};
       const helpAction={id:'help',label:'帮助',icon:'diagnostics'};
+      const headerActions=workspaceSections&&!child?[helpAction,
+        {id:'overview',label:'概览'},{id:'scripts',label:'脚本'},{id:'history',label:'记录'}]:[helpAction];
       let actions=false,settingsEntry=false,accepted=false;
       if(typeof tool.setNavigation==='function'){
         const headers=tool.navigationFeatures?.headerActions===true;
         if(tool.navigationFeatures?.settingsPage===true){
           settingsEntry=tool.setNavigation({...base,settingsPage:'settings',
-            ...(headers?{headerActions:[helpAction]}:{})})===true;
+            ...(headers?{headerActions}:{})})===true;
           if(settingsEntry){accepted=true;actions=headers;}
         }
         if(!accepted&&headers){
-          actions=tool.setNavigation({...base,headerActions:[helpAction,
+          actions=tool.setNavigation({...base,headerActions:[...headerActions,
             {id:'settings',label:'应用偏好',icon:'settings'}]})===true;
           accepted=actions;
         }
@@ -332,6 +335,10 @@
         }
         // Host validates the page before its private-port dispatch, which may
         // omit page from the presentation event. Still reject an explicit stale page.
+        else if(workspaceSections&&actions&&!child&&info?.action==='header'&&(info.page===undefined||info.page===view)&&
+          ['overview','scripts','history'].includes(info.actionId)){
+          if(info.actionId!==page)setTab(info.actionId);
+        }
         else if(actions&&info?.action==='header'&&(info.page===undefined||info.page===view)&&
           (info.actionId==='help'||!settingsEntry&&info.actionId==='settings')){
           if(!child)returnTab.current=page;
@@ -1070,7 +1077,7 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
     }
     const sections={overview,scripts,history:records,md:markdownPage,settings:settingsPage,help:helpPage};
     return h('div',{className:'wf-app', 'data-theme':settings.theme},
-      h('div',{className:'wf-head'},
+      (!workspaceSections||!hostNavigation.actions)&&h('div',{className:'wf-head'},
       h('div',{className:'wf-tabs',role:'tablist','aria-label':'Web Flow 主导航'},
         ...[['overview','概览'],['scripts','脚本'],['history','记录']].map(([key,label],i)=>
           h('button',{key,type:'button',role:'tab',className:'wf-tab',id:'wf-tab-'+key,'aria-controls':'wf-panel',
@@ -1096,7 +1103,7 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
           !hostNavigation.settings&&Btn(h(R.Fragment,null,Icon('settings'),h('span',null,'偏好')),()=>setTab('settings'),
             {key:'settings',quiet:true,ariaLabel:'应用偏好',title:'应用偏好',controls:'wf-panel',
               current:page==='settings'?'page':undefined}))),
-      h('main',{className:'wf-body',role:'tabpanel',id:'wf-panel',
+      h('main',{className:'wf-body',role:workspaceSections&&hostNavigation.actions?undefined:'tabpanel',id:'wf-panel',
         'aria-label':({overview:'概览',scripts:'脚本',history:'记录',md:'Markdown 任务队列',settings:'Web Flow 设置',help:'帮助'})[page],tabIndex:0},
         error&&h('div',{className:'wf-banner wf-warning',role:'alert'},
           h('p',null,error),Btn('关闭提示',()=>setError(''),{quiet:true})),

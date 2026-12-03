@@ -47,7 +47,7 @@ import {createNativeAgentHostAdapter} from '../native-agent/host-adapter.js';
 import {AGENT_CONFIG_PROTOCOL} from '../native-agent/protocol.js';
 import {createChatGPTFixedBridgeHost,routeChatGPTBridgeMessage} from '../native-agent/chatgpt-fixed-bridge-host.js';
 import {CHATGPT_BRIDGE_PROTOCOL} from '../native-agent/chatgpt-bridge-trigger-gate.js';
-import {SIDEPANEL_DOCUMENT_PATH,APP_DOCUMENT_PATHNAME} from '../tool-document-url.js';
+import {SIDEPANEL_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATHNAME,APP_DOCUMENT_PATHNAME} from '../tool-document-url.js';
 import {isToolSender} from '../environment.js';
 
 // Both fixed HTML surfaces run this same trusted Host, SDK and React root.
@@ -216,6 +216,10 @@ const nativeConnection=Object.freeze({
 });
 // Create the complete interface before controllers attach their real hosts.
 const webflowAuto=Object.freeze({
+  get diagnosticsAvailable(){
+    return hostUrl.pathname===SIDEPANEL_DOCUMENT_PATHNAME&&typeof __OPENDESK_BROWSER_EDITION__!=='undefined'&&
+      __OPENDESK_BROWSER_EDITION__==='developer'&&verifiedSidePanel===true&&everydayPresentation();
+  },
   readBridgeState:()=>fixedPageChatBridge.readBridgeState(),
   readDiagnostics:options=>fixedPageChatBridge.readDiagnostics(options),
   verifyDiagnostics:fence=>fixedPageChatBridge.verifyDiagnostics(fence),
@@ -345,6 +349,8 @@ chrome.runtime.onMessage.addListener(fixedPageChatBridgeListener);
 let workflowView=null,promptConversation=null,bookmarkDisplayCache=null;
 let currentToolSurface=initialToolSurface(hostUrl.pathname,hasToolLocator);
 const sidebarTools=createSidebarTools({displaySurface:()=>currentToolSurface,
+  workspaceSections:id=>id==='webflow'&&currentToolSurface==='sidebar'&&webflowAuto.diagnosticsAvailable?
+    ['overview','scripts','history']:null,
   onReturnToExtensionList:id=>extensionCenter?.exitAppUse(id),
   validateOwnPageTarget:(id,target)=>resolveAppPageTarget(id,target)!==null,providerRuntime,openAIProviderSettings:()=>extensionList?.openProviderSettings?.(),api:chrome,currentPageTarget,taskWorkbench,foundationClient,runHost:sharedRunHost,localeController,toolLocaleService,view:toolView,
   trustedAIProxyPilot:{enabled:true,version:TRUSTED_AI_PROXY_VERSION,mount:args=>extensionList.mountAIProxyPilot(args)},

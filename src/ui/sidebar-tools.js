@@ -228,7 +228,7 @@ export function createSidebarTools(options={}) {
 }
 
 function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.document,
-  currentPageTarget,taskWorkbench,foundationClient,providerRuntime=null,openAIProviderSettings=null,runHost=null,localeController=null,toolLocaleService=null,lockManager=globalThis.navigator?.locks,fetcher=globalThis.fetch,trustedBookmarkPilot=null,trustedAIProxyPilot=null,trustedPromptPilot=null,trustedKnowledgePilot=null,headerActionsEnabled=true,displaySurface='sidebar',validateOwnPageTarget=()=>true,onReturnToExtensionList=()=>{},view,trustedSettingsUI=view.trustedSettings}) {
+  currentPageTarget,taskWorkbench,foundationClient,providerRuntime=null,openAIProviderSettings=null,runHost=null,localeController=null,toolLocaleService=null,lockManager=globalThis.navigator?.locks,fetcher=globalThis.fetch,trustedBookmarkPilot=null,trustedAIProxyPilot=null,trustedPromptPilot=null,trustedKnowledgePilot=null,headerActionsEnabled=true,workspaceSections=()=>null,displaySurface='sidebar',validateOwnPageTarget=()=>true,onReturnToExtensionList=()=>{},view,trustedSettingsUI=view.trustedSettings}) {
   const languageNames={'zh-CN':'简体中文','zh-TW':'繁體中文',en:'English',ja:'日本語'};
   // The exact native surface is classified asynchronously after ToolHost
   // construction; read the host-owned presentation value at mount/request time.
@@ -1900,13 +1900,18 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       String(Boolean(secondary&&navigation?.secondaryExpanded)));
     const optionalActions=headerActionsEnabled&&!tocSettingsOpen&&!toolParked&&visible?
       navigation?.headerActions??[]:[];
+    const sectionIds=frame&&!readOnlyPreview&&headerActionsEnabled?workspaceSections(active?.id):null;
+    const section=sectionIds?.includes(navigation?.page)&&sectionIds.every(id=>optionalActions.some(action=>action.id===id))?
+      navigation.page:null;
+    const menuActions=section?optionalActions.filter(action=>!sectionIds.includes(action.id)):optionalActions;
     const headerBlocked=busy||toolSaving||toolDirty||Boolean(pendingAction);
     const headerReason=toolDirty?'请先保存或取消未保存的草稿':
       headerBlocked?'请先完成当前操作；结果未知时请核对原操作':'';
-    patchToolField(view,headerActions,{hidden:!optionalActions.length,disabled:headerBlocked,
+    patchToolField(view,headerActions,{hidden:!menuActions.length,disabled:headerBlocked,
       data:{scope:optionalActions.length?headerScope():'',
+        section,sectionOwner:section?instance:null,sectionBlocked:Boolean(section&&headerBlocked),
         disabledReason:headerReason,
-        actions:optionalActions.map(action=>({...action,
+        actions:menuActions.map(action=>({...action,
           ...(headerReason?{disabledReason:headerReason}:{})}))}});
 
     patchToolField(view, removeButton, {title: toolManagementText(localeController?.getLocale?.()||'zh-CN',
@@ -2381,6 +2386,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         protocol:SIDEBAR_TOOL_PROTOCOL,kind:'load',instance:token,tool,
         navigationAllowed:approvedNavigation,
         headerActionsAllowed:approvedNavigation&&headerActionsEnabled===true,
+        workspaceSectionsAllowed:!readOnly&&approvedNavigation&&headerActionsEnabled===true&&Boolean(workspaceSections(tool.id)),
         settingsPageAllowed:approvedNavigation,
         ...(!readOnly&&transferred.length?{uiConfirm:{version:1}}:{}),
         displaySurface:getDisplaySurface()==='page'?'page':'sidebar',
@@ -6167,8 +6173,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(busy)return;
     if(tocSettingsOpen){
       const fromList=Boolean(listSettingsReturn);
-      closePromptSettings();
-      if(!fromList)requestToolFieldEffect(view,backButton,'focus',{preventScroll:true});
+      if(closePromptSettings()&&!fromList)
+        requestToolFieldEffect(view,settingsButton,'focus',{preventScroll:true});
       return;
     }
     if(nativeUI?.kind==='bookmark'&&bookmarkNavigation?.canBack&&bookmarkNavigationBack){

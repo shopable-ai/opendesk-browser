@@ -39,6 +39,15 @@ async function source(root,name,limit=null,asBytes=false) {
   const bytes=await readFile(actual);
   return asBytes?bytes:new TextDecoder('utf-8',{fatal:true}).decode(bytes);
 }
+export function sidebarToolPackageFilename({id,packageFilename}) {
+  if(packageFilename===undefined)return id+'.opendesk-tool.json';
+  if(typeof packageFilename!=='string'||!/^[a-z0-9][a-z0-9-]{0,62}\.opendesk-tool\.json$/.test(packageFilename))
+    fail('invalid packageFilename: expected a .opendesk-tool.json basename');
+  return packageFilename;
+}
+async function readProjectMetadata(root) {
+  return JSON.parse(await source(root,'tool.config.json',16384));
+}
 // Validate the existing build-ready contract at every packing entrance,
 // not only the local staging CLI. Optional source digests reject stale JSX.
 // Other tools with source-only entries keep their existing build semantics.
@@ -80,15 +89,15 @@ export async function checkCompiledToolBuildReady(root,meta){
 }
 export async function createSidebarToolPackage(projectPath) {
   const root=await realpath(projectPath);
-  const meta=JSON.parse(await source(root,'tool.config.json',16384));
+  const meta=await readProjectMetadata(root);
   const v2=meta?.format===SIDEBAR_TOOL_FORMAT_V2;
   await checkCompiledToolBuildReady(root,meta);
   if(meta?.uiRuntime!==undefined&&meta.uiRuntime!==SIDEBAR_TOOL_SHARED_UI_RUNTIME)
     fail('unsupported shared UI runtime');
   if(!meta||typeof meta!=='object'||Array.isArray(meta)||
      Object.keys(meta).some(key=>!(v2
-       ?['format','id','version','title','description',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','requires','contributes','locales','uiRuntime','backgroundPolicy','initialData','delegatedTasks','controller','pageModule']
-       :['id','version','title','description',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','locales','uiRuntime','backgroundPolicy']).includes(key))||
+       ?['format','id','version','title','description','packageFilename',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','requires','contributes','locales','uiRuntime','backgroundPolicy','initialData','delegatedTasks','controller','pageModule']
+       :['id','version','title','description','packageFilename',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','locales','uiRuntime','backgroundPolicy']).includes(key))||
      (!v2&&Object.hasOwn(meta,'format'))||
      !meta.files||typeof meta.files!=='object'||Array.isArray(meta.files)||
      Object.keys(meta.files).some(key=>!['html','css','js','dependencies','background','controller'].includes(key))||
@@ -96,6 +105,7 @@ export async function createSidebarToolPackage(projectPath) {
      (Object.hasOwn(meta.files,'dependencies')&&!v2))
     
     fail('tool.config.json needs exactly HTML, CSS and JS file paths');
+  sidebarToolPackageFilename(meta);
   if(Object.hasOwn(meta.files,'background')&&!v2)
     fail('files.background requires a v2 tool.config.json');
   let pageModule;
@@ -217,7 +227,10 @@ export function encodeSidebarToolPackage(pkg) {
 // A single, stable root package is a deliberate release artifact. An ordinary
 // build only writes an ignored candidate; never silently overwrite that package.
 async function projectPackageDestination(projectPath,id){
-  const root=await realpath(projectPath),filename=id+'.opendesk-tool.json';
+  const root=await realpath(projectPath);
+  const meta=await readProjectMetadata(root);
+  if(meta.id!==id)fail('project ID changed during packaging');
+  const filename=sidebarToolPackageFilename(meta);
   const extras=(await readdir(root)).filter(name=>name.endsWith('.opendesk-tool.json')&&name!==filename);
   if(extras.length)fail('multiple installable packages in tool directory: '+extras.join(', '));
   const output=join(root,filename);
@@ -272,6 +285,8 @@ export async function promoteSidebarToolPackage(projectPath,{from}={}){
   // clear an existing approved package when source or candidate validation fails.
   const latest=encodeSidebarToolPackage(await createSidebarToolPackage(projectPath));
   if(!latest.equals(bytes))fail('tool sources changed during promotion; discard stale candidate');
+  if((await projectPackageDestination(projectPath,pkg.id)).output!==output)
+    fail('project package filename changed during promotion');
   const temp=join(root,'.'+pkg.id+'.opendesk-tool-promote-'+randomUUID()+'.tmp');
   try{
     await writeFile(temp,bytes,{flag:'wx',mode:0o644});
@@ -293,7 +308,8 @@ export async function promoteSidebarToolPackage(projectPath,{from}={}){
 }
 export async function buildSidebarTool(projectPath,{out}={}){
   const pkg=await createSidebarToolPackage(projectPath),bytes=encodeSidebarToolPackage(pkg);
-  const target=resolve(out||join('artifacts','sidebar-tools',pkg.id,pkg.version,pkg.id+'.opendesk-tool.json'));
+  const filename=out ? null : sidebarToolPackageFilename(await readProjectMetadata(await realpath(projectPath)));
+  const target=resolve(out||join('artifacts','sidebar-tools',pkg.id,pkg.version,filename));
   if(out!==undefined&&target.endsWith('.opendesk-tool.json')){
     // Resolve parent aliases too: a symlinked checkout path must not bypass
     // the explicit promotion gate by spelling the same project differently.

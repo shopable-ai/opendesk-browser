@@ -24,7 +24,7 @@ export const trustedTabShelfUI = Object.freeze({
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(directoryCss);
     root.adoptedStyleSheets = [sheet];
-    let feedbackKey, receiptKey, windowId;
+    let feedbackKey, receiptKey;
     const changed = (changes, area) => (area === 'local' && Object.hasOwn(changes, TAB_SHELF_STORE)) ||
       (area === 'session' && (Object.hasOwn(changes, TAB_SHELF_CLOSE_RECEIPT) || Object.hasOwn(changes, TAB_SHELF_FOLDER_OPEN_RECEIPT) ||
         feedbackKey && (Object.hasOwn(changes, feedbackKey) || Object.hasOwn(changes, receiptKey))));
@@ -38,7 +38,6 @@ export const trustedTabShelfUI = Object.freeze({
         if (!Number.isInteger(window?.id) || window.incognito || !current()) {
           throw Error('当前普通侧栏窗口已不可用。');
         }
-        windowId = window.id;
         feedbackKey = menuFeedbackKey(window.id);
         receiptKey = restoreReceiptKey(window.id);
         let receipt;
@@ -60,28 +59,13 @@ export const trustedTabShelfUI = Object.freeze({
         return api.permissions.request({permissions: ['contextMenus']});
       },
       subscribe(refresh) {
-        let refreshTimer;
-        const tabsChanged = () => {
-          clearTimeout(refreshTimer);
-          refreshTimer = setTimeout(refresh, 120);
-        };
-        const onUpdated = (_id, changes, tab) => {
-          if (tab.windowId === windowId && ['url', 'status', 'discarded'].some(key => Object.hasOwn(changes, key))) tabsChanged();
-        };
-        const onCreated = tab => { if (tab.windowId === windowId) tabsChanged(); };
-        const onRemoved = (_id, info) => { if (info.windowId === windowId) tabsChanged(); };
-        const onAttached = (_id, info) => { if (info.newWindowId === windowId) tabsChanged(); };
-        const onDetached = (_id, info) => { if (info.oldWindowId === windowId) tabsChanged(); };
-        const listeners = {onUpdated, onCreated, onRemoved, onAttached, onDetached, onReplaced: tabsChanged};
-        for (const [event, listener] of Object.entries(listeners)) api.tabs[event].addListener(listener);
+        // The directory displays stored pages. Collect reads the live window on demand.
         const onStorage = (...args) => { if (changed(...args)) refresh(); };
         const onPermission = value => { if (permissionChanged(value)) refresh(); };
         api.storage.onChanged.addListener(onStorage);
         api.permissions.onAdded.addListener(onPermission);
         api.permissions.onRemoved.addListener(onPermission);
         return () => {
-          clearTimeout(refreshTimer);
-          for (const [event, listener] of Object.entries(listeners)) api.tabs[event].removeListener(listener);
           api.storage.onChanged.removeListener(onStorage);
           api.permissions.onAdded.removeListener(onPermission);
           api.permissions.onRemoved.removeListener(onPermission);

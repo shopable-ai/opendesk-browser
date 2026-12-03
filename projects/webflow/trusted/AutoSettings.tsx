@@ -45,9 +45,31 @@ function showsWebflowControls(display,settingsOpen:boolean){
   display.data.enabled===true&&display.data.preview===false&&display.data.settingsOpen===settingsOpen;
 }
 
-export function WebflowAutoControls({webflowAuto,display,visible=true,noticeView=null}){
- if(!visible||!webflowAuto||!showsWebflowControls(display,false))return null;
- return <WebflowAutoSettings compact webflowAuto={webflowAuto} noticeView={noticeView}/>;
+export function WebflowAutoControls({webflowAuto,display,visible=true,noticeView=null,navigation=null}){
+ const settingsOpen=showsWebflowControls(display,true);
+ if(!visible||!webflowAuto||(!settingsOpen&&!showsWebflowControls(display,false)))return null;
+ // Keep the authorization draft in the installed tool's React owner during settings navigation.
+ return <WebflowAutoSettings compact hidden={settingsOpen} webflowAuto={webflowAuto} noticeView={noticeView} navigation={navigation}/>;
+}
+
+const workspaceTabs=[['overview','概览'],['scripts','脚本'],['history','记录'],['diagnostics','诊断']] as const;
+type WorkspaceNavigation={selected:string;blocked:boolean;select:(key:string)=>void};
+function WebflowNavigation({selected,blocked,select,tabsRef}:WorkspaceNavigation&{tabsRef:React.Ref<HTMLDivElement>}){
+ return <div ref={tabsRef} role="tablist" aria-label="Web Flow 主导航" className="webflow-main-tabs">
+  {workspaceTabs.map(([key,label],index)=><button key={key} type="button" role="tab" id={'webflow-tab-'+key}
+   aria-selected={selected===key} aria-controls={key==='diagnostics'?'webflow-runtime-diagnostics':'sidebar-tool-frame'}
+   tabIndex={selected===key?0:-1} aria-disabled={blocked&&key!=='diagnostics'&&selected!==key||undefined}
+   onClick={event=>{event.currentTarget.focus();select(key);}} onKeyDown={event=>{
+    const count=workspaceTabs.length;
+    const next=event.key==='ArrowRight'?(index+1)%count:event.key==='ArrowLeft'?(index+count-1)%count:
+     event.key==='Home'?0:event.key==='End'?count-1:null;
+    if(next===null)return;
+    event.preventDefault();
+    const [id]=workspaceTabs[next];
+    event.currentTarget.parentElement?.querySelector<HTMLElement>('#webflow-tab-'+id)?.focus();
+    select(id);
+   }}>{label}</button>)}
+ </div>;
 }
 
 export function WebflowLocalCodexSettings({webflowAuto,display,visible=true,onOpenNativeSettings=null}){
@@ -361,13 +383,15 @@ function ListenerStatus({controller,bridge,onRecords,onStop,enabled,summary='',c
 }
 
 type OriginalApproval = {requestId:string;source:{tabId:number;documentId:string;url:string}};
-type DiagnosticRoute = {entry:'home'|'task';target:DiagnosticTarget;
+type DiagnosticRoute = {entry:'home'|'task'|'main';target:DiagnosticTarget;
  summary?:{target:DiagnosticTarget;approval?:OriginalApproval;wheel?:string}};
 const sameOriginal=(view:any,target:OriginalApproval)=>view?.listener?.state==='ready'&&
  view.session?.requestId===target.requestId&&view.source?.tabId===target.source.tabId&&
  view.source?.documentId===target.source.documentId&&view.source?.url===target.source.url;
 
-export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=null}:{webflowAuto?:WebflowAutoController|null;compact?:boolean;noticeView?:any}){
+const mainDiagnosticRoute:DiagnosticRoute={entry:'main',target:{}};
+
+export function WebflowAutoSettings({webflowAuto=null,compact=false,hidden=false,noticeView=null,navigation=null}:{webflowAuto?:WebflowAutoController|null;compact?:boolean;hidden?:boolean;noticeView?:any;navigation?:WorkspaceNavigation|null}){
  const bridge=useWebflowBridgeState(webflowAuto);
  const [panelOpen,setPanelOpen]=React.useState(false);
  const [taskFocus,setTaskFocus]=React.useState<string|null>(null);
@@ -390,10 +414,17 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
   return ()=>{active=false;};
  },[taskFocus,panelOpen]);
  const [tab,setTab]=React.useState('task');
- const [route,setRoute]=React.useState<DiagnosticRoute|null>(null);
+ const workspaceTabsRef=React.useRef<HTMLDivElement>(null);
+ const [diagnosticRoute,setRoute]=React.useState<DiagnosticRoute|null>(null);
+ const diagnosticsAvailable=webflowAuto?.diagnosticsAvailable;
+ const mainDiagnostics=navigation?.selected==='diagnostics';
+ const route=diagnosticsAvailable?
+  (diagnosticRoute?.entry==='main'&&!mainDiagnostics?null:diagnosticRoute)??(mainDiagnostics?mainDiagnosticRoute:null):null;
+ const drawerRoute=route?.entry==='main'?null:route;
  const [approvalTarget,setApprovalTarget]=React.useState<OriginalApproval|null>(null);
  const [wheel,setWheel]=React.useState<string>();
  const restoreRequest=React.useRef<string|undefined>(undefined);
+ const requestTrigger=React.useRef<HTMLElement|null>(null);
  const diagnosticPanel=React.useRef<HTMLDivElement>(null);
  const session=bridge.view?.session,receipt=bridge.view?.receipt;
  const source=bridge.view?.source;
@@ -404,11 +435,16 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
   const panel=diagnosticPanel.current;
   const active=panel?.ownerDocument.activeElement;
   if(!active||!panel?.contains(active)||!active.closest('[data-webflow-diagnostic-sensitive]'))return;
-  panel.querySelector<HTMLElement>('h4')?.focus();
+  (active.closest('#webflow-diagnostic-lookup')??panel).querySelector<HTMLElement>('h4')?.focus();
  },[]);
- const diagnostic=useDiagnostics(webflowAuto,route?.summary?.target??route?.target??null,repairDiagnosticFocus);
+ const inlineSummary=route?.entry==='main'?route.summary:undefined;
+ const diagnostic=useDiagnostics(webflowAuto,(inlineSummary?route?.target:route?.summary?.target??route?.target)??null,
+  repairDiagnosticFocus);
+ const inlineDiagnostic=useDiagnostics(webflowAuto,inlineSummary?.target??null,repairDiagnosticFocus);
+ const originalDiagnostic=inlineSummary?inlineDiagnostic:diagnostic;
  React.useLayoutEffect(()=>{
-  const heading=diagnosticPanel.current?.querySelector<HTMLElement>('h4');
+  if(route===mainDiagnosticRoute)return;
+  const heading=diagnosticPanel.current?.querySelector<HTMLElement>(route?.summary?'#webflow-diagnostic-reconciliation':'h4');
   heading?.focus({preventScroll:true});heading?.scrollIntoView?.({block:'nearest'});
  },[route]);
  React.useLayoutEffect(()=>{
@@ -416,14 +452,22 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
   if(!restoreRequest.current||!diagnostic.snapshot||route?.summary||!panel)return;
   const requestId=restoreRequest.current;
   restoreRequest.current=undefined;
+  const trigger=requestTrigger.current;
+  requestTrigger.current=null;
+  if(route?.entry==='main'&&trigger?.isConnected){trigger.focus();return;}
   if(panel.ownerDocument.activeElement?.id!=='webflow-diagnostics-heading')return;
   [...panel.querySelectorAll<HTMLButtonElement>('button')].find(button=>
    button.getAttribute('aria-label')==='查询原请求 '+requestId)?.focus();
  },[route,diagnostic.snapshot]);
+ React.useEffect(()=>{
+  if(mainDiagnostics)return;
+  if(diagnosticRoute?.entry==='main')setRoute(null);
+  if(!panelOpen){setWheel(undefined);restoreRequest.current=undefined;requestTrigger.current=null;}
+ },[mainDiagnostics,diagnosticRoute,panelOpen]);
  const [summary,setSummary]=React.useState('正在读取任务状态…');
- const leaveDiagnostics=()=>{setRoute(null);setWheel(undefined);restoreRequest.current=undefined;};
+ const leaveDiagnostics=()=>{setRoute(null);setWheel(undefined);restoreRequest.current=undefined;requestTrigger.current=null;};
  const closePanel=React.useCallback(()=>{
-  setPanelOpen(false);setRoute(null);setApprovalTarget(null);setWheel(undefined);restoreRequest.current=undefined;
+  setPanelOpen(false);setRoute(current=>current?.entry==='main'?current:null);setApprovalTarget(null);
  },[]);
  const openTask=(focus='current')=>{
   leaveDiagnostics();setApprovalTarget(null);setTab('task');setPanelOpen(true);setTaskFocus(focus);
@@ -433,6 +477,7 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
   else closePanel();
  };
  const openDiagnostics=(entry:DiagnosticRoute['entry'])=>{
+  if(!diagnosticsAvailable)return;
   const requestId=entry==='task'?diagnosticId(session?.requestId):undefined;
   const unavailable=entry==='task'&&(!verifiedSource||!session||Boolean(session.requestId&&!requestId));
   setApprovalTarget(null);setWheel(undefined);restoreRequest.current=undefined;
@@ -482,6 +527,7 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
   refresh();
   return ()=>{request.current++;edits.current++;locked.current=false;};
  },[refresh]);
+ if(hidden)return null;
  const task=snapshot?.tasks.find(row=>row.taskId===draft.taskId);
  const edit=(patch:Partial<typeof draft>)=>{
   invalidate();setError('');setDraft(current=>({...current,...patch}));
@@ -646,8 +692,8 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
    hidden={compact&&tab!=='task'} tabIndex={0}>
    {compact&&<div className="od-stack" style={{gap:'var(--space-2)',minWidth:0}}>
     <h4 id="webflow-current-task-heading" tabIndex={0} style={{margin:0,scrollMarginBlockStart:48}}>当前任务</h4>
-    <Button id="webflow-diagnostics-open" variant="quiet" style={{minHeight:40}}
-     onClick={()=>openDiagnostics('task')}>查看事件与诊断</Button>
+    {diagnosticsAvailable&&<Button id="webflow-diagnostics-open" variant="quiet" style={{minHeight:40}}
+     onClick={()=>openDiagnostics('task')}>查看事件与诊断</Button>}
    </div>}
    {approvalMismatch&&<div className="od-stack" role="status">
     <p className="od-note">原审批状态已变化，请重新核对原请求。</p>
@@ -800,13 +846,48 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
  const needsAttention=Boolean(session?.pendingAuto||session?.error||receipt?.execution==='unknown'||
   receipt?.delivery==='unknown'||bridge.view?.work?.state==='running');
  const original=route?.summary?.approval;
- const canOpenOriginal=route?.entry==='home'||Boolean(route?.target.requestId);
- const originalRow=diagnostic.snapshot?.requests.find(row=>row.requestId===original?.requestId);
+ const canOpenOriginal=route?.entry==='home'||route?.entry==='main'||Boolean(route?.target.requestId);
+ const originalRow=originalDiagnostic.snapshot?.requests.find(row=>row.requestId===original?.requestId);
  const canReview=original&&originalRow?.state==='pending-approval'&&sameOriginal(bridge.view,original)&&
   session?.pendingAuto&&(!receipt||receipt.requestId===original.requestId&&receipt.execution==='not-started'&&
   receipt.release==='not-started'&&!receipt.runId&&!receipt.resultId);
  const exitLabel=route?.entry==='task'?'返回当前任务':'查看当前任务／监听状态';
- const exitDiagnosticView=()=>route?.entry==='task'?backFromDiagnostics():openTask('recovery');
+ const openOriginalView=(focus:string)=>{
+  if(route?.entry==='main'){setTab('task');setPanelOpen(true);setTaskFocus(focus);}
+  else openTask(focus);
+ };
+ const exitDiagnosticView=()=>route?.entry==='task'?backFromDiagnostics():openOriginalView('recovery');
+ const reconciliation=route?.summary&&<WebflowDiagnosticReconciliation diagnostic={originalDiagnostic}
+  inline={Boolean(inlineSummary)} exitLabel={exitLabel} onExit={exitDiagnosticView}
+   onBack={()=>{
+    restoreRequest.current=route.summary?.target.requestId;
+    if(inlineSummary){setRoute(mainDiagnosticRoute);return;}
+    setWheel(route.summary?.wheel);setRoute({entry:route.entry,target:{...route.target,
+     documentAlias:route.summary?.target.documentAlias,stopOnContextChange:true}});
+   }} onApprove={canReview?()=>{
+    if(!originalDiagnostic.canQueryOriginal(original.requestId)||!sameOriginal(bridge.view,original))return;
+    openOriginalView('current');setApprovalTarget(original);
+   }:undefined}/>;
+ const diagnosticContent=route&&<div ref={diagnosticPanel} id="webflow-runtime-diagnostics"
+  role={route.entry==='main'?'tabpanel':undefined} aria-labelledby={route.entry==='main'?'webflow-tab-diagnostics':undefined}>
+  {route.summary&&!inlineSummary?reconciliation:<WebflowDiagnostics diagnostic={diagnostic} wheel={wheel} onWheel={setWheel}
+   mainPage={route.entry==='main'} reconciliation={inlineSummary?reconciliation:undefined}
+   backLabel={exitLabel} onBack={exitDiagnosticView} onRecovery={()=>openOriginalView('recovery')}
+   onScripts={route.entry==='main'&&navigation&&!navigation.blocked?()=>{
+    workspaceTabsRef.current?.querySelector<HTMLElement>('#webflow-tab-scripts')?.focus();
+    navigation.select('scripts');
+   }:undefined}
+   onRequest={canOpenOriginal?(requestId,selectedWheel)=>{
+    const documentAlias=diagnostic.snapshot?.probe.documentAlias;
+    if(!documentAlias||!diagnostic.canQueryOriginal(requestId))return;
+    const approval=verifiedSource&&session?.requestId===requestId?{requestId,source:verifiedSource}:undefined;
+    const active=diagnosticPanel.current?.ownerDocument.activeElement;
+    if(route.entry==='main'&&!route.summary)requestTrigger.current=active instanceof HTMLElement?active:null;
+    setRoute({...route,summary:{target:{requestId,documentAlias,stopOnContextChange:true},approval,wheel:selectedWheel}});
+   }:undefined}/>}
+ </div>;
+ const pendingShownInDiagnostics=mainDiagnostics&&session?.pendingAuto&&diagnostic.snapshot?.requests.some(row=>
+  row.requestId===session.requestId&&(row.state==='pending'||row.state==='pending-approval'));
  return <>
   <section className="od-stack" aria-label="Web Flow 运行状态" style={{gap:'var(--space-1)',padding:'var(--space-2) var(--od-page-gutter)',marginInline:'calc(0px - var(--od-page-gutter))',background:'var(--od-paper)',borderBottom:'1px solid var(--od-line)'} as React.CSSProperties}>
    <div className="od-toolbar" style={{flexWrap:'wrap',gap:'var(--space-2)',minWidth:0}}>
@@ -819,14 +900,14 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
      </p>
     </div>
     <div className="od-toolbar" style={{flexWrap:'wrap',maxWidth:'100%',gap:'var(--space-1)'}}>
-    <Button id="webflow-diagnostics-home" variant="quiet" aria-haspopup="dialog" aria-expanded={Boolean(route?.entry==='home')}
+    {diagnosticsAvailable&&!navigation&&<Button id="webflow-diagnostics-home" variant="quiet" aria-haspopup="dialog" aria-expanded={Boolean(route?.entry==='home')}
      aria-controls="webflow-runtime-panel" style={{minHeight:44}} onClick={event=>{
       event.currentTarget.focus();openDiagnostics('home');
-     }}>事件与诊断</Button>
+     }}>诊断</Button>}
     {switchControl}
     <div style={{position:'relative',flex:'none'}}>
      <IconButton id="webflow-runtime-open" label="运行与授权：当前任务、任务授权、使用说明"
-      title="运行与授权" aria-haspopup="dialog" aria-expanded={panelOpen&&!route}
+      title="运行与授权" aria-haspopup="dialog" aria-expanded={panelOpen&&!drawerRoute}
       aria-controls="webflow-runtime-panel" style={{minWidth:44,minHeight:44}} onClick={()=>setPanelOpen(true)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -838,7 +919,7 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
     </div>
     </div>
    </div>
-   {homeNotice&&<div className="od-toolbar" style={{flexWrap:'wrap',minWidth:0}}>
+   {homeNotice&&!pendingShownInDiagnostics&&<div className="od-toolbar" style={{flexWrap:'wrap',minWidth:0}}>
     <p id="webflow-home-notice" role="status" className={session?.error?'od-field-error':'od-note'}
      style={{margin:0,flex:'1 1 160px',overflowWrap:'anywhere',whiteSpace:'pre-wrap',
       color:session?.pendingAuto||receipt?.execution==='unknown'||receipt?.delivery==='unknown'?'var(--od-warning-ink)':undefined}}>{homeNotice}</p>
@@ -849,27 +930,14 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,noticeView=n
    </div>}
    {!panelOpen&&feedback}
   </section>
-  <WebflowRuntimePanel open={panelOpen} onClose={closePanel} onEscape={route?backFromDiagnostics:undefined}
-   title={route?'事件与诊断':'运行与授权'}>
-   <div hidden={Boolean(route)}>{content}</div>
-   {route&&<div ref={diagnosticPanel} id="webflow-runtime-diagnostics">
-    {route.summary?<WebflowDiagnosticReconciliation diagnostic={diagnostic} exitLabel={exitLabel} onExit={exitDiagnosticView}
-     onBack={()=>{
-      restoreRequest.current=route.summary?.target.requestId;
-      setWheel(route.summary?.wheel);setRoute({entry:route.entry,target:{...route.target,
-       documentAlias:route.summary?.target.documentAlias,stopOnContextChange:true}});
-     }} onApprove={canReview?()=>{
-      if(!diagnostic.canQueryOriginal(original.requestId)||!sameOriginal(bridge.view,original))return;
-      openTask();setApprovalTarget(original);
-     }:undefined}/>:<WebflowDiagnostics diagnostic={diagnostic} wheel={wheel} onWheel={setWheel}
-     backLabel={exitLabel} onBack={exitDiagnosticView} onRecovery={()=>openTask('recovery')}
-     onRequest={canOpenOriginal?(requestId,selectedWheel)=>{
-      const documentAlias=diagnostic.snapshot?.probe.documentAlias;
-      if(!documentAlias||!diagnostic.canQueryOriginal(requestId))return;
-      const approval=verifiedSource&&session?.requestId===requestId?{requestId,source:verifiedSource}:undefined;
-      setRoute({...route,summary:{target:{requestId,documentAlias,stopOnContextChange:true},approval,wheel:selectedWheel}});
-     }:undefined}/>}
-   </div>}
+  {navigation&&<WebflowNavigation {...navigation} tabsRef={workspaceTabsRef}/>}
+  {navigation&&!drawerRoute&&<div className="webflow-diagnostic-scroll" hidden={route?.entry!=='main'}>
+   {route?.entry==='main'?diagnosticContent:<div role="tabpanel" id="webflow-runtime-diagnostics" aria-labelledby="webflow-tab-diagnostics"/>}
+  </div>}
+  <WebflowRuntimePanel open={panelOpen} onClose={closePanel} onEscape={drawerRoute?backFromDiagnostics:undefined}
+   title={drawerRoute?'事件与诊断':'运行与授权'}>
+   <div hidden={Boolean(drawerRoute)}>{content}</div>
+   {drawerRoute&&diagnosticContent}
   </WebflowRuntimePanel>
  </>;
 }

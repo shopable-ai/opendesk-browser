@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRunHost} from '../../src/run-host.js';
+import {createCloudRunnerLoop} from '../../src/cloud-control/runner.js';
 import {encodeValue as controlEncode} from '../../src/framework/control/value.js';
 import {encodeValue} from '../../src/platform/page-port/codec.js';
 
@@ -118,6 +119,65 @@ test('lost manual admission releases only on a matching durable not-admitted rec
   await assert.rejects(host.start({...start,requestId:'second'}),{admissionRequestId:'second'});
   assert.deepEqual(starts,['original','second']);
   assert.deepEqual(fences,['original','original','original']);
+});
+
+test('offscreen V2 startup ACK loss releases the original B without starting its Worker or replaying',async t=>{
+  const events=[];
+  let run,slot,allowFresh=false;
+  const controller={
+    async startControllerRun({requestId}){
+      events.push(['start',requestId]);
+      if(requestId==='different-approved-request')throw Object.assign(Error('independent refusal'),{code:'E_PERMISSION'});
+      assert.equal(slot,undefined);
+      run={requestId,runId:'original-run',state:'running'};
+      slot=run.runId;
+      events.push(['create-b',run.runId]);
+      throw Object.assign(Error('start reply dropped'),{code:'E_EFFECT_UNKNOWN'});
+    },
+    async fenceControllerAdmission({requestId}){
+      assert.equal(requestId,run.requestId);
+      events.push(['fence',requestId]);
+      return {requestId,state:'admitted',run};
+    },
+    async finishControllerRun({runId,status,workerRetired}){
+      assert.equal(runId,slot);
+      assert.equal(workerRetired,true);
+      events.push(['finish',runId,status]);
+      run={...run,state:'stopped'};
+      return {run,result:{runId,resultId:'original-result'}};
+    },
+    async retireControllerTarget({runId}){
+      assert.equal(runId,slot);slot=undefined;
+      events.push(['release-b',runId]);
+      return {state:'released',releaseCount:1};
+    }
+  };
+  const client={...clientWithController(controller),cloud:{cloudStatus:async()=>({enabled:false})}};
+  const host=createRunHost({api,client,templateModuleFactory:null,
+    controllerFactory(){assert.fail('A request without its startup ACK must never launch a Worker');}});
+  const claim=requestId=>({requestId,reconcileAdmission:true,source:{kind:'draft',sourceUtf8:'return false;'},
+    params:{},target:{mode:'owned',url:'https://chatgpt.com/'}});
+  let originalClaimed=false;
+  const loop=createCloudRunnerLoop({client,host,webTasks:{
+    claim:async()=>{
+      if(slot)return null;
+      if(!originalClaimed){originalClaimed=true;return claim('original-request');}
+      return allowFresh?claim('different-approved-request'):null;
+    },
+    settle:async requestId=>events.push(['settle',requestId])
+  }});
+  t.after(()=>loop.dispose());
+  await assert.rejects(loop.tick(),{admissionRequestId:'original-request'});
+  assert.equal(slot,'original-run');
+  assert.equal(host.executionPending,true);
+  assert.equal(await loop.tick(),null);
+  assert.equal(slot,undefined);
+  assert.equal(host.executionPending,false);
+  assert.deepEqual(events,[['start','original-request'],['create-b','original-run'],['settle','original-request'],
+    ['fence','original-request'],['finish','original-run','stopped'],['release-b','original-run'],['settle','original-request']]);
+  allowFresh=true;
+  await assert.rejects(loop.tick(),{code:'E_PERMISSION'});
+  assert.deepEqual(events.slice(-2),[['start','different-approved-request'],['settle','different-approved-request']]);
 });
 
 test('lost admission releases its own local slot after revocation, without recovering or delivering the result', async t => {

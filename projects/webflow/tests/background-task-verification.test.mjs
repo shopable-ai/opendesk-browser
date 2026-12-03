@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {verifyChatGPTBackgroundTask} from '../../../src/native-agent/chatgpt-background-adapter.js';
+import {createChatGPTBackgroundAdapter,verifyChatGPTBackgroundTask} from '../../../src/native-agent/chatgpt-background-adapter.js';
 import {validateWebFlowTaskIntent} from '../../../src/native-agent/chatgpt-task-request.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
 import {storageError} from '../../../src/platform/storage/idb.js';
@@ -134,6 +134,32 @@ test('a fresh ordinary candidate initializes both real packaged Tasks before adm
   const identities=installed.map(row=>row.authorization);
   await f.verify();
   assert.deepEqual([...f.rows.values()].filter(row=>row.tag==='task-installed-v1').map(row=>row.authorization),identities);
+});
+
+test('simulation uses the real install verifier and never initializes its catalogue',async t=>{
+  const f=await fixture(t);
+  const adapter=createChatGPTBackgroundAdapter({api:{runtime:f.runtime},loadFoundation:async()=>f.broker});
+  const simulate=(taskId,args={...f.scope.args,showExecutionTab:false},extra={})=>adapter.simulate(JSON.stringify({
+    protocol:'webflow.task.intent.v2',candidateId:'preview-fixture',taskId,args,...extra}));
+  const snapshot=()=>[...f.storesByName].map(([name,rows])=>[name,[...rows].map(entry=>structuredClone(entry))]);
+  const before=snapshot();
+  assert.deepEqual((await simulate(f.scope.taskId)).match,{taskId:f.scope.taskId,version:f.installed.version});
+  assert.equal((await simulate('google.search.top3')).stages.at(-1).code,'E_TASK_NOT_INSTALLED');
+  assert.equal((await simulate('chatgpt.conversation.create',{prompt:'fixture',send:false},{returnMode:'none'})).stages.at(-1).code,
+    'E_TASK_NOT_INSTALLED');
+  assert.equal((await simulate('unknown.search.top3')).stages.at(-1).code,'E_WEBFLOW_TARGET_UNBOUND');
+  assert.deepEqual(snapshot(),before);
+
+  const key=installedKey(f.namespace,f.scope.taskId);
+  f.rows.set(key,{...f.installed,scriptId:taskScriptId('google.search.top3',f.installed.version)});
+  assert.equal((await simulate(f.scope.taskId)).stages.at(-1).code,'E_WEBFLOW_TARGET_BINDING');
+  f.rows.set(key,f.installed);
+  const candidate=f.rows.get(taskKey(f.namespace,f.scope.taskId,f.installed.version));
+  candidate.stage='candidate';
+  assert.equal((await simulate(f.scope.taskId)).stages.at(-1).code,'E_TASK_NOT_AVAILABLE');
+  candidate.stage='available';candidate.taskId='google.search.top3';
+  assert.equal((await simulate(f.scope.taskId)).stages.at(-1).code,'E_WEBFLOW_TARGET_BINDING');
+  assert.equal(f.storesByName.get('runs').size,0);
 });
 
 const healthQuery={protocol:WEB_TASK_PROTOCOL,kind:'diagnostics.snapshot',scope:'webflow'};

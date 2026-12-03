@@ -77,11 +77,12 @@ test('tool packer embeds a declared local image in HTML and CSS',async()=>{
 test('portable Sidebar Tool builds to candidate first and only explicit verified promotion updates one project JSON',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'opendesk-tool-distribution-'));
   const id='bundle-sync-test',version='1.0.0';
-  const projectBundle=join(dir,id+'.opendesk-tool.json');
+  const packageFilename='renamed-tool.opendesk-tool.json';
+  const projectBundle=join(dir,packageFilename);
   const candidate=join(dir,'temporary','candidate.json');
   const artifactDir=join('artifacts','sidebar-tools',id);
   try{
-    const config={id,version,title:'测试安装包',description:'发行文件一致性',capabilities:[],
+    const config={id,version,packageFilename,title:'测试安装包',description:'发行文件一致性',capabilities:[],
       files:{html:'index.html',css:'style.css',js:'main.js'},assets:[]};
     await Promise.all([
       writeFile(join(dir,'tool.config.json'),JSON.stringify(config)),
@@ -94,12 +95,14 @@ test('portable Sidebar Tool builds to candidate first and only explicit verified
     await assert.rejects(buildSidebarTool(dir,{out:projectBundle}),/do not write an untested installable JSON/);
     const aliasedProject=join(dir,'tool-alias');
     await symlink(dir,aliasedProject);
-    await assert.rejects(buildSidebarTool(dir,{out:join(aliasedProject,id+'.opendesk-tool.json')}),
+    await assert.rejects(buildSidebarTool(dir,{out:join(aliasedProject,packageFilename)}),
       /do not write an untested installable JSON/);
     assert.equal(staged.installed,false);
     assert.equal(await readFile(projectBundle,'utf8'),'LAST_KNOWN_GOOD',
       'normal build never overwrites the installable project package');
-    assert.equal((await buildSidebarTool(dir)).projectOutput,undefined);
+    const defaultBuild=await buildSidebarTool(dir);
+    assert.equal(defaultBuild.projectOutput,undefined);
+    assert.ok(defaultBuild.output.endsWith('/'+packageFilename));
     assert.equal(await readFile(projectBundle,'utf8'),'LAST_KNOWN_GOOD');
     await assert.rejects(checkSidebarToolProjectPackage(dir),/differs from current source/);
     await assert.rejects(promoteSidebarToolPackage(dir,{from:join(dir,'missing.json')}),/ENOENT/);
@@ -117,6 +120,7 @@ test('portable Sidebar Tool builds to candidate first and only explicit verified
     await writeFile(projectBundle,serializeSidebarToolPackage({...example,id,version:'0.9.0'}));
     const promoted=await promoteSidebarToolPackage(dir,{from:candidate});
     assert.equal(promoted.status,'PROJECT_PACKAGE_PROMOTED');
+    assert.equal(promoted.id,id,'the filename does not change the installed identity');
     assert.equal(promoted.output,await realpath(projectBundle));
     assert.equal(await readFile(projectBundle,'utf8'),await readFile(candidate,'utf8'));
     assert.equal((await checkSidebarToolProjectPackage(dir)).sha256,promoted.sha256);
@@ -130,6 +134,9 @@ test('portable Sidebar Tool builds to candidate first and only explicit verified
     await assert.rejects(promoteSidebarToolPackage(dir,{from:candidate}),/regular file/);
     assert.equal(await readFile(join(dir,'main.js'),'utf8'),'void 1;',
       'refusing a symlink cannot write through it');
+    config.packageFilename='../renamed-tool.opendesk-tool.json';
+    await writeFile(join(dir,'tool.config.json'),JSON.stringify(config));
+    await assert.rejects(buildSidebarTool(dir,{out:candidate}),/invalid packageFilename/);
   }finally{
     await rm(dir,{recursive:true,force:true});
     await rm(artifactDir,{recursive:true,force:true});

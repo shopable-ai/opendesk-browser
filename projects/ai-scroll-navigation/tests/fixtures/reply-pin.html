@@ -14,6 +14,9 @@
   [data-client-defined-widget],[data-chatgpt-search-unit-key],#role-only{min-height:1300px;background:#7799bb18}
   #mixed{padding:250px 0}
   article header{padding:6px;background:#7799bb22}
+  [data-testid="chatgpt-writing-block"]{overflow:clip}
+  #wrapped-writing header{position:sticky;top:52px;background:Canvas}
+  #wrapped-writing [contenteditable]{min-height:1250px}
   form{position:sticky;bottom:0;margin:auto;width:min(95%,700px);height:82px;background:Canvas;z-index:20;padding:8px}
   textarea{width:100%;height:58px}
 </style>
@@ -44,6 +47,16 @@
     <div id="nested-writing" data-client-defined-widget="writing_block">回复内的长写作块</div>
     写作块后的回复正文
   </div></article>
+  <article data-testid="conversation-turn-6" data-talvt-turn-state="complete">
+    <div data-content-search-unit-key="six:assistant">
+      <div id="wrapped-writing" data-client-defined-widget="writing_block">
+        <div data-testid="chatgpt-writing-block"><div>
+          <header><button type="button" aria-label="打开编辑器">编辑</button></header>
+          <div role="textbox" contenteditable="true">新版写作块</div>
+        </div></div>
+      </div>
+    </div>
+  </article>
 </div><form data-chatgpt-composer data-composer-placement="thread"><textarea aria-label="原生输入框"></textarea></form></div></main>
 <script type="module">
   import {installJumpToTop} from '../../src/conversation.js';

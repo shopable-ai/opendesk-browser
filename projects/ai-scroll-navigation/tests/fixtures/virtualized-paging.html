@@ -13,6 +13,12 @@
 <main role="region" aria-label="对话" data-app-action-timeline-scroll>
   <div id="timeline"></div>
 </main>
+<aside style="position:fixed;right:12px;top:12px;width:165px;background:white">
+  <div id="comparison" aria-label="对照滚动区" style="height:48px;overflow:auto">
+    <div style="height:400px">保持此区域的独立滚动位置</div>
+  </div>
+  <textarea id="qa-draft" aria-label="测试草稿" rows="2" cols="18"></textarea>
+</aside>
 <script type="module">
   import {installFloatingNavigation} from '../../src/floating-navigation.js';
   import {resolveConfiguredConversation} from '../../src/site-configuration.js';

@@ -6,7 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {
   createSidebarToolPackage,encodeSidebarToolPackage,buildSidebarTool,
-  promoteSidebarToolPackage,checkSidebarToolProjectPackage
+  promoteSidebarToolPackage,checkSidebarToolProjectPackage,sidebarToolPackageFilename
 } from './build-sidebar-tool.mjs';
 import {validateSidebarToolPackage} from '../src/ui/sidebar-tools/package.js';
 import {decideSidebarAppUpdate} from './app-update-plan.mjs';
@@ -47,8 +47,8 @@ function installAdvice(id,output,version,sha){
   console.log('  若修改了 trusted/ 网页悬浮层、SW/Host，JSON 更新不包含这些代码；');
   console.log('  请由 Browser 维护者单独更新插件本体，再刷新目标网页。');
 }
-async function readPrevious(project,id){
-  const target=join(project,id+'.opendesk-tool.json');
+async function readPrevious(project,config){
+  const target=join(project,sidebarToolPackageFilename(config));
   let info;
   try{info=await lstat(target)}catch(error){if(error.code==='ENOENT')return null;throw error;}
   if(!info.isFile()||info.isSymbolicLink())fail('E_APP_PACKAGE','formal package must be a regular file');
@@ -95,7 +95,7 @@ async function updateApp(id,{check=false}={}){
   const configFile=join(project,'tool.config.json');
   const original=await readFile(configFile,'utf8'),config=JSON.parse(original);
   if(config.id!==id)fail('E_APP_IDENTITY','tool.config.json ID differs from project ID');
-  const previous=await readPrevious(project,id);
+  const previous=await readPrevious(project,config);
   const proposed=await createSidebarToolPackage(project);
   const before=encodeSidebarToolPackage(proposed);
   const decision=decideSidebarAppUpdate({previous:previous?.pkg,proposed,bytesEqual:previous?.bytes.equals(before)??false});

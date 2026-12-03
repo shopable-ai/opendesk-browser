@@ -55,6 +55,14 @@ test('five-field V1 and four-field V2 preserve duplicate-key, size and schema re
     {code:'E_BRIDGE_SCHEMA'});
 });
 
+test('V2 preserves scalar text exactly and refuses lone surrogates before review',()=>{
+  const parse=prompt=>validateWebFlowTaskIntentV2(JSON.stringify({...v2,
+    taskId:'chatgpt.conversation.create',args:{prompt,send:false},returnMode:'none'}));
+  for(const prompt of ['\uD800','\uDC00'])assert.throws(()=>parse(prompt),{code:'E_BRIDGE_SCHEMA'});
+  const prompt='  首行\n\n\uFFFD\uD83D\uDE03  ';
+  assert.equal(parse(prompt).args.prompt,prompt);
+});
+
 test('V2 PREPARE-only remains a separate trusted policy, not an intent authorization',()=>{
   const prepare={...v2,taskId:'chatgpt.conversation.create',args:{prompt:'Hello B',phase:'prepare'}};
   assert.equal(validateWebFlowTaskIntentV2(JSON.stringify(prepare)).args.phase,'prepare');

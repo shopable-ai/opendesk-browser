@@ -83,6 +83,7 @@ const foundation = createFoundationBroker({api:chrome, ports:hostPorts,downloadE
   projectPageTaskResult:projectSubagentPageTaskResult,
   withTaskRunRecovery:(work,options)=>withWebflowTaskRunRecovery(chrome,work,options),
   withControllerAdmission:bridgeTriggerGate.withControllerAdmission,
+  verifyOffscreenAdmissionFence:(request,sender)=>webTaskIngress.verifyOffscreenAdmissionFence(request,sender),
   // The existing extension SW is the only trusted reader. Controller and page
   // sandboxes receive only the exact file they are authorized to upload.
   readMediaAsset: assetId => createWebflowMediaVault({extensionId:chrome.runtime.id,
@@ -199,7 +200,8 @@ const cloudRunnerLifecycle=createCloudRunnerLifecycle({api:chrome,
   hasPendingWebTasks:bridgeTriggerGate.hasPendingWebTasks});
 const ensureCloudRunner=broker=>cloudRunnerLifecycle.reconcile(broker);
 webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,
-  loadFoundation:()=>foundation,ensureRunner:async()=>ensureCloudRunner(await foundation)});
+  loadFoundation:()=>foundation,ensureRunner:async()=>ensureCloudRunner(await foundation),
+  developerDiagnostics:typeof __OPENDESK_BROWSER_EDITION__!=='undefined'&&__OPENDESK_BROWSER_EDITION__==='developer'});
 // Compile-time first-party business registration. No sandbox or AI-provided
 // registry entry can acquire the SW's privileged approval boundary.
 const reviewedWebTaskBusinessHandlers=Object.freeze([

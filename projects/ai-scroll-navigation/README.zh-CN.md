@@ -1,5 +1,11 @@
 # AI 对话滚动导航 · AI Chat Scroll Navigation
 
+## 当前导航验收入口（2026-12-03）
+
+在「扩展 → AI 对话滚动导航 → 导航设置」管理方向、轮次数字和 ChatGPT 固定回复定位；「管理自定义网站」管理已保存的站点规则。「查看内置网站」列出 ChatGPT、DeepSeek、Gemini。控制与自定义授权均沿用原扩展入口。默认方向和前后轮开启，数字和固定回复组关闭；以成功的可信配置读回为准。
+
+[当前目标与验收清单](GOAL.md#当前产品目标与关键验收2026-12-03)包含设置读回、开关效果、会话切换、草稿保护、窄窗口及键盘；[三轮验收](三轮导航验收.zh-CN.md#2026-12-03-三轮复跑和验收)提供实点和读数步骤。目录内 **1.0.25/r71** 含同期写作块兼容改动。本轮项目和浏览器夹具结果、真站门禁及历史失败见[工作记录](../../docs/framework/workstreams/ai-conversation-ui-acceptance-20261203.md)。以下版本、预装及真站证据各保留其原时点。
+
 **随 OpenDesk Browser 内置并默认预装。** 当前已批准的预装版本 **0.4.10/r14** 仍会在 ChatGPT 注入旧网页设置。项目的 [Page JSON](ai-scroll-navigation.opendesk-page.json) 是仓库冻结包；R4.3 另用两次独立构建核对 **1.0.24/r48** 候选的字节一致，并在隔离 Chrome 通过原安装审阅升级，发行仍保持阻断。滚动导航继续使用 Chrome 的网站访问权限和「允许用户脚本」开关。升级 Browser 不会替换已有安装，也不会恢复主动停用或卸载的程序。
 
 发布维护：通过正式验收的新版本，在更新 [Page 发行状态](../../official-pages/sources.json) 时，同步保存原安装包字节并更新 [预装版本记录](../../official-pages/preinstalled/opendesk.ai-scroll-navigation/release.json)。构建器核对 SHA-256 及项目包字节；仅生成新候选时继续保留已批准预装包。

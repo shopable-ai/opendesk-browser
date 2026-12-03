@@ -529,6 +529,78 @@ test('Sidebar URL changing during revision pinning fails durably and releases th
   assert.equal(f.calls.length,0);
 });
 
+test('an internal approval fence crossing during pinning rolls back owned Controller admission', async () => {
+  const f=await fixture(), revision=await f.commit(), pin=f.storage.pinScriptRevision;
+  const request={requestId:crypto.randomUUID(),scriptId:'script',revision:revision.revision,
+    contentHash:revision.contentHash,paramsWire:encodeValue({}),target:{mode:'owned',url:'https://a.example/'},
+    deadlineAt:Date.now()+30000};
+  let approvalExpired=false,checks=0;
+  f.storage.pinScriptRevision=async(...args)=>{
+    const pinned=await pin(...args);
+    approvalExpired=true;
+    return pinned;
+  };
+  const expired=Object.assign(new Error('Original approval expired'),{code:'E_BRIDGE_TIMEOUT'});
+  const assertAdmission=()=>{checks++;if(approvalExpired)throw expired;};
+  const committedWrites=f.storage.writes.length;
+  await assert.rejects(f.authority.startControllerRun(request,f.sender,assertAdmission),error=>error===expired);
+  assert.equal(checks,2);
+  assert.equal(f.storage.writes.length,committedWrites);
+  assert.equal(f.calls.length,0);
+  assert.equal((await f.authority.snapshotControllerRun({},f.sender)).slotAvailable,true);
+});
+
+test('a late commit acknowledgement retires the original Controller admission before owned tab creation', async () => {
+  const f=await fixture(), revision=await f.commit(), transaction=f.storage.transaction;
+  const request={requestId:crypto.randomUUID(),scriptId:'script',revision:revision.revision,
+    contentHash:revision.contentHash,paramsWire:encodeValue({}),target:{mode:'owned',url:'https://a.example/'},
+    deadlineAt:Date.now()+30000};
+  let approvalExpired=false;
+  f.storage.transaction=async(...args)=>{
+    const result=await transaction(...args);
+    if(result?.run?.requestId===request.requestId&&result.run.state==='preparing')approvalExpired=true;
+    return result;
+  };
+  const expired=Object.assign(new Error('Original approval expired before commit acknowledgement'),{code:'E_BRIDGE_TIMEOUT'});
+  await assert.rejects(f.authority.startControllerRun(request,f.sender,()=>{if(approvalExpired)throw expired;}),
+    error=>error===expired&&typeof error.runId==='string');
+  assert.equal(f.calls.length,0);
+  const snapshot=await f.authority.snapshotControllerRun({requestId:request.requestId},f.sender);
+  assert.equal(snapshot.run.runId,expired.runId);
+  assert.equal(snapshot.run.state,'failed');
+  assert.equal(snapshot.run.retirementState,'released');
+  assert.equal(snapshot.results.length,1);
+  assert.equal(snapshot.slotAvailable,true);
+});
+
+test('the Authority preserves the original Run and retires B when the source closes before its first navigation',async()=>{
+  const f=await fixture(),revision=await f.commit(),create=f.api.tabs.create;
+  const request={requestId:crypto.randomUUID(),scriptId:'script',revision:revision.revision,
+    contentHash:revision.contentHash,paramsWire:encodeValue({}),target:{mode:'owned',url:'https://a.example/'},
+    deadlineAt:Date.now()+30000};
+  let closed=false;
+  f.api.tabs.create=async options=>{
+    const tab=await create(options);
+    closed=true;
+    return tab;
+  };
+  const denied=Object.assign(new Error('Original source closed before startup was authorized'),{code:'E_BRIDGE_REVOKED'});
+  await assert.rejects(f.authority.startControllerRun(request,f.sender,phase=>{
+    if(closed){assert.equal(phase,'startup');throw denied;}
+  }),error=>error===denied&&typeof error.runId==='string');
+  assert.deepEqual(f.calls.map(call=>call.method),['create','remove']);
+  const snapshot=await f.authority.snapshotControllerRun({requestId:request.requestId},f.sender);
+  assert.equal(snapshot.run.runId,denied.runId);
+  assert.equal(snapshot.results[0].resultId,snapshot.run.resultId);
+  assert.equal(snapshot.results[0].outcome.error.code,denied.code);
+  assert.equal(snapshot.slotAvailable,true);
+  const intent=f.storage.writes.findLast(entry=>entry.value?.tag==='controller-target-create').value;
+  assert.equal(intent.navigationState,'not-dispatched');
+  assert.equal(intent.navigationSubmissionCount,0);
+  assert.deepEqual(await f.authority.retireControllerTarget({runId:denied.runId},f.sender),{state:'released',releaseCount:1});
+  assert.deepEqual(f.calls.map(call=>call.method),['create','remove']);
+});
+
 test('persistent history presents the latest task by creation time rather than storage key order',async()=>{
   const f=await fixture(), revision=await f.commit(), first=await f.start(revision);
   await f.finish(first);await f.authority.retireControllerTarget({runId:first.runId},f.sender);
@@ -541,6 +613,12 @@ test('persistent history presents the latest task by creation time rather than s
   });
   const snapshot=await f.authority.snapshotControllerRun({},f.sender);
   assert.deepEqual(snapshot.runs.map(run=>run.runId),[second.runId,first.runId]);
+  for(const reference of [{runId:first.runId},{requestId:snapshot.runs[1].requestId}]){
+    const selected=await f.authority.snapshotControllerRun(reference,f.sender);
+    assert.equal(selected.run.runId,first.runId);
+    assert.deepEqual(selected.runs.map(run=>run.runId),[first.runId]);
+    assert.deepEqual(selected.results.map(result=>result.runId),[first.runId]);
+  }
 });
 
 function packagedFailureReply(f, transform = reply => reply) {

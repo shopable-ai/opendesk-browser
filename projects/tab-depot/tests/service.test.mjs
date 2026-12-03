@@ -791,10 +791,10 @@ test('an unverified menu setting does not register an enabled menu', async () =>
 
 test('collection confirms a lost storage acknowledgement by reading the persisted batch', async () => {
   const {dispatch, start} = fixture({tabs: [tab(1, 0)], writeMode: 'lose-ack'});
-  const {batches, saved} = await dispatch('collect', {name: '工作资料'});
+  const {batches, saved} = await dispatch('collect');
   assert.equal(saved, 1);
   assert.equal(batches[0].at, now);
-  assert.equal(batches[0].name, '工作资料');
+  assert.equal(Object.hasOwn(batches[0], 'name'), false);
   assert.deepEqual(batches[0].pages, [{title: 'Tab 1', url: urlFor(1)}]);
   assert.deepEqual((await dispatch('read', undefined, {target: start()})).batches, batches);
 });
@@ -917,14 +917,14 @@ test('collection creates its own directory and leaves legacy empty records renam
   assert.deepEqual(opens, []);
 });
 
-test('named collection writes a new directory with its pages and leaves source tabs intact', async () => {
+test('collection ignores a retired name field and leaves source tabs intact', async () => {
   const f = fixture({archive: storedArchive});
   const sourceTabs = structuredClone(f.browser.liveTabs);
   const {batchId, batches, saved, skipped} = await f.dispatch('collect',
     {scope: 'left', includeCurrent: true, name: '  研究资料  '});
   assert.notEqual(batchId, storedBatch.id);
   assert.deepEqual({saved, skipped}, {saved: 2, skipped: 0});
-  assert.deepEqual(batches, [{id: batchId, at: now, scope: 'left', name: '研究资料',
+  assert.deepEqual(batches, [{id: batchId, at: now, scope: 'left',
     pages: [10, 11].map(id => ({title: 'Tab ' + id, url: urlFor(id)}))}, storedBatch]);
   assert.deepEqual(f.store.get(TAB_SHELF_STORE), {...storedArchive, batches, menuError: null});
   assert.deepEqual(effects(f), [['write archive'], ['read archive']]);
@@ -932,39 +932,40 @@ test('named collection writes a new directory with its pages and leaves source t
   assert.deepEqual(f.opens, []);
 });
 
-test('omitted and blank collection names keep automatic naming', async () => {
+test('each collection creates a distinct automatically named directory', async () => {
   const {dispatch, store} = fixture();
-  for (const payload of [{}, {name: ''}, {name: ' \t\n '}]) {
-    const {batches} = await dispatch('collect', payload);
-    assert.equal(Object.hasOwn(batches[0], 'name'), false);
-  }
+  const first = await dispatch('collect', {scope: 'window'});
+  const second = await dispatch('collect', {scope: 'window'});
+  assert.notEqual(first.batchId, second.batchId);
   const {batches} = store.get(TAB_SHELF_STORE);
-  assert.equal(batches.length, 3);
+  assert.deepEqual(batches.map(batch => batch.id), [second.batchId, first.batchId]);
   assert.ok(batches.every(batch => !Object.hasOwn(batch, 'name')));
 });
 
-test('collection rejects invalid names and duplicates of manual and automatic names before writing', async () => {
+test('renaming rejects invalid names and duplicates of manual and automatic names before writing', async () => {
   const named = {...storedBatch, id: 'named-batch', name: 'Projects'};
-  const archive = {...storedArchive, batches: [named, storedBatch]};
+  const target = {...storedBatch, id: 'rename-target', name: 'Before'};
+  const archive = {...storedArchive, batches: [named, storedBatch, target]};
   const f = fixture({archive});
-  for (const name of [null, false, 0, {}, [], 'a'.repeat(FOLDER_NAME_LIMIT + 1), ' projects ', 'EXAMPLE.TEST']) {
-    await assert.rejects(f.dispatch('collect', {name}), {code: 'E_FOLDER_NAME'});
+  for (const name of [null, false, 0, {}, [], ' ', 'a'.repeat(FOLDER_NAME_LIMIT + 1), ' projects ', 'EXAMPLE.TEST']) {
+    await assert.rejects(f.dispatch('renameFolder', {batchId: target.id, revision: null, name}), {code: 'E_FOLDER_NAME'});
   }
   assert.deepEqual(f.store.get(TAB_SHELF_STORE), archive);
   assert.deepEqual(effects(f), []);
 });
 
-test('named collection at capacity evicts an automatic directory and protects named directories', async () => {
+test('collection at capacity evicts an automatic directory and protects named directories', async () => {
   const named = Array.from({length: RECENT_LIMIT - 1}, (_, index) =>
     ({...storedBatch, id: 'named-' + index, name: '目录 ' + index}));
   const archive = {...storedArchive, batches: [...named.slice(0, -1), storedBatch, named.at(-1)]};
   const f = fixture({archive});
-  const {batches} = await f.dispatch('collect', {name: '工作资料'});
-  assert.equal(batches[0].name, '工作资料');
+  const {batches, batchId} = await f.dispatch('collect');
+  assert.equal(batches[0].id, batchId);
   assert.deepEqual(batches.slice(1), named);
-  await assert.rejects(f.dispatch('collect', {name: '新目录'}), {code: 'E_TAB_SHELF_LIMIT'});
-  assert.deepEqual(f.store.get(TAB_SHELF_STORE).batches, batches);
   assert.deepEqual(effects(f), [['write archive'], ['read archive']]);
+  const renamed = await f.dispatch('renameFolder', {batchId, revision: null, name: '工作资料'});
+  await assert.rejects(f.dispatch('collect'), {code: 'E_TAB_SHELF_LIMIT'});
+  assert.deepEqual(f.store.get(TAB_SHELF_STORE).batches, renamed.batches);
 });
 
 test('opening an entire directory verifies all tabs before consuming it, while a single page leaves it intact', async () => {

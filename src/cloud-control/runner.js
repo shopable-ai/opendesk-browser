@@ -3,6 +3,7 @@
 export function createCloudRunnerLoop({client,host,webTasks,schedule=setTimeout,unschedule=clearTimeout,log=console.warn}={}){
   if(!client?.cloud||typeof host?.start!=='function')throw Error('E_CLOUD_RUNNER_CONTRACT');
   let disposed=false,claiming=false,started=false,timer=null,shutdownPromise,preferApp=true,preferWeb=true;
+  let uncertainWebAdmission;
   async function appRequest(){
     if(typeof client.request!=='function')return null;
     const {fires=[]}=await client.request('listDueSchedules',{profile:'app-service'});
@@ -38,7 +39,11 @@ export function createCloudRunnerLoop({client,host,webTasks,schedule=setTimeout,
       const admitted=await host.start(request);
       await host.completion;
       return admitted;
-    }catch(error){failed=true;throw error;}
+    }catch(error){
+      failed=true;
+      if(error?.admissionRequestId===request.requestId)uncertainWebAdmission=request.requestId;
+      throw error;
+    }
     finally{
       // Reconcile even a lost start ACK; never retry admission or execute here.
       try{await webTasks.settle(request.requestId);}
@@ -49,9 +54,18 @@ export function createCloudRunnerLoop({client,host,webTasks,schedule=setTimeout,
     }
   }
   async function tick(){
-    if(disposed||claiming||host.executionPending)return null;
+    if(disposed||claiming||host.executionPending&&!uncertainWebAdmission)return null;
     claiming=true;
     try{
+      if(uncertainWebAdmission){
+        const requestId=uncertainWebAdmission;
+        const receipt=await host.reconcileControllerAdmission(requestId);
+        if(receipt?.requestId===requestId&&!host.executionPending){
+          uncertainWebAdmission=undefined;
+          if(!disposed)await webTasks.settle(requestId);
+        }
+        return null;
+      }
       // Read original consumed identities after a worker restart or lost ACK.
       // Reconciliation never reclaims them or starts another Controller.
       if(webTasks?.reconcile){

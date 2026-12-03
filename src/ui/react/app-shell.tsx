@@ -93,6 +93,22 @@ export function SidebarAppShell({
   const localeOpen=Boolean(extensionProps.toolbarModel?.localeManager);
   const toolDisplay=toolSnapshot.fields['sidebar-tool-display'];
   const webflowControlsVisible=activeTab==='tools'&&!isPanelPreview&&!localeOpen&&!providerSettingsOpen;
+  const section=toolSnapshot.fields['sidebar-tool-header-actions']?.data;
+  const sectionOwner=webflowControlsVisible&&toolDisplay?.data?.toolId==='webflow'&&section?.sectionOwner||null;
+  const [diagnosticOwner,setDiagnosticOwner]=React.useState(null);
+  React.useEffect(()=>{
+    if(diagnosticOwner!==sectionOwner)setDiagnosticOwner(null);
+  },[sectionOwner,diagnosticOwner]);
+  const webflowNavigation=sectionOwner&&webflowAuto?.diagnosticsAvailable?{
+    selected:diagnosticOwner===sectionOwner?'diagnostics':section.section,
+    blocked:section.sectionBlocked,
+    select(key:string){
+      if(key==='diagnostics'){setDiagnosticOwner(sectionOwner);return;}
+      if(section.sectionBlocked&&key!==section.section)return;
+      setDiagnosticOwner(null);
+      if(key!==section.section)toolView.dispatch('sidebar-tool-header-actions','activate',{actionId:key,scope:section.scope});
+    }
+  }:null;
   const webflowSettings=<WebflowLocalCodexSettings webflowAuto={webflowAuto} display={toolDisplay}
     visible={pageSurface==='app'||webflowControlsVisible} onOpenNativeSettings={onOpenNativeSettings}/>;
   const siteAccess=developerSnapshot.fields['site-access-status'];
@@ -153,8 +169,9 @@ export function SidebarAppShell({
             </section>
           </div>
           {toolView&&<ToolHost view={toolView} renderNotifications={false} concealed={activeTab==='tools'&&(isPanelPreview||localeOpen)}
+            workspaceTab={webflowNavigation?{hidden:webflowNavigation.selected==='diagnostics',labelledBy:'webflow-tab-'+section.section}:null}
             trustedControls={<WebflowAutoControls webflowAuto={webflowAuto} noticeView={toolView}
-              display={toolDisplay} visible={webflowControlsVisible}/>}
+              display={toolDisplay} visible={webflowControlsVisible} navigation={webflowNavigation}/>}
             trustedSettingsControls={webflowSettings}
             debugPreview={activeTab==='app-debug'&&isPanelPreview} onStopDebug={onStopAppDebug} locale={uiLocale}
             active={activeTab==='tools'||activeTab==='app-debug'}/>}

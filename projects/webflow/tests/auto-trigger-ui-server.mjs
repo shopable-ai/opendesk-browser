@@ -9,7 +9,7 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 const root=new URL('../../../',import.meta.url).pathname;
-export async function createWebflowUIFixture({selfContained=false,appRevision=null,sourceRevision=null,sourcePatches=[]}={}){
+export async function createWebflowUIFixture({selfContained=false,appRevision=null,sourceRevision=null,sourcePatches=[],diagnostics=false}={}){
 const isFrozenSource=path=>path.startsWith('src/')||/^projects\/[^/]+\/trusted\//.test(path)||path==='projects/webflow/tool.config.json';
 const readSource=async path=>{
  let contents=sourceRevision&&isFrozenSource(relative(root,path))?
@@ -21,6 +21,8 @@ const readSource=async path=>{
  return contents;
 };
 const config=JSON.parse(await readSource(resolve(root,'projects/webflow/tool.config.json')));
+const diagnosticTask=diagnostics?JSON.parse(await readSource(resolve(root,
+ 'task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json'))):null;
 const appSources=new Map(await Promise.all(['main.js','model.js','style.css'].map(async name=>
  ['/app/'+name,appRevision?execFileSync('git',['show',appRevision+':projects/webflow/src/ui/'+name],{cwd:root,encoding:'utf8'}):await readFile(new URL('../src/ui/'+name,import.meta.url),'utf8')])));
 const appRuntime=await build({stdin:{contents:`import * as React from 'react';
@@ -57,6 +59,7 @@ import {createSidebarToolsView} from './src/ui/sidebar-tools-view.js';
 import {normalizeToolNavigation} from './src/sidebar-tools/navigation-state.js';
 import {createChatGPTFixedBridgeHost} from './src/native-agent/chatgpt-fixed-bridge-host.js';
 import {createChatGPTBridgeTriggerLedger} from './src/native-agent/chatgpt-bridge-trigger-gate.js';
+${diagnostics?" import {addDiagnosticFixture} from './projects/webflow/tests/fixtures/diagnostic-ui.mjs';":""}
 const pin=${JSON.stringify(config.delegatedTasks[0])};
 const installation={...pin,scriptId:'task:'+pin.taskId+':'+pin.version,revision:1,
  installationId:'fixture-only-install',generation:1};
@@ -104,6 +107,7 @@ const webflowAuto={...bridge,readBridgeState:async()=>{
  if(invalid)snapshot.tasks=snapshot.tasks.map(row=>({...row,installation:{...row.installation,generation:2}}));
  return snapshot;
 }};
+${diagnostics?'addDiagnosticFixture(webflowAuto,'+JSON.stringify({manifest:diagnosticTask.manifest,manifestHash:diagnosticTask.manifestHash})+');':''}
 ${selfContained?`const approvedScope={taskId:pin.taskId,targetUrl:'https://www.baidu.com/',args:{query:'OpenDesk Browser',limit:3},
  installation:Object.fromEntries(['version','manifestHash','contentHash','scriptId','revision','installationId','generation'].map(key=>[key,installation[key]]))};
 await ledger.approveAuto(approvedScope);
@@ -245,7 +249,8 @@ return {applicationHtml,appRuntime:appRuntime.outputFiles[0].contents,appSources
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-const {appRuntime,appSources,sdk,js,css}=await createWebflowUIFixture();
+const diagnostics=process.argv.includes('--diagnostics');
+const {appRuntime,appSources,sdk,js,css}=await createWebflowUIFixture({diagnostics});
 const server=createServer((req,res)=>{
  if(req.url==='/application'){
   res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -261,7 +266,7 @@ const server=createServer((req,res)=>{
  if(appSources.has(req.url)){res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');res.end(appSources.get(req.url));return;}
  if(req.url==='/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(js);return;}
  if(req.url==='/style.css'){res.setHeader('Content-Type','text/css');res.end(css);return;}
- if(req.url!=='/'){res.writeHead(404);res.end();return;}
+ if(new URL(req.url,'http://127.0.0.1').pathname!=='/'){res.writeHead(404);res.end();return;}
  res.setHeader('Content-Type','text/html; charset=utf-8');
  res.end(`<!doctype html><html lang="zh-CN" data-opendesk-tab="tools"><head><title>Web Flow 自动运行 · 组件验证</title>
  <link rel="stylesheet" href="/style.css"><style>html,body{height:100%;margin:0}body{display:flex;flex-direction:column}</style></head><body>

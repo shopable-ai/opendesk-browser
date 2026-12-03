@@ -16,10 +16,12 @@ const taskId='chatgpt.conversation.create';
 const release=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version==='0.2.2');
 const failed=(error,fallback)=>({state:'failed',code:error?.code||fallback});
 
-async function readApplication(api){
+export const WEBFLOW_REGISTRATION_KEYS=Object.freeze([SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_ENABLE_STORE,
+  TOOL_CLEANUP_STORE,TOOL_REVOCATION_EPOCHS_STORE]);
+
+export async function readWebFlowApplication(api){
   try{
-    const saved=await api.storage.local.get([SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_ENABLE_STORE,
-      TOOL_CLEANUP_STORE,TOOL_REVOCATION_EPOCHS_STORE,MARKET_PROVENANCE_STORE,DEFAULT_PREINSTALL_STORE]);
+    const saved=await api.storage.local.get([...WEBFLOW_REGISTRATION_KEYS,MARKET_PROVENANCE_STORE,DEFAULT_PREINSTALL_STORE]);
     const tool=requireCompleteInstalledSidebarTools(saved[SIDEBAR_TOOL_STORE]).find(row=>row.id===appId);
     const enabled=requireToolEnableRecords(saved[SIDEBAR_TOOL_ENABLE_STORE])[appId]!==false;
     if(Object.hasOwn(requirePendingToolCleanups(saved[TOOL_CLEANUP_STORE]),appId))
@@ -88,7 +90,7 @@ export function createWebFlowRuntimeHealth({api,foundation,requireSettingsSender
     if(message.scope!==appId||Object.keys(message).sort().join(',')!=='kind,protocol,scope')
       throw Object.assign(new Error('无效的 Web Flow 健康读取范围'),{code:'E_WEB_TASK_SCHEMA'});
     const base=baseRuntime;
-    const [app,taskCapability]=await Promise.all([readApplication(api),storage?
+    const [app,taskCapability]=await Promise.all([readWebFlowApplication(api),storage?
       readTask(storage,'tool:'+api.runtime.id,environment,catalog):Promise.resolve({state:'unconfirmed'})]);
     await requireSettingsSender(sender);
     const blockers=[['application',app,'registered'],['baseRuntime',base,'ready'],['taskCapability',taskCapability,'ready']];

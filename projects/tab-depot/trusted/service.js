@@ -128,12 +128,10 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
   }
 
   function validateName(state, input, folder) {
-    if (input === undefined && !folder) return undefined;
     if (typeof input !== 'string') throw error('请输入目录名称。', 'E_FOLDER_NAME');
     const name = input.trim();
-    if (!name && !folder) return undefined;
     const today = new Date(now());
-    if (folder && name === folderName(folder, today)) return folder.name ?? null;
+    if (name === folderName(folder, today)) return folder.name ?? null;
     if (!name || name.length > FOLDER_NAME_LIMIT) throw error('请输入 1 到 32 字的目录名称。', 'E_FOLDER_NAME');
     const normalized = name.toLowerCase();
     if (state.archive.batches.some(row => row !== folder && folderName(row, today).toLowerCase() === normalized)) {
@@ -158,7 +156,6 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
   async function collect(state, windowId, payload) {
     const scope = payload?.scope ?? 'window';
     if (scope !== 'window' && scope !== 'left' && scope !== 'right') throw error('请选择当前窗口的收纳范围。');
-    const name = validateName(state, payload?.name);
     const tabs = await currentTabs(windowId);
     const active = scope === 'window' ? undefined : tabs.find(tab => tab.active);
     if (scope !== 'window' && !active) throw error('当前标签页已变化，请再试一次。', 'E_TAB_CHANGED');
@@ -175,13 +172,12 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
       throw error(range + '没有可收纳的网页。', 'E_TAB_SHELF_EMPTY');
     }
     const id = crypto.randomUUID();
-    const batches = await saveBatch(state, {scope, pages, id, name});
+    const batches = await saveBatch(state, {scope, pages, id});
     return {batches, batchId: id, saved: pages.length, skipped: selected.length - pages.length};
   }
 
-  async function saveBatch(state, {scope, pages, id = crypto.randomUUID(), name}) {
+  async function saveBatch(state, {scope, pages, id}) {
     const batch = {id, at: now(), scope, pages};
-    if (name !== undefined) batch.name = name;
     if (new TextEncoder().encode(JSON.stringify(batch)).length > maxBatchBytes) {
       throw error('本次收纳的链接过多，请缩小标签页范围。', 'E_TAB_SHELF_LIMIT');
     }
