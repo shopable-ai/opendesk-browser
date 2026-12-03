@@ -996,6 +996,7 @@
   "apBrowserSetting": "浏览器设置",
   "apPendingSelection": "待应用",
   "connectionPendingRoute": "待应用：{route}",
+  "connectionPendingSavedChanges": "已保存的更改待应用",
   "connectionLastRoute": "上次确认：{route}",
   "connectionEndDirect": "结束直连",
   "apSavedSelection": "已保存选择",

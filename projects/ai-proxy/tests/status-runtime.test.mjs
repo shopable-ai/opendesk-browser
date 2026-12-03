@@ -38,6 +38,20 @@ test('a confirmed old route plus new saved changes is pending and names the old 
  assert.ok(html.includes(translate(locale,'chromeStillUsingLastConfirmedMode',{mode:translate(locale,'websiteRules2')})));
 });
 
+test('pending changes to the active rules are distinguished from a pending route switch',()=>{
+ const active={...status,statusErrorCode:undefined,proxyError:null,permission:true,
+  managedIntent:true,control:'controlled_by_this_extension',applied:true,pendingChanges:true,
+  activeSelection:{mode:'rules'},browserMode:'rules'};
+ for(locale of ['zh-CN','en','zh-TW']){
+  const render=mode=>renderToStaticMarkup(createElement(Status,{status:{...active,desired:{mode}},profiles:[],quiet:true}));
+  const sameRoute=render('rules'),newRoute=render('direct');
+  assert.ok(sameRoute.includes(translate(locale,'connectionPendingSavedChanges')));
+  assert.ok(sameRoute.includes(translate(locale,'sideCurrentRoute')));
+  assert.ok(!sameRoute.includes(translate(locale,'connectionPendingRoute',{route:translate(locale,'sideModeRules')})));
+  assert.ok(newRoute.includes(translate(locale,'connectionPendingRoute',{route:translate(locale,'sideModeDirect')})));
+ }
+});
+
 test('unclassified E_TOOL status failure offers a read retry without blaming configuration',()=>{
  for(locale of ['zh-CN','en','zh-TW']){
   const html=renderToStaticMarkup(createElement(Status,{status:{...status,statusErrorCode:'E_TOOL'},quiet:true}));

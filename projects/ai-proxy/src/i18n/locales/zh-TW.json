@@ -996,6 +996,7 @@
   "apBrowserSetting": "瀏覽器設定",
   "apPendingSelection": "待套用",
   "connectionPendingRoute": "待套用：{route}",
+  "connectionPendingSavedChanges": "已儲存的變更待套用",
   "connectionLastRoute": "上次確認：{route}",
   "connectionEndDirect": "結束直連",
   "apSavedSelection": "已儲存選擇",

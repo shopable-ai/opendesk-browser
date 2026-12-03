@@ -296,6 +296,20 @@ test('optional following-system status can collapse and contains no action',()=>
   }
 });
 
+test('an active route keeps its stop action outside the optional status disclosure',async()=>{
+  for(const [mode,label] of [['profile','connectionPause'],['rules','stopManagingProxy'],['direct','connectionEndDirect']]){
+    const f=quickFixture({mode,runtime:{control:'controlled_by_this_extension',managedIntent:true,
+      canStop:true,applied:true,activeSelection:{mode}}});
+    assert.equal(f.container.type,'section',mode);
+    const action=f.find(node=>node.props?.['data-testid']==='side-proxy-toggle');
+    assert.equal(action?.props.children,label,mode);
+    assert.equal(action.props.disabled,false,mode);
+    assert.deepEqual(f.calls,[],mode);
+    await action.props.onClick({currentTarget:{},detail:0});
+    assert.deepEqual(f.calls.map(message=>message.type),['STOP'],mode);
+  }
+});
+
 test('mandatory errors, pending changes, busy work and blocked/missing routes cannot be collapsed by the preference',()=>{
   const cases=[{busy:true},{error:'status read failed'},{runtime:{pendingChanges:true}},
     {runtime:{outcomeUnknown:true}},{runtime:{statusErrorCode:'E_TIMEOUT'}},

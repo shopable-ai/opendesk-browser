@@ -996,6 +996,7 @@
   "apBrowserSetting": "Browser setting",
   "apPendingSelection": "Pending",
   "connectionPendingRoute": "Pending: {route}",
+  "connectionPendingSavedChanges": "Saved changes ready to apply",
   "connectionLastRoute": "Last confirmed: {route}",
   "connectionEndDirect": "End direct connection",
   "apSavedSelection": "Saved selection",

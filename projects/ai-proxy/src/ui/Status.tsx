@@ -128,6 +128,9 @@ const controlName: Record<RuntimeStatus['control'], string> = {
       : t(modeLabel[route.mode]);
   }
   const selection = status.desired;
+  const activeSelection = status.activeSelection;
+  const pendingOnCurrentRoute = status.applied && activeSelection?.mode === selection.mode &&
+    (selection.mode !== 'profile' || activeSelection.profileId === selection.profileId);
   const hasSelectedRoute = selection.mode !== 'profile' || profiles?.some(profile => profile.id === selection.profileId);
   const observedMode = status.browserMode;
   const observedRoute = observedMode && (Object.hasOwn(modeLabel, observedMode)
@@ -140,7 +143,7 @@ const controlName: Record<RuntimeStatus['control'], string> = {
   const currentRoute = !unverified && status.permission !== false && !conflict &&
     (status.applied && status.activeSelection ? routeName(status.activeSelection) : observedRoute);
   const pendingRoute = profiles && status.managedIntent && status.pendingChanges && hasSelectedRoute
-    ? t('connectionPendingRoute',{route:routeName(selection)})
+    ? (pendingOnCurrentRoute ? t('connectionPendingSavedChanges') : t('connectionPendingRoute',{route:routeName(selection)}))
     : profiles && idle && status.pendingChanges && hasSelectedRoute
       ? t('sideSelectedInactive',{route:routeName(selection)}) : undefined;
   const pendingHeading = labelKey === 'proxyPendingShort' && pendingRoute;

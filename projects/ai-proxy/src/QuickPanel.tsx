@@ -443,7 +443,8 @@ export default function App(_props:{headerNavigation?:boolean;settingsFallback?:
   const compactBrowserRoute = modes.find(m=>m.mode===state.runtime.browserMode)?.name||browserRoute;
   const knownControl=state.runtime.control==='controlled_by_this_extension'||state.runtime.control==='controllable_by_this_extension';
   const strandedControl=!state.runtime.managedIntent&&state.runtime.control==='controlled_by_this_extension';
-  const RuntimeContainer=!statusDisplay.show&&knownControl&&!strandedControl&&!state.runtime.credentialRequired&&state.runtime.permission!==false&&!operationBusy&&!blocked&&!error&&!routeFeedback&&!state.runtime.pendingChanges&&!state.runtime.outcomeUnknown&&!state.runtime.statusErrorCode&&!state.runtime.proxyError&&!state.runtime.stopFinalizationPending&&!needsProxySelection?'details':'section';
+  // The status preference can hide passive information. Connection actions stay visible.
+  const RuntimeContainer=!statusDisplay.show&&!primaryAction&&knownControl&&!strandedControl&&!state.runtime.credentialRequired&&state.runtime.permission!==false&&!operationBusy&&!blocked&&!error&&!routeFeedback&&!state.runtime.pendingChanges&&!state.runtime.outcomeUnknown&&!state.runtime.statusErrorCode&&!state.runtime.proxyError&&!state.runtime.stopFinalizationPending&&!needsProxySelection?'details':'section';
   return <main className="popup sidepanel r86Panel" data-ui-version="R18">
     <div className="r86Scroll" ref={mainScroll}>
       <section className="r86Section" data-r86-section="modes">
