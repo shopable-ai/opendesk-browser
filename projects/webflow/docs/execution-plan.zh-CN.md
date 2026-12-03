@@ -30,15 +30,15 @@
 
 #### 2026-12-03 · R1.1-B 官网结果复核与正式验收缺口
 
-当前结论为 **官网开发业务 PASS，R1.1 正式验收 NOT_ACCEPTED**。从 `main` 交接 `944f67741` 快进到 `68a53a455`，新增五个提交仅调整文档。复核两笔独立的 12 月 1 日已登录官网开发运行，均经原可信批准调用当前冻结的 Task 0.2.3。本轮新实载预检停在人机验证，A 提交、批准、B 提交均为零。
+当前结论为 **官网开发业务 PASS，R1.1 正式验收 NOT_ACCEPTED**。从 `main` 交接 `944f67741` 快进到 `68a53a455`，新增五个提交仅调整文档。复核两笔独立的 12 月 1 日已登录官网开发运行，均经原可信批准调用当前冻结的 Task 0.2.3。本轮新实载预检在隔离 CFT 停于真人验证，在用户指定的 Ego 停于浏览器代理连接，A 提交、批准、B 提交均为零。
 
 | 检查项 | 状态和证据 |
 |---|---|
 | SOURCE | **PASS**：两笔官网运行均核对独立 Task 0.2.3 的安装授权、Manifest SHA-256 `fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b`、安装代次 5、`page.automation` 与唯一站点 `https://chatgpt.com`，无网络来源。原 Task 源码和冻结包仍归[独立资产目录](../../../task-packs/chatgpt.conversation.create/README.md)。 |
-| NODE | **PASS**：指定三文件 12/12。当前共享工作区原路由读取、拒绝错误 Result、终态和 UNKNOWN 定向 10/10；首次升级、原安装事务、停用与卸载保留、单次准入、撤权、RunHost Stop 与零重放定向 11/11。后两组包含尚未纳入本次提交的并行差量。 |
+| NODE | **PASS**：指定三文件 12/12。当前共享工作区原路由读取、拒绝错误 Result、终态和 UNKNOWN 定向 10/10；首次升级、原安装事务、停用与卸载保留、单次准入、撤权、RunHost Stop 与零重放定向 11/11。后两组来自共享工作区。将最小终态补丁单独应用于提交快照后，运行完整 ChatGPT 后台入口测试 **105/105**，指定三文件 **12/12**。 |
 | CI | **PASS**：主分支最新 AI Chat Bridge [46925565815](https://github.com/shopable-ai/opendesk-browser/actions/runs/46925565815) 在 `691dd9db7` 的两项 job 均通过，含独立包和跨消费者结果门禁。 |
 | BUILD | **PASS**：同一 CI 构建并校验 production 包。当前实际开发产物为 GrayDove Developer 2.0.7，唯一 watcher PID 91575 监听 43119/43120，隔离 Chrome 启动参数确认加载原 `dist/development`，扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，Worker 已应用 revision `349c8c7ae817f50e818c87c129f6d292164aed7d71683bcc17dd2afde6d9f86a` 与磁盘一致。该开发产物来自共享工作区；正式 production 实载 **NOT_TESTED**。 |
-| CHROME | **PASS**：历史官网实测侧栏关闭仍识别并持久接收 V2，原可信侧栏批准后由独立 B 运行。**FAIL**：第二笔同 revision 的原侧栏显示完成时仍保留 busy 和 Stop，原 A 的只读终态查询返回 `E_WEB_TASK_SOURCE`。**BLOCKED**：按用户指定复用 Ego，任务空间访问官网及公开对照页均返回 ERR_PROXY_CONNECTION_FAILED，未到登录检查。本轮先前的隔离 CFT 154 预检到达官网真人验证页，0.2.3 在原目录显示 Available，现已释放该配置。 |
+| CHROME | **PASS**：历史官网实测侧栏关闭仍识别并持久接收 V2，原可信侧栏批准后由独立 B 运行。**FAIL**：第二笔同 revision 的原侧栏显示完成时仍保留 busy 和 Stop，原 A 的只读终态查询返回 `E_WEB_TASK_SOURCE`。**BLOCKED**：按用户指定复用 Ego，任务空间 13 访问官网及公开对照页返回 ERR_PROXY_CONNECTION_FAILED。同一机器通过系统设置所指向的本地 HTTP 代理访问对照页返回 200。重新接管该空间后，官网仍在登录检查前失败，已保留报错画面并交还该空间。[Ego 重检截图](../../../artifacts/webflow-ego-acceptance-20261203/ego-proxy-recheck.png)本轮先前的隔离 CFT 154 预检到达官网真人验证页，0.2.3 在原目录显示 Available，现已释放该配置。 |
 | BUSINESS | **PASS（12 月 1 日开发实载）**：两笔均是 `send:true`、`returnMode:none`。各自仅一条 Request、一次可信批准、一个 Run、一个独立 B、一条已实际发送的 B 用户消息和一个 Durable Result。B 发送文本逐字符等于批准正文，完整回复与持久 `replyText` 逐 UTF-8 字节相同。A 保留原提交，草稿为空、零回填，两笔 Run 均释放。修复后的官网复验 **BLOCKED**。 |
 | PERFORMANCE | **PASS（两次开发样本计时）**：批准至 Durable Result 为 61.642 秒和 19.997 秒。历史夹具分位数仍归各候选。正式同候选官网时延分布及指标 **NOT_TESTED**。 |
 
@@ -49,7 +49,7 @@
 
 - **本机原件。** [首笔回执](../../../artifacts/webflow-r11-dev-01a231d4/delivery-receipt.json) · [B 官网回复截图](../../../artifacts/webflow-r11-dev-01a231d4/02-b-reply.png) · [第二笔执行原件](../../../artifacts/webflow-r11-dev-01a231d4-same-revision/execution-1796136197499.json) · [原侧栏观察](../../../artifacts/webflow-r11-dev-01a231d4-same-revision/original-panel-observation.json) · [查询失败回执](../../../artifacts/webflow-r11-dev-01a231d4-same-revision/terminal-query-diagnosis.json)
 - **历史 UNKNOWN 只读对账。** 原 Request `9631f561…61b4`、Run `8a1ed67c…056e`、失败 Result `1d84c472…e6ac`。12 月 1 日 17:13:27.122（北京时间）收到 B 创建回执；B 原 tab `1114146159`、document `690BF8845BF444FD60BCDF4F46BEE7CD`。17:13:32.386 最后一次持久读取显示空编辑器，17:13:32.397 的唯一 fill 派发返回 `No tab with id / E_EFFECT_UNKNOWN`。零 Send。17:13:46.717 原 Controller 因已找不到 B 而记录一次释放。该时点是资源释放时点。没有留存同 B 的移除事件和关闭者证据，关闭者、实际移除时间和 fill 副作用保持未知，未补批准或重放。[原 journal](../../../artifacts/webflow-r11-dev-01a230a9/official-marked/snapshot-2026-12-01T09-13-50.776Z.json) · [去敏对账](../../../artifacts/webflow-ego-acceptance-20261203/old-request-reconciliation.json)
-- **安全与续验。** 历史隔离 Chrome 已覆盖权限撤回使待批准请求失效及原 Task 卸载；升级仅补从未安装、原 `reviewed` 事务续接、未知提交保持与停用/卸载保留有定向 Node 证据。同一修复候选的官网撤权、安装事务中断恢复和用户停用/卸载保持仍待原生验证。原侧栏故障已定位到 A 在同一顶层文档上进入会话后，终态查询读取了过期的 sender URL。共享工作区已有只读查询改为从 Chrome 当前 frame 核对同一 documentId 的差量及定向回归；该源码和测试含并行业务改动，本次只提交复核记录。后续在同一实际 revision 启用已审阅的 0.2.3 和合法登录配置，以一个全新意图复验原侧栏 busy/Stop 自动清理及剩余安全门禁，再进入 R1.2。[原只读查询](../../../src/page-events/web-task-ingress.js) · [原定向测试](../tests/chatgpt-background-ingress.test.mjs)
+- **安全与续验。** 历史隔离 Chrome 已覆盖权限撤回使待批准请求失效及原 Task 卸载；升级仅补从未安装、原 `reviewed` 事务续接、未知提交保持与停用/卸载保留有定向 Node 证据。同一修复候选的官网撤权、安装事务中断恢复和用户停用/卸载保持仍待原生验证。原侧栏故障已定位到 A 在同一顶层文档上进入会话后，终态查询读取了过期的 sender URL。本地 main 的提交 `010a295e5` 已从并行工作中单独提取该修复及专用回归。只读查询使用 Chrome 当前 frame，保留原 tab、顶层 documentId、路由和站点权限验证。回归覆盖同文档换路由、过期文档、跨站及撤权。后续在同一实际 revision 启用已审阅的 0.2.3 和合法登录配置，以一个全新意图复验原侧栏 busy/Stop 自动清理及剩余安全门禁，再进入 R1.2。[原只读查询](../../../src/page-events/web-task-ingress.js) · [原定向测试](../tests/chatgpt-background-ingress.test.mjs)
 - **其他应用接入。** 复用已审阅的独立 Task 安装、原 Authority 与结果 adapter；消费者通过各自受限入口使用同一资产。[跨扩展消费合同](../../../docs/architecture/installed-controller-tasks-and-workflow-consumers.zh-CN.md) · [Web Flow 业务与源码归属](core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md)
 
 | 原六项独立评审维度 | 初评 / 100 | 本轮主要扣分 |
@@ -60,7 +60,7 @@
 | 消息与实际执行 | 92 | 业务结果已完成，原侧栏终态与 Stop 未同步。 |
 | 兼容、安全与恢复 | 82 | 同候选的 Stop、撤权、卸载和安装事务实机恢复不完整。 |
 | 测试证据与性能 | 81 | 原生终态与截图证据有缺口，正式同候选性能预算与对比待验。 |
-| **等权算术平均** | **87.17** | 523 ÷ 6，正式目标 ≥95。 |
+| **等权算术平均** | **87.17** | 523 ÷ 6，正式目标 ≥95。仍沿用这次独立初评，修复尚待同候选原生证据，正式评分为 NOT_SCORED。 |
 
 六位独立 Codex 子评审各评一项，基于上述实证给出开发阶段产品初评。历史 95.8 属设计评审。当前正式产品评分仍为 `NOT_SCORED`，整体验收仍为 `NOT_ACCEPTED`。[正式验收矩阵](core-runtime/ACCEPTANCE-MATRIX.zh-CN.md)
 
