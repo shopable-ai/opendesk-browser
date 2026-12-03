@@ -12,6 +12,14 @@
 
 [离线交互预览](preview/index.html)使用示例目录和窗口数据，可体验普通收纳、目录管理及设置。
 
+## 产品战略、市场研究与商业验证
+
+- [产品战略与商业价值验证计划](PRODUCT-STRATEGY-AND-COMMERCIAL-VALIDATION.zh-CN.md)：当前实现、商业路径、关键风险、下一阶段验收和用户验证。
+- [市场研究决策备忘录](MARKET-RESEARCH-DECISIONS.zh-CN.md)：竞品结论、产品边界、市场证据和研发取舍。
+- [完整市场研究报告](../../docs/research/tab-depot-market-intelligence/README.zh-CN.md)：竞品数据、功能矩阵、用户痛点、商业模式和反方审计。
+
+市场研究和商业计划是产品决策输入，不自动覆盖本文件及 `REQUIREMENTS.zh-CN.md` 中的正式功能合同。
+
 ## 目录界面验收条件
 
 | 使用路径 | 通过条件 |
