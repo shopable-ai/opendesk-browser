@@ -942,7 +942,9 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
       grantRecord.installEpoch===(sources.epochs[tool.id]??null)&&
       grantRecord.packageHash===await digestTool(tool);
     const desired=identity?.requestedUrl?parsedHttp(identity.requestedUrl)?.origin:null;
-    const environment=operation==='browser.page.readEnvironment';
+    // Fingerprint apply/readback also invoke the independently authorized page reader.
+    // Its exact-origin grant can be revoked without deleting fingerprintSites.
+    const environment=op.requiredCapabilities.includes('browser.page.environment.read');
     const fingerprint=operation.startsWith('browser.fingerprint.');
     const environmentAllowed=!environment||Boolean(desired&&validGrant&&grantRecord.environmentSites?.[desired]===true&&await chromeSitePermitted(api,desired));
     const fingerprintAllowed=!fingerprint||Boolean(desired&&validGrant&&
@@ -977,7 +979,7 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     return {operation,apiVersion:BROWSER_API_VERSION,implementation:op.implementation.toLowerCase().replaceAll('_','-'),
       exposure,platform:platformSupported?'supported':'unsupported',
       authorization:{tool:hasToolCap?'granted':'missing',browser:requiredBrowser?'granted':'missing',
-        site:fingerprint?(fingerprintAllowed?'granted':'missing'):environment?(environmentAllowed?'granted':'missing'):isMenu?(menu?'granted':'missing'):isCookie?(cookieAuthorized?'granted':'missing'):
+        site:fingerprint?(fingerprintAllowed&&environmentAllowed?'granted':'missing'):environment?(environmentAllowed?'granted':'missing'):isMenu?(menu?'granted':'missing'):isCookie?(cookieAuthorized?'granted':'missing'):
           downloading?(downloadSiteAllowed?'granted':'missing'):'not-required'},
       callableNow:runnable,requiresUserGesture:op.requiresUserGesture,reasonCode,
       nextAction:runnable?null:!hasToolCap?'update-tool-package':!platformSupported?null:

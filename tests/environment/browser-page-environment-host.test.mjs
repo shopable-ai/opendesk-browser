@@ -41,10 +41,11 @@ for (const name of ['browser.page.getContext', 'browser.page.getSelection',
   });
 
 test('existing user-gesture browser operation retains its 120000ms approval timeout', () => {
-  assert.equal(sidebarToolRequestTimeout('browser.tabs.create', 'environment-probe'), 120000);
+  assert.equal(BROWSER_OPERATIONS['browser.storage.local.clear'].requiresUserGesture, true);
+  assert.equal(sidebarToolRequestTimeout('browser.storage.local.clear', 'environment-probe'), 120000);
 });
 
-async function fixture({caps = ['currentPage.read', capability]} = {}) {
+async function fixture({caps = ['currentPage.read', capability], fingerprint = false} = {}) {
   const pkg = validateSidebarToolPackage({format: 'opendesk.sidebar-tool.v2', id: 'environment-probe',
     version: '1.0.0', title: 'Environment probe', description: 'Page environment Host integration fixture',
     capabilities: caps, html: '<main>probe</main>', css: '', js: 'void 0;',
@@ -59,7 +60,7 @@ async function fixture({caps = ['currentPage.read', capability]} = {}) {
   const state = {tab: {id: 42, windowId: 7, active: true, incognito: false, status: 'complete',
     url: origin + '/page', title: 'Chrome title'}, documentId: 'page-document-1',
     siteAllowed: true, scriptingAllowed: true, afterExecute: null};
-  const injections = [];
+  const injections = [], debuggerCalls = [];
   const api = {
     runtime: {id: sender.id, getURL: path => 'chrome-extension://' + sender.id + '/' + path,
       getContexts: async () => [{contextType: 'SIDE_PANEL', documentId: sender.documentId,
@@ -77,7 +78,7 @@ async function fixture({caps = ['currentPage.read', capability]} = {}) {
       injections.push(options);
       // Run the actual injected function in a page-like realm, without Node globals.
       const result = vm.runInNewContext(`
-        const navigator = {userAgent: 'page-agent', languages: ['zh-CN', 'en']};
+        const navigator = {userAgent: ${JSON.stringify(fingerprint ? 'Chrome/156.0.8078.4' : 'page-agent')}, languages: ['zh-CN', 'en']};
         const window = {innerWidth: 900, innerHeight: 700,
           screen: {width: 1920, height: 1080}, devicePixelRatio: 2};
         const Intl = {DateTimeFormat: () => ({resolvedOptions: () => ({timeZone: 'Asia/Shanghai'})})};
@@ -87,6 +88,12 @@ async function fixture({caps = ['currentPage.read', capability]} = {}) {
       await state.afterExecute?.();
       return rows;
     }}
+  };
+  if (fingerprint) api.debugger = {
+    attach: async () => {debuggerCalls.push('attach');},
+    sendCommand: async (_target, method) => {debuggerCalls.push(method);},
+    detach: async () => {debuggerCalls.push('detach');},
+    onDetach: {addListener() {}}
   };
   const makeHost = () => createContextMenuHost({api, logger: {warn() {}}, lockManager: {request: (_key, work) => work()}});
   let host = makeHost();
@@ -98,10 +105,93 @@ async function fixture({caps = ['currentPage.read', capability]} = {}) {
   const consent = (enabled, site = new URL(state.tab.url).origin) => trusted(consentOperation,
     {origin: site, ...(enabled === undefined ? {} : {enabled}), document: document()});
   const approve = async () => {await consent(true); return issue();};
-  return {pkg, identity, local, state, injections, api, call, trusted, issue, consent, approve,
+  const approveFingerprint = async () => {
+    await trusted('browser.fingerprint.controlConsent', {origin, enabled: true, document: document()});
+    return issue();
+  };
+  return {pkg, identity, local, state, injections, debuggerCalls, api, call, trusted, issue, consent, approve, approveFingerprint,
     sdk: createBrowserSdk({request: call}), restart: () => {host = makeHost();},
     revoke: () => host.revokeBrowserOperations()};
 }
+
+for (const method of ['apply', 'readback'])
+  test(`fingerprint ${method} discovery rejects missing environment-read capability before any native work`, async () => {
+    const f = await fixture({caps: ['currentPage.read', 'browser.fingerprint.control'], fingerprint: true});
+    // Otherwise valid reviewed grants isolate the missing declaration from site/Chrome denial.
+    f.local.set(BROWSER_MENU_GRANTS_STORE, {[f.pkg.id]: {
+      version: f.pkg.version, packageHash: f.identity.packageHash, installEpoch: f.identity.installEpoch,
+      origins: [], activeActions: [], environmentSites: {[origin]: true}, fingerprintSites: {[origin]: true}
+    }});
+    const operation = `browser.fingerprint.${method}`;
+    const status = await f.sdk.capabilities.getStatus({operation, url: origin + '/page'});
+    assert.equal(status.callableNow, false);
+    assert.equal(status.reasonCode, 'E_TOOL_CAPABILITY_REQUIRED');
+    const refs = await f.issue();
+    const args = method === 'apply' ? {...refs, config: {
+      ua: 'native', lang: 'system', tz: 'Asia/Tokyo', geo: 'off', viewport: 'native'
+    }} : {sessionRef: uid, documentRef: refs.documentRef, mode: 'applied'};
+    // A tool unable to apply cannot own a live readback session. The existing
+    // driver checks that ownership first; do not bypass it to force an error code.
+    await assert.rejects(f.call(operation, args), codeIs(method === 'apply' ? 'E_TOOL_CAPABILITY_REQUIRED' : 'E_OWNER'));
+    assert.equal(f.injections.length, 0);
+    assert.deepEqual(f.debuggerCalls, []);
+  });
+
+test('fingerprint declared environment dependency admits discovery, apply and independent readback through Host', async () => {
+  const f = await fixture({caps: ['currentPage.read', 'browser.fingerprint.control', capability], fingerprint: true});
+  try {
+    const refs = await f.approveFingerprint();
+    for (const method of ['apply', 'readback']) {
+      const status = await f.sdk.capabilities.getStatus({operation: `browser.fingerprint.${method}`, url: origin + '/page'});
+      assert.equal(status.callableNow, true);
+      assert.equal(status.reasonCode, null);
+    }
+    const receipt = await f.sdk.fingerprint.apply({...refs, config: {
+      ua: 'native', lang: 'system', tz: 'Asia/Tokyo', geo: 'off', viewport: 'native'
+    }});
+    assert.equal(receipt.accepted, true);
+    assert.deepEqual(f.debuggerCalls, ['attach', 'Emulation.setTimezoneOverride']);
+    const before = f.injections.length;
+    const result = await f.sdk.fingerprint.readback({sessionRef: receipt.sessionRef,
+      documentRef: refs.documentRef, mode: 'applied'});
+    assert.equal(result.sessionRef, receipt.sessionRef);
+    assert(f.injections.length > before, 'readback executes the independent page reader');
+    // Restore does not call pageEnvironment.readEnvironment; cleanup remains driver-owned.
+    const beforeRestore = f.injections.length;
+    const restored = await f.sdk.fingerprint.restore({sessionRef: receipt.sessionRef, documentRef: refs.documentRef});
+    assert.equal(restored.accepted, true);
+    assert.equal(f.injections.length, beforeRestore);
+    assert.equal(f.debuggerCalls.at(-1), 'detach');
+    assert.deepEqual(BROWSER_OPERATIONS['browser.fingerprint.restore'].requiredCapabilities, ['browser.fingerprint.control']);
+  } finally { f.revoke(); }
+});
+
+test('revoking environment consent independently blocks fingerprint discovery and apply without native effects', async () => {
+  const f = await fixture({caps: ['currentPage.read', 'browser.fingerprint.control', capability], fingerprint: true});
+  await f.approveFingerprint();
+  const approved = f.local.get(BROWSER_MENU_GRANTS_STORE)[f.pkg.id];
+  assert.equal(approved.fingerprintSites[origin], true);
+  assert.equal(approved.environmentSites[origin], true, 'control consent initially grants the read dependency');
+  await f.consent(false);
+  const revoked = f.local.get(BROWSER_MENU_GRANTS_STORE)[f.pkg.id];
+  assert.equal(revoked.fingerprintSites[origin], true, 'environment consent can be withdrawn separately');
+  assert.equal(revoked.environmentSites[origin], undefined);
+  for (const method of ['apply', 'readback']) {
+    const status = await f.sdk.capabilities.getStatus({operation: `browser.fingerprint.${method}`, url: origin + '/page'});
+    assert.equal(status.callableNow, false);
+    assert.equal(status.reasonCode, 'E_SITE_GRANT_REQUIRED');
+    assert.equal(status.authorization.site, 'missing');
+  }
+  const restore = await f.sdk.capabilities.getStatus({operation: 'browser.fingerprint.restore', url: origin + '/page'});
+  assert.equal(restore.callableNow, true, 'restore keeps its existing control-only cleanup contract');
+  assert.equal(restore.authorization.site, 'granted');
+  const refs = await f.issue();
+  await assert.rejects(f.sdk.fingerprint.apply({...refs, config: {
+    ua: 'native', lang: 'system', tz: 'Asia/Tokyo', geo: 'off', viewport: 'native'
+  }}), codeIs('E_SITE_GRANT_REQUIRED'));
+  assert.equal(f.injections.length, 0);
+  assert.deepEqual(f.debuggerCalls, []);
+});
 
 test('approved exact-origin SDK read uses Host-issued refs and the fixed MAIN collector', async () => {
   const f = await fixture(), refs = await f.approve();

@@ -1918,12 +1918,12 @@
       "TRUSTED_HOST_OR_EXISTING_SERVICE": 315,
       "VERSION_GATED": 1
     },
-    "approvedOperations": 80,
-    "approvedRegistered": 78,
+    "approvedOperations": 83,
+    "approvedRegistered": 81,
     "approvedCookieHostOnly": 0,
     "approvedPlannedNew": 0,
-    "nativeMappedApproved": 56,
-    "approvedWithInputAndOutputSchemas": 80,
+    "nativeMappedApproved": 60,
+    "approvedWithInputAndOutputSchemas": 83,
     "approvedTrustedHostImplemented": 2
   },
   "parseErrors": [],
@@ -8915,7 +8915,7 @@
         "negative": "uninstalled/revoked/forged sender/stale epoch, no native effect",
         "native": "same candidate Chrome>=138 actual sender, user click, permission revocation and worker restart"
       },
-      "maxResponseBytes": 12000,
+      "maxResponseBytes": 80000,
       "support": {
         "desktopChromeMinimum": 138,
         "chromeFeatureGate": "feature presence + actual source permission check; never fake Chrome>=138 availability for unknown introduced versions",
@@ -9443,6 +9443,751 @@
         "evidence": "projects/browser-fingerprint/evidence/r19-core-development.zh-CN.md",
         "limits": "Real Mac headless CFT Side Panel core chain only; full nativeTestConditions and production formal acceptance remain NOT_TESTED."
       }
+    },
+    {
+      "id": "browser.fingerprint.restore",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "migrationDecision": "ADD",
+      "sourceRegistry": "src/framework/sdk/browser-contract.js#BROWSER_OPERATIONS",
+      "callSignature": "OpenDeskSDK.browser.fingerprint.restore({sessionRef,documentRef})",
+      "returnSignature": "Promise<FingerprintRestoreReceipt>",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "documentRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          }
+        },
+        "required": [
+          "sessionRef",
+          "documentRef"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "source": {
+            "const": "trusted-browser-host"
+          },
+          "sessionRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "documentRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          }
+        },
+        "required": [
+          "accepted",
+          "source",
+          "sessionRef",
+          "documentRef"
+        ]
+      },
+      "nativeApis": [
+        "chrome.scripting.executeScript",
+        "chrome.webNavigation.getFrame",
+        "chrome.tabs.query",
+        "chrome.debugger.sendCommand",
+        "chrome.debugger.detach"
+      ],
+      "chromePermissions": [
+        "debugger",
+        "webNavigation"
+      ],
+      "toolCapabilities": [
+        "browser.fingerprint.control"
+      ],
+      "siteScope": "owned-fingerprint-session",
+      "allowedWorlds": [
+        "sidebar-tool"
+      ],
+      "trust": "INSTALLED_TOOL_WITH_VERIFIED_SENDER",
+      "userGesture": false,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 12000,
+      "effectClass": "write",
+      "riskLevel": "high",
+      "lifecycle": "session",
+      "phase": "P1",
+      "status": "SOURCE_WIRED_NATIVE_NOT_TESTED",
+      "verification": {
+        "node": "NOT_TESTED",
+        "build": "NOT_TESTED",
+        "native": "NOT_TESTED"
+      },
+      "sdkFile": "src/framework/sdk/browser.js",
+      "registryFile": "src/framework/sdk/browser-contract.js",
+      "schemaFile": "src/framework/sdk/browser-schemas.js",
+      "hostDispatcher": "src/platform/chrome/context-menus.js#createContextMenuHost",
+      "authority": "src/ui/sidebar-tools.js#createSidebarTools + src/platform/chrome/context-menus.js verified sender/intent",
+      "driverFile": "src/platform/chrome/browser-fingerprint.js",
+      "mappingKind": "EXISTING_SERVICE",
+      "schemaStrategy": "EXACT_EXISTING_RUNTIME_SCHEMA",
+      "support": {
+        "desktopChromeMinimum": 138,
+        "executionWorlds": [
+          "sidebar-tool"
+        ],
+        "incognito": "DENIED_BY_DEFAULT",
+        "chromeFeatureGate": "Require existing debugger/scripting/webNavigation support and actual permissions; no permission added by this approval"
+      },
+      "approval": {
+        "date": "2026-12-04",
+        "basis": "CURRENT_USER_DELEGATED_LEADER_SELECTION",
+        "scope": "用户授权 leader 推荐并选择统一 SDK 的受控开放：已安装工具声明 browser.fingerprint.control、安装审阅及精确逐站可信授权后，仅当前 HTTP(S) 文档可应用/读回/恢复 UA、语言、时区与视口。",
+        "historicalBoundary": "APPROVAL_UNVERIFIED before this decision; existing runtime and first-party consumers are implementation facts, not proof of historical public approval.",
+        "exclusions": [
+          "No arbitrary CDP commands, executable code or native target/tab IDs",
+          "No automatic Chrome permission grant or site consent",
+          "Geolocation and public IP are not approved controls; geo enum requests remain unsupported and report E_GEOLOCATION_PERMISSION_NOT_REVIEWED",
+          "No new Native PASS or design score"
+        ]
+      },
+      "consumers": [
+        "projects/browser-fingerprint/src/run-session.js",
+        "projects/browser-fingerprint/src/adapter.js"
+      ],
+      "gestureAndConsent": "Registry requiresUserGesture=false means no per-call prompt after reviewed grant. Initial exact-origin controlConsent is obtained only through trusted Side Panel requestBrowserClick/isTrusted and current-document revalidation. Chrome debugger install/upgrade approval remains separate; declarations do not grant it.",
+      "lifecycleContract": "Opaque refs bind installed tool/version/package hash/epoch and exact current foreground document. Foreign sessions, navigation, tab deactivation, expiry, disable/uninstall, revocation and debugger detach invalidate access. Worker restart cannot recover an old in-memory session; cleanup is not proof of verified restore. Unknown effects are never replayed.",
+      "errors": [
+        "E_SCHEMA",
+        "E_CONTEXT",
+        "E_SERVICE_UNSUPPORTED",
+        "E_TOOL_CAPABILITY_REQUIRED",
+        "E_CHROME_PERMISSION_REQUIRED",
+        "E_SITE_PERMISSION_REVOKED",
+        "E_SITE_GRANT_REQUIRED",
+        "E_USER_GESTURE_REQUIRED",
+        "E_OWNER",
+        "E_TOOL_CHANGED",
+        "E_TOOL_DISABLED",
+        "E_DOCUMENT_STALE",
+        "E_ENVIRONMENT_UNAVAILABLE",
+        "E_TIMEOUT",
+        "E_LIMIT",
+        "E_DOCUMENT_CHANGED",
+        "E_TARGET_INVALIDATED",
+        "E_SESSION_ACTIVE",
+        "E_BASELINE_UNAVAILABLE",
+        "E_CHROME_UNSUPPORTED",
+        "E_UNSUPPORTED",
+        "E_GRANT_REVOKED",
+        "E_OUTCOME_UNKNOWN",
+        "E_SITE_GRANT_UPDATED"
+      ],
+      "testContract": {
+        "existing": [
+          "projects/browser-fingerprint/tests/r22.test.mjs"
+        ],
+        "positive": "Apply enum-only UA/language/timezone/viewport to an authorized current document; independent readback; restore then separate restore readback. accepted is an execution receipt, not verified field success.",
+        "negative": "Reject raw CDP/native IDs/unknown fields, missing capability or exact-origin consent, foreign owner/session, stale document/epoch, permission revocation and late effects. Preserve unsupported/unverifiable fields; no automatic replay after unknown detach/effect.",
+        "native": "NOT_TESTED for next GrayDove candidate; require same-candidate installed sandbox UI, native effects, permission denials, revocation and Worker lifecycle"
+      },
+      "nativeTestConditions": {
+        "kind": "NATIVE_PASS_REQUIRES_REAL_CHROME",
+        "sameCandidate": [
+          "commitSha",
+          "extensionPackageSha256",
+          "chromeVersion",
+          "extensionId",
+          "realSenderDocumentId",
+          "toolPackageHashAndInstallEpoch",
+          "permissionAndOriginSnapshot",
+          "nativeAckOrEffectId",
+          "workerLifecycleEvidence",
+          "redactedLogs"
+        ],
+        "denials": [
+          "permissionRevoked",
+          "foreignTool",
+          "staleDocument",
+          "badOrigin",
+          "staleEpoch"
+        ],
+        "nodeAndBuildDoNotPromote": true
+      },
+      "statusVerificationPolicy": "Current source path and all current evidence statuses are separate; NEVER treat source-wired as native Chrome PASS",
+      "permissionLifecycleNote": "Registry declares debugger and webNavigation exactly as implemented. Existing language-reset cleanup also uses scripting.executeScript inherited from apply; if scripting/site permission is lost, detach is still attempted once and cleanup reports E_OUTCOME_UNKNOWN rather than claiming restoration. No new permission is introduced here."
+    },
+    {
+      "id": "browser.fingerprint.readback",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "migrationDecision": "ADD",
+      "sourceRegistry": "src/framework/sdk/browser-contract.js#BROWSER_OPERATIONS",
+      "callSignature": "OpenDeskSDK.browser.fingerprint.readback({sessionRef,documentRef,mode})",
+      "returnSignature": "Promise<FingerprintReadbackReceipt>",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "documentRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "mode": {
+            "enum": [
+              "applied",
+              "restore"
+            ]
+          }
+        },
+        "required": [
+          "sessionRef",
+          "documentRef",
+          "mode"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "const": "trusted-browser-host"
+          },
+          "sessionRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "documentRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "controlledKeys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 24
+            },
+            "maxItems": 8
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 24
+                },
+                "source": {
+                  "enum": [
+                    "page-runtime",
+                    "network"
+                  ]
+                },
+                "baseline": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expected": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "observed": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "controlled": {
+                  "type": "boolean"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "enum": [
+                    "match",
+                    "mismatch",
+                    "unverifiable",
+                    "unauthorized"
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "source",
+                "controlled",
+                "verified",
+                "status"
+              ]
+            },
+            "maxItems": 8
+          },
+          "capturedAt": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "source",
+          "sessionRef",
+          "documentRef",
+          "controlledKeys",
+          "rows",
+          "capturedAt"
+        ]
+      },
+      "nativeApis": [
+        "chrome.scripting.executeScript",
+        "chrome.webNavigation.getFrame",
+        "chrome.tabs.query"
+      ],
+      "chromePermissions": [
+        "scripting",
+        "webNavigation"
+      ],
+      "toolCapabilities": [
+        "browser.fingerprint.control",
+        "browser.page.environment.read"
+      ],
+      "siteScope": "owned-fingerprint-session",
+      "allowedWorlds": [
+        "sidebar-tool"
+      ],
+      "trust": "INSTALLED_TOOL_WITH_VERIFIED_SENDER",
+      "userGesture": false,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 8192,
+      "effectClass": "read",
+      "riskLevel": "high",
+      "lifecycle": "session",
+      "phase": "P1",
+      "status": "SOURCE_WIRED_NATIVE_NOT_TESTED",
+      "verification": {
+        "node": "NOT_TESTED",
+        "build": "NOT_TESTED",
+        "native": "NOT_TESTED"
+      },
+      "sdkFile": "src/framework/sdk/browser.js",
+      "registryFile": "src/framework/sdk/browser-contract.js",
+      "schemaFile": "src/framework/sdk/browser-schemas.js",
+      "hostDispatcher": "src/platform/chrome/context-menus.js#createContextMenuHost",
+      "authority": "src/ui/sidebar-tools.js#createSidebarTools + src/platform/chrome/context-menus.js verified sender/intent",
+      "driverFile": "src/platform/chrome/browser-fingerprint.js",
+      "mappingKind": "EXISTING_SERVICE",
+      "schemaStrategy": "EXACT_EXISTING_RUNTIME_SCHEMA",
+      "support": {
+        "desktopChromeMinimum": 138,
+        "executionWorlds": [
+          "sidebar-tool"
+        ],
+        "incognito": "DENIED_BY_DEFAULT",
+        "chromeFeatureGate": "Require existing debugger/scripting/webNavigation support and actual permissions; no permission added by this approval"
+      },
+      "approval": {
+        "date": "2026-12-04",
+        "basis": "CURRENT_USER_DELEGATED_LEADER_SELECTION",
+        "scope": "用户授权 leader 推荐并选择统一 SDK 的受控开放：已安装工具声明 browser.fingerprint.control、安装审阅及精确逐站可信授权后，仅当前 HTTP(S) 文档可应用/读回/恢复 UA、语言、时区与视口。",
+        "historicalBoundary": "APPROVAL_UNVERIFIED before this decision; existing runtime and first-party consumers are implementation facts, not proof of historical public approval.",
+        "exclusions": [
+          "No arbitrary CDP commands, executable code or native target/tab IDs",
+          "No automatic Chrome permission grant or site consent",
+          "Geolocation and public IP are not approved controls; geo enum requests remain unsupported and report E_GEOLOCATION_PERMISSION_NOT_REVIEWED",
+          "No new Native PASS or design score"
+        ]
+      },
+      "consumers": [
+        "projects/browser-fingerprint/src/run-session.js",
+        "projects/browser-fingerprint/src/adapter.js"
+      ],
+      "gestureAndConsent": "Registry requiresUserGesture=false means no per-call prompt after reviewed grant. Initial exact-origin controlConsent is obtained only through trusted Side Panel requestBrowserClick/isTrusted and current-document revalidation. Chrome debugger install/upgrade approval remains separate; declarations do not grant it.",
+      "lifecycleContract": "Opaque refs bind installed tool/version/package hash/epoch and exact current foreground document. Foreign sessions, navigation, tab deactivation, expiry, disable/uninstall, revocation and debugger detach invalidate access. Worker restart cannot recover an old in-memory session; cleanup is not proof of verified restore. Unknown effects are never replayed.",
+      "errors": [
+        "E_SCHEMA",
+        "E_CONTEXT",
+        "E_SERVICE_UNSUPPORTED",
+        "E_TOOL_CAPABILITY_REQUIRED",
+        "E_CHROME_PERMISSION_REQUIRED",
+        "E_SITE_PERMISSION_REVOKED",
+        "E_SITE_GRANT_REQUIRED",
+        "E_USER_GESTURE_REQUIRED",
+        "E_OWNER",
+        "E_TOOL_CHANGED",
+        "E_TOOL_DISABLED",
+        "E_DOCUMENT_STALE",
+        "E_ENVIRONMENT_UNAVAILABLE",
+        "E_TIMEOUT",
+        "E_LIMIT",
+        "E_DOCUMENT_CHANGED",
+        "E_TARGET_INVALIDATED",
+        "E_SESSION_ACTIVE",
+        "E_BASELINE_UNAVAILABLE",
+        "E_CHROME_UNSUPPORTED",
+        "E_UNSUPPORTED",
+        "E_GRANT_REVOKED",
+        "E_OUTCOME_UNKNOWN",
+        "E_SITE_GRANT_UPDATED"
+      ],
+      "testContract": {
+        "existing": [
+          "projects/browser-fingerprint/tests/r22.test.mjs",
+          "tests/environment/browser-page-environment-host.test.mjs"
+        ],
+        "positive": "Apply enum-only UA/language/timezone/viewport to an authorized current document; independent readback; restore then separate restore readback. accepted is an execution receipt, not verified field success.",
+        "negative": "Reject raw CDP/native IDs/unknown fields, missing capability or exact-origin consent, foreign owner/session, stale document/epoch, permission revocation and late effects. Preserve unsupported/unverifiable fields; no automatic replay after unknown detach/effect.",
+        "native": "NOT_TESTED for next GrayDove candidate; require same-candidate installed sandbox UI, native effects, permission denials, revocation and Worker lifecycle"
+      },
+      "nativeTestConditions": {
+        "kind": "NATIVE_PASS_REQUIRES_REAL_CHROME",
+        "sameCandidate": [
+          "commitSha",
+          "extensionPackageSha256",
+          "chromeVersion",
+          "extensionId",
+          "realSenderDocumentId",
+          "toolPackageHashAndInstallEpoch",
+          "permissionAndOriginSnapshot",
+          "nativeAckOrEffectId",
+          "workerLifecycleEvidence",
+          "redactedLogs"
+        ],
+        "denials": [
+          "permissionRevoked",
+          "foreignTool",
+          "staleDocument",
+          "badOrigin",
+          "staleEpoch"
+        ],
+        "nodeAndBuildDoNotPromote": true
+      },
+      "statusVerificationPolicy": "Current source path and all current evidence statuses are separate; NEVER treat source-wired as native Chrome PASS",
+      "environmentReadDependency": "Invokes original pageEnvironment.readEnvironment for baseline/readback; requires browser.page.environment.read and matching environmentSites exact-origin grant in addition to fingerprint control. Revoking environment consent separately makes discovery non-callable; Host read checks remain intact."
+    },
+    {
+      "id": "browser.fingerprint.apply",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "migrationDecision": "ADD",
+      "sourceRegistry": "src/framework/sdk/browser-contract.js#BROWSER_OPERATIONS",
+      "callSignature": "OpenDeskSDK.browser.fingerprint.apply({tabRef,documentRef,config:{ua,lang,tz,geo,viewport}})",
+      "returnSignature": "Promise<FingerprintApplyReceipt>",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tabRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "documentRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ua": {
+                "enum": [
+                  "native",
+                  "windows",
+                  "mac",
+                  "linux"
+                ]
+              },
+              "lang": {
+                "enum": [
+                  "system",
+                  "zh-CN",
+                  "en-US",
+                  "de-DE",
+                  "ja-JP"
+                ]
+              },
+              "tz": {
+                "enum": [
+                  "system",
+                  "Asia/Shanghai",
+                  "America/New_York",
+                  "Europe/Berlin",
+                  "Asia/Tokyo"
+                ]
+              },
+              "geo": {
+                "enum": [
+                  "off",
+                  "nyc",
+                  "berlin",
+                  "tokyo"
+                ]
+              },
+              "viewport": {
+                "enum": [
+                  "native",
+                  "desktop",
+                  "mobile"
+                ]
+              }
+            },
+            "required": [
+              "ua",
+              "lang",
+              "tz",
+              "geo",
+              "viewport"
+            ]
+          }
+        },
+        "required": [
+          "tabRef",
+          "documentRef",
+          "config"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "source": {
+            "const": "trusted-browser-host"
+          },
+          "sessionRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "documentRef": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{16,160}$"
+          },
+          "controlledKeys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 24
+            },
+            "maxItems": 8
+          },
+          "fieldResults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 24
+                },
+                "status": {
+                  "enum": [
+                    "applied",
+                    "unknown",
+                    "unsupported"
+                  ]
+                },
+                "reasonCode": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "key",
+                "status"
+              ]
+            },
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "accepted",
+          "source",
+          "sessionRef",
+          "documentRef",
+          "controlledKeys",
+          "fieldResults"
+        ]
+      },
+      "nativeApis": [
+        "chrome.scripting.executeScript",
+        "chrome.webNavigation.getFrame",
+        "chrome.tabs.query",
+        "chrome.debugger.attach",
+        "chrome.debugger.sendCommand",
+        "chrome.debugger.detach",
+        "chrome.debugger.onDetach"
+      ],
+      "chromePermissions": [
+        "debugger",
+        "scripting",
+        "webNavigation"
+      ],
+      "toolCapabilities": [
+        "browser.fingerprint.control",
+        "browser.page.environment.read"
+      ],
+      "siteScope": "approved-current-document",
+      "allowedWorlds": [
+        "sidebar-tool"
+      ],
+      "trust": "INSTALLED_TOOL_WITH_VERIFIED_SENDER",
+      "userGesture": false,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 12000,
+      "effectClass": "write",
+      "riskLevel": "high",
+      "lifecycle": "session",
+      "phase": "P1",
+      "status": "SOURCE_WIRED_NATIVE_NOT_TESTED",
+      "verification": {
+        "node": "NOT_TESTED",
+        "build": "NOT_TESTED",
+        "native": "NOT_TESTED"
+      },
+      "sdkFile": "src/framework/sdk/browser.js",
+      "registryFile": "src/framework/sdk/browser-contract.js",
+      "schemaFile": "src/framework/sdk/browser-schemas.js",
+      "hostDispatcher": "src/platform/chrome/context-menus.js#createContextMenuHost",
+      "authority": "src/ui/sidebar-tools.js#createSidebarTools + src/platform/chrome/context-menus.js verified sender/intent",
+      "driverFile": "src/platform/chrome/browser-fingerprint.js",
+      "mappingKind": "EXISTING_SERVICE",
+      "schemaStrategy": "EXACT_EXISTING_RUNTIME_SCHEMA",
+      "support": {
+        "desktopChromeMinimum": 138,
+        "executionWorlds": [
+          "sidebar-tool"
+        ],
+        "incognito": "DENIED_BY_DEFAULT",
+        "chromeFeatureGate": "Require existing debugger/scripting/webNavigation support and actual permissions; no permission added by this approval"
+      },
+      "approval": {
+        "date": "2026-12-04",
+        "basis": "CURRENT_USER_DELEGATED_LEADER_SELECTION",
+        "scope": "用户授权 leader 推荐并选择统一 SDK 的受控开放：已安装工具声明 browser.fingerprint.control、安装审阅及精确逐站可信授权后，仅当前 HTTP(S) 文档可应用/读回/恢复 UA、语言、时区与视口。",
+        "historicalBoundary": "APPROVAL_UNVERIFIED before this decision; existing runtime and first-party consumers are implementation facts, not proof of historical public approval.",
+        "exclusions": [
+          "No arbitrary CDP commands, executable code or native target/tab IDs",
+          "No automatic Chrome permission grant or site consent",
+          "Geolocation and public IP are not approved controls; geo enum requests remain unsupported and report E_GEOLOCATION_PERMISSION_NOT_REVIEWED",
+          "No new Native PASS or design score"
+        ]
+      },
+      "consumers": [
+        "projects/browser-fingerprint/src/run-session.js",
+        "projects/browser-fingerprint/src/adapter.js"
+      ],
+      "gestureAndConsent": "Registry requiresUserGesture=false means no per-call prompt after reviewed grant. Initial exact-origin controlConsent is obtained only through trusted Side Panel requestBrowserClick/isTrusted and current-document revalidation. Chrome debugger install/upgrade approval remains separate; declarations do not grant it.",
+      "lifecycleContract": "Opaque refs bind installed tool/version/package hash/epoch and exact current foreground document. Foreign sessions, navigation, tab deactivation, expiry, disable/uninstall, revocation and debugger detach invalidate access. Worker restart cannot recover an old in-memory session; cleanup is not proof of verified restore. Unknown effects are never replayed.",
+      "errors": [
+        "E_SCHEMA",
+        "E_CONTEXT",
+        "E_SERVICE_UNSUPPORTED",
+        "E_TOOL_CAPABILITY_REQUIRED",
+        "E_CHROME_PERMISSION_REQUIRED",
+        "E_SITE_PERMISSION_REVOKED",
+        "E_SITE_GRANT_REQUIRED",
+        "E_USER_GESTURE_REQUIRED",
+        "E_OWNER",
+        "E_TOOL_CHANGED",
+        "E_TOOL_DISABLED",
+        "E_DOCUMENT_STALE",
+        "E_ENVIRONMENT_UNAVAILABLE",
+        "E_TIMEOUT",
+        "E_LIMIT",
+        "E_DOCUMENT_CHANGED",
+        "E_TARGET_INVALIDATED",
+        "E_SESSION_ACTIVE",
+        "E_BASELINE_UNAVAILABLE",
+        "E_CHROME_UNSUPPORTED",
+        "E_UNSUPPORTED",
+        "E_GRANT_REVOKED",
+        "E_OUTCOME_UNKNOWN",
+        "E_SITE_GRANT_UPDATED"
+      ],
+      "testContract": {
+        "existing": [
+          "projects/browser-fingerprint/tests/r22.test.mjs",
+          "tests/environment/browser-page-environment-host.test.mjs"
+        ],
+        "positive": "Apply enum-only UA/language/timezone/viewport to an authorized current document; independent readback; restore then separate restore readback. accepted is an execution receipt, not verified field success.",
+        "negative": "Reject raw CDP/native IDs/unknown fields, missing capability or exact-origin consent, foreign owner/session, stale document/epoch, permission revocation and late effects. Preserve unsupported/unverifiable fields; no automatic replay after unknown detach/effect.",
+        "native": "NOT_TESTED for next GrayDove candidate; require same-candidate installed sandbox UI, native effects, permission denials, revocation and Worker lifecycle"
+      },
+      "nativeTestConditions": {
+        "kind": "NATIVE_PASS_REQUIRES_REAL_CHROME",
+        "sameCandidate": [
+          "commitSha",
+          "extensionPackageSha256",
+          "chromeVersion",
+          "extensionId",
+          "realSenderDocumentId",
+          "toolPackageHashAndInstallEpoch",
+          "permissionAndOriginSnapshot",
+          "nativeAckOrEffectId",
+          "workerLifecycleEvidence",
+          "redactedLogs"
+        ],
+        "denials": [
+          "permissionRevoked",
+          "foreignTool",
+          "staleDocument",
+          "badOrigin",
+          "staleEpoch"
+        ],
+        "nodeAndBuildDoNotPromote": true
+      },
+      "statusVerificationPolicy": "Current source path and all current evidence statuses are separate; NEVER treat source-wired as native Chrome PASS",
+      "environmentReadDependency": "Invokes original pageEnvironment.readEnvironment for baseline/readback; requires browser.page.environment.read and matching environmentSites exact-origin grant in addition to fingerprint control. Revoking environment consent separately makes discovery non-callable; Host read checks remain intact."
     },
     {
       "id": "browser.page.getSelection",
@@ -27701,7 +28446,9 @@
       "minChrome": null,
       "sdkExposure": "NOT_APPROVED_BY_DISCOVERY",
       "runtimeStatus": "NOT_TESTED",
-      "approvedOperationIds": [],
+      "approvedOperationIds": [
+        "browser.fingerprint.apply"
+      ],
       "testGate": "NO_RUNTIME_ACCEPTANCE_CLAIM",
       "disposition": "HOST_INTERNAL_NOT_GENERAL_SDK"
     },
@@ -27731,7 +28478,10 @@
       "minChrome": null,
       "sdkExposure": "NOT_APPROVED_BY_DISCOVERY",
       "runtimeStatus": "NOT_TESTED",
-      "approvedOperationIds": [],
+      "approvedOperationIds": [
+        "browser.fingerprint.apply",
+        "browser.fingerprint.restore"
+      ],
       "testGate": "NO_RUNTIME_ACCEPTANCE_CLAIM",
       "disposition": "HOST_INTERNAL_NOT_GENERAL_SDK"
     },
@@ -27790,7 +28540,9 @@
       "minChrome": null,
       "sdkExposure": "NOT_APPROVED_BY_DISCOVERY",
       "runtimeStatus": "NOT_TESTED",
-      "approvedOperationIds": [],
+      "approvedOperationIds": [
+        "browser.fingerprint.apply"
+      ],
       "testGate": "NO_RUNTIME_ACCEPTANCE_CLAIM",
       "disposition": "HOST_INTERNAL_NOT_GENERAL_SDK"
     },
@@ -27870,7 +28622,10 @@
       "minChrome": null,
       "sdkExposure": "NOT_APPROVED_BY_DISCOVERY",
       "runtimeStatus": "NOT_TESTED",
-      "approvedOperationIds": [],
+      "approvedOperationIds": [
+        "browser.fingerprint.apply",
+        "browser.fingerprint.restore"
+      ],
       "testGate": "NO_RUNTIME_ACCEPTANCE_CLAIM",
       "disposition": "HOST_INTERNAL_NOT_GENERAL_SDK"
     },
@@ -45456,7 +46211,10 @@
       "sdkExposure": "APPROVED_SCOPED_OPERATION_MAPPING",
       "runtimeStatus": "NOT_TESTED",
       "approvedOperationIds": [
-        "browser.page.readEnvironment"
+        "browser.page.readEnvironment",
+        "browser.fingerprint.apply",
+        "browser.fingerprint.readback",
+        "browser.fingerprint.restore"
       ],
       "testGate": "NO_RUNTIME_ACCEPTANCE_CLAIM",
       "disposition": "FIXED_READONLY_COLLECTOR_ONLY_NOT_GENERAL_EXECUTION"
@@ -50428,7 +51186,10 @@
       "sdkExposure": "APPROVED_SCOPED_OPERATION_MAPPING",
       "runtimeStatus": "NOT_TESTED",
       "approvedOperationIds": [
-        "browser.page.readEnvironment"
+        "browser.page.readEnvironment",
+        "browser.fingerprint.apply",
+        "browser.fingerprint.readback",
+        "browser.fingerprint.restore"
       ],
       "testGate": "NO_RUNTIME_ACCEPTANCE_CLAIM",
       "disposition": "FIXED_READONLY_COLLECTOR_ONLY_NOT_GENERAL_EXECUTION"
@@ -55541,7 +56302,10 @@
         "browser.tabs.pinOwned",
         "browser.tabs.reloadOwned",
         "browser.tabs.removeOwned",
-        "browser.page.readEnvironment"
+        "browser.page.readEnvironment",
+        "browser.fingerprint.apply",
+        "browser.fingerprint.readback",
+        "browser.fingerprint.restore"
       ],
       "testGate": "REGISTERED_OR_PLANNED_OPERATION_NEEDS_NODE_BUILD_NATIVE",
       "disposition": "APPROVED_MAPPED_OPERATION"
@@ -60978,10 +61742,10 @@
   "coverageAudit": {
     "seedNativeCatalogEntries": 119,
     "seedNativeCatalogMissing": 0,
-    "registeredOperations": 78,
+    "registeredOperations": 81,
     "trustedCookieHostOperations": 0,
     "approvedNewDesignOperations": 0,
-    "approvedTotal": 80,
+    "approvedTotal": 83,
     "orphanNativeMappings": [],
     "parseErrors": [],
     "sourceFilesTypeOnly": [
@@ -61093,8 +61857,8 @@
     ],
     "completeness": "Known source consumers identified; exhaustive consumer path enumeration cannot be verified without full repository grep. Phase P1 must enumerate and migrate all current consumers before deleting active alias."
   },
-  "currentRegistrySourceSha": "ca633067979ad21ad2837b1db12ae5d796224cc6",
-  "currentSchemaSourceSha": "68a36e61cde4c026dda098ce974364ff9c490805",
+  "currentRegistrySourceSha": "abfb20b73268610590206d7c9ffa8f64d964093a",
+  "currentSchemaSourceSha": "a0a7b3ea5a100383fb28b1b846798c1eed8e3aeb",
   "contractRevisions": [
     {
       "date": "2026-10-13",
@@ -61173,6 +61937,27 @@
       "node": "NOT_TESTED",
       "build": "NOT_TESTED",
       "nativeChrome": "NOT_TESTED"
+    },
+    {
+      "date": "2026-12-04",
+      "id": "20261204-controlled-fingerprint-public-approval",
+      "reason": "用户授权 leader 推荐并选择统一 SDK 的受控开放：已安装工具声明 browser.fingerprint.control、安装审阅及精确逐站可信授权后，仅当前 HTTP(S) 文档可应用/读回/恢复 UA、语言、时区与视口。",
+      "change": {
+        "date": "2026-12-04",
+        "basis": "CURRENT_USER_DELEGATED_LEADER_SELECTION",
+        "scope": "用户授权 leader 推荐并选择统一 SDK 的受控开放：已安装工具声明 browser.fingerprint.control、安装审阅及精确逐站可信授权后，仅当前 HTTP(S) 文档可应用/读回/恢复 UA、语言、时区与视口。",
+        "historicalBoundary": "APPROVAL_UNVERIFIED before this decision; existing runtime and first-party consumers are implementation facts, not proof of historical public approval.",
+        "exclusions": [
+          "No arbitrary CDP commands, executable code or native target/tab IDs",
+          "No automatic Chrome permission grant or site consent",
+          "Geolocation and public IP are not approved controls; geo enum requests remain unsupported and report E_GEOLOCATION_PERMISSION_NOT_REVIEWED",
+          "No new Native PASS or design score"
+        ]
+      },
+      "node": "NOT_TESTED",
+      "build": "NOT_TESTED",
+      "nativeChrome": "NOT_TESTED",
+      "metadataReconciliation": "browser.network.request maxResponseBytes synchronized from stale 12000 to existing runtime 80000; no runtime/budget implementation changed."
     }
   ],
   "currentVerificationCandidate": {

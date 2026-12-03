@@ -4,8 +4,8 @@
   "generationPolicy": "DERIVED_METADATA_ONLY_NOT_A_PERMISSION_GRANT",
   "chromiumSourceCommit": "b5485910372708cd11d9a814a3e382fe8da57df3",
   "counts": {
-    "approved": 78,
-    "public": 76,
+    "approved": 83,
+    "public": 81,
     "hostOnly": 2
   },
   "bindings": [
@@ -1619,6 +1619,309 @@
       "lifecycle": "request"
     },
     {
+      "operation": "browser.fingerprint.apply",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "mode": "CUSTOM",
+      "nativeApis": [
+        "chrome.scripting.executeScript",
+        "chrome.webNavigation.getFrame",
+        "chrome.tabs.query",
+        "chrome.debugger.attach",
+        "chrome.debugger.sendCommand",
+        "chrome.debugger.detach",
+        "chrome.debugger.onDetach"
+      ],
+      "nativeSignatures": [
+        {
+          "nativeApi": "chrome.scripting.executeScript",
+          "kind": "METHOD",
+          "signature": "static Promise<sequence<InjectionResult>> executeScript( ScriptInjection injection);",
+          "parameters": [],
+          "returnType": "Promise<sequence<InjectionResult>>"
+        },
+        {
+          "nativeApi": "chrome.webNavigation.getFrame",
+          "kind": "METHOD",
+          "signature": "getFrame(details: object): Promise<object>",
+          "parameters": [
+            {
+              "name": "details",
+              "type": "object",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<object>"
+        },
+        {
+          "nativeApi": "chrome.tabs.query",
+          "kind": "METHOD",
+          "signature": "query(queryInfo: object): Promise<array>",
+          "parameters": [
+            {
+              "name": "queryInfo",
+              "type": "object",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<array>"
+        },
+        {
+          "nativeApi": "chrome.debugger.attach",
+          "kind": "METHOD",
+          "signature": "attach(target: $ref:Debuggee, requiredVersion: string): Promise<void>",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "$ref:Debuggee",
+              "optional": false
+            },
+            {
+              "name": "requiredVersion",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>"
+        },
+        {
+          "nativeApi": "chrome.debugger.sendCommand",
+          "kind": "METHOD",
+          "signature": "sendCommand(target: $ref:DebuggerSession, method: string, commandParams?: object): Promise<object>",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "$ref:DebuggerSession",
+              "optional": false
+            },
+            {
+              "name": "method",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "commandParams",
+              "type": "object",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<object>"
+        },
+        {
+          "nativeApi": "chrome.debugger.detach",
+          "kind": "METHOD",
+          "signature": "detach(target: $ref:Debuggee): Promise<void>",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "$ref:Debuggee",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>"
+        },
+        {
+          "nativeApi": "chrome.debugger.onDetach",
+          "kind": "EVENT",
+          "signature": "onDetach(source: $ref:Debuggee, reason: $ref:DetachReason): ChromeEvent",
+          "parameters": [
+            {
+              "name": "source",
+              "type": "$ref:Debuggee",
+              "optional": false
+            },
+            {
+              "name": "reason",
+              "type": "$ref:DetachReason",
+              "optional": false
+            }
+          ],
+          "returnType": "void/callback"
+        }
+      ],
+      "runtimeSchema": "src/framework/sdk/browser-schemas.js#browser.fingerprint.apply",
+      "chromePermissions": [
+        "debugger",
+        "scripting",
+        "webNavigation"
+      ],
+      "toolCapabilities": [
+        "browser.fingerprint.control",
+        "browser.page.environment.read"
+      ],
+      "supportedContexts": [
+        "sidebar-tool"
+      ],
+      "siteScope": "approved-current-document",
+      "userGesture": false,
+      "minChrome": 138,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 12000,
+      "lifecycle": "session"
+    },
+    {
+      "operation": "browser.fingerprint.readback",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "mode": "CUSTOM",
+      "nativeApis": [
+        "chrome.scripting.executeScript",
+        "chrome.webNavigation.getFrame",
+        "chrome.tabs.query"
+      ],
+      "nativeSignatures": [
+        {
+          "nativeApi": "chrome.scripting.executeScript",
+          "kind": "METHOD",
+          "signature": "static Promise<sequence<InjectionResult>> executeScript( ScriptInjection injection);",
+          "parameters": [],
+          "returnType": "Promise<sequence<InjectionResult>>"
+        },
+        {
+          "nativeApi": "chrome.webNavigation.getFrame",
+          "kind": "METHOD",
+          "signature": "getFrame(details: object): Promise<object>",
+          "parameters": [
+            {
+              "name": "details",
+              "type": "object",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<object>"
+        },
+        {
+          "nativeApi": "chrome.tabs.query",
+          "kind": "METHOD",
+          "signature": "query(queryInfo: object): Promise<array>",
+          "parameters": [
+            {
+              "name": "queryInfo",
+              "type": "object",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<array>"
+        }
+      ],
+      "runtimeSchema": "src/framework/sdk/browser-schemas.js#browser.fingerprint.readback",
+      "chromePermissions": [
+        "scripting",
+        "webNavigation"
+      ],
+      "toolCapabilities": [
+        "browser.fingerprint.control",
+        "browser.page.environment.read"
+      ],
+      "supportedContexts": [
+        "sidebar-tool"
+      ],
+      "siteScope": "owned-fingerprint-session",
+      "userGesture": false,
+      "minChrome": 138,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 8192,
+      "lifecycle": "session"
+    },
+    {
+      "operation": "browser.fingerprint.restore",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "mode": "CUSTOM",
+      "nativeApis": [
+        "chrome.scripting.executeScript",
+        "chrome.webNavigation.getFrame",
+        "chrome.tabs.query",
+        "chrome.debugger.sendCommand",
+        "chrome.debugger.detach"
+      ],
+      "nativeSignatures": [
+        {
+          "nativeApi": "chrome.scripting.executeScript",
+          "kind": "METHOD",
+          "signature": "static Promise<sequence<InjectionResult>> executeScript( ScriptInjection injection);",
+          "parameters": [],
+          "returnType": "Promise<sequence<InjectionResult>>"
+        },
+        {
+          "nativeApi": "chrome.webNavigation.getFrame",
+          "kind": "METHOD",
+          "signature": "getFrame(details: object): Promise<object>",
+          "parameters": [
+            {
+              "name": "details",
+              "type": "object",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<object>"
+        },
+        {
+          "nativeApi": "chrome.tabs.query",
+          "kind": "METHOD",
+          "signature": "query(queryInfo: object): Promise<array>",
+          "parameters": [
+            {
+              "name": "queryInfo",
+              "type": "object",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<array>"
+        },
+        {
+          "nativeApi": "chrome.debugger.sendCommand",
+          "kind": "METHOD",
+          "signature": "sendCommand(target: $ref:DebuggerSession, method: string, commandParams?: object): Promise<object>",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "$ref:DebuggerSession",
+              "optional": false
+            },
+            {
+              "name": "method",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "commandParams",
+              "type": "object",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<object>"
+        },
+        {
+          "nativeApi": "chrome.debugger.detach",
+          "kind": "METHOD",
+          "signature": "detach(target: $ref:Debuggee): Promise<void>",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "$ref:Debuggee",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>"
+        }
+      ],
+      "runtimeSchema": "src/framework/sdk/browser-schemas.js#browser.fingerprint.restore",
+      "chromePermissions": [
+        "debugger",
+        "webNavigation"
+      ],
+      "toolCapabilities": [
+        "browser.fingerprint.control"
+      ],
+      "supportedContexts": [
+        "sidebar-tool"
+      ],
+      "siteScope": "owned-fingerprint-session",
+      "userGesture": false,
+      "minChrome": 138,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 12000,
+      "lifecycle": "session"
+    },
+    {
       "operation": "browser.history.searchTrusted",
       "visibility": "BUILTIN_HOST_ONLY_IMPLEMENTED",
       "mode": "DENIED",
@@ -1979,7 +2282,7 @@
       "userGesture": false,
       "minChrome": 138,
       "maxRequestBytes": 12000,
-      "maxResponseBytes": 12000,
+      "maxResponseBytes": 80000,
       "lifecycle": "request"
     },
     {
@@ -2515,6 +2818,48 @@
       "maxRequestBytes": 12000,
       "maxResponseBytes": 12000,
       "lifecycle": "request"
+    },
+    {
+      "operation": "browser.siteBudget.getStatus",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "mode": "CUSTOM",
+      "nativeApis": [],
+      "nativeSignatures": [],
+      "runtimeSchema": "src/framework/sdk/browser-schemas.js#browser.siteBudget.getStatus",
+      "chromePermissions": [],
+      "toolCapabilities": [
+        "browser.siteBudget"
+      ],
+      "supportedContexts": [
+        "sidebar-tool"
+      ],
+      "siteScope": "installed-policy",
+      "userGesture": false,
+      "minChrome": null,
+      "maxRequestBytes": 12000,
+      "maxResponseBytes": 80000,
+      "lifecycle": "durable-policy"
+    },
+    {
+      "operation": "browser.siteBudget.setPolicy",
+      "visibility": "APPROVED_TOOL_REGISTERED",
+      "mode": "CUSTOM",
+      "nativeApis": [],
+      "nativeSignatures": [],
+      "runtimeSchema": "src/framework/sdk/browser-schemas.js#browser.siteBudget.setPolicy",
+      "chromePermissions": [],
+      "toolCapabilities": [
+        "browser.siteBudget"
+      ],
+      "supportedContexts": [
+        "sidebar-tool"
+      ],
+      "siteScope": "installed-policy",
+      "userGesture": false,
+      "minChrome": null,
+      "maxRequestBytes": 80000,
+      "maxResponseBytes": 80000,
+      "lifecycle": "durable-policy"
     },
     {
       "operation": "browser.storage.local.clear",

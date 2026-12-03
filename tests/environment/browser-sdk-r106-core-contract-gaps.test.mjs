@@ -292,10 +292,11 @@ for (const operation of ['browser.launch.consume', 'browser.page.getSelection'])
   test(`${operation}: real menu ticket delivers exact selection/source and consumes once without retaining selection`, async () => {
     const f = await fixture(), ticket = await f.launch();
     assert.deepEqual(await invoke(f), {ticketId: ticket.ticketId, toolId: f.pkg.id, actionId: ACTION,
-      source: {url: TARGET_URL, origin: ORIGIN, tabRef: ticket.tabRef}, selection: SELECTED,
+      source: {url: TARGET_URL, origin: ORIGIN, tabRef: ticket.tabRef}, selection: SELECTED, selectionMarkdown: null,
       linkUrl: null, expiresAt: ticket.expiresAt});
     const saved = f.session.get(BROWSER_MENU_LAUNCH_STORE)[f.pkg.id];
     assert.equal(saved.state, 'consumed'); assert.equal(saved.selection, null);
+    assert.equal(saved.selectionMarkdown, null);
     assert.ok(Number.isFinite(saved.consumedAt));
     await assert.rejects(invoke(f), code('E_LAUNCH_EXPIRED'));
   });

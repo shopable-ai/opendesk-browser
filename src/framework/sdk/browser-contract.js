@@ -43,7 +43,7 @@ function entry(operation,capability,contexts,chromePermissions,effect,risk,siteS
      ['browser.launch.consume','browser.page.getSelection'].includes(operation)?65536:
      operation==='browser.capabilities.list'?32000:
       ['browser.siteBudget.getStatus','browser.siteBudget.setPolicy','browser.network.request'].includes(operation)?80000:shared.maxResponseBytes,
-    implementation:state,supportedContexts:Object.freeze(contexts),requiredCapabilities:capability?[capability]:[],
+    implementation:state,supportedContexts:Object.freeze(contexts),requiredCapabilities:Array.isArray(capability)?capability:capability?[capability]:[],
     requiredChromePermissions:chromePermissions,effectClass:effect,riskLevel:risk,siteScope,
     requiresUserGesture:USER_GESTURE_OPERATIONS.has(operation),lifecycle,
     inputSchema:operationSchemas(operation)?.input,outputSchema:operationSchemas(operation)?.output});
@@ -59,8 +59,8 @@ const MANUAL_BROWSER_OPERATIONS=Object.freeze({
   'browser.page.getContext':entry('browser.page.getContext','currentPage.read',tool,[],'read','low','current-page'),
   'browser.page.readEnvironment':entry('browser.page.readEnvironment','browser.page.environment.read',tool,['scripting','webNavigation'],'read','medium','approved-current-document'),
   // Audited high-risk, one current document and per-origin explicit consent.
-  'browser.fingerprint.apply':entry('browser.fingerprint.apply','browser.fingerprint.control',tool,['debugger','scripting','webNavigation'],'write','high','approved-current-document','IMPLEMENTED','session'),
-  'browser.fingerprint.readback':entry('browser.fingerprint.readback','browser.fingerprint.control',tool,['scripting','webNavigation'],'read','high','owned-fingerprint-session','IMPLEMENTED','session'),
+  'browser.fingerprint.apply':entry('browser.fingerprint.apply',['browser.fingerprint.control','browser.page.environment.read'],tool,['debugger','scripting','webNavigation'],'write','high','approved-current-document','IMPLEMENTED','session'),
+  'browser.fingerprint.readback':entry('browser.fingerprint.readback',['browser.fingerprint.control','browser.page.environment.read'],tool,['scripting','webNavigation'],'read','high','owned-fingerprint-session','IMPLEMENTED','session'),
   'browser.fingerprint.restore':entry('browser.fingerprint.restore','browser.fingerprint.control',tool,['debugger','webNavigation'],'write','high','owned-fingerprint-session','IMPLEMENTED','session'),
   'browser.page.getSelection':entry('browser.page.getSelection','browser.contextMenu',tool,[],'read','high','clicked-document'),
   'browser.clipboard.writeText':entry('browser.clipboard.writeText','user.export',tool,[],'write','medium'),

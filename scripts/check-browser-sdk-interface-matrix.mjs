@@ -77,11 +77,15 @@ export function inspectBrowserSdkInterfaceMatrix(matrix,registered=Object.keys(B
    if(!approvals.get(id)?.nativeApis?.includes(n.nativeApi))
      errors.push('Native mapping admits an unknown operation '+n.nativeApi+' -> '+id);
  }
- const live=sorted(registered),allowed=sorted(matrix.approvedOperations.filter(x=>
+ // Callers may add synthetic probes, but cannot hide actual runtime entries by
+ // supplying only the approved subset (e.g. during documentation generation).
+ const runtime=Object.keys(BROWSER_OPERATIONS);
+ const checked=[...new Set([...runtime,...registered])];
+ const live=sorted(checked),allowed=sorted(matrix.approvedOperations.filter(x=>
     x.visibility==='APPROVED_TOOL_REGISTERED').map(x=>x.id));
  if(!same(live,allowed))errors.push('Runtime Browser SDK disagrees with approved registered operation list');
  // Check metadata used by the Host; descriptions of siteScope may remain richer.
- for(const op of registered){
+ for(const op of checked){
    const row=approvals.get(op);
    if(!row){errors.push('Unapproved runtime operation '+op);continue}
    const actual=BROWSER_OPERATIONS[op];
@@ -90,13 +94,28 @@ export function inspectBrowserSdkInterfaceMatrix(matrix,registered=Object.keys(B
      errors.push('Chrome permission drift '+op);
    if(!same(row.toolCapabilities,actual.requiredCapabilities))
      errors.push('Tool capability drift '+op);
+   if(!actual.inputSchema||!actual.outputSchema)
+     errors.push('Runtime operation missing input/output schema '+op);
+   if(op.startsWith('browser.fingerprint.')){
+     if(!same(row.inputSchema,actual.inputSchema)||!same(row.outputSchema,actual.outputSchema))
+       errors.push('Fingerprint schema drift '+op);
+     if(row.mappingKind!=='EXISTING_SERVICE'||row.userGesture!==actual.requiresUserGesture||
+        row.siteScope!==actual.siteScope||row.lifecycle!==actual.lifecycle||
+        !same(row.allowedWorlds,actual.supportedContexts)||
+        row.maxRequestBytes!==actual.maxRequestBytes||row.maxResponseBytes!==actual.maxResponseBytes)
+       errors.push('Fingerprint scoped authority drift '+op);
+     if(row.approval?.date!=='2026-12-04'||
+        row.approval?.basis!=='CURRENT_USER_DELEGATED_LEADER_SELECTION'||
+        !row.approval?.historicalBoundary?.includes('APPROVAL_UNVERIFIED'))
+       errors.push('Fingerprint current approval/history boundary missing '+op);
+   }
  }
  for(const a of matrix.approvedOperations.filter(x=>x.visibility==='HOST_ONLY_TRUSTED_COOKIE_UI'))
-   if(!a.id.startsWith('browser.cookies.')||registered.includes(a.id))
+   if(!a.id.startsWith('browser.cookies.')||checked.includes(a.id))
      errors.push('Trusted Cookie leaked into installed sandbox '+a.id);
  for(const a of matrix.approvedOperations.filter(x=>x.visibility==='BUILTIN_HOST_ONLY_IMPLEMENTED')){
    if(!['browser.history.searchTrusted','browser.permissions.requestForTool'].includes(a.id)||
-      registered.includes(a.id)||a.sourceRegistry!==(a.id==='browser.permissions.requestForTool'?
+      checked.includes(a.id)||a.sourceRegistry!==(a.id==='browser.permissions.requestForTool'?
         'TRUSTED_UI_DIRECT_GESTURE_ONLY':'TRUSTED_HOST_DISPATCH_ONLY'))
      errors.push('Trusted Host-only leaked into installed sandbox '+a.id);
    if(a.status!=='SOURCE_WIRED_NATIVE_NOT_TESTED')

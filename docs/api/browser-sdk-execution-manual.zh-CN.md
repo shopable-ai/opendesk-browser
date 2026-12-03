@@ -1,13 +1,21 @@
 # OpenDesk Browser SDK 唯一冻结执行手册（2026-10-13）
 
-> **当前代码基线（2026-10-15，按 GitHub main 的生成目录核查）**：获批准合同 **72 项**，其中**公开 SDK Registry/Facade 70 项、可信 Host-only 2 项**；公开接口的编译分类 **DIRECT 3 / SCOPED 49 / CUSTOM 18**。这里的 CUSTOM 同时归并部分 EXISTING_SERVICE 和 COMPOSED，不代表 18 个可直接透传的 Chrome API。以上是**源码登记与绑定数**，不是 70 项真实 Chrome 验收通过。历史 114 个候选名称中尚有 **91 个待后续分类处理**，它们不是已经获批的接口。R11.6 架构状态 **PARTIAL（Node 已通过；Build 与 Native 未完成）**；R11.5 历史证据仍见 [R11.5 工作记录](../framework/workstreams/browser-sdk-r115-architecture-proof-20261015.md)。
+> 本轮同候选的发行宿主、第三方资源、消费者及分级证据见 [GrayDove 同候选对账报告](../release/greydove/SDK-HOST-RECONCILIATION-20261203.zh-CN.md)。报告中的有界新证据与下列矩阵历史记录分开，不自动改写批准清单或全量 Native 状态。
+
+> **当前对账（2026-12-04）**：唯一矩阵批准合同 **83 项 = 81 项公开注册 + 2 项可信 Host-only**，与实际 `BROWSER_OPERATIONS` 81 项一致。用户本次委托 leader 选择推荐方案，已选择将 `browser.fingerprint.apply/readback/restore` 纳入原 SDK 受控开放：安装工具须声明 `browser.fingerprint.control`、完成安装审阅及精确逐站可信控制授权；apply/readback 还须声明 `browser.page.environment.read` 并保留当前 Origin 的环境读取同意，restore 不新增此能力依赖。控制同意初次同时写入两种站点授权，但环境读取同意可独立撤回，撤回后 apply/readback 的状态不可调用。2026-12-03 未核验历史批准的事实保留；本次决定不冒充历史批准，不提升任何旧候选 Native 状态。矩阵检查器验证真实运行时全集，调用方不能用批准子集隐藏操作。
+>
+> **批准与发行边界**：三项仅控制当前网站的 UA、语言、时区和视口，不能提供任意 CDP、脚本、原生标签 ID 或公共 IP 控制；地理位置仍不支持。apply 权限为 `debugger,scripting,webNavigation`，readback 为 `scripting,webNavigation`，restore 为 `debugger,webNavigation`。复用原 Host 的安装 hash/epoch、工具/Host 实例、精确 Origin、独立网站控制同意及 Worker 生命周期围栏；既有语言清理依赖 scripting，缺权限或未知恢复不能报告已验证恢复。接口批准不自动授予 Chrome 权限，也不代替 debugger 的安装/升级审阅与后续发行审查。真实消费者为 `projects/browser-fingerprint/src/run-session.js` 与 `src/adapter.js`；沙箱经可信 Side Panel/唯一 Host 到固定 SW Driver，顶层 MAIN 只做受控读回。
+>
+> **证据登记，不串级**：2026-12-03 的 80 项历史合同记录仍为 NODE_PASS 60 / 未登记 20、BUILD_PASS 59 / 未登记 21、NATIVE_PASS 0 / 未登记 80；新增三项没有自动继承历史证据。本轮代表流程与逐项剩余工作见下述同候选报告和账本；模块进入 bundle 及 Node mock 通过不等于完整 Native 矩阵通过。不扩大到全量正式验收或商店发布。
+>
+> **2026-10-15 历史快照**：当时 72 项 = 70 公开 + 2 Host-only，DIRECT 3 / SCOPED 49 / CUSTOM 18；下方 R11.6 和生成目录的统计保留其历史范围，不能覆盖上述当前数量。
 
 > **历史 R10.6 快照（2026-10-14；非当前数量）**：55 项批准合同 = 53 项公开 Registry + 2 项可信 Host-only；SOURCE_WIRED 与 Node / Build / Native 分开登记。此前 R5–R10.5 数字保留为历史，不代表当前接口数量或真实 Chrome 验收。当前证据见 [R10.6 工作流](../framework/workstreams/browser-sdk-r106-20261014.md)。
 
 > **范围：SDK 设计与后续实施合同。不是实现验收报告。**
 > 本手册是 Browser SDK 当前唯一正式实施入口；结构化逐接口事实见 [browser-sdk-interface-matrix.json](browser-sdk-interface-matrix.json)。其余 R7/R8、旧 35 项兼容映射、R5 114 候选和 R9 工作记录只是历史或输入，不得重新替代本手册。
 > **目标状态：DESIGN FROZEN；IMPLEMENTATION ONLY。** 冻结仅意味着执行选择已确定，不意味着源码、Node、Build、真实 Chrome 均已通过。
-> 当前固定发现基线：Chromium 提交 b5485910372708cd11d9a814a3e382fe8da57df3，Chrome 最低版本 138，Manifest V3。设计扫描发现 191 个源 Schema（JSON/WebIDL/IDL）、163 个 Namespace、1,255 个 Method、321 个 Event、91 个 Property，即 1,830 个有分类目录条目。获批准实施合同现有 55 项：源码正式 Registry 已登记 53 项（包含 Cookies 11 项、Downloads 4 项、Storage 4 项、Bookmarks 2 项、Scheduler 3 项），另有 2 项已接线的可信 Host-only（History / Permissions），不进入公开 Registry。11 项 Cookies 属于附加逐站点授权的 installed-tool 公共 SDK；另有受信内置 Cookie UI 的独立 Host-only 调用入口，但不得混作同一种调用身份。SOURCE_WIRED 仅表示源码接线，非 Node / Build / Native 通过。数字与每项来源由接口矩阵生成；**此处的“已发现”不等于目标平台全部可用，更不等于公开已实现。**
+> 当前固定发现基线：Chromium 提交 b5485910372708cd11d9a814a3e382fe8da57df3，Chrome 最低版本 138，Manifest V3。设计扫描发现 191 个源 Schema（JSON/WebIDL/IDL）、163 个 Namespace、1,255 个 Method、321 个 Event、91 个 Property，即 1,830 个有分类目录条目。2026-10-14 R10.6 历史快照为 55 项批准合同（53 项公开 + 2 项可信 Host-only）；当前数量和未对账操作以上方 2026-12-04 对账为准。11 项 Cookies 属于附加逐站点授权的 installed-tool 公共 SDK；另有受信内置 Cookie UI 的独立 Host-only 调用入口，但不得混作同一种调用身份。SOURCE_WIRED 仅表示源码接线，非 Node / Build / Native 通过。数字与每项来源由接口矩阵生成；**此处的“已发现”不等于目标平台全部可用，更不等于公开已实现。**
 
 ## 0. 决策优先级与一次封版的边界
 
@@ -90,7 +98,7 @@ const {tabRef} = await OpenDeskSDK.browser.tabs.create({url:'https://example.org
 
 **边界**：已安装工具声明 capability 不等于自动获权；浏览器能力发现不等于接口获批；不提供动态 `chrome[namespace][method]` 代理、任意 tabId 或广域 Cookie。对 Browser Tabs、Downloads、Cookies、操作手势等必须保持原 Host/Driver 中的精确站点、Document、工具身份、撤权与副作用未知处理。Page SDK 只可进行现有本地只读能力发现，不能因为本文的 SDK 例子而获得 Chrome 特权。
 
-### 1.2 目前到底完成多少（按类型与验收等级分开）
+### 1.2 R11.6 历史完成快照（2026-10-15；当前数量见页首）
 
 | 口径 | 数量 / 状态 | 正确理解 |
 | --- | --- | --- |
@@ -144,9 +152,9 @@ const {tabRef} = await OpenDeskSDK.browser.tabs.create({url:'https://example.org
 
 ## 3. 已批准接口合同的机器事实
 
-docs/api/browser-sdk-interface-matrix.json#approvedOperations 是唯一逐接口实施清单。每条含 operation ID、精确签名、输入/输出 Schema（现行注册项引用真实 browser-schemas.js 对应操作）、公开/Host-only 信任等级、Chrome 权限、工具 Capability、Origin/TabRef 作用域、用户手势、生命周期、错误码、SDK/Registry/Schema/Host/Driver 源码目标、Phase、正反向测试与真实 Chrome 证据要求。可重复计算的审核分母是 55，**不是历史 35，也不是原生发现 1,830**。
+docs/api/browser-sdk-interface-matrix.json#approvedOperations 是唯一逐接口实施清单。每条含 operation ID、精确签名、输入/输出 Schema（现行注册项引用真实 browser-schemas.js 对应操作）、公开/Host-only 信任等级、Chrome 权限、工具 Capability、Origin/TabRef 作用域、用户手势、生命周期、错误码、SDK/Registry/Schema/Host/Driver 源码目标、Phase、正反向测试与真实 Chrome 证据要求。当前可重复计算的批准审核分母是 83（81 公开 + 2 Host-only），与运行时一致，**不是历史 35/55，也不是原生发现 1,830**。
 
-当前 55 项按责任划分：
+R10.6 历史 55 项按责任划分（当前数量见页首）：
 
 | 领域 | 数量 | 冻结决定 |
 | --- | ---: | --- |
@@ -240,7 +248,7 @@ rg -n "browser\.tabs\.(open|focus|closeOwned)|browser\.cookies\.getStores|browse
 
 ## 7. 全接口签名、错误码、权限和生命周期
 
-1. 任何批准公开操作默认单对象入参（零参用空对象语义）、Promise、稳定错误码。现行 48 项（含 Cookies 11、Downloads 自有 4 项和 Storage 4 项）输入输出 Schema **直接引用源码** src/framework/sdk/browser-schemas.js 对应 operation；其余 7 项尚属规划，只有进入真实 Registry、Host/Driver 后方可称 SOURCE_WIRED。未来修复后必须以实际源码解析结果验证机器合同，不得用“已规划”冒充实际 Validator。
+1. 任何批准公开操作默认单对象入参（零参用空对象语义）、Promise、稳定错误码。历史 R10.3 的 48 项及其余 7 项规划已不是当前分母；当前批准 81 项公开接口的输入输出合同见矩阵及 src/framework/sdk/browser-schemas.js，三项指纹控制的本次委托决定及边界见页首。只有进入真实 Registry、Host/Driver 后方可称 SOURCE_WIRED；源码接线不证明批准。未来修复后必须以实际源码解析结果验证机器合同，不得用“已规划”冒充实际 Validator。
 2. 公共操作最小权限四联检：Chrome extension API permission / 真正已授予的 host origin / 已安装工具能力与 Epoch / 当前真实 Document 与用户授权行为。Chrome Manifest 含 <all_urls>、cookies、downloads 等权限不代表任意安装工具获得同权限。
 3. Sensitive native API 映射默认拒绝，除非 matrix.approvedOperationIds 明确列出特定作用域操作。全部 Host-only 操作都不能序列化为普通 OpenDeskSDK.browser 方法给 iframe/Page。raw tabId、windowId、任意下载 ID、完整浏览历史、token 和未脱敏网络事件不得穿越普通工具沙箱；Cookie value 仅能按已安装工具身份、精确站点、非无痕 Store/Partition 与额外 values 授权定向返回，不得默认暴露。
 4. 错误码以实际代码可识别的 E_SCHEMA、E_CONTEXT、E_SERVICE_UNSUPPORTED、E_CHROME_PERMISSION_REQUIRED、E_OWNER、E_DOCUMENT_CHANGED、E_USER_GESTURE_REQUIRED、E_OUTCOME_UNKNOWN、E_LIMIT 以及 Cookie 精确匹配错误为底线。不得默默吞错返回成功；更不能猜测执行是否已发生然后重试副作用。
