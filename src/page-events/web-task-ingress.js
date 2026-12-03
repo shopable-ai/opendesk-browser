@@ -56,11 +56,19 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
           throw fail('E_BRIDGE_DIAGNOSTIC_STALE','诊断读取范围已变化');
       };
     }});
-  async function captureSource(sender){
+  async function captureSource(sender,{resolveChatGPTRoute=false}={}){
     if(sender?.id!==api.runtime.id||sender.frameId!==0||sender.documentLifecycle&&sender.documentLifecycle!=='active'||
       !validWebTaskSource({tabId:sender.tab?.id,documentId:sender.documentId,url:sender.url})||sender.tab.incognito)
       throw fail('E_WEB_TASK_SOURCE','必须由已授权网站的真实顶层文档发送');
     const source={tabId:sender.tab.id,documentId:sender.documentId,url:sender.url};
+    // A content-script sender can retain its initial URL after ChatGPT opens
+    // the first conversation in the same document. Resolve read-only queries
+    // against Chrome's live frame and keep the original sender document ID.
+    if(resolveChatGPTRoute&&new URL(source.url).origin===CHATGPT_TASK_PROFILE.origin){
+      const frame=await api.webNavigation.getFrame({tabId:source.tabId,frameId:0});
+      if(frame?.documentId===source.documentId&&frame.url?.startsWith(CHATGPT_TASK_PROFILE.origin+'/'))
+        source.url=frame.url;
+    }
     await assertSource(source);return source;
   }
   const chatgpt=createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
@@ -239,7 +247,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   }
   async function query(message,sender){
     const approval=ledger.captureAutoPolicyEpoch();
-    const source=await captureSource(sender),{row,run}=await observation(message.requestId);
+    const source=await captureSource(sender,{resolveChatGPTRoute:true}),{row,run}=await observation(message.requestId);
     if(!sameSource(row.source,source))throw fail('E_WEB_TASK_SOURCE','不能查询其他网页文档的请求');
     const final=row.site.adapter==='chatgpt'&&row.webDelivery&&requiresChatGPTOriginalAProof(row.scope)?
       await receiptContext({...row,requestId:message.requestId},await loadFoundation()):await verifySite(row);

@@ -145,6 +145,23 @@ if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12.1 
   assert.equal(receipt.persistence,'not-available');assert.equal(receipt.value,undefined);
   assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
 });
+if(version==='0.2.2')test('R1.1 no-return settlement query follows the live ChatGPT route in the original document',async()=>{
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;
+  const row=await h.completed();
+  await h.handle('settle',{requestId:row.requestId});
+  const request={requestId:row.requestId};
+  const sender={...h.page,url:'https://chatgpt.com/'};
+  assert.deepEqual(await h.handle('query',request,sender),{
+    requestId:row.requestId,state:'completed',runId:'run-0001',resultId:'result-0001',delivery:'not-required'
+  });
+  await assert.rejects(h.handle('query',request,{...sender,documentId:'old-document'}),{code:'E_WEB_TASK_SOURCE'});
+  await assert.rejects(h.handle('query',request,{...sender,url:'https://example.com/'}),{code:'E_WEB_TASK_SOURCE'});
+  h.state.permissionDenied=true;
+  await assert.rejects(h.handle('query',request,sender),{code:'E_WEB_TASK_SOURCE'});
+  assert.equal(h.runs.length,1);
+  assert.equal(h.results.length,1);
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
+});
 if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12 ${noReturnVersion} no-return refuses denied Durable Result and preserves no-send fence`,async()=>{
   const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
   const row=await h.completed();h.state.resultDenied=true;
