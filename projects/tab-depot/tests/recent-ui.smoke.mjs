@@ -60,6 +60,13 @@ try {
   assert.equal(await page.evaluate(() => document.querySelector('.close-actions, [data-close-scope], .header-actions :is(form, select, input[type="text"])')), null);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.collect-actions button')].map(button => button.textContent)),
     ['收纳全部', '收纳左侧', '收纳右侧']);
+  const legacyCollectionCopy = ['标签页范围', '全部标签页', '新目录名称', '留空自动命名', '收纳到新目录', '原标签页保持打开'];
+  assert.deepEqual(await page.evaluate(labels => {
+    const header = document.querySelector('.tab-shelf header');
+    const text = [header.textContent, ...[...header.querySelectorAll('[placeholder],[aria-label]')]
+      .map(control => [control.getAttribute('placeholder'), control.getAttribute('aria-label')].join(' '))].join(' ');
+    return labels.filter(label => text.includes(label));
+  }, legacyCollectionCopy), []);
   const switchMatches = state => page.waitForFunction(selector => Boolean(document.querySelector(selector)), includeCurrent + state);
   await switchMatches(':checked');
   assert.equal(await page.evaluate(() => document.querySelector('.add-folder, .create')), null);
