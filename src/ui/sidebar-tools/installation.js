@@ -39,6 +39,7 @@ export {TOOL_CLEANUP_STORE,requirePendingToolCleanups} from './lifecycle.js';
 // Fixed official site-grant store name. Test equality against the independent
 // Prompt Shortcuts policy; do not import packaged tool code into generic installer.
 export const PROMPT_SHORTCUTS_SITE_CLEANUP_STORE='opendesk.sidebar-tools.prompt-sites.v1';
+const TAB_SHELF_STORE='opendesk.tab-shelf.local.v1';
 export {TOOL_REVOCATION_EPOCHS_STORE} from './lifecycle.js';
 const marketIdPattern=/^opendesk\/[a-z][a-z0-9-]{1,39}$/;
 const shaPattern=/^[a-f0-9]{64}$/;
@@ -318,7 +319,7 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
     // Delete private bookmark ownership IDs but do not silently remove user bookmarks.
     await removeVerifiedKey(api,BOOKMARK_OWNED_STORE_PREFIX+id);
     if(id==='time-review')await removeVerifiedKey(api,TIME_REVIEW_KEY);
-    if(id==='tab-shelf')await removeVerifiedKey(api,'opendesk.tab-shelf.local.v1');
+    if(id==='tab-shelf')await removeVerifiedKey(api,TAB_SHELF_STORE);
     await stopManagedSiteBudgetForTool(api,id,{cleanup:true});
     await cleanupUninstalledStayFocus(api,id,removeVerifiedKey,
       key=>removeVerifiedStorageKey(api.storage.session,key,'卸载专注会话'));
@@ -934,6 +935,17 @@ export async function installReviewedSidebarTool({api,lockManager,candidate,base
       // Official TOC/clip/capture/page-rule records include user opt-outs:
       // deleting those would expand access under the installation-once contract.
       const sourceGrantUpdates=[];
+      // Keep TabDepot's enabled menu across a reviewed update of the same
+      // payload. Commit it with the new epoch so old callers stay revoked.
+      const previousEpoch=epochs[tool.id];
+      if(!sourceChanged&&previousEpoch&&existing?.id==='tab-shelf'&&
+        existing.capabilities.includes('tabs.shelf')&&
+        sameStorageValue(existing.capabilities,tool.capabilities)&&
+        existing.html===tool.html&&existing.css===tool.css&&existing.js===tool.js){
+        const previous=(await api.storage.local.get(TAB_SHELF_STORE))[TAB_SHELF_STORE];
+        if(previous?.menuEpoch===previousEpoch)
+          sourceGrantUpdates.push({key:TAB_SHELF_STORE,previous,next:{...previous,menuEpoch:nextEpoch}});
+      }
       for(const [key,capability] of siteStores)if(sourceChanged&&existing?.capabilities.includes(capability)&&
         key===READING_TOC_SITE_STORE&&tool.id!==READING_TOC_TOOL_ID){
         const previous=(await api.storage.local.get(key))[key];

@@ -1,7 +1,7 @@
 {
   "format": "opendesk.sidebar-tool.v1",
   "id": "tab-shelf",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "title": "TabDepot",
   "description": "将普通窗口的网页收纳到本机目录，按需恢复。右上角设置可管理 Chrome 标签栏右键菜单、收纳并关闭操作，以及右键收纳后是否打开空白标签页。",
   "capabilities": [

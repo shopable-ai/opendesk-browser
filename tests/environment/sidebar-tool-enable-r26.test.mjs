@@ -44,6 +44,29 @@ function fixture(candidate=tool){
   const lockManager={request:async(name,work)=>{locks.push(name);return work();}};
   return {api,values,writes,locks,lockManager};
 }
+test('reviewed TabDepot updates carry only a current menu preference into the new installation',async()=>{
+  const baseline={...tool,id:'tab-shelf',capabilities:['tabs.shelf']};
+  const candidate={...baseline,version:'1.0.1'};
+  const key='opendesk.tab-shelf.local.v1';
+  for(const [menuEpoch,next,preserve] of [
+    ['current',candidate,true],
+    [null,candidate,false],
+    ['superseded',candidate,false],
+    ['current',{...candidate,html:'<main>different</main>'},false]
+  ]){
+    const f=fixture(baseline);
+    const archive={menuEpoch,batches:[{id:'saved'}],openBlankAfterMenu:false};
+    f.values[key]=archive;
+    f.values[TOOL_REVOCATION_EPOCHS_STORE]={[baseline.id]:'current'};
+    const result=await installReviewedSidebarTool({...f,baseline,candidate:next,reviewApproved:true});
+    const epoch=f.values[TOOL_REVOCATION_EPOCHS_STORE][baseline.id];
+    assert.equal(result.state,'installed');
+    assert.notEqual(epoch,'current');
+    assert.deepEqual(f.values[key],{...archive,menuEpoch:preserve?epoch:menuEpoch});
+    assert.equal(f.writes.some(row=>row[key]?.menuEpoch===epoch&&
+      row[TOOL_REVOCATION_EPOCHS_STORE]?.[baseline.id]===epoch),preserve);
+  }
+});
 test('R26 legacy absence enables installed tools; damaged records fail closed without normalization',()=>{
   assert.equal(sidebarToolEnabled(undefined,tool.id),true);
   assert.deepEqual(requireToolEnableRecords(undefined),{});
