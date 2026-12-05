@@ -11,11 +11,11 @@ export const REVIEWED_MANAGED_PROXY_PROFILES=Object.freeze([]);
 // installed package, storage, or the legacy AI local-test adapter. WXT serve
 // uses Vite's build pipeline, so DEV may be false; MODE is the actual mode.
 const developmentBuild=import.meta.env?.MODE==='development';
-// Source-reviewed 2026-11-20: ai-vip-share 1.4.44, 166547 bytes.
-// This revision scopes synthetic hand-test receipts to their own storage key.
+// Source-reviewed 2026-12-05: ai-vip-share 1.4.45, 160731 bytes.
+// This revision packages the reviewed automatic membership and status UI.
 // This approves only the fixed development HTTP proxy exception below; it is
 // not a Catalog-release requirement for ordinary installed-tool operation.
-const developmentPackageHash='a17b43ce0f9487cc2ddf4a5699849006d3e44453b3bcd599624295b88bcef9d7';
+const developmentPackageHash='2e90c1fc5187c4bb275ba43f3f1fe3b9c5597157d389cdaa336ca21e7067475e';
 export const MANAGED_PROXY_DEVELOPMENT_ENABLED=developmentBuild&&
   typeof developmentPackageHash==='string'&&/^[0-9a-f]{64}$/.test(developmentPackageHash);
 export const DEVELOPMENT_MANAGED_PROXY_CONFIG=Object.freeze({

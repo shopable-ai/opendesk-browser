@@ -111,8 +111,8 @@ async function installedFixture(){
 test('trusted development MODE and reviewed source pin emit fixed HTTP PAC for website/API hosts',()=>{
   runIsolated(`
     assert.equal(profiles.MANAGED_PROXY_DEVELOPMENT_ENABLED,true);
-    assert.equal(tool.version,'1.4.44');
-    assert.equal(packageHash,'a17b43ce0f9487cc2ddf4a5699849006d3e44453b3bcd599624295b88bcef9d7');
+    assert.equal(tool.version,'1.4.45');
+    assert.equal(packageHash,'2e90c1fc5187c4bb275ba43f3f1fe3b9c5597157d389cdaa336ca21e7067475e');
     assert.deepEqual(profiles.REVIEWED_MANAGED_PROXY_PROFILES,[]);
     assert(Object.isFrozen(profiles.REVIEWED_MANAGED_PROXY_PROFILES));
     assert.deepEqual(profiles.getDevelopmentManagedProxyProfile(owner),config);
