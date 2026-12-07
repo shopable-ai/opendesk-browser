@@ -352,3 +352,10 @@ Chrome MV3 远程代码、单一用途、重复内容和权限规则必须单独
 7. 只有证据支持时才更新原有 OPP/EXP；随后才将获批事项交给 AI Native Project OS 进入工程执行和验收。
 
 **当前结论：**OpenDesk 有机会同时拥有 AI 流量入口、垂直付费产品、B2B 服务现金流和开发者生态。但这些是不同经营角色，不应要求一个扩展同时完成所有目标。当前最重要的工作仍是找到有明确购买者、真实重复任务和可验证付费的具体切口；AI/创作者大流量只作为候选获客入口，不是商业成功的证明。
+
+
+## 十四、专题研究入口：第三方扩展分发与 AI-Native 开发服务
+
+本案例中的第三方 CRX 下载/扩展目录、流量广告和浏览器扩展外包已有初步线索。专项研究基线、收入模式清单、AI-Native 开发效率验证方法及下一轮联网调查合同，统一见 [BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md](growth-intelligence/BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md)。
+
+该专题是本案例的证据深化，不复制四大宇宙、不创建第二套 OPP/EXP，也不覆盖既有商业决策。
