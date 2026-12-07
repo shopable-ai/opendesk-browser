@@ -60,6 +60,10 @@ Do not duplicate those knowledge definitions in this source directory. The produ
 7. Do not capture all page content by default; process only user-selected text and the minimum necessary context.
 8. Do not claim learning progress from accepted AI corrections; use independent production, delayed retention, and new-context transfer.
 
+## R1 implementation handoff
+
+Start with the [first browser workflow and acceptance criteria](docs/R1-SCOPE-AND-ACCEPTANCE.zh-CN.md). It records the candidate learning scenario, documented SDK boundaries, and the checks to carry from the interactive prototype into Chrome.
+
 ## Phased delivery
 
 - **R1 — Scope and feasibility:** select one initial language pair and one real browser workflow; confirm extension integration boundaries and available language resources.
@@ -75,7 +79,7 @@ The product name is **Language Study**. The source directory is `language-study`
 
 The directory name is an engineering and repository-discovery choice; it does not directly determine Chrome Web Store ranking. Store discovery depends on the actual listing title, summary, description relevance, category, localization, quality, ratings, and usage signals. Use the phrase “language learning” naturally in the store description where it accurately describes real features. Do not keyword-stuff metadata.
 
-See the naming and SEO decision in `ai-life-system/20_products/language-learning/NAMING-AND-SEO.md`.
+See the naming and SEO decision in [ai-life-system naming and SEO](https://github.com/shopable-ai/ai-life-system/blob/main/20_products/language-learning/NAMING-AND-SEO.md).
 
 ## Current non-goals
 
