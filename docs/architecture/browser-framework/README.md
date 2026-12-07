@@ -28,6 +28,8 @@
 
 > **2026-10-21 AdBlock / Stay Focus 最新业务解耦审计入口**：[Sidebar Tool 与 Browser Host 解耦合同](sidebar-tool-host-decoupling.zh-CN.md)。按 L1 源码归属、L2 宿主编译依赖、L3 声明式策略独立升级、L4 后台算法升级分别读结论；不要用目录搬迁或 JSON UI 更新冒充完全解耦。
 
+> **Sidebar Tool 自动更新与运行时安全 R1（2026-12-07）**：本仓库「扩展」选项卡中的应用，统一自动检查、每应用自动更新开关、低风险自动应用、变化时暂停自动应用，以及可信 Host 的敏感操作授权边界，见[自动更新与运行时安全架构 R1](sidebar-tool-auto-update-and-runtime-security-r1.zh-CN.md)。当前为产品决策/设计合同，不代表功能已实现；下一步先完成 R0 本地源码审计，不要求平台人工审批每个普通发行。
+
 ## 1. 一句话定位
 
 **OpenDesk Browser 是以浏览器扩展为运行载体的浏览器自动化与网页用户脚本框架：新 Controller 任务优先使用 Playwright 风格的受限现代 Page/Locator API，同时保留历史 Puppeteer 风格 ChromePage 方法；页面 USER_SCRIPT 在网页内增强 DOM，两者共享受控浏览器与宿主服务。**
