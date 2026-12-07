@@ -60,6 +60,10 @@ Do not duplicate those knowledge definitions in this source directory. The produ
 7. Do not capture all page content by default; process only user-selected text and the minimum necessary context.
 8. Do not claim learning progress from accepted AI corrections; use independent production, delayed retention, and new-context transfer.
 
+## 语言智能学习系统
+
+[产品参考与语言错误知识宇宙](docs/LANGUAGE-INTELLIGENT-LEARNING-SYSTEM.zh-CN.md)记录网页生词学习、母语与第二语言写作纠错、错误覆盖范围和个性化练习的浏览器场景，并提供共享规格入口。
+
 ## R1 implementation handoff
 
 Start with the [first browser workflow and acceptance criteria](docs/R1-SCOPE-AND-ACCEPTANCE.zh-CN.md). It records the candidate learning scenario, documented SDK boundaries, and the checks to carry from the interactive prototype into Chrome.
