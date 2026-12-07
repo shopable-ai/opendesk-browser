@@ -96,7 +96,8 @@ OpenDesk Product Ecosystem
 - [研究优先级](product-priorities.zh-CN.md) — R1 历史 TOP30/TOP5 与当前商业决策区分
 - [24 个月候选路线](roadmap-24-months.zh-CN.md) — 0–3/3–6/6–12/12–24 月里程碑与否决门
 - [持续研究办法](research-process.zh-CN.md) — 去重、证据升级、周/月/季节奏与手工执行说明
-- [商业机会发现框架](commercial-opportunity-framework.zh-CN.md) — 14 个机会视角、五层漏斗与八类跨行业商业方向（R2）
+- [商业机会发现框架](commercial-opportunity-framework.zh-CN.md)
+- [市场机会发现与客户验证运行框架 R1](../../research/market-intelligence/OPPORTUNITY-DISCOVERY-OPERATING-MODEL-R1.zh-CN.md) — 统一 AI 平台、CreatorOps、B2B 需求发现、购买者研究、客户线索、证据分级和付费验证流程；不建立第二份 OPP/EXP 账本。 — 14 个机会视角、五层漏斗与八类跨行业商业方向（R2）
 - [盈利模式与单位经济](monetization-unit-economics.zh-CN.md) — 十二种收费方式、支付/权限分离及成本公式（R2）
 - [获客与商业验证](distribution-and-validation.zh-CN.md) — 渠道、合作伙伴、付费试点与六周实验方法（R2）
 - [商业实验台账](commercial-experiments.json) — 8 个 EXP、无虚构订单和访谈、不复制 84 个 OPP（R2）
