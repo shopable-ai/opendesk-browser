@@ -24,3 +24,14 @@ P1：形成流量型/盈利型/战略型候选 Top20，给出目标客户、付�
 ## 2026-11-30 增量：Growth Intelligence R1
 
 状态仍为 **PARTIAL / NOT_ACCEPTED**。先看 [RESEARCH-STATE.zh-CN.md](RESEARCH-STATE.zh-CN.md)（覆盖、反证、缺口及后续任务），再看 [产品优先级](PRODUCT-PRIORITY.zh-CN.md)、[推广渠道](MODERN-GROWTH-CHANNELS.zh-CN.md)、[收费与单位经济](MONETIZATION-MODELS.zh-CN.md)、[源码审计](OPEN-SOURCE-TOOLS.zh-CN.md)。机器可读增量位于 data/。保留原有GI/GC/GT，原账本未改；研究排序不是正式立项。
+
+
+## 2026-12-07 增量：浏览器扩展商业生态与 AI-Native 开发服务
+
+新增专题基线：[BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md](BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md)。
+
+覆盖第三方 CRX 下载/扩展目录/数据情报网站、广告与 SEO 流量、浏览器扩展外包和合同开发、AI-Native 框架交付效率、MV3 迁移/兼容修复/企业自动化/维护/白标、SDK/模板/API、开发者服务市场及订阅/赞助/联盟/交易等收入来源。
+
+当前仅为研究基线：上一轮第三方流量估算、广告检测和竞品功能属于待复核线索；不代表真实流量、收入或市场规模。下一轮需开展联网调查，建立近期项目样本、预算与买方证据，并通过可复现对照测量 OpenDesk 框架 + AI 相对传统开发的总交付工时、质量、返工和维护成本。
+
+本专题归入既有 U1–U4：CRX 分发/SEO/广告归 U3；定制开发/维护/企业实施归 U4；框架和开发工具归 U1；可重复的标准化扩展/Workflow 归 U2。不得新建第二套 OPP/EXP，不改变既有 GO/HOLD/DEFER 决策。
