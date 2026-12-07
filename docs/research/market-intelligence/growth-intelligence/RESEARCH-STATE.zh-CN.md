@@ -24,3 +24,14 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 | 反方审计 | 85 | 反例及限制已列，独立交叉验证不足 |
 
 算术平均 78.14/100，未达95，不验收。未声称真实独立评分。CSV宽度、唯一ID/URL、引用及评分上限在生成时检查；本地应用、全部源页面未独立复测。正式main写入后须核ref和diff。
+
+
+## 2026-12-07 专题增量：浏览器扩展商业生态与 AI-Native 开发服务
+
+- 新增研究基线：[BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md](BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md)。
+- 状态：已保存研究范围、四大宇宙归属、先前讨论线索、商业模式清单、证据纪律和下一轮联网调查合同；**尚未完成本轮专项联网调查、职位样本采集、真实预算核验或 AI-Native 对照基准，NOT ACCEPTED**。
+- 核心增量：不再只研究第三方 CRX 下载站广告；同步研究浏览器扩展开发外包/合同需求、MV3 迁移与维护、AI 浏览器自动化、企业集成、白标/OEM、SDK/模板/API、开发者服务及可持续订阅。
+- AI-Native 速度优势仍是假设。必须用相同需求和验收标准，对照传统开发与 OpenDesk 框架 + AI 的人工工时、日历周期、工具/API 成本、测试通过率、缺陷、返工、发布和 30/60/90 天维护成本。
+- 既有商业状态保持不变：EXP-001 受控浏览器工作流为 GO validation；CreatorOps 为 HOLD；AI Platform Companion 为 HOLD / content acquisition only；Seller Payout Auditor 为 defer。不得仅凭本专题改变正式状态。
+- 下一轮目标：15–30 个分发/目录/数据竞品、至少 50 条近期公开采购/外包需求（不足则如实报告）、至少 10 家开发商/代理商、至少 10 个多收入模式案例、至少 3 个可复现开发对照；输出证据表、买方需求矩阵、单位经济、OpenDesk 适配评分和前 5 个低成本验证机会。
+- 不重复 R1-D Extension Tracker Parquet 下载/全量榜任务；该数据任务仍以父目录 R1-D 执行记录和研究状态为准。
