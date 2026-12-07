@@ -50,6 +50,11 @@
 
 **A 做通用能力和受信内核，C 做多网站功能试验和开发者生态，B 把通过验证的独立用途做成独立商业产品。** 不能把克隆换壳扩展的数量作为目标；不为了“全网覆盖”无价值地上架。
 
+## 四大产品发展宇宙（长期战略基线）
+
+- [OpenDesk 四大产品发展宇宙 R1](product-universes-strategy-r1.zh-CN.md)：正式定义 U1 平台基础设施、U2 应用产品、U3 流量与商业化、U4 服务与企业四大方向，说明彼此关系、产品归属、投资纪律和衡量指标。
+- **重要区分：**四大产品宇宙是长期战略/产品组合分类；本 README 和 [product-strategy.zh-CN.md](product-strategy.zh-CN.md) 中的 A 通用工作台、B 独立扩展、C UserScript 是既有交付/发行路线，不是同一套分类。
+
 
 ```text
 OpenDesk Product Ecosystem
