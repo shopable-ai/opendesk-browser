@@ -5,8 +5,9 @@ import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
-import {createOfficialToolResources,buildOfficialTools,officialToolInputs,readOfficialSources}
+import {createOfficialToolResources,buildOfficialTools,officialToolInputs,officialToolVersionReport,readOfficialSources}
   from '../../scripts/build-official-tools.mjs';
+import {compareBundledToolReleases} from '../../scripts/cws-package.mjs';
 import {createSidebarToolPackage,buildSidebarTool,promoteSidebarToolPackage} from '../../scripts/build-sidebar-tool.mjs';
 import {validateOfficialSourceCatalog,validateOfficialReleaseCatalog,OFFICIAL_SOURCE_SCHEMA,
   OFFICIAL_SOURCE_REPOSITORY,OFFICIAL_CATALOG_PATH,OFFICIAL_STAY_FOCUS_RELEASE_URL,officialPackagePath,loadOfficialCatalog,loadOfficialTool,
@@ -89,6 +90,33 @@ async function fixture(t){
   }
   return {root,catalog,config,write,save};
 }
+test('release preflight reports an advancing source without replacing the promoted bytes',async t=>{
+  const {root,catalog,config,write}=await fixture(t);
+  const [first,second]=catalog.tools;
+  const packageFile=first.project+'/'+first.id+'.opendesk-tool.json';
+  const candidate=await buildSidebarTool(join(root,first.project),{out:join(root,'candidate.json')});
+  await promoteSidebarToolPackage(join(root,first.project),{from:candidate.output});
+  await write(first.project+'/tool.config.json',JSON.stringify({...config(first.id),version:'2.0.0'}));
+  const official=await createOfficialToolResources({root});
+  const versions=await officialToolVersionReport(official,{root});
+  assert.deepEqual(versions,[
+    {id:first.id,sourceVersion:'2.0.0',bundledVersion:'1.0.0',input:packageFile,
+      sha256:hash(await readFile(join(root,packageFile)))},
+    {id:second.id,sourceVersion:'1.0.0',bundledVersion:'1.0.0',input:second.project+'/tool.config.json',
+      sha256:official.catalog.apps[1].sha256},
+  ]);
+});
+test('CWS compares bundled tool versions with the previous submission',()=>{
+  const tool=(version,sha256='a'.repeat(64))=>({toolId:'first-tool',version,sha256});
+  const zip=(...officialTools)=>({officialTools});
+  const first=tool('1.0.9'),updated=tool('1.0.10','b'.repeat(64));
+  assert.deepEqual(compareBundledToolReleases(zip(first),zip(first)),[]);
+  assert.deepEqual(compareBundledToolReleases(zip(updated),zip(first)),[
+    {id:first.toolId,previous:first.version,version:updated.version,sha256:updated.sha256},
+  ]);
+  assert.throws(()=>compareBundledToolReleases(zip(tool(first.version,updated.sha256)),zip(first)),/1.0.9 -> 1.0.9/);
+  assert.throws(()=>compareBundledToolReleases(zip(first),zip(updated)),/1.0.10 -> 1.0.9/);
+});
 test('official candidates disclose only explicit About fields bound to the package',async t=>{
   const {root,catalog,config,write}=await fixture(t);
   const [first]=catalog.tools;
@@ -113,10 +141,10 @@ test('official candidates disclose only explicit About fields bound to the packa
 test('official catalog retains the approved default and optional install policies',async()=>{
   const source=await readOfficialSources();
   assert.deepEqual(source.tools.map(row=>row.id).sort(),
-    ['adblock','ai-knowledge-answers','ai-new-chat-window','ai-send-queue','ai-vip-share','bookmark-manager','cookie-editor','knowledge-inbox','markdown-workbench','prompt-shortcuts','quick-notes','reading-toc','stay-focus','time-review','video-downloader','video-speed-controller','video-svip','web-markdown-clipper','webflow']);
+    ['adblock','ai-knowledge-answers','ai-new-chat-window','ai-send-queue','ai-vip-share','bookmark-manager','cookie-editor','knowledge-inbox','markdown-workbench','prompt-shortcuts','quick-notes','reading-toc','stay-focus','time-review','video-downloader','video-speed-controller','web-markdown-clipper','webflow']);
   const policies=Object.fromEntries(source.tools.map(row=>[row.id,row.installationPolicy]));
   assert.deepEqual(policies,{'ai-send-queue':'preinstalled','ai-new-chat-window':'preinstalled','ai-knowledge-answers':'optional','reading-toc':'preinstalled','web-markdown-clipper':'preinstalled',
-    'quick-notes':'preinstalled','markdown-workbench':'optional','knowledge-inbox':'optional','time-review':'optional','stay-focus':'optional','adblock':'optional','cookie-editor':'preinstalled','ai-vip-share':'optional','bookmark-manager':'optional','prompt-shortcuts':'preinstalled','video-speed-controller':'optional','video-svip':'optional','video-downloader':'optional','webflow':'preinstalled'});
+    'quick-notes':'preinstalled','markdown-workbench':'optional','knowledge-inbox':'optional','time-review':'optional','stay-focus':'optional','adblock':'optional','cookie-editor':'preinstalled','ai-vip-share':'optional','bookmark-manager':'optional','prompt-shortcuts':'preinstalled','video-speed-controller':'optional','video-downloader':'optional','webflow':'preinstalled'});
   for(const row of source.tools){
     assert(['optional','preinstalled'].includes(row.installationPolicy));
     assert.equal(Object.hasOwn(row,'version'),false);assert.equal(Object.hasOwn(row,'capabilities'),false);

@@ -701,7 +701,7 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
   const receiptText = () => appRead('document.querySelector("#vas-action")?.textContent ?? ""');
   if (scope === 'timeline') {
     await enter('timeline');
-    const intro = ui.slider('intro', 'start'), outro = ui.slider('outro', 'end');
+    const intro = ui.field('intro', 'start'), outro = ui.slider('outro', 'end');
     const end = (await media()).duration;
     const format = value => [Math.floor(value / 60), value % 60].map(n => String(n).padStart(2, '0')).join(':');
     const readTimes = () => Promise.all(['intro', 'outro'].flatMap(rule =>
@@ -712,40 +712,39 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
       await openApp();
       await readyApp();
     };
-    await check('native-default-anchors-drag-and-reset', async () => {
+    await check('native-opening-input-and-ending-anchor-reset', async () => {
       const initial = await readTimes();
-      assert.deepEqual(await Promise.all([sliderValue(intro), sliderValue(outro)]), [0, end]);
-      const anchors = () => Promise.all([attr(intro, 'data-bound'), attr(outro, 'data-bound')]);
-      assert.deepEqual(await anchors(), ['true', 'true']);
-      await dragHandle(intro, 1);
-      const start = await sliderValue(intro);
-      assert.equal(await readValue(ui.field('intro', 'start')), format(start));
-      await key(side(), 'Home', 36);
-      assert.equal(await sliderValue(intro), 0);
+      assert.equal(await appRead('Boolean(document.querySelector("[data-rule=intro] .vas-track"))'), false);
+      assert.equal(await sliderValue(outro), end);
+      assert.equal(await attr(outro, 'data-bound'), 'true');
+      await set(intro, 20);
+      assert.equal(await readValue(intro), '00:20');
+      await tap('#vas-clear-intro-start');
+      assert.equal(await readValue(intro), '00:00');
       await dragHandle(outro, -1);
       const finish = await sliderValue(outro);
       assert.equal(await readValue(ui.field('outro', 'end')), format(finish));
       await key(side(), 'End', 35);
       assert.equal(await sliderValue(outro), end);
-      assert.deepEqual(await anchors(), ['true', 'true']);
+      assert.equal(await attr(outro, 'data-bound'), 'true');
       assert.deepEqual(await readTimes(), initial);
-      await dragHandle(intro, 1);
+      await set(intro, 20);
       await tap(ui.cancel);
       await reopen();
       assert.deepEqual(await readTimes(), initial);
-      return {start, finish, duration: end, afterDiscardAndReopen: initial};
+      return {finish, duration: end, afterDiscardAndReopen: initial};
     });
     await check('native-timeline-save-and-reopen', async () => {
       await setInterval('intro', 20, 90);
       await setInterval('outro', 120, 190);
-      const sliders = [intro, ui.slider('intro', 'end'), ui.slider('outro', 'start'), outro];
-      assert.deepEqual(await Promise.all(sliders.map(sliderValue)), [20, 90, 120, 190]);
-      const times = [];
+      const sliders = [ui.slider('outro', 'start'), outro];
+      assert.deepEqual(await Promise.all(sliders.map(sliderValue)), [120, 190]);
+      const times = [format(20), format(90)];
       for (const [i, slider] of sliders.entries()) {
         await dragHandle(slider, i % 2 === 0 ? 1 : -1);
         assert.equal(await appRead('document.activeElement?.id'), slider.slice(1));
         const dragged = await sliderValue(slider);
-        assert.equal((await readTimes())[i], format(dragged));
+        assert.equal((await readTimes())[i + 2], format(dragged));
         await key(side(), 'ArrowLeft', 37);
         assert.equal(await sliderValue(slider), dragged - 1);
         times.push(format(dragged - 1));
@@ -770,15 +769,17 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
       const order = [];
       for (const [name, start, end] of [['intro', 30, 90], ['outro', 320, 360]]) {
         await setInterval(name, start, end);
-        const input = ui.field(name, 'start');
-        const first = ui.slider(name, 'start'), last = ui.field(name, 'end');
-        assert.equal(Number(await attr(ui.slider(name, 'end'), 'aria-valuemax')) - Number(await attr(first, 'aria-valuemin')), 300);
-        await tap(first);
-        for (const selector of [first, ui.slider(name, 'end'), input, last]) {
+        const inputs = [ui.field(name, 'start'), ui.field(name, 'end')];
+        const selectors = [ui.slider(name, 'start'), ui.slider(name, 'end'), ...inputs];
+        if (name === 'outro') {
+          assert.equal(Number(await attr(selectors[1], 'aria-valuemax')) - Number(await attr(selectors[0], 'aria-valuemin')), 300);
+        }
+        await tap(selectors[0]);
+        for (const selector of selectors) {
           const focus = await appRead('document.activeElement?.id');
           assert.equal(focus, selector.slice(1));
           order.push(focus);
-          if (selector !== last) await key(side(), 'Tab', 9);
+          if (selector !== inputs[1]) await key(side(), 'Tab', 9);
         }
         await tap(ui.cancel);
       }
@@ -954,7 +955,7 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
     await toggle('intro', false);
     await save();
     assert.equal(await checked('intro'), false);
-    assert.match(await summary('intro'), /本集例外.*已关闭/);
+    assert.match(await summary('intro'), /仅本集.*已关闭/);
     assert.equal(await checked('outro'), true);
     assert.equal(await checked('next'), false);
     assert.match(await summary('next'), /沿用作品默认/);
@@ -1038,6 +1039,7 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
     await wait(async () => {const v = await media(); return v?.episode === 1 && v.line === 'primary' && v.paused && v.ready >= 2;});
     await openPanel(); await openApp(); await readyApp();
     await switchTo('episode');
+    if (!await appRead('document.querySelector("#vas-playback").open')) await tap('#vas-playback > summary');
     await tap(ui.restore('intro'));
     await save();
     await switchTo('series');
@@ -1073,11 +1075,11 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
     assert.equal(await checked('intro'), true);
     return {cancelSurface, confirmSurface};
   });
-  await check('both-timed-ranges-accept-pointer-and-focused-keys', async () => {
+  await check('ending-range-accepts-pointer-and-focused-keys', async () => {
     const values = {};
-    for (const name of ['intro', 'outro']) {
-      if (name === 'intro') await setInterval(name, 20, 190);
-      else await setInterval(name, 30, 180);
+    {
+      const name = 'outro';
+      await setInterval(name, 30, 180);
       for (const field of ['start', 'end']) {
         const slider = ui.slider(name, field);
         await dragHandle(slider, field === 'start' ? 1 : -1);

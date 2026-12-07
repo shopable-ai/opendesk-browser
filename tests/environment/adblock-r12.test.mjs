@@ -669,7 +669,8 @@ test('official optional AdBlock uses one canonical installable project package',
 });
 test('build-ready official project, current version, one declared restricted capability',async()=>{
   const pkg=await createSidebarToolPackage(PROJECT);
-  assert.equal(pkg.version,'1.2.4');
+  const manifest=JSON.parse(await readFile(resolve(PROJECT,'package.json'),'utf8'));
+  assert.equal(pkg.version,manifest.version);
   assert.deepEqual(pkg.capabilities,[ADBLOCK_CAPABILITY]);
   assert.ok(pkg.js.includes("adblock.site.restore"));
 });
@@ -747,6 +748,10 @@ test('status reads cannot approve a historical package hash outside the reviewed
   f.stored.set(ADBLOCK_STORE,old);
   const result=await f.service.dispatch(f.message('adblock.status'),sender);
   assert.equal(result.enabled,false);assert.deepEqual(result.exceptions,old.exceptions);
+  assert.deepEqual(f.stored.get(ADBLOCK_STORE),old,'status is a read-only recovery path');
+  assert.deepEqual(f.changes,[]);
+  assert.deepEqual(f.actions,[]);
+  await f.service.tick();
   assert.deepEqual(f.stored.get(ADBLOCK_STORE),{...old,enabled:false,approvedHash:null,approvedEpoch:null});
   assert.deepEqual(f.rules.find(rule=>rule.id===FOCUS_RULE_FIRST),focusRule);
 });
@@ -1008,14 +1013,14 @@ test('malformed install, enable and epoch authority preserve storage while retir
     [SIDEBAR_TOOL_ENABLE_STORE,{adblock:'yes'}],
     [TOOL_REVOCATION_EPOCHS_STORE,{adblock:17}]]){
     await t.test(key,async()=>{
-      for(const operation of ['tick','dispatch']){
-        const f=await fixture();await f.service.dispatch(f.message('adblock.enable'),sender);
-        f.stored.set(key,value);const before=structuredClone([...f.stored]);
-        await assert.rejects(operation==='tick'?f.service.tick():
-          f.service.dispatch(f.message('adblock.status'),sender));
-        assert.deepEqual([...f.stored],before,'authority corruption must not be rewritten');
-        assert.deepEqual(f.rules.map(x=>x.id),[FOCUS_RULE_FIRST]);
-      }
+      const f=await fixture();await f.service.dispatch(f.message('adblock.enable'),sender);
+      f.stored.set(key,value);const before=structuredClone([...f.stored]);
+      const nativeWrites=f.actions.length;
+      await assert.rejects(f.service.dispatch(f.message('adblock.status'),sender));
+      assert.equal(f.actions.length,nativeWrites,'status does not attempt native cleanup');
+      await assert.rejects(f.service.tick());
+      assert.deepEqual([...f.stored],before,'authority corruption must not be rewritten');
+      assert.deepEqual(f.rules.map(x=>x.id),[FOCUS_RULE_FIRST]);
     });
   }
 });
@@ -1081,8 +1086,7 @@ test('Document loss is ordinary before writes and unknown after persistent or na
         const query=f.api.tabs.query;
         f.api.tabs.query=async()=>{live=false;return query();};
       }
-      await assert.rejects(f.service.dispatch(f.message(point==='revocation-write'?
-        'adblock.status':'adblock.enable'),sender),{
+      await assert.rejects(f.service.dispatch(f.message('adblock.enable'),sender),{
         code:point==='before-write'?'E_ADBLOCK_SENDER':'E_OUTCOME_UNKNOWN'});
       assert.equal(f.changes.length,previousWrites+(point==='before-write'?0:1));
       assert.equal(f.actions.length,previousActions+
@@ -1304,6 +1308,7 @@ test('Host window drift after an acknowledged write is unknown and never replaye
 
 test('reviewed official routine AdBlock controls need no second Host dialog',async()=>{
   const f=await fixture();
+  await f.service.tick();
   f.api.runtime.sendMessage=async message=>({ok:true,data:await f.service.dispatch(message,sender)});
   let dialogs=0;
   const request=(operation,payload={})=>requestAdblockOperation({
@@ -1397,7 +1402,7 @@ test('one-click operations remain bound to the original trusted Host window',asy
     ['before native mutation',5,'E_ADBLOCK_SENDER',0],
     ['after native mutation',6,'E_OUTCOME_UNKNOWN',1]
   ]){
-    const f=await fixture();let windowReads=0;
+    const f=await fixture();await f.service.tick();let windowReads=0;
     f.api.windows.getCurrent=async()=>({id:++windowReads>=changeAt?20:10,incognito:false});
     f.api.runtime.sendMessage=async message=>({ok:true,data:await f.service.dispatch(message,sender)});
     await assert.rejects(requestAdblockOperation({

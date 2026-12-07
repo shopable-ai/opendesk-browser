@@ -2,6 +2,7 @@ import {CHATGPT_BRIDGE_PROTOCOL,validChatGPTBridgeSource} from './chatgpt-bridge
 import {assertWebFlowReplyCandidate} from './workspace-chatgpt.js';
 import {validateWebFlowTaskIntent,validateWebFlowTaskIntentV2,WEBFLOW_TASK_INTENT_V2_PROTOCOL} from './chatgpt-task-request.js';
 import {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs,resolveWebFlowV2FixedTarget} from './webflow-v2-target.js';
+import {isWebFlowV2DraftOnceScope} from './webflow-v2-entry.js';
 import {CHATGPT_TASK_PROFILE} from '../page-events/web-task-contract.js';
 import {formatChatGPTInstalledResult} from './chatgpt-fixed-bridge-host.js';
 import {assertInstalledTask,initializeWorkerTaskCatalog} from '../platform/tasks/service.js';
@@ -190,6 +191,17 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       if(!sameSource(source,await sourceFor(sender)))
         throw fail('E_BRIDGE_SOURCE','准入后原对话文档已改变');
       applicationFinal?.();
+      if(v2&&admitted.pendingApproval&&isWebFlowV2DraftOnceScope(bound)){
+        try{
+          const row=await ledger.inspectWebTask(admitted.requestId);
+          const assertCurrent=await verifyDraftOnceReady(row);
+          await ledger.markV2DraftOnceReviewable({source,requestId:admitted.requestId,candidate,scope:row.scope,assertCurrent});
+        }catch(error){
+          // The original pending row still exists. Keep it queryable without
+          // publishing a review card when final verification or readback failed.
+          await observe(source,message,'admission-recheck','unknown',error.code);
+        }
+      }
       return {...admitted,executionOwner:'background',taskName:manifest.title};
   }
   async function handle(message,sender){

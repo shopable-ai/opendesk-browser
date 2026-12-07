@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {CloudTaskAuthorization} from './cloud-authorization.tsx';
 import {CloudPairingSettings,CloudClientCredentials} from './cloud-settings.tsx';
+import {Confirmation} from '../components/confirmation.tsx';
 // Pure escaped text: CloudHosting keeps the only read/claim/authority/revoke owner.
 export function CloudOverviewText({value=''}) {return <>{String(value??'')}</>;}
 
@@ -10,7 +11,7 @@ export function CloudFirstRun({model={}}){
   return <div id="cloud-first-run" className="cloud-first-run od-surface" hidden={!model.visible}>
     <p id="cloud-next-step">{model.nextStep||'请先连接可信提供者。'}</p>
     <button type="button" id="cloud-configure" className="od-button"
-      onClick={event=>{if(event.nativeEvent?.isTrusted===true)model.onConfigure?.();}}>
+      onClick={event=>{if(event.nativeEvent?.isTrusted===true)model.onConfigure?.(event.currentTarget);}}>
       连接提供者
     </button>
   </div>;
@@ -19,6 +20,9 @@ export function CloudFirstRun({model={}}){
 // CloudHosting projects the complete page; React is its only DOM owner.
 export function CloudConnectionPage({model={},requestsModel={},setupModel={},pageModel={},hidden=false}){
   const [pairingOpen,setPairingOpen]=React.useState(false);
+  const pairingOpener=React.useRef(null);
+  const decision=hidden?null:pageModel.hostingConfirmation;
+  const unpair=decision?.operation==='unpair';
   const trusted=(event,action)=>{if(event.nativeEvent?.isTrusted===true)action?.();};
   return <div id="workbench-cloud" role="tabpanel" aria-labelledby="tab-cloud"
     className="od-page" data-workbench-page="cloud" hidden={hidden}>
@@ -49,6 +53,7 @@ export function CloudConnectionPage({model={},requestsModel={},setupModel={},pag
           <p id="cloud-overview-state" role="status" aria-live="polite">
             <CloudOverviewText value={model.summary??'正在检查连接与授权…'}/>
           </p>
+          <div role="status">{pageModel.hostingFeedback}</div>
           <div className="cloud-overview-metrics">
             <div><span>连接</span><strong id="cloud-overview-connection">
               <CloudOverviewText value={model.connection??'检测中'}/>
@@ -80,16 +85,30 @@ export function CloudConnectionPage({model={},requestsModel={},setupModel={},pag
           </details>
         </section>
       </div>
-      <CloudFirstRun model={{...setupModel,onConfigure:()=>setPairingOpen(true)}}/>
+      <CloudFirstRun model={{...setupModel,onConfigure:button=>{
+        pairingOpener.current=button;
+        setPairingOpen(true);
+      }}}/>
       {!setupModel.visible&&<CloudProgramInbox model={pageModel.programs}/>}
       <div hidden={!pageModel.visibleApproval}>
         <CloudTaskAuthorization model={pageModel.authorization}/>
       </div>
       <CloudRequestHistory model={requestsModel}/>
       <CloudClientCredentials model={pageModel.clients}/>
-      <CloudPairingSettings model={pageModel.pairing} open={pairingOpen}
-        onOpenChange={setPairingOpen}/>
+      <CloudPairingSettings model={pageModel.pairing} open={pairingOpen} opener={pairingOpener}
+        onOpenChange={open=>{
+          if(!open)pairingOpener.current=null;
+          setPairingOpen(open);
+        }}/>
     </section>
+    {decision&&<Confirmation open identity={decision.id}
+      title={unpair?'解除此浏览器的云控配对？':'暂停此浏览器的云控？'}
+      message={unpair
+        ?'本机将停止接单，并请求提供者撤销此配对的凭据。离线时会等待提供者确认。历史记录会保留。'
+        :'本机将停止接单，并请求停止当前授权下的运行。配对会保留，已发生的网页操作无法撤回。'}
+      confirmLabel={unpair?'解除配对':'暂停云控'} cancelLabel="返回" tone="danger"
+      onConfirm={event=>{if(event.isTrusted===true)decision.onConfirm();}}
+      onCancel={decision.onCancel}/>}
   </div>;
 }
 
@@ -234,7 +253,7 @@ export function CloudRequestHistory({model={}}){
   React.useLayoutEffect(()=>{
     if(detail)focus.current?.focus?.({preventScroll:true});
     else if(lastOpener.current?.isConnected)
-      lastOpener.current.focus?.({preventScroll:true});
+      lastOpener.current.focus();
   },[detail?.key]);
   return <section className="cloud-requests od-surface"
     aria-label="云请求历史和原始结果入口">
@@ -261,7 +280,14 @@ export function CloudRequestHistory({model={}}){
         onClick={event=>trusted(event,model.onNext)}>下一页</button>
     </div>
     <section id="cloud-request-detail" className="cloud-request-detail"
-      aria-label="所选云请求详情" hidden={!detail}>
+      aria-label="所选云请求详情" hidden={!detail}
+      onKeyDown={event=>{
+        if(event.key!=='Escape'||event.defaultPrevented||event.nativeEvent?.isComposing||
+          event.nativeEvent?.isTrusted!==true||typeof model.onClose!=='function')return;
+        event.preventDefault();
+        event.stopPropagation();
+        model.onClose();
+      }}>
       <div className="cloud-request-detail-head">
         <strong id="cloud-request-detail-title" tabIndex={-1} ref={focus}>
           {detail?.title||'请求详情'}

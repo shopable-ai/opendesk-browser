@@ -527,6 +527,32 @@ test('worker reconciliation activates the same immutable owner and exact approve
   assert.deepEqual(f.calls,['configureWorld','register']);
 });
 
+test('refresh after enabling user scripts registers the reviewed app once and waits for the page to start',async()=>{
+  const f=fixture('namespace absent',{pathname:'/demo/fixture'});
+  const owner=await f.install(await makeTool()),before=f.row();
+  f.enabled=true;
+  await assert.rejects(f.request(owner,'toc.snapshot'),{code:'E_APP_PAGE_NOT_READY'});
+  assert.deepEqual(f.row(),{...before,nativeState:'registered'});
+  await assert.rejects(f.request(owner,'toc.snapshot'),{code:'E_APP_PAGE_NOT_READY'});
+  assert.equal((await f.check(owner)).ready,true);
+  assert.deepEqual(f.calls,['configureWorld','register']);
+});
+
+test('refresh cannot register an app from a stale, unmatched, or Chrome-blocked webpage',async()=>{
+  const f=fixture('namespace absent',{pathname:'/demo/fixture'});
+  const owner=await f.install(await makeTool()),before=f.row();
+  f.enabled=true;
+  await assert.rejects(f.request(owner,'toc.snapshot','https://example.com/demo/other'),{code:'E_DOCUMENT_STALE'});
+  const initialUrl=f.url;
+  f.url='https://example.com/other';
+  await assert.rejects(f.request(owner,'toc.snapshot',f.url),{code:'E_PERMISSION'});
+  f.url=initialUrl;
+  f.siteBlocked=true;
+  await assert.rejects(f.request(owner,'toc.snapshot'),{code:'E_PERMISSION'});
+  assert.deepEqual(f.row(),before);
+  assert.deepEqual(f.calls,[]);
+});
+
 test('switch turning off after preflight and before registration still returns a durable pending receipt',async()=>{
   const f=fixture('guarded namespace'),tool=await makeTool();
   f.enabled=true;
@@ -621,7 +647,8 @@ test('a real site grant lost while the switch is off cannot be restored by switc
   assert.notEqual(after.token,before.token);
   f.enabled=true;
   f.siteGranted=true;
-  await assert.rejects(f.check(owner),{code:'E_PAGE_INSTALLATION'});
+  await assert.rejects(f.check(owner),{code:'E_PERMISSION'});
+  await assert.rejects(f.request(owner,'toc.snapshot'),{code:'E_PERMISSION'});
   assert.deepEqual(f.calls,['configureWorld','register']);
 });
 
@@ -635,7 +662,8 @@ test('revoking a pending companion site prevents activation after the site permi
   f.siteGranted=true;
   f.restart();
   await f.service.reconcile();
-  await assert.rejects(f.check(owner),{code:'E_PAGE_INSTALLATION'});
+  await assert.rejects(f.check(owner),{code:'E_PERMISSION'});
+  await assert.rejects(f.request(owner,'toc.snapshot'),{code:'E_PERMISSION'});
   assert.deepEqual(f.calls,[]);
 });
 

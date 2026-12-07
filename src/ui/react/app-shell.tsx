@@ -99,8 +99,9 @@ export function SidebarAppShell({
   React.useEffect(()=>{
     if(diagnosticOwner!==sectionOwner)setDiagnosticOwner(null);
   },[sectionOwner,diagnosticOwner]);
-  const webflowNavigation=sectionOwner&&webflowAuto?.diagnosticsAvailable?{
-    selected:diagnosticOwner===sectionOwner?'diagnostics':section.section,
+  const diagnosticsSelected=Boolean(sectionOwner&&diagnosticOwner===sectionOwner);
+  const webflowNavigation=sectionOwner&&(section.section||diagnosticsSelected)&&webflowAuto?.diagnosticsAvailable?{
+    selected:diagnosticsSelected?'diagnostics':section.section,
     blocked:section.sectionBlocked,
     select(key:string){
       if(key==='diagnostics'){setDiagnosticOwner(sectionOwner);return;}
@@ -169,7 +170,8 @@ export function SidebarAppShell({
             </section>
           </div>
           {toolView&&<ToolHost view={toolView} renderNotifications={false} concealed={activeTab==='tools'&&(isPanelPreview||localeOpen)}
-            workspaceTab={webflowNavigation?{hidden:webflowNavigation.selected==='diagnostics',labelledBy:'webflow-tab-'+section.section}:null}
+            workspaceTab={webflowNavigation&&toolDisplay?.data?.settingsOpen!==true?{
+              hidden:diagnosticsSelected,labelledBy:section.section?'webflow-tab-'+section.section:null}:null}
             trustedControls={<WebflowAutoControls webflowAuto={webflowAuto} noticeView={toolView}
               display={toolDisplay} visible={webflowControlsVisible} navigation={webflowNavigation}/>}
             trustedSettingsControls={webflowSettings}

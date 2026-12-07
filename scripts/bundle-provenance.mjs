@@ -45,15 +45,16 @@ const packagedTaskInputs=Object.freeze({
 // Idle crowns submit the native draft in place and keep the admission gate for later queue items.
 // Background wakeups reuse the current document grant and stable composer checks.
 // 2026-11-29 review: retain unknown send records, restore drafts to the native composer, and reuse Page Toast.
+// 2026-12-06 review: use Page Toast for recovery reasons and receipts; keep explicit backup and acknowledgement controls.
 const compiledSendQueueInputs=Object.freeze({
   'projects/ai-send-queue/assets/crown-premium.webp':'46ea350497498f7854fcecc9c31b0593081c7e68',
-  'projects/ai-send-queue/assets/queue.css':'5f4407bfc912d3dcde30757684733f2c48b25a32',
+  'projects/ai-send-queue/assets/queue.css':'ba7d667126f22432655bf614f2b60a09509c4691',
   'projects/ai-send-queue/src/page/cache.js':'6b3845894d3de10a31d525236ae6d060613cc035',
   'projects/ai-send-queue/src/page/engine.js':'b4c46fa21ff766f3471912cd0459c616bb9c1db9',
   'projects/ai-send-queue/src/page/main.js':'783b29f4a7e06593783964ee9623a995d4e9bfe6',
   'projects/ai-send-queue/src/page/site.js':'e4d7f85afcf38aba4c68a8f58002a67273408ba7',
   'projects/ai-send-queue/src/page/status.js':'20736cee7a780f8d8c86aa0cd85a8f0b6d834141',
-  'projects/ai-send-queue/src/page/view.js':'ced8f5575a29206f7b472c956cccdd5fe5c53193',
+  'projects/ai-send-queue/src/page/view.js':'d082e36272b6305eb04d6eaa0538b3cd709c5a07',
   'projects/ai-send-queue/trusted/fixed-page.js':'c5c7784f29da6b583c9443f603192551d4192f8b'
 });
 function reviewedCompiledSendQueue(target,path,root){
@@ -116,15 +117,16 @@ const compiledWebFlowInputs=Object.freeze({
   // Developer diagnostics displays the verified, redacted snapshot and allows
   // copying a single projected event through the same read fence as the log.
   // Developer workspace tabs project existing presentation-only navigation.
-  'projects/webflow/trusted/AutoSettings.tsx':'073888a90e1c25aca7312d356249261e12b473e1',
-  'projects/webflow/trusted/Diagnostics.tsx':'9f39065c30360f0701e30caf602adb05f3e210a4',
+  'projects/webflow/trusted/AutoSettings.tsx':'3ad93481d010a52b81b803a9dbb34fef5abb1058',
+  'projects/webflow/trusted/Diagnostics.tsx':'a0702d076095845e4d808bdfcffc7fc55c44110d',
   'projects/webflow/trusted/useDiagnostics.ts':'97b7a6c65af5de17b2fc83fe3b67e4b875b0470e',
   'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'83240e6ea3294c1ce5f17dd322d970e6d078abe9',
   // Reviewed read-only projection: correlate the same request, prefer its Run,
   // distinguish reserved IDs/persistence/delivery/release; UNKNOWN never replays.
   // Reviewed same-receipt, owner-bound Toast projection; execution stays unchanged.
   // R11: distinguish the exact 0.2 send/B-to-A review from unsubmitted drafts.
-  'projects/webflow/trusted/CurrentTask.tsx':'6738f2919fbd84c468fc8aa7c796cd2fbb641d62',
+  // R7: original-request draft-only review and verified draft receipt.
+  'projects/webflow/trusted/CurrentTask.tsx':'b227cb21542aabed8322b87c438b30146d6cd03f',
   // Reviewed display-only scripts route, consumed by the same fixed tool shell.
   'projects/webflow/src/ui/app-page-routes.js':'04468dd893393f82482123355243d8cdad4b1fb7',
   'projects/webflow/trusted/RuntimePanel.tsx':'2f83caff3760d0fe0cd0b17f83ae7893842d98c2'
@@ -339,7 +341,7 @@ function reviewedCompiledVideoSpeed(target,path,root){
 // Runtime admission independently checks the installed package and revoke epoch.
 const compiledVideoSVIPInputs=Object.freeze({
   'projects/video-svip/trusted/policy.js':'d4e15a9ef998a4d2e0c28fdf63accfdd0b081484',
-  'projects/video-svip/trusted/host.js':'74565fc89e0a5e8173ce3f4efc3c9c38fe516528',
+  'projects/video-svip/trusted/host.js':'0941c67cf6d00504c678419664d55cc801bd4c0f',
   'projects/video-svip/trusted/admission.js':'6f28e8a0892dc2057c1110827c5da093c7d618e5'
 });
 function reviewedCompiledVideoSVIP(target,path,root){
@@ -392,20 +394,22 @@ function reviewedCompiledVideoDownloader(target,path,root){
 }
 
 // This is a deliberately fixed, build-reviewed extension source allowance, NOT
-// permission for arbitrary examples/ JS. All twelve AdBlock privileged/business
+// permission for arbitrary examples/ JS. All AdBlock privileged/business
 // inputs are exact file-blob pinned; the bundle still has a fixed entry point,
 // a single output and independently enforced release/package identity.
 const compiledAdblockInputs=Object.freeze({
-  'projects/adblock/trusted/dnr-session.js':'6cf976c7f89ab6e9aec04bf7bc92b5189e8b3cca',
-  'projects/adblock/trusted/service.js':'9e63fc863e310c94ff0233192c9c57f0ba548e9d',
+  'projects/adblock/trusted/dnr-session.js':'709f0c825e5f3ce20a2c4a7bd15fcaf6c121e2f9',
+  'projects/adblock/trusted/service.js':'531bc7a524417195ac10c0a9e824ba8b0c517e48',
   'projects/adblock/trusted/policy.js':'1ba80150d930f51130ceb7806371f7542f35871b',
-  'projects/adblock/trusted/rules.js':'4bebe24f991783d6ceb14dd80aa507f8497fce61',
+  'projects/adblock/trusted/rules.js':'67157ab53e9711a51940a8df60ac56e144e26750',
   'projects/adblock/trusted/lifecycle.js':'50143f14fa3a1e9434f5c79bd2df37db83c245bb',
   'projects/adblock/trusted/tool-host.js':'e5e9962a63bb929560aab4701107dc9e275358a2',
   'projects/adblock/trusted/host-controls.js':'79dbe97eaf1eb61315e634384d922079f2d4b136',
   'projects/adblock/rules/domains.js':'b6b2ad8bb2085018f355f046d9b2a787601039bd',
-  'projects/adblock/trusted/cosmetic.js':'da37f1f0e8f40860ac059ef2f43a27daeeb6d3d3',
-  'projects/adblock/trusted/page.js':'8f723ff1feb98ee40d680f4e6cf87f39892c1c06',
+  'projects/adblock/trusted/cosmetic.js':'c20172d8eab1e946539761b327e226ab6e6fb581',
+  'projects/adblock/trusted/iyf-main.js':'7132b1eb75cd5e597d24cf744ae4ee886f54a7b5',
+  'projects/adblock/trusted/iyf-page.js':'4467b6d19d3da6236ccc2561b7e39b9a087275ef',
+  'projects/adblock/trusted/page.js':'1bf685f733e9b92d79c990ff3389f028e79ac2d6',
   'projects/adblock/trusted/picker.js':'dd92c939a12a72be2239634bddf8fd878ca153dc',
   'projects/adblock/trusted/cosmetic-policy.js':'65804d9e8455fb9521f789744e4b3d276876b455'
 });
@@ -861,7 +865,7 @@ const compiledReadingTocInputs=Object.freeze({
   // delivered by the reviewed application Page module, never fixed bundles.
   'projects/reading-toc/trusted/policy.js':'80fc351e9afc0cd94eedbc93c014cc4098f8b0b7',
   // 2026-11-21: generated catalog adds only the activation guidance in zh-CN, en and ja.
-  'projects/reading-toc/trusted/locales.generated.js':'eaff0dfa2f57a2a1b6344963d7599037995786df'
+  'projects/reading-toc/trusted/locales.generated.js':'f3be76bb1a1c3232939a541b6743c229a6bf9549'
 });
 function reviewedCompiledReadingToc(target,path,root){
   if(!Object.hasOwn(compiledReadingTocInputs,path))return null;

@@ -140,6 +140,9 @@ export const SIDEBAR_TOOL_FIELDS = {
     "hidden": true,
     "data": {"opening": false, "openFailed": false}
   },
+  "sidebar-tool-web-feature-help": {
+    "hidden": true
+  },
   "sidebar-tool-update": {
     "hidden": true,
     "className": "sidebar-tool-update"

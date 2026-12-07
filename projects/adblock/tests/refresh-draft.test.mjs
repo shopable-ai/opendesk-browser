@@ -12,8 +12,9 @@ const status=(host='a.example')=>({enabled:true,exceptions:[],toolEnabled:true,
   currentSite:{status:host?'ready':'navigating'},cosmeticRules:[]});
 const simple=tag=>({children,variant,label,isSelected,isDisabled,...props})=>React.createElement(tag,
   {...props,...(isDisabled?{disabled:true}:{}),...(label?{'aria-label':label}:{})},children);
-const Switch=({isDisabled,isSelected,onChange,...props})=>React.createElement('button',{
-  ...props,role:'switch',disabled:isDisabled,'aria-checked':isSelected,onClick:()=>onChange(!isSelected)
+const Switch=({isDisabled,isReadOnly,isSelected,onChange,...props})=>React.createElement('button',{
+  ...props,role:'switch',disabled:isDisabled,'aria-readonly':isReadOnly,
+  'aria-checked':isSelected,onClick:()=>{if(!isReadOnly)onChange(!isSelected);}
 });
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
   return {promise,resolve,reject};};
@@ -164,4 +165,34 @@ test('selector write receipts prove the requested host and final selector state'
   assert.equal(restored(status()),true);
   assert.equal(restored(applied),false);
   assert.equal(restored({...status(),cosmeticError:'readback failed'}),false);
+});
+
+test('restoring the last exception keeps the keyboard on a usable control and refresh only reads',async t=>{
+  const restore=deferred();
+  let current={...status(),exceptions:['a.example']},writes=0,reads=0;
+  const {window,root,button}=await fixture(t,async(op,payload)=>{
+    if(op==='adblock.status'){reads++;return current;}
+    assert.equal(op,'adblock.site.restore');
+    assert.deepEqual({...payload},{host:'a.example'});
+    writes++;
+    return restore.promise;
+  });
+  window.document.hasFocus=()=>true;
+  await React.act(()=>button('已停用的网站').click());
+  const row=root.querySelector('[data-adblock-restore]');
+  row.focus();
+  await React.act(()=>row.click());
+  assert.equal(window.document.activeElement,row);
+  assert.equal(row.getAttribute('aria-disabled'),'true');
+  assert.match(root.querySelector('.adblock-receipt').textContent,/正在等待/);
+  await React.act(()=>row.click());
+  assert.equal(writes,1);
+  current=status();
+  await React.act(()=>restore.resolve(current));
+  const refresh=root.querySelector('[aria-label="重新读取 Chrome 广告过滤状态"]');
+  assert.equal(window.document.activeElement,refresh);
+  const previousReads=reads;
+  await React.act(()=>refresh.click());
+  assert.equal(writes,1);
+  assert.equal(reads,previousReads+1);
 });

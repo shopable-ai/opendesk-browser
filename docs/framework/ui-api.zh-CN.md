@@ -33,7 +33,7 @@ export default async function main() {
 | `ui.getAsset(path)` | 获取声明资产：CSS 为字符串、JSON 为解析后的值、图片为 data URL | `E_UI_RESOURCE`；未声明的路径会拒绝 |
 | `ui.on(target,event,handler,options?)` | 注册有实例归属的监听器，返回主动解绑函数 | `E_UI_LISTENER`；销毁或文档失效后不再调用回调 |
 | `ui.onDispose(fn)` | 注册一次性清理回调，返回取消登记函数 | `E_UI_CLEANUP`；回调只在销毁时触发 |
-| `ui.toast({title?,message,variant='info',duration=2000,position='top',offset=16,dismissible=false,countdown=false,copyable=false})` | 在当前网页指定位置显示纯文本提示，返回 `{shown:true}`；连续调用更新同一条、调整位置并重新计时 | `E_UI_TOAST`；可选 title 1～80 字符，message 1～240 字符，均不可全为空白；duration 为 0 或 1000～10000 毫秒；offset 为 0～128 的整数；dismissible、countdown、copyable 须为布尔值；duration 0 不允许 countdown true；非法选项不改变当前提示；已 Stop 拒绝 |
+| `ui.toast({title?,message,variant='info',duration=2000,position='top',offset=16,dismissible=false,countdown=false,copyable=false})` | 在当前网页指定位置显示纯文本提示，返回 `{shown:true}`；连续调用更新同一条、调整位置并重新计时 | `E_UI_TOAST`；可选 title 1～80 字符，message 1～240 字符，均不可全为空白；duration 为 0 或 1000～10000 毫秒；offset 为 0～128 的整数；dismissible、countdown 须为布尔值；copyable 可为布尔值或下述原文选项；duration 0 不允许 countdown true；非法选项不改变当前提示；已 Stop 拒绝 |
 | `ui.dismissToast()` | 关闭当前实例的提示，返回 `{shown:false}` | 已 Stop 拒绝 |
 | `ui.setTimeout(fn,ms)`、`ui.setInterval(fn,ms)` | 注册受管定时器，返回原生计时器句柄 | `E_UI_TIMER`；销毁时取消未结束计时器 |
 | `ui.observe(target,fn,options?)` | 创建并登记 `MutationObserver`，返回 observer | `E_UI_OBSERVER`；销毁时 disconnect |
@@ -56,6 +56,8 @@ export default async function main() {
 可选的 `title` 适合需要说明原因或提供下一步的提示。标题与操作同排，正文在下方使用整行宽度并保留换行。左侧状态色边线对应 `variant`，屏幕阅读器会播报类型。标题使用能独立传达结果的短句。
 
 `copyable:true` 增加图标按钮，悬停提示及辅助技术名称均为「复制提示内容」。用户激活后会把原始纯文本写入剪贴板；提供标题时，复制内容为标题、一个换行及正文。成功时显示「已复制」。剪贴板不可用时显示同一份只读全文，并从此时重新计时，留出手动复制的时间。焦点位于可复制提示或有关闭按钮的带标题提示内时，可按 Escape 关闭。`ui.dismissToast()` 只关闭由当前 Page UI 实例标识显示的提示。
+
+当可复制原文与提示文案不同时，网页执行中的 Page UI 可以传入 `copyable: {getText, isAvailable?, onConfirm?}`。`getText()` 只在真实点击复制时读取纯文本，完整原文不受 `message` 的展示长度限制。可选的 `isAvailable()` 在复制前、剪贴板结算后及确认前检查原目标是否仍有效。提供 `onConfirm()` 时，复制成功或只读原文可供手动复制后，同一条通知才显示「已核对」，由真实用户操作触发回调。通知销毁、替换或过期后，旧控件失效。函数仅在调用方的网页执行环境内运行。
 
 `countdown:true` 在消息旁显示向上取整的剩余秒数（如 `3s → 2s → 1s`），到期自动关闭；剩余时间按单调时钟计算，延迟回调不会延长原到期时间。倒计时位于 live status 之外并对辅助技术隐藏，避免每秒重新播报消息。它默认关闭；与 `duration:0` 同用会抛出 `E_UI_TOAST`，保留已有提示不变。例如：
 

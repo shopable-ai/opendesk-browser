@@ -357,6 +357,18 @@ test(`sidebar ${code} prompts for activation and waits for an explicit retry`,as
   assert.equal(f.nodes['toc-list'].children[0].children[0].disabled,false);
  }finally{f.window.fire('pagehide');}
 });
+test('sidebar site restriction shows the appropriate recovery and waits for user action',async()=>{
+ const f=await sidebarFixture({snapshotError:Object.assign(Error('Site access revoked'),{code:'E_PERMISSION'})});
+ try{
+  assert.equal(f.nodes['toc-error'].textContent,appCatalog.messages.en.siteRestricted.text);
+  assert.equal(f.timers.size,0);
+  f.changeLocale('zh-CN');
+  assert.equal(f.nodes['toc-error'].textContent,appCatalog.messages['zh-CN'].siteRestricted);
+  f.setSnapshotError(null);
+  f.root.fire('opendesk-page-changed');await tick();await tick();
+  assert.equal(f.nodes['toc-error'].hidden,true);
+ }finally{f.window.fire('pagehide');}
+});
 test('sidebar old-session recovery pauses polling and stale navigation until the page is ready',async()=>{
  const f=await sidebarFixture();
  try{

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {Button} from '../../../src/ui/react/components/ui/button.tsx';
 import {autoParameterOptions} from '../src/authorization-policy.js';
+import {isWebFlowV2DraftOnceScope} from '../../../src/native-agent/webflow-v2-entry.js';
 
 // This fixed component receives only a compiled Host controller. The installed
 // tool package and its iframe never receive this controller or its projection.
@@ -206,7 +207,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
   setDraft(current=>current?.identity===view?.source?.documentId+':'+view?.session?.requestId?current:
    view?.session?{...view.session.fields,identity:view.source?.documentId+':'+view.session.requestId}:null);
  },[view]);
- const command=async(action,event,fields?,parameterPolicy?)=>{
+ const command=async(action,event,fields?,parameterPolicy?,cardRevision?)=>{
   if(event?.isTrusted!==true){setCommandError('请在侧栏亲自点击操作。');return;}
   if(!controlsAvailable||!controller?.controlBridge||!view?.source||!view.session||lock.current&&action!=='cancel')return;
   const source=view.source,requestId=view.session.requestId;
@@ -217,6 +218,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
     setWorking(action);setCommandError('');
     return controller.controlBridge({source,requestId,action,
      ...(action==='approve-range'?{pendingAuto:view.session.pendingAuto}:{}),
+     ...(action==='approve-draft-once'?{cardRevision}:{}),
      ...(parameterPolicy?{parameterPolicy}:{}),...(fields?{fields}:{})},event);
    },true,{action,requestId,identity:JSON.stringify([source,requestId])});
    if(next&&ticket!==undefined&&ticket===commandSequence.current&&action==='approve-range')onAuthorizationChange?.();
@@ -250,6 +252,12 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
  const noSessionTitle=view?.work?.state==='running'?'任务执行中，请核对原请求':
   waiting?'等待 ChatGPT 新任务':'任务状态未确认';
  const v2Pending=session?.pendingAuto?.protocol==='webflow.task.intent.v2';
+ const draftOncePending=v2Pending&&isWebFlowV2DraftOnceScope(session.pendingAuto.scope);
+ const originalRow=view?.history?.find(row=>row.requestId===session?.requestId&&
+  row.source?.tabId===view.source?.tabId&&row.source?.documentId===view.source?.documentId&&row.source?.url===view.source?.url);
+ const draftOnceReview=draftOncePending?originalRow?.draftOnceReview:null;
+ const draftOnceAvailable=draftOnceReview&&draftOnceReview.candidateId===session.pendingAuto.candidate?.candidateId&&
+  Date.now()<draftOnceReview.expiresAt;
  const chatgptPending=session?.pendingAuto?.scope?.taskId==='chatgpt.conversation.create';
  const chatgptNoReturnPending=chatgptPending&&session.pendingAuto.scope.returnMode==='none';
  const chatgptReturnDraftPending=chatgptPending&&session.pendingAuto.scope.returnMode==='draft';
@@ -266,6 +274,9 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
   if(execution==='completed'){
    if(receipt.persistence!=='verified')currentStatus='脚本已结束 · 结果待核验';
    else if(receipt.release!=='released')currentStatus='结果已保存 · 资源释放待核验';
+   else if(receipt.delivery==='not-required'&&receipt.value?.status==='draft-prepared'&&
+    receipt.value.readbackConfirmed===true&&receipt.value.messageConfirmed===false)
+    currentStatus='B 草稿已准备 · 未发送 · A 未回填';
    else currentStatus=receipt.delivery==='not-required'?
     '已完成 · 结果已保存 · 不需要回填':'脚本已完成 · 结果已保存';
   }
@@ -328,25 +339,37 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
    {session.selection&&<p className="od-body" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{session.selection}</p>}
    {pendingReview&&<div className="od-surface od-surface--padded od-stack" aria-label="任务范围审核">
     <strong>待批准 · 尚未执行</strong>
-    <p className="od-note">{v2Pending?
+    <p className="od-note">{draftOncePending?'B 只拟稿，不发送。A 不回填。批准只用于这条请求。':v2Pending?
      '持续批准会执行本次任务并保存授权。后续任务的站点、安装版本及参数均匹配时会自动运行。范围改变或撤销后需要重新审阅。':
      options?'现有授权仅限固定输入或尚未批准此任务。可一次允许更换关键词，以后同范围自动执行。':
      '本任务的目标、参数或安装版本尚未获准。请审阅后执行。'}</p>
     <p className="od-body" style={{overflowWrap:'anywhere'}}>目标：{session.pendingAuto.scope.targetUrl}</p>
-    {chatgptNoReturnPending&&<p className="od-note" role="note">本次仅在新对话 B {session.pendingAuto.scope.args.send?'填写并发送任务一次':'准备未发送草稿'}。结果由原 Run/Result 保留，不填写、不发送原对话 A。</p>}
+    {chatgptNoReturnPending&&!draftOncePending&&<p className="od-note" role="note">本次仅在新对话 B {session.pendingAuto.scope.args.send?'填写并发送任务一次':'准备未发送草稿'}。结果由原 Run/Result 保留，不填写、不发送原对话 A。</p>}
      {chatgptReturnDraftPending&&<p className="od-note" role="note">批准 B 单次发送。完整结果持久化后仅填写原 A 空闲输入框，不发送；人工草稿、附件、输入法或其他写入占用均禁止覆盖。未知不重填。</p>}
      {chatgptSendPending&&<p className="od-note" role="note">本次固定配方：调用已安装的 ChatGPT {session.pendingAuto.scope.installation?.version}，在独立新对话 B 填入下方精确提示词并发送一次；核验完整回复与原 Run/Result 后，将结果向原对话 A 自动发送一次。A 不会被导航覆盖；结果未知只查询原记录，不重建 B、不补发 A。批准同时包含这两次发送，变更输入或安装身份须重新审核。</p>}
     {chatgptDraftPending&&<p className="od-note" role="note">当前仅准备未发送草稿。0.3.0 执行 PREPARE；0.2.0 的 send:false 不发送。原 B 会保留，但没有真实 /c/ 会话链接，也不能认定完成回传。</p>}
     {options&&<p className="od-note">{options.description}目标、任务版本或权限变化后仍需审核。</p>}
-    <strong className="od-field-label">本次输入</strong>
-    <pre className="od-result" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(session.pendingAuto.scope.args,null,2)}</pre>
+    {draftOncePending?draftOnceAvailable?<>
+     <p className="od-note">本次审阅截止 {new Date(draftOnceReview.expiresAt).toLocaleString()}。批准后最多 120 秒内启动。</p>
+     <details className="od-disclosure od-disclosure--flat"><summary>查看本次拟稿</summary>
+      <pre className="od-result" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draftOnceReview.prompt}</pre>
+     </details>
+    </>:<p role="status" className="od-note">本次审阅不可用，请查询原请求。</p>:<>
+     <strong className="od-field-label">本次输入</strong>
+     <pre className="od-result" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(session.pendingAuto.scope.args,null,2)}</pre>
+    </>}
     {options&&<Button variant="primary" disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent,undefined,
      {mode:'schema',variableKeys:options.variableKeys})}>允许更换关键词并执行</Button>}
-    <details className="od-disclosure od-disclosure--flat"><summary>来源与安装身份</summary>
+    {(!draftOncePending||draftOnceAvailable)&&<details className="od-disclosure od-disclosure--flat"><summary>来源与安装身份</summary>
     <pre className="od-result" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify({
-     candidate:session.pendingAuto.candidate,source:view.source,...session.pendingAuto.scope},null,2)}</pre>
-    </details>
-    {options?<details className="od-disclosure od-disclosure--flat"><summary>高级：仅允许此关键词</summary>
+     candidate:draftOncePending?session.pendingAuto.candidate?.candidateId:session.pendingAuto.candidate,source:view.source,
+     ...session.pendingAuto.scope,...(draftOncePending?{args:undefined}:{})},null,2)}</pre>
+    </details>}
+    {draftOncePending?<div className="od-toolbar" style={{flexWrap:'wrap'}}>
+     <Button variant="primary" disabled={Boolean(working)||!draftOnceAvailable}
+      onClick={event=>void command('approve-draft-once',event.nativeEvent,undefined,undefined,draftOnceReview?.cardRevision)}>仅本次拟稿</Button>
+     <Button disabled={!session.actions?.cancel||working==='cancel'} onClick={event=>void command('cancel',event.nativeEvent)}>拒绝本次</Button>
+    </div>:options?<details className="od-disclosure od-disclosure--flat"><summary>高级：仅允许此关键词</summary>
      <p className="od-note">仅保存这组固定输入，并替换旧授权；下次换关键词仍需批准。</p>
      <Button disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent)}>批准此精确范围并执行</Button>
     </details>:<Button variant="primary" disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent)}>
@@ -355,7 +378,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
     </Button>}
    </div>}
    {(session.actions?.cancel||session.actions?.run||session.actions?.view)&&<div className="od-toolbar" style={{flexWrap:'wrap'}}>
-    {session.actions?.cancel&&action('cancel')}{session.actions?.run&&action('run')}{session.actions?.view&&action('view')}</div>}
+    {session.actions?.cancel&&!(pendingReview&&draftOncePending)&&action('cancel')}{session.actions?.run&&action('run')}{session.actions?.view&&action('view')}</div>}
    {session.viewStatus&&<p role="status" className="od-note">{session.viewStatus}</p>}
    {receipt&&<div className="od-stack" aria-label="同次运行回执">
     <dl className="od-body" style={{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',gap:'var(--space-2)',margin:0,overflowWrap:'anywhere'}}>

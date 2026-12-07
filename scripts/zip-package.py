@@ -53,6 +53,7 @@ def inventory(output):
     }
     metadata = {}
     builtin_resources = None
+    official_tools = []
     files = {}
     declarations = {}
     with zipfile.ZipFile(BytesIO(raw)) as archive:
@@ -71,15 +72,22 @@ def inventory(output):
                 metadata[metadata_paths[name]] = json.loads(content)
             if name == 'libs/builtin-resources.json':
                 builtin_resources = json.loads(content)
+            if name == 'official-tools/catalog.json':
+                fields = ('toolId', 'version', 'packagePath', 'sha256')
+                official_tools = [select(app, fields) for app in json.loads(content)['apps']]
             declaration = scope_declaration(name, content)
             if declaration is not None:
                 declarations[name] = declaration
     if metadata.keys() != set(metadata_paths.values()) or not all(isinstance(value, dict) for value in metadata.values()):
         raise ValueError('Missing or invalid ZIP Manifest, edition or market channel')
+    for tool in official_tools:
+        path = tool.get('packagePath')
+        if path not in files or files[path]['sha256'] != tool.get('sha256'):
+            raise ValueError(f'Official tool catalog does not match ZIP payload: {path!r}')
     # Match the JS package fingerprint's path sort, including Unicode code units.
     names = sorted(files, key=lambda name: name.encode('utf-16-be'))
     return dict(zipSha256=sha256(raw).hexdigest(), bytes=len(raw), files=[files[name] for name in names],
-                declarations=declarations, builtinResources=builtin_resources, **metadata)
+                declarations=declarations, builtinResources=builtin_resources, officialTools=official_tools, **metadata)
 
 
 if __name__ == '__main__':

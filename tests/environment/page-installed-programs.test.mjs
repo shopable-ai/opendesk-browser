@@ -1926,7 +1926,7 @@ test('extension session reset and BFCache omission cannot release a surviving ex
   assert.equal((await f.storage.transaction(['runs'],'readonly',tx=>tx.get('runs','@slot'))).preview.nonce,'pending-nonce');
 });
 
-test('Page startup recovers the same installation after the built-in manifest file is renamed',async()=>{
+test('Page startup recovers the same installation after equivalent default runtime rebuilds',async()=>{
   const f=fixture();
   const legacyCatalog=await digestUtf8(JSON.stringify({...BUILTIN_RUNTIME_CATALOG,resourceManifest:'libs/manifest.json'}));
   // The filename is also embedded in the Page core, changing its bundle SHA.
@@ -1953,6 +1953,18 @@ test('Page startup recovers the same installation after the built-in manifest fi
   assert.deepEqual(f.installation().authorization,installed.authorization);
   assert.deepEqual(f.rows().find(row=>row.tag==='page-verification-v1'),proof);
   assert.equal(f.executeCalls,0);
+  // The user-visible regression was a stored post-rename approval followed by
+  // an opt-in FingerprintJS provenance change. That intermediate bundle and
+  // the new default-only catalog must both recover the same legacy approval.
+  for(const sha256 of ['e5763a376f28cc7c66b3431c03fc4252e1a3263e4a9fc8e6995365e7888d0f0a',
+    '65b663ed4d241aa52cf77e55b228a377e81532a32f24f0daeb33275c4a461c58']){
+    f.builtinSource={...fakeBuiltinSource,sha256};
+    f.restart();await f.service.reconcile();
+    assert.equal(f.installation().nativeState,'registered');
+    assert.equal(f.installation().error,null);
+    assert.deepEqual(f.installation().authorization,installed.authorization);
+    assert.deepEqual(f.rows().find(row=>row.tag==='page-verification-v1'),proof);
+  }
   // The fixture supplies the real digests with stub code. Registration can
   // recover, but execution must still reject those nonmatching bytes.
   await fails(f.service.handleBoot(boot,f.sender),'E_BUILTIN_HASH');

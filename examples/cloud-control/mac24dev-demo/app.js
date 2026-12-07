@@ -1,7 +1,6 @@
 "use strict";
 
 (() => {
-  const PROVIDER_ID = "9c4f182d-7a5f-403d-9b4d-c2144ef35e5b";
   const TASK_ID = "sample.form-fill";
   // This demo accepts the frozen package, not any source reusing its name/version.
   const PINS = [
@@ -16,11 +15,25 @@
     type: "object", properties: { name: { type: "string", title: "姓名", description: "将输入到演示表单中",
       minLength: 1, maxLength: 40, default: "Alice" } }, required: ["name"], additionalProperties: false,
   };
+  const SEARCH_ID = "sample.modern-search";
+  const SITE_ORIGIN = "http://127.0.0.1:43111";
+  const SEARCH_SCHEMA = {
+    type: "object", properties: {
+      query: { type: "string", title: "搜索关键词", minLength: 1, maxLength: 60 },
+      targetTitle: { type: "string", title: "精确标题", minLength: 1, maxLength: 60 },
+      maxPages: { type: "integer", title: "最多页数", minimum: 1, maximum: 2 },
+      testSession: { type: "string", title: "测试会话", minLength: 36, maxLength: 36 },
+    }, required: ["query", "targetTitle", "maxPages", "testSession"], additionalProperties: false,
+  };
+  const SEARCH_PIN = { version: "1.1.0", manifestHash: "ffc8a2e9f27fc18fa0da931b1e6fcf58d25af3af295450a54d6e6d0dad11fd17",
+    sourceHash: "73ac525a6fff40f0d3f7ed53e9001598e1a9ff06c7060ad91f9d3795835f8a62" };
   const canonical = (value) => JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item);
   const API_ROOT = "/app/operate/cloudcontrol/";
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const SEARCH_FIELDS = ["query", "target-title", "max-pages", "test-session"];
   const $ = (id) => document.getElementById(id);
+  const providerId = $("provider-id")?.textContent;
   let jwt = ""; // Memory only; never attach credentials to URLs, storage, or output.
   let user = null;
   let epoch = 0;
@@ -45,7 +58,7 @@
     E_AUTH: "账号或设备的云控授权未通过。请核对账号状态及扩展端授权；重新登录不能代替云控授权。",
     E_SCOPE: "设备的任务授权范围与本演示不一致。请在扩展端核对固定任务与托管授权，再由维护者检查绑定。",
     E_NOT_CONNECTED: "设备尚未连接或绑定。请完成扩展端连接及维护者绑定，再刷新设备目录。",
-    E_SCHEMA: "输入不符合固定任务要求。请核对原请求及姓名长度；已发送的请求不能修改后重试。",
+    E_SCHEMA: "输入不符合固定任务要求。请核对任务参数；已发送的请求不能修改后重试。",
     E_TASK: "任务版本与本演示不一致，已拒绝操作。请刷新目录并由维护者核对固定任务。",
     E_CONFIG: "云控服务配置暂不可用。请维护者检查设备绑定与连接配置，保留原请求键。",
     E_PROVIDER: "暂时无法确认任务服务的响应。请保留原请求键，稍后查询，不要重新提交。",
@@ -96,7 +109,8 @@
     current = null;
     pendingChoice = null;
     $("login-form").reset();
-    $("name").value = "";
+    clearParams();
+    $("task").replaceChildren(new Option("请选择任务", ""));
     $("lookup-key").value = "";
     $("history").replaceChildren();
     $("device").replaceChildren(new Option("请选择设备", ""));
@@ -105,7 +119,7 @@
     text("catalog-details", "尚未读取。");
     clearDeviceDirectory("目录尚未读取。");
     text("person", "");
-    $("cancel-confirm").hidden = true;
+    setCancelConfirmation(false);
     $("switch-confirm").hidden = true;
     notice(message);
     render();
@@ -219,12 +233,12 @@
     }
   }
 
-  function projection(value, expectedKey, expectedDeviceId, expectedVersion) {
+  function projection(value, expectedKey, expectedDeviceId, expectedVersion, expectedTaskId) {
     if (!value || !UUID.test(value.requestKey || "") ||
         (expectedKey && value.requestKey !== expectedKey) ||
         !Number.isSafeInteger(value.deviceId) || value.deviceId <= 0 ||
         (expectedDeviceId !== undefined && value.deviceId !== expectedDeviceId) ||
-        value.taskId !== TASK_ID || !PINS.some(pin => pin.version === value.version) ||
+        !knownVersion(value.taskId, value.version) || (expectedTaskId && value.taskId !== expectedTaskId) ||
         (expectedVersion && value.version !== expectedVersion) || typeof value.state !== "string" ||
         typeof value.receiptConfirmed !== "boolean" || typeof value.cancelRequested !== "boolean") {
       throw failure("contract");
@@ -255,11 +269,67 @@
     return catalog?.devices.find((device) => String(device.id) === $("device").value);
   }
 
+  function knownVersion(id, version) {
+    if (id === TASK_ID) return PINS.some(pin => pin.version === version);
+    return id === SEARCH_ID && version === SEARCH_PIN.version;
+  }
+
+  function reviewedTask(task) {
+    if (!task || !knownVersion(task.taskId, task.version)) return false;
+    const search = task.taskId === SEARCH_ID;
+    const pin = search ? SEARCH_PIN : PINS.find(candidate => candidate.version === task.version);
+    return pin.manifestHash === task.manifestHash && pin.sourceHash === task.sourceHash &&
+      canonical(task.paramsSchema) === canonical(search ? SEARCH_SCHEMA : PARAMS_SCHEMA);
+  }
+
   function catalogMatches() {
-    return catalog?.providerId === PROVIDER_ID && catalog.task.taskId === TASK_ID &&
-      PINS.some(pin => pin.version === catalog.task.version && pin.manifestHash === catalog.task.manifestHash &&
-        pin.sourceHash === catalog.task.sourceHash) &&
-      canonical(catalog.task.paramsSchema) === canonical(PARAMS_SCHEMA);
+    return UUID.test(providerId) && catalog?.providerId === providerId &&
+      catalog.task.taskId === TASK_ID && reviewedTask(catalog.task);
+  }
+
+  function deviceTasks(device) {
+    if (!catalogMatches() || !device) return [];
+    const detail = device.detail;
+    if (!detail || !Object.hasOwn(detail, "readiness")) return [catalog.task];
+    if (!verifiedBinding(detail) || !Array.isArray(detail.tasks) || detail.tasks.length !== 2) return [];
+    const tasks = detail.tasks.filter(task => reviewedTask(task) &&
+      Array.isArray(task.siteOrigins) && task.siteOrigins.length === 1 && task.siteOrigins[0] === SITE_ORIGIN);
+    return tasks.some(task => task.taskId === TASK_ID && task.version === "1.0.2") &&
+      tasks.some(task => task.taskId === SEARCH_ID) ? tasks : [];
+  }
+
+  function deviceReadiness(device) {
+    return verifiedBinding(device?.detail) ? device.detail.readiness ?? device.readiness : device?.readiness;
+  }
+
+  function selectedTask(device) {
+    const tasks = deviceTasks(device);
+    return tasks.length === 1 ? tasks[0] : tasks.find(task => task.taskId === $("task").value);
+  }
+
+  function refreshTaskChoice() {
+    const tasks = deviceTasks(selectedDevice());
+    const previous = $("task").value;
+    $("task").replaceChildren(new Option("请选择任务", ""), ...tasks.map(task =>
+      new Option(task.taskId === SEARCH_ID ? "测试站搜索 1.1.0" : "固定表单 " + task.version, task.taskId)));
+    $("task").value = tasks.some(task => task.taskId === previous) ? previous : "";
+  }
+
+  function clearParams() {
+    for (const id of ["name", ...SEARCH_FIELDS]) $(id).value = id === "max-pages" ? "2" : "";
+  }
+
+  function taskParams(task) {
+    if (!task) return null;
+    if (task.taskId === TASK_ID) {
+      const name = $("name").value;
+      return name.length >= 1 && name.length <= 40 ? { name } : null;
+    }
+    const query = $("query").value, targetTitle = $("target-title").value;
+    const maxPages = Number($("max-pages").value), testSession = $("test-session").value;
+    const validText = value => value.trim().length > 0 && value.length <= 60 && !/[\u0000-\u001f\u007f]/.test(value);
+    return validText(query) && validText(targetTitle) && [1, 2].includes(maxPages) &&
+      UUID.test(testSession) && testSession === testSession.toLowerCase() ? { query, targetTitle, maxPages, testSession } : null;
   }
 
   function render() {
@@ -275,19 +345,28 @@
       $(id).disabled = !loggedIn || locked;
     }
     const draft = Boolean(current && !current.sent);
+    const device = selectedDevice();
+    const task = selectedTask(device);
+    const search = (current?.sent ? current.taskId : task?.taskId) === SEARCH_ID;
     $("device").disabled = !loggedIn || locked || !catalog || Boolean(current?.sent);
-    $("name").disabled = !loggedIn || locked || !draft;
-    $("submit").disabled = !loggedIn || locked || !draft || !catalogMatches() || selectedDevice()?.readiness !== "READY" || !validName();
+    $("task-choice").hidden = deviceTasks(device).length !== 2 || Boolean(current?.sent);
+    $("task").disabled = !loggedIn || locked || $("task-choice").hidden;
+    $("form-params").hidden = search;
+    $("search-params").hidden = !search;
+    $("name").disabled = !loggedIn || locked || !draft || search;
+    for (const id of SEARCH_FIELDS) $(id).disabled = !loggedIn || locked || !draft || !search;
+    $("submit").disabled = !loggedIn || locked || !draft || deviceReadiness(device) !== "READY" || !taskParams(task);
     $("status-refresh").disabled = !loggedIn || locked || !current?.sent;
     const cancelDisabled = !loggedIn || locked || !current?.sent || !current.row || current.cancelAttempted || current.row.cancelRequested === true || terminalStates.has(normalized(current.row.state));
     $("cancel").disabled = cancelDisabled;
     $("cancel-yes").disabled = cancelDisabled;
+    if (cancelDisabled && !locked) setCancelConfirmation(false);
     text("request-key", current?.key || "尚未新建");
     text("request-hint", !current ? "点击「新建请求」生成 UUID，再明确点击「提交一次」。" : draft
       ? "此键已按当前账号保存在本地，尚未提交。"
       : current.saved === false ? "当前查询键仅在本页，请复制保留；刷新后可从历史或手工输入恢复。"
       : "此键已锁定为原请求；刷新后重新登录可恢复查询，不会重新提交。");
-    if (current?.sent) text("request-hint", `${$("request-hint").textContent} 设备和姓名已锁定，只查询原键，不可再次提交此请求。`);
+    if (current?.sent) text("request-hint", $("request-hint").textContent + " " + lockedRequestLabel());
     const row = current?.row;
     const [description, tone] = stateInfo(row);
     text("state", !current ? "尚未新建" : draft ? "尚未提交" : row?.state || "UNKNOWN");
@@ -296,12 +375,14 @@
     text("receipt", row ? row.receiptConfirmed ? "已确认（true）" : "未确认（false）" : "未查询");
     text("retirement", row?.retirementState || "未提供释放事实");
     text("cancel-state", row ? row.cancelRequested ? "已登记（true），不等于已停止或释放" : "未登记（false）" : "未查询");
+    renderResult(row);
     details("request-details", row || { requestKey: current?.key || null, state: current?.sent ? "UNKNOWN" : "尚未提交", submitted: Boolean(current?.sent) });
     renderDevice();
   }
 
   function renderDevice() {
     const device = selectedDevice();
+    const readiness = deviceReadiness(device);
     const descriptions = {
       NOT_CONNECTED: "设备未连接，请先在扩展端连接。",
       NOT_AUTHORIZED: "设备未授权，请在扩展端完成任务托管授权。",
@@ -314,19 +395,61 @@
         : "设备目录尚未读取或已失效，请刷新后核对。"
       : !catalogMatches() ? "固定任务的来源或参数约定不一致，无法提交。请维护者核对目录。"
       : !catalog.devices.length ? "当前业务账号的设备目录为空。"
-      : device ? `${device.readiness} · ${businessMessage(device.message) || descriptions[device.readiness] || descriptions.UNKNOWN}`
+      : device ? readiness + " · " + (businessMessage(device.message) || descriptions[readiness] || descriptions.UNKNOWN)
       : "请选择当前业务账号的设备。";
-    const requestStatus = current?.sent ? "设备和姓名已锁定，只查询原键，不可再次提交此请求。"
+    const requestStatus = current?.sent ? lockedRequestLabel()
       : !current ? "尚未新建请求，不能提交。"
       : !$("submit").disabled ? "可以明确提交一次。"
-      : "尚未满足提交条件，请核对设备、固定任务和姓名。";
+      : device && !deviceTasks(device).length ? "本机委托或固定任务未能核对，无法提交。"
+      : "尚未满足提交条件，请选择获准任务并核对参数。";
     text("device-status", `${requestStatus} ${deviceStatus}`);
   }
 
-  function validName() {
-    // Match the frozen Task/BFF and native maxlength: UTF-16, without trimming.
-    const length = $("name").value.length;
-    return length >= 1 && length <= 40;
+  function lockedRequestLabel() {
+    return (current.taskId === SEARCH_ID ? "设备和搜索参数" : "设备和姓名") + "已锁定，只查询原键，不可再次提交此请求。";
+  }
+
+  function renderResult(row) {
+    const summary = $("result-summary");
+    const container = $("search-outcome-link");
+    const address = container.querySelector("code");
+    summary.hidden = true;
+    container.hidden = true;
+    address.textContent = "";
+    const wire = row?.result?.valueWire;
+    if (row?.taskId !== SEARCH_ID || !row.receiptConfirmed) return;
+    const tagKey = wire?.type === "object" ? "type" : "t";
+    const valueKey = tagKey === "type" ? "value" : "v";
+    if (wire?.[tagKey] !== "object" || !Array.isArray(wire[valueKey])) return;
+    const entries = wire[valueKey];
+    const string = key => {
+      const matching = entries.filter(entry => Array.isArray(entry) && entry.length === 2 && entry[0] === key);
+      const value = matching.length === 1 ? matching[0][1] : null;
+      return value?.[tagKey] === "string" && typeof value[valueKey] === "string" ? value[valueKey] : null;
+    };
+    const status = string("status");
+    const messages = new Map([
+      ["found", "已找到目标并打开详情。"], ["no-match", "已查完设定页数，未找到匹配项。"],
+      ["login-required", "搜索因站点登录中断。请在执行设备打开登录入口。"],
+      ["ambiguous", "发现多个目标，执行已结束。"], ["unexpected-target", "目标页面不符合已审阅范围，执行已结束。"],
+      ["action-unconfirmed", "站点操作结果待核。请保留原请求键。"], ["timeout", "搜索超时。请查询原请求。"],
+    ]);
+    if (!messages.has(status)) return;
+    text("result-summary", messages.get(status));
+    summary.hidden = false;
+    if (status !== "found" && status !== "login-required") return;
+    const session = string("testSession");
+    const destination = string(status === "found" ? "detailUrl" : "recoveryUrl");
+    if (!session || !UUID.test(session) || !destination) return;
+    try {
+      const url = new URL(destination);
+      const path = status === "found" ? "/journeys/apps/202" : "/journeys/login";
+      if (url.origin !== SITE_ORIGIN || url.pathname !== path || url.username || url.password || url.hash ||
+          url.searchParams.size !== 2 || url.searchParams.get("s") !== session || !UUID.test(url.searchParams.get("from"))) return;
+      container.querySelector("span").textContent = status === "found" ? "执行设备落地地址" : "执行设备登录入口";
+      address.textContent = safeValue(url.href);
+      container.hidden = false;
+    } catch { /* Ignore an invalid destination. */ }
   }
 
   function clearDeviceDirectory(message) {
@@ -335,6 +458,10 @@
     list.replaceChildren();
     text("device-directory-status", message);
     if (hadFocus && user) $("device-directory-status").focus();
+  }
+
+  function verifiedBinding(detail) {
+    return detail?.bindingState === "bound" && detail.bindingReason === "BOUND" && detail.source === "provider-client-scope";
   }
 
   function custodyFacts(device) {
@@ -347,8 +474,7 @@
       BOUND: "已关联，委托范围已核对", UNBOUND: "尚未关联执行端",
       CONFIG_UNAVAILABLE: "关联配置读取失败", SCOPE_UNVERIFIED: "已有关联记录，当前委托范围未能确认",
     };
-    const verified = detail.bindingState === "bound" && detail.bindingReason === "BOUND" &&
-      detail.source === "provider-client-scope";
+    const verified = verifiedBinding(detail);
     const facts = [
       ["关联", Object.hasOwn(labels, detail.bindingReason) ? labels[detail.bindingReason] : "待确认"],
       ["执行 Chrome", verified && typeof detail.executorSuffix === "string" && /^[0-9a-f]{4}$/.test(detail.executorSuffix)
@@ -373,10 +499,10 @@
     let connection = "连接状态待确认";
     if (verified) {
       if (detail.transport === "none") {
-        if (device.readiness === "NOT_AUTHORIZED" && detail.readinessReason === "PAUSED") connection = "已暂停";
-        if (device.readiness === "NOT_CONNECTED" && detail.readinessReason === "OFFLINE") connection = "未连接";
+        if (deviceReadiness(device) === "NOT_AUTHORIZED" && detail.readinessReason === "PAUSED") connection = "已暂停";
+        if (deviceReadiness(device) === "NOT_CONNECTED" && detail.readinessReason === "OFFLINE") connection = "未连接";
       }
-      if (device.readiness === "READY" && detail.readinessReason === "CONNECTED") {
+      if (deviceReadiness(device) === "READY" && detail.readinessReason === "CONNECTED") {
         if (detail.transport === "wss") connection = "已连接 · WSS";
         if (detail.transport === "https-pull") connection = "已连接 · HTTPS Pull";
       }
@@ -464,16 +590,17 @@
     catalog = data;
     catalogRead = "ready";
     if (current?.deviceId && (!catalogMatches() || !data.devices.some((device) =>
-      device.id === current.deviceId && device.readiness !== "NOT_AUTHORIZED"))) {
+      device.id === current.deviceId && deviceReadiness(device) !== "NOT_AUTHORIZED"))) {
       current.row = null;
       clearHistory("原请求的设备或授权已变化，旧记录已隐藏；请核对后按原键查询。");
     }
     const previous = current?.sent && current.deviceId ? String(current.deviceId) : $("device").value;
     $("device").replaceChildren(new Option("请选择设备", ""));
     for (const device of data.devices) {
-      $("device").add(new Option(String(safeValue(`${device.nickname || "未命名设备"} (#${device.id}) · ${device.readiness}`)), String(device.id)));
+      $("device").add(new Option(String(safeValue(`${device.nickname || "未命名设备"} (#${device.id}) · ${deviceReadiness(device)}`)), String(device.id)));
     }
     $("device").value = data.devices.some((device) => String(device.id) === previous) ? previous : "";
+    refreshTaskChoice();
     renderDeviceDirectory(data.devices);
     text("task-label", `${data.task.title || "表单任务"} · ${data.task.taskId}@${data.task.version}`);
     details("catalog-details", {
@@ -488,17 +615,23 @@
     const key = current.key;
     current.row = null; // A prior result is not fresh authorization to display it.
     render();
-    const row = projection(await api(`${API_ROOT}status`, { requestKey: key }), key, current.deviceId, current.version);
+    const row = projection(await api(`${API_ROOT}status`, { requestKey: key }), key,
+      current.deviceId, current.version, current.taskId);
     current.row = row;
     current.deviceId = row.deviceId;
     current.version = row.version;
-    if (catalog?.devices.some((device) => device.id === row.deviceId)) $("device").value = String(row.deviceId);
+    current.taskId = row.taskId;
+    if (catalog?.devices.some((device) => device.id === row.deviceId)) {
+      $("device").value = String(row.deviceId);
+      refreshTaskChoice();
+      $("task").value = row.taskId;
+    }
     const reason = businessMessage(row.message);
     notice(reason || "已读取原请求状态，没有提交新任务。", reason ? "warning" : "neutral");
   }
 
   function prepareChoice(choice) {
-    $("cancel-confirm").hidden = true;
+    setCancelConfirmation(false);
     if (current?.sent && !resolved() && current.key !== choice.key) {
       pendingChoice = choice;
       text("switch-warning", `原请求 ${current.key} 的停止、回执或释放尚未全部确认。${choice.kind === "new" ? "新请求可能造成再次执行。" : "切换后仍可从历史或原键恢复。"} 此操作不会取消原请求。若只想恢复，请保留原键并查询。`);
@@ -520,12 +653,12 @@
       const key = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
       persistKey(key);
       current = { key, sent: false, row: null, cancelAttempted: false };
-      $("name").value = "";
+      clearParams();
       $("lookup-key").value = key;
-      notice("已新建请求键，尚未提交。请选择 READY 设备并填写姓名。");
+      notice("已新建请求键，尚未提交。请选择就绪设备和获准任务，再填写参数。");
     } else {
       current = { key: choice.key, sent: true, row: null, cancelAttempted: false, saved: false };
-      $("name").value = "";
+      clearParams();
       $("lookup-key").value = choice.key;
       await refreshStatus();
       // A read-only recovery remains usable even if local storage is unavailable.
@@ -561,8 +694,13 @@
   });
 
   $("logout").addEventListener("click", () => logout());
-  $("device").addEventListener("change", render);
-  $("name").addEventListener("input", render);
+  $("device").addEventListener("change", () => {
+    $("task").value = "";
+    refreshTaskChoice();
+    render();
+  });
+  $("task").addEventListener("change", render);
+  for (const id of ["name", ...SEARCH_FIELDS]) $(id).addEventListener("input", render);
   $("catalog-refresh").addEventListener("click", () => { void action("catalog", loadCatalog); });
   $("new-request").addEventListener("click", () => { void action("new", () => prepareChoice({ kind: "new" })); });
   $("switch-no").addEventListener("click", () => { pendingChoice = null; $("switch-confirm").hidden = true; });
@@ -574,17 +712,20 @@
     event.preventDefault();
     if ($("submit").disabled) return;
     void action("submit", async () => {
+      const device = selectedDevice();
+      const task = selectedTask(device);
+      const params = taskParams(task);
+      if (!params || deviceReadiness(device) !== "READY") throw failure("contract");
       persistKey(current.key); // Write before the only side effect; never rotate on failure.
       const body = {
-        requestKey: current.key, deviceId: selectedDevice().id,
-        taskId: TASK_ID, version: catalog.task.version, params: { name: $("name").value },
+        requestKey: current.key, deviceId: device.id, taskId: task.taskId, version: task.version, params,
       };
       current.sent = true; // Freeze both inputs even if the response is lost.
       current.deviceId = body.deviceId;
       current.version = body.version;
+      current.taskId = body.taskId;
       render();
-      const row = projection(await api(`${API_ROOT}submit`, body), body.requestKey);
-      if (row.deviceId !== body.deviceId || row.taskId !== body.taskId || row.version !== body.version) throw failure("contract");
+      const row = projection(await api(`${API_ROOT}submit`, body), body.requestKey, body.deviceId, body.version, body.taskId);
       current.row = row;
       const reason = businessMessage(row.message);
       notice(reason || "已收到请求投影。提交不等于执行完成，请查询原请求状态。", reason ? "warning" : "neutral");
@@ -598,24 +739,43 @@
     if (!UUID.test(key)) { notice("请输入完整的原请求键 UUID。", "negative"); return; }
     void action("lookup", () => prepareChoice({ kind: "recover", key }));
   });
+  function setCancelConfirmation(open) {
+    $("cancel-confirm").hidden = !open;
+    $("cancel").setAttribute("aria-expanded", String(open));
+  }
+  function dismissCancelConfirmation() {
+    setCancelConfirmation(false);
+    if (!$("cancel").disabled) $("cancel").focus();
+  }
   $("cancel").addEventListener("click", () => {
+    if ($("cancel").disabled) return;
     $("switch-confirm").hidden = true;
     pendingChoice = null;
-    $("cancel-confirm").hidden = false;
-    $("cancel-yes").focus();
+    setCancelConfirmation(true);
+    $("cancel-no").focus();
   });
-  $("cancel-no").addEventListener("click", () => { $("cancel-confirm").hidden = true; });
+  $("cancel-no").addEventListener("click", dismissCancelConfirmation);
+  $("cancel-confirm").addEventListener("keydown", event => {
+    if (event.key !== "Escape" || $("cancel-confirm").hidden) return;
+    event.preventDefault();
+    dismissCancelConfirmation();
+  });
   $("cancel-yes").addEventListener("click", () => {
-    if ($("cancel-yes").disabled) return;
+    if ($("cancel-yes").disabled || $("cancel-confirm").hidden) return;
+    setCancelConfirmation(false);
+    const started = epoch;
     void action("cancel", async () => {
-      $("cancel-confirm").hidden = true;
       const key = current.key;
       current.cancelAttempted = true;
       current.row = null;
       render();
-      const row = projection(await api(`${API_ROOT}cancel`, { requestKey: key }), key, current.deviceId, current.version);
+      const row = projection(await api(`${API_ROOT}cancel`, { requestKey: key }), key,
+        current.deviceId, current.version, current.taskId);
       current.row = row;
       notice(businessMessage(row.message) || "已收到取消接口的状态投影。取消登记不等于已停止或已释放，请继续查询原请求。", "warning");
+    }).then(() => {
+      // Leave focus alone if the operator moved it while the request was pending.
+      if (started === epoch && document.activeElement === document.body && !$("status-refresh").disabled) $("status-refresh").focus();
     });
   });
 

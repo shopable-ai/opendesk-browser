@@ -521,6 +521,26 @@ for(const recovery of ['matching','missing','other-revision','other-source'])tes
   assert.equal(sent,1);assert.equal(f.get('sidebar-tool-install').disabled,true);unchangedAuthoring(f);
 });
 
+test('a native registration conflict is shown as blocked instead of waiting for the Chrome switch',async t=>{
+  const pkg=await installPackage({revision:48,version:'1.0.24'});
+  const error={code:'E_PAGE_REGISTRATION_CONFLICT',message:'Chrome 已存在同一 ID 的网页脚本注册'};
+  const blocked=receipt(pkg,{nativeState:'blocked',error});
+  let sent=0;
+  const f=await fixture(t,{requestPage(operation){
+    if(operation==='importPageInstallPackage'){sent++;throw Object.assign(new Error(error.message),error);}
+    if(sent&&operation==='listPagePrograms')return {catalog:[],installed:[blocked]};
+  }});
+  f.select(pkg);await settle(()=>!f.get('sidebar-tool-preview').hidden);
+  f.event('sidebar-tool-install','click',{trusted:true});
+  await settle(()=>f.get('page-install-import-status').attributes['data-state']==='pending-review');
+  const status=f.get('page-install-import-status').textContent;
+  assert.match(status,/当前读回版本：r48；Chrome 注册：受阻.*来源待核实.*授权：active/);
+  assert.doesNotMatch(status,/waiting-user-scripts|允许用户脚本/);
+  assert.equal(f.get('page-install-import-receipt').hidden,true);
+  assert.equal(f.get('sidebar-tool-install').disabled,true);
+  assert.equal(sent,1);
+});
+
 for(const lostResponse of [false,true])test(`failed Page list readback keeps only the review baseline and never replays (lostResponse=${lostResponse})`,async t=>{
   const pkg=await installPackage({revision:17,version:'1.7.0'});
   const baseline=receipt(pkg,{revision:15,version:'1.5.0',sourceHash:'b'.repeat(64)});

@@ -313,29 +313,51 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       page.appOwner.packageHash===owner.packageHash&&page.appOwner.installEpoch===owner.installEpoch&&
       page.programId===module.programId&&page.revision===module.revision&&page.sourceHash===module.sourceHash);
     const page=pageStatusKnown&&matches.length===1?matches[0]:null;
-    const requiresUserScripts=page?.runtimeKind==='fixed-content'||page?.nativeState==='fixed'?false:
-      page?.runtimeKind==='user-script'||['registered','disabled','waiting-user-scripts','paused-user-scripts'].includes(page?.nativeState)?true:null;
+    const requiresUserScripts=page?.runtimeKind==='fixed-content'?false:page?.runtimeKind==='user-script'?true:null;
+    return webFeaturePresentation(row,page,requiresUserScripts,owner?.installEpoch,owner&&{
+      method:'checkAppPage',args:owner,
+      verifies:receipt=>receipt?.status==='verified'&&receipt.appOwner?.toolId===owner.toolId&&
+        receipt.appOwner.packageHash===owner.packageHash&&receipt.appOwner.installEpoch===owner.installEpoch
+    });
+  }
+  function installedPagePresentation(row){
+    if(row.kind!=='page'||!row.installed||!pageStatusKnown)return null;
+    const page=row.record.installed;
+    const authorization=page.authorization;
+    if(typeof authorization?.installationId!=='string'||!Number.isSafeInteger(authorization.generation))return null;
+    const args={programId:row.id,manifestHash:page.manifestHash,installationId:authorization.installationId,
+      expectedGeneration:authorization.generation};
+    return webFeaturePresentation(row,page,true,'page:'+args.installationId+':'+args.expectedGeneration,{
+      method:'checkInstalledPage',args,
+      verifies:receipt=>receipt?.programId===row.id&&receipt.manifestHash===page.manifestHash&&
+        receipt.sourceHash===page.sourceHash&&receipt.enabled===true&&receipt.authorization?.status==='active'&&
+        receipt.authorization.installationId===args.installationId&&receipt.authorization.generation===args.expectedGeneration
+    });
+  }
+  function webFeaturePresentation(row,page,requiresUserScripts,identity,operation){
     const state=row.enabled===false?'disabled':requiresUserScripts===false?'fixed':page?.error?.code==='E_USER_SCRIPTS_UNAVAILABLE'&&
       page?.authorization?.status==='suspended'?'revocation-unverified':
       page?.authorization?.status==='suspended'||page?.error?.code==='E_PERMISSION'?'restricted':
-      page?.ready===true?'ready':page?.nativeState==='activation-unconfirmed'?'unknown':
-      ['waiting-user-scripts','paused-user-scripts'].includes(page?.nativeState)?'waiting':
+      page?.ready===true?'ready':page?.authorization?.status==='active'&&page.nativeState==='activation-unconfirmed'?'unknown':
+      page?.authorization?.status==='active'&&['waiting-user-scripts','paused-user-scripts'].includes(page.nativeState)?'waiting':
       page?.error?'error':'unverified';
-    const feedback=owner&&appPageFeedback.get(owner.installEpoch);
-    return {key:row.key,title:titleOf(row),state,requiresUserScripts,
+    const feedback=appPageFeedback.get(identity);
+    return {key:row.key,title:titleOf(row),state,requiresUserScripts,identity,
       checking:Boolean(feedback?.checking),
       result:feedback?.result?t(feedback.result):null,
-      onCheck:['waiting','unknown'].includes(state)?(event,button)=>void checkCompanion(row.key,owner,event,button):null};
+      onCheck:row.stateKnown&&row.enabled&&requiresUserScripts===true&&operation&&['waiting','unknown'].includes(state)?
+        (event,button)=>void checkCompanion(row.key,identity,operation,event,button):null};
   }
+  const webFeature=row=>row?.kind==='page'?installedPagePresentation(row):row?appPagePresentation(row):null;
   const companionChecking=()=>[...appPageFeedback.values()].some(state=>state.checking);
   function webFeaturesModel(){
-    const entries=all(),presentations=entries.map(appPagePresentation).filter(Boolean);
+    const presentations=all().map(webFeature).filter(Boolean);
     // Help is a recovery task, not an inventory of installed applications.
     const rows=presentations.filter(row=>row.requiresUserScripts!==false&&
-      !['ready','disabled'].includes(row.state));
+      !['ready','disabled'].includes(row.state)&&(row.key.startsWith('app:')||row.onCheck));
     const error=!appStatusKnown||!pageStatusKnown;
     const completed=presentations.some(row=>row.state==='ready'&&
-      appPageFeedback.get(appPageOwners[row.key.slice(4)]?.installEpoch)?.completed===true);
+      appPageFeedback.get(row.identity)?.completed===true);
     return {rows,completed,loading:!hasLoaded,error:hasLoaded&&error,...webFeatureSettings(),
       onRead:event=>{if(event?.isTrusted===true&&!disposed&&!busy&&!pendingKey&&!companionChecking())void refresh();}};
   }
@@ -345,9 +367,6 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       settingsFailed:companionSettingsFailed,
       settingsURL:userScriptsSettingsURL(api),
       onSettings:event=>void openCompanionSettings(event)};
-  }
-  function ownsCompanion(key,owner){
-    return !disposed&&owner&&find(key)?.installed&&appPageOwners[owner.toolId]===owner;
   }
   async function openCompanionSettings(event){
     if(event?.isTrusted!==true||disposed||
@@ -360,42 +379,41 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }catch{companionSettingsFailed=true;}
     finally{companionSettingsOpening=false;if(!disposed){syncFilters();if(selectedKey)renderDetail();}}
   }
-  async function checkCompanion(key,owner,event,button){
-    if(!event?.isTrusted||!ownsCompanion(key,owner)||!appPagePresentation(find(key))?.onCheck||
+  async function checkCompanion(key,identity,operation,event,button){
+    const before=webFeature(find(key));
+    if(!event?.isTrusted||disposed||!before?.onCheck||before.identity!==identity||companionChromeAccess===false||
       busy||pendingKey||companionSettingsOpening||companionChecking())return;
-    const feedback=appPageFeedback.get(owner.installEpoch)||{};
+    const feedback=appPageFeedback.get(identity)||{};
     const hadFocus=doc.activeElement===button;
-    appPageFeedback.set(owner.installEpoch,feedback);
-    feedback.checking=true;feedback.completed=false;feedback.result=null;syncFilters();
+    const inList=button?.dataset.extensionAction==='web-feature-recovery';
+    appPageFeedback.set(identity,feedback);
+    feedback.checking=true;feedback.completed=false;feedback.result=null;draw();
     if(selectedKey===key)renderDetail();
     let registrationConfirmed=false,pageReadback=false;
     try{
-      const receipt=await client.request('checkAppPage',owner);
-      if(receipt?.status!=='verified'||receipt.appOwner?.toolId!==owner.toolId||
-        receipt.appOwner.packageHash!==owner.packageHash||receipt.appOwner.installEpoch!==owner.installEpoch)
-        throw uiError('companionCheckFailed');
+      const receipt=await client.request(operation.method,operation.args);
+      if(!operation.verifies(receipt))throw uiError('companionCheckFailed');
       registrationConfirmed=receipt.nativeState==='registered';
-      if(receipt.nativeState==='waiting-user-scripts')feedback.result='companionStillOff';
-    }catch(error){feedback.result=error?.code==='E_USER_SCRIPTS_UNAVAILABLE'?'companionStillOff':'companionCheckFailed';}
+      if(!registrationConfirmed)feedback.result='companionCheckFailed';
+    }catch(error){feedback.result='companionCheckFailed';}
     try{pageReadback=await refresh({pageReadback:true});}
     finally{
       feedback.checking=false;
       if(!disposed){
-        const current=find(key),presentation=current&&appPagePresentation(current);
-        const currentOwner=appPageOwners[owner.toolId];
-        if(presentation?.state==='ready'&&currentOwner?.installEpoch===owner.installEpoch&&
-          currentOwner.packageHash===owner.packageHash){
+        const presentation=webFeature(find(key));
+        if(presentation?.state==='ready'&&presentation.identity===identity){
           // A newer read can establish the current state without confirming this action.
           feedback.result=null;
           if(registrationConfirmed&&pageReadback){
             feedback.completed=true;
-            message(()=>t('companionReadyReceipt',{title:titleOf(current)}),'success','action',
+            message(()=>t('companionReadyReceipt',{title:presentation.title}),'success','action',
               {caption:t('companionReadyGuide')});
           }
         }
-        syncFilters();
+        draw();
         if(selectedKey===key)renderDetail();
         if(hadFocus&&button&&!button.isConnected&&(doc.activeElement===doc.body||doc.activeElement===button)){
+          if(inList)restoreRowFocus(key,'web-feature-recovery');
           const view=get(selectedKey===key?'extension-center-detail-body':'extension-center-web-features-view');
           const row=[...view?.querySelectorAll('[data-web-feature-key]')||[]]
             .find(node=>node.dataset.webFeatureKey===key);
@@ -555,6 +573,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     const buttons=[...list.querySelectorAll('button[data-extension-key]')]
       .filter(b=>b.dataset.extensionKey===key);
     const target=buttons.find(b=>b.dataset.extensionAction===action)||
+      (action==='web-feature-recovery'&&buttons.find(b=>b.dataset.extensionAction==='main'))||
       buttons.find(b=>b.dataset.extensionAction==='more')||
       buttons.find(b=>b.dataset.extensionAction==='main');
     if(!target)return false;
@@ -790,12 +809,23 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         ?(row.release?.status==='blocked'?t('installBlocked')+row.release.blockedReason:t('installNeedsPermission'))
         :t('installAvailable')):row.stateKnown===false?t('stateUnverified'):
       row.enabled===false?(disableStatus?.status||t('disabled')):
+      row.kind==='page'&&(row.record?.installed?.authorization?.status==='suspended'||
+        row.record?.installed?.error?.code==='E_PERMISSION')?t('siteAccessRestricted'):
       row.kind==='page'&&row.record?.installed?.nativeState==='blocked'?t('nativeRestore'):
-      row.kind==='page'&&row.record?.installed?.authorization?.status==='suspended'?t('siteAccessRestricted'):
       row.pageCompanion&&row.pageCompanion.state!=='registered'?'网页发送能力未就绪':
       row.kind==='page'&&row.record?.installed?.nativeState&&
-        row.record.installed.nativeState!=='registered'?t('registrationPending'):'';
+        !['registered','waiting-user-scripts','paused-user-scripts','activation-unconfirmed'].includes(row.record.installed.nativeState)?
+        t('registrationPending'):'';
     return reason?reason+' · '+descriptionOf(row):descriptionOf(row);
+  }
+  function listWebRecovery(row){
+    const feature=webFeature(row);
+    if(!feature?.onCheck)return null;
+    const configure=companionChromeAccess===false;
+    return {...feature,configure,busy:webFeatureSettings().busy,
+      label:t(configure?'companionConfigure':'companionCheck'),
+      description:t(configure?'companionSwitchOff':companionChromeAccess!==true?'companionChromeUnknown':
+        feature.state==='unknown'?'companion_unknown':'companionNeedsCheck')};
   }
   function draw(){
     if(disposed)return;
@@ -842,7 +872,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
           primaryAction:resolveExtensionPrimaryAction(row)?t('open'):
             row.kind==='page'&&row.installed?t('managePageAction'):
             row.kind==='app'&&row.installed&&row.stateKnown!==false&&!row.queueProduct?t('settingsAction'):null,
-          onSelect:event=>openRow(row,event)
+          webRecovery:scope==='available'?null:listWebRecovery(row),onSelect:event=>openRow(row,event)
         })),
         busy:Boolean(busy||pendingKey),pendingKey,
         onMore:showRowMenu
@@ -1306,8 +1336,9 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     const pageControl=page&&pageStatusKnown&&!pageReadPending?describeInstalledPageControl(page,pages,language()):null;
     const scriptsBlocked=page?.error?.code==='E_USER_SCRIPTS_UNAVAILABLE';
     const scriptsReadyForRecovery=scriptsBlocked&&companionChromeAccess===true&&pageControl?.canRestore;
-    const companion=appPagePresentation(row);
-    const localCompanion=companion?.requiresUserScripts===true&&!['ready','disabled'].includes(companion.state)
+    const companion=webFeature(row);
+    const localCompanion=companion?.requiresUserScripts===true&&
+      (row.kind==='app'?!['ready','disabled'].includes(companion.state):companion.onCheck)
       ?{...webFeatureSettings(),row:companion}:null;
     const confirmation=pendingReview?{
       text:t('pageUninstallConsequence'),
@@ -1409,9 +1440,10 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         pageControl:pageControl?{
           ...pageControl,
           ...(scriptsReadyForRecovery?{status:t('pageScriptsReadyForRecovery'),note:t('pageScriptsRestoreNote')}:null),
+          ...(localCompanion?{note:''}:null),
           busy:Boolean(busy||pendingKey),
           canRestore:pageControl.canRestore&&(!scriptsBlocked||companionChromeAccess===true),
-          scriptsSettings:page.enabled===true&&companionChromeAccess!==true&&
+          scriptsSettings:!localCompanion&&page.enabled===true&&companionChromeAccess!==true&&
             ((page.authorization?.status==='active'&&page.nativeState==='waiting-user-scripts')||
               page.error?.code==='E_USER_SCRIPTS_UNAVAILABLE')?webFeatureSettings():null,
           onReview:pageControl.needsInstallReview?event=>{
@@ -1971,8 +2003,6 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       if(!current())return;
       installed=nextInstalled;enabled=nextEnabled;sources=nextSources;appEpochs=epochs;
       appPageOwners=nextOwners;
-      const retained=new Set(Object.values(nextOwners).map(owner=>owner.installEpoch));
-      for(const epoch of appPageFeedback.keys())if(!retained.has(epoch))appPageFeedback.delete(epoch);
       pendingCleanups=nextCleanups;appStatusKnown=true;
     }catch(error){
       if(!current())return;
@@ -2016,15 +2046,13 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(!current())return false;
     // Browser access is independent of the installation's registration. The
     // read does not register scripts or recover an unconfirmed installation.
-    const access=await inspectUserScriptsAccess(api).catch(()=>null);
+    const access=await inspectUserScriptsAccess(api,{confirmSwitch:true}).catch(()=>null);
     if(!current())return false;
     companionChromeAccess=access;
+    const retained=new Set(all().map(row=>webFeature(row)?.identity).filter(Boolean));
+    for(const [identity,feedback] of appPageFeedback)
+      if(!feedback.checking&&!retained.has(identity))appPageFeedback.delete(identity);
     if(access===true)companionSettingsFailed=false;
-    if(access!==false){
-      for(const feedback of appPageFeedback.values()){
-        if(feedback.result==='companionStillOff')feedback.result=null;
-      }
-    }
     await readPinnedState();
     if(!current())return false;
     draw();
@@ -2105,7 +2133,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   const pageInstallationChanged=refreshFromInstallationChange;
   const refreshCompanionOnReturn=()=>{
     if(!busy&&!pendingKey&&!companionSettingsOpening&&!companionChecking()&&
-      (appPages.length||selectedKey?.startsWith('page:')||get('extension-center-web-features-view')))
+      (appPages.length||pages.length||get('extension-center-web-features-view')))
       refreshFromInstallationChange();
   };
   const languageSettingsRequested=event=>openLanguageSettings(event.detail?.toolId);

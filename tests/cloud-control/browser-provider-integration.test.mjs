@@ -9,6 +9,7 @@ import {openProvider} from '../../scripts/cloud-control/provider.mjs';
 import {controllerMethods} from '../../src/platform/host/controller-methods.js';
 import {createCloudService} from '../../src/cloud-control/service.js';
 import {createCloudConnection} from '../../src/cloud-control/connection.js';
+import {canonicalCloudReceipt,digestCloudReceipt} from '../../src/cloud-control/receipt-digest.js';
 import {canonical,digest} from '../../src/platform/protocol.js';
 import {encodeValue} from '../../src/platform/page-port/codec.js';
 import {BUILTIN_ABI} from '../../src/libs/runtime-contract.js';
@@ -69,9 +70,9 @@ function apiWithGrants(mode='granted'){
   }}};
 }
 
-function serviceFixture({storage=memoryStorage(),grantMode='granted',onCurrentHost=async()=>{},resolvedTask=task,resolver=async()=>resolvedTask}={}){
+function serviceFixture({storage=memoryStorage(),grantMode='granted',onCurrentHost=async()=>{},resolvedTask=task,resolver=async()=>resolvedTask,fetcher=fetch}={}){
   const api=apiWithGrants(grantMode),emitted=[];
-  const service=createCloudService({storage,api,clock:{now:()=>fixedNow},
+  const service=createCloudService({storage,api,clock:{now:()=>fixedNow},fetcher,
     assertHost:async()=>host,
     currentHost:async(tx,h,sender)=>onCurrentHost(tx,h,sender),
     resolveTask:resolver,
@@ -164,14 +165,14 @@ async function seedModernJob(f,requestKey=randomUUID()){
   return providerPost(f.provider,'/admin/seed',{requestKey,params:{},target:{mode:'owned',url:'http://127.0.0.1:43111/demo-form.html'}},f.admin.adminToken);
 }
 
-async function configureModernService(f,{storage=memoryStorage(),grantId=randomUUID(),namespaceValue=namespace}={}){
-  const {service,sender}=serviceFixture({storage});
+async function configureModernService(f,{storage=memoryStorage(),grantId=randomUUID(),namespaceValue=namespace,fetcher}={}){
+  const {service,sender,emitted}=serviceFixture({storage,fetcher});
   await storage.put(KV,{url:f.url,providerId:f.provider.providerId,credential:f.credential,executorId:f.executorId,
     pairingId:f.paired.pairingId,pairingGeneration:f.paired.pairingGeneration,namespace:namespaceValue,
     enabled:true,tasks:[task],grantId,claimId:null},CONFIG);
   await storage.put(KV,f.executorId,IDENTITY);await storage.put('runs',{},'@slot');await installTask(storage);
   service.connection('authenticated');service.setReconciled(true);
-  return {service,storage,sender,grantId};
+  return {service,storage,sender,grantId,emitted};
 }
 
 test('legacy credential adoption maps only original request keys and keeps old Provider once-cache bytes',async t=>{
@@ -288,6 +289,78 @@ test('modern Provider claim binds a fresh Browser run and permit with full pairi
   assert.deepEqual(permitted.permit.runRef,permitted.runRef);
 });
 
+test('Receipt digest preserves shallow bytes and accepts the existing codec depth for full results',async()=>{
+  const shallow={result:{visibility:'full',valueWire:encodeValue({completed:true})}};
+  assert.equal(canonicalCloudReceipt(shallow),canonical(shallow));
+  assert.equal(await digestCloudReceipt(shallow),await digest(shallow));
+
+  let value='complete';
+  for(let i=0;i<12;i++)value={step:value};
+  const deep={result:{visibility:'full',valueWire:encodeValue(value)}};
+  assert.throws(()=>canonical(deep),errorCode('E_SCHEMA'));
+  assert.equal(canonicalCloudReceipt(deep),canonical(deep,{maxDepth:39}));
+  assert.throws(()=>canonicalCloudReceipt({...deep,metadata:value}),errorCode('E_SCHEMA'));
+  assert.throws(()=>canonicalCloudReceipt({result:{...deep.result,valueWire:encodeValue({step:value},{maxDepth:13})}}),
+    errorCode('E_VALUE_SERIALIZATION'));
+});
+
+test('Browser reconciles a deep full Provider receipt persisted before its response is dropped',async t=>{
+  const f=await modernProviderFixture(t);
+  await connectProvider(t,f.provider,f.credential);
+  const receiptPosts=[];
+  const {service,storage,sender,grantId,emitted}=await configureModernService(f,{fetcher:(url,options)=>{
+    if(new URL(url).pathname==='/v1/receipt')receiptPosts.push(JSON.parse(options.body));
+    return fetch(url,options);
+  }});
+  await providerPost(f.provider,'/v1/capabilities',{grantId,tasks:[{
+    taskId,manifestHash:pkg.manifestHash,sourceHash:pkg.manifest.program.sourceHash}]},f.credential);
+  const {jobId}=await seedModernJob(f,'reply-lost-after-receipt-commit');
+  const next=await service.cloudNext({},sender);
+  const row=(await storage.all(KV)).find(value=>value?.tag==='cloud-request-v1'&&value.requestId===next.requestId);
+  assert.equal(row.assignment.jobId,jobId);
+  const run={...runFor({...row,runRef:{runId:randomUUID(),resultId:randomUUID()}}),paramsWire:encodeValue(row.params)};
+  await storage.transaction([KV,'runs','commandJournal','results'],'readwrite',async tx=>{
+    await service.bind(tx,run,{cloudRequestId:row.requestId},host);
+    await tx.put('runs',run,run.runId);
+  });
+  await service.permit(run);
+  Object.assign(run,{state:'completed',retirementState:'released',workerRetired:true});
+  const result={tag:'controller-result',namespace,runId:run.runId,resultId:run.resultId,
+    revision:run.revision,state:'completed',outcome:{ok:true,valueWire:encodeValue({
+      search:{pages:[{cardIds:[202]}],selected:{id:202,url:'/journeys/apps/202'}}
+    })}};
+  await storage.put('runs',run,run.runId);
+  await storage.put('results',result,result.resultId);
+  await providerPost(f.provider,'/admin/fault',{path:'/v1/receipt',count:1},f.admin.adminToken);
+
+  await assert.rejects(service.reconcile(),TypeError);
+  const pending=await storage.get(KV,row.storageKey);
+  assert.equal(pending.delivery.state,'pending');
+  assert.equal(pending.receipt,undefined);
+  assert.equal(receiptPosts.length,1);
+  const committed=await f.disk();
+  const receipt=committed.jobs[jobId].receipt;
+  assert.ok(receipt.receiptId);
+  await assert.rejects(digest(receiptPosts[0]),errorCode('E_SCHEMA'));
+  assert.equal(receipt.digest,await digestCloudReceipt(receiptPosts[0]));
+  assert.deepEqual(committed.jobs[jobId].runRef,pending.runRef);
+  assert.equal(receiptPosts[0].receiptKey,result.resultId);
+
+  await service.reconcile();
+  await service.reconcile();
+  const confirmed=await storage.get(KV,row.storageKey);
+  assert.equal(confirmed.state,'finished');
+  assert.equal(confirmed.delivery.state,'confirmed');
+  assert.deepEqual(confirmed.receipt,{receiptId:receipt.receiptId,digest:receipt.digest});
+  assert.deepEqual(receiptPosts,[receiptPosts[0],receiptPosts[0]]);
+  const differentResult={...receiptPosts[0],result:{...receiptPosts[0].result,valueWire:encodeValue({completed:false})}};
+  await assert.rejects(providerPost(f.provider,'/v1/receipt',differentResult,f.credential),errorCode('E_REQUEST_CONFLICT'));
+  assert.deepEqual((await f.disk()).jobs,committed.jobs);
+  assert.deepEqual((await storage.all('runs')).filter(value=>value?.tag==='controller-run'),[run]);
+  assert.deepEqual(await storage.all('results'),[result]);
+  assert.deepEqual(await storage.all('commandJournal'),[]);
+  assert.deepEqual(emitted,[]);
+});
 test('fixed-Task single cancellation fences only the original Run, not hosting or next Job',async t=>{
   const f=await modernProviderFixture(t);await connectProvider(t,f.provider,f.credential);
   const {service,storage,sender,grantId}=await configureModernService(f);
@@ -322,6 +395,26 @@ test('fixed-Task single cancellation fences only the original Run, not hosting o
     requestId:row.requestId,requestKey:row.storageKey},sender);
   assert.equal(repeat.runId,run.runId);
   assert.equal((await storage.get('runs',run.runId)).cancelSeq,1,'repeat stop is idempotent');
+  const retired=await storage.get('runs',run.runId);
+  Object.assign(retired,{state:'stopped',retirementState:'released'});
+  await storage.put('runs',retired,retired.runId);
+  await storage.put('results',{tag:'controller-result',namespace,runId:retired.runId,resultId:retired.resultId,
+    revision:retired.revision,state:'stopped',outcome:{ok:false}},retired.resultId);
+  const pending=await storage.get(KV,row.storageKey);
+  pending.delivery={state:'pending',grantId,receiptKey:retired.resultId,runRef:pending.runRef,visibility:'full'};
+  await storage.put(KV,pending,row.storageKey);
+  service.setReconciled(false);
+  await service.reconcile();
+  const original=await storage.get(KV,row.storageKey);
+  assert.equal(original.delivery.state,'aborted');
+  assert.equal(original.delivery.reason,'E_CLOUD_CANCELLED');
+  assert.equal(original.receipt,undefined);
+  const remote=(await f.disk()).jobs[current.assignment.jobId];
+  assert.equal(remote.cancelled,true);
+  assert.equal(remote.runRef,undefined);
+  assert.equal(remote.receipt,undefined);
+  assert.deepEqual(await storage.get('runs',run.runId),retired);
+  service.setReconciled(true);
   const second=await service.cloudNext({},sender);
   assert.notEqual(second.requestId,row.requestId);
   const secondRow=(await storage.all(KV)).find(value=>value?.tag==='cloud-request-v1'&&
@@ -346,6 +439,66 @@ test('fixed-Task single cancellation fences only the original Run, not hosting o
   assert.equal(alreadyFinished.stopRequested,false,'Original durable Result wins over late Stop');
   assert.equal((await providerPost(f.provider,'/v1/cancellation',{
     assignmentId:secondRow.assignment.assignmentId},f.credential)).cancelled,false);
+});
+
+test('a successor under the new Grant stays queued while the retiring Run still owns the slot',async t=>{
+  const f=await modernProviderFixture(t);
+  await connectProvider(t,f.provider,f.credential);
+  let claims=0;
+  const {service,storage,sender,grantId}=await configureModernService(f,{fetcher:(url,options)=>{
+    if(new URL(url).pathname==='/v1/claim')claims++;
+    return fetch(url,options);
+  }});
+  const capabilities=[{taskId,version,manifestHash:task.manifestHash,sourceHash:task.contentHash}];
+  await providerPost(f.provider,'/v1/capabilities',{grantId,tasks:capabilities},f.credential);
+  const original=await seedModernJob(f,'held-old-grant');
+  const next=await service.cloudNext({},sender);
+  const row=(await storage.all(KV)).find(value=>value?.requestId===next.requestId);
+  assert.equal(row.assignment.jobId,original.jobId);
+  const run={...runFor({...row,runRef:{runId:randomUUID(),resultId:randomUUID()}}),
+    paramsWire:encodeValue(row.params)};
+  await storage.transaction([KV,'runs'],'readwrite',async tx=>{
+    await service.bind(tx,run,{cloudRequestId:row.requestId},host);
+    await tx.put('runs',run,run.runId);
+    await tx.put('runs',{currentRunId:run.runId},'@slot');
+  });
+  await service.permit(run);
+  await service.cloudStop({},sender);
+  assert.equal((await storage.get('runs',run.runId)).state,'stopping');
+
+  await service.cloudApprove({tasks:[{...capabilities[0],installationId:task.installationId,
+    generation:task.generation,siteOrigins:task.manifest.siteOrigins,resultAllowed:task.resultAllowed}]},sender);
+  const newGrant=(await storage.get(KV,CONFIG)).grantId;
+  assert.notEqual(newGrant,grantId);
+  await providerPost(f.provider,'/v1/capabilities',{grantId:newGrant,tasks:capabilities},f.credential);
+  const successor=await seedModernJob(f,'queued-new-grant');
+  const queued=(await f.disk()).jobs[successor.jobId];
+  assert.equal(queued.targetGrantId,newGrant);
+  assert.equal(queued.state,'queued');
+
+  service.connection('authenticated');
+  service.setReconciled(true);
+  const before=claims;
+  assert.equal((await storage.get('runs','@slot')).currentRunId,run.runId);
+  assert.equal(await service.cloudNext({},sender),null);
+  const retiring=await storage.get('runs',run.runId);
+  await storage.put('runs',{...retiring,state:'stopped',retirementState:'fenced'},run.runId);
+  assert.equal(await service.cloudNext({},sender),null,'terminal Run still owns its slot');
+  assert.equal(claims,before);
+  assert.deepEqual((await f.disk()).jobs[successor.jobId],queued);
+
+  // Model the RunHost's atomic release: neither stopping nor terminal alone
+  // can be used as proof that the old execution resources are available.
+  await storage.transaction(['runs'],'readwrite',async tx=>{
+    await tx.put('runs',{...retiring,state:'stopped',retirementState:'released'},run.runId);
+    await tx.put('runs',{},'@slot');
+  });
+  assert.match((await service.cloudNext({},sender)).requestId,/^cloud:/);
+  assert.equal(claims,before+1);
+  const assigned=(await f.disk()).jobs[successor.jobId];
+  assert.equal(assigned.state,'assigned');
+  assert.equal(assigned.assignment.executorId,f.executorId);
+  assert.notEqual(assigned.assignment.assignmentId,row.assignment.assignmentId);
 });
 
 test('remote runRef without local row blocks cached claim replay instead of creating a second Browser row',async t=>{
@@ -545,7 +698,7 @@ test('cloudResolve bounds reviewed Task deadlines by the original 60s ceiling an
 
 // Startup diagnostics use the original service transactions and Controller
 // entry. No live Provider/browser is needed to exercise pre-Run failures.
-async function startupFixture(options={}){
+async function startupFixture({approvedTask=task,params={secret:'private-param'},...options}={}){
   const f=serviceFixture(options),pairing={providerId:'startup-provider',executorId:'startup-executor',
     pairingId:'startup-pair',pairingGeneration:1};
   const assignment={...pairing,assignmentId:'startup-assignment',jobId:'startup-job',claimId:'startup-claim',
@@ -554,17 +707,55 @@ async function startupFixture(options={}){
   const row={tag:'cloud-request-v1',storageKey:PREFIX+await digest({pairing,requestId}),requestId,
     digest:'startup-digest',namespace,grantId:'startup-grant',state:'waiting',createdAt:1,
     identity:{pairing,jobId:assignment.jobId,claimId:assignment.claimId,
-      assignmentId:assignment.assignmentId,attemptEpoch:1},assignment,task,params:{secret:'private-param'}};
-  await f.storage.put(KV,{...pairing,namespace,grantId:row.grantId,enabled:true,tasks:[task]},CONFIG);
+      assignmentId:assignment.assignmentId,attemptEpoch:1},assignment,task:approvedTask,params};
+  await f.storage.put(KV,{...pairing,namespace,grantId:row.grantId,enabled:true,tasks:[approvedTask]},CONFIG);
   await f.storage.put(KV,row,rowKey(row));
-  const request={requestId,cloudRequestId:requestId,scriptId,revision:task.revision,
-    contentHash:task.contentHash,expectedTaskGeneration:task.generation,
-    expectedTaskInstallationId:task.installationId,paramsWire:encodeValue(row.params),
+  const request={requestId,cloudRequestId:requestId,scriptId:approvedTask.scriptId,revision:approvedTask.revision,
+    contentHash:approvedTask.contentHash,expectedTaskGeneration:approvedTask.generation,
+    expectedTaskInstallationId:approvedTask.installationId,paramsWire:encodeValue(row.params),
     target:clone(assignment.target),deadlineAt:fixedNow+30000};
   return {...f,row,request,getRow:()=>f.storage.get(KV,rowKey(row))};
 }
 const startupError=code=>Object.assign(new Error('private message / credential / source'),{code});
 const sameError=expected=>actual=>{assert.equal(actual,expected);return true;};
+
+test('cloudResolve rejects the previous fixed form pin after an in-place install update',async()=>{
+  const fixedTask=async(version,generation,installationId)=>{
+    const path=new URL('../../examples/cloud-control/mac24dev-demo/form-fill.v'+version+'.opendesk-task.json',import.meta.url);
+    const {manifest,manifestHash}=JSON.parse(await readFile(path,'utf8'));
+    return {taskId:manifest.taskId,version,scriptId:taskScriptId(manifest.taskId,version),
+      revision:1,contentHash:manifest.program.sourceHash,manifestHash,manifest,generation,installationId};
+  };
+  const installationId=randomUUID();
+  const oldPin=await fixedTask('1.0.1',1,installationId);
+  const newPin=await fixedTask('1.0.2',2,installationId);
+  assert.equal(oldPin.contentHash,newPin.contentHash,'the upgrade leaves the source hash identical');
+  const params={name:'Version pin check'};
+  let installed=oldPin;
+  const old=await startupFixture({approvedTask:oldPin,params,resolver:async()=>installed});
+  const requestId=old.row.requestId;
+  assert.equal((await old.service.cloudResolve({requestId},old.sender)).expectedTaskGeneration,1);
+
+  installed=newPin;
+  await assert.rejects(old.service.cloudResolve({requestId},old.sender),{
+    code:'E_PERMISSION',message:'Cloud task no longer matches the exact local installation'
+  });
+  const row=await old.getRow();
+  assert.deepEqual(row.startupFailure,{code:'E_PERMISSION',stage:'resolve',at:fixedNow});
+  assert.equal(row.state,'waiting');
+  assert.equal(row.runId,undefined);
+  assert.equal(row.permit,undefined);
+  assert.deepEqual(await old.storage.all('runs'),[]);
+  assert.deepEqual(await old.storage.all('commandJournal'),[]);
+
+  const current=await startupFixture({approvedTask:newPin,params,resolver:async()=>installed});
+  const resolved=await current.service.cloudResolve({requestId:current.row.requestId},current.sender);
+  assert.equal(resolved.expectedTaskInstallationId,installationId);
+  assert.equal(resolved.expectedTaskGeneration,2);
+  assert.equal(resolved.scriptId,newPin.scriptId);
+  assert.deepEqual(resolved.params,params);
+  assert.equal((await current.getRow()).startupFailure,undefined);
+});
 
 test('original resolver saves only the first finite startup error and trusted status sanitizes it',async()=>{
   let error=startupError('E_BUILTIN_VERSION_UNAVAILABLE');

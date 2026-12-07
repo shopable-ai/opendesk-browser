@@ -55,7 +55,7 @@ function fixture(t,{disabled=false,readError=false,installedRows=[app],cleanupRo
   let pageCandidates=null,pageUninstallMode='success',pageCleanupPending=[];
   const writes=[],uninstalls=[],invocations=[],changes=new Set();
   const api={
-    runtime:{getURL:path=>'chrome-extension://fixture/'+path},
+    runtime:{getURL:path=>'chrome-extension://fixture/'+path,getManifest:()=>({permissions:['userScripts']})},
     permissions:{async contains(){return allowed;},async request(){throw Error('no implicit Chrome grant');}},
     tabs:{async create(opts){invocations.push(['market',opts]);}},
     storage:{
@@ -177,7 +177,7 @@ function openMenuUninstall(f,key){
   return trigger;
 }
 
-function assertQuietWebFeatureList(f){
+function assertNoGlobalWebFeatureNotice(f){
   const listView=f.nodes['extension-center-list-view'];
   assert.equal(Boolean(f.doc.querySelector('.ec-list-setup')),false,'no setup banner above or inside the list');
   assert.equal(f.nodes['extension-center-web-features-status'],null,'no affected count or names');
@@ -218,7 +218,8 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
   const owner={toolId:tool.id,installEpoch:'companion-fixture',packageHash:await sidebarToolPackageHash(tool)};
   f.store.set(TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:owner.installEpoch});
   const companion={programId:tool.pageModule.programId,revision:tool.pageModule.revision,
-    sourceHash:tool.pageModule.sourceHash,appOwner:owner,ready:false,nativeState:'waiting-user-scripts'};
+    sourceHash:tool.pageModule.sourceHash,appOwner:owner,runtimeKind:'user-script',
+    authorization:{status:'active'},ready:false,nativeState:'waiting-user-scripts'};
   const request=f.client.request.bind(f.client);
   let checks=0,canRegister=outcome!=='confirmed';
   f.client.request=async(name,args)=>{
@@ -236,11 +237,23 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
     return result;
   };
   await f.ui.refresh();
+  if(outcome!=='confirmed'){
+    f.api.userScripts={execute(){throw Error('access read must not execute scripts');},getScripts:async()=>[]};
+    await f.ui.refresh();
+  }
   const entry=f.nodes['extension-center-web-features'];
   const selector='[data-web-feature-key="'+key+'"]';
   const webRow=()=>f.nodes['extension-center-web-features-view']?.querySelector(selector);
   const readState=()=>f.state.toolbarModel.webFeatures.rows.find(item=>item.key===key);
-  assertQuietWebFeatureList(f);
+  assertNoGlobalWebFeatureNotice(f);
+  const recovery=f.button(key,'web-feature-recovery');
+  assert.match(recovery.getAttribute('aria-label'),outcome==='confirmed'?/配置网页功能/:/检查网页功能/);
+  if(outcome==='confirmed'){
+    recovery.focus();recovery.dispatch('click');
+    assert.equal(f.doc.activeElement.id,'extension-center-web-features-title');
+    f.doc.dispatch('keydown',{key:'Escape'});
+    assert.equal(f.doc.activeElement,recovery,'return to the affected row’s action');
+  }
   f.nodes['extension-center-more'].dispatch('click');entry.dispatch('click');
   assert.equal(f.doc.activeElement.id,'extension-center-web-features-title');
   assert.equal(f.nodes['extension-center-list-view'].hidden,true);
@@ -254,9 +267,7 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
     const off=assertWebFeatureSettings(f);
     assert.equal(off.state.textContent,'已关闭');
     assert.equal(view.querySelector('.ec-web-features-path'),null,'direct navigation needs no manual address');
-    webRow().querySelector('[data-extension-action="companion-check"]').dispatch('click');
-    await settle(()=>readState()?.checking===false&&Boolean(readState()?.result));
-    assert.match(readState().result,/开启「允许用户脚本」后再检查/);
+    assert.equal(webRow().querySelector('[data-extension-action="companion-check"]'),null);
     f.api.userScripts={execute(){throw Error('access read must not execute scripts');},
       getScripts(){throw Error('permission read failed');}};
     await f.ui.refresh();
@@ -279,8 +290,8 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
     assert.equal(readState().result,null,'verified access invalidates the old off feedback');
     assert.equal(webRow().querySelector('.ec-companion-feedback'),null);
     assert.equal(webRow().querySelector('.ec-companion-status').textContent,'网页功能待检查');
-    assertQuietWebFeatureList(f);
-    assert.equal(checks,1,'reading the Chrome switch must not start registration');
+    assertNoGlobalWebFeatureNotice(f);
+    assert.equal(checks,0,'reading the Chrome switch must not start registration');
   }
   const check=webRow().querySelector('[data-extension-action="companion-check"]');
   assert.ok(check,'a companion that needs setup offers a direct check');
@@ -289,7 +300,7 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
   // A ready row disappears before the check's receipt/finally settles.
   // Wait for the whole chain before a manual refresh can compete with its readback.
   await settle(()=>f.state.toolbarModel.webFeatures.busy===false);
-  assert.equal(checks,outcome==='confirmed'?2:1);
+  assert.equal(checks,1);
   if(outcome==='readback-unavailable'){
     assert.equal(readState().state,'unverified');
     assert.equal(notices.length,0,'a receipt cannot bypass the readback');
@@ -298,6 +309,7 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
   await f.ui.refresh();
   assert.equal(f.state.toolbarModel.webFeatures.completed,outcome==='confirmed','only the same check receipt and readback establish completion');
   assert.equal(readState(),undefined,'ready installations are removed from the recovery model');
+  assert.equal(f.button(key,'web-feature-recovery'),undefined);
   assert.equal(webRow(),null,'successful readback removes the recovery row instead of adding a ready inventory');
   assertWebFeatureSettings(f);
   assert.ok(f.nodes['web-features-setup-title'],'the setting and its instructions remain available');
@@ -332,13 +344,13 @@ test('web feature help stays in More without blocked apps and distinguishes the 
   assert.equal(f.doc.querySelector('.ec-list-setup'),null);
   assert.equal(f.doc.querySelector('.ec-list-header'),null);
   assert.equal(f.state.toolbarModel.webFeatures.rows.length,0,'fixed readiness is not page execution readiness');
-  assertQuietWebFeatureList(f);
+  assertNoGlobalWebFeatureNotice(f);
   f.nodes['extension-center-more'].dispatch('click');
   assert.ok(!f.doc.getElementById('extension-center-open-recovery'),
     'More does not offer account recovery while the product has no account service');
   f.nodes['extension-center-web-features'].dispatch('click');
   const view=f.nodes['extension-center-web-features-view'];
-  assert.match(view.textContent,/没有待检查的应用/);
+  assert.match(view.textContent,/没有待检查的扩展/);
   assert.equal(view.querySelector('.ec-web-features-path'),null);
   assert.equal(view.textContent.includes(prompt.title),false,'help does not list independent applications');
   assert.equal(view.textContent.includes(queue.title),false,'fixed runtime does not become a help inventory');
@@ -365,7 +377,7 @@ test('web feature help stays in More without blocked apps and distinguishes the 
   f.doc.dispatch('keydown',{key:'Escape'});
   assert.equal(f.doc.activeElement.id,'extension-center-more');
   await f.ui.refresh();
-  assertQuietWebFeatureList(f);
+  assertNoGlobalWebFeatureNotice(f);
   f.nodes['extension-center-more'].dispatch('click');f.nodes['extension-center-web-features'].dispatch('click');
   assert.equal(f.doc.activeElement.id,'extension-center-web-features-title','help can be found again after readback');
 });
@@ -397,7 +409,7 @@ test('web feature help keeps mixed installed lists identical across affected and
     {runtimeKind:'fixed-content',nativeState:'fixed',ready:true}
   ]){
     runtime=state;await f.ui.refresh();
-    assertQuietWebFeatureList(f);
+    assertNoGlobalWebFeatureNotice(f);
     assert.equal(f.list.innerHTML,ordinaryList,state.nativeState+' must not alter list content or controls');
     f.nodes['extension-center-more'].dispatch('click');f.nodes['extension-center-web-features'].dispatch('click');
     const row=f.nodes['extension-center-web-features-view'].querySelector('[data-web-feature-key="app:'+queue.id+'"]');
@@ -408,7 +420,7 @@ test('web feature help keeps mixed installed lists identical across affected and
   }
   runtime={runtimeKind:'user-script',nativeState:'disabled',ready:false};
   f.store.set(SIDEBAR_TOOL_ENABLE_STORE,{[queue.id]:false});await f.ui.refresh();
-  assertQuietWebFeatureList(f);
+  assertNoGlobalWebFeatureNotice(f);
   f.nodes['extension-center-more'].dispatch('click');f.nodes['extension-center-web-features'].dispatch('click');
   assert.equal(f.nodes['extension-center-web-features-view'].querySelector('[data-web-feature-key]'),null,
     'disabled installs do not become a help inventory');
@@ -444,6 +456,84 @@ test('web feature help reveals a copyable settings address only after navigation
   assert.equal(f.doc.activeElement.id,'extension-center-more');
 });
 
+test('an independent Page row checks its existing grant and returns focus after registration',async t=>{
+  const notices=[];
+  const f=fixture(t,{notify:(...args)=>notices.push(args)});
+  const [record]=f.programs;
+  const installed=record.installed;
+  installed.nativeState='waiting-user-scripts';
+  const request=f.client.request.bind(f.client);
+  let checks=0;
+  f.client.request=async (method,args)=>{
+    if(method!=='checkInstalledPage')return request(method,args);
+    checks++;
+    assert.deepEqual(args,{programId:record.programId,manifestHash:record.manifestHash,
+      installationId:installed.authorization.installationId,expectedGeneration:installed.authorization.generation});
+    installed.nativeState='registered';installed.ready=true;
+    return structuredClone(installed);
+  };
+  const key='page:'+record.programId;
+  await f.ui.refresh();
+  assert.match(f.button(key,'web-feature-recovery').textContent,/配置网页功能/);
+  f.api.userScripts={getScripts:async()=>{throw Error('temporarily unavailable');},execute(){assert.fail('no execution');}};
+  await f.ui.refresh();
+  const unknown=f.button(key,'web-feature-recovery');
+  assert.match(unknown.parentElement.textContent,/Chrome 开关状态未确认/);
+  f.api.userScripts.getScripts=async()=>[];
+  await f.ui.refresh();
+  const check=f.button(key,'web-feature-recovery');
+  assert.match(check.parentElement.textContent,/待检查/);
+  check.dispatch('click',{isTrusted:false});
+  assert.equal(checks,0);
+  check.focus();check.dispatch('click');
+  await settle(()=>notices.length===1);
+  assert.match(notices[0][0],/Chrome 已注册/);
+  assert.equal(f.button(key,'web-feature-recovery'),undefined);
+  assert.equal(f.doc.activeElement,f.button(key,'main'));
+  installed.ready=false;installed.nativeState='blocked';installed.error={code:'E_PERMISSION'};
+  installed.authorization.status='suspended';
+  await f.ui.refresh();
+  assert.equal(f.button(key,'web-feature-recovery'),undefined,'site access keeps its original management route');
+  assert.equal(checks,1);
+});
+
+test('Page details keep a single focused recovery action while the Chrome switch changes',async t=>{
+  const f=fixture(t);
+  const [record]=f.programs;
+  const installed=record.installed;
+  installed.nativeState='activation-unconfirmed';
+  const request=f.client.request.bind(f.client);
+  let checks=0;
+  f.api.runtime.id='a'.repeat(32);
+  f.client.request=async (method,args)=>{
+    if(method!=='checkInstalledPage')return request(method,args);
+    checks++;
+    installed.nativeState='registered';installed.ready=true;
+    return structuredClone(installed);
+  };
+  await f.ui.refresh();
+  f.button('page:'+record.programId,'main').dispatch('click');
+  const detail=f.nodes['extension-center-detail-body'];
+  const configure=detail.querySelector('[data-extension-action="companion-configure"]');
+  assert.match(configure.textContent,/配置网页功能/);
+  assert.match(f.nodes[configure.getAttribute('aria-describedby')].textContent,/关闭/);
+  configure.focus();configure.dispatch('click',{isTrusted:false});
+  assert.deepEqual(f.invocations,[]);
+  configure.dispatch('click');
+  await settle(()=>f.invocations.length===1);
+  assert.deepEqual(f.invocations,[['market',{url:'chrome://extensions/?id='+f.api.runtime.id}]]);
+  assert.equal(checks,0);
+  f.api.userScripts={getScripts:async()=>[],execute(){assert.fail('no execution');}};
+  await f.ui.refresh();
+  const check=detail.querySelector('[data-extension-action="companion-check"]');
+  assert.equal(check,configure);
+  assert.equal(f.doc.activeElement,check);
+  check.dispatch('click');
+  await settle(()=>!detail.querySelector('[data-extension-action="companion-check"]'));
+  await settle(()=>f.doc.activeElement===f.nodes['extension-center-back']);
+  assert.equal(checks,1);
+});
+
 for(const state of ['activation-unconfirmed','blocked'])test('web feature help does not turn '+state+' into ready or an instruction to enable Chrome',async t=>{
   const queue=structuredClone(reviewedQueue);
   const other={...structuredClone(queue),id:'other-web-app',title:'另一个网页应用'};
@@ -458,12 +548,13 @@ for(const state of ['activation-unconfirmed','blocked'])test('web feature help d
     const result=await request(name,args);
     if(name==='listPagePrograms')for(const [index,tool] of [queue,other].entries())result.installed.push({appOwner:owners[index],programId:tool.pageModule.programId,
       revision:tool.pageModule.revision,sourceHash:tool.pageModule.sourceHash,runtimeKind:'user-script',
-      nativeState:state,ready:false,...(state==='blocked'?{error:{code:'E_PAGE_INSTALLATION'}}:{})});
+      nativeState:state,authorization:{status:'active'},ready:false,...(state==='blocked'?{error:{code:'E_PAGE_INSTALLATION'}}:{})});
     return result;
   };
+  f.api.userScripts={execute(){throw Error('no execution');},getScripts:async()=>[]};
   await f.ui.refresh();
   assert.equal(f.state.toolbarModel.webFeatures.rows[0].state,state==='blocked'?'error':'unknown');
-  assertQuietWebFeatureList(f);
+  assertNoGlobalWebFeatureNotice(f);
   f.nodes['extension-center-more'].dispatch('click');f.nodes['extension-center-web-features'].dispatch('click');
   const rows=[...f.nodes['extension-center-web-features-view'].querySelectorAll('[data-web-feature-key]')];
   assert.equal(rows.length,2,'unresolved installations remain recoverable from help');

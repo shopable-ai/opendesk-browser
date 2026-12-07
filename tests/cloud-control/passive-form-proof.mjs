@@ -8,6 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {readFixedDemoTaskPackage,taskPin} from '../../examples/cloud-control/mac24dev-demo/task-package.mjs';
+import {createSearchJourneyFixture} from '../../examples/tasks/modern-search-journey-fixture.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -55,8 +56,12 @@ async function persist(filename,value,{append=false}={}){
   finally{await handle.close();}
 }
 
-export async function startPassiveFormProof({directory,port=43111,taskPackage}={}){
+export async function startPassiveFormProof({directory,port=43111,taskPackage,searchSessions=[]}={}){
   if(!directory||!Number.isInteger(port)||port<0||port>65535)throw Error('PROOF_OPTIONS_REQUIRED');
+  if(!Array.isArray(searchSessions))throw Error('SEARCH_SESSIONS_REQUIRED');
+  if(searchSessions.length&&port!==43111)throw Error('SEARCH_REQUIRES_LAB_PORT');
+  const searchEvents=[];
+  const search=searchSessions.length?createSearchJourneyFixture(searchSessions,event=>searchEvents.push(event)):null;
   // Select once for this fresh session. Never re-read the package for queries
   // or relabel evidence from an earlier session when the selection changes.
   const taskIdentity=taskPin(await readFixedDemoTaskPackage(taskPackage));
@@ -156,6 +161,25 @@ export async function startPassiveFormProof({directory,port=43111,taskPackage}={
         return reply(204);
       }
       if(!['GET','HEAD'].includes(req.method))return reply(405);
+      if(search){
+        const requested=new URL(req.url,origin);
+        const handled=await enqueue(async()=>{
+          const result=search.handle(req.method,req.headers.host,requested);
+          if(!result)return null;
+          for(const event of searchEvents.splice(0)){
+            if(result.status===200)await writeFile(path.join(directory,'documents',event.documentInstance+'.html'),
+              result.body,{flag:'wx',mode:0o600});
+            await persist(path.join(directory,'search-events.jsonl'),{...event,url:requested.href,
+              status:result.status,htmlSha256:result.status===200?sha(result.body):null},{append:true});
+          }
+          return result;
+        });
+        if(handled){
+          res.writeHead(handled.status,{'Cache-Control':'no-store','Content-Type':'text/html; charset=utf-8',
+            'X-Content-Type-Options':'nosniff',...(handled.location?{Location:handled.location}:{})});
+          res.end(req.method==='HEAD'?undefined:handled.body);return;
+        }
+      }
       if(req.method==='GET'&&req.url==='/'){
         const receivedAt=new Date().toISOString();
         // This is an HTTP arrival journal, not a browser/SW reload receipt.
@@ -231,6 +255,7 @@ export async function startPassiveFormProof({directory,port=43111,taskPackage}={
         fields:['path','receivedAt','requestSeq'],maxEntries:4096,evidence:'HTTP_REQUEST_ONLY'},
       rootDocument:{path:'/',htmlSha256:sha(rootDocument)},
       nativeIdentity:'NOT_OBSERVED',execution:'NOT_TESTED',
+      ...(search?{searchEventLog:'search-events.jsonl',searchSessions}:{}),
       note:'Passive page evidence only; native document/Run/Result/receipt correlation is still required.',
     });
   }catch(error){await new Promise(resolve=>server.close(resolve));throw error;}
@@ -246,7 +271,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const {values,positionals}=parseArgs({options:{package:{type:'string'}},allowPositionals:true});
   const [directory]=positionals;
   if(!directory||positionals.length!==1)throw Error('Usage: node tests/cloud-control/passive-form-proof.mjs <fresh-evidence-directory> [--package <fixed-task-package.json>]');
-  const fixture=await startPassiveFormProof({directory,taskPackage:values.package});
+  const searchSessions=JSON.parse(process.env.OPENDESK_LAB_SEARCH_SESSIONS??'[]');
+  const fixture=await startPassiveFormProof({directory,taskPackage:values.package,searchSessions});
   console.log(JSON.stringify({ready:true,...fixture,close:undefined}));
   let closing=false;
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,async()=>{

@@ -12,12 +12,16 @@ export function showPageToast({id='opendesk',title,message,variant='info',durati
   }
   if(!doc?.documentElement?.isConnected||!win)
     throw Object.assign(new Error('Live Page document required'),{code:'E_UI_DOCUMENT'});
+  const copyOptions=copyable&&typeof copyable==='object'&&!Array.isArray(copyable)?copyable:null;
   if(typeof message!=='string'||!message.trim()||message.length>240||
     (title!==undefined&&(typeof title!=='string'||!title.trim()||title.length>80))||
     !['info','success','warning','error'].includes(variant)||
     !Number.isInteger(offset)||offset<0||offset>128||
     !Number.isFinite(duration)||(duration!==0&&(duration<1000||duration>10000))||
-    typeof dismissible!=='boolean'||typeof countdown!=='boolean'||typeof copyable!=='boolean'||(duration===0&&countdown))fail();
+    typeof dismissible!=='boolean'||typeof countdown!=='boolean'||(duration===0&&countdown)||
+    (typeof copyable!=='boolean'&&(!copyOptions||typeof copyOptions.getText!=='function'||
+      (copyOptions.isAvailable!==undefined&&typeof copyOptions.isAvailable!=='function')||
+      (copyOptions.onConfirm!==undefined&&typeof copyOptions.onConfirm!=='function'))))fail();
   const edge=offset+'px';
   const positions={
     'top-left':[`${edge} auto auto ${edge}`,'none'],top:[`${edge} auto auto 50%`,'translateX(-50%)'],
@@ -70,6 +74,8 @@ export function showPageToast({id='opendesk',title,message,variant='info',durati
       '.copy-details{grid-column:1/-1;font-size:12px;min-width:0}.copy-details:empty{display:none}'+
       '.copy-details textarea{box-sizing:border-box;display:block;width:100%;margin-top:4px;padding:4px 6px;border:1px solid var(--od-line);'+
       'border-radius:5px;background:var(--od-paper);color:var(--od-ink);font:inherit;pointer-events:auto;resize:vertical}'+
+      '.copy-confirm{all:initial;box-sizing:border-box;display:block;margin-top:4px;padding:4px 8px;min-height:28px;border:1px solid var(--od-line);border-radius:5px;font:inherit;color:inherit;cursor:pointer;pointer-events:auto}'+
+      '.copy-confirm:focus-visible{outline:2px solid currentColor}@media(pointer:coarse){.copy-confirm{min-height:44px}}'+
       '.toast[data-variant=success]{--od-accent:var(--od-positive)}.toast[data-variant=warning]{--od-accent:var(--od-warning)}.toast[data-variant=error]{--od-accent:var(--od-negative)}'+
       '.message>.icon{flex:none;color:var(--od-accent)}.message>.toast-title,.message>.variant-label{display:none}'+
       '.toast[data-titled]{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 12px;'+
@@ -108,6 +114,7 @@ export function showPageToast({id='opendesk',title,message,variant='info',durati
     state.close=()=>{
       const returnFocus=doc.activeElement===host?state.returnFocus:null;
       state.revision=null;
+      state.clearCopy?.();
       win.clearTimeout(state.timer);win.clearTimeout(state.countdownTimer);host.remove();
       closeButton.removeEventListener('click',state.close);
       doc.removeEventListener('fullscreenchange',place);win.removeEventListener('pagehide',state.close);
@@ -134,6 +141,7 @@ export function showPageToast({id='opendesk',title,message,variant='info',durati
   state.variantLabel.textContent=title?{info:'提示：',success:'成功：',warning:'警告：',error:'错误：'}[variant]:'';
   state.heading.textContent=title??'';
   state.text.textContent=message;
+  state.clearCopy?.();state.clearCopy=null;
   state.countdown.remove();state.closeButton.remove();state.actions?.remove();state.copyDetails?.remove();
   state.actions=null;state.copyDetails=null;
   state.frame.removeAttribute('data-copyable');
@@ -161,30 +169,50 @@ export function showPageToast({id='opendesk',title,message,variant='info',durati
   if(copyable){
     const copy=doc.createElement('button');
     const details=state.copyDetails=doc.createElement('div'),receipt=doc.createElement('span');
-    const copyText=title?title+'\n'+message:message;
+    const getText=copyOptions?.getText??(()=>title?title+'\n'+message:message);
+    const available=()=>{
+      try{return isCurrent()&&(copyOptions?.isAvailable?.()??true);}catch{return false;}
+    };
     details.className='copy-details';
     receipt.setAttribute('role','status');
     copy.className='close copy';copy.setAttribute('type','button');
-    copy.setAttribute('aria-label','复制提示内容');copy.setAttribute('title','复制提示内容');
+    const copyLabel=copyOptions?'复制原文':'复制提示内容';
+    copy.setAttribute('aria-label',copyLabel);copy.setAttribute('title',copyLabel);
     copy.append(actionIcon('M8 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'));
     controls.append(copy);
     state.frame.setAttribute('data-copyable','');state.frame.append(details);
-    let manual;
+    let manual,confirm;
+    state.clearCopy=()=>{if(manual)manual.value='';};
     copy.addEventListener('click',async event=>{
-      if(!event.isTrusted||!isCurrent()||copy.getAttribute('aria-disabled')==='true')return;
+      if(!event.isTrusted||!available()||copy.getAttribute('aria-disabled')==='true')return;
+      let copyText;
+      try{copyText=getText();}catch{return;}
+      if(typeof copyText!=='string'||!copyText.length)return;
       copy.setAttribute('aria-disabled','true');
       let copied=false;
       try{await win.navigator.clipboard.writeText(copyText);copied=true;}catch{/* Keep the text available for manual copy. */}
-      if(!isCurrent())return;
+      if(!available())return;
       copy.removeAttribute('aria-disabled');
       if(!receipt.isConnected)details.append(receipt);
+      if(copyOptions?.onConfirm&&!confirm){
+        confirm=doc.createElement('button');confirm.className='copy-confirm';
+        confirm.setAttribute('type','button');confirm.textContent='已核对';
+        confirm.addEventListener('click',event=>{
+          if(!event.isTrusted||!confirm.isConnected||!available())return;
+          confirm.remove();copyOptions.onConfirm();
+        });
+        details.append(confirm);
+      }
       if(copied){
-        manual?.remove();manual=null;receipt.textContent='已复制';
+        if(manual){manual.value='';manual.remove();manual=null;}
+        receipt.textContent='已复制';
+        if(copyOptions)startTimer();
         return;
       }
       if(!manual){
         manual=doc.createElement('textarea');manual.readOnly=true;
-        manual.setAttribute('aria-label','提示全文，请手动复制');details.append(manual);
+        manual.setAttribute('aria-label',copyOptions?'原文，请手动复制':'提示全文，请手动复制');
+        if(confirm)details.insertBefore(manual,confirm);else details.append(manual);
       }
       manual.value=copyText;receipt.textContent='剪贴板不可用，请手动复制';
       startTimer();

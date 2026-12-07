@@ -189,12 +189,15 @@ const PROVIDERS=Object.freeze([
  {id:'bilibili',name:'哔哩哔哩'}
 ]);
 const SHARE_KEYS=new Set(['vid','v','id','ep','episode','episode_number','p','bvid','aid','cid','season_id','episode_id']);
+const OPEN_RECEIPT_UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let page=null,memberRecords=[],etag=null,storageReady=false,writing=false;
 let memberDirty=false,memberDraftRevision=0;
+let selectedMemberProvider=PROVIDERS[0].id,followMemberPage=true;
 let closed=false,stopped=false,pageEpoch=0,copyEpoch=0,eventTimer=null;
 let stopState=null;
-let openingOfficial=false;
-const uncertainOfficial=new Set();
+let officialOperation=null,verifiedUnknown=null;
+let officialOutcomeChange=0;
+const uncertainOfficial=new Map(),observedOfficial=new Map();
 function reportMemberState(){bridge.setState?.({dirty:memberDirty,busy:writing});}
 function flash(text='',kind=''){
  const node=el('vp-flash');node.textContent=text;node.dataset.kind=kind;node.hidden=!text;
@@ -213,14 +216,33 @@ function shareUrl(u){
 function paintLinkFeedback(text=''){
  const feedback=el('vp-copy-feedback');feedback.textContent=text;feedback.hidden=!text;
 }
+function officialRetryVerified(){
+ return verifiedUnknown!==null&&verifiedUnknown.destination===page?.url?.href&&
+  verifiedUnknown.revision===page?.context?.contentRevision&&
+  verifiedUnknown.marker===uncertainOfficial.get(verifiedUnknown.destination);
+}
+function validOpenReceipt(value){
+ return typeof value==='string'&&value.length===36&&OPEN_RECEIPT_UUID.test(value);
+}
+function officialFeedback(){
+ if(!officialOperation)return '';
+ const {epoch,feedback,observed,outcomeUnknown,episodeName,stopFeedbackPrefix}=officialOperation;
+ const message=outcomeUnknown?'本次打开结果未知。请核对 Chrome 标签页。':feedback;
+ if(stopped&&stopFeedbackPrefix!==null){
+  return message?stopFeedbackPrefix+message:'';
+ }
+ if(epoch===pageEpoch)return feedback;
+ return observed||outcomeUnknown?'上一次开页（'+episodeName+'）：'+message:'';
+}
 function paintOfficialState(){
- const destination=page?.url?.href,uncertain=uncertainOfficial.has(destination);
+ const destination=page?.url?.href,uncertain=uncertainOfficial.has(destination)&&!officialRetryVerified();
+ const opening=officialOperation?.feedback===null;
  const open=el('vp-open');
  open.setAttribute('aria-disabled',String(!destination||!page?.context?.contentRevision||page?.watchProblem||
-   openingOfficial||uncertain));
+   opening||uncertain));
  el('vp-route-state').textContent=uncertain?'待核对':page?.watchProblem?'等待重新识别':destination?'可打开原站':'不可用';
  el('vp-open-unknown').hidden=!uncertain;
- el('vp-open-recover').hidden=!uncertain;
+ el('vp-open-recover').hidden=!uncertain||opening;
 }
 
 const previewMode=bridge.demoMode==='R04A_AUTHORIZED_MEDIA'&&
@@ -245,7 +267,7 @@ function discoverSources(){
  registry.add({sourceId:'official:'+ctx.siteId,type:'OFFICIAL_LINK',
   label:(ctx.siteName||'当前平台')+' · 原站入口',platform:ctx.siteId,
   contentKey,authorization:'UNKNOWN',rights:'UNKNOWN',region:'UNKNOWN',
-  entitlement:memberRecords.some(r=>r.id===ctx.siteId&&r.expiry>=new Date().toISOString().slice(0,10))?
+  entitlement:memberRecords.some(r=>r.id===ctx.siteId&&r.expiry>=localDate())?
    'SELF_REPORTED':'UNKNOWN', // manual record, never provider-verified rights
   availability:'UNKNOWN',verificationLevel:'OFFICIAL_URL',pageUrl:official.href});
  // Media sources exist only in a separately labelled preview; no remote
@@ -410,7 +432,7 @@ function paintPage(){
  el('vp-recheck').setAttribute('aria-disabled',String(stopState==='pending'));
  el('vp-recheck').hidden=closed||!(stopped||page&&(!recognized||page.watchProblem));
  el('vp-manual-wrap').hidden=true;
- el('vp-manual').value='';paintLinkFeedback();
+ el('vp-manual').value='';paintLinkFeedback(officialFeedback()||'');
  const evidence=ctx?.evidence;
  el('vp-evidence-text').textContent=page?.error||(
   ctx?'来源：'+(ctx.titleSource||'none')+' · 标题可信度：'+(ctx.titleConfidence||'none')+
@@ -441,29 +463,50 @@ async function refresh({resume=false}={}){
   try{const watch=await request('videoSVIP.watch',{});watchProblem=watch?.watching!==true;}
   catch{watchProblem=true;}
   if(ticket!==pageEpoch||closed||stopped)return;
-  const ctx=await request('videoSVIP.inspect',{});
-  if(ticket!==pageEpoch||closed||stopped)return;
+  let ctx,outcomeAtInspect;
+  do{
+   outcomeAtInspect=officialOutcomeChange;
+   ctx=await request('videoSVIP.inspect',{});
+   if(ticket!==pageEpoch||closed||stopped)return;
+  }while(outcomeAtInspect!==officialOutcomeChange);
   if(!ctx||!['recognized','needs-confirmation','unrecognized','unsupported','changing'].includes(ctx.recognitionState)||
     ctx.title!==null&&typeof ctx.title!=='string'||
     !(ctx.episode==='unknown'||ctx.episode&&typeof ctx.episode.label==='string'))
    throw Error('Host 返回了无效的视频识别结果');
   page={context:ctx,url:ctx.recognitionState==='recognized'&&ctx.title?safeUrl(ctx.canonicalPageUrl):null,watchProblem};
+  const destination=page.url?.href;
+  if(destination){
+   const marker=validOpenReceipt(ctx.officialOutcomeId)?ctx.officialOutcomeId:null;
+   if(ctx.officialOutcome==='unknown'&&(!marker||marker!==observedOfficial.get(destination)))
+    uncertainOfficial.set(destination,marker);
+   else if(uncertainOfficial.has(destination))uncertainOfficial.set(destination,null);
+  }
+  if(!officialRetryVerified())verifiedUnknown=null;
   orchestrator.cancel('IDLE'); // fresh recognised document, no playback claim yet
   paintPage();
  }catch(error){
   if(ticket!==pageEpoch||closed||stopped)return;
+  verifiedUnknown=null;
   page=error?.code==='E_DOCUMENT_UNRESOLVED'?{pending:true}:{error:classify(error)};
   paintPage();
  }
 }
 function invalidateAndSchedule(){
  if(closed||stopped)return;
+ verifiedUnknown=null;
  ++pageEpoch;orchestrator.cancel('DOCUMENT_CHANGE');page=null;paintPage();
  if(eventTimer!==null)clearTimeout(eventTimer);
  eventTimer=setTimeout(()=>{eventTimer=null;void refresh();},230);
 }
 async function stop(){
  if(closed||stopped&&stopState!=='unconfirmed')return;
+ // An open can outlive re-identification and still belong to this Stop.
+ if(!stopped&&officialOperation){
+  const {epoch,settledEpoch,feedback,episodeName}=officialOperation;
+  if(epoch===pageEpoch||settledEpoch===pageEpoch||feedback===null)
+   officialOperation.stopFeedbackPrefix=epoch===pageEpoch?'':'上一次开页（'+episodeName+'）：';
+ }
+ verifiedUnknown=null;
  stopped=true;stopState='pending';++pageEpoch;orchestrator.cancel('STOPPED');
  if(eventTimer!==null){clearTimeout(eventTimer);eventTimer=null;}
  const hadFocus=document.activeElement===el('vp-stop');
@@ -475,25 +518,56 @@ async function stop(){
 }
 async function openOfficial(){
  const destination=page?.url?.href,revision=page?.context?.contentRevision,epoch=pageEpoch;
- if(!destination||!revision||page.watchProblem||openingOfficial||uncertainOfficial.has(destination)||stopped||closed)return;
- openingOfficial=true;paintOfficialState();
+ const retryUnknown=officialRetryVerified();
+ if(!destination||!revision||page.watchProblem||officialOperation?.feedback===null||
+   uncertainOfficial.has(destination)&&!retryUnknown||stopped||closed)return;
+ const retryMarker=retryUnknown?verifiedUnknown.marker:null;
+ verifiedUnknown=null;
+ const {title,episode}=page.context;
+ const episodeName=[title,episode?.label].filter(Boolean).join(' · ');
+ const operation=officialOperation={epoch,episodeName,feedback:null,stopFeedbackPrefix:null};
+ let receipt;
+ paintLinkFeedback();paintOfficialState();
  try{
-  const result=await request('videoSVIP.openOfficial',{revision});
+  const result=await request('videoSVIP.openOfficial',retryMarker?{revision,retryUnknown:retryMarker}:{revision});
   if(result?.targetObserved!==true&&result?.preview!==true)
    throw Object.assign(Error('Chrome 未确认原站标签页，请核对实际结果。'),{code:'E_OUTCOME_UNKNOWN'});
-  if(epoch===pageEpoch&&!closed)paintLinkFeedback(result.targetObserved===true?'已检测到同一剧集的原站标签页。':'预览已核对原站地址。');
+  ++officialOutcomeChange;
+  uncertainOfficial.delete(destination);
+  operation.observed=result.targetObserved===true;
+  operation.feedback=result.targetObserved===true?'已检测到同一剧集的原站标签页。':'预览已核对原站地址。';
+  if(result.targetObserved===true&&result.preview!==true&&validOpenReceipt(result.receipt)){
+   receipt=result.receipt;
+   observedOfficial.set(destination,receipt);
+  }
  }catch(error){
-  if(error?.code==='E_OUTCOME_UNKNOWN')uncertainOfficial.add(destination);
-  else if(epoch===pageEpoch&&!closed){
-   if(error?.code==='E_VIDEO_WATCH_UNAVAILABLE'){
+  if(error?.code==='E_OUTCOME_UNKNOWN'){
+   ++officialOutcomeChange;
+   observedOfficial.delete(destination);
+   uncertainOfficial.set(destination,null);
+   operation.outcomeUnknown=true;
+   operation.feedback='';
+  }else if(error?.code==='E_VIDEO_OPEN_CANCELLED'){
+   operation.feedback='本次打开已取消，未提交开页。';
+   if(uncertainOfficial.has(destination))operation.feedback+='上次打开结果仍待核对。';
+  }else{
+   operation.feedback='无法打开原站。'+classify(error);
+   if(error?.code==='E_VIDEO_WATCH_UNAVAILABLE'&&epoch===pageEpoch&&!closed){
     page.watchProblem=true;
     paintPage();
    }
-   paintLinkFeedback('无法打开原站。'+classify(error));
   }
- }finally{
-  openingOfficial=false;
-  if(!closed)paintOfficialState();
+ }
+ operation.settledEpoch=pageEpoch;
+ if(!closed){
+  const feedback=officialFeedback();
+  if(feedback)paintLinkFeedback(feedback);
+  paintOfficialState();
+  if(operation.outcomeUnknown&&epoch===pageEpoch&&!stopped)void refresh();
+  if(receipt){
+   // A lost acknowledgment leaves the Host's unknown guard in place.
+   try{await request('videoSVIP.acknowledgeOpen',{receipt});}catch{}
+  }
  }
 }
 async function share(){
@@ -522,25 +596,66 @@ function validRecords(rows){
   rows.every(r=>r&&Object.keys(r).sort().join(',')==='expiry,id'&&PROVIDERS.some(p=>p.id===r.id)&&validDate(r.expiry));
 }
 function memberName(id){return PROVIDERS.find(p=>p.id===id)?.name||'';}
+function localDate(){
+ const now=new Date();
+ const year=String(now.getFullYear()).padStart(4,'0');
+ const month=String(now.getMonth()+1).padStart(2,'0');
+ const day=String(now.getDate()).padStart(2,'0');
+ return year+'-'+month+'-'+day;
+}
 function syncMemberProvider(){
- const id=page?.context?.siteId;
- if(storageReady&&!memberDirty&&!writing&&PROVIDERS.some(provider=>provider.id===id))
-  el('vp-member-provider').value=id;
+ if(!storageReady||memberDirty||writing)return;
+ const site=page?.context?.siteId;
+ if(followMemberPage&&memberName(site))selectedMemberProvider=site;
+ const record=memberRecords.find(row=>row.id===selectedMemberProvider);
+ el('vp-member-provider').value=selectedMemberProvider;
+ el('vp-member-expiry').value=record?.expiry||'';
+ el('vp-member-save').textContent=record?'更新日期':'保存日期';
+}
+function selectMemberProvider(id){
+ if(!storageReady||writing||memberDirty||!memberName(id)){
+  el('vp-member-provider').value=selectedMemberProvider;
+  if(storageReady&&memberDirty&&!writing)flash('请先保存或取消当前编辑，未切换记录。','error');
+  return false;
+ }
+ followMemberPage=false;
+ selectedMemberProvider=id;
+ syncMemberProvider();flash();
+ return true;
+}
+function paintMemberControls(){
+ el('vp-member-save').disabled=!storageReady||writing;
+ el('vp-member-provider').disabled=!storageReady||writing;
+ const cancel=el('vp-member-cancel');
+ cancel.hidden=!storageReady||!memberDirty;
+ cancel.disabled=writing;
 }
 function renderRecords(){
  const target=el('vp-member-list');target.replaceChildren();
- if(!storageReady){target.textContent='会员记录暂不可写；请检查本机存储。';el('vp-member-save').disabled=true;return;}
+ paintMemberControls();
+ if(!storageReady){target.textContent='会员记录暂不可写；请检查本机存储。';return;}
  if(!memberRecords.length){const empty=document.createElement('p');empty.className='vp-empty';empty.textContent='尚未登记会员到期日期。';target.append(empty);}
- for(const record of memberRecords){
+ const today=Date.parse(localDate()+'T00:00:00Z');
+ for(const record of [...memberRecords].sort((a,b)=>a.expiry.localeCompare(b.expiry))){
   const row=document.createElement('div');row.className='vp-member-row';
+  const info=document.createElement('div');info.className='vp-member-info';
   const name=document.createElement('strong');name.textContent=memberName(record.id);
-  const expiry=document.createElement('span');expiry.textContent=record.expiry+' · 手动登记';
+  const expiry=document.createElement('time');expiry.setAttribute('datetime',record.expiry);expiry.textContent=record.expiry;
+  const days=(Date.parse(record.expiry+'T00:00:00Z')-today)/86400000;
+  const status=document.createElement('span');status.className='vp-member-status';
+  status.dataset.kind=days<0?'error':days<=7?'warn':'neutral';
+  status.textContent=days<0?'已过期':days===0?'今天到期':days===1?'明天到期':days+' 天后到期';
+  info.append(name,expiry,status);
+  const edit=document.createElement('button');edit.type='button';edit.textContent='编辑';
+  edit.setAttribute('aria-label','编辑 '+memberName(record.id)+' 的到期日期');
+  edit.disabled=writing;edit.addEventListener('click',()=>{
+   if(selectMemberProvider(record.id))el('vp-member-expiry').focus();
+  });
   const remove=document.createElement('button');remove.type='button';remove.textContent='×';
   remove.title='删除记录';remove.setAttribute('aria-label','删除 '+memberName(record.id)+' 的记录');
   remove.disabled=writing;remove.addEventListener('click',()=>void removeMember(record.id));
-  row.append(name,expiry,remove);target.append(row);
+  row.append(info,edit,remove);target.append(row);
  }
- el('vp-member-save').disabled=writing;
 }
 async function restoreMembers(){
  try{
@@ -566,7 +681,7 @@ async function writeMembers(next,success,saveDraft=false){
   flash('未确认保存成功；为避免覆盖其他窗口更改，请重开工具核对：'+String(error?.message||error).slice(0,120),'error');
   storageReady=false;
   memberDirty=true;
- }finally{writing=false;reportMemberState();renderRecords();refreshSources();}
+ }finally{writing=false;reportMemberState();syncMemberProvider();renderRecords();refreshSources();}
 }
 async function removeMember(id){
  if(!storageReady||writing)return;
@@ -574,13 +689,20 @@ async function removeMember(id){
 }
 function saveMember(event){
  event.preventDefault();if(!storageReady||writing)return;
- const id=el('vp-member-provider').value,expiry=el('vp-member-expiry').value;
+ const id=selectedMemberProvider,expiry=el('vp-member-expiry').value;
  if(!PROVIDERS.some(p=>p.id===id)||!validDate(expiry)){flash('请选择网站和有效的到期日期。','error');return;}
  const next=[...memberRecords.filter(row=>row.id!==id),{id,expiry}];
  void writeMembers(next,'到期日期已保存到本机（未验证真实会员权益）。',true);
 }
-for(const kind of ['input','change'])el('vp-member-form').addEventListener(kind,()=>{
- ++memberDraftRevision;memberDirty=true;reportMemberState();
+el('vp-member-provider').addEventListener('change',event=>selectMemberProvider(event.currentTarget.value));
+el('vp-member-expiry').addEventListener('input',()=>{
+ ++memberDraftRevision;memberDirty=true;reportMemberState();paintMemberControls();
+});
+el('vp-member-cancel').addEventListener('click',()=>{
+ if(!storageReady||writing||!memberDirty)return;
+ ++memberDraftRevision;memberDirty=false;
+ syncMemberProvider();reportMemberState();paintMemberControls();flash();
+ el('vp-member-expiry').focus();
 });
 // The opaque sandbox forbids native form navigation; save through Storage RPC.
 el('vp-member-save').addEventListener('click',saveMember);
@@ -589,6 +711,7 @@ for(const tab of root.querySelectorAll('[data-vp-tab]'))tab.addEventListener('cl
  const mode=tab.dataset.vpTab;
  for(const control of root.querySelectorAll('[data-vp-tab]'))control.setAttribute('aria-pressed',String(control.dataset.vpTab===mode));
  el('vp-watch').hidden=mode!=='watch';el('vp-member').hidden=mode!=='member';
+ if(mode==='member'&&storageReady)renderRecords();
 });
 el('vp-refresh').addEventListener('click',()=>void refresh({resume:true}));
 el('vp-recheck').addEventListener('click',()=>{
@@ -598,10 +721,20 @@ el('vp-recheck').addEventListener('click',()=>{
 });
 el('vp-stop').addEventListener('click',stop);
 el('vp-open').addEventListener('click',()=>void openOfficial());
-el('vp-open-recover').addEventListener('click',()=>{
- if(!uncertainOfficial.delete(page?.url?.href))return;
- paintOfficialState();
+el('vp-open-recover').addEventListener('click',async()=>{
+ const destination=page?.url?.href,revision=page?.context?.contentRevision;
+ if(closed||stopped||officialOperation?.feedback===null||!revision||!uncertainOfficial.has(destination))return;
+ const marker=uncertainOfficial.get(destination);
  el('vp-refresh').focus({preventScroll:true});
+ if(marker===null){
+  const recoveryEpoch=pageEpoch+1;
+  await refresh();
+  if(closed||stopped||pageEpoch!==recoveryEpoch||page?.url?.href!==destination||
+     page.context.contentRevision!==revision||uncertainOfficial.get(destination)!==null||
+     page.context.officialOutcome==='unknown')return;
+ }
+ verifiedUnknown={destination,revision,marker};
+ paintOfficialState();
 });
 el('vp-copy').addEventListener('click',()=>void share());
 el('vp-source-play')?.addEventListener('click',()=>{

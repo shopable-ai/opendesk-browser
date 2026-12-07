@@ -10,22 +10,22 @@
       "recommended": "推荐",
       "restoreRecommended": "恢复推荐",
       "rangeHelp": "只调整时间轴的显示范围，不改变规则或播放位置。",
-      "unsaved": "尚未保存的修改",
+      "unsaved": "未保存",
       "discard": "放弃修改",
       "saveSettings": "保存设置",
       "saving": "正在保存…",
       "savedShort": "已保存",
       "playerStatus": "播放器状态",
       "returnOriginal": "返回原位置",
-      "playbackCalibration": "播放与校准",
+      "playbackCalibration": "更多设置",
       "introName": "片头",
       "outroName": "片尾",
       "introRule": "跳过片头",
       "outroRule": "跳过片尾",
       "nextRule": "自动下一集",
       "autoSkip": "自动跳过",
-      "enableRule": "启用规则",
-      "restoreInherited": "移除本集设置",
+      "skipAfterSave": "保存后跳过",
+      "restoreInherited": "恢复作品默认：{rule}",
       "restoreRuleAria": "移除本集设置：{rule}",
       "timeStart": "开始",
       "timeEnd": "结束",
@@ -39,8 +39,8 @@
       "previewIntroEnd": "查看片头结束位置",
       "previewOutroStart": "查看片尾开始位置",
       "positionCalibration": "{name}位置校准",
-      "tailHelp": "End 跟随当前视频的实际结束位置，换集自动重算片尾开始；填入具体结束时间可保留后面的内容。",
-      "tailStatusLabel": "片尾状态",
+      "tailHelp": "End 按当前视频的实际片长和片尾时长计算起点。规则只在保存时指定的范围内生效。填入具体结束时间可保留后面的内容。",
+      "outroDuration": "片尾时长",
       "frontWindow": "前 {time}",
       "endWindow": "末 {time}",
       "durationPendingShort": "时长待获取",
@@ -56,9 +56,9 @@
       "windowManualAria": "{range}，手动设置",
       "seasonLabel": "第{season}季",
       "episodeLabel": "第{episode}集",
-      "lengthLabel": "全长{time}",
-      "scopeSeriesHelp": "保存至本作品当前季；已有本集例外继续优先。",
-      "scopeEpisodeHelp": "保存到当前集；只有经过兼容验证的作品默认规则才会自动继承。",
+      "otherOutroDurations": "用其他作品时长",
+      "scopeSeriesHelp": "保存到{scope}。单集设置优先。",
+      "scopeEpisodeHelp": "本次仅保存到当前集。只有经过兼容验证的作品默认规则才会自动继承。",
       "scopeSeries": "本作品当前季",
       "scopeEpisode": "当前集",
       "summaryUnset": "未设置",
@@ -67,10 +67,10 @@
       "summaryTimeMissing": "尚未填入时间",
       "summaryLastSeconds": "最后 {seconds} 秒{interval}",
       "summaryInherited": "沿用作品默认 · ",
-      "summaryOverride": "本集例外 · ",
+      "summaryOverride": "仅本集",
       "summaryPendingWork": "等待识别作品",
       "summaryIyfNext": "由 iYF 处理下一集，助手不会重复切集。",
-      "summaryUnsaved": "未保存：{proposed} · {status}：{saved}",
+      "summaryUnsaved": "{pending} · {status}：{saved}",
       "summaryActive": "当前生效",
       "editWriteUnknown": "保存结果未确认。请重新识别以核对已存设置。",
       "editConflict": "已读到其他窗口保存的版本。放弃修改后可基于最新设置重新编辑。",
@@ -127,13 +127,13 @@
       "validationOverlap": "片头和片尾的区间不能重叠。",
       "validationEntire": "片头和片尾合计会跳过整集。",
       "tailWaitingDuration": "等待当前视频时长，暂无法换算。",
-      "tailVideo": "当前视频 {range} · {source} · {method} · {status}",
+      "tailVideo": "本集 {range} · {method} · {source} · {status}",
       "tailOff": "自动跳过已关闭：{source}。",
       "tailBadRange": "当前视频无可用片尾区间，不会自动跳过。",
       "tailFixedMethod": "固定区间",
       "tailDefault": "作品默认",
-      "tailRelativeMethod": "按倒数 {time} 换算",
-      "tailUnset": "尚未设置片尾规则，不会自动跳过。时间轴上的建议仅供编辑参考。",
+      "tailRelativeMethod": "随片尾",
+      "skipUnset": "填入{field}即可试算，保存后才会跳过。",
       "tailMatchLength": "按原片尾时长 {time} 匹配",
       "tailNotApplied": "（当前视频未采用）",
       "seasonUnknown": "季号未提供",
@@ -197,8 +197,8 @@
         "text": "Only changes the displayed timeline range, not the rules or playback position."
       },
       "unsaved": {
-        "source": "尚未保存的修改",
-        "text": "Unsaved changes"
+        "source": "未保存",
+        "text": "Unsaved"
       },
       "discard": {
         "source": "放弃修改",
@@ -225,8 +225,8 @@
         "text": "Return to original position"
       },
       "playbackCalibration": {
-        "source": "播放与校准",
-        "text": "Playback and calibration"
+        "source": "更多设置",
+        "text": "More settings"
       },
       "introName": {
         "source": "片头",
@@ -252,13 +252,13 @@
         "source": "自动跳过",
         "text": "Auto-skip"
       },
-      "enableRule": {
-        "source": "启用规则",
-        "text": "Enable rule"
+      "skipAfterSave": {
+        "source": "保存后跳过",
+        "text": "Skip after saving"
       },
       "restoreInherited": {
-        "source": "移除本集设置",
-        "text": "Remove episode setting"
+        "source": "恢复作品默认：{rule}",
+        "text": "Restore work default: {rule}"
       },
       "restoreRuleAria": {
         "source": "移除本集设置：{rule}",
@@ -313,12 +313,12 @@
         "text": "{name} position calibration"
       },
       "tailHelp": {
-        "source": "End 跟随当前视频的实际结束位置，换集自动重算片尾开始；填入具体结束时间可保留后面的内容。",
-        "text": "End follows the actual video end. The ending start is recalculated for each episode; enter a specific end time to keep later content."
+        "source": "End 按当前视频的实际片长和片尾时长计算起点。规则只在保存时指定的范围内生效。填入具体结束时间可保留后面的内容。",
+        "text": "End calculates the start from the current video's actual length and the outro duration. The rule applies only to the scope selected when saving. Enter a specific end time to keep later content."
       },
-      "tailStatusLabel": {
-        "source": "片尾状态",
-        "text": "Ending status"
+      "outroDuration": {
+        "source": "片尾时长",
+        "text": "Outro duration"
       },
       "frontWindow": {
         "source": "前 {time}",
@@ -380,17 +380,17 @@
         "source": "第{episode}集",
         "text": "Episode {episode}"
       },
-      "lengthLabel": {
-        "source": "全长{time}",
-        "text": "Duration {time}"
+      "otherOutroDurations": {
+        "source": "用其他作品时长",
+        "text": "Use a duration from another work"
       },
       "scopeSeriesHelp": {
-        "source": "保存至本作品当前季；已有本集例外继续优先。",
-        "text": "Save for this season of the series; episode overrides still take priority."
+        "source": "保存到{scope}。单集设置优先。",
+        "text": "Save to {scope}. Episode settings take priority."
       },
       "scopeEpisodeHelp": {
-        "source": "保存到当前集；只有经过兼容验证的作品默认规则才会自动继承。",
-        "text": "Save for this episode. Work defaults are inherited only when compatibility has been verified."
+        "source": "本次仅保存到当前集。只有经过兼容验证的作品默认规则才会自动继承。",
+        "text": "This saves to the current episode only. Work defaults are inherited only when compatibility has been verified."
       },
       "scopeSeries": {
         "source": "本作品当前季",
@@ -425,8 +425,8 @@
         "text": "Inherited series rule · "
       },
       "summaryOverride": {
-        "source": "本集例外 · ",
-        "text": "Episode override · "
+        "source": "仅本集",
+        "text": "This episode only"
       },
       "summaryPendingWork": {
         "source": "等待识别作品",
@@ -437,8 +437,8 @@
         "text": "iYF handles the next episode; the assistant will not advance again."
       },
       "summaryUnsaved": {
-        "source": "未保存：{proposed} · {status}：{saved}",
-        "text": "Unsaved: {proposed} · {status}: {saved}"
+        "source": "{pending} · {status}：{saved}",
+        "text": "{pending} · {status}: {saved}"
       },
       "summaryActive": {
         "source": "当前生效",
@@ -665,8 +665,8 @@
         "text": "Waiting for video duration; cannot calculate yet."
       },
       "tailVideo": {
-        "source": "当前视频 {range} · {source} · {method} · {status}",
-        "text": "Current video {range} · {source} · {method} · {status}"
+        "source": "本集 {range} · {method} · {source} · {status}",
+        "text": "This episode {range} · {method} · {source} · {status}"
       },
       "tailOff": {
         "source": "自动跳过已关闭：{source}。",
@@ -685,12 +685,12 @@
         "text": "Series default"
       },
       "tailRelativeMethod": {
-        "source": "按倒数 {time} 换算",
-        "text": "Calculated from the last {time}"
+        "source": "随片尾",
+        "text": "Follows End"
       },
-      "tailUnset": {
-        "source": "尚未设置片尾规则，不会自动跳过。时间轴上的建议仅供编辑参考。",
-        "text": "No ending rule is set, so auto-skip will not run. Timeline suggestions are for editing only."
+      "skipUnset": {
+        "source": "填入{field}即可试算，保存后才会跳过。",
+        "text": "Enter {field} to preview. Save to enable skipping."
       },
       "tailMatchLength": {
         "source": "按原片尾时长 {time} 匹配",
@@ -839,8 +839,8 @@
         "text": "タイムラインの表示範囲のみ変更します。ルールや再生位置には影響しません。"
       },
       "unsaved": {
-        "source": "尚未保存的修改",
-        "text": "未保存の変更"
+        "source": "未保存",
+        "text": "未保存"
       },
       "discard": {
         "source": "放弃修改",
@@ -867,8 +867,8 @@
         "text": "元の位置に戻る"
       },
       "playbackCalibration": {
-        "source": "播放与校准",
-        "text": "再生と位置調整"
+        "source": "更多设置",
+        "text": "その他の設定"
       },
       "introName": {
         "source": "片头",
@@ -894,13 +894,13 @@
         "source": "自动跳过",
         "text": "自動スキップ"
       },
-      "enableRule": {
-        "source": "启用规则",
-        "text": "ルールを有効にする"
+      "skipAfterSave": {
+        "source": "保存后跳过",
+        "text": "保存後にスキップ"
       },
       "restoreInherited": {
-        "source": "移除本集设置",
-        "text": "この話の設定を削除"
+        "source": "恢复作品默认：{rule}",
+        "text": "作品の既定設定に戻す：{rule}"
       },
       "restoreRuleAria": {
         "source": "移除本集设置：{rule}",
@@ -955,12 +955,12 @@
         "text": "{name}の位置調整"
       },
       "tailHelp": {
-        "source": "End 跟随当前视频的实际结束位置，换集自动重算片尾开始；填入具体结束时间可保留后面的内容。",
-        "text": "End は現在の動画の実際の終了位置に追従します。話が変わると開始位置を再計算します。終了時刻を指定すると以降の内容を残せます。"
+        "source": "End 按当前视频的实际片长和片尾时长计算起点。规则只在保存时指定的范围内生效。填入具体结束时间可保留后面的内容。",
+        "text": "End は現在の動画の実際の長さとエンディングの長さから開始位置を計算します。ルールは保存時に指定した範囲にのみ適用されます。終了時刻を指定すると以降の内容を残せます。"
       },
-      "tailStatusLabel": {
-        "source": "片尾状态",
-        "text": "エンディングの状態"
+      "outroDuration": {
+        "source": "片尾时长",
+        "text": "エンディングの長さ"
       },
       "frontWindow": {
         "source": "前 {time}",
@@ -1022,16 +1022,16 @@
         "source": "第{episode}集",
         "text": "第{episode}話"
       },
-      "lengthLabel": {
-        "source": "全长{time}",
-        "text": "全長{time}"
+      "otherOutroDurations": {
+        "source": "用其他作品时长",
+        "text": "他作品の長さを使用"
       },
       "scopeSeriesHelp": {
-        "source": "保存至本作品当前季；已有本集例外继续优先。",
-        "text": "この作品の現在のシーズンに保存します。各話の例外設定が優先されます。"
+        "source": "保存到{scope}。单集设置优先。",
+        "text": "{scope}に保存します。各話の設定が優先されます。"
       },
       "scopeEpisodeHelp": {
-        "source": "保存到当前集；只有经过兼容验证的作品默认规则才会自动继承。",
+        "source": "本次仅保存到当前集。只有经过兼容验证的作品默认规则才会自动继承。",
         "text": "この話のみに保存します。互換性を確認できた場合のみ作品の既定ルールを継承します。"
       },
       "scopeSeries": {
@@ -1067,8 +1067,8 @@
         "text": "作品の既定ルールを継承・"
       },
       "summaryOverride": {
-        "source": "本集例外 · ",
-        "text": "この話の例外設定・"
+        "source": "仅本集",
+        "text": "この話のみ"
       },
       "summaryPendingWork": {
         "source": "等待识别作品",
@@ -1079,8 +1079,8 @@
         "text": "次の話への移動は iYF が処理します。アシスタントは重複して移動しません。"
       },
       "summaryUnsaved": {
-        "source": "未保存：{proposed} · {status}：{saved}",
-        "text": "未保存：{proposed}・{status}：{saved}"
+        "source": "{pending} · {status}：{saved}",
+        "text": "{pending}・{status}：{saved}"
       },
       "summaryActive": {
         "source": "当前生效",
@@ -1307,8 +1307,8 @@
         "text": "動画の再生時間待ちのため、まだ換算できません。"
       },
       "tailVideo": {
-        "source": "当前视频 {range} · {source} · {method} · {status}",
-        "text": "現在の動画 {range}・{source}・{method}・{status}"
+        "source": "本集 {range} · {method} · {source} · {status}",
+        "text": "このエピソード {range} · {method} · {source} · {status}"
       },
       "tailOff": {
         "source": "自动跳过已关闭：{source}。",
@@ -1327,12 +1327,12 @@
         "text": "作品の既定値"
       },
       "tailRelativeMethod": {
-        "source": "按倒数 {time} 换算",
-        "text": "終了前 {time} から計算"
+        "source": "随片尾",
+        "text": "終了に追従"
       },
-      "tailUnset": {
-        "source": "尚未设置片尾规则，不会自动跳过。时间轴上的建议仅供编辑参考。",
-        "text": "エンディングのルールが未設定のため、自動スキップしません。タイムラインの候補は編集の目安です。"
+      "skipUnset": {
+        "source": "填入{field}即可试算，保存后才会跳过。",
+        "text": "{field}を入力すると試算できます。保存するとスキップが有効になります。"
       },
       "tailMatchLength": {
         "source": "按原片尾时长 {time} 匹配",
@@ -1481,8 +1481,8 @@
         "text": "只調整時間軸的顯示範圍，不變更規則或播放位置。"
       },
       "unsaved": {
-        "source": "尚未保存的修改",
-        "text": "尚未儲存的變更"
+        "source": "未保存",
+        "text": "未儲存"
       },
       "discard": {
         "source": "放弃修改",
@@ -1509,8 +1509,8 @@
         "text": "返回原位置"
       },
       "playbackCalibration": {
-        "source": "播放与校准",
-        "text": "播放與校準"
+        "source": "更多设置",
+        "text": "更多設定"
       },
       "introName": {
         "source": "片头",
@@ -1536,13 +1536,13 @@
         "source": "自动跳过",
         "text": "自動跳過"
       },
-      "enableRule": {
-        "source": "启用规则",
-        "text": "啟用規則"
+      "skipAfterSave": {
+        "source": "保存后跳过",
+        "text": "儲存後跳過"
       },
       "restoreInherited": {
-        "source": "移除本集设置",
-        "text": "移除本集設定"
+        "source": "恢复作品默认：{rule}",
+        "text": "恢復作品預設：{rule}"
       },
       "restoreRuleAria": {
         "source": "移除本集设置：{rule}",
@@ -1597,12 +1597,12 @@
         "text": "{name}位置校準"
       },
       "tailHelp": {
-        "source": "End 跟随当前视频的实际结束位置，换集自动重算片尾开始；填入具体结束时间可保留后面的内容。",
-        "text": "End 會跟隨目前影片的實際結束位置；換集時重新計算片尾開始。填入指定結束時間可保留後續內容。"
+        "source": "End 按当前视频的实际片长和片尾时长计算起点。规则只在保存时指定的范围内生效。填入具体结束时间可保留后面的内容。",
+        "text": "End 會依目前影片的實際片長和片尾時長計算起點。規則僅在儲存時指定的範圍內生效。填入指定結束時間可保留後續內容。"
       },
-      "tailStatusLabel": {
-        "source": "片尾状态",
-        "text": "片尾狀態"
+      "outroDuration": {
+        "source": "片尾时长",
+        "text": "片尾時長"
       },
       "frontWindow": {
         "source": "前 {time}",
@@ -1664,17 +1664,17 @@
         "source": "第{episode}集",
         "text": "第{episode}集"
       },
-      "lengthLabel": {
-        "source": "全长{time}",
-        "text": "全長{time}"
+      "otherOutroDurations": {
+        "source": "用其他作品时长",
+        "text": "用其他作品時長"
       },
       "scopeSeriesHelp": {
-        "source": "保存至本作品当前季；已有本集例外继续优先。",
-        "text": "儲存至本作品目前季度；既有單集例外仍優先。"
+        "source": "保存到{scope}。单集设置优先。",
+        "text": "儲存至{scope}。單集設定優先。"
       },
       "scopeEpisodeHelp": {
-        "source": "保存到当前集；只有经过兼容验证的作品默认规则才会自动继承。",
-        "text": "儲存至目前集數；只有通過相容性驗證的作品預設規則才會自動繼承。"
+        "source": "本次仅保存到当前集。只有经过兼容验证的作品默认规则才会自动继承。",
+        "text": "本次僅儲存至目前集數。只有通過相容性驗證的作品預設規則才會自動繼承。"
       },
       "scopeSeries": {
         "source": "本作品当前季",
@@ -1709,8 +1709,8 @@
         "text": "沿用作品預設・"
       },
       "summaryOverride": {
-        "source": "本集例外 · ",
-        "text": "單集例外・"
+        "source": "仅本集",
+        "text": "僅本集"
       },
       "summaryPendingWork": {
         "source": "等待识别作品",
@@ -1721,8 +1721,8 @@
         "text": "下一集由 iYF 處理，助手不會重複切換。"
       },
       "summaryUnsaved": {
-        "source": "未保存：{proposed} · {status}：{saved}",
-        "text": "未儲存：{proposed}・{status}：{saved}"
+        "source": "{pending} · {status}：{saved}",
+        "text": "{pending}・{status}：{saved}"
       },
       "summaryActive": {
         "source": "当前生效",
@@ -1949,8 +1949,8 @@
         "text": "等待目前影片時長，暫時無法換算。"
       },
       "tailVideo": {
-        "source": "当前视频 {range} · {source} · {method} · {status}",
-        "text": "目前影片 {range}・{source}・{method}・{status}"
+        "source": "本集 {range} · {method} · {source} · {status}",
+        "text": "本集 {range} · {method} · {source} · {status}"
       },
       "tailOff": {
         "source": "自动跳过已关闭：{source}。",
@@ -1969,12 +1969,12 @@
         "text": "作品預設"
       },
       "tailRelativeMethod": {
-        "source": "按倒数 {time} 换算",
-        "text": "依倒數 {time} 換算"
+        "source": "随片尾",
+        "text": "隨片尾"
       },
-      "tailUnset": {
-        "source": "尚未设置片尾规则，不会自动跳过。时间轴上的建议仅供编辑参考。",
-        "text": "尚未設定片尾規則，不會自動跳過。時間軸上的建議僅供編輯參考。"
+      "skipUnset": {
+        "source": "填入{field}即可试算，保存后才会跳过。",
+        "text": "填入{field}即可試算，儲存後才會跳過。"
       },
       "tailMatchLength": {
         "source": "按原片尾时长 {time} 匹配",

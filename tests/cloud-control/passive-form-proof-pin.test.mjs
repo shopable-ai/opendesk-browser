@@ -73,7 +73,7 @@ test('unknown or rehashed packages are rejected before creating evidence or an H
   const changedSource=pkg.sourceUtf8+'\n// changed\n';
   const candidates=[
     {...pkg,manifestHash:'a'.repeat(64)},
-    await createTaskPackage({...pkg.manifest,version:'1.0.2'},pkg.sourceUtf8),
+    await createTaskPackage({...pkg.manifest,version:'1.0.3'},pkg.sourceUtf8),
     await createTaskPackage({...pkg.manifest,program:{...pkg.manifest.program,
       sourceHash:createHash('sha256').update(changedSource).digest('hex')}},changedSource),
   ];

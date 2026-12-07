@@ -10,6 +10,8 @@ const siteCopy={
   unavailable:'当前网站身份暂不可用，请切换标签页后重试。'
 };
 const errorText=error=>String(error?.message||error||'操作失败').slice(0,220);
+const rejectedWrites=new Set(['E_ADBLOCK_SITE_CHANGED','E_ADBLOCK_STATE_CHANGED','E_ADBLOCK_UNAVAILABLE',
+  'E_ADBLOCK_DISABLED','E_ADBLOCK_HOST','E_ADBLOCK_LIMIT']);
 function Status({state,loading}){
   const known=verified(state)&&state.toolEnabled===true&&!state.restartRequired;
   const active=Boolean(known&&state.enabled);
@@ -46,6 +48,7 @@ function App(){
   const alive=React.useRef(true),reading=React.useRef(0),locked=React.useRef(false);
   const current=React.useRef(null);
   const contextRevision=React.useRef(0);
+  const restoreFocus=React.useRef(null),exceptionList=React.useRef(null),refreshButton=React.useRef(null);
   const lastPickReceipt=React.useRef('');
   const [inspection,setInspection]=React.useState({});
   const [draftSelector,setDraftSelector]=React.useState('');
@@ -134,6 +137,8 @@ function App(){
       if(!alive.current)return;
       const cancelled=error?.code==='E_CANCELLED';
       if(cancelled)report('已取消，未提交这次更改。');
+      else if(rejectedWrites.has(error?.code))
+        report('未接受这次更改：'+errorText(error),true);
       else report('结果未确认（'+String(error?.code||'E_ADBLOCK')+'）：'+errorText(error)+'。请核对 Chrome 状态；不会自动重试写入。',true);
     }finally{
       if(alive.current)await refresh(true);
@@ -310,9 +315,19 @@ function App(){
   const recentSelector=state?.pickOutcome?.status==='saved'&&
     cosmeticRules.some(rule=>rule.selector===state.pickOutcome.selector)?
       state.pickOutcome.selector:null;
-  const switchLocked=loading||busy||!ready;
-  const siteLocked=switchLocked||!on||!host;
+  const switchBusy=loading||busy;
+  const siteLocked=!ready||!on||!host;
   const canRestore=ready&&!busy&&!loading;
+  React.useLayoutEffect(()=>{
+    const previous=restoreFocus.current;
+    if(!previous)return;
+    if(view!=='exceptions'){restoreFocus.current=null;return;}
+    if(!canRestore)return;
+    restoreFocus.current=null;
+    if(previous.isConnected||document.activeElement!==document.body||!document.hasFocus())return;
+    const next=exceptionList.current?.querySelector('[data-adblock-restore]')||refreshButton.current;
+    next?.focus();
+  },[view,canRestore,state]);
   const canEdit=siteOn&&canRestore&&!state?.cosmeticError;
   const draft=draftSelector.trim();
   const canEditDraft=canEdit&&(!draftHost||draftHost===host);
@@ -337,12 +352,16 @@ function App(){
     setAllowUnmatched(false);editTrigger.current?.focus();
   };
   return <div className="adblock-app">
+    {writeReceipt||busy?<div className="adblock-receipt">
+      <p className="adblock-notice" data-error={writeReceipt?.problem?'true':'false'}
+        role={writeReceipt?.problem?'alert':'status'}>{writeReceipt?.text||'正在等待操作结果…'}</p>
+    </div>:null}
     {view==='overview'?<>
       <Card><CardContent className="adblock-card">
         <div className="adblock-control-row">
           <div className="adblock-copy"><strong>全局保护</strong><Status state={state} loading={loading}/></div>
-          <Switch isSelected={on} isDisabled={switchLocked}
-            onChange={value=>void operate(value?'adblock.enable':'adblock.disable')}
+          <Switch isSelected={on} isDisabled={!ready} isReadOnly={switchBusy}
+            onChange={value=>{if(!switchBusy)void operate(value?'adblock.enable':'adblock.disable');}}
             aria-label="全局广告拦截"/>
         </div>
         {state?.restartRequired?<p className="adblock-help">过滤尚未就绪。请保存工作并重新加载 OpenDesk Browser 扩展，然后手动开启。</p>:null}
@@ -352,12 +371,12 @@ function App(){
         <div className="adblock-control-row">
           <div className="adblock-copy"><strong>当前网站</strong>
             <span className="adblock-host">{host||'当前网页不可管理'}</span></div>
-          <Switch isSelected={siteOn} isDisabled={siteLocked}
-            onChange={value=>{if(host)void operate('adblock.site.set',{host,filtering:value});}}
+          <Switch isSelected={siteOn} isDisabled={siteLocked} isReadOnly={switchBusy}
+            onChange={value=>{if(host&&!switchBusy)void operate('adblock.site.set',{host,filtering:value});}}
             aria-label="当前网站广告过滤"/>
         </div>
         <p className="adblock-help">{host?(!on?'开启全局保护后可管理本站。':
-          siteOn?'正在过滤本站匹配的第三方广告请求。':'本站已加入例外列表。'):
+          siteOn?'正在过滤本站广告。':'本站已加入例外列表。'):
           siteCopy[state?.currentSite?.status]||'等待 Chrome 读取当前网站身份。'}</p>
         <div className="adblock-manual-actions">
           <Button variant="primary" className="adblock-pick-trigger" disabled={!siteOn||loading||busy||picking||Boolean(state?.cosmeticError)}
@@ -478,19 +497,24 @@ function App(){
     </>:view==='exceptions'?<>
       {sharedNavigation?<p className="adblock-page-count">{exceptions.length} 个网站例外</p>:
         <div className="adblock-page-head">{back}<strong>已停用的网站</strong><span>{exceptions.length}</span></div>}
-      <Card><CardContent className="adblock-exceptions">
+      <Card><CardContent className="adblock-exceptions" ref={exceptionList}>
         {!state?<p className="adblock-help">例外状态未确认，恢复操作不可用。</p>:
           !exceptions.length?<p className="adblock-empty">暂无网站例外</p>:
           exceptions.map(host=><div className="adblock-exception" key={host}>
             <div className="adblock-copy"><strong>{host}</strong><span className="adblock-muted">此网站的广告过滤已停用</span></div>
-            <Button disabled={!canRestore} onClick={()=>void operate('adblock.site.restore',{host})}
+            <Button aria-disabled={!canRestore} disabled={!busy&&!canRestore} data-adblock-restore
+              onClick={event=>{
+                if(!canRestore||locked.current)return;
+                restoreFocus.current=document.activeElement===event.currentTarget?event.currentTarget:null;
+                void operate('adblock.site.restore',{host});
+              }}
               aria-label={'恢复 '+host+' 的广告过滤'}>恢复</Button>
           </div>)}
       </CardContent></Card>
     </>:<>
       {!sharedNavigation?<div className="adblock-page-head">{back}<strong>设置说明</strong></div>:null}
       <Card><CardContent className="adblock-card">
-        <strong>过滤范围</strong><p className="adblock-help">使用 OpenDesk Browser 内置离线 DNR 规则，仅对符合规则的第三方请求生效。</p>
+        <strong>过滤范围</strong><p className="adblock-help">使用内置规则过滤广告请求，并在支持的爱壹帆播放页拦截播放器中插。</p>
         <strong>网站例外</strong><p className="adblock-help">关闭本站过滤可加入例外；例外列表支持逐个恢复。</p>
         <strong>手动屏蔽</strong><p className="adblock-help">点击「选择网页元素」后，在网页上单击区域立即隐藏并保存到本地；下次访问仍然生效。误选可直接撤销，或在列表逐条恢复。</p>
         <Button variant="secondary" onClick={()=>setView('cosmetics')}>管理手动屏蔽规则</Button>
@@ -498,14 +522,11 @@ function App(){
         <Button variant="secondary" onClick={()=>setView('exceptions')}>管理网站例外</Button>
       </CardContent></Card>
     </>}
-    <div className="adblock-footer"><IconButton
+    <div className="adblock-footer"><IconButton ref={refreshButton}
       onClick={()=>void refresh()} label="重新读取 Chrome 广告过滤状态" title="刷新状态">
       <ActionGlyph kind="refresh"/></IconButton></div>
     {statusError?<p className="adblock-notice" data-error="true" role="alert">{statusError}</p>:null}
     {notice?<p className="adblock-notice" data-error={problem?'true':'false'} role={problem?'alert':'status'}>{notice}</p>:null}
-    {writeReceipt?<p className="adblock-notice" data-error={writeReceipt.problem?'true':'false'}
-      role={writeReceipt.problem?'alert':'status'}>{writeReceipt.text}</p>:busy?
-      <p className="adblock-notice" role="status">正在等待操作结果…</p>:null}
   </div>;
 }
 export default App;

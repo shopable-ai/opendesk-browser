@@ -44,6 +44,7 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
   const cloud=client.cloud,get=id=>doc.getElementById(id);
   let disposed=false,busy=false,starting=false,timer,refreshing=null,epoch=0,secretEpoch=0;
   let state=null,taskChoices=[],catalogStamp='',catalogAt=0,lastRefresh=0;
+  let hostingDecision=null,hostingDecisionId=0,hostingFeedback='';
   const selections=new Map();
   let consent=false,resultConsent=false,operationFeedback='',catalogError='';
   let requestOffset=0,nextOffset=null,selectedRequestKey=null,requestActionFeedback='',requestRows=[],requestRaw=[];
@@ -54,7 +55,7 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
   let overview={summary:'正在检查连接与授权…',connection:'检测中'},brief='未配对',statusText='尚未配对';
   let statusFailed=false,programRows=[],reviewedProgram=null,lastTrial=null,importedCandidate=null,
     trialActiveId=null,trialStopping=false,
-    programStatus='点击刷新，检查服务器交付的待审核程序。';
+    programStatus='';
   const permissionConsent=api?.permissions?
     createChromePermissionConsent({api,onChange:()=>{
       if(lastTrial?.available){lastTrial.permissionPrepared=false;
@@ -87,12 +88,21 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
     const pending=['pending','unknown'].includes(projected?.revocation);
     const index=selectedIndex(),sample=index<0?null:requestRows[index],selected=selectedRow();
     const runId=originalRun();
+    const decision=hostingDecision;
     const review=reviewedProgram&&programRows.some(row=>matchesCloudProgramDescriptor(
       row,reviewedProgram.deliveryId,reviewedProgram.package))?reviewedProgram:null;
     reactUI.renderCloudPage({
       overview,visibleApproval:!!state?.provider,
+      hostingFeedback,hostingConfirmation:decision?{
+        id:decision.id,operation:decision.operation,
+        onConfirm:()=>confirmHostingDecision(decision.id),
+        onCancel:()=>cancelHostingDecision(decision.id)
+      }:null,
       programs:{rows:programRows,busy,canRefresh:!!state?.provider&&!busy,
-        status:programStatus,onRefresh:()=>action(refreshPrograms),
+        status:state?.provider
+          ?programStatus||'点击刷新，检查服务器交付的待审核程序。'
+          :'请先连接服务器，再检查待审核程序。',
+        onRefresh:()=>action(refreshPrograms),
         continueCandidate:importedCandidate&&!(lastTrial?.deliveryId===importedCandidate.deliveryId&&lastTrial.success)
           ?{taskId:importedCandidate.taskId,title:importedCandidate.title,version:importedCandidate.version,
             canOpen:typeof onReviewCandidates==='function'}:null,
@@ -130,26 +140,26 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
         })},
       setup:{visible:!state?.provider,nextStep:'先安装或验证任务，再连接可信提供者并选择允许远程调用的任务。'},
       onRefresh:()=>action(()=>{},true),onOpenConsole:()=>action(()=>api.tabs.create({url:api.runtime.getURL('ui/cloud-control.html')})),
-      onHide:()=>{clearSecrets();publish();},
+      onHide:()=>{hostingDecision=null;clearSecrets();},
       authorization:{tasks:taskChoices.map(task=>({...task,key:cloudChoiceKey(task),
         selected:state?.enabled?task.approved:selections.get(cloudChoiceKey(task))?.selected===true,
         resultSelected:state?.enabled?task.resultAllowed:selections.get(cloudChoiceKey(task))?.resultAllowed===true})),
         hostingEnabled:state?.enabled===true,busy,consent,resultConsent,error:catalogError,
         canApprove:!busy&&!statusFailed&&!!state?.provider&&!state.enabled&&!pending,
-        canStop:!busy&&!!state?.provider&&!!state.enabled,
+        canStop:!busy&&!statusFailed&&!!state?.provider&&!!state.controlTarget&&!!state.enabled,
         onSelection:(key,value)=>choose(key,value,false),onResultSelection:(key,value)=>choose(key,value,true),
         onConsent:value=>{if(!busy&&!state?.enabled){consent=value;publish();}},
         onResultConsent:value=>{if(!busy&&!state?.enabled){resultConsent=value;publish();}},
-        onApprove:()=>action(approve),onStop:()=>action(async()=>{clearSecrets();catalogAt=0;resetConsent();await cloud.cloudStop({});}),
+        onApprove:()=>action(approve),onStop:()=>beginHostingDecision('stop'),
         onManageTasks:()=>onManageTasks?.()},
       pairing:{...pairing,brief,status:[statusText,operationFeedback].filter(Boolean).join('\n'),busy,
         canPair:!busy&&!statusFailed&&!!projected&&!projected.paired&&!pending,
-        canUnpair:!busy&&!!state?.provider,
+        canUnpair:!busy&&!statusFailed&&!!state?.provider&&!!state.controlTarget,
         onField:(name,value)=>{if(!busy&&Object.hasOwn(pairing,name)){pairing[name]=value;publish();}},
         onPair:()=>action(async()=>{const input={url:pairing.url,providerId:pairing.providerId.trim(),
           pairingCode:pairing.pairingCode.trim(),allowLoopback:pairing.loopback};
           pairing.pairingCode='';publish();await cloud.cloudPair(input);}),
-        onUnpair:()=>action(async()=>{clearSecrets();catalogAt=0;resetConsent();await cloud.cloudUnpair({});}),
+        onUnpair:()=>beginHostingDecision('unpair'),
         onRefresh:()=>action(()=>{},true)},
       clients:{name:clientName,taskId:clientTaskId,resultAllowed:clientResult,
         tasks:activeTasks().map(pin=>({...pin,title:taskChoices.find(t=>t.taskId===pin.taskId)?.title||pin.taskId})),
@@ -243,8 +253,43 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
   };
 
   const operationFail=error=>{if(disposed)return;operationFeedback=cloudErrorText(error);publish();};
+  function beginHostingDecision(operation){
+    const target=state?.controlTarget;
+    if(disposed||busy||statusFailed||hostingDecision||!state?.provider||!target||
+        (operation==='stop'&&!target.enabled))return;
+    hostingFeedback='';
+    hostingDecision={id:++hostingDecisionId,operation,target:{...target}};
+    publish();
+  }
+  function cancelHostingDecision(id){
+    if(hostingDecision?.id!==id)return;
+    hostingDecision=null;publish();
+  }
+  function checkHostingDecision(){
+    if(!hostingDecision)return;
+    if(!statusFailed&&state?.provider&&state.controlTarget&&
+        JSON.stringify(state.controlTarget)===JSON.stringify(hostingDecision.target))return;
+    hostingDecision=null;
+    hostingFeedback='云控配对或授权状态已变化，请核对后再操作。';
+  }
+  function confirmHostingDecision(id){
+    if(disposed||busy||hostingDecision?.id!==id)return;
+    checkHostingDecision();
+    const decision=hostingDecision;
+    hostingDecision=null;
+    if(!decision){publish();return;}
+    return action(async()=>{
+      clearSecrets();catalogAt=0;resetConsent();
+      try{
+        const method=decision.operation==='stop'?'cloudStop':'cloudUnpair';
+        await cloud[method]({expectedTarget:decision.target});
+      }catch(error){
+        hostingFeedback=cloudErrorText(error);
+      }
+    });
+  }
   function fail(error){
-    statusFailed=true;clearSecrets();resetConsent();
+    statusFailed=true;checkHostingDecision();clearSecrets();resetConsent();
     statusText='云控状态暂不可读取，请稍后核对。 '+cloudErrorText(error);brief='状态异常';
     overview={myState:'状态不可读取',summary:'云端托管状态暂不可读取',provider:'待核对',connection:'待核对',host:'待核对',slot:'待核对',tasks:'待核对',requests:'待核对'};
     requestError='请求状态暂不可读取';requestRows=[];requestRaw=[];selectedRequestKey=null;requestActionFeedback='';pageText='历史状态不可读取';publish();
@@ -270,7 +315,7 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
     refreshing=(async()=>{
       const s=await cloud.cloudStatus({limit:5,...(requestOffset?{offset:requestOffset}:{})});
       if(disposed||revision!==epoch)return null;
-      state=s;statusFailed=false;
+      state=s;statusFailed=false;checkHostingDecision();
       const projected=projectCloudStatus(s),samples=projectCloudRequestSamples(s);
       brief=projected.revocation==='pending'?'本机已停止；服务端撤销待确认':projected.revocation==='unknown'?'撤销状态待核对':
         !projected.paired?(projected.revocation==='confirmed'?'撤销已确认':'未配对'):!projected.enabled?'已关闭':
@@ -290,7 +335,7 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
       const stamp=JSON.stringify(activeTasks());
       if(stamp!==clientPins){clientPins=stamp;clearSecrets();clientResult=false;
         if(!activeTasks().some(t=>t.taskId===clientTaskId))clientTaskId=activeTasks()[0]?.taskId||'';}
-      if(!s.provider){clearSecrets();programRows=[];reviewedProgram=null;programStatus='请先连接服务器，再检查待审核程序。';clientRows=[];clientNextOffset=null;clientCount='按需管理';}
+      if(!s.provider){clearSecrets();programRows=[];reviewedProgram=null;programStatus='';clientRows=[];clientNextOffset=null;clientCount='按需管理';}
       lastRefresh=Date.now();publish();return s;
     })().finally(()=>{refreshing=null;});
     return refreshing;
@@ -618,5 +663,5 @@ export function createCloudHosting({client,host,document:doc=globalThis.document
     }}catch(error){if(!disposed)fail(error);}finally{if(!disposed)timer=setTimeout(poll,2000);}
   }
   publish();void poll();
-  return {refresh,dispose(){if(disposed)return;clearSecrets();publish();disposed=true;reviewedProgram=null;programRows=[];lastTrial=null;epoch++;clearTimeout(timer);permissionConsent?.dispose();}};
+  return {refresh,dispose(){if(disposed)return;hostingDecision=null;clearSecrets();disposed=true;reviewedProgram=null;programRows=[];lastTrial=null;epoch++;clearTimeout(timer);permissionConsent?.dispose();}};
 }

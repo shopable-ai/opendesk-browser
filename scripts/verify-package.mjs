@@ -13,7 +13,7 @@ import {PAGE_FRAMEWORK_RUNTIMES,PAGE_FRAMEWORK_RESOURCE_LIMIT,PAGE_BROWSER_PRIVA
 import {BROWSER_EDITION_RECORD,STANDARD_BROWSER_NAME,DEVELOPER_BROWSER_NAME,BROWSER_MENU_SHORT_NAME,readEditionRecord} from './browser-editions-r245.mjs';
 import {inspectWorkspaceStyle} from './build-workspace-style.mjs';
 import {trustedToolShellStyle,trustedAIProxyStyle,TRUSTED_AI_PROXY_STYLE} from './bundle-provenance.mjs';
-import {readOfficialSources,createOfficialToolResources} from './build-official-tools.mjs';
+import {readOfficialSources,createOfficialToolResources,officialToolVersionReport} from './build-official-tools.mjs';
 import {createOfficialPageResources} from './build-official-pages.mjs';
 import {OFFICIAL_CATALOG_PATH,officialPackagePath} from '../src/sidebar-tools/official-catalog.js';
 import {resolveMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH} from './market-channel.mjs';
@@ -778,6 +778,7 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
     const actual=await readFile(join(root,path));
     if(!actual.equals(expected))throw new Error('Official release differs from trusted source: '+path);
   }
+  const officialTools=mode==='production'?await officialToolVersionReport(official):undefined;
   const officialPages=await createOfficialPageResources();
   for(const [path,expected] of officialPages.resources){
     const actual=await readFile(join(root,path));
@@ -798,7 +799,7 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
   }
   const sdkResources = await verifySdkResourceManifest(root);
   const builtinResources = await verifyBuiltinResourceManifest(root);
-  return {status: 'passed', mode, edition, manifestVersion: 3, classicEntries: js, htmlChecked: Object.keys(HTML_REFERENCES), assetsChecked: [...Object.keys(FIXED_ASSETS), SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST], sdkResources,builtinResources,
+  return {status: 'passed', mode, edition, manifestVersion: 3, classicEntries: js, htmlChecked: Object.keys(HTML_REFERENCES), assetsChecked: [...Object.keys(FIXED_ASSETS), SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST], sdkResources,builtinResources,officialTools,
     sdkEntries: {MAIN: 'framework/sdk-main.js', ISOLATED: 'agents/page-relay.js'}, privilegedDynamicExecutionFound: false,
     approvedDynamicExecution: boundaries, sandbox: {pages: [SANDBOX_HTML, TOOL_SANDBOX_HTML], csp: SANDBOX_CSP}, ...await packageFingerprint(root)};
 }

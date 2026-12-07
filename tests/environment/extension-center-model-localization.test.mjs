@@ -37,6 +37,9 @@ test('approved Page installations waiting for browser capability or readback do 
     assert.match(waiting.note,/允许用户脚本.*无需重新安装或授权/);
     const unknown=describeInstalledPageControl({...page,nativeState:'activation-unconfirmed'});
     assert.equal(unknown.canRestore,false);assert.match(unknown.note,/不会自动重新提交/);
+    const conflict=describeInstalledPageControl({...page,nativeState:'blocked',error:{code:'E_PAGE_REGISTRATION_CONFLICT'}});
+    assert.equal(conflict.state,'restricted');assert.equal(conflict.canRestore,false);
+    assert.match(conflict.note,/同一 ID 的脚本注册/);
     const revoked=describeInstalledPageControl({...page,nativeState:'waiting-user-scripts',authorization:{status:'suspended'}});
     assert.equal(revoked.canRestore,true);assert.equal(revoked.state,'restricted');
   }

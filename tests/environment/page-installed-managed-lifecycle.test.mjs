@@ -1482,6 +1482,54 @@ test('early FULL handle is private one-shot, exact-bound and allocator-local',as
   await assert.rejects(worlds.allocate(native,f.target,{pendingBinding:'discard',firstLedger:discarded}),{code:'E_WORLD_ISOLATION'});
 });
 
+test('automatic allocation bounds historical recovery and preserves cached configuration and the target budget',async t=>{
+  const f=fixture();t.after(f.dispose);await f.install();await f.boot();
+  const original=f.rows().find(row=>row.tag==='page-execution-v1');
+  const historical=(label,documentId)=>{
+    const row=structuredClone(original),lifecycle=row.managedUI.lifecycle;
+    row.documentId=documentId;
+    row.executionKey+='-'+label;
+    row.managedUI.worldId+='-'+label;
+    Object.assign(lifecycle,{worldId:row.managedUI.worldId,executionKey:row.executionKey,
+      target:{...lifecycle.target,documentId}});
+    return row;
+  };
+  const cached=historical('cached','cached-document'),gone=historical('gone','gone-document');
+  const unrelated=Array.from({length:24},(_,i)=>historical('history-'+i,'history-document-'+i));
+  await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    for(const row of [cached,gone,...unrelated])await tx.put('frameworkKV',row,row.executionKey);
+  });
+  f.loseSession();
+  const queries=[],resets=[],native=f.api.userScripts;
+  native.getWorldConfigurations=async()=>[cached,gone].map(row=>({worldId:row.managedUI.worldId}));
+  native.resetWorldConfiguration=async id=>{resets.push(id);};
+  f.api.webNavigation.getFrame=async({documentId})=>{
+    queries.push(documentId);
+    if(documentId===gone.documentId)return null;
+    return {documentId,documentLifecycle:documentId===cached.documentId?'cached':'active'};
+  };
+  const worlds=createPreviewWorlds({api:f.api,storage:f.storage});
+  const firstLedger=worlds.beginAllocation(f.target,{pendingBinding:'automatic',scopedRecovery:true});
+  await worlds.allocate(native,f.target,{pendingBinding:'automatic',firstLedger,concurrentProof:true});
+  assert.deepEqual(queries.sort(),[original.documentId,cached.documentId,gone.documentId].flatMap(id=>[id,id]).sort());
+  assert.deepEqual(resets,[gone.managedUI.worldId]);
+  const rows=(await f.api.storage.session.get(allocationLedger))[allocationLedger];
+  assert.ok(rows.some(row=>row.worldId===cached.managedUI.worldId));
+  assert.ok(rows.some(row=>row.worldId===original.managedUI.worldId));
+  assert.ok(!rows.some(row=>row.worldId===unrelated[0].managedUI.worldId));
+  assert.ok((await worlds.records()).some(row=>row.worldId===unrelated[0].managedUI.worldId),
+    'the full recovery still uses exact liveness for unresolved durable rows');
+  await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    for(let i=0;i<4;i++){
+      const row=historical('target-'+i,f.target.documentId);
+      await tx.put('frameworkKV',row,row.executionKey);
+    }
+  });
+  const nextLedger=worlds.beginAllocation(f.target,{pendingBinding:'seventh',scopedRecovery:true});
+  await assert.rejects(worlds.allocate(native,f.target,{pendingBinding:'seventh',firstLedger:nextLedger,
+    concurrentProof:true}),{code:'E_PREVIEW_WORLD_LIMIT'});
+});
+
 test('early FULL begin has no queue/native effects; consumption reserves original FIFO before held read',async t=>{
   const f=fixture();t.after(f.dispose);const worlds=createPreviewWorlds({api:f.api,storage:f.storage}),native=f.api.userScripts,get=f.api.storage.session.get;
   const held=allocationGate();let reads=0,full=0;

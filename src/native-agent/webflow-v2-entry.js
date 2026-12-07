@@ -35,6 +35,11 @@ export function assertWebFlowV2ReturnMode(value,{installed=false}={}){
   return mode;
 }
 export function assertWebFlowV2NoReturn(value,options){return assertWebFlowV2ReturnMode(value,options)==='none';}
+// Selects the dedicated review UI. The Gate still revalidates the exact pin.
+export function isWebFlowV2DraftOnceScope(scope){
+  return scope?.taskId==='chatgpt.conversation.create'&&scope.installation?.version==='0.2.3'&&
+    scope.returnMode==='none'&&scope.args?.send===false;
+}
 export function webFlowV2ReviewedArgs(intent){
   assertWebFlowV2ReturnMode(intent);
   const chatgpt=intent?.taskId==='chatgpt.conversation.create';

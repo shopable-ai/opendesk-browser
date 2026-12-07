@@ -7,7 +7,7 @@ const valid=value=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value
 
 // Caller holds the existing per-tool lock. A worker restart cannot promote the
 // first-grant fence; Chrome clears this record when the extension is reloaded.
-export async function adblockDnrSessionReady(api){
+export async function adblockDnrSessionReady(api,{initialize=true}={}){
   const unknown=message=>{throw adblockError('E_OUTCOME_UNKNOWN',message);};
   const session=api.storage?.session;
   if(typeof session?.get!=='function'||typeof session?.set!=='function')
@@ -21,6 +21,7 @@ export async function adblockDnrSessionReady(api){
       if(!valid(current))unknown('DNR 会话围栏损坏，不能确认原生规则状态');
       return current.ready;
     }
+    if(!initialize)return false;
     const granted=await api.permissions.contains({permissions:[ADBLOCK_PERMISSION]});
     if(typeof granted!=='boolean')unknown('Chrome DNR 授权读取状态未知');
     const next={version:1,ready:granted};

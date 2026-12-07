@@ -8,6 +8,8 @@ import {createCloudHosting} from '../../src/ui/cloud-hosting.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const base={provider:{providerId:'trusted'},enabled:false,online:false,reconciled:false,
   connection:'offline',tasks:[],hostReady:true,slotAvailable:true,
+  controlTarget:{providerId:'trusted',executorId:'executor',pairingId:'pairing',pairingGeneration:1,
+    url:'https://provider.example',grantId:null,enabled:false},
   requestTotal:0,requests:[]};
 async function surface({status=base,cloud={},catalog={catalog:[],installed:[]},onOpenRun,onManageTasks,host}={}){
   let snapshot,reads=0,claims=0;
@@ -83,12 +85,84 @@ test('paired but not enabled exposes Task selection and blocks execution',async(
     assert.match(f.model().overview.summary,/未启用任务授权/);
   }finally{f.view.dispose();}
 });
+test('the program inbox follows pairing and only loads after an explicit refresh',async()=>{
+  const unpaired={...base,provider:null,controlTarget:null};
+  let status=unpaired,inboxReads=0;
+  const f=await surface({cloud:{
+    cloudStatus:async()=>status,
+    cloudPair:async()=>{status=base;},
+    cloudUnpair:async()=>{status=unpaired;},
+    cloudProgramInbox:async()=>{inboxReads++;return {programs:[]};}
+  }});
+  try{
+    assert.equal(f.model().programs.canRefresh,false);
+    assert.match(f.model().programs.status,/请先连接/);
+
+    await f.model().pairing.onPair();
+    assert.equal(f.model().programs.canRefresh,true);
+    assert.match(f.model().programs.status,/点击刷新/);
+    assert.equal(inboxReads,0);
+
+    await f.model().programs.onRefresh();
+    assert.equal(inboxReads,1);
+    assert.match(f.model().programs.status,/暂无新交付/);
+    await f.view.refresh();
+    assert.match(f.model().programs.status,/暂无新交付/);
+
+    f.model().pairing.onUnpair();
+    await f.model().hostingConfirmation.onConfirm();
+    assert.equal(f.model().programs.canRefresh,false);
+    assert.match(f.model().programs.status,/请先连接/);
+    await f.model().pairing.onPair();
+    assert.match(f.model().programs.status,/点击刷新/);
+    assert.equal(inboxReads,1);
+  }finally{f.view.dispose();}
+});
 test('local Stop does not claim Provider confirmation while remote suspend is pending',async()=>{
   const f=await surface({status:{...base,remoteSuspension:'pending'}});
   try{
     assert.match(f.model().overview.summary,/提供者尚未确认暂停/);
     assert.equal(f.model().authorization.canStop,false);
     assert.equal(f.claims(),0);
+  }finally{f.view.dispose();}
+});
+test('a paused Holder can see the Provider acknowledgement on the overview',async()=>{
+  const f=await surface({status:{...base,remoteSuspension:'confirmed'}});
+  try{assert.match(f.model().overview.summary,/提供者已确认暂停/);}
+  finally{f.view.dispose();}
+});
+test('hosting confirmations close without writes and stale callbacks cannot act on a later decision',async()=>{
+  const writes=[],target={...base.controlTarget,grantId:'grant-one',enabled:true};
+  let status={...base,enabled:true,controlTarget:target};
+  const f=await surface({cloud:{cloudStatus:async()=>status,
+    cloudStop:async input=>writes.push(['pause',input]),
+    cloudUnpair:async input=>writes.push(['unpair',input])}});
+  try{
+    f.model().authorization.onStop();
+    const abandoned=f.model().hostingConfirmation;
+    assert.equal(abandoned.operation,'stop');
+    abandoned.onCancel();
+    f.model().pairing.onUnpair();
+    abandoned.onConfirm();
+    assert.equal(f.model().hostingConfirmation.operation,'unpair');
+    assert.deepEqual(writes,[]);
+
+    status={...status,controlTarget:{...target,pairingGeneration:2}};
+    const stale=f.model().hostingConfirmation;
+    await f.view.refresh();
+    assert.equal(f.model().hostingConfirmation,null);
+    stale.onConfirm();
+    assert.deepEqual(writes,[]);
+    assert.match(f.model().hostingFeedback,/配对或授权状态已变化/);
+
+    f.model().authorization.onStop();
+    const active=f.model().hostingConfirmation;
+    await Promise.all([active.onConfirm(),active.onConfirm()]);
+    assert.deepEqual(writes,[['pause',{expectedTarget:status.controlTarget}]]);
+    f.model().pairing.onUnpair();
+    const hidden=f.model().hostingConfirmation;
+    f.model().onHide();hidden.onConfirm();
+    assert.equal(writes.length,1);
   }finally{f.view.dispose();}
 });
 test('trusted Cloud requests show readable Task names without exposing raw request IDs, URLs or result data',async()=>{

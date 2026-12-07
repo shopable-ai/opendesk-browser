@@ -36,6 +36,11 @@ export function wantedAdblockRules(state){
       isUrlFilterCaseSensitive:true,initiatorDomains:['javbus.com'],resourceTypes:['image']}};
   return [blocked,...sites,siteImages];
 }
+export async function adblockRulesApplied(api,state){
+  const all=await api.declarativeNetRequest.getDynamicRules();
+  const owned=all.filter(x=>isAdblockRuleId(x.id)).sort((a,b)=>a.id-b.id);
+  return same(owned,wantedAdblockRules(state));
+}
 export async function reconcileAdblockRules(api,wanted=[],{beforeWrite=async()=>{},onPriorityConflict=async()=>{}}={}){
   const dnr=api?.declarativeNetRequest;
   if(!dnr?.getDynamicRules||!dnr?.updateDynamicRules)

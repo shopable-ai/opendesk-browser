@@ -5,6 +5,7 @@
   "host": "production",
   "node": [
     "projects/adblock/tests/refresh-draft.test.mjs",
+    "projects/adblock/tests/iyf-midroll.test.mjs",
     "tests/environment/adblock-r12.test.mjs",
     "tests/environment/adblock-page-policy.test.mjs",
     "tests/environment/adblock-cosmetic.test.mjs",

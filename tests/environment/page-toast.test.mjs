@@ -134,6 +134,21 @@ test('copyable toast exposes labelled actions and expiry with owner-scoped dismi
   assert.equal(f.toast.actions,null);assert.equal(f.toast.frame.getAttribute('data-copyable'),null);
   two.dismissToast();assert.equal(f.toast,undefined);
 });
+test('a notification with independent copy text never reads it during render or synthetic activation',t=>{
+  const f=fixture(t),ui=createPageUI({id:'copy-source'});
+  let reads=0,confirmed=0;
+  ui.toast({message:'Backup available',position:'bottom',copyable:{
+    getText(){reads++;return '原文 '.repeat(300);},onConfirm(){confirmed++;}
+  }});
+  const first=f.toast,copy=first.actions.children[0];
+  assert.equal(first.closeButton.isConnected,false);
+  assert.equal(copy.getAttribute('aria-label'),'复制原文');
+  assert.equal(first.copyDetails.children.length,0);
+  copy.dispatchEvent(new Event('click'));
+  assert.equal(reads,0);assert.equal(confirmed,0);
+  assert.throws(()=>ui.toast({message:'Invalid',copyable:{getText:'text'}}),{code:'E_UI_TOAST'});
+  assert.equal(f.toast,first);assert.equal(f.toast.text.textContent,'Backup available');
+});
 test('persistent toast forces an accessible close button without a timer or autofocus',t=>{
   const f=fixture(t),focus={};f.doc.activeElement=focus;
   for(const dismissible of [undefined,false,true]){

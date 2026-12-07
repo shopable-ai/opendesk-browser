@@ -5,12 +5,15 @@ import {requireGrant} from '../platform/target/index.js';
 import {decodeValue} from '../platform/page-port/codec.js';
 import {createCloudHistoryIndex} from './history-index.js';
 import {isDurableCloudResult} from './durable-outcome.js';
+import {digestCloudReceipt} from './receipt-digest.js';
 const KV='frameworkKV',CONFIG='cloud:config',IDENTITY='cloud:executor',PREFIX='cloud:request:';
 const nonempty=value=>typeof value==='string'&&value.length>0&&value.length<=512;
 const finiteLease=value=>Number.isFinite(value)&&value>0;
 const rowKey=row=>row.storageKey||PREFIX+row.requestId;
 const requestBinding=row=>row.identity?.pairing?.pairingId&&row.assignment.pairingId?{binding:{...row.identity.pairing,jobId:row.identity.jobId,claimId:row.identity.claimId,assignmentId:row.identity.assignmentId,attemptEpoch:row.identity.attemptEpoch}}:{};
 const pairingIdentity=c=>({providerId:c.providerId,executorId:c.executorId,pairingId:c.pairingId??null,pairingGeneration:c.pairingGeneration??0});
+const hostingTarget=c=>({...pairingIdentity(c),executorId:c.executorId??null,
+  url:c.url,grantId:c.grantId??null,enabled:c.enabled===true});
 const legacyMapped=(row,c)=>!row.identity&&c?.legacyPairing&&canonical(pairingIdentity(c))===canonical(c.legacyPairing.pairing)&&row.namespace===c.legacyPairing.namespace&&row.grantId===c.legacyPairing.grantId&&row.assignment?.executorId===c.executorId&&c.legacyPairing.requestKeys.includes(rowKey(row));
 const samePairing=(row,c)=>!!c&&(row.identity?canonical(pairingIdentity(c))===canonical(row.identity.pairing):legacyMapped(row,c)||!c.pairingId&&row.assignment?.executorId===c.executorId&&row.namespace===c.namespace);
 const effectiveIdentity=(row,c)=>row.identity??{pairing:pairingIdentity(c),jobId:row.assignment.jobId,claimId:row.assignment.claimId,assignmentId:row.assignment.assignmentId,attemptEpoch:row.assignment.attemptEpoch??1};
@@ -208,6 +211,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
         projected.reverse(); // Existing Side Panel shows the newest sample first.
       }
       return {executorId:await tx.get(KV,IDENTITY),provider:c&&!c.unpairing?{url:c.url,providerId:c.providerId}:null,
+        controlTarget:c&&!c.unpairing?hostingTarget(c):null,
         revocation:c?.unpairing?{state:'pending'}:revocation?{state:'confirmed'}:null,
         enabled:!!c?.enabled,remoteSuspension:c?.remoteSuspension??null,connection:connectionState,online:transportReady(),reconciled,hostReady:true,
         slotAvailable:nativeSlot.slotState==='available',...nativeSlot,
@@ -435,17 +439,20 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       return newlyFenced?run:null;});
     if(result)await emitToHost(result.registrationId,{type:'controller-fenced',runId:result.runId,reasonCode:reason});
   }
-  async function cloudStop(_,sender){
+  async function stopHosting(request,sender,{unpair=false}={}){
     // A hosting stop revokes only its current, authenticated grant. Historical
     // assignments from retired providers/approval generations are immutable
     // evidence and must never be rewritten or have unrelated hosts fenced.
     const scope=await scoped(sender,async(tx,host)=>{
       const c=await tx.get(KV,CONFIG);
+      if(request?.expectedTarget!==undefined)
+        invariant(c&&!c.unpairing&&canonical(hostingTarget(c))===canonical(request.expectedTarget),'E_CLOUD_FENCED');
       if(!c)return null;
       invariant(c.namespace===host.namespace,'E_CLOUD_FENCED');
       const owned={namespace:host.namespace,grantId:c.grantId,config:c};
       c.enabled=false;c.revokedAt=clock.now();c.claimId=null;c.pendingRequestId=null;
       c.remoteSuspension=c.grantId?'pending':null;
+      if(unpair)c.unpairing??={revocationId:newId(),state:'pending',requestedAt:clock.now()};
       await tx.put(KV,c,CONFIG);
       return owned;
     },'readwrite');
@@ -454,18 +461,33 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       if(r.namespace===scope.namespace&&r.grantId===scope.grantId&&samePairing(r,scope.config))
         await fence(r,'E_CLOUD_REVOKED');
     }
-    if(scope?.config&&scope.grantId)try{
-      const acknowledgement=await post(scope.config,'suspend',{grantId:scope.grantId},{timeoutMs:1800});
-      if(acknowledgement.suspended===true&&acknowledgement.grantId===scope.grantId){
-        await scoped(sender,async tx=>{
+    if(!unpair&&scope?.grantId)await retrySuspension(scope.config);
+  }
+  let suspensionAttempt;
+  async function retrySuspension(config){
+    const c=config??await read();
+    if(!c?.grantId||c.enabled||c.unpairing||c.remoteSuspension!=='pending')return;
+    const target=hostingTarget(c),key=canonical(target);
+    if(suspensionAttempt?.key===key)return suspensionAttempt.promise;
+    const attempt={key,promise:null};
+    suspensionAttempt=attempt;
+    attempt.promise=(async()=>{
+      try{
+        const acknowledgement=await post(c,'suspend',{grantId:c.grantId},{timeoutMs:1800});
+        if(acknowledgement.suspended!==true||acknowledgement.grantId!==c.grantId)return;
+        await transaction('readwrite',async tx=>{
           const current=await tx.get(KV,CONFIG);
-          if(current&&!current.enabled&&current.grantId===scope.grantId){
-            current.remoteSuspension='confirmed';
-            await tx.put(KV,current,CONFIG);
-          }
-        },'readwrite');
-      }
-    }catch{}
+          if(!current||current.unpairing||current.remoteSuspension!=='pending'||
+            canonical(hostingTarget(current))!==key||current.namespace!==c.namespace)return;
+          current.remoteSuspension='confirmed';
+          await tx.put(KV,current,CONFIG);
+        },[KV]);
+      }catch{}
+    })().finally(()=>{if(suspensionAttempt===attempt)suspensionAttempt=null;});
+    return attempt.promise;
+  }
+  async function cloudStop(request,sender){
+    await stopHosting(request,sender);
     return cloudStatus({},sender);
   }
   let revocationPromise;
@@ -488,9 +510,8 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       }
     })().finally(()=>{revocationPromise=null;});return revocationPromise;
   }
-  async function cloudUnpair(_,sender){
-    await cloudStop({},sender);
-    await scoped(sender,async tx=>{const c=await tx.get(KV,CONFIG);if(!c)return;c.unpairing??={revocationId:newId(),state:'pending',requestedAt:clock.now()};await tx.put(KV,c,CONFIG);},'readwrite');
+  async function cloudUnpair(request,sender){
+    await stopHosting(request,sender,{unpair:true});
     await retryRevocation();wake();return cloudStatus({},sender);
   }
   let nextPromise;
@@ -848,6 +869,20 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       if(!a||a.runRef&&r.runRef&&canonical(a.runRef)!==canonical(r.runRef)){await fence(r,'E_RUN_REF');continue;}
       if(c.pairingId){const identity=assignmentIdentity(c,a);invariant(canonical(identity)===canonical(effectiveIdentity(r,c)),'E_ASSIGNMENT');}
       if(a.cancelled||a.leaseUntil<=clock.now()){await fence(r,'E_CLOUD_CANCELLED');if(!r.runId)continue;}
+      // A locally prepared Run can retire after the Provider cancelled its
+      // assignment before admission. There is no remote Run to receive it.
+      if(a.cancelled===true&&a.runRef===null&&a.permit===null&&!r.permit){
+        if(r.delivery?.state==='pending'&&r.runRef)await transaction('readwrite',async tx=>{
+          const row=await tx.get(KV,rowKey(r)),config=await tx.get(KV,CONFIG);
+          if(!current()||!config?.enabled||config.grantId!==r.grantId||!row||
+            row.namespace!==config.namespace||row.grantId!==config.grantId||!samePairing(row,config)||
+            row.permit||row.receipt||row.delivery?.state!=='pending'||!row.runRef||
+            canonical(row.runRef)!==canonical(r.runRef))return;
+          row.delivery={...row.delivery,state:'aborted',reason:'E_CLOUD_CANCELLED'};
+          await history.put(tx,row);
+        });
+        continue;
+      }
       const active=!r.cancelRequestedAt&&run&&['preparing','running'].includes(run.state)&&!run.cancelSeq&&r.state==='permitted';
       if(active&&r.permit&&!r.receipt&&!a.cancelled&&a.leaseUntil>clock.now()){
         if(r.permit.leaseUntil<=clock.now())await fence(r,'E_LEASE');
@@ -903,7 +938,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       const receipt=await post(c,'receipt',body,{isCurrent:current});
       // Hash after submission so digest work adds no gap after the final
       // disclosure authorization check. Confirmation still rechecks authority.
-      const expectedDigest=await digest(body);
+      const expectedDigest=await digestCloudReceipt(body);
       invariant(nonempty(receipt?.receiptId)&&receipt.digest===expectedDigest,'E_RECEIPT');
       await transaction('readwrite',async tx=>{
         const row=await tx.get(KV,rowKey(r)),config=await tx.get(KV,CONFIG),stored=await tx.get('runs',r.runId),approved=config?.tasks?.find(t=>t.taskId===row?.task?.taskId&&t.version===row.task.version&&t.manifestHash===row.task.manifestHash&&t.contentHash===row.task.contentHash);
@@ -913,7 +948,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       });
     }
   }
-  return {cloudStatus,cloudObserve,cloudPair,cloudApprove,cloudRevokeResults,cloudCancelRequest,cloudStop,cloudUnpair,cloudClients,cloudClientGrant,cloudClientRevoke,cloudProgramInbox,cloudProgramFetch,cloudProgramReceived,cloudNext,cloudResolve,withStartupFailure,bind,permit,start,controlFence,assertControlFence,assertActive,read,post,reconcile,invalidate,retryRevocation,adoptPairing,
+  return {cloudStatus,cloudObserve,cloudPair,cloudApprove,cloudRevokeResults,cloudCancelRequest,cloudStop,cloudUnpair,cloudClients,cloudClientGrant,cloudClientRevoke,cloudProgramInbox,cloudProgramFetch,cloudProgramReceived,cloudNext,cloudResolve,withStartupFailure,bind,permit,start,controlFence,assertControlFence,assertActive,read,post,reconcile,invalidate,retrySuspension,retryRevocation,adoptPairing,
     captureAuthentication(){const epoch=connectionEpoch;return ()=>epoch===connectionEpoch;},
     setPullSession(reply){
       invariant(nonempty(reply?.sessionId)&&finiteLease(reply.expiresAt)&&reply.expiresAt>clock.now(),'E_PULL_SESSION');

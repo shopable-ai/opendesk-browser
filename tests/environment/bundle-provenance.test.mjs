@@ -610,7 +610,7 @@ test('AdBlock session fence is a fixed audited source and rejects byte drift',as
   const path='projects/adblock/trusted/dnr-session.js';
   const chunkFor=file=>({fileName:'sw.js',modules:{[file]:{renderedLength:1,originalLength:1}}});
   const accepted=describeBundle({chunk:chunkFor(resolve(path)),lock:{packages:{}}});
-  assert.equal(accepted.modules[0].reviewedFirstPartyBlob,'6cf976c7f89ab6e9aec04bf7bc92b5189e8b3cca');
+  assert.equal(accepted.modules[0].reviewedFirstPartyBlob,'709f0c825e5f3ce20a2c4a7bd15fcaf6c121e2f9');
   const project=await realpath(await mkdtemp(join(tmpdir(),'opendesk-adblock-session-pin-')));
   t.after(()=>rm(project,{recursive:true,force:true}));
   const file=join(project,path);
@@ -859,7 +859,7 @@ test('Reading TOC generated locale keeps exact source, target and symlink fences
   const make=(target,root=process.cwd())=>describeBundle({root,lock:{packages:{}},chunk:{
     fileName:target,modules:{[resolve(root,path)]:{originalLength:100,renderedLength:20}}
   }});
-  const pin='eaff0dfa2f57a2a1b6344963d7599037995786df';
+  const pin='f3be76bb1a1c3232939a541b6743c229a6bf9549';
   assert.equal(make('sw.js').modules[0].reviewedFirstPartyBlob,pin);
   assert.throws(()=>make('scripting/sandbox/worker-runtime.js'),/cannot enter a privileged fixed bundle/);
   const tmp=await realpath(await mkdtemp(join(tmpdir(),'reading-toc-locale-pin-')));

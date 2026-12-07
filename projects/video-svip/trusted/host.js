@@ -33,6 +33,7 @@ export function pageVideoSVIP(mode,site,binding='') {
     const fingerprint=()=>JSON.stringify(bound()?readSnapshot():{ok:false,reason:'site-changed'});
     let previous,previousUrl;
     let port,timer=null,urlTimer=null,acceptTimer=null,closed=false,accepted=false;
+    let opening=null;
     const notifyIfChanged=()=>{
       if(closed)return;
       const next=fingerprint(),url=location.href;
@@ -52,6 +53,7 @@ export function pageVideoSVIP(mode,site,binding='') {
     const close=()=>{
       if(closed)return;
       closed=true;observer.disconnect();
+      opening?.finish(false);
       navigation?.removeEventListener('currententrychange',schedule);
       if(timer!==null)clearTimeout(timer);
       if(urlTimer!==null)clearInterval(urlTimer);
@@ -65,7 +67,12 @@ export function pageVideoSVIP(mode,site,binding='') {
       port=runtime.connect({name:'opendesk.video-svip.watch.v1'});
       port.onDisconnect.addListener(close);
       port.onMessage.addListener(message=>{
-        if(closed||accepted||message?.nonce!==nonce||message.kind!=='accepted')return;
+        if(closed||message?.nonce!==nonce)return;
+        if(message.kind==='open-granted'&&opening&&opening.id===message.id){
+          opening.finish(true);
+          return;
+        }
+        if(accepted||message.kind!=='accepted')return;
         clearTimeout(acceptTimer);acceptTimer=null;
         try{
           previous=fingerprint();previousUrl=location.href;
@@ -80,7 +87,18 @@ export function pageVideoSVIP(mode,site,binding='') {
           port.postMessage({nonce,kind:'observing'});
         }catch{close();}
       });
-      watches.set(nonce,{close,isReady:()=>accepted&&!closed});
+      const requestOpen=(id,deadline)=>{
+        if(!accepted||closed||opening||typeof id!=='string'||Date.now()>=deadline)return false;
+        return new Promise(resolve=>{
+          const finish=granted=>{
+            clearTimeout(timeout);opening=null;resolve(granted);
+          };
+          const timeout=setTimeout(()=>finish(false),deadline-Date.now());
+          opening={id,finish};
+          try{port.postMessage({nonce,kind:'open-ready',id});}catch{finish(false);}
+        });
+      };
+      watches.set(nonce,{close,isReady:()=>accepted&&!closed,requestOpen});
       // A panel can leave before its onConnect runs. A receiver without this
       // session must ignore the port, so the sender owns this cleanup bound.
       acceptTimer=setTimeout(close,1000);
@@ -89,22 +107,29 @@ export function pageVideoSVIP(mode,site,binding='') {
     }catch{close();return {ok:true,started:false};}
   }
   if(mode==='open-official'){
-    if(location.href!==binding?.url||Date.now()>=binding.deadline||document.prerendering)
-      return {ok:false,reason:'site-changed'};
-    if(globalThis[watchKey]?.get(binding.nonce)?.isReady()!==true)return {ok:false,reason:'watch-unavailable'};
-    const {ok,...snapshot}=readSnapshot();
-    if(!ok||JSON.stringify(snapshot)!==binding.snapshot)return {ok:false,reason:'site-changed'};
-    const destination=new URL(binding.destination),source=new URL(location.href);
-    if(destination.protocol!=='https:'||destination.origin!==source.origin||destination.pathname!==source.pathname||
-       destination.username||destination.password||destination.hash||site.id==='fixture')
-      return {ok:false,reason:'site-changed'};
+    const verify=()=>{
+      if(location.href!==binding?.url||Date.now()>=binding.deadline||document.prerendering||
+         document.visibilityState==='hidden')return false;
+      const {ok,...snapshot}=readSnapshot();
+      return ok&&JSON.stringify(snapshot)===binding.snapshot;
+    };
+    if(!verify())return {ok:false,reason:'site-changed'};
+    const watch=globalThis[watchKey]?.get(binding.nonce);
+    if(watch?.isReady()!==true)return {ok:false,reason:'watch-unavailable'};
     // Keep the live DOM check and dispatch in one renderer task. No opener
     // from creation also prevents Chrome from cloning sessionStorage.
-    if(Date.now()>=binding.deadline||document.visibilityState==='hidden')return {ok:false,reason:'site-changed'};
-    try{
-      window.open(destination.href,'_blank','noopener,noreferrer');
-      return {ok:true,dispatched:true};
-    }catch{return {ok:false,reason:'open-unconfirmed'};}
+    return Promise.resolve(watch.requestOpen(binding.id,binding.deadline)).then(granted=>{
+      if(!granted)return {ok:false,reason:'watch-unavailable'};
+      if(!verify())return {ok:false,reason:'site-changed'};
+      const destination=new URL(binding.destination),source=new URL(location.href);
+      if(destination.protocol!=='https:'||destination.origin!==source.origin||destination.pathname!==source.pathname||
+         destination.username||destination.password||destination.hash||site.id==='fixture')
+        return {ok:false,reason:'site-changed'};
+      try{
+        window.open(destination.href,'_blank','noopener,noreferrer');
+        return {ok:true,dispatched:true};
+      }catch{return {ok:false,reason:'open-unconfirmed'};}
+    });
   }else if(mode!=='inspect')return {ok:false,reason:'unsupported-mode'};
   return readSnapshot();
   function readSnapshot(){
@@ -352,7 +377,7 @@ async function readVideoSVIP({api,tool,operation,payload={},currentPageTarget,
   if(typeof api?.scripting?.executeScript!=='function'||
      typeof api?.webNavigation?.getAllFrames!=='function')
     throw fail('E_VIDEO_UNAVAILABLE','此 Chrome 缺少固定网页读取能力');
-  if(currentPageTarget.snapshot?.reason==='E_DOCUMENT_UNRESOLVED'&&
+  if(currentPageTarget.snapshot?.status!=='available'&&
      typeof currentPageTarget.refresh==='function'){
     await currentPageTarget.refresh({quiet:true,preserveRetry:true});
     assertCurrent();await assertInstalled();
@@ -410,13 +435,39 @@ export async function requestVideoSVIP(options){
   return result;
 }
 
-// The host admits a single user click. The caller supplies only the revision
-// it displayed; the fixed document reader supplies the destination.
+async function officialOpenKey(installEpoch,destination){
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(JSON.stringify([installEpoch,destination])));
+  return 'opendesk.video-svip.open.'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+function isOpenOutcomeId(value){
+  return typeof value==='string'&&value.length===36&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+}
+
+export async function getVideoSVIPOpenOutcome(api,installEpoch,destination){
+  if(!destination?.startsWith('https://'))return null;
+  const key=await officialOpenKey(installEpoch,destination);
+  const marker=(await api.storage.session.get(key))[key];
+  return isOpenOutcomeId(marker)?marker:null;
+}
+
+export async function acknowledgeVideoSVIPOpen(api,{key,id}){
+  const storage=api.storage.session;
+  if((await storage.get(key))[key]!==id)return false;
+  await storage.remove(key);
+  return true;
+}
+
+// The caller supplies the displayed revision and, after explicit review, the
+// matching unknown marker. The fixed document reader supplies the destination.
 export async function openVideoSVIPOfficial(options,payload){
-  if(!payload||Object.keys(payload).length!==1||typeof payload.revision!=='string'||
-     !/^[a-f0-9]{64}$/.test(payload.revision))
-    throw fail('E_SCHEMA','需要当前视频的识别版本');
-  const {api,currentPageTarget,assertCurrent,assertInstalled,watchNonce}=options;
+  const hasRetry=payload&&Object.hasOwn(payload,'retryUnknown');
+  if(!payload||Object.keys(payload).length!==(hasRetry?2:1)||typeof payload.revision!=='string'||
+     !/^[a-f0-9]{64}$/.test(payload.revision)||hasRetry&&!isOpenOutcomeId(payload.retryUnknown))
+    throw fail('E_SCHEMA','需要当前视频的识别版本和有效的重试标识');
+  const {api,currentPageTarget,assertCurrent,assertInstalled,watchNonce,opening,installEpoch}=options;
+  const {signal}=opening.abort;
   const created=api?.webNavigation?.onCreatedNavigationTarget;
   if(typeof created?.addListener!=='function'||typeof created?.removeListener!=='function')
     throw fail('E_VIDEO_UNAVAILABLE','此浏览器无法核对原站标签页');
@@ -431,36 +482,83 @@ export async function openVideoSVIPOfficial(options,payload){
   await currentPageTarget.revalidate(target);
   await assertInstalled();
   assertCurrent();
+  const key=await officialOpenKey(installEpoch,result.canonicalPageUrl);
+  const storage=api.storage.session;
+  const previous=(await storage.get(key))[key]??null;
+  if(previous!==(payload.retryUnknown??null))
+    throw fail('E_OUTCOME_UNKNOWN','原站打开状态已变化，请重新识别并核对 Chrome 标签页');
+  assertCurrent();
   // Chrome can reorder dictionary keys when transporting injected arguments.
-  const binding={url:target.url,nonce:watchNonce,deadline:Date.now()+1000,
+  const binding={url:target.url,nonce:watchNonce,id:opening.id,deadline:Date.now()+1800,
     snapshot:JSON.stringify(result.recognitionSnapshot),destination:result.canonicalPageUrl};
+  let reserved=false,keepUnknown=false,approvalWork,approvalOpen=true;
+  const approvalError=Promise.withResolvers();
+  opening.approve=(id,grant)=>{
+    if(id!==opening.id||approvalWork)return;
+    approvalWork=(async()=>{
+      await currentPageTarget.revalidate(target);
+      await assertInstalled();
+      if(!await api.permissions.contains({origins:[target.origin+'/*']}))
+        throw fail('E_VIDEO_SITE_ACCESS','网站访问权限已变化');
+      assertCurrent();
+      if(!approvalOpen)return;
+      reserved=true;
+      await storage.set({[key]:opening.id});
+      assertCurrent();
+      if(!approvalOpen||Date.now()>=binding.deadline)
+        throw fail('E_DOCUMENT_STALE','原站打开请求已过期，请重新识别');
+      // This is the commit point. Stop cannot recall a grant already posted
+      // to the renderer, and the matching receipt is still due to the tool.
+      grant();
+      opening.committed=true;
+    })().catch(error=>approvalError.resolve(error));
+  };
   const observed=Promise.withResolvers();
   const onCreated=details=>{
-    if(details.sourceTabId===target.tabId&&details.sourceFrameId===0&&
+    if(opening.committed&&details.sourceTabId===target.tabId&&details.sourceFrameId===0&&
        details.url===binding.destination&&Number.isSafeInteger(details.tabId)&&details.tabId!==target.tabId)
       observed.resolve(true);
   };
   created.addListener(onCreated);
   let timer;
-  const timedOut=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2200);});
+  const timedOut=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2600);});
+  const cancelled=Promise.withResolvers();
+  const onAbort=()=>cancelled.resolve(signal.reason);
+  signal.addEventListener('abort',onAbort,{once:true});
   try{
     let rows;
     try{
-      rows=await Promise.race([timedOut,api.scripting.executeScript({
+      rows=await Promise.race([timedOut,cancelled.promise,approvalError.promise,api.scripting.executeScript({
         target:{tabId:target.tabId,documentIds:[target.documentId]},
         world:'ISOLATED',func:pageVideoSVIP,args:['open-official',site,binding]})]);
-    }catch{throw fail('E_OUTCOME_UNKNOWN','原站打开结果未知，请核对 Chrome 标签页');}
+    }catch{
+      if(!opening.committed)throw fail('E_VIDEO_WATCH_UNAVAILABLE','Chrome 未执行原站打开，请重新识别');
+    }
+    if(rows instanceof Error)throw rows;
     const receipt=rows?.find(row=>row.documentId===target.documentId&&row.frameId===0)?.result;
     if(receipt?.reason==='site-changed')throw fail('E_DOCUMENT_STALE','视频已变化，请重新识别');
-    if(receipt?.reason==='watch-unavailable')
+    if(!opening.committed||receipt?.reason==='watch-unavailable')
       throw fail('E_VIDEO_WATCH_UNAVAILABLE','暂时无法监听剧集切换，请重新识别后再打开原站');
-    if(receipt?.ok!==true||receipt.dispatched!==true||!await Promise.race([timedOut,observed.promise]))
+    if(receipt?.ok!==true||receipt.dispatched!==true||!await Promise.race([timedOut,observed.promise])){
+      keepUnknown=true;
       throw fail('E_OUTCOME_UNKNOWN','Chrome 未确认原站标签页，请核对实际结果');
+    }
     // This event proves a matching target exists. Chrome does not attribute it
     // to the individual window.open call when the target has no opener.
-    return {targetObserved:true};
+    // A lost Host-to-sandbox reply still requires a check after reopening.
+    // Leave this record until the same tool instance acknowledges delivery.
+    keepUnknown=true;
+    return {targetObserved:true,receipt:{id:opening.id,key}};
   }finally{
+    approvalOpen=false;
+    opening.approve=null;
     clearTimeout(timer);
+    signal.removeEventListener('abort',onAbort);
     created.removeListener(onCreated);
+    await approvalWork;
+    if(reserved&&!keepUnknown){
+      if(previous)await storage.set({[key]:previous}).catch(()=>{});
+      else await storage.remove(key).catch(()=>{});
+    }
   }
 }

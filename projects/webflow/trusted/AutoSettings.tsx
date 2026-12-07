@@ -54,8 +54,8 @@ export function WebflowAutoControls({webflowAuto,display,visible=true,noticeView
 
 const workspaceTabs=[['overview','概览'],['scripts','脚本'],['history','记录'],['diagnostics','诊断']] as const;
 type WorkspaceNavigation={selected:string;blocked:boolean;select:(key:string)=>void};
-function WebflowNavigation({selected,blocked,select,tabsRef}:WorkspaceNavigation&{tabsRef:React.Ref<HTMLDivElement>}){
- return <div ref={tabsRef} role="tablist" aria-label="Web Flow 主导航" className="webflow-main-tabs">
+function WebflowNavigation({selected,blocked,select,tabsRef,hidden}:WorkspaceNavigation&{tabsRef:React.Ref<HTMLDivElement>;hidden:boolean}){
+ return <div ref={tabsRef} role="tablist" aria-label="Web Flow 主导航" className="webflow-main-tabs" hidden={hidden}>
   {workspaceTabs.map(([key,label],index)=><button key={key} type="button" role="tab" id={'webflow-tab-'+key}
    aria-selected={selected===key} aria-controls={key==='diagnostics'?'webflow-runtime-diagnostics':'sidebar-tool-frame'}
    tabIndex={selected===key?0:-1} aria-disabled={blocked&&key!=='diagnostics'&&selected!==key||undefined}
@@ -527,7 +527,6 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,hidden=false
   refresh();
   return ()=>{request.current++;edits.current++;locked.current=false;};
  },[refresh]);
- if(hidden)return null;
  const task=snapshot?.tasks.find(row=>row.taskId===draft.taskId);
  const edit=(patch:Partial<typeof draft>)=>{
   invalidate();setError('');setDraft(current=>({...current,...patch}));
@@ -889,7 +888,7 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,hidden=false
  const pendingShownInDiagnostics=mainDiagnostics&&session?.pendingAuto&&diagnostic.snapshot?.requests.some(row=>
   row.requestId===session.requestId&&(row.state==='pending'||row.state==='pending-approval'));
  return <>
-  <section className="od-stack" aria-label="Web Flow 运行状态" style={{gap:'var(--space-1)',padding:'var(--space-2) var(--od-page-gutter)',marginInline:'calc(0px - var(--od-page-gutter))',background:'var(--od-paper)',borderBottom:'1px solid var(--od-line)'} as React.CSSProperties}>
+  <section className="od-stack" aria-label="Web Flow 运行状态" hidden={hidden} style={{gap:'var(--space-1)',padding:'var(--space-2) var(--od-page-gutter)',marginInline:'calc(0px - var(--od-page-gutter))',background:'var(--od-paper)',borderBottom:'1px solid var(--od-line)'} as React.CSSProperties}>
    <div className="od-toolbar" style={{flexWrap:'wrap',gap:'var(--space-2)',minWidth:0}}>
     <div style={{flex:'1 1 145px',minWidth:0,overflowWrap:'anywhere'}}>
      <strong className="od-field-label" role="status" aria-live="polite">
@@ -930,11 +929,11 @@ export function WebflowAutoSettings({webflowAuto=null,compact=false,hidden=false
    </div>}
    {!panelOpen&&feedback}
   </section>
-  {navigation&&<WebflowNavigation {...navigation} tabsRef={workspaceTabsRef}/>}
-  {navigation&&!drawerRoute&&<div className="webflow-diagnostic-scroll" hidden={route?.entry!=='main'}>
+  {navigation&&<WebflowNavigation {...navigation} tabsRef={workspaceTabsRef} hidden={hidden}/>}
+  {navigation&&!drawerRoute&&<div className="webflow-diagnostic-scroll" hidden={hidden||route?.entry!=='main'}>
    {route?.entry==='main'?diagnosticContent:<div role="tabpanel" id="webflow-runtime-diagnostics" aria-labelledby="webflow-tab-diagnostics"/>}
   </div>}
-  <WebflowRuntimePanel open={panelOpen} onClose={closePanel} onEscape={drawerRoute?backFromDiagnostics:undefined}
+  <WebflowRuntimePanel open={panelOpen&&!hidden} onClose={closePanel} onEscape={drawerRoute?backFromDiagnostics:undefined}
    title={drawerRoute?'事件与诊断':'运行与授权'}>
    <div hidden={Boolean(drawerRoute)}>{content}</div>
    {drawerRoute&&diagnosticContent}

@@ -7,6 +7,7 @@ import {validateChatGPTTaskRequest,FIXED_PAGE_TASK_ID,BAIDU_TASK_ID,
   validateWebFlowTaskIntent,validateWebFlowTaskIntentV2} from './chatgpt-task-request.js';
 import {WEBFLOW_AUTO_GRANTS_KEY,LEGACY_AUTO_SOURCE_ORIGIN,normalizeAutoScope,prepareAutoParameterPolicy} from '../../projects/webflow/src/auto-grants.js';
 import {WEB_TASK_PROTOCOL} from '../page-events/web-task-contract.js';
+import {isWebFlowV2DraftOnceScope} from './webflow-v2-entry.js';
 import {registeredSiteRegistry} from '../page-events/site-catalog.js';
 import {permissionPattern} from '../environment.js';
 import {issueWorkflowScope} from '../../projects/webflow/trusted/issue-workflow-authorization.js';
@@ -655,7 +656,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     }
     if(!source){checked();bridgeSource=null;return {session:null,receipt:null,history:[],listener:notCurrent,work:{state:'idle'}};}
     await bounded(assertSource(source));trustedSettings();
-    const historyReply=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'history',sourceUrl:source.url}));
+    const historyReply=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'history',sourceUrl:source.url,reviewSource:source}));
     if(historyReply?.ok!==true||!Array.isArray(historyReply.data))
       throw fail(historyReply?.error?.code||'E_WEB_TASK_UNKNOWN',historyReply?.error?.message||'原后台请求记录未确认，请查询后再处理');
     // Restored tabs can have a new tab/document ID. Historical rows remain
@@ -747,7 +748,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
   };
   const controlBridge=async(value,event)=>{
     if(!event)throw fail('E_WEBFLOW_GESTURE','缺少可信用户手势');trustedSettings(event);
-    if(!value||!['fields','prepare','approve-once','approve-range','run','cancel','adopt','view','preapprove'].includes(value.action)||
+    if(!value||!['fields','prepare','approve-once','approve-draft-once','approve-range','run','cancel','adopt','view','preapprove'].includes(value.action)||
       !validChatGPTBridgeSource(value.source))throw fail('E_BRIDGE_SCHEMA','侧栏操作无效');
     const source=value.source;
     const contextEpoch=bridgeContextEpoch,epoch=captureEpoch();
@@ -758,6 +759,17 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     };
     checked();
     await assertSource(source);checked();
+    if(value.action==='approve-draft-once'){
+      const reply=await api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'approve-draft-once',source,
+        requestId:value.requestId,cardRevision:value.cardRevision});
+      if(reply?.ok!==true||reply.data?.requestId!==value.requestId||reply.data?.ready!==true)
+        throw fail(reply?.error?.code||'E_WEBFLOW_HANDOFF_UNKNOWN',
+          reply?.error?.message||'本次拟稿启动回执尚未确认，请查询原请求');
+      checked();
+      approvalFact(source,value.requestId,'approval-ack','confirmed');
+      approvalFact(source,value.requestId,'handoff-ack','confirmed');
+      return readBridgeState();
+    }
     if(value.action==='approve-range'){
       const pending=value.pendingAuto;
       if(!pending?.candidate||!pending.scope)throw fail('E_BRIDGE_CONTEXT','缺少本轮待批准范围');
@@ -766,6 +778,8 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       const {intent,candidate}=await assertIntent(source,message);
       checked();
       const v2=JSON.parse(pending.candidate.text).protocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
+      if(v2&&isWebFlowV2DraftOnceScope(pending.scope))
+        throw fail('E_WEBFLOW_V2_DENIED','请在原请求审阅卡确认仅本次拟稿');
       if(v2&&value.parameterPolicy!==undefined)
         throw fail('E_WEBFLOW_V2_DENIED','V2 仅允许本次明确审批，不能授予持续关键词授权');
       const review=await prepareAutoGrant({...pending.scope,...(value.parameterPolicy!==undefined?{parameterPolicy:value.parameterPolicy}:{})});

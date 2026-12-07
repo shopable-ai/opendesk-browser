@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import {createCloudConnection} from '../../src/cloud-control/connection.js';
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
-test('cloud recovery reuses its alarm only while hosting or unpairing needs it',async t=>{
+test('cloud recovery reuses its alarm for hosting, pending pause ACK and unpairing',async t=>{
   const name='opendesk.cloud.recover.v1',calls=[];
-  let config,alarm={name};
+  let config,alarm={name},reachable=false,retries=0;
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   const api={alarms:{onAlarm:{addListener(){}},async get(key){assert.equal(key,name);return alarm;},
     async create(key,options){assert.equal(key,name);calls.push(['create',options]);alarm={name};},
     async clear(key){assert.equal(key,name);calls.push(['clear']);alarm=undefined;}}};
   class Socket{close(){this.onclose?.();}}
   const service={read:async()=>config,attachConnection(){},connection(){},
+    async retrySuspension(){retries++;if(reachable)config={...config,remoteSuspension:'confirmed'};},
     async post(){assert.equal(config.enabled,true);return {providerId:'p',expiresAt:Date.now()+30000,ticket:'ticket'};}};
   const connection=createCloudConnection({api,service,Socket});t.after(()=>connection.stop());
   await settle();
@@ -21,6 +22,11 @@ test('cloud recovery reuses its alarm only while hosting or unpairing needs it',
   assert.deepEqual(calls,[['clear'],['create',{periodInMinutes:0.5}]]);
   connection.stop();await settle();assert.ok(alarm,'a pending unpair still needs recovery after Stop');
   config=undefined;await connection.start();assert.equal(alarm,undefined);
+  config={enabled:false,remoteSuspension:'pending'};
+  connection.stop();await settle();assert.ok(alarm,'a pending pause still needs recovery after Stop');
+  await connection.start();assert.ok(alarm);assert.equal(retries,1);
+  reachable=true;
+  await connection.start();assert.equal(retries,2);assert.equal(alarm,undefined);
   config={enabled:true,url:'https://provider.example',providerId:'p'};await connection.start();assert.ok(alarm);
   config={enabled:false};connection.stop();await settle();assert.equal(alarm,undefined);
 });

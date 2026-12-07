@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "GrayDove",
   "short_name": "GrayDove",
-  "version": "2.0.8",
-  "version_name": "v2.0.8",
+  "version": "2.0.9",
+  "version_name": "v2.0.9",
   "description": "Reduce repetitive web work with installed browser automation tasks, and customize websites with JavaScript.",
   "minimum_chrome_version": "138",
   "permissions": [

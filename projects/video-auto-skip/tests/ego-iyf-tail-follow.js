@@ -11,14 +11,23 @@ const original = series + '?id=nWwHoSxqG04';
 const next = series + '?id=fanqXazJzVZ';
 const selector = 'aa-videoplayer vg-player#main-player > video#video_player';
 const prefix = '[连播助手][片尾]';
+const diagnosticPrefix = '[连播助手][诊断]';
+const debugKey = 'opendesk.video-auto-skip.debug';
 const fields = new Set(['decision', 'episode', 'time', 'duration', 'start', 'end', 'id', 'from', 'to', 'reason', 'source', 'ruleKind', 'entry', 'previous', 'landed']);
 const report = {original, next, version: options.version, revision: options.revision, seconds: options.seconds, nativeEvidence: options.nativeEvidence, observedAt: new Date().toISOString(), decisions: [], media: []};
-let runtimeEnabled = false, probeInstalled = false;
+let runtimeEnabled = false, probeInstalled = false, previousDebugFlag;
 
 async function collectDecisions() {
   for (const {method, params} of await page.events()) {
-    if (method !== 'Runtime.consoleAPICalled' || params.args?.[0]?.value !== prefix) continue;
+    if (method !== 'Runtime.consoleAPICalled') continue;
+    const tag = params.args?.[0]?.value;
     const detail = params.args[1];
+    if (tag === diagnosticPrefix && typeof detail?.value === 'string') {
+      const row = JSON.parse(detail.value);
+      if (row.kind === 'outro' && row.decision) report.decisions.push({...row, at: params.timestamp});
+      continue;
+    }
+    if (tag !== prefix) continue;
     if (typeof detail?.value === 'string') {
       report.decisions.push({...JSON.parse(detail.value), at: params.timestamp});
       continue;
@@ -46,6 +55,11 @@ try {
   await page.cdp('Runtime.enable');
   runtimeEnabled = true;
   await page.events(); // Exclude entries buffered before this run.
+  previousDebugFlag = await page.evaluate(key => {
+    const before = sessionStorage.getItem(key);
+    sessionStorage.setItem(key, '1');
+    return before;
+  }, debugKey);
   // iYF restores scroll on reload; the floating layout may leave the main player unbound.
   await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
   await page.reload({timeout: 20000});
@@ -153,6 +167,11 @@ try {
     window.__odTailFollowProbe?.stop();
     delete window.__odTailFollowProbe;
   }).catch(() => {});
+  if (previousDebugFlag !== undefined) await page.evaluate(({key, before}) => {
+    if (sessionStorage.getItem(key) !== '1') return;
+    if (before === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, before);
+  }, {key: debugKey, before: previousDebugFlag}).catch(() => {});
   if (runtimeEnabled) await page.cdp('Runtime.disable').catch(() => {});
   await writeFile(options.output, JSON.stringify(report, null, 2));
   console.log({result:report.result, error:report.error, episodes:report.episodes,

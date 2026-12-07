@@ -15,11 +15,11 @@ export async function runNativeR9({c, page, media, appRead, openApp, closePanel,
     const r = n => n.getBoundingClientRect();
     const shown = n => n && r(n).width > 0 && r(n).height > 0;
     const main = document.querySelector('.vas');
-    const ids = ['intro-start','intro-end','outro-start','outro-end','rule-intro','rule-outro','rule-next','window-range','save','cancel'];
+    const ids = ['intro-start','intro-end','outro-start','outro-end','outro-duration','rule-intro','rule-outro','rule-next','window-range','save','cancel'];
     return {width: innerWidth, scrollWidth: Math.max(document.documentElement.scrollWidth, main.scrollWidth),
       clipped: ids.filter(id => shown(el(id)) && (r(el(id)).left < 0 || r(el(id)).right > innerWidth)),
       start: el('outro-start').value, end: el('outro-end').value || el('outro-end').placeholder,
-      context: el('context').textContent, match: el('tail-match').textContent, save: el('save').textContent,
+      duration: el('outro-duration').value, context: el('context').textContent, match: el('tail-match').textContent, save: el('save').textContent,
       saveDisabled: el('save').disabled, discard: shown(el('cancel')), action: el('action').textContent,
       feedback: el('feedback').textContent, viewport: el('window-range').value,
       saveButtons: [...main.querySelectorAll('button')].filter(n => shown(n) && ['保存设置','已保存','正在保存…'].includes(n.textContent)).length};
@@ -46,7 +46,7 @@ export async function runNativeR9({c, page, media, appRead, openApp, closePanel,
       width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
     return seen;
   };
-  const tail = (s, start) => s.start === start && s.end === (start === '43:30' ? '45:00' : '48:00');
+  const tail = (s, start) => s.start === start && s.end === 'End';
   await check('r9-360-initial', async () => {
     assert.equal((await contexts()).length, 1);
     report.originalPanel = await panelSize();
@@ -92,7 +92,7 @@ export async function runNativeR9({c, page, media, appRead, openApp, closePanel,
     await type('outro-start', '43:30');
     await type('outro-end', 'End');
     await key(side(), 'Enter', 13);
-    await observe(s => tail(s, '43:30') && s.discard && !s.saveDisabled && s.match.includes('待保存') && s.match.includes('01:30'));
+    await observe(s => tail(s, '43:30') && s.discard && !s.saveDisabled && s.match.includes('未保存') && s.duration === '01:30');
     return {dragged: dragged.start, pending: await screenshot('360-pending', 360)};
   });
   await check('r9-save-receipt', async () => {
@@ -106,10 +106,10 @@ export async function runNativeR9({c, page, media, appRead, openApp, closePanel,
     await openPanel();
     assert.notEqual((await contexts())[0].documentId, closed);
     await openApp();
-    const reopened = await observe(s => tail(s, '43:30') && s.match.includes('01:30') && s.match.includes('已保存') && !s.discard);
+    const reopened = await observe(s => tail(s, '43:30') && s.duration === '01:30' && s.match.includes('当前生效') && !s.discard);
     await c.send('Page.navigate', {url: nextUrl}, page.session);
     await wait(async () => {const v = await media(); return v?.episode === 2 && v.duration === 2880 && v.ready >= 2;});
-    const inherited = await observe(s => tail(s, '46:30') && s.match.includes('01:30') && !s.discard);
+    const inherited = await observe(s => tail(s, '46:30') && s.duration === '01:30' && !s.discard);
     return {reopened, inherited, installed: await verifyInstalled()};
   });
   await check('r9-320-operable-and-discard', async () => {

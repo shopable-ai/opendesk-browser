@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {openVideoSVIPOfficial,pageVideoSVIP,requestVideoSVIP} from '../../projects/video-svip/trusted/host.js';
+import {acknowledgeVideoSVIPOpen,getVideoSVIPOpenOutcome,openVideoSVIPOfficial,pageVideoSVIP,requestVideoSVIP} from '../../projects/video-svip/trusted/host.js';
 import {VIDEO_SVIP_CAPABILITY,VIDEO_SVIP_ID,VIDEO_SVIP_SITES,
   videoSVIPSiteFor} from '../../projects/video-svip/trusted/policy.js';
 import {admitsOfficialVideoSVIP,VIDEO_SVIP_MARKET_ID} from '../../projects/video-svip/trusted/admission.js';
@@ -54,8 +54,9 @@ function fixture(url=urls.tencent,doc=mockDocument()){
  const top={frameId:0,documentId:'top-0001',url,documentLifecycle:'active'};
  const target={status:'available',tabId:41,windowId:2,frameId:0,documentId:top.documentId,
    url,origin:new URL(url).origin};
- const calls=[],tabs=[],listeners=new Set();
+ const calls=[],tabs=[],listeners=new Set(),saved={};
  const state={allowed:true,stale:false,installed:true,watching:true,created:true,doc,url,frames:[top],onCall:null,afterRead:null};
+ const opening={id:globalThis.crypto.randomUUID(),abort:new AbortController(),committed:false,approve:null};
  const window={open(url,name,features){
    assert.equal(name,'_blank');
    if(state.created){
@@ -65,6 +66,8 @@ function fixture(url=urls.tencent,doc=mockDocument()){
    return null;
  }};
  const api={
+   storage:{session:{get:async key=>({[key]:saved[key]}),set:async values=>Object.assign(saved,values),
+     remove:async key=>{delete saved[key];}}},
    permissions:{contains:async()=>state.allowed},
    webNavigation:{getAllFrames:async()=>state.frames,onCreatedNavigationTarget:{
      addListener:listener=>listeners.add(listener),removeListener:listener=>listeners.delete(listener)}},
@@ -75,15 +78,28 @@ function fixture(url=urls.tencent,doc=mockDocument()){
      assert.strictEqual(req.func,pageVideoSVIP);
      if(!state.allowed)throw Error('Missing host permission');
      if(state.onCall)await state.onCall(req,calls.length);
-     const result=await inPage(state.doc,state.url,()=>{
+     const result=await inPage(state.doc,state.url,async()=>{
        if(req.args[0]!=='open-official')return req.func(...req.args);
        const observerKey='__opendeskSVIPObserver_v2',previous=globalThis[observerKey];
-       globalThis[observerKey]=state.watching?new Map([[watchNonce,{isReady:()=>true}]]):undefined;
+       const watch={isReady:()=>true,requestOpen:id=>new Promise(resolve=>{
+         const signal=opening.abort.signal;
+         const finish=granted=>{
+           signal.removeEventListener('abort',onAbort);resolve(granted);
+         };
+         const onAbort=()=>finish(false);
+         if(signal.aborted){onAbort();return;}
+         signal.addEventListener('abort',onAbort,{once:true});
+         const grant=()=>finish(true);
+         if(state.approval)state.approval(()=>opening.approve?.(id,grant),finish);
+         else if(opening.approve)opening.approve(id,grant);
+         else finish(false);
+       })};
+       globalThis[observerKey]=state.watching?new Map([[watchNonce,watch]]):undefined;
        const copied=JSON.parse(JSON.stringify(req.args,(_key,value)=>
          value&&typeof value==='object'&&!Array.isArray(value)
            ?Object.fromEntries(Object.entries(value).sort(([left],[right])=>left.localeCompare(right)))
            :value));
-       try{return req.func(...copied);}
+       try{return await req.func(...copied);}
        finally{
          if(previous===undefined)delete globalThis[observerKey];
          else globalThis[observerKey]=previous;
@@ -93,18 +109,18 @@ function fixture(url=urls.tencent,doc=mockDocument()){
      return [{frameId:0,documentId:target.documentId,result}];
    }}
  };
- const options={api,watchNonce,tool:{id:VIDEO_SVIP_ID,capabilities:[VIDEO_SVIP_CAPABILITY]},
+ const options={api,watchNonce,opening,installEpoch:'test-install',tool:{id:VIDEO_SVIP_ID,capabilities:[VIDEO_SVIP_CAPABILITY]},
    currentPageTarget:{capture:()=>({...target}),revalidate:async()=>{
      if(state.stale)throw Object.assign(Error('document changed'),{code:'E_DOCUMENT_STALE'});
      return {...target};
    }},
-   assertCurrent:()=>{},assertInstalled:async()=>{
+   assertCurrent:()=>opening.abort.signal.throwIfAborted(),assertInstalled:async()=>{
      if(!state.installed)throw Object.assign(Error('revoked'),{code:'E_TOOL_CHANGED'});
    }};
  return {options,calls,state,target,top,tabs,listeners};
 }
 
-test('R0.3 package capability and official catalog are bound to one source',async()=>{
+test('Video SVIP remains a standalone package without offline distribution',async()=>{
  const config=JSON.parse(await read('tool.config.json'));
  assert.equal(config.id,VIDEO_SVIP_ID);
  assert.equal((await createSidebarToolPackage('projects/video-svip')).version,config.version);
@@ -112,8 +128,7 @@ test('R0.3 package capability and official catalog are bound to one source',asyn
  assert.deepEqual(config.files,{html:'src/index.html',css:'src/style.css',js:'src/main.js'});
  const catalog=JSON.parse(await readFile(new URL('../../official-tools/catalog.json',import.meta.url),'utf8'));
  const entries=validateOfficialSourceCatalog(catalog).tools.filter(row=>row.id===VIDEO_SVIP_ID);
- assert.equal(entries.length,1);
- assert.equal(entries[0].project,'projects/video-svip');
+ assert.equal(entries.length,0);
  assert.equal(officialSourceProjectPath(VIDEO_SVIP_ID),'projects/video-svip');
  assert.equal(catalog.tools.some(row=>row.id==='video-pass'),false);
 });
@@ -124,7 +139,9 @@ test('opening uses a freshly recognized official URL and refuses stale or revoke
  const {options:env,state,tabs}=options;
  const {contentRevision:revision}=await requestVideoSVIP({...env,operation:'videoSVIP.inspect'});
  await assert.rejects(openVideoSVIPOfficial(env,{revision,url:'https://example.org/'}),{code:'E_SCHEMA'});
- assert.deepEqual(await openVideoSVIPOfficial(env,{revision}),{targetObserved:true});
+ const opened=await openVideoSVIPOfficial(env,{revision});
+ assert.equal(opened.targetObserved,true);
+ assert.equal(await acknowledgeVideoSVIPOpen(env.api,opened.receipt),true);
  assert.deepEqual(tabs,[{url:'https://www.bilibili.com/zh-Hans/bangumi/play/ep3854821',features:'noopener,noreferrer'}]);
  state.doc=mockDocument({title:'同一地址的新作品'});
  await assert.rejects(openVideoSVIPOfficial(env,{revision}),{code:'E_DOCUMENT_STALE'});
@@ -144,6 +161,93 @@ test('a dispatched renderer call without a matching Chrome navigation receipt is
  await assert.rejects(openVideoSVIPOfficial(options,{revision}),{code:'E_OUTCOME_UNKNOWN'});
  assert.deepEqual(tabs,[]);
  assert.equal(listeners.size,0);
+ const marker=await getVideoSVIPOpenOutcome(options.api,options.installEpoch,urls.bilibili);
+ assert.equal(marker,options.opening.id);
+ state.created=true;
+ options.opening.id=globalThis.crypto.randomUUID();
+ options.opening.committed=false;
+ await assert.rejects(openVideoSVIPOfficial(options,{revision}),{code:'E_OUTCOME_UNKNOWN'});
+ await assert.rejects(openVideoSVIPOfficial(options,{revision,retryUnknown:true}),{code:'E_SCHEMA'});
+ assert.equal(tabs.length,0);
+ const opened=await openVideoSVIPOfficial(options,{revision,retryUnknown:marker});
+ assert.equal(opened.targetObserved,true);
+ assert.equal(tabs.length,1);
+ assert.notEqual(opened.receipt.id,marker);
+ assert.equal(await getVideoSVIPOpenOutcome(options.api,options.installEpoch,urls.bilibili),opened.receipt.id,
+   'an undelivered sandbox receipt must survive reopening');
+ options.opening.id=globalThis.crypto.randomUUID();
+ options.opening.committed=false;
+ await assert.rejects(openVideoSVIPOfficial(options,{revision,retryUnknown:marker}),{code:'E_OUTCOME_UNKNOWN'});
+ assert.equal(await acknowledgeVideoSVIPOpen(options.api,{...opened.receipt,id:marker}),false);
+ assert.equal(await getVideoSVIPOpenOutcome(options.api,options.installEpoch,urls.bilibili),opened.receipt.id);
+ assert.equal(await acknowledgeVideoSVIPOpen(options.api,opened.receipt),true);
+ assert.equal(await getVideoSVIPOpenOutcome(options.api,options.installEpoch,urls.bilibili),null);
+ await assert.rejects(openVideoSVIPOfficial(options,{revision,retryUnknown:opened.receipt.id}),{code:'E_OUTCOME_UNKNOWN'});
+ assert.equal(tabs.length,1);
+ assert.equal((await openVideoSVIPOfficial(options,{revision})).targetObserved,true);
+ assert.equal(tabs.length,2);
+});
+
+test('cancelling a retry while its reservation is being saved preserves the old unknown',async()=>{
+ const {options,tabs}=fixture();
+ const {contentRevision:revision,canonicalPageUrl}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ const first=await openVideoSVIPOfficial(options,{revision});
+ const storage=options.api.storage.session;
+ const set=storage.set;
+ const reserved=Promise.withResolvers(),release=Promise.withResolvers();
+ const retryId=globalThis.crypto.randomUUID();
+ options.opening.id=retryId;options.opening.committed=false;
+ storage.set=async values=>{
+   await set(values);
+   if(Object.values(values)[0]===retryId){reserved.resolve();await release.promise;}
+ };
+ const work=openVideoSVIPOfficial(options,{revision,retryUnknown:first.receipt.id});
+ await reserved.promise;
+ options.opening.abort.abort(Object.assign(Error('stopped'),{code:'E_VIDEO_OPEN_CANCELLED'}));
+ release.resolve();
+ await assert.rejects(work,{code:'E_VIDEO_OPEN_CANCELLED'});
+ assert.equal(tabs.length,1);
+ assert.equal(await getVideoSVIPOpenOutcome(options.api,options.installEpoch,canonicalPageUrl),first.receipt.id);
+ assert.equal((await storage.get(first.receipt.key))[first.receipt.key],first.receipt.id);
+});
+
+test('Stop cancels an injection held before the renderer can ask for approval',async()=>{
+ const {options,state,tabs,listeners}=fixture();
+ const {contentRevision:revision,canonicalPageUrl}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ const held=Promise.withResolvers(),release=Promise.withResolvers(),returned=Promise.withResolvers();
+ state.onCall=async request=>{
+   if(request.args[0]!=='open-official')return;
+   held.resolve();await release.promise;
+ };
+ state.afterRead=request=>{if(request.args[0]==='open-official')returned.resolve();};
+ const result=openVideoSVIPOfficial(options,{revision});
+ await held.promise;
+ options.opening.abort.abort(Object.assign(Error('stopped'),{code:'E_VIDEO_OPEN_CANCELLED'}));
+ await assert.rejects(result,{code:'E_VIDEO_OPEN_CANCELLED'});
+ release.resolve();await returned.promise;
+ assert.equal(options.opening.committed,false);
+ assert.deepEqual(tabs,[]);
+ assert.equal(listeners.size,0);
+ assert.equal(await getVideoSVIPOpenOutcome(options.api,options.installEpoch,canonicalPageUrl),null);
+});
+
+test('a grant already posted retains its matching receipt when the observer is stopped',async()=>{
+ const {options,state,tabs}=fixture();
+ const {contentRevision:revision}=await requestVideoSVIP({...options,operation:'videoSVIP.inspect'});
+ const reachedCommit=Promise.withResolvers(),releaseReceipt=Promise.withResolvers();
+ const execute=options.api.scripting.executeScript;
+ options.api.scripting.executeScript=async request=>{
+   const rows=await execute(request);
+   if(request.args[0]==='open-official'){reachedCommit.resolve();await releaseReceipt.promise;}
+   return rows;
+ };
+ const result=openVideoSVIPOfficial(options,{revision});
+ await reachedCommit.promise;
+ assert.equal(options.opening.committed,true);
+ state.watching=false;
+ releaseReceipt.resolve();
+ assert.equal((await result).targetObserved,true);
+ assert.equal(tabs.length,1);
 });
 
 test('opening rejects an episode change after host dispatch even if invalidation has not arrived',async()=>{

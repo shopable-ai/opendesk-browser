@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createSearchJourneyFixture} from './modern-search-journey-fixture.mjs';
 
 function respond(req, res, code, contentType, body) {
   const data = Buffer.from(body, 'utf8');
@@ -23,10 +24,16 @@ function fail(req, res, code, message) {
   json(req, res, code, {ok: false, status: code, message});
 }
 
-export function createDemoHttpServer() {
+export function createDemoHttpServer({searchFixture = createSearchJourneyFixture()} = {}) {
   return createServer(async (req, res) => {
-    const url = new URL(req.url || '/', 'http://127.0.0.1/');
     try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1:43111/');
+      const journey = searchFixture.handle(req.method, req.headers.host, url);
+      if (journey) {
+        if (journey.location) res.setHeader('Location', journey.location);
+        respond(req, res, journey.status, 'text/html; charset=utf-8', journey.body);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/__test__/echo') {
         const chunks = [];
         let length = 0;
@@ -97,7 +104,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     console.error('Usage: node examples/tasks/http-test-server.mjs [port]');
     process.exitCode = 1;
   } else {
-    createDemoHttpServer().listen(port, '127.0.0.1', () => {
+    // Optional Lab-owner startup registration, e.g. [{"id":"<fresh UUID>","scenario":"login"}].
+    const registrations = JSON.parse(process.env.OPENDESK_LAB_SEARCH_SESSIONS ?? '[]');
+    if (registrations.length && port !== 43111) throw Error('The search journey requires Lab port 43111');
+    const searchFixture = createSearchJourneyFixture(registrations, event => console.log(JSON.stringify(event)));
+    createDemoHttpServer({searchFixture}).listen(port, '127.0.0.1', () => {
       console.log('OpenDesk HTTP test: http://127.0.0.1:' + port + '/demo-form.html');
     });
   }

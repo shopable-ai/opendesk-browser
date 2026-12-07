@@ -62,6 +62,7 @@ function hostingAvailabilitySummary(status){
   if(!status.paired&&status.revocation==='confirmed')return '本机已停止；服务端撤销已确认。可重新配对提供者。';
   if(!status.paired)return '未配对提供者。云端托管是浏览器内置能力；请先安装任务，再配对并批准明确范围。';
   if(!status.enabled&&status.remoteSuspension==='pending')return '本地已停止执行，但提供者尚未确认暂停；外部请求可能继续排队。';
+  if(!status.enabled&&status.remoteSuspension==='confirmed')return '本机已停止接单，提供者已确认暂停。配对仍有效。';
   if(!status.enabled)return '已配对，托管已关闭。未启用任务授权，不会领取新任务。';
   if(!status.online)return '托管已启用，但提供者尚未连接。请检查网络和连接状态。';
   if(!status.reconciled)return '已连接提供者，正在对账；尚不能确认可执行。';

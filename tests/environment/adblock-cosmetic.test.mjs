@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ADBLOCK_COSMETIC_HOSTS,createAdblockCosmeticController}
   from '../../projects/adblock/trusted/cosmetic.js';
+import {initAdblockCosmetics} from '../../projects/adblock/trusted/page.js';
 
 class Element {
   constructor(tagName){
@@ -41,7 +42,7 @@ function fixture(url='https://javbus.com/'){
 const approved={enabled:true,host:'javbus.com'};
 
 test('cosmetic host policy is frozen and importable without a page document',()=>{
-  assert.deepEqual(ADBLOCK_COSMETIC_HOSTS,['javbus.com','www.javbus.com']);
+  assert.deepEqual(ADBLOCK_COSMETIC_HOSTS,['javbus.com','www.javbus.com','www.iyf.tv']);
   assert.equal(Object.isFrozen(ADBLOCK_COSMETIC_HOSTS),true);
   assert.throws(()=>ADBLOCK_COSMETIC_HOSTS.push('evil.example'),TypeError);
 });
@@ -59,6 +60,61 @@ test('supported HTTP(S) pages get one fixed stylesheet across repeated apply',()
     assert.deepEqual(styles(),[style]);
     controller.dispose();
     assert.deepEqual(styles(),[]);
+  }
+});
+
+test('IYF fixed banner CSS is restricted to the approved playback route and clears on navigation or disable',()=>{
+  const enabled={enabled:true,host:'www.iyf.tv'};
+  const {location,controller,styles}=fixture('https://www.iyf.tv/play/series?id=episode');
+  assert.equal(controller.apply(enabled),true);
+  const [style]=styles();
+  assert.equal(style.textContent.split('\n').length,2);
+  assert.match(style.textContent,/\.video-player > \.dabf\.block-mt:has\(\.gg-tips-text\)/);
+  assert.match(style.textContent,/\.pggf > \.bl:has\(> \.dabf \.video-page-right \.gg-tips-text\)/);
+  assert.equal(controller.apply({...enabled,enabled:false}),false);
+  assert.deepEqual(styles(),[]);
+  assert.equal(controller.apply(enabled),true);
+
+  for(const url of ['https://www.iyf.tv/search','https://www.iyf.tv/play/',
+    'https://www.iyf.tv/play/series/other','http://www.iyf.tv/play/series',
+    'https://www.iyf.tv:8443/play/series','https://iyf.tv/play/series',
+    'https://www.iyf.tv.example.com/play/series']){
+    location.href=url;
+    assert.equal(controller.apply({...enabled,host:location.hostname}),false,url);
+    assert.deepEqual(styles(),[],url);
+  }
+});
+
+test('IYF same-document navigation drops fixed CSS before readback and preserves manual rules',async()=>{
+  for(const useNavigationApi of [true,false]){
+    const {document,location,styles}=fixture('https://www.iyf.tv/play/series?id=episode');
+    const doc=Object.assign(new EventTarget(),document,{querySelectorAll:()=>[]});
+    const win=Object.assign(new EventTarget(),{location,Event,Date,
+      setInterval:()=>1,clearInterval(){},setTimeout:()=>2,clearTimeout(){}});
+    win.top=win;
+    if(useNavigationApi)win.navigation=new EventTarget();
+    const snapshotReads=[];
+    const api={runtime:{id:'dev-extension',sendMessage:message=>message.type==='iyf-player'?
+      Promise.resolve({ok:true,data:{state:'waiting'}}):
+      new Promise(resolve=>snapshotReads.push(resolve))},
+    storage:{onChanged:{addListener(){},removeListener(){}}}};
+    const state={ok:true,data:{version:1,enabled:true,host:'www.iyf.tv',rules:[{selector:'#sponsor'}]}};
+    const instance=initAdblockCosmetics({api,doc,win});
+    try{
+      snapshotReads[0](state);
+      await Promise.resolve();
+      assert.match(styles()[0].textContent,/\.dabf/);
+      const oldRefresh=instance.refresh();
+      location.href='https://www.iyf.tv/search';
+      const source=win.navigation??win;
+      source.dispatchEvent(new Event(useNavigationApi?'currententrychange':'popstate'));
+      assert.equal(styles()[0].textContent,'#sponsor { display: none !important; }');
+      snapshotReads[1](state);
+      await oldRefresh;
+      snapshotReads[2](state);
+      await Promise.resolve();
+      assert.equal(styles()[0].textContent,'#sponsor { display: none !important; }');
+    }finally{instance.dispose();}
   }
 });
 

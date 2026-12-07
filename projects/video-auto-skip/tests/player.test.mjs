@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {setImmediate as drain} from 'node:timers/promises';
 import test from 'node:test';
+import {createPlaybackDiagnostics} from '../src/page/diagnostics.js';
 import {createPlayer} from '../src/page/player.js';
 import {isIyfBufferNudge} from '../src/page/iyf-player.js';
 
@@ -27,6 +28,10 @@ class Media {
   }
   get seekable() {
     return {length: this.ranges.length, start: i => this.ranges[i][0], end: i => this.ranges[i][1]};
+  }
+  get played() {
+    const ranges = this.playedRanges ?? [];
+    return {length: ranges.length, start: i => ranges[i][0], end: i => ranges[i][1]};
   }
   get buffered() {
     const ranges = this.bufferedRanges ?? [];
@@ -64,13 +69,16 @@ class Media {
   }
 }
 
-function setup(t, {rules = {}, media = new Media(), authorize, selectNext, navigate, iyf = false, onOutroDecision} = {}) {
+function setup(t, {rules = {}, media = new Media(), authorize, selectNext, navigate, iyf = false, onDiagnostic, readNativeIntro,
+    automaticSeekTimeoutMs, siteOwnsNext} = {}) {
   const statuses = [];
   const root = new Media();
   let binding;
   let seq = 0;
   const player = createPlayer({getBinding: () => binding, authorize: input => authorize ? authorize(input) : rules,
-    selectNext, navigate, onOutroDecision, acceptBufferNudge: iyf ? isIyfBufferNudge : undefined, onStatus: state => statuses.push(state)});
+    selectNext, navigate, onDiagnostic, readNativeIntro, automaticSeekTimeoutMs, siteOwnsNext,
+    acceptBufferNudge: iyf ? isIyfBufferNudge : undefined,
+    onStatus: state => statuses.push(state)});
   t.after(() => player.dispose());
   const bind = (video, context = {}) => {
     binding = {id: 'document-' + ++seq, media: video, root,
@@ -100,6 +108,175 @@ async function endNaturally(media) {
   await drain();
 }
 
+test('paused rule readback uses current authorized rules without requesting playback actions', async t => {
+  const rules = {intro: fixed(0, 20), introSource: 'episode', outro: tail(15), outroSource: 'series', next: true};
+  const {player, media, binding} = setup(t, {rules, navigate: () => assert.fail('paused readback navigated')});
+  media.time = 10;
+  assert.deepEqual(await player.observePausedRules(binding()), {
+    intro: {source: 'episode', rule: fixed(0, 20), interval: {start: 0, end: 20}},
+    outro: {source: 'series', rule: tail(15), interval: {start: 225, end: 240}},
+  });
+  rules.intro = fixed(5, 25);
+  player.refresh();
+  assert.deepEqual((await player.observePausedRules(binding())).intro.interval, {start: 5, end: 25});
+  assert.equal(media.currentTime, 10);
+  assert.equal(media.paused, true);
+  assert.deepEqual(media.writes, []);
+  assert.deepEqual(player.snapshot().playbackRecord.events, []);
+  assert.equal(player.snapshot().action, undefined);
+});
+
+test('paused rule readback discards results after media changes or authorization fails', async t => {
+  let pending = deferred();
+  const {player, bind, binding} = setup(t, {authorize: () => pending.promise});
+  const stale = player.observePausedRules(binding());
+  bind(new Media());
+  pending.resolve({intro: fixed(0, 20), introSource: 'episode'});
+  assert.equal(await stale, undefined);
+  pending = deferred();
+  const denied = player.observePausedRules(binding());
+  pending.reject(new Error('site permission removed'));
+  assert.equal(await denied, undefined);
+  assert.equal(player.snapshot().playbackRecord.rules, undefined);
+});
+
+test('playback records request and confirmed landing without a diagnostic observer', async t => {
+  const {player, media} = setup(t, {rules: {intro: fixed(0, 60), outro: tail(20), introSource: 'episode', outroSource: 'series'}});
+  await play(media);
+  const request = {type: 'seek-request', kind: 'intro', id: 1, time: 0, from: 0, to: 60, start: 0, trigger: 'startup'};
+  const rules = {intro: {source: 'episode', rule: fixed(0, 60), interval: {start: 0, end: 60}},
+    outro: {source: 'series', rule: tail(20), interval: {start: 220, end: 240}}};
+  assert.deepEqual(player.snapshot().playbackRecord, {firstTime: 0, events: [request], decisions: {intro: 'triggered'}, rules});
+  media.land(60.1);
+  const seeked = {type: 'seek-media', kind: 'intro', id: 1, landed: 60.1};
+  const confirmed = {type: 'seek-result', kind: 'intro', id: 1, time: 60.1, from: 0, to: 60, landed: 60.1, status: 'confirmed'};
+  const snapshot = player.snapshot().playbackRecord;
+  assert.deepEqual(snapshot, {firstTime: 0, events: [request, seeked, confirmed], decisions: {intro: 'confirmed'}, rules});
+  snapshot.events[0].to = -1;
+  snapshot.events.pop();
+  snapshot.decisions.intro = 'changed';
+  snapshot.rules.intro.interval.end = -1;
+  await tick(media, 61);
+  assert.deepEqual(player.snapshot().playbackRecord, {firstTime: 0, events: [request, seeked, confirmed,
+    {type: 'decision', kind: 'intro', time: 61, reason: 'past-end', start: 0},
+    {type: 'decision', kind: 'outro', time: 61, reason: 'before-start', start: 220}],
+  decisions: {intro: 'past-end', outro: 'before-start'}, rules});
+  await tick(media, 64.2);
+  assert.deepEqual(player.snapshot().playbackRecord.events.at(-1), {type: 'continuation', id: 1, kind: 'intro', time: 64.2});
+});
+
+test('playback history is bounded and resets on source, episode and retirement', async t => {
+  const {player, media, bind} = setup(t);
+  const oldSeeked = [...media.listeners.get('seeked')][0];
+  for (let time = 1; time <= 70; time++) media.drag(time);
+  const {events} = player.snapshot().playbackRecord;
+  assert.deepEqual(events, Array.from({length: 64}, (_, i) => ({type: 'other-seeked', time: i + 7, landed: i + 7})));
+
+  const source = new Media();
+  source.time = 80;
+  bind(source, {episodeKey: 'ep:1'});
+  media.drag(75);
+  oldSeeked({isTrusted: true});
+  assert.deepEqual(player.snapshot().playbackRecord, {firstTime: 80, events: [], decisions: {}});
+  source.drag(85);
+  assert.equal(player.snapshot().playbackRecord.events.length, 1);
+
+  bind(source, {episodeKey: 'ep:2'});
+  source.emit('seeked'); // A queued completion on the reused element has no new seek start.
+  assert.deepEqual(player.snapshot().playbackRecord, {firstTime: 85, events: [], decisions: {}});
+  source.drag(90);
+  source.emit('loadstart');
+  assert.deepEqual(player.snapshot().playbackRecord, {firstTime: null, events: [], decisions: {}});
+});
+
+test('iYF episode changes keep the prior unfinished request without attributing the route change to it', async t => {
+  const {player, media, bind} = setup(t, {rules: {intro: fixed(0, 60)}, siteOwnsNext: true});
+  bind(media, {episodeKey: 'ep:1', episode: '1'});
+  await play(media);
+  media.emit('seeking');
+  const next = new Media();
+  bind(next, {episodeKey: 'ep:2', episode: '2'});
+  const record = player.snapshot().playbackRecord;
+  assert.deepEqual(record.events, [{type: 'episode-change', from: '1', to: '2', time: 0}]);
+  assert.equal(record.previous.episode, '1');
+  assert.deepEqual(record.previous.events.map(event => [event.id, event.type, event.status]),
+    [[1, 'seek-request', undefined], [1, 'seek-result', 'unconfirmed']]);
+});
+
+test('an unknown intro stays fenced across A–B–A while the other rule and source can play', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const media = new Media();
+  media.currentSrc = 'source-a';
+  const {player, bind} = setup(t, {media, rules: {intro: fixed(0, 60), outro: fixed(100, 110)}});
+  await play(media);
+  media.emit('seeking');
+  t.mock.timers.tick(5000);
+  media.seeking = false;
+  media.emit('seeked');
+  await tick(media, 2);
+  const record = player.snapshot().playbackRecord;
+  assert.equal(record.decisions.intro, 'unconfirmed');
+  assert.deepEqual(record.events.filter(event => event.kind === 'intro').map(({type}) => type), ['seek-request', 'seek-result']);
+  assert.deepEqual(record.events[1], {type: 'seek-result', kind: 'intro', id: 1, time: 60, from: 0, to: 60,
+    status: 'unconfirmed', reason: 'seek-timeout'});
+  assert.equal(player.snapshot().action.state, 'unknown');
+  assert.deepEqual(media.writes, [60]);
+
+  media.pause();
+  media.currentSrc = 'source-b';
+  media.time = 0;
+  bind(media, {episodeKey: 'ep:1'});
+  await play(media);
+  media.land();
+  assert.deepEqual(media.writes, [60, 60]);
+
+  media.currentSrc = 'source-a';
+  media.time = 105;
+  bind(media, {episodeKey: 'ep:1'});
+  media.emit('seeked');
+  await drain();
+  assert.deepEqual(player.snapshot().playbackRecord, {firstTime: 105, events: [], decisions: {intro: 'unconfirmed'}});
+  assert.deepEqual(media.writes, [60, 60]);
+
+  media.pause();
+  media.time = 10;
+  await play(media);
+  await tick(media, 99);
+  await tick(media, 101);
+  assert.deepEqual(media.writes, [60, 60, 110]);
+  media.land();
+  assert.equal(player.snapshot().playbackRecord.decisions.intro, 'unconfirmed');
+  assert.equal(player.snapshot().action.state, 'confirmed');
+});
+
+test('a seekable intro works before duration arrives and corrections preserve the previous position and requested target', async t => {
+  const media = new Media();
+  media.duration = NaN;
+  const {player} = setup(t, {media, rules: {intro: fixed(0, 60), outro: tail(20)}});
+  await play(media);
+  assert.deepEqual(media.writes, [60]);
+  assert.equal(player.snapshot().playbackRecord.decisions.outro, 'duration-unavailable');
+
+  media.emit('seeking');
+  media.duration = 130;
+  media.ranges = [[0, 130]];
+  media.emit('durationchange');
+  const stale = player.snapshot();
+  assert.equal(stale.media.time, 0);
+  assert.equal(stale.media.timeStale, true);
+  assert.deepEqual(stale.playbackRecord.events.at(-1), {type: 'duration-change', previousDuration: null, duration: 130});
+  assert.equal(stale.playbackRecord.events.find(event => event.type === 'seek-request').to, 60);
+
+  media.seeking = false;
+  media.emit('seeked');
+  assert.equal(player.snapshot().media.time, 60);
+  assert.equal(player.snapshot().media.timeStale, undefined);
+  assert.equal(player.snapshot().action.state, 'confirmed');
+  await tick(media, 109);
+  await tick(media, 111);
+  assert.deepEqual(media.writes, [60, 130]);
+});
+
 test('a zero-start intro waits briefly for a seekable range', async t => {
   const media = new Media();
   media.ranges = [];
@@ -110,6 +287,124 @@ test('a zero-start intro waits briefly for a seekable range', async t => {
   await tick(media, 0.5);
   assert.deepEqual(media.writes, [60]);
   media.land();
+});
+
+test('an intro already entered at startup can skip when the target becomes seekable after three seconds', async t => {
+  const media = new Media();
+  media.ranges = [[0, 12]];
+  const {player, statuses} = setup(t, {media, rules: {intro: fixed(0, 42)}});
+  await play(media);
+  await tick(media, 3.1);
+  assert.deepEqual(media.writes, []);
+
+  media.ranges = [[0, 240]];
+  await tick(media, 3.3);
+  assert.deepEqual(media.writes, [42]);
+  media.land();
+  await tick(media, 43);
+
+  assert.deepEqual(player.snapshot().action, {id: 1, kind: 'intro', state: 'confirmed', from: 3.3, to: 42});
+  assert.equal(statuses.filter(status => status.action?.state === 'confirmed').length, 1);
+  assert.deepEqual(media.writes, [42]);
+  assert.equal(media.paused, false);
+});
+
+test('adding a zero-start intro after playback starts does not inherit the startup entry', async t => {
+  const {media, rules} = setup(t);
+  await play(media);
+  rules.intro = fixed(0, 42);
+  await tick(media, 3.3);
+  assert.deepEqual(media.writes, []);
+});
+
+test('late binding recognizes continuous startup playback from zero', async t => {
+  const media = new Media();
+  media.paused = false;
+  media.time = 0.9;
+  media.playedRanges = [[0, 0.9]];
+  const {player} = setup(t, {media, rules: {intro: fixed(0, 42)}});
+  await tick(media, 1.15);
+  assert.deepEqual(media.writes, [42]);
+  media.land();
+  assert.equal(player.snapshot().action?.state, 'confirmed');
+});
+
+test('an identified iYF intro overshoot seeks back to the saved endpoint once at the actual playback rate', async t => {
+  const media = new Media();
+  media.paused = false;
+  media.time = 50.2;
+  media.playbackRate = 2;
+  const native = {target: 50, settled: false};
+  const {player, statuses} = setup(t, {media, rules: {intro: fixed(0, 42)}, readNativeIntro: () => native});
+  await tick(media, 50.3);
+  assert.deepEqual(media.writes, []);
+  media.drag(50);
+  await tick(media, 50.45);
+  assert.deepEqual(media.writes, []);
+  native.settled = true;
+  await tick(media, 50.6);
+  assert.deepEqual(media.writes, [42]);
+  media.land();
+  await tick(media, 43);
+  await tick(media, 50.7);
+  assert.deepEqual(player.snapshot().playbackRecord.events.filter(event => event.type === 'native-intro'), [
+    {type: 'native-intro', kind: 'intro', time: 50.3, to: 50, status: 'waiting'},
+    {type: 'native-intro', kind: 'intro', time: 50.6, to: 50, status: 'settled'},
+  ]);
+  assert.deepEqual(player.snapshot().action, {id: 1, kind: 'intro', state: 'confirmed', from: 50.6, to: 42});
+  assert.equal(statuses.filter(status => status.action?.state === 'confirmed').length, 1);
+  assert.deepEqual(media.writes, [42]);
+  assert.equal(media.paused, false);
+  assert.equal(media.playbackRate, 2);
+});
+
+test('site intro recovery requires a saved zero-start rule with a different endpoint and a site marker', async t => {
+  for (const [rule, target] of [[null, 50], [fixed(5, 42), 50], [fixed(0, 50), 50], [fixed(0, 42), null]]) {
+    const media = new Media();
+    media.paused = false;
+    media.time = 50.2;
+    const {rules} = setup(t, {media, rules: {intro: rule}, readNativeIntro: () => target == null ? null : {target, settled: true}});
+    await tick(media, 50.6);
+    assert.deepEqual(media.writes, [], JSON.stringify({rule, target}));
+    rules.intro = fixed(0, 42);
+    await tick(media, 51);
+    assert.deepEqual(media.writes, [], 'Saving a rule cannot reopen the startup window');
+  }
+});
+
+test('a repeated no-rule decision is recorded once after the site seek settles', async t => {
+  const media = new Media();
+  media.paused = false;
+  media.time = 90;
+  const native = {target: 90, settled: false};
+  const {player} = setup(t, {media, readNativeIntro: () => native});
+  await tick(media, 92);
+  native.settled = true;
+  await tick(media, 93);
+  await tick(media, 94);
+  const {events} = player.snapshot().playbackRecord;
+  assert.deepEqual(events.filter(event => event.type === 'decision' && event.kind === 'intro'), [
+    {type: 'decision', kind: 'intro', reason: 'no-active-rule', time: 92},
+    {type: 'decision', kind: 'intro', reason: 'no-active-rule', time: 93, afterNativeIntro: true},
+  ]);
+  assert.deepEqual(media.writes, []);
+});
+
+test('late binding does not infer startup from a resume, a seek or earlier playback', async t => {
+  for (const [time, ranges] of [
+    [1.2, [[0.9, 1.2]]],
+    [1.2, [[0, 0.3], [0.9, 1.2]]],
+    [1.2, [[0, 12]]],
+    [8, [[0, 8]]],
+  ]) {
+    const media = new Media();
+    media.paused = false;
+    media.time = time;
+    media.playedRanges = ranges;
+    setup(t, {media, rules: {intro: fixed(0, 42)}});
+    await tick(media, time + 0.25);
+    assert.deepEqual(media.writes, [], JSON.stringify({time, ranges}));
+  }
 });
 
 test('saving invalidates an ended event waiting for rules', async t => {
@@ -380,17 +675,84 @@ for (const [mode, rule, from, to] of [
   assert.equal(statuses.filter(s => s.action?.state === 'confirmed' && s.action.kind === 'outro').length, 1);
 });
 
-test('outro diagnostics distinguish an invalid saved rule from a confirmed natural skip', async t => {
+function diagnosticFixture(enabled = '1') {
   const entries = [];
+  let now = 0;
+  const onDiagnostic = createPlaybackDiagnostics({
+    sessionStorage: {getItem: key => key === 'opendesk.video-auto-skip.debug' ? enabled : null},
+    performance: {timeOrigin: 100, now: () => ++now},
+    console: {debug(prefix, entry) {
+      assert.equal(prefix, '[连播助手][诊断]');
+      entries.push(JSON.parse(entry));
+    }},
+  });
+  return {entries, onDiagnostic};
+}
+
+test('diagnostics are opt-in, accept blocked session storage and stop at the document limit', () => {
+  const {onDiagnostic: off} = diagnosticFixture(null);
+  assert.equal(off, undefined);
+  assert.equal(createPlaybackDiagnostics({get sessionStorage() { throw Error('blocked'); }}), undefined);
+  const {entries, onDiagnostic} = diagnosticFixture();
+  for (let i = 0; i < 250; i++) onDiagnostic(null, 'event');
+  assert.equal(entries.length, 201);
+  assert.equal(entries.at(-1).event, 'log-limit');
+});
+
+test('intro diagnostics distinguish no rule from waiting for iYF then correlate the seek and later media movement', async t => {
+  const {entries, onDiagnostic} = diagnosticFixture();
+  const rules = {};
+  let native = {settled: false, target: 50};
+  const {media, bind} = setup(t, {rules, onDiagnostic, readNativeIntro: () => native});
+  bind(media, {episode: '201', title: 'Private title', line: 'https://example.com/private'});
+  await play(media);
+  await tick(media, 0.2);
+  await tick(media, 0.4);
+  assert.deepEqual(entries.filter(e => e.kind === 'intro').map(e => e.decision), ['no-active-rule']);
+  assert.deepEqual(media.writes, []);
+
+  rules.intro = fixed(0, 144);
+  rules.introSource = 'episode';
+  bind(media, {episode: '200'});
+  media.drag(50);
+  await drain();
+  await tick(media, 50.4);
+  assert.deepEqual(entries.filter(e => e.kind === 'intro' && e.episode === 200).map(e => e.decision), ['waiting-for-native-intro']);
+  assert.deepEqual(media.writes, []);
+  native = {...native, settled: true};
+  await tick(media, 51);
+  media.land();
+  assert.deepEqual(media.writes, [144]);
+  const request = entries.find(e => e.event === 'seek-request');
+  const result = entries.find(e => e.event === 'seek-result');
+  assert.equal(request.entry, 'seek-entry');
+  assert.equal(request.source, 'episode');
+  assert.equal(request.to, 144);
+  assert.equal(result.id, request.id);
+  assert.equal(result.media, request.media);
+  assert.equal(result.document, request.document);
+  assert.equal(result.landed, 144);
+  assert.equal(result.decision, 'confirmed');
+  assert.ok(result.ms > request.ms);
+  media.drag(50);
+  assert.equal(entries.at(-1).event, 'other-seeked');
+  assert.equal(entries.at(-1).afterId, request.id);
+  assert.equal(entries.at(-1).time, 50);
+  assert.doesNotMatch(JSON.stringify(entries), /Private title|example.com/);
+});
+
+test('outro diagnostics distinguish an invalid saved rule from a confirmed natural skip', async t => {
+  const {entries, onDiagnostic} = diagnosticFixture();
+  const decisions = () => entries.filter(e => e.kind === 'outro' && e.decision);
   const media = new Media();
   media.duration = 1156.011;
   media.ranges = [[0, media.duration]];
   const {rules, player} = setup(t, {media, rules: {outro: fixed(1155, 1243)},
-    onOutroDecision: entry => entries.push(entry)});
+    onDiagnostic});
   media.time = 1067;
   await play(media);
   await tick(media, 1067.4);
-  assert.deepEqual(entries.map(e => e.decision), ['invalid-interval']);
+  assert.deepEqual(decisions().map(e => e.decision), ['invalid-interval']);
   assert.deepEqual(media.writes, []);
   rules.outro = tail(88);
   rules.outroSource = 'series';
@@ -399,14 +761,15 @@ test('outro diagnostics distinguish an invalid saved rule from a confirmed natur
   await tick(media, 1068.167);
   assert.deepEqual(media.writes, [1156.011]);
   media.land();
-  assert.deepEqual(entries.map(e => e.decision), ['invalid-interval', 'before-start', 'triggered', 'confirmed']);
-  assert.equal(entries[2].from, 1068.167);
-  assert.equal(entries[2].start, 1068.011);
-  assert.equal(entries[2].to, 1156.011);
-  assert.equal(entries[2].id, entries[3].id);
-  assert.equal(entries[2].entry, 'natural-crossing');
-  assert.equal(entries[2].source, 'series');
-  assert.equal(entries[3].landed, 1156.011);
+  assert.deepEqual(decisions().map(e => e.decision), ['invalid-interval', 'before-start', 'triggered', 'confirmed']);
+  const [, , request, result] = decisions();
+  assert.equal(request.from, 1068.167);
+  assert.equal(request.start, 1068.011);
+  assert.equal(request.to, 1156.011);
+  assert.equal(request.id, result.id);
+  assert.equal(request.entry, 'natural-crossing');
+  assert.equal(request.source, 'series');
+  assert.equal(result.landed, 1156.011);
 });
 
 test('without an applicable outro, playback ends without a seek or skip feedback and next can still run', async t => {
@@ -451,6 +814,30 @@ test('a duration correction is not proof of landing or permission to accept a la
   }
 });
 
+test('iYF confirms one terminal outro seek when the final segment trims the media end', async t => {
+  const {entries, onDiagnostic} = diagnosticFixture();
+  const {player, media} = setup(t, {iyf: true, rules: {outro: tail(88), outroSource: 'outro-group'}, onDiagnostic});
+  media.duration = 472.704;
+  media.ranges = [[0, media.duration]];
+  await play(media);
+  await tick(media, 384.618);
+  await tick(media, 384.915);
+  assert.deepEqual(media.writes, [472.704]);
+  media.emit('seeking');
+  media.duration = 472.683;
+  media.ranges = [[0, media.duration]];
+  media.time = media.duration;
+  media.emit('durationchange');
+  assert.equal(player.snapshot().action.state, 'pending');
+  media.land();
+  const events = entries.filter(row => row.event === 'seek-request' || row.event === 'seek-result');
+  assert.deepEqual(events.map(row => row.decision), ['triggered', 'confirmed']);
+  assert.equal(events[0].id, events[1].id);
+  assert.equal(events[1].landed, 472.683);
+  assert.equal(events[1].seekingEvents, 2);
+  assert.deepEqual(media.writes, [472.704]);
+});
+
 test('replacing a binding or saving while authorization is pending fences the old action', async t => {
   let answer = deferred();
   const {player, media, bind} = setup(t, {authorize: () => answer.promise});
@@ -469,6 +856,19 @@ test('replacing a binding or saving while authorization is pending fences the ol
   assert.deepEqual(media.writes, []);
   assert.deepEqual(other.writes, []);
   assert.equal([...media.listeners.values()].every(set => !set.size), true);
+});
+
+test('an iYF automatic seek can confirm after five seconds of buffering without seeking again', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {player, media} = setup(t, {rules: {intro: fixed(0, 52)}, iyf: true, automaticSeekTimeoutMs: 10000});
+  await play(media);
+  assert.deepEqual(media.writes, [52]);
+  t.mock.timers.tick(5400);
+  assert.equal(player.snapshot().action.state, 'pending');
+  media.land(52);
+  await tick(media, 56);
+  assert.equal(player.snapshot().action.state, 'confirmed');
+  assert.deepEqual(media.writes, [52]);
 });
 
 test('rewind or competing seek during a pending operation never retries an unknown result', async t => {

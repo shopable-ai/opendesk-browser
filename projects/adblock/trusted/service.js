@@ -8,10 +8,11 @@ import {isSidebarToolHostSender,isSidebarToolManagementSender} from '../../../sr
 import {ADBLOCK_ID,ADBLOCK_CAPABILITY,ADBLOCK_PROTOCOL,ADBLOCK_SERVICE_VERSION,
   ADBLOCK_STORE,ADBLOCK_PERMISSION,ADBLOCK_MAX_EXCEPTIONS,ADBLOCK_OPERATIONS,ADBLOCK_PAGE_PROTOCOL,
   adblockError,adblockHost,readAdblockState} from './policy.js';
-import {wantedAdblockRules,reconcileAdblockRules,clearAdblockRules} from './rules.js';
+import {wantedAdblockRules,reconcileAdblockRules,clearAdblockRules,adblockRulesApplied} from './rules.js';
 import {adblockDnrSessionReady,adblockDnrCleanupPending,confirmAdblockDnrCleanup} from './dnr-session.js';
 import {ADBLOCK_RULE_VERSION,ADBLOCK_REQUEST_DOMAINS} from '../rules/domains.js';
 import {ADBLOCK_COSMETIC_HOSTS} from './cosmetic.js';
+import {applyIyfPlayerRule,iyfPlaybackUrl,IYF_PLAYER_LEASE_MS} from './iyf-main.js';
 import {ADBLOCK_COSMETIC_STORE,readCosmeticState,cosmeticForHost,
   addCosmeticRule,removeCosmeticRule,hasCosmeticRule,validCosmeticSelector,
   ADBLOCK_COSMETIC_PICK_TTL_MS} from './cosmetic-policy.js';
@@ -25,6 +26,7 @@ export function createAdblockService({
   api=globalThis.chrome,lockManager=globalThis.navigator?.locks
 }={}){
   let generation=0,revocationGeneration=0,revoked=false;
+  let iyfAuthority;
   const pendingPicks=new Map();
   const pickOutcomes=new Map();
   let nextPickNonce=0;
@@ -66,7 +68,7 @@ export function createAdblockService({
     generation++;pendingPicks.clear();pickOutcomes.clear();
     if(nativeRevoked){revocationGeneration++;revoked=true;}
   };
-  async function authority({beforeWrite,dnrReady=true}={}){
+  async function authority({beforeWrite,dnrReady=true,readOnly=false}={}){
     try{
     const saved=await api.storage.local.get([SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_ENABLE_STORE,
       TOOL_REVOCATION_EPOCHS_STORE,ADBLOCK_STORE]);
@@ -82,6 +84,7 @@ export function createAdblockService({
       enabled:records[ADBLOCK_ID]!==false,
       epoch:epochs?.[ADBLOCK_ID]??null,raw:saved[ADBLOCK_STORE]};
     }catch(error){
+      if(readOnly)throw error;
       // Preserve malformed records for recovery, but never keep filtering on
       // an authority we cannot parse. Cleanup itself must have native readback.
       try{
@@ -305,6 +308,24 @@ export function createAdblockService({
       operation==='adblock.site.restore'};
   }
   const tick=options=>lock(()=>reconcileLocked(options));
+  async function readStatus(auth,windowId,dnrReady){
+    const epoch=generation;
+    const hasPermission=await permission();
+    if(typeof hasPermission!=='boolean')fail('E_OUTCOME_UNKNOWN','Chrome DNR 授权状态未知');
+    const cleanupPending=await adblockDnrCleanupPending(api);
+    const state=readAdblockState(auth.raw);
+    const enabled=hasPermission&&dnrReady&&state.enabled&&!revoked&&!cleanupPending&&
+      state.approvedEpoch===auth.epoch&&state.approvedHash===await sidebarToolPackageHash(auth.tool);
+    const verified=hasPermission&&dnrReady&&!cleanupPending&&
+      await adblockRulesApplied(api,{...state,enabled});
+    const site=await activeSite(windowId);
+    if(epoch!==generation)fail('E_TOOL_CHANGED','读取期间广告过滤策略已变化，请重新读取');
+    return {installed:true,toolEnabled:true,enabled:enabled&&verified,permissions:{dnr:hasPermission},
+      exceptions:state.exceptions,...site,rules:{verified,
+        ruleIds:verified?wantedAdblockRules({...state,enabled}).map(rule=>rule.id):[]},
+      restartRequired:hasPermission&&!dnrReady||!hasPermission&&(dnrReady||cleanupPending),
+      version:ADBLOCK_RULE_VERSION,domainCount:ADBLOCK_REQUEST_DOMAINS.length};
+  }
   const readManual=async()=>readCosmeticState(
     (await api.storage.local.get(ADBLOCK_COSMETIC_STORE))[ADBLOCK_COSMETIC_STORE]);
   async function writeManual(previous,next){
@@ -445,8 +466,55 @@ export function createAdblockService({
       fail('E_ADBLOCK_SENDER','网站文档或访问权限已改变');
     return host;
   }
+  async function iyfTarget(sender,href){
+    await pageDocument(sender);
+    const tabId=sender.tab.id;
+    const frame=await api.webNavigation.getFrame({tabId,frameId:0});
+    return frame?.documentId===sender.documentId&&!frame.errorOccurred&&
+      frame.documentLifecycle==='active'&&iyfPlaybackUrl(frame.url)===href;
+  }
+  async function iyfApproval(){
+    const dnrReady=await adblockDnrSessionReady(api,{initialize:false});
+    if(!dnrReady||revoked||!await permission())return null;
+    const auth=await authority({readOnly:true});
+    const state=readAdblockState(auth.raw);
+    if(!auth.enabled||!auth.tool||!state.enabled||state.exceptions.includes('www.iyf.tv')||
+       state.approvedEpoch!==auth.epoch||state.approvedHash!==await sidebarToolPackageHash(auth.tool)||
+       !await adblockRulesApplied(api,state))return null;
+    return state;
+  }
+  async function iyfPlayerPolicy(sender){
+    const href=iyfPlaybackUrl(sender?.url);
+    if(!href||!api.scripting?.executeScript)return {state:'inactive'};
+    return lock(async()=>{
+      const epoch=generation;
+      if(!await iyfTarget(sender,href))return {state:'stale'};
+      const approved=await iyfApproval();
+      if(!approved||epoch!==generation)return {state:'inactive'};
+      iyfAuthority??=crypto.randomUUID();
+      const authorityId=iyfAuthority+':'+epoch;
+      const results=await api.scripting.executeScript({world:'MAIN',injectImmediately:true,
+        target:{tabId:sender.tab.id,documentIds:[sender.documentId]},func:applyIyfPlayerRule,
+        args:[{href,authority:authorityId,expires:Date.now()+IYF_PLAYER_LEASE_MS}]});
+      const hit=results?.[0];
+      if(results?.length!==1||hit?.frameId!==0||hit.documentId!==sender.documentId||
+         !await iyfTarget(sender,href)||!sameStorageValue(approved,await iyfApproval())||epoch!==generation)
+        return {state:'stale'};
+      const result=hit.result;
+      if(['waiting','unsupported','late','stale'].includes(result?.state))return {state:result.state};
+      if(!['attached','hit'].includes(result?.state)||typeof result.instance!=='string'||
+         !Number.isFinite(result.duration)||!Number.isFinite(result.attachedAt)||!Array.isArray(result.hits)||
+         result.hits.length>128||result.hits.some(row=>!Number.isFinite(row?.point)||!Number.isFinite(row?.time)))
+        return {state:'unsupported'};
+      return {state:result.state,instance:result.instance,duration:result.duration,attachedAt:result.attachedAt,
+        hits:result.hits.map(({point,time})=>({point,time})),href,documentId:sender.documentId,
+        tabId:sender.tab.id,installEpoch:approved.approvedEpoch,authority:authorityId};
+    });
+  }
   async function pagePolicy(message,sender){
     const keys=Object.keys(message||{}).sort().join(',');
+    if(message?.protocol===ADBLOCK_PAGE_PROTOCOL&&keys==='protocol,type'&&message.type==='iyf-player')
+      return iyfPlayerPolicy(sender);
     const type=keys==='protocol'?'snapshot':
       keys==='protocol,type'&&message.type==='cancel'?'cancel':
       keys==='protocol,selector,type'&&['hide','undo','lookup'].includes(message.type)?
@@ -571,8 +639,9 @@ export function createAdblockService({
       };
       const beforeWrite=async()=>{await validateHost();effectStarted=true;};
       try{
-      const dnrReady=await dnrSessionReady();
-      const auth=await authority({beforeWrite,dnrReady});
+      const readOnly=message.operation==='adblock.status';
+      const dnrReady=await adblockDnrSessionReady(api,{initialize:!readOnly});
+      const auth=await authority({beforeWrite,dnrReady,readOnly});
       if(!auth.tool||!auth.enabled||message.installEpoch!==auth.epoch||
          await sidebarToolPackageHash(auth.tool)!==message.packageHash)
         fail('E_TOOL_CHANGED','AdBlock 工具包版本、安装状态或撤权 Epoch 已改变');
@@ -587,6 +656,11 @@ export function createAdblockService({
             ['allowUnmatched','host','oldSelector','selector']:[]))
         fail('E_ADBLOCK_REQUEST','不允许的广告操作参数');
       await validateHost();
+      if(readOnly){
+        const data=await addManualStatus(await readStatus(auth,windowId,dnrReady),windowId);
+        await validateHost();
+        return data;
+      }
       const manual=['adblock.cosmetic.pick','adblock.cosmetic.cancel','adblock.cosmetic.restore',
          'adblock.cosmetic.inspect','adblock.cosmetic.check','adblock.cosmetic.locate','adblock.cosmetic.display',
          'adblock.cosmetic.add','adblock.cosmetic.replace'].includes(message.operation);
@@ -732,7 +806,7 @@ export function installAdblockService({api=globalThis.chrome,...options}={}){
   listen(api.storage.onChanged,(changes,area)=>{
     if(area==='local'&&[SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_ENABLE_STORE,
       TOOL_REVOCATION_EPOCHS_STORE,ADBLOCK_STORE].some(key=>Object.hasOwn(changes,key))){
-      service.invalidate();recover();
+      service.invalidate();notifyPages();recover();
     }
   });
   recover();

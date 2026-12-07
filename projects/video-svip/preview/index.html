@@ -104,10 +104,10 @@
     <form id="vp-member-form" class="vp-form">
       <label>视频网站<select id="vp-member-provider"><option value="tencent">腾讯视频</option><option value="iqiyi">爱奇艺</option><option value="youku">优酷</option><option value="mango">芒果 TV</option><option value="bilibili">哔哩哔哩</option></select></label>
       <label>到期日期<input id="vp-member-expiry" type="date" required></label>
-      <button id="vp-member-save" class="vp-primary" type="button" disabled>保存</button>
+      <div class="vp-actions vp-member-actions"><button id="vp-member-save" class="vp-primary" type="button" disabled>保存日期</button><button id="vp-member-cancel" class="vp-secondary" type="button" hidden>取消编辑</button></div>
     </form>
-    <div id="vp-member-list" class="vp-members" aria-live="polite">正在读取本机记录…</div>
     <p id="vp-flash" class="vp-flash" role="status" aria-live="polite" hidden></p>
+    <div id="vp-member-list" class="vp-members" aria-live="polite">正在读取本机记录…</div>
   </section>
 </main><p id="demo-guidance" class="demo-guidance" hidden></p><p id="demo-stop-note" class="demo-stop-note" hidden>Stop 只停止识别和自有测试播放器，不会暂停原站视频。</p>
 </div></div>
@@ -185,15 +185,8 @@ function paintDemo(){
  hint.textContent=paused?'':tip[scene]||'';hint.hidden=paused||members||!tip[scene];
  document.getElementById('demo-stop-note').hidden=!paused;
 }
-function syncDate(force=false){
- if(!force&&(memberState.dirty||memberState.busy))return;
- const id=document.getElementById('vp-member-provider').value,record=rows.find(x=>x.id===id);
- document.getElementById('vp-member-expiry').value=record?.expiry||'';
- document.getElementById('vp-member-save').textContent=record?'更新日期':'保存日期';
-}
 window.OpenDeskTool={root,demoMode:"R04A_AUTHORIZED_MEDIA",demoScene:scene,setState:state=>{
  memberState={...memberState,...state};
- if(!memberState.dirty&&!memberState.busy)queueMicrotask(()=>syncDate());
 },request:async(op,args={})=>{
  await Promise.resolve();
  if(op==='videoSVIP.watch'){watching=!['permission','watchfail'].includes(scene);return {watching};}
@@ -255,17 +248,6 @@ document.getElementById('demo-writefail').addEventListener('click',event=>{
 for(const b of root.querySelectorAll('[data-vp-tab]'))b.addEventListener('click',()=>queueMicrotask(paintDemo));
 document.getElementById('vp-stop').addEventListener('click',()=>{paused=true;paintDemo()});
 for(const id of ['vp-refresh','vp-recheck'])document.getElementById(id).addEventListener('click',()=>{paused=false;paintDemo()});
-document.getElementById('vp-member-provider').addEventListener('change',()=>syncDate(true));
-document.getElementById('vp-member-list').addEventListener('click',event=>{
- if(event.target.closest('button')){setTimeout(syncDate,0);return;}
- const row=event.target.closest('.vp-member-row');if(!row)return;
- if(memberState.dirty||memberState.busy){
-  document.getElementById('demo-storage-status').textContent='当前有未保存或尚未确认的日期，未切换记录。请先完成保存。';return;
- }
- const ids={'腾讯视频':'tencent','爱奇艺':'iqiyi','优酷':'youku','芒果 TV':'mango','哔哩哔哩':'bilibili'};
- const id=ids[row.querySelector('strong')?.textContent];
- if(id){document.getElementById('vp-member-provider').value=id;syncDate();document.getElementById('vp-member-expiry').focus();}
-});
 document.getElementById('demo-width').addEventListener('change',e=>{
  document.documentElement.style.setProperty('--preview-width',e.target.value+'px');
  document.getElementById('stage-width').textContent=e.target.value+'px';

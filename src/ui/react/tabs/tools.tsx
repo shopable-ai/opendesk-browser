@@ -12,7 +12,7 @@ const LocaleManager=React.lazy(()=>import('./locale-manager.tsx'));
 
 // Sole owner of extension-center-list children. All actions delegate to the
 // trusted existing Extension Center; user packages stay in their sandbox.
-export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onInlineUpdate,locale='zh-CN'}){
+export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onInlineUpdate,onWebFeatures,locale='zh-CN'}){
   const [openingKey,setOpeningKey]=React.useState(null);
   const [updateError,setUpdateError]=React.useState(null);
   const connectActions=React.useCallback(node=>{
@@ -57,7 +57,7 @@ export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onI
     const accessible=t('actionTitle',{action:label,title:row.title})+(row.pinned?' · '+t('pinned'):'')+(identity?' · '+t('installationId')+identity:'');
     return <li key={row.key} data-extension-id={row.key}
       className={'ec-row od-collection-row'+(row.installed&&row.key===activeActionKey?' ec-row--action-visible':'')+
-        (row.inlineUpdate?' ec-row--has-update':'')}
+        (row.inlineUpdate?' ec-row--has-update':'')+(row.webRecovery?' ec-row--web-recovery':'')}
       aria-busy={busy||pendingKey===row.key?'true':undefined}
       data-pinned={row.pinned?'true':undefined}
       onPointerEnter={event=>{
@@ -112,48 +112,76 @@ export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onI
           </svg>
         </IconButton>}
       </span>
+      {row.webRecovery&&<RowWebRecovery feature={row.webRecovery} row={row}
+        title={row.title+(identity?' · '+identity:'')} t={t} onWebFeatures={onWebFeatures}/>}
       {updateError?.key===row.key&&<p className="ec-update-error" role="alert">{updateError.text}</p>}
     </li>;
   });
 }
 
-function WebFeatureRow({row,t,busy,duplicate,chromeAccess,inDetail=false}){
+function RowWebRecovery({feature,row,title,t,onWebFeatures}){
+  const description=React.useId();
+  return <div className="ec-row-web-recovery">
+    <p id={description} role="status">{feature.checking?t('companionChecking'):feature.result||feature.description}</p>
+    <Button id={description+'-action'} variant="link" aria-describedby={description}
+      data-extension-key={row.key} data-extension-action="web-feature-recovery"
+      aria-label={feature.label+' · '+title} aria-disabled={feature.busy||undefined}
+      onClick={event=>{
+        if(feature.busy)return;
+        if(feature.configure)onWebFeatures(event);
+        else feature.onCheck(event.nativeEvent,event.currentTarget);
+      }}>{feature.label}</Button>
+  </div>;
+}
+
+function WebFeatureRow({row,t,busy,duplicate,chromeAccess,settings}){
   const summary=React.useId();
   const label=duplicate?row.title+' · '+row.key.slice(4):row.title;
+  const configure=Boolean(settings&&chromeAccess===false);
+  const actionLabel=t(configure?'companionConfigure':'companionCheck');
   return <li className="ec-companion" data-companion-state={row.state} data-web-feature-key={row.key}>
     <div className="ec-companion-copy">
       <h4 tabIndex={-1} aria-describedby={summary}>{row.title}</h4>
       {duplicate&&<p className="ec-companion-id">{row.key.slice(4)}</p>}
     </div>
     <div className="ec-companion-action">
-      <p id={summary} className="ec-companion-status">{t(row.state==='waiting'?
-        (chromeAccess!==false?'companionNeedsCheck':inDetail?'pageInstalledWaiting':'companion_waiting'):
+      <p id={summary} className="ec-companion-status">{t(row.onCheck&&chromeAccess!==true?
+        (chromeAccess===false?'companionSwitchOff':'companionChromeUnknown'):row.state==='waiting'?'companionNeedsCheck':
         'companion_'+row.state)}</p>
-      {row.onCheck&&<Button variant={chromeAccess===true?'primary':'quiet'} data-extension-key={row.key}
-        data-extension-action="companion-check" aria-label={t('companionCheck')+' · '+label}
+      {row.onCheck&&(configure||chromeAccess!==false)&&<Button variant={configure||chromeAccess===true?'primary':'quiet'} data-extension-key={row.key}
+        data-extension-action={configure?'companion-configure':'companion-check'} aria-label={actionLabel+' · '+label}
         aria-describedby={summary} aria-disabled={busy||undefined}
-        onClick={event=>{if(!busy)row.onCheck(event.nativeEvent,event.currentTarget);}}>{t('companionCheck')}</Button>}
+        onClick={event=>{
+          if(busy)return;
+          if(configure)settings.onSettings(event.nativeEvent);
+          else row.onCheck(event.nativeEvent,event.currentTarget);
+        }}>{actionLabel}</Button>}
     </div>
     {(row.state==='unknown'||row.result||row.checking)&&<p className="ec-companion-feedback" role="status">
       {row.checking?t('companionChecking'):row.result||(row.state==='unknown'?t('companionUnknownGuide'):'')}
     </p>}
+    {configure&&settings.settingsFailed&&<WebFeatureSettingsFailure model={settings} t={t}/>}
   </li>;
 }
 
-function WebFeatureSettingsButton({model,t,description}){
+function WebFeatureSettingsFailure({model,t}){
   const errorId=React.useId();
+  return <>
+    <p id={errorId} role="alert">{t('companionManual')}</p>
+    <textarea className="od-field ec-web-features-path" aria-label={t('webFeaturesSettingsAddress')}
+      aria-describedby={errorId} readOnly rows={2}
+      value={model.settingsURL||'chrome://extensions'} onFocus={event=>event.currentTarget.select()}/>
+  </>;
+}
+
+function WebFeatureSettingsButton({model,t,description}){
   return <>
     <Button variant={model.chromeAccess===true?'secondary':'primary'} className="ec-web-features-settings"
       aria-describedby={description} aria-disabled={model.busy||undefined}
       onClick={event=>{if(!model.busy)model.onSettings(event.nativeEvent);}}>
       {t('companionSettings')}
     </Button>
-    {model.settingsFailed&&<>
-      <p id={errorId} role="alert">{t('companionManual')}</p>
-      <textarea className="od-field ec-web-features-path" aria-label={t('webFeaturesSettingsAddress')}
-        aria-describedby={errorId} readOnly rows={2}
-        value={model.settingsURL||'chrome://extensions'} onFocus={event=>event.currentTarget.select()}/>
-    </>}
+    {model.settingsFailed&&<WebFeatureSettingsFailure model={model} t={t}/>}
   </>;
 }
 
@@ -208,7 +236,7 @@ function WebFeaturesView({model,t,onBack,titleRef}){
         </li>
         <li>
           <strong>{t('webFeaturesCheckStep')}</strong>
-          {rows.some(row=>row.onCheck)?<p className="ec-web-features-note">{t('webFeaturesStepCheck')}</p>:
+          {rows.some(row=>row.onCheck)?<p className="ec-web-features-note">{t(accessState==='off'?'companionStillOff':'webFeaturesStepCheck')}</p>:
             !model?.loading&&!model?.error&&<p className="ec-web-features-note">{t('webFeaturesStepFind')}</p>}
           <p className="ec-web-features-note">{t('webFeaturesStepReturn')}</p>
         </li>
@@ -612,12 +640,8 @@ export function ExtensionDetail({model,container,onScrollNavigation,scrollNaviga
       <h3>{t('webFeatures')}</h3>
       <ul className="ec-companion-list">
         <WebFeatureRow row={model.companion.row} t={t} busy={model.companion.busy}
-          duplicate={false} chromeAccess={model.companion.chromeAccess} inDetail/>
+          duplicate={false} chromeAccess={model.companion.chromeAccess} settings={model.companion}/>
       </ul>
-      {model.companion.row.state==='waiting'&&model.companion.chromeAccess===false&&<>
-        <p>{t('companionStillOff')}</p>
-        <WebFeatureSettingsButton model={model.companion} t={t}/>
-      </>}
     </section>}
     {managed&&!model.scrollManager&&<ManagedPageControl locale={locale} control={model.pageControl} title={model.title}/>}
     {model.scrollManager&&<ScrollSiteManager key={model.scrollManager.identityKey}
@@ -994,7 +1018,8 @@ export function ExtensionCenterPage({
     toolbarModel?.onCloseMenu?.(false);
     const scroll=[];
     for(let node=pageRef.current;node;node=node.parentElement)scroll.push([node,node.scrollTop]);
-    webFeaturesReturn.current={scroll,triggerId:event?.currentTarget?.id};
+    const trigger=event?.currentTarget;
+    webFeaturesReturn.current={scroll,triggerId:trigger?.id,rowKey:trigger?.dataset.extensionKey};
     setWebFeatures(true);
   };
   const closeWebFeatures=()=>{
@@ -1004,13 +1029,15 @@ export function ExtensionCenterPage({
   React.useLayoutEffect(()=>{
     if(webFeaturesVisible)webFeaturesTitle.current?.focus();
     else if(!webFeatures&&webFeaturesReturn.current){
-      const {scroll,triggerId}=webFeaturesReturn.current;
+      const {scroll,triggerId,rowKey}=webFeaturesReturn.current;
       for(const [node,top] of scroll)node.scrollTop=top;
       webFeaturesReturn.current=null;
       const doc=pageRef.current?.ownerDocument;
       const trigger=triggerId&&doc?.getElementById(triggerId);
+      const rowAction=rowKey&&[...pageRef.current.querySelectorAll('[data-extension-action="main"]')]
+        .find(button=>button.dataset.extensionKey===rowKey);
       (trigger?.getClientRects().length&&!trigger.closest('[hidden],[inert]')?trigger:
-        doc?.getElementById('extension-center-more'))?.focus({preventScroll:true});
+        rowAction||doc?.getElementById('extension-center-more'))?.focus({preventScroll:true});
     }
   },[webFeaturesVisible,webFeatures]);
   React.useLayoutEffect(()=>{
@@ -1112,7 +1139,7 @@ export function ExtensionCenterPage({
         <h2 id="extension-center-list-heading" className="visually-hidden">{t('listHeading')}</h2>
         <ul id="extension-center-list" className="ec-list od-collection" aria-label={t('listAria')}
           aria-busy={Boolean(feedbackModel?.showLoading||rowsModel.busy||rowsModel.pendingKey)}>
-          <ExtensionRows {...rowsModel} locale={locale} menuKey={menuKey}/>
+          <ExtensionRows {...rowsModel} locale={locale} menuKey={menuKey} onWebFeatures={openWebFeatures}/>
         </ul>
         {feedbackModel?.showLoading&&<p className="ec-list-loading" aria-hidden="true">{t('loadingInstalled')}</p>}
         <div id="extension-center-cleanups" hidden={!recoveryModel?.ids?.length}>

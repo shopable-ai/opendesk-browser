@@ -31,9 +31,8 @@ test('context change invalidates in-flight reads and site controls before refres
     'current.current=null','setState(null)','setLoading(true)','void refresh()'])
     assert.ok(invalidation.includes(fragment),'missing navigation invalidation: '+fragment);
   assert.match(code,/const host=siteHost\(state\)/);
-  assert.match(code,/const siteLocked=switchLocked\|\|!on\|\|!host/);
-  // The project's refresh-draft DOM fixture covers late write receipts
-  // separately from the active site's controls.
+  // The project's refresh-draft DOM fixture checks the active site's control
+  // after navigation independently of the original target's late write receipt.
 });
 
 test('site identity stays unavailable until trusted Host reports ready',()=>{

@@ -108,13 +108,13 @@ function parseBody(html) {
   return document;
 }
 
-async function harness(scene = 'tencent', {clipboard = true, product = true, intercept} = {}) {
+async function harness(scene = 'tencent', {clipboard = true, product = true, intercept, date = Date} = {}) {
   const html = await readFile(previewURL, 'utf8');
   const document = parseBody(html), root = document.getElementById('tool-root');
   const location = new URL('https://preview.invalid/projects/video-svip/preview/index.html?scene=' + scene);
   const window = new Node('window'), timers = new Map(), calls = [], copied = [], states = [];
   let timerId = 0;
-  const sandbox = {document, window, location, URL, URLSearchParams, structuredClone,
+  const sandbox = {document, window, location, URL, URLSearchParams, structuredClone, Date: date,
     console, queueMicrotask, AbortController, Event: class { constructor(type) { this.type = type; } },
     navigator: {clipboard: {writeText: async text => {
       if (typeof clipboard === 'function') await clipboard(text);
@@ -157,7 +157,7 @@ async function harness(scene = 'tencent', {clipboard = true, product = true, int
     const button = document.querySelectorAll('button').find(button => button.dataset.demo === mode);
     assert.ok(button, 'missing scene ' + mode); button.fire('click'); await flush();
   };
-  return {document, root, node, calls, copied, states, location, choose, click, flush,
+  return {document, window, root, node, calls, copied, states, location, choose, click, flush,
     request: (...args) => window.OpenDeskTool.request(...args)};
 }
 
@@ -346,7 +346,7 @@ test('copy succeeds through clipboard and fallback selects the same official lin
   }
 });
 
-test('the official link sends only the displayed revision and discards a stale receipt',async()=>{
+test('the official link sends only the displayed revision and labels the receipt after the tab changes',async()=>{
   let finish;
   const h=await harness('bilibili',{intercept(op,args,request){
     if(op==='videoSVIP.openOfficial')return new Promise(resolve=>{finish=resolve;});
@@ -356,7 +356,9 @@ test('the official link sends only the displayed revision and discards a stale r
   assert.deepEqual(h.calls.find(row=>row.op==='videoSVIP.openOfficial')?.args,{revision:'00000002'});
   await h.choose('tencent');
   finish({targetObserved:true});await h.flush();
-  assert.equal(h.node('vp-copy-feedback').hidden,true);
+  assert.equal(h.node('vp-copy-feedback').hidden,false);
+  assert.match(h.node('vp-copy-feedback').textContent,/上一次开页（演示番剧 · 风从海边来 · 第 6 话）：已检测到同一剧集的原站标签页/);
+  assert.equal(h.calls.filter(call=>call.op==='videoSVIP.openOfficial').length,1);
 });
 
 test('matching Chrome target is described as observed and a legacy receipt stays unknown',async()=>{
@@ -372,12 +374,138 @@ test('matching Chrome target is described as observed and a legacy receipt stays
   assert.equal(h.node('vp-open-recover').hidden,false);
 });
 
-test('an unknown open stays locked across refresh and return to the episode until manually verified',async()=>{
+const receipt='cf4e808d-3002-41d4-bdd9-28ae20339c70';
+const acknowledgments=h=>h.calls.filter(call=>call.op==='videoSVIP.acknowledgeOpen').map(call=>call.args);
+
+test('acknowledges a real open after showing success even if acknowledgment fails',async()=>{
+  let result={targetObserved:true,receipt};
+  let stateAtAcknowledgment;
+  const h=await harness('bilibili',{intercept(op,args,request){
+    if(op==='videoSVIP.openOfficial')return Promise.resolve(result);
+    if(op==='videoSVIP.acknowledgeOpen'){
+      stateAtAcknowledgment=h.node('vp-copy-feedback').textContent;
+      return Promise.reject(Error('acknowledgment lost'));
+    }
+    return request(op,args);
+  }});
+  await h.click('vp-open');
+  assert.equal(stateAtAcknowledgment,'已检测到同一剧集的原站标签页。');
+  assert.equal(h.node('vp-copy-feedback').textContent,stateAtAcknowledgment);
+  await h.click('vp-refresh');
+  assert.deepEqual(acknowledgments(h),[{receipt}]);
+  assert.equal(h.calls.filter(call=>call.op==='videoSVIP.openOfficial').length,1);
+  for(const unacknowledged of [
+    {targetObserved:true}, {targetObserved:true,receipt:'invalid'},
+    {preview:true,receipt}, {preview:true,targetObserved:true,receipt}, {opened:true,receipt}
+  ]){
+    result=unacknowledged;
+    await h.click('vp-open');
+    assert.deepEqual(acknowledgments(h),[{receipt}]);
+  }
+  assert.equal(h.calls.filter(call=>call.op==='videoSVIP.openOfficial').length,6);
+});
+
+test('a late success after pagehide is never acknowledged',async()=>{
+  let finish;
+  const h=await harness('bilibili',{intercept(op,args,request){
+    if(op==='videoSVIP.openOfficial')return new Promise(resolve=>{finish=resolve;});
+    return request(op,args);
+  }});
+  await h.click('vp-open');
+  h.window.fire('pagehide');
+  finish({targetObserved:true,receipt});await h.flush();
+  assert.deepEqual(acknowledgments(h),[]);
+  assert.equal(h.node('vp-copy-feedback').hidden,true);
+});
+
+test('re-identifying before Stop preserves the in-flight receipt with its original episode',async t=>{
+  for(const code of [null,'E_OUTCOME_UNKNOWN'])await t.test(code??'observed',async()=>{
+    for(const finishBeforeStop of [false,true]){
+      let finish;
+      const h=await harness('bilibili',{intercept(op,args,request){
+        if(op==='videoSVIP.openOfficial')return new Promise((resolve,reject)=>{
+          finish=()=>code?reject(Object.assign(Error(code),{code})):resolve({targetObserved:true,receipt});
+        });
+        if(op==='videoSVIP.acknowledgeOpen')return Promise.resolve({});
+        return request(op,args);
+      }});
+      await h.click('vp-open');
+      await h.click('vp-refresh');
+      if(finishBeforeStop){
+        await h.choose('tencent');
+        finish();await h.flush();
+      }
+      await h.click('vp-stop');
+      if(!finishBeforeStop){finish();await h.flush();}
+      assert.equal(h.node('vp-title').textContent,'已停止识别');
+      assert.equal(h.node('vp-open').hidden,true);
+      const feedback=h.node('vp-copy-feedback');
+      assert.equal(feedback.hidden,false);
+      assert.match(feedback.textContent,/上一次开页（演示番剧 · 风从海边来 · 第 6 话）：/);
+      assert.match(feedback.textContent,code?/本次打开结果未知/:/已检测到同一剧集的原站标签页/);
+      assert.deepEqual(acknowledgments(h),code?[]:[{receipt}]);
+      assert.equal(h.calls.filter(call=>call.op==='videoSVIP.inspect').length,finishBeforeStop?3:2);
+    }
+  });
+});
+
+test('stopping preserves the matching official receipt without restarting recognition',async t=>{
+  const scenarios=[
+    {name:'cancelled before submission',code:'E_VIDEO_OPEN_CANCELLED',expected:/已取消，未提交开页/},
+    {name:'observed after submission',expected:/已检测到同一剧集的原站标签页/},
+    {name:'unknown after submission',code:'E_OUTCOME_UNKNOWN',expected:/本次打开结果未知.*核对 Chrome 标签页/}
+  ];
+  for(const {name,code,expected} of scenarios)await t.test(name,async()=>{
+    for(const receiptFirst of [true,false]){
+      let finishOpen,finishStop;
+      const h=await harness('bilibili',{intercept(op,args,request){
+        if(op==='videoSVIP.openOfficial')return new Promise((resolve,reject)=>{
+          finishOpen=()=>code?reject(Object.assign(Error(code),{code})):resolve({targetObserved:true});
+        });
+        if(op==='videoSVIP.stop')return new Promise(resolve=>{finishStop=()=>resolve({stopped:true});});
+        return request(op,args);
+      }});
+      await h.click('vp-open');
+      h.node('vp-stop').focus();
+      await h.click('vp-stop');
+      assert.equal(h.document.activeElement,h.node('vp-recheck'));
+      assert.equal(h.node('vp-open').hidden,true);
+      assert.equal(h.node('vp-open-recover').hidden,true);
+      if(receiptFirst){
+        finishOpen();await h.flush();
+        assert.equal(h.node('vp-copy-feedback').hidden,false);
+        assert.match(h.node('vp-copy-feedback').textContent,expected);
+        finishStop();
+      }else{
+        finishStop();await h.flush();
+        finishOpen();
+      }
+      h.root.fire('opendesk-page-changed');await h.flush();
+      await h.click('vp-open');await h.click('vp-open-recover');
+      assert.equal(h.node('vp-title').textContent,'已停止识别');
+      assert.equal(h.node('vp-open').hidden,true);
+      assert.equal(h.node('vp-open-recover').hidden,true);
+      assert.equal(h.node('vp-copy-feedback').hidden,false);
+      assert.match(h.node('vp-copy-feedback').textContent,expected);
+      assert.equal(h.calls.filter(call=>call.op==='videoSVIP.inspect').length,1);
+      assert.deepEqual(h.calls.filter(call=>call.op==='videoSVIP.openOfficial').map(call=>call.args),[
+        {revision:'00000002'}
+      ]);
+      await h.click('vp-recheck');
+      assert.equal(h.node('vp-open-unknown').hidden,code!=='E_OUTCOME_UNKNOWN');
+    }
+  });
+});
+
+const firstOpenMarker='12345678-1234-4321-8123-123456789abc';
+const secondOpenMarker='abcdef12-3456-4789-8123-abcdef123456';
+
+test('a local unknown without a Host marker requires readback and a separate normal click',async()=>{
   const opens=[];
   let rotated=false;
   const h=await harness('openunknown',{intercept(op,args,request){
     if(op==='videoSVIP.openOfficial'){
-      opens.push(args.revision);
+      opens.push(plain(args));
       if(rotated)return Promise.resolve({preview:true});
     }
     if(op==='videoSVIP.inspect'&&rotated)return request(op,args).then(ctx=>
@@ -396,16 +524,107 @@ test('an unknown open stays locked across refresh and return to the episode unti
   await h.click('vp-copy');
   assert.equal(h.node('vp-open-unknown').hidden,false);
   await h.click('vp-open');
-  assert.deepEqual(opens,['00000001']);
+  assert.deepEqual(opens,[{revision:'00000001'}]);
   await h.click('vp-open-recover');
-  assert.deepEqual(opens,['00000001']);
+  assert.deepEqual(opens,[{revision:'00000001'}]);
   assert.equal(h.node('vp-open-unknown').hidden,true);
   assert.equal(h.document.activeElement,h.node('vp-refresh'));
   h.document.activeElement.fire('click');await h.flush();
-  assert.deepEqual(opens,['00000001']);
+  assert.deepEqual(opens,[{revision:'00000001'}]);
   await h.click('vp-open');
-  assert.deepEqual(opens,['00000001','12345678']);
+  assert.deepEqual(opens,[{revision:'00000001'},{revision:'12345678'}]);
   assert.match(h.node('vp-copy-feedback').textContent,/预览已核对原站地址/);
+});
+
+test('inspect restores the matching unknown outcome and rotation requires a fresh review',async()=>{
+  let marker=firstOpenMarker,revision='00000002';
+  const h=await harness('bilibili',{intercept(op,args,request){
+    if(op==='videoSVIP.inspect')return request(op,args).then(ctx=>
+      marker?{...ctx,contentRevision:revision,officialOutcome:'unknown',officialOutcomeId:marker}:ctx);
+    if(op==='videoSVIP.openOfficial'){
+      if(args.retryUnknown!==marker)throw Object.assign(Error('open outcome unknown'),{code:'E_OUTCOME_UNKNOWN'});
+      return Promise.resolve({targetObserved:true});
+    }
+    return request(op,args);
+  }});
+  const opens=()=>h.calls.filter(call=>call.op==='videoSVIP.openOfficial').map(call=>call.args);
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  await h.click('vp-open');
+  assert.deepEqual(opens(),[]);
+  await h.click('vp-open-recover');
+  assert.equal(h.document.activeElement,h.node('vp-refresh'));
+  assert.deepEqual(opens(),[]);
+  revision='12345678';
+  await h.click('vp-refresh');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  await h.click('vp-open');
+  assert.deepEqual(opens(),[]);
+  await h.click('vp-open-recover');
+  await h.click('vp-refresh');
+  marker=secondOpenMarker;
+  await h.click('vp-open');
+  assert.deepEqual(opens(),[{revision,retryUnknown:firstOpenMarker}]);
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  await h.click('vp-open');
+  assert.equal(opens().length,1);
+  await h.click('vp-open-recover');
+  await h.click('vp-open');
+  assert.deepEqual(opens(),[
+    {revision,retryUnknown:firstOpenMarker},{revision,retryUnknown:secondOpenMarker}
+  ]);
+});
+
+test('a late inspect cannot relock an observed receipt and a distinct marker stays blocked',async()=>{
+  let finishOpen,releaseInspect,holdInspect=false,marker=null;
+  const h=await harness('bilibili',{intercept(op,args,request){
+    if(op==='videoSVIP.openOfficial')return new Promise(resolve=>{finishOpen=resolve;});
+    if(op==='videoSVIP.acknowledgeOpen')return Promise.resolve({acknowledged:true});
+    if(op==='videoSVIP.inspect')return request(op,args).then(ctx=>{
+      const snapshot=marker?{...ctx,officialOutcome:'unknown',officialOutcomeId:marker}:ctx;
+      if(!holdInspect)return snapshot;
+      holdInspect=false;
+      return new Promise(resolve=>{releaseInspect=()=>resolve(snapshot);});
+    });
+    return request(op,args);
+  }});
+  await h.click('vp-open');
+  marker=firstOpenMarker;
+  holdInspect=true;
+  await h.click('vp-refresh');
+  finishOpen({targetObserved:true,receipt:firstOpenMarker});await h.flush();
+  releaseInspect();await h.flush();
+  assert.equal(h.node('vp-open-unknown').hidden,true);
+  assert.equal(h.node('vp-open').getAttribute('aria-disabled'),'false');
+  marker=secondOpenMarker;
+  await h.click('vp-refresh');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  assert.equal(h.node('vp-open').getAttribute('aria-disabled'),'true');
+});
+
+test('cancelling a verified retry keeps the earlier unknown outcome',async()=>{
+  let cancelRetry,unknown=false;
+  const h=await harness('openunknown',{intercept(op,args,request){
+    if(op==='videoSVIP.openOfficial'&&args.retryUnknown)return new Promise((resolve,reject)=>{
+      cancelRetry=()=>reject(Object.assign(Error('cancelled'),{code:'E_VIDEO_OPEN_CANCELLED'}));
+    });
+    if(op==='videoSVIP.openOfficial')unknown=true;
+    if(op==='videoSVIP.inspect'&&unknown)return request(op,args).then(ctx=>
+      ({...ctx,officialOutcome:'unknown',officialOutcomeId:firstOpenMarker}));
+    return request(op,args);
+  }});
+  await h.click('vp-open');
+  await h.click('vp-open-recover');
+  await h.click('vp-open');
+  assert.equal(h.node('vp-open-recover').hidden,true);
+  await h.click('vp-stop');
+  cancelRetry();await h.flush();
+  assert.match(h.node('vp-copy-feedback').textContent,/本次打开已取消，未提交开页。上次打开结果仍待核对/);
+  await h.click('vp-recheck');
+  assert.equal(h.node('vp-open-unknown').hidden,false);
+  await h.click('vp-open');
+  assert.deepEqual(h.calls.filter(call=>call.op==='videoSVIP.openOfficial').map(call=>call.args),[
+    {revision:'00000001'},{revision:'00000001',retryUnknown:firstOpenMarker}
+  ]);
 });
 
 test('keyboard focus stays on a stable control while resuming recognition',async()=>{
@@ -486,7 +705,7 @@ test('membership add/update/delete and invalid date survive preview tab listener
   await save(h, 'tencent', '2032-04-06');
   await advanced();
   assert.deepEqual(plain((await reads(h)).value), [{id: 'tencent', expiry: '2032-04-06'}]);
-  const remove = h.node('vp-member-list').querySelector('button');
+  const remove = h.node('vp-member-list').querySelector('button[aria-label="删除 腾讯视频 的记录"]');
   assert.ok(remove); remove.fire('click'); await h.flush();
   await advanced();
   assert.deepEqual(plain((await reads(h)).value), []);
@@ -507,11 +726,12 @@ test('member-row clicks preserve dirty platform/date and cannot retarget a busy 
   h.node('vp-member-expiry').fire('input');
   assert.deepEqual(h.states.at(-1), {dirty: true, busy: false});
   const writes = sets(h).length;
-  otherRow().querySelector('strong').fire('click'); await h.flush();
+  const otherEdit = () => otherRow().querySelector('button[aria-label="编辑 爱奇艺 的到期日期"]');
+  otherEdit().fire('click'); await h.flush();
   assert.equal(h.node('vp-member-provider').value, 'tencent');
   assert.equal(h.node('vp-member-expiry').value, '2033-03-03');
   assert.equal(sets(h).length, writes);
-  assert.match(h.node('demo-storage-status').textContent, /未切换记录/);
+  assert.match(h.node('vp-flash').textContent, /未切换记录/);
   await h.click('vp-member-save');
   assert.deepEqual(plain((await reads(h)).value), [
     {id: 'iqiyi', expiry: '2032-02-02'}, {id: 'tencent', expiry: '2033-03-03'}
@@ -520,14 +740,63 @@ test('member-row clicks preserve dirty platform/date and cannot retarget a busy 
 
   // A clean-draft deletion isolates busy from dirty before the Host responds.
   const deleting = h.node('vp-member-list').children.find(row => row.querySelector('strong')?.textContent === '腾讯视频');
-  assert.ok(deleting); deleting.querySelector('button').fire('click');
+  assert.ok(deleting); deleting.querySelector('button[aria-label="删除 腾讯视频 的记录"]').fire('click');
   assert.deepEqual(h.states.at(-1), {dirty: false, busy: true});
-  otherRow().querySelector('span').fire('click');
+  assert.equal(otherEdit().disabled, true);
+  otherEdit().fire('click');
   assert.equal(h.node('vp-member-provider').value, 'tencent');
   assert.equal(h.node('vp-member-expiry').value, '2033-03-03');
   await h.flush();
   assert.deepEqual(plain((await reads(h)).value), [{id: 'iqiyi', expiry: '2032-02-02'}]);
   assert.equal(h.node('vp-member-provider').value, 'tencent');
+  otherEdit().fire('click'); await h.flush();
+  assert.equal(h.node('vp-member-provider').value, 'iqiyi');
+  assert.equal(h.node('vp-member-expiry').value, '2032-02-02');
+  assert.equal(h.document.activeElement, h.node('vp-member-expiry'));
+});
+
+test('following the active video platform loads its own date, while a draft stays with its provider', async () => {
+  const h = await harness();
+  const provider = h.node('vp-member-provider'), expiry = h.node('vp-member-expiry');
+  expiry.value = '2031-01-02'; expiry.fire('input');
+  await h.click('vp-member-save');
+  await h.choose('bilibili');
+  assert.equal(provider.value, 'bilibili');
+  assert.equal(expiry.value, '');
+  await h.click('vp-member-save');
+  assert.equal(sets(h).length, 1);
+
+  expiry.value = '2032-02-03'; expiry.fire('input');
+  await h.choose('tencent');
+  provider.value = 'iqiyi'; provider.fire('change');
+  assert.equal(provider.value, 'bilibili');
+  assert.equal(expiry.value, '2032-02-03');
+  await h.click('vp-member-cancel');
+  assert.deepEqual(h.states.at(-1), {dirty: false, busy: false});
+  assert.equal(provider.value, 'tencent');
+  assert.equal(expiry.value, '2031-01-02');
+  assert.equal(sets(h).length, 1);
+});
+
+test('stored dates render in expiry order with local calendar day status', async () => {
+  const localEvening = new Date(2031, 0, 2, 23, 45).getTime();
+  class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [localEvening])); }
+  }
+  const rows = [
+    {id: 'bilibili', expiry: '2031-01-03'},
+    {id: 'tencent', expiry: '2031-01-01'},
+    {id: 'iqiyi', expiry: '2031-01-02'}
+  ];
+  const h = await harness('tencent', {date: FixedDate, intercept(op, args, request) {
+    return op === 'storage.get' ? Promise.resolve({value: rows, etag: 'a'.repeat(64)}) : request(op, args);
+  }});
+  const list = h.node('vp-member-list');
+  assert.deepEqual(list.querySelectorAll('time').map(node => node.getAttribute('datetime')),
+    ['2031-01-01', '2031-01-02', '2031-01-03']);
+  assert.deepEqual(list.querySelectorAll('.vp-member-status').map(node => node.textContent),
+    ['已过期', '今天到期', '明天到期']);
+  assert.equal(sets(h).length, 0);
 });
 
 test('paused storagefail selection cannot navigate or restart recognition before explicit resume', async () => {
@@ -564,7 +833,7 @@ test('storagefail navigation guards real dirty/busy state and only requests relo
   assert.equal(h.node('vp-member-expiry').value, '2031-07-08');
   // Deletion has a clean draft but an unresolved write: exercise busy alone
   // before the real Host's microtask responds, without replacing its storage.
-  h.node('vp-member-list').querySelector('button').fire('click');
+  h.node('vp-member-list').querySelector('button[aria-label="删除 腾讯视频 的记录"]').fire('click');
   assert.deepEqual(h.states.at(-1), {dirty: false, busy: true});
   await h.choose('storagefail');
   assert.equal(h.location.href, start);

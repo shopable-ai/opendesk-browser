@@ -365,7 +365,8 @@ export function initSidebarToolSandbox() {
       return rejected(exportError('E_USER_GESTURE_REQUIRED','请实际点击脚本的运行按钮'));
     if(operation==='videoSVIP.openOfficial'&&!port)
       return rejected(exportError('E_USER_GESTURE_REQUIRED','请点击「原站观看」打开当前视频'));
-    return sendRequest(operation,payload,port);
+    // Use the same ordered channel as openOfficial when stopping a pending open.
+    return sendRequest(operation,payload,operation==='videoSVIP.stop'&&toolId==='video-svip'?exportPort:port);
   };
   const prepareRequest=(operation,factory)=>{
     const ai=operation==='ai.generate';

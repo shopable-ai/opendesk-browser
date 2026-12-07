@@ -556,7 +556,7 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
       'E_SOURCE_HASH','首账本观察必须属于原自动安装准备');
     const target=freezeTarget(input.target),handle=Object.freeze({});
     const binding=observationBinding({...input,target});
-    const firstLedger=worlds.beginAllocation(target,{pendingBinding:prepared.receiptNonce});
+    const firstLedger=worlds.beginAllocation(target,{pendingBinding:prepared.receiptNonce,scopedRecovery:true});
     installedObservations.set(handle,{preparation,receiptNonce:prepared.receiptNonce,binding,firstLedger,claimed:false});
     prepared.observation=handle;
     return handle;

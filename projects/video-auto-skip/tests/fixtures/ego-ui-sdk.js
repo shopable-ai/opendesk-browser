@@ -29,17 +29,23 @@ globalThis.OpenDeskTool = {
       return {state: 'ready', binding, context, media: {duration, revision: duration, time: 42, paused: true}};
     }
     if (name === 'page.request' && args.operation === 'video.save') {
-      const {scope, rules, ifMatch, binding: target} = args.payload;
+      const {changes, ifMatch, binding: target} = args.payload;
       const current = read();
       if (target.id !== binding.id) return {state: 'binding-changed'};
       if (ifMatch !== current.etag) return {state: 'conflict'};
       const work = current.value.series[context.seriesKey] ??= {defaults: {}, episodes: {}};
-      if (scope === 'series') work.defaults = rules;
-      else if (scope !== 'episode') throw new Error('Unexpected save scope');
-      else if (Object.keys(rules).length) work.episodes[context.episodeKey] = rules;
-      else delete work.episodes[context.episodeKey];
+      for (const {scope, field, rule, op} of changes) {
+        if (scope !== 'series' && scope !== 'episode') throw new Error('Unexpected save scope');
+        const values = scope === 'series' ? work.defaults : (work.episodes[context.episodeKey] ??= {});
+        if (op === 'set') values[field] = rule;
+        else if (op === 'remove') delete values[field];
+        else throw new Error('Unexpected save operation');
+        if (scope === 'episode' && !Object.keys(values).length) delete work.episodes[context.episodeKey];
+      }
       current.etag = String(Number(current.etag) + 1);
       localStorage.setItem(key, JSON.stringify(current));
+      const scope = changes[0].scope;
+      const rules = scope === 'series' ? work.defaults : work.episodes[context.episodeKey] ?? {};
       receipt.push({op: 'video.save', scope, rules, etag: current.etag});
       return {saved: true};
     }

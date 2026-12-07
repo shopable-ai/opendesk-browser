@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
-  <title>OpenDesk · 云控表单演示</title>
+  <title>OpenDesk · 云控业务演示</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
 </head>
@@ -13,8 +13,8 @@
   <main class="page stack">
     <header>
       <p class="eyebrow">OpenDesk Browser / mac24dev</p>
-      <h1>云控表单演示</h1>
-      <p class="muted">选择已授权设备，发送一次表单任务，按原请求键查看结果。</p>
+      <h1>云控业务演示</h1>
+      <p class="muted">选择本人设备与已批准任务，按原请求键查询状态或取消。</p>
     </header>
 
     <p id="notice" role="status" aria-live="polite" aria-atomic="true" hidden></p>
@@ -41,8 +41,8 @@
       <ol>
         <li><a href="/public/opendesk-cloud-demo/form-fill.v1.0.2.opendesk-task.json" download>下载表单任务安装包 1.0.2</a>，在扩展原有任务入口审阅、试运行、验证并安装 <code>sample.form-fill@1.0.2</code>，再批准远程范围。</li>
         <li>历史固定包 <a href="/public/opendesk-cloud-demo/form-fill.v1.opendesk-task.json" download>1.0.0</a>、<a href="/public/opendesk-cloud-demo/form-fill.v1.0.1.opendesk-task.json" download>1.0.1</a> 保留用于原请求核对。下方目录显示后台当前选定的版本；更新须重新审阅、试运行、验证安装并批准，下载不会切换或运行任务。</li>
-        <li>在执行设备打开标准测试页 <code>http://127.0.0.1:43111/demo-form.html</code>。</li>
-        <li>在扩展云控设置中手动完成配对、任务托管及必要的网站和结果回传授权。Provider 地址为 <code>http://127.0.0.1:43112</code>，ID 为 <code>9c4f182d-7a5f-403d-9b4d-c2144ef35e5b</code>。</li>
+        <li>搜索任务使用已审阅的 <code>sample.modern-search@1.1.0</code>，由测试站维护者为每次搜索登记独立会话。</li>
+        <li>使用维护者为当前浏览器提供的地址，在扩展云控设置中完成配对、任务托管及必要的网站和结果回传授权。Provider ID 为 <code id="provider-id">9c4f182d-7a5f-403d-9b4d-c2144ef35e5b</code>。</li>
       </ol>
       <p class="muted">扩展端设置须在真实工作台完成。服务端绑定由维护者通过私有脚本完成，必须连接上述同一 Provider；本页不接收 Provider 凭据或配对密钥。安装包由后端维护者提供。</p>
     </section>
@@ -50,7 +50,7 @@
     <div id="workspace" class="stack" hidden>
       <section class="surface stack" aria-labelledby="task-title">
         <div class="toolbar spread">
-          <h2 id="task-title">发送表单任务</h2>
+          <h2 id="task-title">发送任务</h2>
           <button id="catalog-refresh" type="button" aria-describedby="catalog-hint">刷新设备</button>
         </div>
         <p id="catalog-hint" class="muted">刷新只读取当前业务账号的设备，不会自动配对或绑定。设备昵称仅作备注（可能是旧文本），不能用于判断真实配对；READY 仅为目录报告的就绪状态。</p>
@@ -61,14 +61,24 @@
           <ul id="device-directory" class="history stack"></ul>
         </div>
         <label>执行设备<select id="device" aria-describedby="device-status" disabled><option value="">请选择设备</option></select></label>
+        <label id="task-choice" hidden>获准任务<select id="task" aria-describedby="device-status" disabled><option value="">请选择任务</option></select></label>
         <p id="device-status" class="muted" role="status">设备目录尚未读取；尚未新建请求，不能提交。</p>
 
         <div class="toolbar"><button id="new-request" type="button">新建请求</button></div>
         <p>当前请求键：<code id="request-key">尚未新建</code></p>
         <p id="request-hint" class="muted">点击「新建请求」生成 UUID，再明确点击「提交一次」。</p>
         <form id="submit-form" class="stack" method="post">
-          <label>填写姓名<input id="name" name="name" minlength="1" maxlength="40" required disabled aria-describedby="name-hint"></label>
-          <p id="name-hint" class="muted">最多 40 个普通字符；大部分表情占两个位置。原样发送，发送后固定此请求的数据。</p>
+          <div id="form-params" class="stack">
+            <label>填写姓名<input id="name" name="name" minlength="1" maxlength="40" required disabled aria-describedby="name-hint"></label>
+            <p id="name-hint" class="muted">最多 40 个普通字符；大部分表情占两个位置。原样发送，发送后固定此请求的数据。</p>
+          </div>
+          <div id="search-params" class="stack" hidden>
+            <label>搜索关键词<input id="query" maxlength="60" required disabled></label>
+            <label>精确标题<input id="target-title" maxlength="60" required disabled></label>
+            <label>最多页数<input id="max-pages" type="number" min="1" max="2" value="2" required disabled></label>
+            <label>测试会话 UUID<input id="test-session" maxlength="36" required disabled aria-describedby="session-hint"></label>
+            <p id="session-hint" class="muted">使用受控搜索站为本次场景生成的会话 UUID。</p>
+          </div>
           <div class="toolbar"><button id="submit" class="primary" type="submit" disabled>提交一次</button></div>
         </form>
         <div id="switch-confirm" class="confirmation stack" role="group" aria-labelledby="switch-title" hidden>
@@ -101,8 +111,10 @@
           <dt>资源释放</dt><dd id="retirement">未查询</dd>
           <dt>取消登记</dt><dd id="cancel-state">未查询</dd>
         </dl>
+        <p id="result-summary" role="status" hidden></p>
+        <p id="search-outcome-link" hidden><span></span> <code></code></p>
         <p><a href="http://127.0.0.1:43111/cloud-proof.html" target="_blank" rel="noopener noreferrer">独立查看原网页效果</a></p>
-        <div class="toolbar"><button id="cancel" type="button" disabled>请求取消</button></div>
+        <div class="toolbar"><button id="cancel" type="button" aria-controls="cancel-confirm" aria-expanded="false" disabled>请求取消</button></div>
         <div id="cancel-confirm" class="confirmation stack" role="group" aria-labelledby="cancel-title" hidden>
           <strong id="cancel-title">确认登记取消请求？</strong>
           <p>取消登记不等于执行已停止，也不等于资源已释放；已发生的网页操作不会自动回滚。请继续查询原请求的状态、回执和释放事实。</p>

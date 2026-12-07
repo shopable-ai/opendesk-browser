@@ -1407,6 +1407,39 @@ test('the main diagnostic page keeps the current log while querying its original
  assert.deepEqual(d.writes,[]);
 });
 
+test('the empty diagnostic page for an unsupported site offers no empty log shortcut',async t=>{
+ const d=diagnosticHost();
+ d.snapshot.probe={state:'not-applicable',checkedAt:d.snapshot.checkedAt};
+ d.snapshot.events=[];
+ d.snapshot.requests=[];
+ const f=await fixture(t,{entry:true,host:d.host,navigation:{selected:'diagnostics',blocked:false,select(){}}});
+ const panel=f.find('webflow-runtime-diagnostics');
+ const summary=panel.querySelector('[aria-label="当前状态与下一步"]');
+ assert.match(summary.textContent,/切换到受支持的对话页面/);
+ assert.equal(summary.querySelector('button'),null);
+ assert.match(f.find('webflow-diagnostic-log').textContent,/暂无诊断记录/);
+ assert.deepEqual(d.writes,[]);
+});
+
+test('pending diagnostic explains a lost ACK and expanded timeline details link back to filters',async t=>{
+ const d=diagnosticHost();
+ d.snapshot.events.push({...d.snapshot.events[0],sequence:2,stage:'ack',status:'unconfirmed',evidence:'page'});
+ const f=await fixture(t,{entry:true,host:d.host,navigation:{selected:'diagnostics',blocked:false,select(){}}});
+ diagnosticFocusFixture(f);
+ f.window.HTMLElement.prototype.scrollIntoView=function(){};
+ const panel=f.find('webflow-runtime-diagnostics');
+ const summary=panel.querySelector('[aria-label="当前状态与下一步"]');
+ assert.match(summary.textContent,/待批准 · 尚未执行.*页面 ACK 未确认，已读回仍待批准的原请求。/);
+ const event=panel.querySelector('.webflow-diagnostic-event');
+ event.open=true;
+ const shortcut=event.querySelector('button');
+ assert.equal(shortcut.textContent,'返回筛选');
+ await React.act(async()=>shortcut.click());
+ assert.equal(f.document.activeElement,f.find('webflow-diagnostic-filters').querySelector('summary'));
+ assert.equal(event.open,true);
+ assert.deepEqual(d.writes,[]);
+});
+
 test('diagnostic first stop uses the earlier authoritative Run failure before release',async t=>{
  const d=diagnosticHost();
  const event=d.snapshot.events[0];

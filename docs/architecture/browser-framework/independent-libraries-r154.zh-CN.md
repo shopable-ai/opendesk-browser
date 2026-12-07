@@ -68,7 +68,8 @@ src/libs/
 
 ## 已保存程序的升级阻断
 
-- Page Candidate 验证回执保存 `builtinAbi`、`builtinCatalogSha256`、`builtinBundleSha256`。安装、恢复、授权与自动执行时，必须重新比较当前 ABI 及 runtime catalog SHA。无字段、v1、已改变的 SHA 都是 `E_PAGE_ENVIRONMENT`，旧已安装程序被安全暂停，不从历史回执获取新版本授权。
+- Page Candidate 验证回执保存 `builtinAbi`、`builtinCatalogSha256`、`builtinBundleSha256`。安装、恢复、授权与自动执行时，先逐项校验当前包的资源哈希，再比较保存的运行时身份。仅接受完全匹配的身份以及 `src/libs/identity.js` 中已审查的具体等效指纹。缺失身份或未经审查的运行时变化会暂停执行。
+- Page CORE 构建仅打入默认 Page 库的版本和方法声明。可选库及许可证等作者元数据的变更不再改写该执行文件。已声明的可选库继续按各自的资源哈希和验证回执校验。
 - Controller 每次准备运行时，在可信持久 run 记录保存 `builtinAbi`。Task Candidate 必须用带当前 ABI、真实完成回执、匹配 sourceHash 的 Controller run 完成验证，随后将 ABI 写入验证记录；旧运行/旧候选不能继续启用、安装或执行，返回 `E_BUILTIN_VERSION_UNAVAILABLE`。
 - 不会静默重写老 Task/Page Candidate 的不可变验证回执；通过新版本重新验证后才允许安装。普通草稿继续由当前已审核扩展包的库加载器提供零配置库。
 - 以上是本次实现的 source/Node 回归合同；升级后的真实用户 Chrome 长期存量数据、跨版本离线重启仍需独立原生验收。

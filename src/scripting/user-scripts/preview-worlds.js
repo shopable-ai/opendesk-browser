@@ -7,6 +7,7 @@ import {PAGE_WORLD_CSP} from './execution-source.js';
 // This budget is deliberately conservative, and every allocation is also
 // checked through exact native document receipts before sending any user code.
 export const MAX_PREVIEW_WORLDS_PER_DOCUMENT = 6;
+const MAX_PREVIEW_WORLDS_PER_SESSION = 4096;
 const LEDGER = 'opendeskPagePreviewWorldsD1';
 const PREFIX = 'opendesk-preview-d1-';
 const token = () => crypto.randomUUID().replaceAll('-', '');
@@ -81,7 +82,7 @@ export function createPreviewWorlds({api,storage}) {
       'E_WORLD_ISOLATION', '执行世界账本损坏，请关闭当前标签页后重试');
     return value;
   }
-  async function ledger(persisted,onTiming,prefix='',scope,queryPhase='other',recoverDocumentFor=()=>true) {
+  async function ledger(persisted,onTiming,prefix='',scope,queryPhase='other',recoverDocumentFor=()=>true,allocation) {
     const checkpoint=timingCheckpoint(onTiming,prefix),value=await sessionLedger();
     checkpoint('SessionMs');
     if(!storage)return value;
@@ -120,15 +121,31 @@ export function createPreviewWorlds({api,storage}) {
     checkpoint('StorageMs');
     if(persisted)for(const execution of executions.filter(row=>row?.tag==='page-execution-v1'))
       persisted.set(execution.executionKey,JSON.stringify(execution.managedUI?.lifecycle));
-    const documents=new Map(),recover=[];
+    const documents=new Map(),recover=[],unmirrored=[];
+    const mirroredWorlds=new Set(value.map(row=>row.worldId));
+    const mirroredExecutions=new Set(value.map(row=>row.installed?.executionKey));
     for(const execution of executions.filter(row=>row?.tag==='page-execution-v1'&&row.managedUI?.lifecycle)){
       const row={tabId:execution.tabId,documentId:execution.documentId,worldId:execution.managedUI.worldId,
         installed:execution.managedUI.lifecycle};
       assertInstalledBinding(row,execution);
       const recoverDocument=recoverDocumentFor(row);
       recover.push({row,execution,recoverDocument});
-      if(recoverDocument&&!value.some(item=>item.worldId===row.worldId||item.installed?.executionKey===execution.executionKey))
-        documents.set(row.documentId,true);
+      if(recoverDocument&&!mirroredWorlds.has(row.worldId)&&!mirroredExecutions.has(execution.executionKey)) unmirrored.push(row);
+    }
+    // The full count of unresolved durable rows bounds the session budget even
+    // if every historical document is still alive. With headroom, only the
+    // target's exact budget and worlds whose configuration could be reset need
+    // liveness checks. Omitted rows remain durable for subsequent recovery.
+    let configured;
+    if(allocation&&unmirrored.length&&value.length+unmirrored.length<MAX_PREVIEW_WORLDS_PER_SESSION){
+      try{
+        const configurations=await allocation.readConfigurations();
+        if(Array.isArray(configurations)) configured=new Set(configurations.map(row=>row.worldId));
+      }catch{/* The optimization is optional; keep exact full recovery. */}
+    }
+    for(const row of unmirrored){
+      if(!configured||row.documentId===allocation.documentId||configured.has(row.worldId)||
+        row.installed.frames?.some(child=>configured.has(child.worldId))) documents.set(row.documentId,true);
     }
     checkpoint('ReconcileMs');
     // Old executions can span hundreds of documents. Keep at most eight fresh
@@ -177,13 +194,15 @@ export function createPreviewWorlds({api,storage}) {
     checkpoint('MergeMs');
     return value;
   }
-  async function reserve(target,pendingBinding,onTiming,readConfigurations,beforeReserve) {
+  async function reserve(target,pendingBinding,onTiming,readConfigurations,beforeReserve,scopedRecovery) {
       const checkpoint=timingCheckpoint(onTiming);
       // Both observations start under the world queue after the first ledger.
       // Drain both even on failure, and do not clean or reserve until both pass.
+      const nativeConfigurations=readConfigurations();
+      const allocation=scopedRecovery?{documentId:target.documentId,readConfigurations:()=>nativeConfigurations}:undefined;
       const [configurations,fresh]=await Promise.allSettled([
-        readConfigurations(),
-        ledger(undefined,onTiming,'worldReserveLedger',undefined,'reserve').finally(()=>checkpoint('worldReserveLedgerMs'))
+        nativeConfigurations,
+        ledger(undefined,onTiming,'worldReserveLedger',undefined,'reserve',undefined,allocation).finally(()=>checkpoint('worldReserveLedgerMs'))
       ]);
       if(configurations.status==='rejected')throw configurations.reason;
       if(fresh.status==='rejected')throw fresh.reason;
@@ -191,7 +210,7 @@ export function createPreviewWorlds({api,storage}) {
       await beforeReserve(rows,configurations.value);
       invariant(rows.filter(row => row.documentId === target.documentId).length < MAX_PREVIEW_WORLDS_PER_DOCUMENT,
         'E_PREVIEW_WORLD_LIMIT', '当前文档已调试 6 次；请刷新网页后继续。刷新会清除本页旧脚本的运行状态。');
-      invariant(rows.length < 4096, 'E_PREVIEW_WORLD_LIMIT', '本次浏览器会话的调试世界已达上限，请关闭不用的标签页');
+      invariant(rows.length < MAX_PREVIEW_WORLDS_PER_SESSION, 'E_PREVIEW_WORLD_LIMIT', '本次浏览器会话的调试世界已达上限，请关闭不用的标签页');
       const worldId = PREFIX + token();
       rows.push({tabId:target.tabId,documentId:target.documentId,worldId,
         ...(pendingBinding?{pendingBinding}:{})});
@@ -210,15 +229,16 @@ export function createPreviewWorlds({api,storage}) {
   }
   const observations=new WeakMap();
   const observationTarget=target=>JSON.stringify([target.tabId,target.frameId??0,target.documentId,target.expectedUrl,target.expectedWindowId]);
-  function beginAllocation(target,{pendingBinding}={}){
+  function beginAllocation(target,{pendingBinding,scopedRecovery=false}={}){
     invariant(typeof pendingBinding==='string'&&pendingBinding.length>0,'E_WORLD_ISOLATION','缺少原世界观察身份');
     const handle=Object.freeze({}),timings={};
     const onTiming=(key,value)=>{timings[key]=value;},checkpoint=timingCheckpoint(onTiming);
-    // Readonly only: no FIFO position, Native work or reservation at begin.
-    const firstRead=ledger(undefined,onTiming,'worldAllocateLedger',undefined,'observe').then(rows=>{
+    // Readonly only: no FIFO position, configuration changes or reservation.
+    const allocation=scopedRecovery?{documentId:target.documentId,readConfigurations:()=>api.userScripts.getWorldConfigurations()}:undefined;
+    const firstRead=ledger(undefined,onTiming,'worldAllocateLedger',undefined,'observe',undefined,allocation).then(rows=>{
       checkpoint('worldAllocateLedgerMs');return {rows};
     },error=>({error}));
-    observations.set(handle,{target:observationTarget(target),pendingBinding,firstRead,timings,state:'open'});
+    observations.set(handle,{target:observationTarget(target),pendingBinding,firstRead,timings,state:'open',scopedRecovery});
     return handle;
   }
   async function discardAllocation(handle){
@@ -308,7 +328,8 @@ export function createPreviewWorlds({api,storage}) {
     }
     cleanupCheckpoint('worldCleanupConfigurationsMs');
     };
-    const worldId = await reserve(target,pendingBinding,onTiming,readConfigurations,beforeReserve), marker = '__opendesk_probe_' + token();
+    const worldId = await reserve(target,pendingBinding,onTiming,readConfigurations,beforeReserve,observation?.scopedRecovery);
+    const marker = '__opendesk_probe_' + token();
     const reserved = token(), isolated = token();
     checkpoint('worldReserveMs');
     try{

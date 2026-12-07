@@ -130,7 +130,7 @@ export function describePageDisableStatus(page,locale='zh-CN'){
 
 function deferredPagePresentation(page,t){
   if(page?.enabled!==true||page.authorization?.status!=='active')return null;
-  if(page.nativeState==='waiting-user-scripts')return {
+  if(['waiting-user-scripts','paused-user-scripts'].includes(page.nativeState))return {
     status:t('pageInstalledWaiting'),note:t('pageInstalledWaitingNote')};
   if(page.nativeState==='activation-unconfirmed')return {
     status:t('pageRegistrationUnconfirmed'),note:t('pageRegistrationUnconfirmedNote')};
@@ -149,6 +149,8 @@ function pageBlockPresentation(page,t){
     status:t('pageUserScriptsUnavailable'),note:t('pageUserScriptsRecovery')};
   if(page?.authorization?.status==='suspended'||page?.error?.code==='E_PERMISSION')return {
     status:t('accessSuspended'),note:t('accessRestoreNote')};
+  if(page?.error?.code==='E_PAGE_REGISTRATION_CONFLICT')return {
+    status:t('registrationBlocked'),note:t('pageRegistrationConflictNote'),registrationConflict:true};
   return null;
 }
 
@@ -199,7 +201,7 @@ export function describeManagedAiPage(page,installedPrograms=[],locale='zh-CN'){
     evidenceNote:t('aiEvidence'),
     legacyProgramId:legacyInstalled?legacyProgramId:null,
     needsInstallReview:enabledKnown&&block?.needsInstallReview===true,
-    canRestore:enabledKnown&&enabled&&!deferred&&!block?.needsInstallReview&&
+    canRestore:enabledKnown&&enabled&&!deferred&&!block?.needsInstallReview&&!block?.registrationConflict&&
       (authorization==='suspended'||
         (authorization==='active'&&(native!=='registered'||error)))
   };
@@ -245,7 +247,7 @@ export function describeInstalledPageControl(page,installedPrograms=[],locale='z
     note,
     legacyProgramId:null,
     needsInstallReview:enabledKnown&&block?.needsInstallReview===true,
-    canRestore:enabledKnown&&enabled&&!deferred&&!block?.needsInstallReview&&
+    canRestore:enabledKnown&&enabled&&!deferred&&!block?.needsInstallReview&&!block?.registrationConflict&&
       (authorization==='suspended'||(authorization==='active'&&(native!=='registered'||error)))
   };
 }

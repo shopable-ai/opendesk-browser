@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {createLocalFixture} from '../dev/local-test/local-fixture-server.mjs';
-import {runtime,EXTENSION_ORIGIN,RECOVERY} from './helpers/controller-fixture.mjs';
+import {runtime,EXTENSION_ORIGIN,MANUAL_ORIGIN,NEW_ORIGIN,RECOVERY} from './helpers/controller-fixture.mjs';
 
-const serviceOrigin='http://127.0.0.1:7903';
-
-async function setup(t,{dropAck=false}={}){
+async function setup(t,{dropAck=false,serviceOrigin=NEW_ORIGIN,memberScenario=null}={}){
+  const manual=serviceOrigin===MANUAL_ORIGIN;
   let assignmentAllowed=true;
-  const fixture=createLocalFixture({extensionOrigin:EXTENSION_ORIGIN,sessionTarget:`${serviceOrigin}/session/`,
+  const fixture=createLocalFixture({extensionOrigin:EXTENSION_ORIGIN,
+    sessionTarget:serviceOrigin+(manual?'/manual-session/':'/session/'),
+    dropFirstRedemptionReceipt:manual&&dropAck,manualMemberScenario:memberScenario,
     isSharedAccessAllowed:()=>assignmentAllowed});
   t.after(()=>new Promise((resolve,reject)=>fixture.server.close(error=>error?reject(error):resolve())));
   await new Promise((resolve,reject)=>{
@@ -36,7 +37,7 @@ async function setup(t,{dropAck=false}={}){
         const body=args.data===undefined?undefined:JSON.stringify(args.data);
         const req=http.request(origin+url.pathname,{method:args.method,headers:{
           ...args.config.headers,Origin:EXTENSION_ORIGIN,
-          ...(dropAck&&url.pathname==='/api/redeem'?{'X-Fixture-Drop-Ack':'1'}:{}),
+          ...(dropAck&&!manual&&url.pathname==='/api/redeem'?{'X-Fixture-Drop-Ack':'1'}:{}),
           ...(body?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}:{})
         }},res=>{
           row.status=res.statusCode;
@@ -64,7 +65,7 @@ async function setup(t,{dropAck=false}={}){
     }finally{inFlight--;}
   };
   const store=new Map();
-  const open=()=>runtime({fixture,network,store,wireNetwork:true});
+  const open=()=>runtime({fixture,network,store,wireNetwork:true,shippedDom:manual});
   const settle=async(e,predicate=()=>true)=>{
     for(let i=0;i<400;i++){
       await e.flush();
@@ -74,9 +75,10 @@ async function setup(t,{dropAck=false}={}){
     assert.fail(`controller HTTP operation did not settle: ${trace.map(row=>`${row.method} ${row.path} ${row.status}`).join(', ')}`);
   };
   const e=await open();await settle(e);
-  await e.click('local-connect');await settle(e,()=>typeof trace[0]?.status==='number');
-  assert.equal(trace[0].status,200,'initial member request must succeed');
-  assert.equal(e.get('redeem-code').disabled,false);
+  await e.click(manual?'manual-connect':'local-connect');
+  await settle(e,()=>typeof trace[0]?.status==='number');
+  assert.equal(trace[0].status,memberScenario==='query-failed'?503:200);
+  if(!memberScenario)assert.equal(e.get('redeem-code').disabled,false);
   const redeems=()=>trace.filter(row=>row.path==='/api/redeem');
   const statuses=()=>trace.filter(row=>row.path==='/api/status'&&!row.operation);
   t.after(()=>assert.deepEqual(received,trace.map(row=>`${row.method} ${row.path}`),
@@ -94,6 +96,29 @@ function noPrivilegedEffects(e){
   assert.equal(e.proxyCalls.length,0);
   assert.equal(e.tabCalls.length,0);
 }
+
+for(const {scenario,state,action,title} of [
+  {scenario:'guest',state:'未登录',action:'member-retry'},
+  {scenario:'query-failed',state:'无法核验',action:'member-retry'},
+  {scenario:'expired',state:'已到期',action:'redeem-title',title:'续期会员'},
+  {scenario:'missing-assignment',state:'权益有效',action:'login-recovery',title:'刷新网站授权'},
+])test('7904 read-only member scenario: '+scenario,async t=>{
+  const {e,fixture,trace,settle}=await setup(t,{serviceOrigin:MANUAL_ORIGIN,memberScenario:scenario});
+  assert.equal(e.get('member-state').textContent,state);
+  assert.equal(e.get(action).hidden,false);
+  if(title)assert.equal(e.get(action).textContent,title);
+  assert.equal(e.get('site-receive').disabled,true);
+  if(scenario==='expired'){
+    assert.equal(e.get('redeem-form').hidden,false);
+    assert.equal(e.get('redeem-code').disabled,false);
+  }else{
+    await e.click(action);await settle(e);
+  }
+  assert.deepEqual(trace.map(row=>[row.method,row.path]),
+    Array.from({length:scenario==='expired'?1:2},()=>['POST','/api/member']));
+  assert.equal(fixture.ledger.size,0);
+  noPrivilegedEffects(e);
+});
 
 test('HTTP member -> link preview and cancel -> one redemption -> assignment, refresh and reopen',async t=>{
   const h=await setup(t),{e,fixture,trace,store}=h;
@@ -204,8 +229,9 @@ test('HTTP refusal after revocation rechecks the assignment without retrying the
   assert.equal(h.redeems().length,1);assert.equal(h.fixture.ledger.size,1);
 });
 
-test('HTTP lost receipt persists across reopen and only explicit original-transaction status resolves it',async t=>{
-  const h=await setup(t,{dropAck:true}),{e,fixture,store,trace}=h;
+for(const serviceOrigin of [NEW_ORIGIN,MANUAL_ORIGIN])test(
+  'HTTP lost receipt persists across reopen and only explicit original-transaction status resolves it ('+new URL(serviceOrigin).port+')',async t=>{
+  const h=await setup(t,{dropAck:true,serviceOrigin}),{e,fixture,store,trace}=h;
   await e.preview();await h.settle(e,()=>!e.get('redeem-preview').hidden);
   await e.click('redeem-confirm');
   await h.settle(e,()=>!e.get('recovery').hidden&&!e.get('recovery-check').disabled);
@@ -234,4 +260,15 @@ test('HTTP lost receipt persists across reopen and only explicit original-transa
   assert.equal(h.statuses()[0].status,200);
   assert.equal(h.redeems().length,1);assert.equal(fixture.ledger.size,1);
   assert.equal(reopened.get('recovery').hidden,true);member(reopened);noPrivilegedEffects(reopened);
+  if(serviceOrigin===MANUAL_ORIGIN){
+    // A separate, explicitly confirmed code must not lose a second receipt.
+    await reopened.preview('DEMO-VIP-02');
+    await h.settle(reopened,()=>!reopened.get('redeem-confirm').hidden);
+    await reopened.click('redeem-confirm');
+    await h.settle(reopened,()=>reopened.get('history-count').textContent==='2 条');
+    assert.deepEqual(h.redeems().map(row=>row.status),[504,200]);
+    assert.notEqual(h.redeems()[1].key,saved.idempotencyKey);
+    assert.equal(fixture.ledger.size,2);
+    assert.equal(h.statuses().length,1);
+  }
 });

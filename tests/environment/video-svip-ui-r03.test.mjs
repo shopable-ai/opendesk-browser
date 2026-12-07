@@ -18,7 +18,7 @@ function element(id=''){
 function harness(request){
  const ids=['vp-flash','vp-title','vp-provider','vp-episode','vp-page-state','vp-route-state',
    'vp-open','vp-copy','vp-stop','vp-manual-wrap','vp-evidence-text','vp-member-provider',
-   'vp-member-save','vp-member-list','vp-member-form','vp-member-expiry','vp-watch',
+   'vp-member-save','vp-member-cancel','vp-member-list','vp-member-form','vp-member-expiry','vp-watch',
    'vp-member','vp-refresh','vp-recheck','vp-manual','vp-copy-feedback','vp-open-unknown','vp-open-recover'];
  const nodes=new Map(ids.map(id=>[id,element(id)]));
  const tabs=['watch','member'].map(mode=>{
@@ -117,7 +117,7 @@ test('existing memberships remain readable, editable and removable under ifMatch
  const h=harness(request);await h.run();
  const list=h.nodes.get('vp-member-list');
  assert.equal(list.children.length,1);
- assert.equal(list.children[0].children[0].textContent,'腾讯视频');
+ assert.equal(list.children[0].children[0].children[0].textContent,'腾讯视频');
  h.nodes.get('vp-member-provider').value='tencent';
  h.nodes.get('vp-member-expiry').value='2031-03-05';
  // The real sandbox does not allow native form submission. Save must work
@@ -125,7 +125,8 @@ test('existing memberships remain readable, editable and removable under ifMatch
  h.nodes.get('vp-member-save').fire('click');await ticks();
  assert.deepEqual(records,[{id:'tencent',expiry:'2031-03-05'}]);
  assert.equal(sets,1);
- list.children[0].children[2].fire('click');await ticks();
+ const remove=list.children[0].children.find(child=>child.getAttribute('aria-label')==='删除 腾讯视频 的记录');
+ remove.fire('click');await ticks();
  assert.deepEqual(records,[]);
  assert.equal(sets,2);
 });

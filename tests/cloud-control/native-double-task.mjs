@@ -1,20 +1,25 @@
-// Actual Chrome/Provider acceptance. Smoke requires one independently verified,
-// installed and Cloud-approved immutable Task; full E2E requires two.
-// Neither mode forges a Host or Run.
-// Chrome changes the original webpage; a passive observer records its DOM
-// before the existing Controller closes the owned tab during retirement.
+// Read-only T20: use an already running isolated Chrome with its Side Panel
+// open. Supply OPENDESK_CLOUD_NATIVE_CDP and --t20-read-only <spec.json>.
+// Spec: {extensionId, buildDir, taskPackage, stationDir,
+//        pairs: [{runId, documentInstance}, {runId, documentInstance}]}.
+// The Task package must contain native-t20-diagnostic.js exactly and be run
+// twice through the original installed Task entry on the passive fixture.
+// For the unchanged fixed form, arm --t20-observe-form <spec.json> before the
+// original submission, send 'finish' on stdin once the Run settles, then use
+// --t20-fixed-form <spec.json> with the observation file, original Run ID and expected site documentInstance.
+// --t20-search <spec.json> uses the search Task's own durable marker reads.
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {createServer} from 'node:http';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {createInterface} from 'node:readline';
 import {connect,evaluate} from '../framework/sidebar-native-session.mjs';
 import {createNativeContextReader} from './native-context-reader.mjs';
 import {verifyTaskPackage} from '../../src/platform/tasks/contract.js';
-import {decodeValue} from '../../src/platform/page-port/codec.js';
+import {readT20Inputs,verifyT20Diagnostic,verifyT20FixedForm,verifyT20Search} from './native-t20-proof.mjs';
+import {armNativeFormObservation} from './native-form-observation.mjs';
 
-const FIXTURE_URL='http://127.0.0.1:43111/demo-form.html';
 const DEFAULT_NATIVE_PHASE={'--smoke-preflight':'01-single-preflight','--smoke':'02-single-smoke',
   '--preflight':'03-double-preflight'}[process.argv[2]]||'04-double-e2e';
 const OUT=path.resolve(process.env.OPENDESK_CLOUD_NATIVE_EVIDENCE||
@@ -46,41 +51,7 @@ async function task(filename){
   return {taskId:pkg.manifest.taskId,version:pkg.manifest.version,
     manifestHash:pkg.manifestHash,sourceHash:pkg.manifest.program.sourceHash};
 }
-async function fixture(effects){
-  const original=await readFile('examples/tasks/demo-form.html','utf8');
-  assert(original.includes('</body>'));
-  // Passive, readonly document observation. No test-controlled fill, click,
-  // document replacement, DOM write or Provider-emulated result.
-  const audit='<script>(()=>{let a=false,b=false;function observe(){'+
-    'let d=document.querySelector("#done");'+
-    'if(d&&!a){a=true;navigator.sendBeacon("/__opendesk_cloud_proof",JSON.stringify({type:"form",url:location.href,'+
-      'name:document.querySelector("#name")?.value,done:d.textContent}));}'+
-    'let r=document.querySelector("#results"),s=document.querySelector("#search-status");'+
-    'if(r?.textContent?.startsWith("结果：")&&s?.textContent==="搜索完成"&&!b){'+
-      'b=true;navigator.sendBeacon("/__opendesk_cloud_proof",JSON.stringify({type:"search",url:location.href,'+
-      'keyword:document.querySelector("#keyword")?.value,result:r.textContent,'+
-      'count:document.querySelector("#search-count")?.textContent}));}}'+
-    'new MutationObserver(observe).observe(document,{subtree:true,childList:true,characterData:true});})();</script>';
-  const html=original.replace('</body>',audit+'</body>');
-  const server=createServer(async(req,res)=>{
-    if(req.url==='/demo-form.html'&&req.method==='GET'){
-      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
-      res.end(html);return;
-    }
-    if(req.url==='/__opendesk_cloud_proof'&&req.method==='POST'){
-      let body='';for await(const chunk of req){body+=chunk;if(body.length>4096)break;}
-      try{const row=JSON.parse(body);assert(row.url===FIXTURE_URL&&['form','search'].includes(row.type));
-        effects.push({at:new Date().toISOString(),...row});res.writeHead(204);res.end();}
-      catch{res.writeHead(400);res.end();}
-      return;
-    }
-    res.writeHead(404);res.end();
-  });
-  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(43111,'127.0.0.1',resolve);});
-  return {sha256:createHash('sha256').update(original).digest('hex'),
-    close:()=>new Promise(resolve=>server.close(resolve))};
-}
-async function snapshot(c,jobIds=[],assets=[]){
+async function snapshot(c,assets=[],diagnostic=null){
   const targets=(await c.send('Target.getTargets')).targetInfos;
   const runners=targets.filter(t=>['page','other'].includes(t.type)&&
     /^chrome-extension:\/\/[a-p]{32}\/cloud-control\/runner\.html$/.test(t.url));
@@ -93,26 +64,32 @@ async function snapshot(c,jobIds=[],assets=[]){
   // separately attests runtime context identities before it is closed.
   const inspected=runners[0]||workers[0];
   const extensionId=new URL(inspected.url).host;
+  if(diagnostic)assert.equal(extensionId,diagnostic.extensionId,'Unexpected extension for T20');
   assert([...runners,...workers].every(t=>new URL(t.url).host===extensionId),
     'Multiple extension identities found; refusing cross-extension inspection');
   const {sessionId}=await c.send('Target.attachToTarget',{targetId:inspected.targetId,flatten:true});
   let inspectedRows;
   try{
     await c.send('Runtime.enable',{},sessionId);
-    // Chrome's original IndexedDB, native readonly transactions. Filter
-    // by Provider jobId before copying anything into the test process.
-    const expression='(async()=>{const wanted='+JSON.stringify(jobIds)+';'+
+    // Export only the selected Runs and their original records.
+    const expression='(async()=>{const wanted='+JSON.stringify(diagnostic?.runIds??null)+';'+
       'const assetPaths='+JSON.stringify(assets)+';'+
       'const buildAssets=await Promise.all(assetPaths.map(async p=>{const r=await fetch(chrome.runtime.getURL(p),{cache:"no-store"});if(!r.ok)throw Error("Chrome build asset unavailable: "+p);const bytes=await r.arrayBuffer();const hash=await crypto.subtle.digest("SHA-256",bytes);return {path:p,sha256:Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("")}}));'+
       'if(!(await indexedDB.databases()).some(d=>d.name==="opendesk-browser"))throw Error("Original DB missing");'+
-      'const db=await new Promise((ok,no)=>{const q=indexedDB.open("opendesk-browser");q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});'+
-      'try{const names=["frameworkKV","runs","results","commandJournal"],tx=db.transaction(names,"readonly");'+
-      'const get=n=>new Promise((ok,no)=>{const q=tx.objectStore(n).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});'+
-      'const [kv,allRuns,allResults,journal]=await Promise.all(names.map(get));'+
+      'const db=await new Promise((ok,no)=>{const q=indexedDB.open("opendesk-browser");'+
+        'q.onupgradeneeded=()=>{q.transaction.abort();no(Error("Original DB missing"))};'+
+        'q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});'+
+      'try{const names=wanted?["runs","results","commandJournal"]:["frameworkKV","commandJournal"],'+
+        'tx=db.transaction(names,"readonly");'+
+      'const get=(n,key)=>new Promise((ok,no)=>{const store=tx.objectStore(n),'+
+        'q=key===undefined?store.getAll():store.get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});'+
+      'if(wanted){'+
+        'const runs=(await Promise.all(wanted.map(id=>get("runs",id)))).filter(r=>r?.tag==="controller-run");'+
+        'const [journal,results]=await Promise.all([get("commandJournal"),Promise.all(runs.map(r=>get("results",r.resultId)))]);'+
+        'return {assets:buildAssets,runs,results:results.filter(Boolean),journal:journal.filter(x=>x&&wanted.includes(x.runId)&&'+
+          '["controller-operation","controller-navigation","controller-retirement"].includes(x.tag))};}'+
+      'const [kv,journal]=await Promise.all(names.map(n=>get(n)));'+
       'const config=kv.find(x=>x?.providerId&&Array.isArray(x.tasks));'+
-      'const rows=kv.filter(x=>x?.tag==="cloud-request-v1"&&wanted.includes(x.assignment?.jobId));'+
-      'const runIds=rows.map(x=>x.runId);'+
-      'const runs=allRuns.filter(x=>x?.tag==="controller-run"&&runIds.includes(x.runId));'+
       'return {assets:buildAssets,'+
       'cloud:{providerId:config?.providerId,executorId:config?.executorId,grantId:config?.grantId,'+
         'enabled:config?.enabled===true,approved:(config?.tasks||[]).map(x=>({taskId:x.taskId,'+
@@ -125,19 +102,9 @@ async function snapshot(c,jobIds=[],assets=[]){
         'taskId:x.package?.manifest?.taskId,version:x.package?.manifest?.version,'+
         'manifestHash:x.package?.manifestHash,sourceHash:x.verification?.sourceHash,'+
         'nativeReceiptCount:x.verification?.nativeReceiptCount})),'+
-      'requests:rows.map(x=>({jobId:x.assignment?.jobId,assignmentId:x.assignment?.assignmentId,'+
-        'requestId:x.requestId,runRef:x.runRef,receiptId:x.receipt?.receiptId,receiptDigest:x.receipt?.digest,'+
-        'delivery:x.delivery?.state})),'+
-      'runs:runs.map(x=>({runId:x.runId,resultId:x.resultId,cloudRequestId:x.cloudRequestId,'+
-        'state:x.state,retirement:x.retirementState,sourceHash:x.revision?.sourceHash})),'+
-      'results:allResults.filter(x=>x?.tag==="controller-result"&&runIds.includes(x.runId)).map(x=>({'+
-        'runId:x.runId,resultId:x.resultId,state:x.state,ok:x.outcome?.ok===true,'+
-        'sourceHash:x.revision?.sourceHash,valueWire:x.outcome?.valueWire})),'+
       'hosts:journal.filter(x=>x?.tag==="host"&&x.active===true&&!x.revoked&&'+
         'x.hostUrl===chrome.runtime.getURL("cloud-control/runner.html")).map(x=>({'+
-        'documentId:x.hostDocumentId,registrationId:x.registrationId})),'+
-      'native:journal.filter(x=>x?.tag==="controller-operation"&&runIds.includes(x.runId)).map(x=>({'+
-        'runId:x.runId,receipts:(x.nativeReceipts||[]).filter(y=>y.stage==="result").length}))};'+
+        'documentId:x.hostDocumentId,registrationId:x.registrationId}))};'+
       '}finally{db.close()}})()';
     inspectedRows=await evaluate(c,expression,sessionId);
   }finally{await c.send('Target.detachFromTarget',{sessionId}).catch(()=>{});}
@@ -177,67 +144,98 @@ async function panelReadiness(c,info){
     })()`,sessionId);
   }finally{await c.send('Target.detachFromTarget',{sessionId}).catch(()=>{});}
 }
-async function closePanel(c,initial){
-  const before=nativeContexts(initial);
-  assert.equal(before.offscreen.length,1,'Real Offscreen must exist');
-  assert.equal(before.panel.length,1,'Real Side Panel must be open before close');
-  const targets=(await c.send('Target.getTargets')).targetInfos;
-  const panelTargets=targets.filter(t=>t.url===before.panel[0].url&&['page','other'].includes(t.type));
-  assert.equal(panelTargets.length,1,'Actual Side Panel CDP target missing');
-  assert.equal((await c.send('Target.closeTarget',{targetId:panelTargets[0].targetId})).success,true);
-  return until(async()=>{
-    const now=await snapshot(c),contexts=nativeContexts(now);
-    return contexts.panel.length===0&&contexts.offscreen.length===1&&
-      now.hosts?.filter(x=>x.documentId===contexts.offscreen[0].documentId).length===1?now:null;
-  },'Side Panel closed, Offscreen still alive',10000);
+const assetNames=['manifest.json','sw.js','cloud-control/runner.html'];
+const t20Blocked=()=>Object.assign(Error(
+  'Automatic submission requires original business Run, station, and receipt capture for both Task pins'),
+  {code:'E_T20_MAPPING_UNAVAILABLE'});
+function localChromeEndpoint(){
+  const cdp=new URL(process.env.OPENDESK_CLOUD_NATIVE_CDP);
+  assert(cdp.protocol==='ws:'&&cdp.hostname==='127.0.0.1'&&
+    cdp.pathname.startsWith('/devtools/browser/')&&!cdp.username&&!cdp.password,'Explicit local Chrome browser CDP required');
+  return cdp.href;
 }
-function matchEvidence(native,job,status,pin,kind,expected,effects){
-  assert.deepEqual(job.task,pin,'Provider immutable Task pin differs from installed source');
-  const ref=job.runRef;
-  assert(ref&&ref.requestId==='cloud:'+job.assignment?.assignmentId,'Actual Provider RunRef missing');
-  const request=native.requests.find(x=>x.jobId===job.jobId);
-  assert(request,'Durable Browser Cloud request missing');
-  assert.equal(request.assignmentId,job.assignment.assignmentId);
-  assert.deepEqual(request.runRef,ref);
-  const run=native.runs.find(x=>x.runId===ref.runId);
-  const result=native.results.find(x=>x.resultId===ref.resultId);
-  assert(run&&result,'Original persistent Controller Run/Result missing');
-  assert.equal(run.cloudRequestId,ref.requestId);
-  assert.equal(run.resultId,result.resultId);
-  assert.equal(run.retirement,'released');
-  assert.equal(run.state,'completed');
-  assert.equal(result.state,'completed');
-  assert.equal(result.ok,true);
-  assert.equal(run.sourceHash,pin.sourceHash);
-  assert.equal(result.sourceHash,pin.sourceHash);
-  assert.equal(ref.manifestHash,pin.manifestHash);
-  assert.equal(request.receiptId,job.receipt?.receiptId);
-  assert.equal(request.receiptDigest,job.receipt?.digest);
-  assert.equal(request.delivery,'confirmed');
-  assert.equal(status.receiptConfirmed,true);
-  assert.deepEqual(status.trace,{
-    requestId:ref.requestId,runId:ref.runId,resultId:ref.resultId,
-    receiptId:job.receipt?.receiptId,receiptDigest:job.receipt?.digest
-  },'External client must receive original Run/Result/Provider receipt IDs');
-  assert.equal(status.state,'completed');
-  assert.equal(status.result?.state,'completed','External client must have full result consent');
-  const actual=decodeValue(result.valueWire);
-  assert.deepEqual(decodeValue(status.result.valueWire),actual);
-  assert(native.native.some(x=>x.runId===run.runId&&x.receipts>0),'Native Controller operation receipt missing');
-  const witnesses=effects.filter(x=>x.type===kind&&x[kind==='form'?'name':'keyword']===expected);
-  assert.equal(witnesses.length,1,'Exactly one Chrome DOM effect witness required');
-  if(kind==='form'){
-    assert.equal(witnesses[0].done,'已提交：'+expected);
-    assert.deepEqual(actual,{ok:true,url:FIXTURE_URL});
-  }else{
-    assert.equal(witnesses[0].result,'结果：'+expected);
-    assert.equal(witnesses[0].count,'提交次数：1');
-    assert.deepEqual(actual,{result:witnesses[0].result});
+async function verifyBuildAssets(original,buildDir){
+  assert.deepEqual(original.assets.map(asset=>asset.path),assetNames);
+  for(const asset of original.assets){
+    const localHash=createHash('sha256').update(await readFile(path.join(buildDir,asset.path))).digest('hex');
+    assert.equal(asset.sha256,localHash,'Loaded Chrome asset differs from verified build: '+asset.path);
   }
-  return {taskId:pin.taskId,version:pin.version,jobId:job.jobId,
-    requestId:ref.requestId,runId:run.runId,resultId:result.resultId,
-    receiptId:request.receiptId,sourceHash:pin.sourceHash,manifestHash:pin.manifestHash,
-    pageEffect:kind,originalResultConfirmed:true};
+}
+async function readOnlyT20(filename){
+  const input=await readT20Inputs(filename);
+  const c=await connect(localChromeEndpoint());
+  try{
+    const chrome=await c.send('Browser.getVersion');
+    const original=await snapshot(c,assetNames,{extensionId:input.extensionId,
+      runIds:input.pairs.map(pair=>pair.runId)});
+    await verifyBuildAssets(original,input.buildDir);
+    const documents=verifyT20Diagnostic({...input,...original});
+    return {status:'T20_READ_ONLY_MAPPING_VERIFIED',extensionId:original.extensionId,
+      chrome,assets:original.assets,contextProof:original.contextProof,documents};
+  }finally{c.close();}
+}
+async function readOnlyBusinessTask(filename,{fixedForm}){
+  const {extensionId,runId,buildDir,stationDir,taskPackage,observationFile,documentInstance}=JSON.parse(await readFile(filename,'utf8'));
+  assert(/^[a-p]{32}$/.test(extensionId)&&typeof runId==='string'&&
+    [buildDir,stationDir,taskPackage,...(fixedForm?[observationFile]:[])].every(value=>typeof value==='string'&&value),
+  'Specify extensionId, runId, buildDir, stationDir, taskPackage and, for fixed form, observationFile');
+  const relative=file=>path.resolve(path.dirname(filename),file);
+  const c=await connect(localChromeEndpoint());
+  try{
+    const chrome=await c.send('Browser.getVersion');
+    const original=await snapshot(c,assetNames,{extensionId,runIds:[runId]});
+    await verifyBuildAssets(original,relative(buildDir));
+    const run=original.runs.find(row=>row.runId===runId);
+    const result=original.results.find(row=>row.resultId===run?.resultId);
+    const input={station:relative(stationDir),taskPackage:relative(taskPackage),run,result,journal:original.journal};
+    const context={extensionId,chrome,assets:original.assets,contextProof:original.contextProof};
+    if(!fixedForm)return {status:'T20_SEARCH_DOCUMENTS_VERIFIED',...context,search:await verifyT20Search(input)};
+    const observation=JSON.parse(await readFile(relative(observationFile),'utf8'));
+    assert.deepEqual(observation.assets,original.assets,'Native observation build differs from the original Run inspection');
+    return {status:'T20_FIXED_FORM_DOCUMENT_VERIFIED',...context,
+      document:await verifyT20FixedForm({...input,observation,extensionId,documentInstance})};
+  }finally{c.close();}
+}
+async function observeFixedForm(filename){
+  const {extensionId,buildDir,observationFile}=JSON.parse(await readFile(filename,'utf8'));
+  assert(/^[a-p]{32}$/.test(extensionId)&&[buildDir,observationFile].every(value=>typeof value==='string'&&value),
+    'Specify extensionId, buildDir and observationFile');
+  const relative=file=>path.resolve(path.dirname(filename),file);
+  const output=relative(observationFile);
+  await stat(output).then(()=>assert.fail('Use a new native observation file'),error=>{
+    if(error.code!=='ENOENT')throw error;
+  });
+  const c=await connect(localChromeEndpoint());
+  try{
+    const original=await snapshot(c,assetNames);
+    assert.equal(original.extensionId,extensionId,'Unexpected native extension');
+    await verifyBuildAssets(original,relative(buildDir));
+    const panels=nativeContexts(original).panel;
+    assert.equal(panels.length,1,'Exactly one native Side Panel must remain open');
+    const targets=(await c.send('Target.getTargets')).targetInfos.filter(target=>
+      ['page','other'].includes(target.type)&&target.url===panels[0].url);
+    assert.equal(targets.length,1,'Native Side Panel target unavailable');
+    const {sessionId}=await c.send('Target.attachToTarget',{targetId:targets[0].targetId,flatten:true});
+    const observer=await armNativeFormObservation(c,sessionId,extensionId);
+    const input=createInterface({input:process.stdin});
+    let confirmed=false,observation;
+    try{
+      console.log(JSON.stringify({status:'T20_FIXED_FORM_OBSERVING',extensionId}));
+      for await(const command of input){
+        if(command.trim()==='finish'){confirmed=true;break;}
+      }
+    }finally{
+      input.close();
+      observation=await observer.finish();
+    }
+    assert(confirmed,'Send finish on stdin to save a completed observation window');
+    const final=await snapshot(c,assetNames);
+    assert.deepEqual(final.assets,original.assets,'Loaded build changed during native observation');
+    assert.equal(nativeContexts(final).panel[0]?.documentId,observation.panelDocumentId,
+      'Side Panel document changed during native observation');
+    await writeFile(output,JSON.stringify({...observation,assets:original.assets},null,2)+'\n',{flag:'wx',mode:0o600});
+    return {status:'T20_FIXED_FORM_OBSERVED',observationFile:output,documents:observation.reads.length};
+  }finally{c.close();}
 }
 async function main(){
   const mode=process.argv[2]??null;
@@ -247,18 +245,17 @@ async function main(){
     'Only --preflight, --smoke-preflight and --smoke are supported');
   const report={status:'RUNNING',stage:'config',startedAt:new Date().toISOString(),
     gitSha:process.env.GITHUB_SHA||null,evidenceDirectory:OUT,
-    mode:DEFAULT_NATIVE_PHASE,steps:[]},effects=[];
-  let c,server,evidenceWritable=true;
+    mode:DEFAULT_NATIVE_PHASE,steps:[],nativeEvidence:[]};
+  let c,evidenceWritable=true;
   const reportFile=path.join(OUT,'native-double-task-report.json');
   // Hard wall-clock stop for this owned Node verifier only. No Chrome,
   // Provider, profile, or unrelated process is terminated by this watchdog.
-  const wallClockMs=preflightOnly?60000:smokeOnly?300000:540000;
+  const wallClockMs=60000;
   const watchdog=setTimeout(()=>{
     report.status='BLOCKED';
     report.error={code:'E_NATIVE_WALL_CLOCK',stage:report.stage,
       message:'Native verifier exceeded its wall-clock budget without proven completion'};
     report.completedAt=new Date().toISOString();
-    report.nativeEvidence=effects;
     console.error('NATIVE_VERIFIER_TIMEOUT '+JSON.stringify(report.error));
     void writeFile(reportFile,JSON.stringify(report,null,2)+'\n',
       {flag:'wx'}).finally(()=>process.exit(124));
@@ -275,9 +272,7 @@ async function main(){
     const [nodeMajor,nodeMinor]=process.versions.node.split('.').map(Number);
     assert(nodeMajor>22||(nodeMajor===22&&nodeMinor>=12),
       'Node >=22.12.0 is required before native verification');
-    const cdp=new URL(process.env.OPENDESK_CLOUD_NATIVE_CDP);
-    assert(cdp.protocol==='ws:'&&cdp.hostname==='127.0.0.1'&&
-      cdp.pathname.startsWith('/devtools/browser/')&&!cdp.username&&!cdp.password,'Explicit local Chrome browser CDP required');
+    const endpoint=localChromeEndpoint();
     const provider=new URL(process.env.OPENDESK_CLOUD_NATIVE_HTTPS);
     assert(provider.protocol==='https:'&&provider.pathname==='/'&&
       !provider.username&&!provider.password&&!provider.search&&!provider.hash,'Real HTTPS Provider required');
@@ -293,14 +288,14 @@ async function main(){
       tasks.push(await task('examples/tasks/modern-search.v1.opendesk-task.json'));
       assert.notEqual(tasks[0].taskId,tasks[1].taskId);
     }
+    if(!preflightOnly){report.stage='t20-document-mapping';throw t20Blocked();}
     // All reads below are side-effect free: never submit a Provider Job,
     // claim a Task, alter Chrome preferences, or create an Offscreen document.
     report.stage='chrome';
     const buildDir=process.env.OPENDESK_CLOUD_NATIVE_BUILD_DIR;
     assert(buildDir&&path.isAbsolute(buildDir),
       'OPENDESK_CLOUD_NATIVE_BUILD_DIR must name the absolute verified Chrome extension build');
-    const assetNames=['manifest.json','sw.js','cloud-control/runner.html'];
-    c=await connect(cdp.href);
+    c=await connect(endpoint);
     report.chrome=await c.send('Browser.getVersion');
     let before=await until(async()=>{
       const native=await snapshot(c);
@@ -318,14 +313,11 @@ async function main(){
       return offscreen.length===1&&
         state.hosts?.filter(x=>x.documentId===offscreen[0].documentId).length===1?state:null;
     },'Original Offscreen RunHost registered and alive',5000);
-    before=await snapshot(c,[],assetNames);
+    before=await snapshot(c,assetNames);
     assert.equal(before.hosts.filter(x=>
       x.documentId===nativeContexts(before).offscreen[0].documentId).length,1,
       'Offscreen context exists but original RunHost registration is not active');
-    for(const asset of before.assets){
-      const localHash=createHash('sha256').update(await readFile(path.join(buildDir,asset.path))).digest('hex');
-      assert.equal(asset.sha256,localHash,'Loaded Chrome asset differs from verified build: '+asset.path);
-    }
+    await verifyBuildAssets(before,buildDir);
     const permissions=await panelReadiness(c,before);
     if(permissions.sitePermissionGranted!==true)throw Object.assign(
       Error('Chrome site permission is not granted for the 43111 test origin'),
@@ -377,87 +369,14 @@ async function main(){
         x.manifestHash===pin.manifestHash&&x.sourceHash===pin.sourceHash),
         'Provider Executor has not advertised immutable Task: '+pin.taskId);
     }
-    // The fixture port must be free BEFORE starting a potentially lengthy Run.
-    report.stage='fixture-port';
-    const probe=createServer();
-    try{
-      await new Promise((ok,no)=>{probe.once('error',no);probe.listen(43111,'127.0.0.1',ok);});
-    }finally{if(probe.listening)await new Promise(ok=>probe.close(ok));}
     report.steps.push({stage:'preflight',installed:tasks.length,cloudApproved:tasks.length,
       providerRegistered:tasks.length,clientTaskPins:tasks.length,
       clientResultConsent:true,providerConnected:true,
       sitePermissionGranted:true,userScriptsAvailable:true,verifiedChromeAssets:assetNames,
       sidePanelOpen:true,offscreenPresent:true,originalHostRegistered:true,
       contextProof:before.contextProof});
-    if(preflightOnly){
-      const ready=smokeOnly?'READY_FOR_SMOKE':'READY_FOR_NATIVE_TEST';
-      report.status=ready;
-      console.log(ready+' '+JSON.stringify({extensionId:before.extensionId,
-        taskIds:tasks.map(x=>x.taskId),browser:report.chrome.product,
-        buildAssetsVerified:assetNames.length,fixturePortAvailable:true}));
-      return;
-    }
-    report.stage='native-e2e';
-    server=await fixture(effects);
-    report.fixture={url:FIXTURE_URL,sha256:server.sha256,observer:'passive and read-only, native sendBeacon'};
-    const jobIds=[];
-    async function execute(pin,params,kind,value){
-      const body={requestKey:randomUUID(),...pin,params,target:{mode:'owned',url:FIXTURE_URL}};
-      const first=await post(provider.href,'v1/submit',token,body);
-      assert(typeof first.jobId==='string'&&first.jobId,'Provider did not issue Job');
-      const repeated=await post(provider.href,'v1/submit',token,body);
-      assert.equal(repeated.jobId,first.jobId,'Idempotent request produced second Job');
-      jobIds.push(first.jobId);
-      const status=await until(async()=>{
-        const answer=await post(provider.href,'v1/job-status',token,{jobId:first.jobId});
-        assert(!['failed','stopped','cancelled','OUTCOME_UNKNOWN','expired_before_admission'].includes(answer.state),
-          'Provider terminal failure '+kind+': '+answer.state);
-        return answer.state==='completed'&&answer.receiptConfirmed?answer:null;
-      },'Provider completed receipt '+kind);
-      const state=await post(adminURL,'admin/state',admin);
-      const job=state.jobs[first.jobId];
-      assert(job?.receipt,'No authentic persisted Provider receipt');
-      const native=await until(async()=>{
-        const value=await snapshot(c,jobIds),row=value.requests.find(x=>x.jobId===first.jobId);
-        return row?.delivery==='confirmed'&&row.receiptId?value:null;
-      },'Browser original Run/Result/receipt '+kind);
-      await until(()=>effects.some(x=>x.type===kind&&x[kind==='form'?'name':'keyword']===value),
-        'Independent real Chrome DOM witness '+kind,8000);
-      const proof=matchEvidence(native,job,status,pin,kind,value,effects);
-      assert.equal(native.extensionId,report.extensionId);
-      assert.equal((await post(provider.href,'v1/submit',token,body)).jobId,first.jobId,
-        'Completed request retriggered a Job');
-      await sleep(500);
-      assert.equal(effects.filter(x=>x.type===kind&&x[kind==='form'?'name':'keyword']===value).length,1,
-        'Repeated request caused new real page side effect');
-      report.steps.push({stage:kind,...proof,sidePanelOpen:nativeContexts(native).panel.length===1});
-      return proof;
-    }
-    const form='NativeForm-'+randomUUID().slice(0,10);
-    const a=await execute(tasks[0],{name:form},'form',form);
-    // Gate C checks one original Run/Result, Provider receipt and independent
-    // DOM effect. Never close the panel or submit the second Job before it passes.
-    if(smokeOnly){
-      report.stage='complete';report.status='CLOUD_SINGLE_TASK_SMOKE_PASS';
-      console.log('CLOUD_SINGLE_TASK_SMOKE_PASS '+JSON.stringify({
-        chrome:report.chrome.product,extensionId:report.extensionId,
-        taskId:a.taskId,jobId:a.jobId,runId:a.runId,resultId:a.resultId,
-        receiptId:a.receiptId,pageEffect:a.pageEffect}));
-      return;
-    }
-    before=await closePanel(c,await snapshot(c,jobIds));
-    report.steps.push({stage:'closed-side-panel',offscreenPresent:nativeContexts(before).offscreen.length===1,
-      sidePanelOpen:false,contextProof:before.contextProof});
-    const keyword='NativeSearch-'+randomUUID().slice(0,10);
-    const b=await execute(tasks[1],{keyword},'search',keyword);
-    for(const property of ['taskId','jobId','requestId','runId','resultId','receiptId'])
-      assert.notEqual(a[property],b[property],'Independent '+property+' required');
-    assert.equal(nativeContexts(await snapshot(c,jobIds)).panel.length,0,
-      'Second Job ran only while Side Panel was open');
-    report.stage='complete';report.status='CLOUD_DOUBLE_TASK_E2E_PASS';
-    console.log('CLOUD_DOUBLE_TASK_E2E_PASS '+JSON.stringify({chrome:report.chrome.product,
-      extensionId:report.extensionId,taskIds:[a.taskId,b.taskId],
-      jobIds:[a.jobId,b.jobId],receiptIds:[a.receiptId,b.receiptId],panelClosed:true}));
+    report.stage='t20-document-mapping';
+    throw t20Blocked();
   }catch(error){
     report.status=preflightOnly&&error.code==='HUMAN_ACTION_REQUIRED'?
       'HUMAN_ACTION_REQUIRED':preflightOnly?'BLOCKED_ENV':'BLOCKED';
@@ -468,12 +387,23 @@ async function main(){
       JSON.stringify(report.error));
   }finally{
     report.completedAt=new Date().toISOString();
-    report.nativeEvidence=effects;
-    c?.close();if(server)await server.close();
+    c?.close();
     try{
       if(evidenceWritable)await writeFile(reportFile,JSON.stringify(report,null,2)+'\n',
         {flag:'wx'});
     }finally{clearTimeout(watchdog);}
   }
 }
-await main();
+const t20ReadOnlyModes={'--t20-read-only':readOnlyT20,'--t20-observe-form':observeFixedForm,
+  '--t20-fixed-form':filename=>readOnlyBusinessTask(filename,{fixedForm:true}),
+  '--t20-search':filename=>readOnlyBusinessTask(filename,{fixedForm:false})};
+if(Object.hasOwn(t20ReadOnlyModes,process.argv[2])){
+  try{
+    assert(process.argv.length===4,'Usage: node tests/cloud-control/native-double-task.mjs '+process.argv[2]+' <spec.json>');
+    console.log(JSON.stringify(await t20ReadOnlyModes[process.argv[2]](process.argv[3]),null,2));
+  }catch(error){
+    console.error(JSON.stringify({status:error.code==='E_T20_MISMATCH'?'T20_MISMATCH':'T20_PENDING',
+      code:error.code||'E_T20_READ_ONLY_UNAVAILABLE',message:error.message}));
+    process.exitCode=1;
+  }
+}else await main();

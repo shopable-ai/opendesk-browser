@@ -144,19 +144,14 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     typeof css!=='string'||!css.includes(imageRef))
     throw new Error('Packaged Send Queue crown image is missing or invalid');
   const buttonCss=css.replace(imageRef,packagedImageRef);
-  let list=null,button=null,root=null,blue=null,arrow=null,crown=null,toastNode=null,statusNode=null,toastToken=0;
+  let list=null,button=null,root=null,blue=null,arrow=null,crown=null;
   let errorNotice=null;
   let awaitingConversation=false;
   let lastSignature='',recovery=null,cacheWarning='';
-  let info=null,notice=null;
+  let info=null,recoveryToast=false;
   let expandedScrollTop=0;
   const nativeStyles=new Map();
   let geminiLayout=false;
-  async function writeClipboard(text){
-    const clipboard=doc.defaultView.navigator?.clipboard;
-    if(!clipboard?.writeText)throw Error('clipboard unavailable');
-    await clipboard.writeText(text);
-  }
   function reset(){
     for(const prop of ['margin-left','margin-bottom'])list?.host.style.removeProperty(prop);
     root?.style.removeProperty('--sq-surface-radius');
@@ -178,7 +173,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
           case 'resume':actions.resume(b.dataset.id);break;
           case 'edit':actions.edit(b.dataset.id);break;
           case 'remove':actions.remove(b.dataset.id);break;
-          case 'info':if(b===info&&infoAvailable())notice?closeInfo(true):showInfo();break;
+          case 'info':if(b===info&&infoAvailable())showInfo();break;
           case 'more':engine.toggleExpanded();break;
           case 'preview':{
             const preview=b.closest('[data-id-row]')?.querySelector('.sq-preview');
@@ -229,34 +224,11 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
       arrow=svg(doc,ICON.send);
       blue.append(arrow,crown);
       button.content.append(blue);
-      toastNode=element(doc,'div','sq-toast');
-      statusNode=element(doc,'div','sq-toast-card');statusNode.hidden=true;
-      role(statusNode,'status');toastNode.append(statusNode);
-      button.content.append(toastNode);
       important(button.host,'display','none');
       button.on(blue,'click',event=>{
         if(!trustedActions||event.isTrusted===true){
           if(event.shiftKey)actions.enqueue({paused:true});
           else actions.enqueue({sendQueuedIfEmpty:true});
-        }
-      });
-      button.on(toastNode,'click',async event=>{
-        if(trustedActions&&event.isTrusted!==true)return;
-        const b=event.target.closest?.('button[data-action]');if(!b||b.disabled||b.hidden)return;
-        event.stopPropagation();
-        if(notice?.node.contains(b)&&infoAvailable()){
-          if(b.dataset.action==='remove'){closeInfo(true);return;}
-          if(b===notice.draft?.done){
-            recovery=null;closeInfo(true);syncInfo();onRecoveryChange();
-            if(info.hidden)blue.focus?.({preventScroll:true});
-            toast('已核对。清空输入框、回复结束后继续发送');return;
-          }
-          await copyInfo(b);return;
-        }
-      });
-      button.on(toastNode,'keydown',event=>{
-        if(event.key==='Escape'&&notice?.node.contains(event.target)){
-          event.preventDefault();event.stopPropagation();closeInfo(true);
         }
       });
     }
@@ -287,13 +259,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
   function toast(message,{variant='info',duration=3000,copyable=false}={}){
     if(typeof owner.active==='function'&&!owner.active())return;
     if(copyable&&showError(message))return;
-    if(typeof owner.toast==='function'){
-      try{owner.toast({message,variant,duration,position:'top'});return;}catch{}
-    }
-    if(!statusNode)return;
-    statusNode.textContent=message;statusNode.hidden=false;
-    const id=++toastToken;
-    owner.setTimeout(()=>{if(id===toastToken&&statusNode)statusNode.hidden=true;},3000);
+    try{owner.toast?.({message,variant,duration,position:'top'});}catch{}
   }
   function maskRows(state=engine.view()){
     if(!currentRoute)return awaitingConversation;
@@ -308,73 +274,50 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     return !!info&&!info.hidden&&list?.active()&&button?.active()&&
       list.host.style.getPropertyValue('display')!=='none'&&!maskNotices();
   }
-  function closeInfo(focus){
-    if(!notice)return;
-    for(const field of notice.node.querySelectorAll('textarea'))field.value='';
-    notice.node.remove();notice=null;
-    if(focus)info?.focus?.({preventScroll:true});
+  function closeInfo(){
+    if(!recoveryToast)return;
+    recoveryToast=false;
+    if(button?.active())button.dismissToast?.();
   }
-  function syncInfo(snapshot){
+  function syncInfo(){
     if(!list?.active())return;
     const available=!!(recovery||cacheWarning)&&!maskNotices();
     if(available&&!info){
       info=action(doc,'info','队列信息：自动发送已暂停');
-      info.className='sq-action sq-info-trigger';info.setAttribute('aria-haspopup','dialog');root.append(info);
+      info.className='sq-action sq-info-trigger';root.append(info);
     }
     if(!info)return;
     info.hidden=!available;
-    if(available)root.dataset.info='';else{delete root.dataset.info;closeInfo();}
-    if(notice?.cache){
-      let hasBackup=false;
-      try{hasBackup=!!getBackup({availabilityOnly:true,snapshot});}catch{}
-      notice.cache.copy.hidden=!hasBackup;
-    }
+    if(!available){delete root.dataset.info;closeInfo();return;}
+    root.dataset.info='';
+    info.title=[recovery?.reason,cacheWarning].filter(Boolean).join('\n');
   }
-  function infoAction(what,label){
-    const b=element(doc,'button','sq-notice-action',label);b.type='button';b.dataset.action=what;return b;
+  function recoveryFeedback(message,variant='warning',copyable=false){
+    try{
+      recoveryToast=button.toast?.({message,variant,duration:8000,position:'bottom',copyable})?.shown===true;
+    }catch{}
   }
   function showInfo(){
-    const node=element(doc,'section','sq-toast-card sq-notice');
-    role(node,'dialog');labelElement(node,'发送队列：自动发送已暂停');
-    const close=action(doc,'remove','关闭通知'),header=element(doc,'div','sq-error-row');
-    header.append(element(doc,'strong','','自动发送已暂停'),close);node.append(header);
-    const add=(reason,what,label)=>{
-      const block=element(doc,'div','sq-notice-section'),copy=infoAction(what,label);
-      const receipt=element(doc,'div','');role(receipt,'status');
-      block.append(element(doc,'div','',reason),copy,receipt);node.append(block);return {block,copy,receipt};
+    const draft=recovery,warning=cacheWarning;
+    const isAvailable=()=>infoAvailable()&&recovery===draft&&cacheWarning===warning;
+    let canCopy=!!draft;
+    if(!canCopy){try{canCopy=!!getBackup({availabilityOnly:true});}catch{}}
+    const copyable=canCopy&&{
+      isAvailable,
+      getText:()=>draft?draft.text:getBackup(),
+      ...(draft?{onConfirm(){
+        if(!isAvailable())return;
+        recovery=null;closeInfo();syncInfo();onRecoveryChange();
+        (info.hidden?blue:info).focus?.({preventScroll:true});
+        recoveryFeedback('已核对草稿备份','success');
+      }}:{})
     };
-    const draft=recovery&&add(recovery.reason||'请核对原草稿','draft-copy','复制草稿备份');
-    if(draft){draft.done=infoAction('draft-done','已备份并核对');draft.done.hidden=true;draft.block.insertBefore(draft.done,draft.receipt);}
-    const cache=cacheWarning&&add(cacheWarning,'backup','复制队列备份');
-    notice={node,draft,cache};toastNode.append(node);syncInfo();close.focus?.({preventScroll:true});
+    const message=draft?'草稿备份待核对':warning.split('。',1)[0];
+    recoveryFeedback(message,'warning',copyable);
   }
-  function refreshInfo(){
-    const reopen=!!notice;closeInfo();syncInfo();if(reopen&&infoAvailable())showInfo();
-  }
+  function refreshInfo(){closeInfo();syncInfo();}
   function setCacheWarning(message){
     if(cacheWarning!==message){cacheWarning=message;refreshInfo();}
-  }
-  async function copyInfo(trigger){
-    const current=notice,isDraft=trigger===current.draft?.copy;
-    const part=isDraft?current.draft:current.cache;
-    if(trigger!==part?.copy)return;
-    const {block,receipt,done}=part;
-    let text;
-    try{text=isDraft?recovery.text:getBackup();}catch{receipt.textContent='备份失败，请重试';return;}
-    if(!text){syncInfo();return;}
-    trigger.disabled=true;
-    let copied=false;
-    try{await writeClipboard(text);copied=true;}catch{}finally{trigger.disabled=false;}
-    if(current!==notice||!infoAvailable())return;
-    let manual=block.querySelectorAll('textarea')[0];
-    if(copied){
-      manual?.remove();receipt.textContent=isDraft?'已复制，请核对输入框和队列':'已复制队列备份';
-    }else{
-      if(!manual){manual=element(doc,'textarea','sq-notice-backup');manual.readOnly=true;
-        labelElement(manual,'备份原文，请手动复制');block.append(manual);}
-      manual.value=text;manual.focus?.();manual.select?.();receipt.textContent='剪贴板不可用，请手动复制';
-    }
-    if(done)done.hidden=false;
   }
   function replaceRows(rows){
     for(const child of [...root.children])if(child!==info)child.remove();
@@ -384,7 +327,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     syncFeedbackRoute();
     if(!list?.active()||!button?.active())return;
     if(currentRoute&&!currentRoute()){hide();return;}
-    syncInfo(snapshot);
+    syncInfo();
     const state=engine.view(),masked=maskRows(state),items=masked?[]:state.items;
     const previousRows=root.querySelector('.sq-rows');
     if(geminiLayout||root.className==='sq-panel sq-expanded')
@@ -593,7 +536,7 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
       toolbar.insertBefore(button.host,anchor);
     reset();
     inline(list.host,prior.width);
-    if(list.host.nextSibling!==form)parent.insertBefore(list.host,form);
+    if(list.host.nextSibling!==form){closeInfo();parent.insertBefore(list.host,form);}
     if(geminiLayout||!engine.view().items.length)render(snap);
     const surface=measureSurface();
     if(!surface||surface.node!==prior.node)return fail('等待安全显示队列，避免覆盖原生输入区');

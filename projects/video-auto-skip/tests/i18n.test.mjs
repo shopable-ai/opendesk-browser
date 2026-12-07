@@ -102,18 +102,32 @@ test('live locale change preserves draft, focus, four time inputs, End and cause
   assert.equal(stateCalls, beforeState, 'locale switch cannot mutate dirty/busy state');
   assert.equal(dom.window.document.activeElement, intro, 'keyboard focus stays on the same input');
   assert.equal(intro.value, '01:30', 'unsaved text stays untouched');
-  assert.equal(root.querySelector('.vas-match-label').textContent, 'Ending status');
-  assert.match(root.querySelector('#vas-tail-match').textContent, /No ending rule is set/);
+  const remove = root.querySelector('#vas-restore-intro');
+  assert.equal(remove.hidden, true, 'first drafts have no saved episode setting to remove');
+  assert.equal(remove.closest('details').open, false);
+  const duration = root.querySelector('#vas-outro-duration');
+  assert.equal(duration.labels[0].textContent, 'Outro duration');
+  assert.equal(root.querySelector('[data-i18n="playbackCalibration"]').textContent, 'More settings');
+  assert.equal(createTranslator(catalog, 'en')('restoreInherited', {rule: 'Ending'}), 'Restore work default: Ending');
+  assert.match(root.querySelector('#vas-tail-match').textContent, /Enter Outro duration to preview.*Save to enable skipping/);
   const endingSwitch = root.querySelector('#vas-rule-outro');
   const name = endingSwitch.getAttribute('aria-labelledby').split(' ')
     .map(id => root.querySelector('#' + id).textContent).join(' ');
-  assert.equal(name, 'Ending Enable rule');
+  assert.equal(name, 'Ending Skip after saving');
+  assert.equal(endingSwitch.checked, true);
   assert.equal(end.placeholder, 'End');
   assert.equal(root.querySelector('#vas-refresh').textContent, 'Detect again');
   assert.equal(root.querySelector('#vas-save').textContent, 'Save settings');
   assert.equal(root.querySelector('#vas-intro-start').getAttribute('aria-label'), 'Opening Start time');
-  assert.match(root.querySelector('.vas-track').getAttribute('aria-label'), /Opening/);
+  assert.deepEqual([...root.querySelectorAll('.vas-track')].map(node => node.getAttribute('aria-label')),
+    ['Opening time track', 'Ending time track']);
+  duration.focus();
+  duration.value = '01:';
+  duration.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
   tool.locale = 'ja'; onChange('ja');
+  assert.equal(duration.labels[0].textContent, 'エンディングの長さ');
+  assert.equal(dom.window.document.activeElement, duration);
+  assert.equal(duration.value, '01:');
   assert.equal(intro.value, '01:30');
   assert.equal(root.querySelector('#vas-save').textContent, '設定を保存');
   tool.locale = 'zh-TW'; onChange('zh-TW');

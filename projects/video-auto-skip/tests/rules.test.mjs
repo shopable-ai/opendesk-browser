@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {EMPTY, cleanRules, resolveInterval, resolveRules, saveScope, updateScope, validateRules} from '../src/rules.js';
+import {EMPTY, cleanRules, INTRO_GROUP_SCOPE, OUTRO_GROUP_SCOPE, readScope, resolveInterval, resolveRules, saveScope, updateScope, validateRules} from '../src/rules.js';
 
 const intro = {kind: 'fixed', start: 30, end: 90};
 const outro = {kind: 'tail', seconds: 90};
@@ -37,6 +37,58 @@ test('automatic scope keeps existing episode exceptions and does not extend unve
   assert.equal(saveScope(data, {...two, season: local.season}), 'series');
   assert.equal(saveScope(EMPTY, one), 'episode');
   assert.equal(saveScope(EMPTY, {...local, seriesKey: 'iyf:unverified'}), 'episode');
+});
+
+test('an iYF episode-only outro leaves its neighbor and the historical work default untouched', () => {
+  const source = {seriesKey: 'iyf:serial', episodeKey: 'source'};
+  const neighbor = {...source, episodeKey: 'neighbor'};
+  const historical = {outro: {kind: 'tail', seconds: 75}};
+  const local = {outro: {kind: 'tail', seconds: 88}};
+  const before = updateScope(EMPTY, source, 'series', historical);
+  const scope = saveScope(before, source);
+  assert.equal(scope, 'episode');
+  const saved = cleanRules(updateScope(before, source, scope, local));
+  assert.deepEqual(readScope(saved, source, 'series'), historical);
+  assert.deepEqual(resolveRules(saved, source), local);
+  assert.deepEqual(readScope(saved, neighbor, 'episode'), {});
+  assert.deepEqual(resolveRules(saved, neighbor), {});
+});
+
+test('an explicit verified outro group recalculates End by episode and respects a local override', () => {
+  const source = {seriesKey: 'iyf:serial', episodeKey: 'source', outroGroup: 'verified-edition'};
+  const neighbor = {...source, episodeKey: 'neighbor'};
+  const rule = {outro: {kind: 'tail', seconds: 88}};
+  const legacy = updateScope(EMPTY, source, 'series', {outro, next: true});
+  const saved = cleanRules(updateScope(legacy, source, OUTRO_GROUP_SCOPE, rule));
+  assert.deepEqual(resolveRules(saved, source), rule);
+  assert.deepEqual(resolveRules(saved, neighbor), rule);
+  assert.deepEqual(readScope(saved, neighbor, 'episode'), {});
+  assert.deepEqual(resolveInterval(resolveRules(saved, source).outro, 472.448), {start: 384.448, end: 472.448});
+  assert.deepEqual(resolveInterval(resolveRules(saved, neighbor).outro, 472.704), {start: 384.704, end: 472.704});
+  assert.deepEqual(resolveRules(saved, {...neighbor, outroGroup: undefined}), {});
+  const overridden = updateScope(saved, neighbor, 'episode', {outro: null});
+  assert.deepEqual(resolveRules(overridden, neighbor), {outro: null});
+  assert.deepEqual(resolveRules(overridden, source), rule);
+  assert.throws(() => updateScope(saved, source, OUTRO_GROUP_SCOPE, {intro}));
+  assert.throws(() => updateScope(saved, source, OUTRO_GROUP_SCOPE, {outro: intro}));
+  assert.deepEqual(updateScope(saved, source, OUTRO_GROUP_SCOPE, {}), legacy);
+});
+
+test('a compatible iYF episode inherits only the explicitly shared intro', () => {
+  const source = {seriesKey: 'iyf:serial', episodeKey: '454', introGroup: 'verified-intro'};
+  const neighbor = {...source, episodeKey: '455'};
+  const local = {kind: 'fixed', start: 0, end: 118};
+  const legacy = updateScope(EMPTY, source, 'series', {intro, outro});
+  const single = updateScope(legacy, source, 'episode', {intro: local});
+  assert.deepEqual(resolveRules(single, neighbor), {});
+  const saved = cleanRules(updateScope(single, source, INTRO_GROUP_SCOPE, {intro: local}));
+  assert.deepEqual(readScope(saved, neighbor, 'episode'), {});
+  assert.deepEqual(resolveRules(saved, neighbor), {intro: local});
+  assert.deepEqual(resolveRules(saved, {...neighbor, introGroup: undefined}), {});
+  assert.deepEqual(resolveRules(updateScope(saved, neighbor, 'episode', {intro: null}), neighbor), {intro: null});
+  assert.throws(() => updateScope(saved, source, INTRO_GROUP_SCOPE, {outro}));
+  assert.throws(() => updateScope(saved, {...source, introGroup: undefined}, INTRO_GROUP_SCOPE, {intro}));
+  assert.deepEqual(updateScope(saved, source, INTRO_GROUP_SCOPE, {}), single);
 });
 
 test('a disabled saved interval still overrides inherited playback settings and keeps its editable times', () => {

@@ -11,6 +11,7 @@ import {digestUtf8} from '../../../src/platform/protocol.js';
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
 import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
 import {SIDEBAR_TOOL_ENABLE_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
+import {WEBFLOW_AUTO_GRANTS_KEY} from '../src/auto-grants.js';
 import {requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}
   from '../trusted/chatgpt-result-adapter.js';
 const originalAProofPolicy=Object.freeze({requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt});
@@ -247,22 +248,33 @@ if(version==='0.2.2')test('V2 draft-once reaches the original runner only after 
   const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
   const pending=await h.admit(),{requestId}=pending;
   const row=await h.ledger.inspectWebTask(requestId);
-  const expectedPolicyRevision=h.ledger.captureAutoPolicyEpoch(),assertCurrent=()=>{};
-  const {cardRevision}=await h.ledger.markV2DraftOnceReviewable({source,requestId,candidate:row.candidate,
-    scope:row.scope,assertCurrent});
-  const permit=await h.ledger.approveV2DraftOnce({source,requestId,candidate:row.candidate,
-    scope:row.scope,cardRevision,expectedPolicyRevision,assertCurrent});
+  const {cardRevision}=row;
+  assert.ok(cardRevision);
+  const settings=h.values[WEBFLOW_AUTO_GRANTS_KEY];
+  const [record]=await h.handle('history',{sourceUrl:source.url,reviewSource:source},h.panel);
+  assert.deepEqual(record.draftOnceReview,{cardRevision,expiresAt:row.expiresAt,
+    candidateId:row.candidate.candidateId,prompt:row.scope.args.prompt});
+  const [otherDocument]=await h.handle('history',{sourceUrl:source.url,
+    reviewSource:{...source,documentId:'other-doc'}},h.panel);
+  assert.equal(otherDocument.draftOnceReview,undefined);
   await assert.rejects(h.ready(pending),{code:'E_WEBFLOW_V2_DENIED'});
   assert.equal(h.state.ensures,0);
   let handoff;
-  const receipt=await h.ledger.dispatchV2DraftOnceHandoff({source,requestId,grantId:permit.grantId,
-    expectedPolicyRevision,assertCurrent,async dispatch(message){
-      handoff=message;
-      await assert.rejects(h.ready(pending,'11111111-1111-4111-8111-111111111111'),{code:'E_WEBFLOW_V2_DENIED'});
-      assert.equal(h.state.ensures,0);
-      return h.ready(pending,message.handoffKey);
-    }});
-  assert.deepEqual(receipt,{requestId,dispatched:true,ack:{requestId,ready:true,draftOnce:true}});
+  h.state.onDraftHandoff=async message=>{
+    handoff=message;
+    await assert.rejects(h.ready(pending,'11111111-1111-4111-8111-111111111111'),{code:'E_WEBFLOW_V2_DENIED'});
+    assert.equal(h.state.ensures,0);
+    return {ok:true,data:await h.ready(pending,message.handoffKey)};
+  };
+  const approval={source,requestId,cardRevision};
+  await assert.rejects(h.handle('approve-draft-once',approval,h.page));
+  await assert.rejects(h.handle('approve-draft-once',{...approval,cardRevision:'stale'},h.panel),{code:'E_WEBFLOW_V2_DENIED'});
+  assert.deepEqual(await h.handle('approve-draft-once',approval,h.panel),{requestId,ready:true});
+  await assert.rejects(h.handle('approve-draft-once',approval,h.panel),{code:'E_WEBFLOW_V2_DENIED'});
+  const handoffs=h.sent.filter(row=>row.message.kind==='draft-once-handoff');
+  assert.equal(handoffs.length,1);
+  assert.deepEqual(handoffs[0].options,{documentId:source.documentId});
+  assert.equal(h.values[WEBFLOW_AUTO_GRANTS_KEY],settings);
   assert.equal(h.state.ensures,1);
   await assert.rejects(h.ready(pending,handoff.handoffKey),{code:'E_BRIDGE_REPLAY'});
   const claimed=await h.handle('claim');
@@ -271,6 +283,29 @@ if(version==='0.2.2')test('V2 draft-once reaches the original runner only after 
   assert.equal(await h.handle('claim'),null);
   assert.equal(h.state.ensures,1);
   assert.equal(h.runs.length,0,'arming and claiming do not submit a Controller Run');
+});
+
+if(version==='0.2.2')test('V2 draft-once cancellation or lost handoff ACK cannot dispatch again',async()=>{
+  for(const cancel of [true,false]){
+    const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
+    const {requestId}=await h.admit();
+    const {cardRevision}=await h.ledger.inspectWebTask(requestId);
+    const approval={source,requestId,cardRevision};
+    if(cancel)await h.ledger.revokeRequest({requestId,source});
+    else h.state.onDraftHandoff=()=>{throw Error('handoff ACK lost');};
+    await assert.rejects(h.handle('approve-draft-once',approval,h.panel),
+      {code:cancel?'E_WEBFLOW_V2_DENIED':'E_WEBFLOW_HANDOFF_UNKNOWN'});
+    h.restart();
+    assert.equal(await h.handle('claim'),null);
+    await assert.rejects(h.handle('approve-draft-once',approval,h.panel),{code:'E_WEBFLOW_V2_DENIED'});
+    const [record]=await h.handle('history',{sourceUrl:source.url,reviewSource:source},h.panel);
+    assert.equal(record.requestId,requestId);
+    assert.equal(record.draftOnceReview,undefined);
+    assert.equal(record.receipt.execution,cancel?'not-started':'unknown');
+    assert.equal(h.sent.filter(row=>row.message.kind==='draft-once-handoff').length,cancel?0:1);
+    assert.equal(h.state.ensures,0);
+    assert.equal(h.runs.length,0);
+  }
 });
 
 if(version==='0.2.2')test('V2 close-only history stops disclosing the original Result at its body deadline',async()=>{
@@ -721,6 +756,7 @@ function fixture({taskScope=scope}={}){
     tabs:{onRemoved:event(),get:async()=>({id:4,url:state.sourceValid?source.url:'https://chatgpt.com/c/other'}),
       sendMessage:async(tabId,message,options)=>{sent.push({tabId,message,options});
         if(message.kind==='progress')return {ok:true};
+        if(message.kind==='draft-once-handoff')return state.onDraftHandoff?.(message);
         if(message.kind==='workflow-read-a'){
           if(state.readAError)throw state.readAError;
           const {protocol,kind,...identity}=message;

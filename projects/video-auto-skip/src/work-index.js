@@ -29,7 +29,7 @@ export function cleanWorkIndex(value) {
 
 export function hasSavedWork(rules, seriesKey) {
   const work = rules?.series && Object.hasOwn(rules.series, seriesKey) ? rules.series[seriesKey] : null;
-  return Boolean(work && (Object.keys(work.defaults).length ||
+  return Boolean(work && (Object.keys(work.defaults).length || Object.keys(work.playlist ?? {}).length || Object.keys(work.outros ?? {}).length ||
     Object.values(work.episodes).some(episode => Object.keys(episode).length)));
 }
 

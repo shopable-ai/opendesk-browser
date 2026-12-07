@@ -131,14 +131,27 @@ test('R20.1 real PostgreSQL: two Provider instances share Claim/capacity, sessio
     assert.deepEqual(await post(b,'/v1/claim',{...claim('unproven-still-occupied'),pullSessionId:fresh.sessionId},pair.credential),{assignment:null});
     assert.equal((await pools[0].query('SELECT count(*)::int AS count FROM opendesk_cc_assignments WHERE ledger_id=$1 AND dispatch_slot IS NOT NULL',[ledgerId])).rows[0].count,1);
     assert.equal((await pools[0].query('SELECT count(*)::int AS count FROM opendesk_cc_receipts WHERE ledger_id=$1',[ledgerId])).rows[0].count,0);
+
+    await post(a,'/v1/suspend',{grantId},pair.credential);
+    const nextGrantId=randomUUID();
+    await post(b,'/v1/capabilities',{grantId:nextGrantId,tasks:[pin]},pair.credential);
+    const nextClient=await post(a,'/v1/client-grant',{
+      grantId:nextGrantId,tasks:[pin],allowResult:false,label:'Successor Grant'
+    },pair.credential);
+    const successor=await post(b,'/v1/submit',{...submit,requestKey:'successor'},nextClient.credential,ca);
+    const nextSession=await post(b,'/v1/pull-open',{grantId:nextGrantId,tasks:[pin]},pair.credential);
+    const claimSuccessor=claimId=>post(b,'/v1/claim',{
+      claimId,grantId:nextGrantId,tasks:[pin],pullSessionId:nextSession.sessionId
+    },pair.credential);
+    assert.deepEqual(await claimSuccessor('new-grant-still-occupied'),{assignment:null});
+
     await post(a,'/admin/fault',{path:'/v1/receipt',count:1},admin.adminToken);
     await assert.rejects(post(b,'/v1/receipt',receipt,pair.credential));
     const ack=await post(a,'/v1/receipt',receipt,pair.credential);
     assert.deepEqual(await post(b,'/v1/receipt',receipt,pair.credential),ack);
     await assert.rejects(post(b,'/v1/receipt',{...receipt,result:{...receipt.result,state:'completed'}},pair.credential),{code:'E_REQUEST_CONFLICT'});
-    const next=await post(b,'/v1/claim',{...claim('after-settlement'),pullSessionId:fresh.sessionId},pair.credential);
-    assert.ok(next.assignment);
-    assert.notEqual(next.assignment.jobId,assignment.jobId);
+    const next=await claimSuccessor('after-settlement');
+    assert.equal(next.assignment?.jobId,successor.jobId);
     await a.close();a=null;a=await open(0,'a');
     assert.deepEqual(await post(a,'/v1/receipt',receipt,pair.credential),ack);
     const reconciled=await post(a,'/v1/reconcile',{},pair.credential);

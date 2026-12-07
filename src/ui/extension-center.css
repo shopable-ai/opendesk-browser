@@ -67,6 +67,15 @@
 .ec-row--action-visible .ec-row-actions{opacity:1;pointer-events:auto}
 /* Update and More share the same centered overlay and interaction owner. */
 .ec-row--has-update .ec-row-actions{gap:4px}
+.ec-row--web-recovery{display:grid;grid-template-areas:"main" "recovery";grid-template-columns:minmax(0,1fr)}
+.ec-row--web-recovery>.ec-row-main{grid-area:main}
+.ec-row--web-recovery>.ec-row-actions{grid-area:main;position:relative;inset:auto;transform:none;
+  justify-self:end;align-self:center;margin-inline-end:var(--ec-actions-right)}
+.ec-row-web-recovery{grid-area:recovery;display:flex;align-items:center;flex-wrap:wrap;column-gap:var(--space-2);
+  min-width:0;margin:0 var(--space-3) var(--space-1);padding-inline-start:calc(29px + var(--space-2))}
+.ec-row-web-recovery p{margin:0;color:var(--od-sub);font-size:var(--od-note-size);overflow-wrap:anywhere}
+.ec-row-web-recovery .od-button{min-height:34px;max-width:100%;padding-inline:var(--space-1);
+  font-size:var(--od-note-size);white-space:normal;text-align:start}
 /* Only the title line yields to the visible overlay; body width stays intact. */
 .ec-row--action-visible .ec-name-line{max-width:calc(100% - var(--ec-row-actions-width,34px) - var(--ec-actions-right) + var(--ec-content-right) - 6px)}
 .ec-row-update{flex:none;min-width:48px;min-height:34px;padding:5px 8px;
@@ -228,11 +237,13 @@
   .ec-name{flex:1 1 70px;max-width:100%;min-height:18px}
   .ec-description{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .ec-row-actions{right:6px}
+  .ec-row-web-recovery{margin-inline:6px;padding-inline-start:30px}
   .ec-more{right:0;max-width:calc(100vw - 20px)}
 }
 @media(pointer:coarse){
   #extension-center-detail{--ec-detail-back-size:44px}
   .ec-name,.ec-detail-actions button{min-height:44px;min-width:44px}
+  .ec-row-web-recovery .od-button{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.ec-context-menu{scroll-behavior:auto}.ec-row-actions{transition:none}}
 @media(prefers-color-scheme:dark){.ec-more{box-shadow:0 12px 32px #0007}}

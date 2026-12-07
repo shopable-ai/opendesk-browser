@@ -30,6 +30,17 @@
   overflow-wrap: anywhere;
   color-scheme: light dark;
 }
+.vas .vas-record { border-block-start: 1px solid var(--line); font-size: 12px; }
+.vas .vas-record summary { cursor: pointer; padding-block: 7px; font-weight: 600; }
+.vas .vas-record summary span + span { margin-inline-start: 6px; font-weight: 400; }
+.vas .vas-record-body { display: grid; gap: 5px; padding-block-end: 5px; }
+.vas .vas-record-body p { margin: 0; }
+.vas .vas-record-body dl { display: grid; gap: 4px; margin: 0; }
+.vas .vas-record-body dt { font-weight: 600; }
+.vas .vas-record-body dd { margin: 0; }
+.vas .vas-record-body ol { margin: 2px 0; padding-inline-start: 17px; }
+.vas .vas-record-body button { justify-self: start; }
+.vas .vas-record-body textarea { box-sizing: border-box; width: 100%; min-height: 7em; }
 @media (prefers-color-scheme: dark) {
   .vas {
     --ink: #e8edf7;
@@ -58,7 +69,7 @@
 .vas h1 { font-size: 15px; line-height: 1.3; }
 .vas .vas-note { color: var(--sub); font-size: 12px; }
 .vas .vas-note:empty { display: none; }
-.vas-header, .vas-row-head, .vas-actions, .vas-source { display: flex; align-items: center; gap: 6px; }
+.vas-header, .vas-row-head, .vas-actions { display: flex; align-items: center; gap: 6px; }
 .vas-header { justify-content: space-between; align-items: flex-start; padding: 2px; }
 .vas-identity { border-inline-start: 3px solid var(--start); padding-inline-start: 7px; }
 .vas-header button { flex: 0 0 auto; }
@@ -74,9 +85,10 @@
   margin-inline-end: 7px; border-radius: 4px; vertical-align: -1px; background: var(--start);
 }
 .vas-row[data-rule="outro"] .vas-rule-title::before { background: var(--end); }
+.vas .vas-scope-evidence summary { cursor: pointer; }
+.vas .vas-scope-evidence p { margin-block: 4px 0; }
 .vas-row[data-rule="next"] { background: var(--field); }
-.vas-source { justify-content: space-between; }
-.vas-source:not(:has(.vas-note:not(.vas-sr), button:not([hidden]))) { display: none; }
+.vas #vas-episode-actions:not(:has(button:not([hidden]))) { display: none; }
 .vas .vas-toggle-label { margin-inline-start: auto; color: var(--sub); white-space: nowrap; font-size: 11px; cursor: pointer; }
 .vas input[role="switch"] {
   appearance: none; inline-size: 32px; block-size: 18px; flex: 0 0 32px; margin: 2px 0;
@@ -126,7 +138,7 @@
 @media (pointer: coarse) {
   .vas button.vas-clear-time { flex-basis: 32px; inline-size: 32px; min-inline-size: 32px; min-block-size: 36px; }
 }
-.vas-field[data-endpoint-state="suggested"] input::placeholder { font-size: 14px; font-weight: 550; }
+.vas-field[data-endpoint-state="suggested"] input::placeholder { font-size: 14px; font-weight: 400; }
 .vas-field[data-endpoint-state="bound-start"] input,
 .vas-field[data-endpoint-state="bound-end"] input::placeholder { color: var(--edge); }
 .vas-field:focus-within { border-color: var(--focus); outline: 2px solid color-mix(in srgb, var(--focus) 34%, transparent); outline-offset: 1px; }
@@ -190,7 +202,7 @@
 .vas-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 280px) {
   .vas-endpoints { grid-template-columns: minmax(0, 1fr); }
-  .vas-header, .vas-row-head, .vas-source, .vas .vas-tail-match, .vas #vas-unsaved { flex-wrap: wrap; }
+  .vas-header, .vas-row-head, .vas .vas-tail-match, .vas #vas-unsaved { flex-wrap: wrap; }
   .vas-rule-title, .vas .vas-toggle-label, .vas-match-label, .vas #vas-window-auto { white-space: normal; }
   .vas-window-ticks > span { min-inline-size: 0; text-align: center; }
 }
@@ -202,3 +214,10 @@
   .vas-track :is([data-bound="true"], [data-unset="true"]) .vas-knob { fill: Canvas; }
   .vas-track [role="slider"]:focus-visible .vas-hit { stroke: Highlight; }
 }
+
+.vas-duration { --edge: var(--end); }
+.vas-duration > .vas-match-label { color: var(--end); font-size: 13px; font-weight: 650; }
+.vas-duration-choices { color: var(--brand); font-size: 12px; }
+.vas-duration-choices summary { width: fit-content; padding: 5px 2px; }
+.vas-duration-choices .vas-actions { max-block-size: 9rem; overflow-y: auto; padding: 3px; }
+.vas-duration-choices button { min-block-size: 32px; font-variant-numeric: tabular-nums; }

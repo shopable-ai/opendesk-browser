@@ -8,7 +8,7 @@ import {defineConfig} from 'wxt';
 import {readFileSync} from 'node:fs';
 import {resolve, dirname} from 'node:path';
 // Build and package verification share the exact fixed-entry byte budgets.
-import {FIXED_OUTPUTS,entryByteBudget} from './scripts/build-contract.mjs';
+import {FIXED_OUTPUTS,entryByteBudget,pageCoreCatalogSource} from './scripts/build-contract.mjs';
 import {configureDevelopment,closeDevelopment,publishDevelopment,waitDevelopmentPublication,developmentWatchOptions} from './scripts/wxt-development.mjs';
 import {outputGuardPort} from './scripts/development-lock.mjs';
 import {resolveMarketChannel,marketExternalConnectable} from './scripts/market-channel.mjs';
@@ -251,6 +251,10 @@ export default defineConfig({
       config.plugins.push({
         name: `opendesk-fixed-${entry.name}`,
         transform(code,id) {
+          // Page CORE installs only the default libraries. Author metadata for
+          // opt-in libraries is outside this program's executable identity.
+          if(target==='libs/runtime/page-core.js'&&id===resolve('src/libs/catalog.js'))
+            return {code:pageCoreCatalogSource(),map:null};
           const compactRaw=transformPinnedPublicSuffixRaw(code,id,{target});
           if(compactRaw!==null)return {code:compactRaw,map:null};
           // Sidebar already passes null; do not bundle its unused legacy default.

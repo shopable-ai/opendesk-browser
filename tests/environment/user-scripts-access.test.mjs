@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inspectUserScriptsAccess, userScriptsSettingsURL} from '../../src/ui/user-scripts-access.js';
+const runtime={getManifest:()=>({permissions:['userScripts']})};
 
 test('read-only User Scripts probe distinguishes missing, disabled and available native APIs', async () => {
-  assert.equal(await inspectUserScriptsAccess({}), false);
-  assert.equal(await inspectUserScriptsAccess({userScripts:{getScripts:async()=>[]}}), false);
+  assert.equal(await inspectUserScriptsAccess({}),false);
+  await assert.rejects(inspectUserScriptsAccess({},{confirmSwitch:true}),{code:'E_USER_SCRIPTS_UNAVAILABLE'});
+  await assert.rejects(inspectUserScriptsAccess({runtime,userScripts:{getScripts:async()=>[]}},{confirmSwitch:true}),
+    {code:'E_USER_SCRIPTS_UNAVAILABLE'});
   let calls = 0, enabled = false;
   const scripts={getScripts:async()=>{calls++;return [];},execute:()=>assert.fail('never execute')};
-  const api={get userScripts(){return enabled?scripts:undefined;}};
-  assert.equal(await inspectUserScriptsAccess(api),false);
+  const api={runtime,get userScripts(){return enabled?scripts:undefined;}};
+  assert.equal(await inspectUserScriptsAccess(api,{confirmSwitch:true}),false);
   enabled=true;
   assert.equal(await inspectUserScriptsAccess(api),true);
   scripts.getScripts=async()=>{calls++;return {};};
@@ -24,7 +27,7 @@ test('extension-settings URL accepts only a genuine Chrome extension identifier'
 });
 
 test('Chrome retained namespace after user-scripts revocation remains unavailable', async () => {
-  const api={userScripts:{getScripts(){throw Error("'userScripts.getScripts' is not available in this context.");},
+  const api={runtime,userScripts:{getScripts(){throw Error("'userScripts.getScripts' is not available in this context.");},
     execute:()=>assert.fail('must not execute')}};
   assert.equal(await inspectUserScriptsAccess(api),false);
 });

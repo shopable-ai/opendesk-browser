@@ -36,9 +36,9 @@
 .dg .good{color:#237553}.dg .warn{color:#946422}.dg .bad{color:#a84050}.dg .wait{color:var(--sub)}
 .dg .focus{display:grid;gap:5px;border:1px solid var(--line);border-radius:9px;padding:11px;background:var(--paper)}.dg .focus[data-tone=bad]{border-left:3px solid #a84050}.dg .focus[data-tone=warn]{border-left:3px solid #b48432}.dg .focus[data-tone=good]{border-left:3px solid #237553}
 .dg .headline{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700}.dg .led{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.dg .cause{font-weight:600}.dg .advice{font-size:11px;color:var(--sub)}
-.dg .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;padding:8px 0}.dg .summary>div{min-width:0;padding:0 8px;display:grid;gap:3px}.dg .summary>div+div{border-left:1px solid var(--line)}
+.dg .summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px;border:1px solid var(--line);border-radius:8px;padding:8px 0}.dg .summary>div{min-width:0;padding:0 8px;display:grid;gap:3px}.dg .summary>div:nth-child(2){border-left:1px solid var(--line)}
 .dg .chain,.dg .filters{border:1px solid var(--line);border-radius:8px;padding:0 9px}.dg summary{cursor:pointer;padding:8px 0;font-weight:600}.dg .stage-row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:6px 0}.dg .stage-row span:last-child{text-align:right;font-size:11px}
-.dg .toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px}.dg .actions{display:flex;gap:4px}.dg .action{width:29px;height:29px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;background:#fff;color:var(--sub);padding:0}.dg .action:hover{background:var(--soft);color:var(--brand)}
+.dg .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}.dg .actions{display:flex;flex-wrap:wrap;gap:4px}.dg .action{width:29px;height:29px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;background:#fff;color:var(--sub);padding:0}.dg .action:hover{background:var(--soft);color:var(--brand)}
 .dg .filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding-bottom:9px}.dg label,.dg-preview-controls label{display:grid;gap:3px;font-size:11px;color:var(--sub);min-width:0}.dg select,.dg-preview-controls select{width:100%;min-width:0;padding:6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}.dg .filter-grid label:last-child{grid-column:1/-1}
 .dg .event{border-bottom:1px solid var(--line)}.dg .event>summary{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:8px;align-items:start;list-style:none;padding:9px 0}.dg .event>summary::-webkit-details-marker{display:none}.dg .event>summary:after{content:'›';width:16px;text-align:center;font-size:16px;line-height:1;color:var(--sub)}.dg .event[open]>summary:after{content:'⌄'}.dg .event .led{margin-top:5px;width:7px;height:7px}.dg .event strong{display:block;color:var(--ink);font-weight:600;line-height:1.35}.dg .event time{display:block;color:var(--sub);font-size:10px;margin-top:3px}
 .dg .event-detail{background:var(--soft);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px;font-size:11px;overflow-wrap:anywhere}.dg .event-detail dl{display:grid;grid-template-columns:58px minmax(0,1fr);gap:4px;margin:0}.dg .event-detail dt{color:var(--sub)}.dg .event-detail dd{margin:0}.dg .event-detail code{font-size:10px;overflow-wrap:anywhere}.dg .event-detail button{justify-self:start}
@@ -48,7 +48,7 @@
 .dg,.dg-log,.dg-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .dg{gap:10px;overflow-wrap:anywhere}.dg .focus{gap:8px;background:linear-gradient(180deg,#f6f8ff,#fff 85%);border-left:3px solid var(--brand)}
 .dg-kicker{font-size:11px;color:var(--sub)}.dg .headline{margin:0;line-height:1.35}
-.dg .summary{margin:2px 0 0;padding:0;border:0;border-radius:0}.dg .summary>div{padding:0 7px}.dg .summary>div:first-child{padding-left:0}
+.dg .summary{margin:2px 0 0;padding:0;border:0;border-radius:0}.dg .summary>div{padding:0 7px}.dg .summary>div:first-child,.dg .summary>.dg-match{padding-left:0}.dg .summary>.dg-match{grid-column:1 / -1}
 .dg .summary dt{color:var(--sub);font-size:11px}.dg .summary dd{margin:0;font-weight:650;min-width:0;line-height:1.35}
 .dg .focus .group{margin-top:2px}.dg .dg-lookup,.dg .dg-form{padding-bottom:9px}.dg-lookup>.grid{margin:6px 0 0}.dg-form label{font-weight:700;color:var(--ink)}
 .dg textarea{width:100%;min-width:0;font:12px/1.5 ui-monospace,monospace;min-height:108px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #9daec3;border-radius:8px;padding:8px;color:var(--ink);background:var(--paper)}
@@ -303,13 +303,12 @@ function dgRunFixture(){
 }
 function dgRows(){const d=dgState(),q=d.q.trim().toLowerCase();return dgEvents().filter(e=>(d.level==='all'||e.tone===d.level)&&(d.stage==='all'||e.stage===d.stage)&&(d.trace==='all'||e.trace===d.trace)&&(!q||[e.name,e.statusText,e.code,e.source,e.trace,e.taskId,e.version,e.request,e.run,e.result,e.detail].join(' ').toLowerCase().includes(q))).slice().reverse();}
 function dgSelect(id,items,val){return '<select id="'+id+'">'+items.map(([k,v])=>'<option value="'+safe(k)+'"'+(k===val?' selected':'')+'>'+safe(v)+'</option>').join('')+'</select>';}
-function dgIcon(svg,label,action){return '<button class="action" type="button" data-diag-action="'+action+'" title="'+label+'" aria-label="'+label+'">'+svg+'</button>';}
-const dgCopy='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></svg>',dgExport='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/></svg>',dgTrash='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg>';
+const dgClearButton='<button class="action" type="button" data-diag-action="clear" title="清理诊断日志" aria-label="清理诊断日志"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg></button>';
 function dgIdentifiers(e){return [['关联 ID',e.trace],['脚本 ID',e.taskId],['版本',e.version],['Request',e.request],['Run',e.run],['Result',e.result]].filter(([,value])=>value).map(([label,value])=>'<dt>'+label+'</dt><dd><code>'+safe(value)+'</code></dd>').join('');}
 function dgEventList(){
  const d=dgState(),rows=dgRows();
  if(!rows.length)return '<p class="empty">'+(dgEvents().length?'没有符合筛选条件的事件':'暂无诊断记录')+'</p>';
- return rows.map(e=>'<details class="event" data-diag-id="'+e.id+'" '+(d.expanded.includes(e.id)?'open':'')+'><summary><i aria-hidden="true" class="led '+e.tone+'"></i><span><strong>'+safe(e.name+(e.statusText?' · '+e.statusText:''))+'</strong><time>'+safe(e.time.length>12?e.time.slice(11,23)+' UTC':e.time)+'</time></span></summary><div class="event-detail"><p>'+safe(e.detail)+'</p><dl><dt>事件码</dt><dd><code>'+safe(e.code)+'</code></dd><dt>来源</dt><dd>'+safe(e.source)+'</dd>'+dgIdentifiers(e)+'</dl><button class="btn" type="button" data-diag-action="copy-event" data-diag-id="'+e.id+'">复制详情</button></div></details>').join('');
+ return rows.map(e=>'<details class="event" data-diag-id="'+e.id+'" '+(d.expanded.includes(e.id)?'open':'')+'><summary><i aria-hidden="true" class="led '+e.tone+'"></i><span><strong>'+safe(e.name+(e.statusText?' · '+e.statusText:''))+'</strong><time>'+safe(e.time.length>12?e.time.slice(11,23)+' UTC':e.time)+'</time></span></summary><div class="event-detail"><p>'+safe(e.detail)+'</p><dl><dt>事件码</dt><dd><code>'+safe(e.code)+'</code></dd><dt>来源</dt><dd>'+safe(e.source)+'</dd>'+dgIdentifiers(e)+'</dl><div class="group">'+dgButton('返回筛选','return-filters')+'<button class="btn" type="button" data-diag-action="copy-event" data-diag-id="'+e.id+'">复制详情</button></div></div></details>').join('');
 }
 function dgButton(text,action,style='',disabled=false){return '<button class="btn '+style+'" type="button" data-diag-action="'+action+'"'+(disabled?' disabled':'')+'>'+text+'</button>';}
 function dgHeadline(d,c,st){
@@ -326,7 +325,7 @@ function dgHeadline(d,c,st){
  const title=a?.title??c[3],tone=a?.tone??c[2];
  const draftChanged=Boolean(a&&d.input!==a.input);
  return '<section class="focus" data-tone="'+tone+'" aria-labelledby="dg-current"><div class="dg-kicker">模拟诊断</div><h2 id="dg-current" class="headline '+tone+'" tabindex="-1"><i aria-hidden="true" class="led"></i>'+safe(title)+'</h2><p class="cause" id="dg-cause">'+reason+'</p>'+
-  '<dl class="summary"><div><dt>接收</dt><dd>'+safe(reached)+'</dd></div><div><dt>解析</dt><dd>'+safe(parsed)+'</dd></div><div><dt>脚本匹配</dt><dd>'+safe(matched)+'</dd></div></dl>'+
+  '<dl class="summary"><div><dt>接收</dt><dd>'+safe(reached)+'</dd></div><div><dt>解析</dt><dd>'+safe(parsed)+'</dd></div><div class="dg-match"><dt>脚本匹配</dt><dd>'+safe(matched)+'</dd></div></dl>'+
   (a?'<p class="advice" id="dg-draft-note"'+(draftChanged?'':' hidden')+'>输入已编辑。再次模拟可更新此处回执。</p>':'<p class="advice">'+safe(c[5])+'</p>')+'<div class="group">'+dgButton(label,action,'primary',action==='run-fixture'&&draftChanged)+'</div></section>';
 }
 function diagnostics(){
@@ -338,7 +337,7 @@ function diagnostics(){
  '<details id="dg-simulator" class="chain" '+(d.simOpen?'open':'')+'><summary>协议模拟</summary><div class="dg-form"><label for="dg-input">固定协议 · V2</label><p id="dg-input-help" class="muted">粘贴 JSON 或单个 opendesk-task 围栏。输入留在此页，日志仅保存阶段与关联身份。</p><textarea id="dg-input" spellcheck="false" aria-invalid="'+Boolean(inputInvalid)+'" aria-describedby="dg-input-help'+(inputInvalid?' dg-cause':'')+'" placeholder="粘贴固定协议">\n'+safe(d.input)+'</textarea><div class="group">'+dgButton('模拟接收','simulate','primary')+dgButton('填入示例','example')+'</div></div></details>'+
  '<details id="dg-chain" class="chain" '+(d.chain?'open':'')+'><summary>场景运行链路</summary>'+st.map(x=>'<div class="stage-row"><span>'+safe(x.name)+'</span><span class="'+x.tone+'">'+safe(x.text)+'</span></div>').join('')+'</details>'+
  '<details id="dg-decisions" class="chain" '+(d.decisions?'open':'')+'><summary>待评审的运行规则</summary><ul><li>窗口与焦点 · 执行页的新建、后台与重开策略</li><li>脚本与授权 · 可调用范围、匹配版本及撤权</li><li>结果回调 · none / draft / send 的首期范围</li></ul></details>'+
- '<section class="dg-log" aria-labelledby="dg-log-title"><div class="toolbar"><h3 id="dg-log-title" tabindex="-1">事件日志</h3><div class="actions">'+dgIcon(dgCopy,'复制当前日志','copy')+dgIcon(dgExport,'导出 JSON','export')+dgIcon(dgTrash,'清理诊断日志','clear')+'</div></div>'+
+ '<section class="dg-log" aria-labelledby="dg-log-title"><div class="toolbar"><h3 id="dg-log-title" tabindex="-1">事件日志</h3><div class="actions">'+dgButton('复制当前日志','copy')+dgButton('导出 JSON','export')+dgClearButton+'</div></div>'+
  '<div class="searchbox">'+icons.search+'<input type="search" class="field" id="dg-search" aria-label="搜索诊断事件" placeholder="搜索事件、原因或 ID" value="'+safe(d.q)+'"></div>'+
  '<details id="dg-filters" class="filters" '+(d.filters?'open':'')+'><summary>筛选<span id="dg-filter-state"></span></summary><div class="filter-grid"><label>级别'+dgSelect('dg-level',[['all','全部'],['good','正常'],['warn','警告'],['bad','错误'],['wait','等待 / 信息']],d.level)+'</label><label>阶段'+dgSelect('dg-stage',[['all','全部'],['core','核心'],['page','页面'],['request','任务']],d.stage)+'</label><label>关联链路'+dgSelect('dg-trace',[['all','全部'],...traces],d.trace)+'</label></div></details>'+
  '<p id="dg-notice" class="notice" role="status">'+safe(d.notice)+'</p><textarea id="dg-copy" aria-label="手动复制日志" readonly '+(d.copy?'':'hidden')+'>'+safe(d.copy)+'</textarea>'+
@@ -392,6 +391,12 @@ function dgAction(action,id){
  if(action==='events'){
   if(d.attempt){d.trace=d.attempt.trace;d.level=d.stage='all';d.q='';d.filters=true;render();}
   $('#dg-log-title').focus();return;
+ }
+ if(action==='return-filters'){
+  const summary=$('#dg-filters > summary');
+  summary.focus({preventScroll:true});
+  summary.scrollIntoView({block:'nearest'});
+  return;
  }
  if(action==='copy'||action==='copy-event'){
   const value=action==='copy'?{simulation:true,events:dgRows()}:dgEvents().find(e=>e.id===id);

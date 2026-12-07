@@ -1,5 +1,12 @@
 import {FoundationError} from '../../platform/protocol.js';
 
+export function userScriptsSwitchOff(api,error) {
+  const native=api?.userScripts;
+  return error?.code==='E_USER_SCRIPTS_UNAVAILABLE'&&
+    api?.runtime?.getManifest?.()?.permissions?.includes('userScripts')&&
+    (!native||typeof native.getScripts==='function'&&typeof native.execute==='function');
+}
+
 export function userScriptsNativeError(error) {
   // Chrome 155 retains the namespace in existing contexts after the user
   // disables the switch, then throws this exact synchronous API guard.

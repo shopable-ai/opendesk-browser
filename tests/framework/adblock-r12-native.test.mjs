@@ -1125,11 +1125,21 @@ test('macOS Chrome actual AdBlock DNR, manual cosmetics and network lifecycle',
   }
   // The Extension Center intentionally keeps Catalog-only applications out of
   // the default Installed scope. Discovery requires a real user scope change.
-  await click(client,sid,'#extension-center-more');
-  await click(client,sid,'#extension-center-menu [data-ec-scope="available"]');
-  await click(client,sid,'#extension-center-more');
-  await click(client,sid,'#extension-center-search');
-  await client.send('Input.insertText',{text:'广告拦截'},sid);
+  const selectScope=async scope=>{
+    const more='#extension-center-more';
+    const option='#extension-center-menu [data-ec-scope="'+scope+'"]';
+    const expanded=()=>evaluate(client,sid,
+      'document.querySelector("#extension-center-more")?.getAttribute("aria-expanded")==="true"');
+    if(!await expanded())await click(client,sid,more);
+    await until(expanded,'extension filter menu is open');
+    await click(client,sid,option);
+    await until(()=>evaluate(client,sid,
+      'document.querySelector('+JSON.stringify(option)+')?.getAttribute("aria-pressed")==="true"'),
+    'extension filter scope is '+scope);
+    await click(client,sid,more);
+    await until(async()=>!await expanded(),'extension filter menu is closed');
+  };
+  await selectScope('available');
   const official='#extension-center-list button[data-extension-key="app:adblock"][data-extension-action="main"]';
   await until(()=>evaluate(client,sid,'(()=>{const b=document.querySelector('+
     JSON.stringify(official)+');return !!b&&!b.disabled})()'),
@@ -1141,11 +1151,7 @@ test('macOS Chrome actual AdBlock DNR, manual cosmetics and network lifecycle',
   await click(client,sid,'#extension-center-detail [data-ec-detail-action="install"]');
   await until(()=>evaluate(client,sid,'!document.querySelector("#sidebar-tool-preview").hidden'),'review fixed AdBlock');
   await click(client,sid,'#sidebar-tool-install');
-  await click(client,sid,'#extension-center-more');
-  await click(client,sid,'#extension-center-menu [data-ec-scope="smart"]');
-  // The filter popover stays open until dismissed; it overlays the actual row
-  // and would make a synthesized element.click() wrongly appear successful.
-  await click(client,sid,'#extension-center-more');
+  await selectScope('smart');
   const installed='#extension-center-list button[data-extension-key="app:adblock"][data-extension-action="main"]';
   const openInstalled=async session=>{
     await until(()=>evaluate(client,session,'(()=>{'+
@@ -1186,22 +1192,19 @@ test('macOS Chrome actual AdBlock DNR, manual cosmetics and network lifecycle',
     'const title=document.getElementById("sidebar-tool-title");'+
     'const frame=document.getElementById("sidebar-tool-frame");'+
     'const settings=document.getElementById("sidebar-tool-settings-open");'+
-    'const menu=document.getElementById("sidebar-tool-more-menu");'+
-    'const more=document.getElementById("sidebar-tool-more-open");'+
+    'const management=settings?.closest("[data-management-ui=direct-actions-v1]");'+
     'const remove=document.getElementById("sidebar-tool-remove");'+
     'return {title:title?.textContent?.trim(),frameVisible:!!frame&&!frame.hidden,'+
-    'settingsAvailable:!!settings&&!settings.hidden,settingsInOverflow:settings?.parentElement===menu,'+
-    'menuInitiallyClosed:!!menu&&menu.hidden,menuTriggerVisible:!!more&&more.getClientRects().length>0,'+
-    'removeAvailable:!!remove&&!remove.hidden};})()');
+    'settingsAvailable:!!settings&&!settings.disabled&&settings.getClientRects().length>0,'+
+    'settingsInitiallyClosed:settings?.getAttribute("aria-expanded")==="false",'+
+    'managementGroup:!!management&&management.contains(remove),'+
+    'removeAvailable:!!remove&&!remove.disabled&&remove.getClientRects().length>0};})()');
   assert.equal(installedToolbar.title,'广告拦截');
   assert.equal(installedToolbar.frameVisible,true,'installed React must not be hidden as the retired native view');
   assert.equal(installedToolbar.settingsAvailable,true);
-  assert.equal(installedToolbar.settingsInOverflow,true,
-    'installed settings must use the real React More menu, not a detached shortcut');
-  assert.equal(installedToolbar.menuInitiallyClosed,true,
-    'installed React overflow must not start expanded');
-  assert.equal(installedToolbar.menuTriggerVisible,true,
-    'the actual More button must be visible and clickable');
+  assert.equal(installedToolbar.settingsInitiallyClosed,true);
+  assert.equal(installedToolbar.managementGroup,true,
+    'the trusted toolbar groups the visible Settings and Uninstall controls');
   assert.equal(installedToolbar.removeAvailable,true);
   report.installedUiParity='PASS';
   note('installed-react-ui-parity',installedToolbar);
@@ -1212,18 +1215,9 @@ test('macOS Chrome actual AdBlock DNR, manual cosmetics and network lifecycle',
     await until(async()=>{try{return (await readFile(path.join(OUT,'manual-layout-continue'),'utf8')).trim()==='continue';}
       catch{return false;}},'native physical splitter review',180000);
   }
-  // The reviewed React toolbar moved Settings into the real More menu.
-  // Exercise the same user-visible pointer route as an installed user:
-  // More -> visible Settings -> React settings -> trusted Back.
-  await click(client,sid,'#sidebar-tool-more-open');
-  await until(()=>evaluate(client,sid,'(()=>{'+
-    'const more=document.getElementById("sidebar-tool-more-open");'+
-    'const menu=document.getElementById("sidebar-tool-more-menu");'+
-    'const settings=document.getElementById("sidebar-tool-settings-open");'+
-    'return more?.getAttribute("aria-expanded")==="true"&&!menu?.hidden&&'+
-    '!!settings&&!settings.hidden&&settings.getClientRects().length>0;})()'),
-  'real React overflow opens a visible Settings menu item');
+  // The gear opens trusted management. The product action opens the app settings.
   await click(client,sid,'#sidebar-tool-settings-open');
+  await click(client,sid,'#sidebar-tool-adblock-product-settings');
   // In shared-navigation mode React does not render its retired inner
   // “设置说明” header or inner Back button. Verify the actual settings
   // content AND Host-owned title after the trusted toolbar gesture.
@@ -1234,7 +1228,7 @@ test('macOS Chrome actual AdBlock DNR, manual cosmetics and network lifecycle',
         'return !!app&&app.textContent.includes("过滤范围")&&'+
         '[...app.querySelectorAll("button")].some(b=>b.textContent.trim()==="管理网站例外");})()')
     ]);
-    return title==='广告拦截设置'&&settings;
+    return title==='广告拦截/广告拦截设置'&&settings;
   },'trusted toolbar opens installed React settings');
   // Exercise the only user-visible Back arrow in the real Side Panel.
   await click(client,sid,'#sidebar-tool-back');

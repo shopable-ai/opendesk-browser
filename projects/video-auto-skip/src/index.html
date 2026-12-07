@@ -3,6 +3,7 @@
     <div class="vas-identity">
       <h1 id="vas-work">连播助手</h1>
       <p id="vas-context" class="vas-note"></p>
+      <p id="vas-media" class="vas-note"></p>
     </div>
     <button type="button" id="vas-refresh" class="vas-text-button" data-i18n="refresh">重新识别</button>
   </header>
@@ -22,7 +23,7 @@
       <p id="vas-window-help" class="vas-sr" data-i18n="rangeHelp">只调整时间轴的显示范围，不改变规则或播放位置。</p>
     </div>
     <div class="vas-footer">
-      <p id="vas-unsaved" class="vas-note" hidden><span data-i18n="unsaved">尚未保存的修改</span><button type="button" id="vas-cancel" class="vas-text-button" hidden data-i18n="discard">放弃修改</button></p>
+      <p id="vas-unsaved" class="vas-note" hidden><span data-i18n="unsaved">未保存</span><button type="button" id="vas-cancel" class="vas-text-button" hidden data-i18n="discard">放弃修改</button></p>
       <button type="button" id="vas-save" class="vas-primary" aria-describedby="vas-scope-help vas-edit-status" disabled data-i18n="saveSettings">保存设置</button>
     </div>
     <p id="vas-scope-help" class="vas-note"></p>
@@ -33,11 +34,26 @@
     <p id="vas-action" class="vas-note" role="status"></p>
     <button type="button" id="vas-undo" hidden data-i18n="returnOriginal">返回原位置</button>
     <details id="vas-playback" class="vas-calibration">
-      <summary data-i18n="playbackCalibration">播放与校准</summary>
-      <p id="vas-media" class="vas-note"></p>
+      <summary data-i18n="playbackCalibration">更多设置</summary>
       <div id="vas-calibrations"></div>
+      <div id="vas-episode-actions" class="vas-actions"></div>
     </details>
   </section>
+  <details id="vas-record" class="vas-record">
+    <summary><span data-i18n="recordTitle">播放调试日志</span><span id="vas-record-status" class="vas-note"></span></summary>
+    <div class="vas-record-body">
+      <p id="vas-record-identity"></p>
+      <p id="vas-record-connection"></p>
+      <div id="vas-record-rules"></div>
+      <details id="vas-record-process">
+        <summary data-i18n="recordProcess">播放过程</summary>
+        <ol id="vas-record-events" hidden></ol>
+      </details>
+      <button type="button" id="vas-record-copy" data-i18n="recordCopy">复制记录</button>
+      <p id="vas-record-feedback" class="vas-note" role="status"></p>
+      <textarea id="vas-record-text" readonly hidden data-i18n-aria-label="recordText"></textarea>
+    </div>
+  </details>
   <template id="vas-time-track">
     <svg class="vas-track" viewBox="0 0 256 35" preserveAspectRatio="none" role="group">
       <line x1="12" x2="244" y1="17" y2="17" class="vas-track-line" aria-hidden="true"/>

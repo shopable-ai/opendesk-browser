@@ -8,6 +8,8 @@
 
 在 Mac96 的原仓库执行。入口从官方 `main` 的指定提交创建独立构建快照，按锁文件安装依赖，并使用该快照的品牌检查、Standard 生产构建和打包器。原工作区的未提交文件和本机依赖不会进入包。构建前先把下一发行版本的 Manifest 和 npm 版本提交到官方 `main`，并在后台核对目标商品版本。
 
+构建前运行 `node scripts/build-official-tools.mjs --check`，核对预期更新的工具是否已选中正确的正式 JSON。配置版本领先时，确认该工具是否预期随本版发布。需要发布的工具先按项目流程测试并晋升正式包，和配套固定源码一起纳入选定发行提交。构建会自动复制已晋升的包，`build-production.json` 的 `report.officialTools` 记录实际随包版本及 SHA-256。
+
 ```bash
 set -euo pipefail
 cd /Users/shopme/Documents/workspace/opendesk-browser
@@ -24,6 +26,8 @@ npm run cws:package -- --commit "$release_commit" --host-tool "$host_tool" --out
 命令对最终 ZIP 执行可读性、CRC、逐文件大小及 SHA-256 比对，并校验构建和打包回执。打包器和商店入口都会从最终 ZIP 核对 FingerprintJS 脚本、MIT 许可的锁定哈希和内置资源清单，并把两项归档身份写入打包和交付回执。来源与升级步骤见 [FingerprintJS 维护说明](../../../src/libs/README.md)。`$out/cws-scope.json` 记录实际 ZIP 与上一份送审包的新增、删除、内容变化，以及 Manifest、edition 和市场渠道差异。发行范围指纹覆盖全部 ZIP 路径和除版本号外的 Manifest 字段，也覆盖 edition、市场渠道、内置工具权限与安装策略、页面匹配规则和任务站点权限。文件内容变化在范围报告列出，并由最终 ZIP SHA-256 与构建证据逐一绑定。出包回执另有门禁文件指纹，发布、CI 和交付校验入口均要求门禁文件与选定提交中的原始字节一致。交付校验还核对选定提交的库锁，以及实际 ZIP 内脚本和 MIT 许可的身份。
 
 若范围变化，命令退出非零，只保留范围报告和调用方日志。负责产品范围的维护者核对新增资源和 Manifest 差异后，如确认本次允许变更，在同一固定提交上用新 `--out` 重跑，并加 `--scope-sha256 <经确认的 scope.sha256>`。内容范围确认和指纹记入发行账本。本地 `--check-only` 也强制宿主门禁并要求 `--host-tool`；仅保留 `checked/`，不创建可上传发行回执。CI 接入本入口时同样必须提供匹配声明的工具包；现有未提交的 CI 修订尚未接入该材料，不宣称 CI 已通过。
+
+查看 `cws-scope.json` 的 `bundledToolChanges`，对照实际送审基线核对本轮内置工具的版本增量。继续随包分发的同 ID 工具如发生回退或同版本字节变化，商店预检会退出。老用户的已安装版本仍由「扩展」的原位更新审阅处理。
 
 宿主承诺只在 [required-host-capabilities.json](required-host-capabilities.json) 维护。本轮绑定 TabDepot `tab-shelf` 1.0.3 的 `cfe199…` 包 SHA；owner 工作目录仅为来源提示，不声称该工具 JSON 已在提交树中。入口将明确提供的工具字节复制到 `host-tools/`，同时核对 SW 与侧栏 adapter 的同提交源码/构建图和真实注册；缺失、旧包或混装即拒绝。交付时须携带 `host-tools/` 与 `required-host-capabilities.json` 证据，原 `--verify` 重新核对；这些检查不授予权限，也不证明 Native PASS。
 

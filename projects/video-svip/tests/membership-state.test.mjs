@@ -10,6 +10,9 @@ const ticks=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 async function setup(){
   const {document,Event}=parseHTML('<html><body>'+html+'</body></html>');
   const root=document.querySelector('main'),states=[];
+  const provider=root.querySelector('#vp-member-provider');
+  // linkedom lacks the browser's writable select.value.
+  Object.defineProperty(provider,'value',{value:'tencent',writable:true});
   // linkedom lacks media methods used when the R0.4A player resets on inspection.
   const video=root.querySelector('#vp-owned-video');
   video.pause=()=>{};video.load=()=>{};
@@ -27,8 +30,8 @@ async function setup(){
   runInNewContext(source,{document,URL,window:{addEventListener(){}},
     OpenDeskTool:{root,request,setState:state=>states.push({...state})}});
   await ticks();
-  // linkedom does not implement the browser select.value setter.
-  Object.defineProperty(root.querySelector('#vp-member-provider'),'value',{value:'bilibili',writable:true});
+  provider.value='bilibili';
+  provider.dispatchEvent(new Event('change',{bubbles:true}));
   const expiry=root.querySelector('#vp-member-expiry');
   const edit=value=>{expiry.value=value;expiry.dispatchEvent(new Event('input',{bubbles:true}));};
   return {root,states,edit,save:()=>root.querySelector('#vp-member-save').click(),

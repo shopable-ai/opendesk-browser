@@ -23,6 +23,8 @@
 .adblock-footer{display:flex;justify-content:flex-end}
 .adblock-notice{margin:0;font-size:11px;line-height:1.6;color:var(--od-sub);overflow-wrap:anywhere}
 .adblock-notice[data-error=true]{color:var(--od-negative)}
+.adblock-receipt{position:sticky;top:0;z-index:1;background:var(--od-paper);border:1px solid var(--od-line);border-radius:8px;padding:8px 10px}
+.adblock-exception button[aria-disabled=true]{opacity:.55}
 @media(max-width:340px){.adblock-app{padding-inline:6px;gap:9px}.adblock-card{padding:12px}.adblock-control-row{gap:7px}.adblock-exception{flex-wrap:wrap}.adblock-exception button{margin-left:auto}}
 
 .adblock-manual-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:11px;border-top:1px solid var(--od-line);padding-top:11px}

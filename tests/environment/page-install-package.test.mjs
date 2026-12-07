@@ -316,7 +316,76 @@ test('native unknown readback is queryable and re-import never replays registrat
   assert.deepEqual(f.rows(),snapshot);assert.equal(f.registers,registers);
   f.restart();await f.service.reconcile();
   assert.equal((await f.service.listPagePrograms({},{id:'test'})).installed[0].nativeState,'activation-unconfirmed');
+  await assert.rejects(f.service.checkInstalledPage({programId:unknown.programId,manifestHash:unknown.manifestHash,
+    installationId:unknown.authorization.installationId,expectedGeneration:unknown.authorization.generation},{id:'test'}),
+  {code:'E_EFFECT_UNKNOWN'});
   assert.equal(f.registers,1);
+});
+
+test('a fresh import fails before saving an installation if Chrome already has the registration ID',async()=>{
+  const f=fixture(),pkg=await packageFor();
+  const id='opendesk-page-boot-'+(await digest(['tool:test',pkg.programId])).slice(0,48);
+  const registration={id};
+  f.native.set(id,registration);
+  await assert.rejects(f.import(pkg),{code:'E_PAGE_REGISTRATION_CONFLICT'});
+  assert.equal(f.installation(),undefined);
+  assert.deepEqual((await f.service.listPagePrograms({},{id:'test'})).installed,[]);
+  assert.deepEqual([...f.native.values()],[registration]);
+  assert.equal(f.registers,0);
+});
+
+test('a waiting installation exposes a Chrome registration conflict without adopting or replacing the script',async()=>{
+  const f=fixture(),pkg=await packageFor(),sender={id:'test'};
+  f.scriptsOff=true;
+  const waiting=await f.import(pkg);
+  f.native.set(waiting.nativeId,{id:waiting.nativeId});
+  f.scriptsOff=false;
+  const snapshot=structuredClone(f.rows()),native=structuredClone(f.native);
+  const args={programId:waiting.programId,manifestHash:waiting.manifestHash,
+    installationId:waiting.authorization.installationId,expectedGeneration:waiting.authorization.generation};
+  const [blocked]=(await f.service.listPagePrograms({},sender)).installed;
+  assert.equal(blocked.nativeState,'blocked');
+  assert.equal(blocked.error.code,'E_PAGE_REGISTRATION_CONFLICT');
+  assert.equal(blocked.ready,false);
+  assert.deepEqual(blocked.authorization,waiting.authorization);
+  await assert.rejects(f.service.checkInstalledPage(args,sender),{code:'E_PAGE_REGISTRATION_CONFLICT'});
+  await assert.rejects(f.import(pkg,waiting),{code:'E_PAGE_REGISTRATION_CONFLICT'});
+  await f.service.reconcile();
+  assert.deepEqual(f.rows(),snapshot);
+  assert.deepEqual(f.native,native);
+  assert.equal(f.registers,0);
+  f.native.clear();
+  const ready=await f.service.checkInstalledPage(args,sender);
+  assert.equal(ready.nativeState,'registered');
+  assert.deepEqual(ready.authorization,waiting.authorization);
+  assert.equal(f.registers,1);
+});
+
+test('checking a waiting independent Page keeps its approved identity across switch changes',async()=>{
+  const f=fixture(),sender={id:'test'};
+  f.scriptsOff=true;
+  const waiting=await f.import(await packageFor());
+  const args={programId:waiting.programId,manifestHash:waiting.manifestHash,
+    installationId:waiting.authorization.installationId,expectedGeneration:waiting.authorization.generation};
+  assert.equal((await f.service.checkInstalledPage(args,sender)).nativeState,'waiting-user-scripts');
+  f.scriptsOff=false;
+  await assert.rejects(f.service.checkInstalledPage({...args,expectedGeneration:999},sender),{code:'E_REVISION'});
+  f.granted=false;
+  await assert.rejects(f.service.checkInstalledPage(args,sender),{code:'E_PERMISSION'});
+  assert.equal(f.registers,0);
+  f.granted=true;
+  const registered=await f.service.checkInstalledPage(args,sender);
+  assert.equal(registered.ready,true);
+  assert.deepEqual(registered.authorization,waiting.authorization);
+  f.scriptsOff=true;
+  f.restart();await f.service.reconcile();
+  const [paused]=(await f.service.listPagePrograms({},sender)).installed;
+  assert.equal(paused.nativeState,'paused-user-scripts');
+  assert.deepEqual(paused.authorization,waiting.authorization);
+  f.scriptsOff=false;
+  assert.deepEqual(await f.service.checkInstalledPage(args,sender),registered);
+  assert.equal(f.registers,1);
+  assert.equal(f.executes,0);
 });
 
 test('the project package survives unavailable scripts and a matching navigation registers the same installation',async()=>{

@@ -43,13 +43,13 @@ const set = async (key, part, value) => {
 const save = async () => {
   await click('#vas-save:not(:disabled)', 'Save playback rules');
   await page.waitForFunction(() => document.querySelector('#vas-save').disabled &&
-    document.querySelector('#vas-feedback').textContent.includes('已保存至'), undefined, {timeout:5000});
+    document.querySelector('#vas-feedback').textContent.startsWith('已保存 ·'), undefined, {timeout:5000});
   return label('#vas-feedback');
 };
 try {
   await page.goto(options.url);
   await ready();
-  await check('candidate identity and four visible handles', async () => {
+  await check('candidate identity and both pairs of time handles', async () => {
     const observed = await page.evaluate(async () => {
       const identity = await (await fetch('/identity.json')).json();
       const assets = {};
@@ -73,13 +73,13 @@ try {
       window: document.querySelector('#vas-window-value').textContent,
       placeholder: document.querySelector('#vas-outro-start').placeholder,
       end: document.querySelector('#vas-outro-end').placeholder,
-      introAnchor: document.querySelector('#vas-intro-start-slider').dataset.bound,
+      introStart: document.querySelector('#vas-intro-start').value,
       tailAnchor: document.querySelector('#vas-outro-end-slider').dataset.bound,
       tailPreviewDisabled: document.querySelector('#vas-preview-outro').disabled,
       enabled: document.querySelector('#vas-rule-outro').checked,
       saveDisabled: document.querySelector('#vas-save').disabled,
     }));
-    assert.deepEqual(initial, {window:'5分钟', placeholder:'43:30', end:'End', introAnchor:'true', tailAnchor:'true',
+    assert.deepEqual(initial, {window:'5分钟', placeholder:'43:30', end:'End', introStart:'00:00', tailAnchor:'true',
       tailPreviewDisabled:true, enabled:true, saveDisabled:true});
     assert.deepEqual(await inputs('outro'), ['', '']);
     await page.press('#vas-window-range', 'End');
@@ -90,32 +90,29 @@ try {
     assert.match(await label('#vas-media'), /00:42.*已暂停/);
     return initial;
   });
-  await check('default 00:00 and End can be dragged and restored without saving', async () => {
+  await check('opening start and ending anchor can be edited and restored without saving', async () => {
     const intro = '#vas-intro-start', outro = '#vas-outro-end';
     const info = selector => page.evaluate(s => {
       const handle = document.querySelector(s + '-slider');
       return {bound: handle.dataset.bound, disabled: handle.getAttribute('aria-disabled'), tabIndex: handle.tabIndex};
     }, selector);
-    for (const selector of [intro, outro]) {
-      assert.deepEqual(await info(selector), {bound:'true', disabled:'false', tabIndex:0});
-    }
-    const introStart = await drag(intro, 24);
+    assert.deepEqual(await info(outro), {bound:'true', disabled:'false', tabIndex:0});
+    await set('intro', 'start', '20');
     const outroEnd = await drag(outro, -24);
-    assert.ok(introStart > 0);
     assert.ok(outroEnd < 2700);
-    assert.equal(await get(intro), time(introStart));
+    assert.equal(await get(intro), '00:20');
     assert.equal(await get(outro), time(outroEnd));
-    for (const selector of [intro, outro]) assert.equal((await info(selector)).bound, 'false');
+    assert.equal((await info(outro)).bound, 'false');
     assert.equal(await get('#vas-outro-start'), '');
-    await page.press(intro + '-slider', 'Home');
+    await click('#vas-clear-intro-start', 'Restore opening start');
     await page.press(outro + '-slider', 'End');
-    assert.equal(await slider(intro), 0);
+    assert.equal(await get(intro), '00:00');
     assert.equal(await slider(outro), 2700);
-    for (const selector of [intro, outro]) assert.equal((await info(selector)).bound, 'true');
+    assert.equal((await info(outro)).bound, 'true');
     assert.deepEqual(await writes(), []);
-    return {introStart, outroEnd};
+    return {outroEnd};
   });
-  await check('text inputs move four handles', async () => {
+  await check('text inputs set both intervals and move their handles', async () => {
     const values = {};
     for (const [key,part,typed,seconds] of [['intro','start','20',20], ['intro','end','1:30',90], ['outro','start','43:30',2610], ['outro','end','2680',2680]]) {
       await set(key, part, typed);
@@ -126,10 +123,10 @@ try {
     }
     return values;
   });
-  await check('pointer and keyboard move four handles and update text', async () => {
+  await check('pointer and keyboard move ending handles and update text', async () => {
     const values = {};
-    for (const key of ['intro','outro']) for (const part of ['start','end']) {
-      const selector = field(key,part);
+    for (const part of ['start','end']) {
+      const selector = field('outro',part);
       const initial = await slider(selector);
       const direction = part === 'start' ? 1 : -1;
       const dragged = await drag(selector, 13 * direction);
@@ -160,10 +157,11 @@ try {
     await set('outro','start','43:30');
     await set('outro','end','End');
     assert.deepEqual(await inputs('outro'), ['43:30','45:00']);
-    assert.match(await label('#vas-tail-match'), /手动设置.*倒数 01:30.*待保存/);
+    assert.equal(await get('#vas-outro-duration'), '01:30');
+    assert.match(await label('#vas-tail-match'), /随片尾.*未保存/);
     const feedback = await save();
     assert.match(feedback, /本作品当前季/);
-    assert.match(await label('#vas-tail-match'), /已保存.*倒数 01:30/);
+    assert.match(await label('#vas-tail-match'), /随片尾.*当前生效/);
     const receipt = await page.evaluate(() => egoUiFixture.receipt.slice(-3));
     assert.deepEqual(receipt, [
       {op:'video.save',scope:'series',rules:{intro:{kind:'fixed',start:20,end:90},outro:{kind:'tail',seconds:90}},etag:'1'},
@@ -193,7 +191,8 @@ try {
     assert.deepEqual(await inputs('intro'),['00:20','01:40']);
     assert.deepEqual(await inputs('outro'),['43:30','45:00']);
     const reopened = await label('#vas-summary-intro');
-    assert.match(reopened, /本集例外/);
+    assert.match(reopened, /仅本集/);
+    await click('#vas-playback > summary','Open more playback settings');
     await click('#vas-restore-intro','Restore inherited intro rule');
     assert.match(await save(), /当前集/);
     const record = await page.evaluate(() => egoUiFixture.read());
@@ -208,7 +207,7 @@ try {
     const fields = await inputs('outro');
     assert.deepEqual(fields,['46:30','48:00']);
     const summary = await label('#vas-tail-match');
-    assert.match(summary, /46:30–48:00.*已保存.*倒数 01:30/);
+    assert.match(summary, /46:30–48:00.*随片尾.*当前生效/);
     assert.equal(await page.evaluate(() => egoUiFixture.read().etag),'4');
     assert.equal(await page.evaluate(() => document.querySelector('#vas-save').disabled),true);
     return {fields,summary,etag:'4'};
@@ -247,7 +246,7 @@ try {
     const fields = await inputs('outro');
     const status = await label('#vas-tail-match');
     assert.deepEqual(fields, ['17:48','End']);
-    assert.match(status, /当前视频 17:48–19:16.*自动计算.*来自作品规则/);
+    assert.match(status, /17:48–19:16.*随片尾.*作品默认/);
     assert.equal(await page.evaluate(() => document.querySelector('#vas-preview-outro').disabled), false);
     return {fields,status};
   });
@@ -257,7 +256,7 @@ try {
     assert.match(await label('#vas-match-outro-length'), /01:28/);
     await click('#vas-match-outro-length','Reuse saved outro length');
     assert.deepEqual(await inputs('outro'), ['17:48','End']);
-    assert.match(await label('#vas-tail-match'), /手动设置.*倒数 01:28.*待保存/);
+    assert.match(await label('#vas-tail-match'), /随片尾.*未保存/);
     assert.deepEqual(await writes(), []);
     assert.match(await save(), /当前集/);
     const record = await page.evaluate(() => egoUiFixture.read().value.series['iyf:ego-fixture']);
@@ -265,7 +264,7 @@ try {
     await page.reload();
     await ready();
     assert.deepEqual(await inputs('outro'), ['19:15','End']);
-    assert.match(await label('#vas-tail-match'), /已保存.*倒数 01:28/);
+    assert.match(await label('#vas-tail-match'), /随片尾.*当前生效/);
     await switchToShorterSource();
     assert.deepEqual(await inputs('outro'), ['17:48','End']);
     return {fields:await inputs('outro'),record};
@@ -281,7 +280,7 @@ try {
     assert.equal(await page.evaluate(() => document.querySelector('#vas-preview-outro').disabled), true);
     await set('outro','start','18:30');
     await set('outro','end','19:10');
-    assert.match(await label('#vas-tail-match'), /当前视频 18:30–19:10.*待保存/);
+    assert.match(await label('#vas-tail-match'), /18:30–19:10.*未保存/);
     assert.match(await save(), /当前集/);
     const record = await page.evaluate(() => egoUiFixture.read().value.series['iyf:ego-fixture']);
     assert.deepEqual(record, {defaults:{outro:original}, episodes:{'episode-200':{outro:{kind:'fixed',start:1110,end:1150}}}});

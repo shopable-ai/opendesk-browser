@@ -10,7 +10,8 @@ import {SITE_PROFILES_KEY,WEB_TASK_PROTOCOL,validWebTaskSource} from './web-task
 import {CHATGPT_TASK_PROFILE} from './web-task-contract.js';
 import {createChatGPTBackgroundAdapter,verifyChatGPTBackgroundTask} from '../native-agent/chatgpt-background-adapter.js';
 import {activateWebFlowExecutionTarget} from '../native-agent/webflow-execution-view.js';
-import {assertWebFlowV2NoReturn} from '../native-agent/webflow-v2-entry.js';
+import {assertWebFlowV2NoReturn,isWebFlowV2DraftOnceScope} from '../native-agent/webflow-v2-entry.js';
+import {CHATGPT_BRIDGE_PROTOCOL} from '../native-agent/chatgpt-bridge-trigger-gate.js';
 import {isReviewedBPrepare,attestReviewedBPrepare} from '../../projects/webflow/trusted/chatgpt-b-prepare-stage.js';
 import {reviewedChatGPTResultAdapter,requiresChatGPTOriginalAProof,originalAReadbackRequest,originalADispatchIntent,prepareOriginalARecovery,
   originalAReceiptConfirmed,normalizeOriginalADeliveryProof}
@@ -138,6 +139,34 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const actual=await runner(sender);
     if(row.webHostDocumentId!==actual.documentId)throw fail('E_WEB_TASK_OWNER','已消费请求不能转交新宿主');
     return verifySite(row);
+  }
+  async function approveDraftOnce({source,requestId,cardRevision},sender){
+    const expectedPolicyRevision=ledger.captureAutoPolicyEpoch();
+    const panel=await settingsSender(sender);
+    if(!validWebTaskSource(source)||typeof cardRevision!=='string')
+      throw fail('E_WEBFLOW_V2_DENIED','缺少本次拟稿的原审阅身份');
+    const row=await ledger.inspectWebTask(requestId);
+    if(row?.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||row.site?.adapter!=='chatgpt'||
+      !sameSource(source,row.source)||!isWebFlowV2DraftOnceScope(row.scope)||row.cardRevision!==cardRevision)
+      throw fail('E_WEBFLOW_V2_DENIED','本次拟稿已处理或审阅已失效，请查询原请求');
+    const requestFinal=ledger.captureWebTaskReadFence(requestId,source);
+    const reviewFinal=await verifySite(row);
+    await settingsSender(panel);
+    const permit=await ledger.approveV2DraftOnce({source,requestId,cardRevision,
+      candidate:row.candidate,scope:row.scope,expectedPolicyRevision,assertCurrent:()=>{reviewFinal();requestFinal();}});
+    // A persisted permit by itself cannot start a Run. Recheck the same
+    // panel, document, installed task and original response before handoff.
+    const handoffFinal=await verifySite(row);
+    await settingsSender(panel);
+    await ledger.dispatchV2DraftOnceHandoff({source,requestId,grantId:permit.grantId,expectedPolicyRevision,
+      assertCurrent:()=>{handoffFinal();requestFinal();},
+      dispatch:async handoff=>{
+        const reply=await api.tabs.sendMessage(source.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,
+          kind:'draft-once-handoff',sourceUrl:source.url,...handoff},{documentId:source.documentId});
+        if(reply?.ok!==true||reply.data?.requestId!==requestId||reply.data?.ready!==true||reply.data?.draftOnce!==true)
+          throw fail('E_WEBFLOW_HANDOFF_UNKNOWN','本次拟稿交接回执不明，请查询原请求');
+      }});
+    return {requestId,ready:true};
   }
   // Sending advances A's current turn. Receipt reads validate the original
   // source, installed scope and grant, not whether the old turn is still latest.
@@ -439,7 +468,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     // ownership/submission/observation evidence. A lost claim or ACK stays unknown.
     const notStarted=!run&&['prepared','approved','revoked'].includes(row.status)&&
       !Object.hasOwn(row,'consumedAt')&&!row.controllerSubmitted&&!row.webHostDocumentId&&
-      !row.webDelivery&&!row.webObservation;
+      !row.webDelivery&&!row.webObservation&&!row.webDraftOnceHandoff;
     return {...row.webObservation,execution:row.webBPrepared&&isReviewedBPrepare(row)?'prepared-account-unverified':
       run?.state==='completed'?'completed':
       ['preparing','running','stopping','paused_unknown','failed','stopped','interrupted'].includes(run?.state)?run.state:notStarted?'not-started':'unknown',
@@ -517,6 +546,9 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     // A restored tab may have a different document identity. Scope the read
     // by exact URL before opening or verifying any unrelated Controller Run.
     const rows=sourceUrl===undefined?records:records.filter(row=>row.source?.url===sourceUrl);
+    const reviewSource=message.reviewSource;
+    if(reviewSource!==undefined&&(!validWebTaskSource(reviewSource)||reviewSource.url!==sourceUrl))
+      throw fail('E_WEB_TASK_SOURCE','本次拟稿审阅来源无效');
     const disclosures=[];
     const history=await Promise.all(rows.map(async row=>{
       if(!row.site){
@@ -576,16 +608,36 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       // The V2 card reads the candidate from the live, exact-document bridge.
       // The history response carries identity and an independently verified
       // result, never a second copy of the original candidate or prompt.
-      const review=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL?
+      const scopeProjection=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL?
         {scope:{taskId:row.scope.taskId,installation:row.scope.installation,returnMode:row.scope.returnMode}}:
         {scope:row.scope,candidate:row.candidate};
-      return {requestId:row.requestId,source:row.source,...review,status:row.status,
+      const projected={requestId:row.requestId,source:row.source,...scopeProjection,status:row.status,
         createdAt:row.createdAt,pendingAuto:row.pendingAuto===true,receipt};
+
+      if(row.cardRevision&&sameSource(row.source,reviewSource)&&row.status==='prepared'){
+        try{
+          const requestFinal=ledger.captureWebTaskReadFence(row.requestId,row.source);
+          const policyRevision=ledger.captureAutoPolicyEpoch();
+          const verify=await verifySite(row);
+          const current=await ledger.inspectWebTask(row.requestId);
+          const final=()=>{
+            requestFinal();verify();
+            if(clock()>=row.expiresAt||policyRevision!==ledger.captureAutoPolicyEpoch()||current?.cardRevision!==row.cardRevision)
+              throw fail('E_WEBFLOW_V2_DENIED','本次拟稿审阅已失效');
+          };
+          final();
+          projected.draftOnceReview={cardRevision:row.cardRevision,expiresAt:row.expiresAt,
+            candidateId:row.candidate.candidateId,prompt:row.scope.args.prompt};
+          disclosures.push({review:projected,final});
+        }catch{/* Keep only the original read-only receipt. */}
+      }
+      return projected;
     }));
     // One row can finish before another awaits. Recheck every disclosure at
     // the batch return boundary so a later revocation removes earlier bytes.
-    for(const {receipt,final} of disclosures){
+    for(const {receipt,review,final} of disclosures){
       try{final();}catch(error){
+        if(review){delete review.draftOnceReview;continue;}
         delete receipt.value;delete receipt.preparedB;delete receipt.deliveryError;receipt.persistence='not-available';
         receipt.error={code:error.code||'E_WEB_TASK_UNKNOWN',message:String(error.message).slice(0,2048)};
       }
@@ -667,6 +719,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if(message.kind==='settle')return settle(message,sender);
     if(message.kind==='reconcile')return reconcile(sender);
     if(message.kind==='history')return history(message,sender);
+    if(message.kind==='approve-draft-once')return approveDraftOnce(message,sender);
     if(message.kind==='diagnostic-read'||message.kind==='diagnostic-verify')return diagnosticReader(message,sender);
     if(message.kind==='diagnostic-simulate'){
       await settingsSender(sender);

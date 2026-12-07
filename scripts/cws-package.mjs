@@ -99,6 +99,22 @@ function assertStandardZip(zip) {
     zip.marketChannel?.mode === 'production', 'Expected a Standard production Manifest V3 archive');
 }
 
+export function compareBundledToolReleases(candidate, baseline) {
+  const previous = new Map((baseline?.officialTools ?? []).map(tool => [tool.toolId, tool]));
+  return candidate.officialTools.flatMap(tool => {
+    const prior = previous.get(tool.toolId);
+    if (prior && prior.sha256 === tool.sha256 && prior.version === tool.version) return [];
+    if (prior) {
+      const before = prior.version.split('.').map(BigInt);
+      const after = tool.version.split('.').map(BigInt);
+      const firstDifference = after.findIndex((part, index) => part !== before[index]);
+      requireThat(firstDifference !== -1 && after[firstDifference] > before[firstDifference],
+        'Bundled tool ' + tool.toolId + ' changed without advancing its version: ' + prior.version + ' -> ' + tool.version);
+    }
+    return [{id: tool.toolId, previous: prior?.version ?? null, version: tool.version, sha256: tool.sha256}];
+  });
+}
+
 function assertBuildAndPack(zip, build, pack) {
   const packageHash = sha(JSON.stringify(zip.files));
   requireThat(build.status === 'passed' && build.mode === 'production' && build.report?.edition === 'standard' &&
@@ -298,14 +314,16 @@ async function buildCandidate(options) {
     const scope = scopeOf(zip);
     const baselineScope = baseline && scopeOf(baseline);
     const difference = baseline && scopeDifference(baseline, zip);
+    const bundledToolChanges = compareBundledToolReleases(zip, baseline);
     const approval = options['scope-sha256'] ?? baselineScope?.sha256;
     const scopeRecord = {commit, zipSha256: zip.zipSha256, version: zip.manifest.version,
       versionName: zip.manifest.version_name, scope,
       baseline: baseline && {zipSha256: baseline.zipSha256, version: baseline.manifest.version, scopeSha256: baselineScope.sha256},
-      difference};
+      difference, bundledToolChanges};
     const scopePath = join(output, 'cws-scope.json');
     console.log(JSON.stringify({check: 'CWS_SCOPE', commit, baselineZipSha256: baseline?.zipSha256,
-      candidateZipSha256: zip.zipSha256, version: zip.manifest.version, candidateScopeSha256: scope.sha256, difference}));
+      candidateZipSha256: zip.zipSha256, version: zip.manifest.version, candidateScopeSha256: scope.sha256,
+      difference, bundledToolChanges}));
     await writeFile(scopePath, JSON.stringify(scopeRecord, null, 2) + '\n', {flag: 'wx'});
     if (!checkOnly) {
       requireThat(scope.sha256 === approval,

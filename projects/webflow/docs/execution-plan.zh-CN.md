@@ -880,6 +880,137 @@ node "$evidence/native-clipboard/native-data.mjs" rejected dist/development "$re
 zsh "$evidence/standard-source-witness/rerun.zsh"
 ~~~
 
+##### 持续开发 · 原生侧栏与 R7 单次拟稿（2026-12-05）
+
+现有 watcher 发布候选 `0a6ced30325b685da368a1c7c7fbc3ad6108b848743c43785014218987631212`。隔离 CFT 155.0.8059.39 实载 `dist/development`、固定 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，读回已应用 revision、serve 连通和 Worker。批准、取消及丢 ACK 分别使用新的隔离 Profile 和 HTTPS 回环 A。批准及取消的 Profile 已清理。
+
+- **Ego 原生 UI 待验。** Ego 0.6.4.28 在任务 Space 72 经扩展目录打开真实 `SIDE_PANEL`。Chrome Context 与 Target 的文档 URL 一致，公开 `pages()`、`tabs()` 均无此项，实读 `managed:false`、`adoptable:false`。启动目录曾读回应用 revision `30bb5cf086f1…`。恢复条件是 Ego 提供可精确绑定原生侧栏的公开接口。恢复后从「扩展 → Web Flow → 工具设置」核对当时同候选的设置、键盘回焦、带数据诊断及 Developer/Standard。Space 72 已释放。 [目标定位](../../../artifacts/webflow-r7-20261205-01a24563/ego-binding.json) · [加载身份](../../../artifacts/webflow-r7-20261205-01a24563/ego-launcher-identity.json) · [释放回执](../../../artifacts/webflow-r7-20261205-01a24563/ego-finish.log)
+- **预览与窄侧栏。** 原离线 HTML 在 Ego 留存 320px/380px 两档共 16 张图和下载 JSON。隔离 CFT 留存同候选的两档待批、来源 A、时间线及原请求图。逐档目视观察到长 ID 换行，关键控件可达，未见横向溢出。预览展示模拟结果未知，CFT 读回原账本的待批状态。Ego 实载逐项对照仍待完成。 [预览回执](../../../artifacts/webflow-r7-20261205-01a24563/preview-receipt.json) · [CFT 320px](../../../artifacts/webflow-r7-20261205-01a24563/negative/lost-ack-0a6ced30325b-1c4e0dd9/original-query-320.png) · [CFT 380px](../../../artifacts/webflow-r7-20261205-01a24563/negative/lost-ack-0a6ced30325b-1c4e0dd9/original-query-380.png)
+- **R7 隔离 CFT 原可信入口通过。** 新 A 单击「仅本次拟稿」，许可与原文档交接各一次。Request `30fd3aba-043d-4116-b5d1-bbd9378046ad` 经「当前任务 → 查询原请求」读回同一 Run `3d7c8790-768f-4d1c-96d9-dd9ca41f8ef4` 与持久 Result `75606805-368f-4215-9a99-c0d75ed0ec09`，资源释放计数 1。B 草稿逐字一致，B 发送 0，A 草稿与消息未再改变，持续授权字节一致。另一新 A 的 Request `15de8d6e-5ebf-4016-ab82-14d1b2868578` 取消后按原请求读回 revoked，许可、交接、派发、Run、Result 和 B 均为 0。早一次同候选验证完成拟稿后，诊断摘要曾返回「读取范围未知」，该入口的已完成查询仍待复核。 [批准回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-approve-07f46943-0e48-4936-96cb-dde2426aa046/receipt.json) · [取消回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-cancel-825393d9-559c-414d-8189-364bd3f9aace/receipt.json) · [诊断摘要复现](../../../artifacts/webflow-r7-20261205-01a24563/r7-approve-389d0fb4-277a-4a03-acc0-d961cc3ab8d0/failure.json)
+- **UNKNOWN 零重放。** 新离线丢 ACK 夹具只转交一次入站消息。查询、刷新和返回时间线回焦保持原 Request `d822920c-508b-4bb0-9047-dbfe3ee14112`，前后均为 1 Request、0 Run、0 Result、0 B，原 A 和持久状态一致。定向 Node 307/307 通过，覆盖错来源、过期审阅、取消、交接丢 ACK 及只读对账。 [原生丢 ACK 回执](../../../artifacts/webflow-r7-20261205-01a24563/negative/lost-ack-0a6ced30325b-1c4e0dd9/event-receipt.json) · [Node 回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-node.tap)
+
+- **同候选独立评审 78/100，未达到严格大于 95 的门槛。** 原事件链路量表分项为信息层级 24/25、操作与状态 16/25、视觉与空间 19/20、可访问性 14/20、范围与回归 5/10。Ego 同候选回归缺 5 分，其余满分时上限为 95/100。当前还缺同候选的完整双宽状态对照、实际复制／下载、设置键盘链及临时状态保留。补测记录了鼠标打开设置时焦点到返回按钮，关闭时回到齿轮。Enter 驱动没有发送字符事件，该次结果不足以判定键盘行为。修正驱动后现有 watcher 已发布新 revision，原候选评分不随之迁移。 [原量表](../preview/runtime-review-rubric.md) · [设置补测回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-settings-12538ff3-6130-4991-88f6-d68a2aaf0d24/failure.json)
+
+##### 持续开发 · 设置状态保留与同候选 R7 回执（2026-12-05）
+
+持续开发 watcher PID 66940 发布 `99b01ed40c4f8279049bbd242faf6f939024b13a309f52b03bae371cbc417ba3`。隔离 CFT 155.0.8059.39 从 `dist/development` 实载，侧栏和 Worker 读回固定 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、相同 applied revision 和开发服务 43119 连接。
+
+- **工具设置。** 上一候选 `41bea7ae9c26…` 的原生侧栏可通过鼠标和 Enter 往返齿轮，但会丢失诊断 Tab、筛选、滚动位置和原 Request。Host 在设置期间保留同一工具实例的导航归属，可信 Web Flow 诊断工作区隐藏期间保留状态。当前候选两种打开方式都把焦点移到返回按钮，退出后回焦齿轮，同时保留诊断 Tab、筛选 `Web Flow`、滚动位置 140 和原 Request `a9ae63a6-f7ee-4114-b45b-72d2c941ec2c`。另一待批夹具的脚本筛选、未提交授权草稿及账本往返一致。 [工具设置回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-settings-4ef2db1f-326c-470e-9e71-79a24a0156a4/receipt.json) · [筛选与草稿读回](../../../artifacts/webflow-r7-20261205-01a24563/draft-reconciliation-17598245/settings-evidence.json)
+- **带数据诊断和双宽对照。** 原离线 HTML 留存 320px、380px 各 8 张图及下载回执。当前候选 CFT 同宽验证了待批、来源页 A、展开执行阶段和时间线、拒绝、查询原 Request、键盘回焦及零横向溢出。320px 下真实任务 ID 会换行，「查询原请求」仍完整可见。原审批 Escape 回焦已记录。两宽的系统剪贴板中，拒绝日志逐字节匹配实际下载，单事件逐字节匹配下载中的对应记录。复制和下载有可见反馈，原剪贴板已恢复，账本及原 A 无变化。坏 JSON 止于协议识别，未安装止于脚本匹配。 [离线预览](../../../artifacts/webflow-r7-20261205-01a24563/preview-receipt.json) · [待批、键盘和下载](../../../artifacts/webflow-r7-20261205-01a24563/draft-reconciliation-17598245/event-receipt.json) · [拒绝、复制与下载](../../../artifacts/webflow-r7-20261205-01a24563/current-clipboard/rejected-99b01ed40c4f-369bef53/event-receipt.json) · [坏 JSON](../../../artifacts/webflow-r7-20261205-01a24563/negative/bad-json-99b01ed40c4f-b70ebacd/event-receipt.json) · [未安装](../../../artifacts/webflow-r7-20261205-01a24563/negative/uninstalled-99b01ed40c4f-8504e95c/event-receipt.json)
+- **R7 单次拟稿。** 新 A 经过原可信侧栏对 Request `bff6e71c-a400-432f-9e1d-de236b98fe5e` 单击一次「仅本次拟稿」。经「当前任务 → 查询原请求」读回 Run `be67f4ff-9a55-429e-99b6-3e0d8830fe92`、持久 Result `8f8fd205-142b-4e6d-88da-913b7b59c27c` 和已释放，资源释放日记计数 1。B 草稿逐字一致，发送及发送按钮点击均为 0。A 草稿与消息及持续授权存储保持一致。独立新 A 的 Request `23466d42-aaaa-4c60-b73e-d1b6e3cf786e` 取消后只读查回 revoked，许可、交接、派发、Run、Result、B 均为 0。 [单次批准](../../../artifacts/webflow-r7-20261205-01a24563/r7-approve-05bbb8fe-ff44-43d9-be9a-9e7d2d4701a8/receipt.json) · [单次取消](../../../artifacts/webflow-r7-20261205-01a24563/r7-cancel-f955aab4-fa26-4ded-b14a-feed33e7a57e/receipt.json)
+- **UNKNOWN。** 新丢 ACK 夹具的 Request `d9ff5e33-461a-421e-a1dc-4931bcd3c7f3` 只转交一次。查询、刷新、返回时间线回焦后仍为同一 Request，前后均为 1 Request、0 Run、0 Result、0 B。 [原请求账本回执](../../../artifacts/webflow-r7-20261205-01a24563/negative/lost-ack-99b01ed40c4f-26c86568/event-receipt.json)
+- **Ego 恢复条件与验收缺口。** Ego 0.6.4.28 的 Space 72 已打开真实侧栏并关联 Chrome Context、Target 与 Worker。侧栏未列入公开 `pages()`／`tabs()`，目标为 `managed:false`、`adoptable:false`。Space 已释放。待 Ego 公开入口能绑定同一原生侧栏文档，从「扩展 → Web Flow → 工具设置」核对加载路径、ID、serve、applied revision 与 Worker，再完成 Developer 四项、Standard 三项、320px/380px 实载对照及独立复评。当前候选的诊断摘要完成态和 Standard 原生回归仍待验证。量表的 Ego 回归占 5 分，缺该项时上限为 95/100。 [绑定复现](../../../artifacts/webflow-r7-20261205-01a24563/ego-binding.json) · [原量表](../preview/runtime-review-rubric.md)
+- **定向代码检查。** 宿主 JS 语法及设置相关回归 2/2 通过。较宽的 Header 过滤组为 6 通过、5 失败，仅恢复本轮宿主导航差量后结果相同。
+
+独立评审按事件诊断原量表校准为 **91/100**，未达到严格大于 95/100。
+
+| 分项 | 得分 | 剩余缺口 |
+| --- | --- | --- |
+| 信息层级与阅读顺序 | 25/25 | 原生时间线、关联 ID、错误码和落盘 JSON 已核对。 |
+| 操作与状态理解 | 23/25 | 诊断摘要读回已完成结果与模拟日志清理取消／确认待核。 |
+| 视觉与空间 | 19/20 | 原生无数据空态与 R7 单次取消尚缺完整双宽对照。 |
+| 本轮受影响的可访问性 | 19/20 | 诊断异步刷新期间的焦点保持待核。 |
+| 范围与回归证据 | 5/10 | 两宽剪贴板与下载已读回。Ego 同候选原生回归缺 5 分。 |
+
+收尾时 watcher 已发布 `fa0240ba3708ffee65848c2f6ff7fffafd1590789cd3e7c768117e7310e94e9f`。与上述回执的文件清单对比，变动为 `agents/page-relay.js` 和 `framework/sdk-resources.json`。上述实载回执与独立评分均归 `99b01ed40c4f…`。
+
+##### 持续开发 · 当前候选的完成态诊断与 R7 回执（2026-12-05）
+
+隔离 CFT 155.0.8059.39 使用 `dist/development` 发布的 `fa0240ba3708ffee65848c2f6ff7fffafd1590789cd3e7c768117e7310e94e9f`。批准、取消和丢 ACK 逐条使用新的 HTTPS 回环夹具。
+
+- 可信「仅本次拟稿」单击一次。原 Request `b4e686eb-6a03-4647-bc40-49971c4e0809` 从「当前任务 → 查询原请求」读回 Run `0e32c31a-821c-4b84-9279-1d4662c12388` 与持久 Result `12928248-38f4-46ed-ae02-79084cdb9dc0`。资源释放计数 1，B 草稿逐字一致，发送及发送按钮点击均为 0，A 和持续授权存储保持一致。 [批准回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-approve-919a0af6-7d0a-4602-a756-a999c36e7ea8/receipt.json)
+- 切到 B 后诊断摘要清除读取范围。重新选中原来源页 A，从主诊断「返回事件时间线 → 查询原请求」读回同一 Request、Run、Result。点击「刷新诊断」，两个核对时间从 17:46:28 更新到 17:46:29，焦点仍在「刷新诊断」。已有来源围栏继续生效，此验证未修改产品源码。 [终态摘要截图](../../../artifacts/webflow-r7-20261205-01a24563/r7-approve-919a0af6-7d0a-4602-a756-a999c36e7ea8/diagnostic-completed-after-refresh.png)
+- 新 Request `b132aec2-bcaa-4df8-89bf-426b7e111e5a` 取消后查回 `revoked`。许可、交接、派发、Run、Result 和 B 均为 0。 [取消回执](../../../artifacts/webflow-r7-20261205-01a24563/r7-cancel-c321adb4-abf2-48db-b3df-d64a086d64b1/receipt.json)
+- 丢 ACK 夹具只尝试并转交一次。查询、刷新和返回均保留 Request `88a2ee75-3e63-442e-a660-5ea868c1ab73`，账本前后均为 1 Request、0 Run、0 Result、0 B。 [UNKNOWN 回执](../../../artifacts/webflow-r7-20261205-01a24563/negative/lost-ack-fa0240ba3708-a9cdf582/event-receipt.json)
+
+Ego 本机仍为 0.6.4.28，公开接口仍缺原生侧栏绑定入口。`fa0240ba3708…` 尚缺 Ego 实载设置与双宽交互回归及同候选独立评分，最近一次评审 91/100 归 `99b01ed40c4f…`。
+
+##### 持续开发 · 同候选补验与独立复评（2026-12-05，01a245a1）
+
+隔离 CFT 155.0.8059.39 从仓库 `dist/development` 加载 `3583b2710e3927e027d6bc6a8d63211330cf70091c5226e9caf2edff50df3a3d`，实际 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`、Worker `sw.js`、Vite serve `localhost:43119` 与 applied revision 均实读。Ego 0.6.4.28 的 TaskSpace 80 打开了原生侧栏，实读同一应用 revision 和 Worker。Chrome `SIDE_PANEL` 文档能与 Target URL 对上，Ego 公开 `pages()`／`tabs()` 仅返回任务启动页，无法在该原生侧栏进入 Web Flow。TaskSpace 和桌面租约已释放。 [绑定复现](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/ego-binding-final.json) · [应用 revision](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/ego-applied.json)
+
+- **R7 单次拟稿。** 原可信入口「仅本次拟稿」收到一次 `isTrusted:true` 点击。回到来源 A 查询，读回同一 Request `336b1fc3-e266-4103-aa71-5fc36f73a86d`、Run `b626b8d4-e6ef-4d4c-b22f-a5b9d1e3e5cd`、持久 Result `3a169a98-7ec3-46cc-8f0b-e7435df2ee91`，资源释放计数为 1。B 草稿哈希一致，发送与发送按钮点击均为 0，持续授权存储一致。刷新诊断保留焦点。 [批准回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/r7-approve-999eae4a-40c9-47e4-b9c7-7e9270ceeb3e/receipt.json)
+- **取消与丢 ACK。** 独立 Request `cdd18b78-53fd-486c-a52e-3201b6a73ee0` 双宽可操作，取消后为 `revoked`，派发、Run、Result 和 B 均为 0。新丢 ACK 夹具只转交一次。查询与刷新继续引用 Request `7115c4b6-fd7d-480f-b236-c08aef60d2c9`，前后均为 1 Request、0 Run、0 Result、0 B，恢复时读回原待批请求。执行结果 UNKNOWN 的只读观察来自离线预览与组件夹具。 [取消回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/r7-cancel-6b362efe-9ea5-4615-8201-3fe7fdf552f2/receipt.json) · [丢 ACK 回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/negative/lost-ack-3583b2710e39-21fcb916/event-receipt.json)
+- **设置与键盘。** Developer 四项导航，鼠标和 Enter 均能进入设置，退出后回焦齿轮，筛选、选中 Request、滚动和未提交授权草稿保持。补测以纯 Tab／Enter 展开事件链路，两宽的标题前后均处在视口内并显示键盘焦点。早期截图把阶段列表滚到顶部，裁切发生在取景步骤。 [设置回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/event-receipt.json) · [键盘回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-b849fce1/event-receipt.json) · [键盘 320px](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-b849fce1/chain-focus-before-scrolling-320.png) · [键盘 380px](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-b849fce1/chain-focus-before-scrolling-380.png)
+- 产品诊断只读。离线预览在两宽模拟取消后保留 10 项，确认后剩 0 项，均回焦。组件模拟独立于产品。隔离 CFT 通过本地剪贴板适配器读回复制内容，和真实下载字节一致，系统剪贴板待验。 [预览回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-receipt.json) · [组件夹具](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/component-ego.log) · [复制与下载回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-4792106d/event-receipt.json)
+
+以下截图来自原离线预览和同候选隔离 CFT。两宽几何读回未发现横向溢出，Ego 原生实载交互对照待验。
+
+| 场景 | 320px | 380px |
+| --- | --- | --- |
+| 真实空日志 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-empty-log-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/negative/bad-json-3583b2710e39-fd474cca/empty-log-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-empty-log-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/negative/bad-json-3583b2710e39-fd474cca/empty-log-380.png) |
+| 待批与来源 A | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-pending-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/event-pending-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-pending-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/event-pending-380.png) |
+| 拒绝（未安装） | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-rejected-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/negative/uninstalled-3583b2710e39-00db8748/event-uninstalled-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-rejected-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/negative/uninstalled-3583b2710e39-00db8748/event-uninstalled-380.png) |
+| 展开时间线 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-pending-timeline-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/pending-timeline-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-pending-timeline-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/pending-timeline-380.png) |
+| 原 Request | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-original-request-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/original-request-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-original-request-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-8405e266/original-request-380.png) |
+| 下载反馈 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-download-feedback-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-4792106d/download-feedback-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-download-feedback-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-4792106d/download-feedback-380.png) |
+| 复制反馈 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-copy-feedback-320.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-4792106d/copy-feedback-320-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-copy-feedback-380.png) · [CFT](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/draft-reconciliation-4792106d/copy-feedback-380-380.png) |
+
+系统剪贴板补验使用独立拒绝夹具。两宽下载完成并读回 JSON。380px 读回实际系统剪贴板，内容与下载逐字节一致，原剪贴板恢复成功。320px 的前台验证失败，驱动在系统复制前停止；该宽度的复制反馈及内容另由本地适配器验证。 [系统剪贴板与下载回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/native-clipboard/rejected-3583b2710e39-b444987b/event-receipt.json)
+
+**Standard 同源实载。** 复用原 WXT 构建器，在独立源码快照和输出守卫生成 Standard 静态开发包，SHA-256 为 `9df7f00c4ef18694f1d9061e71148db484a3972f3aca13424ed0a67094910602`。与 Developer 对照，38 个 Web Flow 模块、138 个共享宿主模块、可信样式及工具包字节一致。CFT 155.0.8059.39 实际加载该快照的 `dist/development`，扩展 ID 为 `koojeahkpmfmekiijggggjfkefabppgp`，Worker 为 `sw.js`，静态包没有 serve 连接。原生侧栏实见「概览／脚本／记录」和「运行与授权」，鼠标和键盘完成设置往返，返回聚焦原齿轮，未提交授权草稿保持，诊断入口为零。首次尝试记录了 URL 写入文档实例参数前的 Target；补测等待同一 Target 的 URL 与 Context 精确匹配。隔离 Profile 已清理。 [Standard 来源回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/source-receipt.json) · [实载回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/native-receipt.json) · [第一轮驱动回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/native-first-attempt.json)
+
+| Standard | 320px | 380px |
+| --- | --- | --- |
+| 三项导航 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-standard-320.png) · [实载](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/standard-overview-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-standard-380.png) · [实载](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/standard-overview-380.png) |
+| 运行与授权 | [实载](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/standard-runtime-320.png) · [设置返回后的草稿](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/standard-draft-after-settings-320.png) | [实载](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/standard-runtime-380.png) · [设置返回后的草稿](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/standard-source-witness/standard-draft-after-settings-380.png) |
+
+定向 R7 与诊断 Node 181/181，覆盖历史缺锚点 UNKNOWN 在重启后只读查询且不重新交付。设置定向 3/3。较宽测试组为 208 通过、1 文件级失败，`auto-settings-ui.test.mjs` 打印全部 27 项通过后未正常退出，已停止本任务的测试进程。 [R7 TAP](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/r7-node.tap) · [设置定向 TAP](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/settings-focused.tap) · [较宽测试组](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/directed-node-final.tap)
+
+三位独立评审按原量表，先复核双宽键盘截取，再核对 Standard 实载、系统剪贴板、AX 状态和历史 UNKNOWN 定向证据。
+
+| 分项 | McClintock | Aquinas | Hegel |
+| --- | ---: | ---: | ---: |
+| 信息层级与阅读顺序 /25 | 25 | 24 | 24 |
+| 操作与状态理解 /25 | 24 | 25 | 24 |
+| 视觉与空间 /20 | 18 | 18 | 18 |
+| 可访问性 /20 | 20 | 20 | 19 |
+| 范围与回归证据 /10 | 5 | 5 | 5 |
+| **总分 /100** | **92** | **92** | **90** |
+
+评审记录的共性差异为 320px 脚本 ID 换行较多、预览与实载的日志工具栏分别使用图标和文字。部分评审记录了丢 ACK 提示与待批状态的关联、空态按钮文案、从时间线到筛选的 Tab 路径，以及终态 UNKNOWN 的实载缺口。双宽下载和 380px 复制反馈已从 Chromium 无障碍树读回，屏幕阅读器实际播报待验。 [原量表](../preview/runtime-review-rubric.md#原主预览与-developer-事件诊断--2026-12-03)
+
+**整体验收未完成。** Ego 默认运行服务 0.6.4.28 的公开 CDP 命令仅接受 Target／Browser 域，公开 adopt 只接受已列出的未受管 tab。本轮发现的原生侧栏不在该列表中。恢复条件是任务可用的 Ego 服务通过公开接口提供同一 `SIDE_PANEL` 的精确定向。Ego 回归项目缺 5 分，独立评分的上限仍为 95，要求严格大于 95。日常 watcher PID 66940 的候选在补验后仍为 `3583b2710e39…`。本轮写入此证据段与本机 artifacts，保留原共享宿主、业务源码及发布 owner。官网发送、历史请求补跑、production 矩阵继续延期。
+
+##### 同候选离线日志工具栏补验（2026-12-05，01a245a1）
+
+离线预览使用与 Developer 实载相同的可见文案「复制当前日志」和「导出 JSON」，保留预览专用的日志清理操作。预览 HTML SHA-256 为 `98acd6ecf8051e797b24bbb5cf7d4144aa96eef4e30e996a39b9331b31faccb5`，配对的实载 revision 仍为 `3583b2710e3927e027d6bc6a8d63211330cf70091c5226e9caf2edff50df3a3d`，磁盘 162 项产物与 marker 校验一致。Ego 0.6.4.28 的 TaskSpace 84 完成离线预览验证后已关闭。 [新版预览回执与 26 张截图索引](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-receipt.json)
+
+| 日志操作 | 320px | 380px |
+| --- | --- | --- |
+| 复制反馈 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-copy-feedback-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-copy-feedback-380.png) |
+| 下载反馈 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-download-feedback-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-download-feedback-380.png) |
+| 键盘清理确认 | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-clear-confirmation-320.png) | [预览](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/preview-labeled-toolbar/preview-clear-confirmation-380.png) |
+
+两宽预览日志的复制适配器内容与浏览器真实下载逐字节一致。取消保留 10 条，确认后剩 0 条，两次操作均回焦清理按钮。两宽各场景的面板均无横向溢出。
+
+##### 同候选终态 UNKNOWN 只读补验（2026-12-05，01a245a1）
+
+隔离 CFT 原生 `SIDE_PANEL` 从 `dist/development` 实载同一 revision，ID `ccfcjegpkdlgbclopjmadlcjedelidmf`，已连接 serve。离线来源 A 先得到一笔正常待批 Request，再在该隔离 Profile 的存储中合成一小时前已领用且缺 Run 的终态。记录的批准时间与领用状态均为合成数据。侧栏查询与刷新均读回 `8b080e0a-c060-43e3-908a-b0d04d8e8d9f` 和「派发未知」，返回时回焦「查询原请求」。操作前后的账本和命令日志逐项相同，均为 1 Request、0 Run、0 Result，原 A 的内容与未发送草稿未变化，新 B 为 0。准入探针总计一次初始转交，查询刷新后计数仍为 1。R7 可信单次批准使用上节的独立回执。 [账本与侧栏回执](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/terminal-unknown-witness/terminal-unknown-3583b2710e39-70f72b82/event-receipt.json) · [320px](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/terminal-unknown-witness/terminal-unknown-3583b2710e39-70f72b82/original-query-320.png) · [380px](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/terminal-unknown-witness/terminal-unknown-3583b2710e39-70f72b82/original-query-380.png)
+
+三位评审依据同一候选、新版离线预览和终态 UNKNOWN 回执独立复评。
+
+| 分项 | McClintock | Aquinas | Hegel |
+| --- | ---: | ---: | ---: |
+| 信息层级与阅读顺序 /25 | 25 | 24 | 24 |
+| 操作与状态理解 /25 | 25 | 25 | 25 |
+| 视觉与空间 /20 | 19 | 19 | 19 |
+| 可访问性 /20 | 20 | 20 | 19 |
+| 范围与回归证据 /10 | 5 | 5 | 5 |
+| **总分 /100** | **94** | **93** | **92** |
+
+共同扣分为 320px 实载脚本 ID 换成三行和 Ego 原生回归缺证。个别评审还记录了诊断空态主按钮指向空日志、丢 ACK 与待批状态间的解释、展开后正向 Tab 回筛选的步数。Ego 默认服务 0.6.4.28 仍存在公开绑定缺口，独立评审上限为 95，严格大于 95 的验收仍待完成。 [原量表](../preview/runtime-review-rubric.md#原主预览与-developer-事件诊断--2026-12-03) · [Ego 绑定复现](../../../artifacts/webflow-r7-20261205-01a245a1.A1ylkf/ego-binding-final.json)
+
+##### Developer 设置与诊断续验（2026-12-05，01a245e9）
+
+持续开发候选 `da7949406c122b3b0f67c68817a2c01232b93da32e79370e9ff6c49c9dc8db41` 由原 PID 66940 发布至 `dist/development`，serve 仍为 `127.0.0.1:43119`。Ego 默认服务 0.6.4.28 已通过公开 CDP 精确绑定 Chrome 原生 `SIDE_PANEL`，读回当前 applied revision、Developer 2.0.8、扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf` 与 Worker `sw.js`。两宽的鼠标与键盘设置往返、齿轮回焦、脚本 Tab 选中与未提交授权草稿保留均通过。原生不适用空态没有通往空日志的动作。 [候选证据索引](../../../artifacts/webflow-acceptance-20261205-01a245e9/acceptance-index.md)
+
+原隔离 CFT 在同一候选通过单次拟稿、独立取消、合成终态 UNKNOWN 只读查询与丢 ACK 待批原请求核验。双宽脚本 ID 完整呈现，展开诊断时间线后一次 Tab 可达「返回筛选」。同源 Standard 静态开发包实载原三页及「运行与授权」，通过设置往返与草稿保持。离线预览保留模拟清理的取消与确认、双宽键盘轨迹和下载回执。 [R7 原账本](../../../artifacts/webflow-acceptance-20261205-01a245e9/r7-ledger-index.md) · [Standard 同源与实载](../../../artifacts/webflow-acceptance-20261205-01a245e9/standard-source-witness/source-receipt.json) · [离线预览回执](../../../artifacts/webflow-acceptance-20261205-01a245e9/preview-aligned/preview-receipt.json)
+
+接续在同一候选的隔离 CFT 原生侧栏补验有数据时的工具设置。320px 和 380px 均保留选中的诊断页签、搜索词「Web Flow」、已查询的原 Request 和滚动位置 140。鼠标和键盘退出均回到齿轮，键盘焦点可见，无横向溢出，夹具零批准。原 R7 账本继续引用。 [设置回执与双宽截图](../../../artifacts/webflow-acceptance-20261205-01a245e9/acceptance-index.md#设置与双宽诊断)
+
+整体验收未完成。原 Ego Space 85 的设置证据仍适用。本次 Space 86 的目录页报侧栏已打开，但任务窗口自己的侧栏文档为隐藏、宽度 0。Ego 允许创建临时 CDP Context，拒绝在其中创建测试目标，空间与 Context 均已释放。仍需任务专属 Ego 环境运行原离线 HTTPS 夹具并阻断外网，再补同状态双宽原生证据、含数据的设置保持、原 Request 回焦、原生复制与下载。三位评审在证据齐备后按原量表独立评分，每位须严格大于 95/100，当前候选无新分。官网发送、历史请求补跑、正式发布和 production 矩阵继续延期。 [入口和证据判定](../../../artifacts/webflow-acceptance-20261205-01a245e9/acceptance-index.md#入口夹具与判定) · [原量表](../preview/runtime-review-rubric.md#原主预览与-developer-事件诊断--2026-12-03)
+
 ## 本机 Codex 入口调整（2026-11-30）
 
 - Web Flow 主界面移除临时按钮。侧栏和独立应用页通过右上角「工具设置 → 本机 Codex 设置」打开原本机连接页面。改动归固定 Web Flow 控件、React 宿主设置区与对应源码锁。

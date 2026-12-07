@@ -14,11 +14,34 @@
 <div id="od-watch-preview" class="viz-dotted-background">
   <aside id="od-sidebar" class="od-sidebar" aria-label="连播助手侧栏"></aside>
   <p class="od-preview-disclaimer">离线侧栏预览 · 未连接实际视频</p>
+  <div class="od-preview-scenarios">
+    <label for="od-record-scene">演示场景</label>
+    <select id="od-record-scene">
+      <option value="settings">编辑设置</option>
+      <option value="drag">片头拖动对照</option>
+      <option value="loading">慢加载</option>
+      <option value="waiting">等待正片时长</option>
+      <option value="both">两项作品规则</option>
+      <option value="pending">已发出片尾请求</option>
+      <option value="unknown">落点未确认</option>
+      <option value="mixed">片尾剪辑待核对</option>
+    </select>
+  </div>
   <nav class="od-preview-disclaimer" aria-label="连播演示场景">
     <a href="?site=assistant" data-next-demo="assistant">助手连播</a> · <a href="?site=iyf" data-next-demo="iyf">iYF 接管</a>
   </nav>
 </div>
 <style>
+#od-watch-preview .od-preview-scenarios{max-width:360px;margin:8px auto;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#od-watch-preview .od-connection{margin:5px 0 0;font-size:12px;color:var(--od-muted)}
+#od-watch-preview .od-record{border-top:1px solid var(--od-line);padding:0 12px;color:var(--od-text);font-size:12px;line-height:1.55}
+#od-watch-preview .od-record summary{cursor:pointer;padding:10px 0;font-weight:600}
+#od-watch-preview .od-record-summary{font-weight:400;margin-left:7px;color:var(--od-muted)}
+#od-watch-preview .od-record-body{padding-bottom:12px;overflow-wrap:anywhere}
+#od-watch-preview .od-record-body p{margin:4px 0}
+#od-watch-preview .od-record-body ol{margin:8px 0;padding-left:20px}
+#od-watch-preview .od-record-body textarea{box-sizing:border-box;width:100%;margin-top:6px}
+#od-watch-preview .od-save-result{margin:6px 0 0;font-size:12px;color:var(--od-text)}
 
 #od-watch-preview{--od-bg:light-dark(#ffffff,#20242b);--od-text:light-dark(#242b35,#edf1f7);--od-muted:light-dark(#697380,#b6c0cc);--od-line:light-dark(#e5e8ed,#3a424e);--od-soft:light-dark(#f4f6f8,#2a3039);--od-accent:light-dark(#354a69,#b2c8eb);--od-on-accent:light-dark(#ffffff,#1c2a3d);--od-error:light-dark(#a32735,#ffacb6);--od-warning:light-dark(#78571b,#ebce91);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--od-text);width:100%;padding:12px 0;box-sizing:border-box}
 #od-watch-preview *{box-sizing:border-box}#od-watch-preview [hidden]{display:none!important}
@@ -546,6 +569,8 @@ html,body{background:#f2f5fa}
 #od-watch-preview .od-endpoint-readouts .od-time-entry:first-child>label.od-time-field{box-shadow:inset 2px 0 0 #9aaff6}
 #od-watch-preview .od-endpoint-readouts .od-time-entry:last-child>label.od-time-field{box-shadow:inset 2px 0 0 #79b9cf}
 #od-watch-preview .od-endpoint-readouts .od-time-entry>label.od-time-field>input[type=text]{padding-inline-end:1px}
+#od-watch-preview .od-outro-duration{grid-template-columns:minmax(0,1fr);margin-top:4px}
+#od-watch-preview .od-outro-duration label.od-time-field{width:100%}
 #od-watch-preview button.od-time-clear{
  position:absolute;inset-inline-end:1px;top:50%;transform:translateY(-50%);
  min-width:24px;min-height:28px;padding:0!important;border:0!important;border-radius:5px;
@@ -671,7 +696,7 @@ class ContinuityModel {
     }
     if(r.mode==='tail') {
       if(!Number.isFinite(d)){this._notice('时长未知，片尾时间保留，待时长可用后调整。','warning');return false;}
-      return this.edit(key,{tail:value===null||value===undefined?null:d-value});
+      return this.edit(key,{tail:value===null||value===undefined?null:Math.floor(d)-value});
     }
     return this.edit(key,{start:value});
   }
@@ -1210,9 +1235,9 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>Number.isFinite(n)&&n>=0?String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0'):'—';
 function parseTime(value){const s=String(value).trim();if(!s)return null;if(/^\d+$/.test(s))return Number(s);if(/^\d{1,4}:[0-5]\d$/.test(s)){const a=s.split(':').map(Number);return a[0]*60+a[1];}return NaN;}
 function value(key,part,rules){return model.endpointValue(key,part,rules);}
-function unavailable(key){return key==='outro'&&!Number.isFinite(model.s.duration);}
+function unavailable(key){return isLoading()||key==='outro'&&!Number.isFinite(model.s.duration);}
 function rawID(key,part){return 'od-'+key+'-'+part;}
-// The End binding has no stored absolute timestamp; display a placeholder, resolve dynamically from duration.
+// The End binding has no stored absolute timestamp. Resolve it from the current duration.
 function followsVideoEnd(key,part){return key==='outro'&&part==='end'&&model.s.draft.outro.mode==='tail';}
 function followsVideoStart(key,part){return key==='intro'&&part==='start'&&model.s.draft.intro.mode==='start'&&value('intro','start')===0;}
 function suggestion(key,part){
@@ -1224,7 +1249,7 @@ function suggestion(key,part){
  return null;
 }
 function visualTime(key,part){const n=value(key,part);return Number.isFinite(n)?n:suggestion(key,part);}
-function inputValue(key,part){const id=rawID(key,part);if(ui.raw[id]!==undefined)return ui.raw[id];if(followsVideoEnd(key,part))return '';const n=value(key,part);return Number.isFinite(n)?fmt(n):'';}
+function inputValue(key,part){const id=rawID(key,part);if(ui.raw[id]!==undefined)return ui.raw[id];if(followsVideoEnd(key,part))return model.range(key)?'End':'';const n=value(key,part);return Number.isFinite(n)?fmt(n):'';}
 function clearLabel(key,part){return key==='intro'&&part==='start'?'恢复片头开始为 00:00':key==='outro'&&part==='end'?'恢复片尾结束跟随视频结尾':'清空'+names[key]+(part==='start'?'开始':'结束')+'时间';}
 function clearable(key,part){
  if(followsVideoStart(key,part)||followsVideoEnd(key,part))return false;
@@ -1248,7 +1273,7 @@ function requestedSpan(d){
  return ui.spanPref==='auto'?recommendedSpan(d):Number(ui.spanPref);
 }
 function windowFor(key,expand=false){
- const d=model.s.duration;
+ const d=Number.isFinite(model.s.duration)?Math.floor(model.s.duration):model.s.duration;
  if(unavailable(key)){ui.windows[key]=[0,1];return ui.windows[key];}
  const old=ui.windows[key],values=['start','end'].filter(part=>ui.raw[rawID(key,part)]===undefined).map(part=>value(key,part)).filter(n=>Number.isFinite(n)&&n>=0);
  let span=Math.max(1,requestedSpan(d),old?old[1]-old[0]:0);
@@ -1260,7 +1285,7 @@ function windowFor(key,expand=false){
 }
 function windowLabel(key){if(unavailable(key))return '';const w=windowFor(key),seconds=w[1]-w[0],d=model.s.duration,base=Number.isFinite(d)?Math.min(d,requestedSpan(d)):requestedSpan(d);if(Math.abs(seconds-base)<1)return '';const minutes=Math.floor(seconds/60),rest=seconds%60;return '显示'+(key==='intro'?'前':'末')+(rest?minutes?minutes+'分'+rest+'秒':rest+'秒':minutes+'分钟');}
 function identityInfo(){
- const c=model.r10.context,d=model.s.duration,video='视频时长 '+(r10FiniteDuration(d)?fmt(d):'待获取');
+ const c=model.r10.context,d=model.s.duration,video='视频时长 '+(Number.isFinite(d)&&d>0?fmt(d):'待获取');
  let title='当前视频',detail=video+' · 作品未识别',level='unknown';
  if(c.seriesVerified){
   const base=c.seriesName||'已核实的系列';
@@ -1303,10 +1328,21 @@ function setEndpoint(key,part,n,intended=n){
 function validation(){const v=model.validation(),e=model.validation(model._prospectiveEffective());if(v.valid&&!e.valid){v.general.push('与本集例外冲突，请先检查本集设置。');v.valid=false;}return v;}
 function rangeText(key,rules=model.s.draft){const a=value(key,'start',rules),b=value(key,'end',rules);return Number.isFinite(a)&&Number.isFinite(b)?fmt(a)+' — '+fmt(b):'—';}
 function endpointLabel(key,part){return part==='start'?'开始':'结束';}
+const endBindingHelp = 'End 按当前视频的实际片长和片尾时长计算起点。规则只在保存时指定的范围内生效。填入具体结束时间可保留后面的内容。';
+function outroDuration() {
+ const rule=model.s.draft.outro;
+ const seconds=rule.mode==='tail'?rule.tail:rule.end-rule.start;
+ if(!Number.isFinite(seconds)||seconds<=0||rule.mode==='interval'&&(!Number.isFinite(rule.start)||!Number.isFinite(rule.end)))return '';
+ return Number.isInteger(seconds)?fmt(seconds):String(seconds);
+}
+function outroDurationHTML() {
+ return '<div class="od-outro-duration od-endpoint-readouts"><label class="od-time-field od-auto-end" for="od-outro-duration"><span>片尾时长</span>'+
+  '<input id="od-outro-duration" type="text" autocomplete="off" placeholder="分:秒" value="'+esc(outroDuration())+'" aria-describedby="od-error-outro od-tail-match"'+(unavailable('outro')||!Number.isFinite(value('outro','end'))?' disabled':'')+'></label></div>';
+}
 function fieldAria(key,part){return names[key]+(part==='start'?'开始':'结束')+'时间（'+(followsVideoStart(key,part)?'00:00 为视频起点，修改后成为指定区间':followsVideoEnd(key,part)?'留空跟随视频结尾，可输入具体时间':'分:秒')+'）';}
 function fieldHTML(key,part){
  const disabled=unavailable(key),ghost=Number.isFinite(suggestion(key,part)),bound=followsVideoEnd(key,part),fixedStart=followsVideoStart(key,part);
- return `<div class="od-time-entry"><label class="od-time-field ${ui.activeKey===key&&ui.selected[key]===part?'od-selected':''} ${ghost?'od-suggested':''} ${bound?'od-auto-end':''} ${fixedStart?'od-auto-start':''}" data-endpoint-label="${key}-${part}" for="od-${key}-${part}"><span id="od-label-${key}-${part}">${endpointLabel(key,part)}</span><input id="od-${key}-${part}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-keyshortcuts="Enter" data-time-key="${key}" data-time-part="${part}" value="${disabled?'':esc(inputValue(key,part))}" placeholder="${bound?'End':disabled?'—':esc(timePlaceholder(key,part))}" ${disabled?'disabled':''} aria-label="${fieldAria(key,part)}" aria-describedby="od-error-${key} ${key==='outro'&&part==='end'?'od-end-binding-help':''}" title="${bound?'End 跟随视频全长；输入时间改为指定结束点':key==='outro'&&part==='end'?'清空或输入 End 可重新绑定视频结尾':ghost?'建议位置，点击可采用并继续编辑':'输入分:秒；上下方向键逐秒调整'}"></label><button type="button" class="od-time-clear" data-action="clear-time" data-key="${key}" data-part="${part}" aria-label="${clearLabel(key,part)}" title="${clearLabel(key,part)}" ${clearable(key,part)&&!disabled?"":"hidden"}>×</button></div>`;
+ return `<div class="od-time-entry"><label class="od-time-field ${ui.activeKey===key&&ui.selected[key]===part?'od-selected':''} ${ghost?'od-suggested':''} ${bound?'od-auto-end':''} ${fixedStart?'od-auto-start':''}" data-endpoint-label="${key}-${part}" for="od-${key}-${part}"><span id="od-label-${key}-${part}">${endpointLabel(key,part)}</span><input id="od-${key}-${part}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-keyshortcuts="Enter" data-time-key="${key}" data-time-part="${part}" value="${disabled?'':esc(inputValue(key,part))}" placeholder="${bound?'End':disabled?'—':esc(timePlaceholder(key,part))}" ${disabled?'disabled':''} aria-label="${fieldAria(key,part)}" aria-describedby="od-error-${key}${key==='outro'?' od-tail-match':''}${key==='outro'&&part==='end'?' od-end-binding-help':''}" title="${bound?'End 跟随视频全长；输入时间改为指定结束点':key==='outro'&&part==='end'?'清空或输入 End 可重新绑定视频结尾':ghost?'建议位置，点击可采用并继续编辑':'输入分:秒；上下方向键逐秒调整'}"></label><button type="button" class="od-time-clear" data-action="clear-time" data-key="${key}" data-part="${part}" aria-label="${clearLabel(key,part)}" title="${clearLabel(key,part)}" ${clearable(key,part)&&!disabled?"":"hidden"}>×</button></div>`;
 }
 function trackHTML(key){
  const w=windowFor(key,true),a=value(key,'start'),b=value(key,'end'),disabled=unavailable(key);
@@ -1322,7 +1358,10 @@ function trackHTML(key){
 }
 function rowHTML(key){
  const r=model.s.draft[key],v=validation(),overridden=Object.prototype.hasOwnProperty.call(model.s.overrides[model.identity()]||{},key),track=trackHTML(key);
- return `<section class="od-time-section od-ui-card" data-section="${key}" data-compatibility="${key==='outro'?model.r10Decision('outro').compatibility:''}"><div class="od-row-title"><label for="od-toggle-${key}">${names[key]}</label><span id="od-window-label-${key}" class="od-window-label">${windowLabel(key)}</span>${overridden?'<span class="od-exception">本集例外</span>':''}<label class="od-toggle-couple"><span class="od-toggle-copy">自动跳过</span><span class="od-switch"><input id="od-toggle-${key}" type="checkbox" data-toggle="${key}" ${r.enabled?'checked':''} aria-label="跳过${names[key]}"></span></label></div>${track}<div class="od-endpoint-readouts">${fieldHTML(key,'start')}${fieldHTML(key,'end')}</div>${restoreAction(key)?`<div class="od-restore-inline">${restoreAction(key)}</div>`:''}${key==='outro'?r10MatchHTML()+'<span id="od-end-binding-help" class="od-sr-only">End 表示自动使用本视频实际结束时间。输入具体结束时间会变为指定区间；清空或填写 End 可恢复绑定；同一规则在视频时长变化时自动重新计算。这里复用已保存片尾规则，并非自动分析视频内容。</span>':''}<div id="od-error-${key}" class="od-error" ${v[key].length?'':'hidden'}>${esc(v[key][0]||'')}</div></section>`;
+ const decision=key==='outro'?model.r10Decision('outro'):null;
+ const compatibility=decision?.exists?decision.compatibility:'';
+ const toggleText=model.s.touched.includes(key)?'保存后跳过':'自动跳过';
+ return `<section class="od-time-section od-ui-card" data-section="${key}" data-compatibility="${compatibility}"><div class="od-row-title"><label for="od-toggle-${key}">${names[key]}</label><span id="od-window-label-${key}" class="od-window-label">${windowLabel(key)}</span><span class="od-exception">${ruleScope(key)}</span>${overridden?'<span class="od-exception">本集例外</span>':''}<label class="od-toggle-couple"><span class="od-toggle-copy">${toggleText}</span><span class="od-switch"><input id="od-toggle-${key}" type="checkbox" data-toggle="${key}" ${r.enabled?'checked':''} aria-label="跳过${names[key]}"></span></label></div>${track}<div class="od-endpoint-readouts">${fieldHTML(key,'start')}${fieldHTML(key,'end')}</div>${restoreAction(key)?`<div class="od-restore-inline">${restoreAction(key)}</div>`:''}${key==='outro'?outroDurationHTML()+r10MatchHTML()+'<span id="od-end-binding-help" hidden>'+esc(endBindingHelp)+'</span>':''}<div id="od-error-${key}" class="od-error" ${v[key].length?'':'hidden'}>${esc(v[key][0]||'')}</div></section>`;
 }
 function restoreAction(key){
  const s=model.s,o=s.overrides[model.identity()]||{};
@@ -1338,8 +1377,14 @@ function viewportIndex(){
 /* R10 context-specific status and history comparison (not another settings panel). */
 function r10TailState(){
  const d=model.r10Decision('outro'),s=model.s,draft=s.draft.outro;
+ const range=model.range('outro');
+ if(s.touched.includes('outro')){
+  const method=draft.mode==='tail'?'随片尾':'固定区间';
+  const scope=ruleScope('outro')==='仅本集'?'当前集':'作品设置';
+  const summary=range&&!validation().outro.length?'本集 '+range.map(fmt).join('–')+' · '+method+' · '+scope+' · ':'';
+  return {kind:'waiting',text:summary+'未保存'};
+ }
  if(!d.exists)return {kind:'waiting',text:'未设置 · 保存后才能考虑跨集复用'};
- if(s.dirty)return {kind:'waiting',text:'有未保存修改 · 暂不执行旧跳过规则'};
  if(d.declined)return {kind:'declined',text:'本集已选择不沿用历史规则'};
  if(d.compatibility==='APPLICABLE'){
   if(model.r10.context.canSeek===false)return {kind:'risk',text:'规则已匹配 · 播放器无法定位，暂不执行'};
@@ -1384,15 +1429,16 @@ function r10ReviewHTML(){
 }
 function r10MatchHTML(){
  const state=r10TailState();
- return '<div id="od-tail-match" class="od-tail-match" data-state="'+state.kind+'" role="status" aria-live="polite" aria-label="片尾跨集匹配状态">'+
- '<span class="od-tail-match-label">跨集匹配</span><span id="od-tail-match-text" class="od-tail-match-text">'+esc(state.text)+'</span>'+
+ return '<div id="od-tail-match" class="od-tail-match" data-state="'+state.kind+'" role="status">'+
+ '<span id="od-tail-match-text" class="od-tail-match-text">'+esc(state.text)+'</span>'+
  (r10ShowReview()?'<button type="button" id="od-r10-expand" class="od-r10-expand" data-action="r10-review" aria-expanded="'+String(Boolean(ui.r10Open))+'" aria-controls="od-r10-review">'+(ui.r10Open?'收起':'核对')+'</button>':'')+
  '</div>'+(ui.r10Open&&r10ShowReview()?r10ReviewHTML():'');
 }
 function syncTailMatch(){
  const el=q('#od-tail-match'),value=q('#od-tail-match-text');
  if(!el||!value)return;
- const state=r10TailState();el.dataset.state=state.kind;value.textContent=state.text;
+ const state=r10TailState();el.dataset.state=state.kind;
+ if(value.textContent!==state.text)value.textContent=state.text;
  const btn=q('#od-r10-expand');if(btn)btn.hidden=!r10ShowReview();
  const details=q('#od-r10-review');if(details)details.hidden=!r10ShowReview();
 }
@@ -1415,6 +1461,124 @@ const odFeedbackErrors={
  SEEK_UNAVAILABLE:{message:'本页播放器暂不支持安全跳转，自动跳过已暂停',phase:'SEEK'},
  NEXT_NOT_FOUND:{message:'自动下一集未找到可信目标，可继续使用片头片尾设置',phase:'NEXT_EPISODE'}
 };
+let recordScene = 'settings';
+let connectionTimer;
+let saveReceipt = '';
+let recordOpen = false;
+const recordTitle = '本次播放记录';
+const isLoading = () => recordScene === 'loading';
+const ruleScope = key => key === 'autoNext' || (key === 'outro' && recordScene === 'mixed') || model.s.scope === 'episode' ? '仅本集' : '作品设置';
+function connectionText() {
+ if(isLoading()) return '正在识别正片';
+ if(recordScene === 'waiting') return '正在等待正片时长';
+ return '助手已连接';
+}
+function playbackRecord() {
+ const demo = !['settings','drag','loading'].includes(recordScene);
+ const duration = model.s.duration;
+ const rules = model.effective();
+ const sources = model.sources();
+ const introFinished = demo && recordScene !== 'waiting';
+ const requested = ['pending','unknown'].includes(recordScene);
+ const current = requested ? (recordScene === 'unknown' ? '06:26' : '06:24') : introFinished ? '02:02' : recordScene === 'waiting' ? '00:03' : fmt(model.s.time);
+ const parts = ['intro','outro'].map(key => {
+  const r = rules[key];
+  const range = model.range(key, rules);
+  const relative = key === 'outro' && r.mode === 'tail';
+  const saved = relative && Number.isFinite(r.tail) ? '距结尾 ' + fmt(r.tail) : range ? range.map(fmt).join('–') : '—';
+  let state = '等待触发';
+  let effective = range ? range.map(fmt).join('–') : '—';
+  if (sources[key] === '未设置') state = '未设置';
+  else if (!r.enabled) { state = '已关闭'; effective = '—'; }
+  else if (key === 'outro' && recordScene === 'mixed' && sources[key] !== '本集例外') { state = '这集暂不能沿用，剪辑版本还未确认'; effective = '—'; }
+  else if (relative && !Number.isFinite(duration)) state = '已读到' + saved + '，正在等待正片时长';
+  else if (key === 'intro' && introFinished) state = '已跳过';
+  else if (key === 'outro' && requested) state = '已请求跳到 ' + fmt(duration) + (recordScene === 'unknown' ? '，实际落点未确认' : '，等待播放器确认');
+  if (model.s.touched.includes(key)) state += ' · 草稿未保存';
+  const source = sources[key] === '作品默认' ? '作品设置' : sources[key];
+  return {name:names[key], source, saved, effective, state};
+ });
+ const events = introFinished ? ['01:30.0　网站先跳到 01:30，等待播放位置稳定','01:30.7　位置已稳定，仍在片头范围内，达到跳过条件','01:30.8　助手发出跳到 01:58 的请求','01:58.0　播放器确认已到 01:58'] : [];
+ if (requested) events.push('06:24.2　助手发出跳到 07:52 的请求');
+ if (recordScene === 'unknown') events.push('06:26.0　仍未收到确认，实际落点未确认');
+ const connection = isLoading() ? '网页已加载 → 助手已响应 → 正在识别正片' : '网页已加载 → 助手已响应 → 已识别正片';
+ const identity = identityInfo().title + ' · 当前 ' + current + ' / ' + fmt(duration) + (demo ? ' · 首次读到正片 00:03' : '');
+ const summary = isLoading() ? '正在连接' : parts.map(p => p.name + (p.state.startsWith('已读到') ? '等时长' : p.state.split(/[， ·]/)[0])).join(' · ');
+ return {identity, connection, parts, events, summary};
+}
+function recordHTML() {
+ const {identity,connection,parts,events,summary} = playbackRecord();
+ return '<details id="od-record" class="od-record"' + (recordOpen?' open':'') + '><summary id="od-record-toggle">'+recordTitle+'<span id="od-record-summary" class="od-record-summary">'+esc(summary)+'</span></summary>' +
+  '<div class="od-record-body" id="od-record-body"><p>'+esc(identity)+'</p><p><strong>连接</strong> '+esc(connection)+'</p>'+parts.map(p=>'<p><strong>'+p.name+'</strong>　'+esc(p.source)+' · 保存 '+esc(p.saved)+' · 本集 '+esc(p.effective)+'<br>'+esc(p.state)+'</p>').join('') +
+  (events.length?'<ol>'+events.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ol>':'') +
+  '<button type="button" id="od-copy-record" data-action="copy-record">复制记录</button><p id="od-copy-result" role="status"></p><textarea id="od-copy-text" aria-label="播放记录文本" readonly rows="5" hidden></textarea></div></details>';
+}
+function syncRecord() {
+ const details = q('#od-record');
+ if(!details) return;
+ const updated = document.createElement('template');
+ updated.innerHTML = recordHTML();
+ const next = updated.content.firstElementChild;
+ const summary = details.querySelector('#od-record-summary');
+ summary.textContent = next.querySelector('#od-record-summary').textContent;
+ const body = details.querySelector('#od-record-body');
+ const nextBody = next.querySelector('#od-record-body');
+ for(const node of Array.from(body.children)) if(node.tagName === 'P' && !node.id || node.tagName === 'OL') node.remove();
+ for(const node of Array.from(nextBody.children)) if(node.tagName === 'P' && !node.id || node.tagName === 'OL') body.insertBefore(node, q('#od-copy-record'));
+}
+function savePreview() {
+ const touched = model.s.touched.slice();
+ const drafts = model.copy(model.s.draft);
+ const base = model.copy(model.s.base);
+ const episodeOnly = touched.filter(key => ruleScope(key) === '仅本集');
+ const destinations = touched.map(key => (names[key] || '自动下一集')+' '+ruleScope(key));
+ if(!model.save()) return false;
+ if(model.s.scope === 'work' && episodeOnly.length) {
+  const identity = model.identity();
+  const overrides = {...model.s.overrides[identity]};
+  for(const key of episodeOnly) { model.s.base[key] = base[key]; overrides[key] = drafts[key]; }
+  model.s.overrides[identity] = overrides;
+  model._bases[model._workIdentity()] = model.copy(model.s.base);
+  model.s.draft = model.effective();
+  model._setBaseline();
+ }
+ saveReceipt = '已保存 · '+destinations.join(' · ');
+ return true;
+}
+function setRecordScene(scene) {
+ clearTimeout(connectionTimer);
+ recordOpen = false;
+ saveReceipt = '';
+ model.cancel();
+ const drag=scene==='drag';
+ model.r10LoadFixture(['settings','loading'].includes(scene) ? 'empty' : 'normal04');
+ model.r10.context.seriesName = '示例作品';
+ model.s.episode = model.r10.context.episode = drag?453:13;
+ model.s.duration = ['loading','waiting'].includes(scene) ? null : drag?472.704:472;
+ if(drag){
+  model.s.base=ContinuityModel.blank();
+  model.s.scope='episode';
+ }else if(!['settings','loading'].includes(scene)) {
+  model.s.base.intro.end = 118;
+  model.s.base.outro.tail = 88;
+ }
+ model._loadDraft();
+ if(drag){
+  model.setEndpoint('intro','end',123);
+  model.edit('outro',{tail:89});
+ }
+ recordScene = scene;
+ resetUI();render();
+ if(scene === 'loading') connectionTimer = setTimeout(() => {
+  recordScene = 'settings';
+  model.s.duration = 472;
+  render();
+ }, 5500);
+}
+q('#od-record-scene').addEventListener('change', event => setRecordScene(event.target.value));
+root.addEventListener('toggle', event => {
+ if(event.target.id === 'od-record' && event.target.isConnected) recordOpen = event.target.open;
+},true);
 function feedbackIssue(){
  const code=model.r10?.context?.issueCode;
  return code&&odFeedbackErrors[code]?{code,...odFeedbackErrors[code]}:null;
@@ -1450,7 +1614,7 @@ function transitionHTML(){const t=model.s.transition;return t?`<div class="od-tr
 function sidebarHTML(){
  const s=model.s,v=validation();
  if(s.closed)return '<div class="od-closed"><span>连播助手已收起</span><button id="od-open" type="button" data-action="open">打开设置</button></div>'+statusHTML();
- return `<header class="od-header"><div class="od-identity-row">${identityHTML()}</div></header><div class="od-rows">${rowHTML('intro')}${rowHTML('outro')}<div class="od-auto"><label for="od-auto-next">自动下一集</label>${!siteHandlesNext&&Object.prototype.hasOwnProperty.call(s.overrides[model.identity()]||{},'autoNext')?'<span class="od-exception">本集例外</span>':''}<label class="od-switch"><input id="od-auto-next" type="checkbox" data-toggle="autoNext" ${!siteHandlesNext&&s.draft.autoNext?'checked':''} ${siteHandlesNext?'disabled aria-describedby="od-next-site-note"':''} aria-label="自动下一集"></label></div>${siteHandlesNext?'<p id="od-next-site-note" class="od-preview-disclaimer">由 iYF 处理下一集，助手不会重复切集。</p>':''}${!siteHandlesNext&&restoreAction('autoNext')?`<div class="od-auto-restore">${restoreAction('autoNext')}</div>`:''}${viewportHTML()}</div><footer class="od-save-zone"><div id="od-unsaved-line" class="od-unsaved-line" ${s.dirty?'':'hidden'}><span>尚未保存的修改</span><button id="od-cancel" type="button" data-action="cancel" aria-label="放弃本次修改，恢复上次保存的设置">放弃修改</button></div><div class="od-save-actions"><button id="od-save" type="button" class="od-primary" data-action="save" ${s.dirty&&v.valid?'':'disabled'}>保存设置</button></div></footer>${statusHTML()}${feedbackPanelHTML()}${transitionHTML()}`;
+ return `<header class="od-header"><div class="od-identity-row">${identityHTML()}</div><p class="od-connection" role="status">${connectionText()}</p></header><div class="od-rows">${rowHTML('intro')}${rowHTML('outro')}<div class="od-auto"><label for="od-auto-next">自动下一集</label>${!siteHandlesNext&&Object.prototype.hasOwnProperty.call(s.overrides[model.identity()]||{},'autoNext')?'<span class="od-exception">本集例外</span>':''}<label class="od-switch"><input id="od-auto-next" type="checkbox" data-toggle="autoNext" ${!siteHandlesNext&&s.draft.autoNext?'checked':''} ${siteHandlesNext?'disabled aria-describedby="od-next-site-note"':''} aria-label="自动下一集"></label></div>${siteHandlesNext?'<p id="od-next-site-note" class="od-preview-disclaimer">由 iYF 处理下一集，助手不会重复切集。</p>':''}${!siteHandlesNext&&restoreAction('autoNext')?`<div class="od-auto-restore">${restoreAction('autoNext')}</div>`:''}${viewportHTML()}</div><footer class="od-save-zone"><div id="od-unsaved-line" class="od-unsaved-line" ${s.dirty?'':'hidden'}><span>尚未保存的修改</span><button id="od-cancel" type="button" data-action="cancel" aria-label="放弃本次修改，恢复上次保存的设置">放弃修改</button></div><div class="od-save-actions"><button id="od-save" type="button" class="od-primary" data-action="save" ${s.dirty&&v.valid?'':'disabled'}>保存设置</button></div><p class="od-save-result" role="status" ${saveReceipt?'':'hidden'}>${esc(saveReceipt)}</p></footer>${recordHTML()}${statusHTML()}${feedbackPanelHTML()}${transitionHTML()}`;
 }
 function syncStatus(){
  const s=model.s,v=validation(),host=q('#od-status'),issue=feedbackIssue();if(!host)return;let text='',kind='',actions=[];
@@ -1471,7 +1635,7 @@ function syncStatus(){
  host.hidden=!text&&!actions.length;host.className='od-status '+kind;q('#od-status-text').textContent=text;
  const actionHost=q('#od-status-actions'),html=actions.join('');if(ui.actionsHost!==actionHost||ui.actionsSignature!==html){actionHost.innerHTML=html;ui.actionsHost=actionHost;ui.actionsSignature=html;}
 }
-function syncSave(){const s=model.s,v=validation(),b=q('#od-save');if(b){b.disabled=!s.dirty||!v.valid;b.textContent=!s.dirty&&ui.savedContext===contextKey()?'已保存':'保存设置';}const line=q('#od-unsaved-line');if(line)line.hidden=!s.dirty;syncStatus();}
+function syncSave(){const s=model.s,v=validation(),b=q('#od-save');if(b){b.disabled=isLoading()||!s.dirty||!v.valid;b.textContent=!s.dirty&&ui.savedContext===contextKey()?'已保存':'保存设置';}const line=q('#od-unsaved-line');if(line)line.hidden=!s.dirty;syncStatus();syncRecord();}
 function syncSelection(){
  for(const key of ['intro','outro']){
   const part=ui.selected[key],active=ui.activeKey===key;
@@ -1502,7 +1666,16 @@ function syncRow(key,origin){
  const windowTag=q('#od-window-label-'+key);if(windowTag)windowTag.textContent=windowLabel(key);
  const label=q('#od-label-'+key+'-end');if(label)label.textContent=endpointLabel(key,'end');
  const toggle=q('#od-toggle-'+key);if(toggle)toggle.checked=model.s.draft[key].enabled;
- syncErrors();syncSelection();syncSave();if(key==='outro')syncTailMatch();
+ if(key==='outro'){
+  const field=q('#od-outro-duration');
+  if(field!==origin&&document.activeElement!==field)field.value=outroDuration();
+  field.disabled=disabled||!Number.isFinite(value('outro','end'));
+  field.setAttribute('aria-invalid',String(Boolean(validation().outro.length)));
+ }
+ const toggleCopy=q('[data-section="'+key+'"] .od-toggle-copy');
+ const toggleText=model.s.touched.includes(key)?'保存后跳过':'自动跳过';
+ if(toggleCopy.textContent!==toggleText)toggleCopy.textContent=toggleText;
+ syncTailMatch();syncErrors();syncSelection();syncSave();
 }
 function syncIdentity(){const x=identityInfo(),identity=q('#od-content-identity'),detail=q('#od-identity-detail');if(identity)identity.textContent=x.title;if(detail)detail.textContent=x.detail;}
 function render(keepFocus=true){const old=document.activeElement,id=old&&root.contains(old)?old.id:null;let selection=null;try{selection=[old.selectionStart,old.selectionEnd];}catch(e){}ui.rendering=true;q('#od-sidebar').innerHTML=sidebarHTML();syncErrors();syncSelection();syncSave();syncTailMatch();syncIdentity();for(const selector of ['button','summary','input[type=checkbox]'])all(selector).forEach(el=>el.classList.add('cursor-interaction'));if(keepFocus&&id){let el=q('#'+id);if(!el||el.disabled)el=q('#od-save')||q('#od-window-range')||q('#od-open');if(el){el.focus({preventScroll:true});if(el.id===id&&selection&&selection[0]!==null&&el.setSelectionRange)try{el.setSelectionRange(selection[0],selection[1]);}catch(e){}}}ui.rendering=false;}
@@ -1529,6 +1702,15 @@ root.addEventListener('click',event=>{
   q('#od-'+key+'-'+part)?.focus({preventScroll:true});
   return;
  }
+ if(action==='copy-record'){
+  const {identity,connection,parts,events}=playbackRecord();
+  const text=[recordTitle,identity,'连接　'+connection,...parts.map(p=>p.name+'　'+p.source+' · 保存 '+p.saved+' · 本集 '+p.effective+' · '+p.state),...events].join('\n');
+  const result=q('#od-copy-result'), field=q('#od-copy-text');
+  const fallback=()=>{field.value=text;field.hidden=false;field.focus();field.select();result.textContent='记录已选中，可手动复制。';};
+  if(navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(()=>{result.textContent='已复制播放记录。';},fallback);
+  else fallback();
+  return;
+ }
  if(action==='feedback-open'){ui.feedbackOpen=!ui.feedbackOpen;if(!ui.feedbackOpen)ui.feedbackPayload='';render();return;}
  if(action==='feedback-copy'){
   if(!feedbackIssue())return;
@@ -1547,7 +1729,7 @@ root.addEventListener('click',event=>{
  if(action==='r10-reconsider'){ui.r10Open=false;take(()=>model.r10Reconsider('outro'));return;}
  if(action==='r10-confirm'){ui.r10Open=false;take(()=>model.r10ConfirmForEpisode('outro'));return;}
  if(action==='r10-episode'){ui.r10Open=false;take(()=>model.requestScope('episode'));return;}
- if(action==='save'){take(()=>{const c=contextKey();if(model.save()){ui.savedContext=c;ui.raw={};}});return;}
+ if(action==='save'){take(()=>{const c=contextKey();if(savePreview()){ui.savedContext=c;ui.raw={};}});return;}
  if(action==='cancel'){ui.raw={};ui.windows={};take(()=>model.cancel());return;}
  if(action==='mark'){clearRaw(key,ui.selected[key]);take(()=>model.mark(key,ui.selected[key]));windowFor(key,true);syncRow(key);return;}
  if(action==='preview'){take(()=>model.preview(key,ui.selected[key]));return;}
@@ -1562,6 +1744,12 @@ root.addEventListener('click',event=>{
 root.addEventListener('input',event=>{
  const el=event.target;if(el.disabled)return;
  if(el.id==='od-feedback-note'){ui.feedbackNote=String(el.value).slice(0,300);ui.feedbackPayload='';return;}
+ if(el.id==='od-outro-duration'){
+  const seconds=parseTime(el.value);
+  if(model.s.draft.outro.mode==='tail')model.edit('outro',{tail:seconds});
+  else model.setEndpoint('outro','start',seconds===null?null:model.s.draft.outro.end-seconds);
+  ui.savedContext=null;syncRow('outro',el);return;
+ }
  if(el.id==='od-window-range'){
   const n=viewportStops[Number(el.value)];
   if(!n)return;
@@ -1579,6 +1767,7 @@ root.addEventListener('input',event=>{
 root.addEventListener('change',event=>{
  const el=event.target;if(el.disabled)return;
  if(el.dataset.toggle){const key=el.dataset.toggle;ui.savedContext=null;take(()=>model.edit(key,key==='autoNext'?el.checked:{enabled:el.checked}));}
+ else if(el.id==='od-outro-duration'&&!validation().outro.length)el.value=outroDuration();
  else if(el.dataset.timeKey)commitInput(el);
 });
 // Keep selection stable during Tab navigation; only explicit editing activates an endpoint.
@@ -1663,8 +1852,15 @@ root.preview={model,ui,render,parseTime,formatTime:fmt,commitInput,windowFor,rec
   simulateSaveOutcome:outcome=>{if(!['COMMITTED','FAILED','UNKNOWN','CONFLICT'].includes(outcome))return false;model.r10.nextSaveOutcome=outcome;return true;},
   runChecks:r10Checks,layoutChecks:r10LayoutChecks}};
 const initialFixture=new URLSearchParams(location.search).get('r10');
-if(initialFixture&&R10_OWN.call(R10_FIXTURES,initialFixture))model.r10LoadFixture(initialFixture);
-render(false);
+const initialScene=new URLSearchParams(location.search).get('scene');
+const sceneControl=q('#od-record-scene');
+if(!initialFixture&&initialScene&&Array.from(sceneControl.options).some(option=>option.value===initialScene)){
+ sceneControl.value=initialScene;
+ setRecordScene(initialScene);
+}else{
+ if(initialFixture&&R10_OWN.call(R10_FIXTURES,initialFixture))model.r10LoadFixture(initialFixture);
+ render(false);
+}
 })();
 
 </script>

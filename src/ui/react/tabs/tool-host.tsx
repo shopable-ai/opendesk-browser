@@ -251,6 +251,7 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
   };
   const reviewing = snapshot.fields['sidebar-tool-preview']?.hidden === false;
   const scriptsRecovery = snapshot.fields['sidebar-tool-user-scripts-recovery'];
+  const appPageHelp=snapshot.fields['sidebar-tool-web-feature-help'];
   const pageScriptsRecovery = !scriptsRecovery.hidden&&scriptsRecovery.data.kind==='page-import';
   const scriptsHelpLink = !scriptsRecovery.hidden&&scriptsRecovery.data.helpHref&&
     <a className="od-import-scripts-help" href={scriptsRecovery.data.helpHref} target="_blank" rel="noopener noreferrer">
@@ -768,6 +769,11 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
 </div>
 {trustedControls}
 {inlineActionReview&&<Confirmation {...actionReview} inline/>}
+{!appPageHelp?.hidden&&appPageHelp?.data?.href&&<p className="sidebar-tool-status" role="status">
+  <a className="od-import-scripts-help" href={appPageHelp.data.href} target="_blank" rel="noopener noreferrer">
+    {extensionCenterText(locale,'webFeaturesHelpLink')}
+  </a>
+</p>}
 <section id="sidebar-tool-adblock-native" hidden={!snapshot.legacyAdblockVisible}>此版本 AdBlock 的旧控制界面已退役。请在扩展中心更新至正式 React 版本；你仍可停用或卸载，可信服务负责清理该工具自有规则。</section><StayFocusQuickAdd model={snapshot.trustedSettings.stayFocus} actions={view.trustedSettingsActions.stayFocus}/>
 <div id="sidebar-tool-frame" className="sidebar-tool-frame" ref={runtimeRefs.frameRoot}
   role={workspaceTab?.labelledBy?'tabpanel':undefined} aria-labelledby={workspaceTab?.labelledBy||undefined}

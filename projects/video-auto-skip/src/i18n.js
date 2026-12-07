@@ -1,3 +1,5 @@
+import playbackCatalog from './playback-locales.json' with {type: 'json'};
+
 // Sidebar Tool localization is display-only. The Host owns locale preference and catalogs.
 let translate = () => '';
 const ISSUE_KEYS = Object.freeze({
@@ -67,7 +69,10 @@ export function bindI18n(tool, repaint) {
   const refresh = locale => {
     if (!active) return;
     const live = tool?.messages?.messages ? tool.messages : embedded;
-    translate = createTranslator(live, locale ?? tool?.locale ?? live?.sourceLocale ?? 'zh-CN');
+    const targetLocale = locale ?? tool?.locale ?? live?.sourceLocale ?? 'zh-CN';
+    const official = createTranslator(live, targetLocale);
+    const playback = createTranslator(playbackCatalog, targetLocale);
+    translate = (key, params) => official(key, params) || playback(key, params);
     repaint();
   };
   refresh(tool?.locale);

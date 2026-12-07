@@ -11,6 +11,9 @@
 /* R0.3: recognition evidence is primary; no fake playback/source metrics. */
 .vp-topline>.vp-actions{flex-wrap:nowrap;gap:2px}
 .vp-topline .vp-icon{display:grid;place-items:center;min-height:32px;min-width:32px;padding:0}
+.vp-main-actions #vp-open{gap:7px}
+.vp-main-actions .vp-icon{display:grid;place-items:center;padding:0}
+.vp-main-actions svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vp-episode{font-size:12px;font-weight:650;overflow-wrap:anywhere}
 .vp-state{margin:0;font-size:12px;color:var(--od-sub,#66758a);overflow-wrap:anywhere}
 .vp-state[data-kind=ready]{color:var(--od-positive,#257855)}
@@ -26,6 +29,15 @@
 .vp-route,.vp-section-title,.vp-member-row{flex-wrap:wrap}
 .vp-route>div,.vp-section-title span,.vp-form label{min-width:0;overflow-wrap:anywhere}
 .vp-member-row span{overflow-wrap:anywhere}
+.vp-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vp-member-actions{grid-column:1/-1;justify-content:flex-end;gap:6px}
+.vp #vp-member-cancel[hidden]{display:none}
+.vp-member-info{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;flex:1;min-width:0}
+.vp-member-info strong{flex-basis:100%}
+.vp-member-info time{color:var(--od-sub,#66758a);font-size:11px}
+.vp-member-status[data-kind=warn]{color:var(--od-warning,#9b681c)}
+.vp-member-status[data-kind=error]{color:var(--od-negative,#ba3d4c)}
+.vp .vp-member-row button{min-height:34px;min-width:34px;padding:4px 6px}
 .vp-tabs button{min-width:0;overflow-wrap:anywhere}
 @media(max-width:220px){
  .vp .vp-form{grid-template-columns:minmax(0,1fr)}

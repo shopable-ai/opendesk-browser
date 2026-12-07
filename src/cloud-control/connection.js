@@ -4,6 +4,7 @@ export function createCloudConnection({service,api,Socket=globalThis.WebSocket,c
   const alarm='opendesk.cloud.recover.v1';
   let alarmUpdate=Promise.resolve();
   const pullLeaseActive=()=>pullLeaseUntil>clock.now();
+  const needsRecovery=config=>Boolean(config?.enabled||config?.unpairing||config?.remoteSuspension==='pending');
   function reconcileRecoveryAlarm(needed,epoch){
     if(!api.alarms?.get)return;
     alarmUpdate=alarmUpdate.then(async()=>{
@@ -19,7 +20,7 @@ export function createCloudConnection({service,api,Socket=globalThis.WebSocket,c
     const epoch=++generation;
     clearTimeout(timer);clearInterval(heartbeat);socket?.close();socket=null;connecting=false;ticking=null;pullLeaseUntil=0;
     service.connection('offline');
-    if(api.alarms?.get)void service.read().then(config=>reconcileRecoveryAlarm(Boolean(config?.unpairing),epoch))
+    if(api.alarms?.get)void service.read().then(config=>reconcileRecoveryAlarm(needsRecovery(config),epoch))
       .catch(error=>console.warn('[cloud recovery alarm]',error?.code||error?.message));
   }
   // Reuse the SW's WSS recovery owner; HTTPS Pull is only another delivery transport.
@@ -88,7 +89,11 @@ export function createCloudConnection({service,api,Socket=globalThis.WebSocket,c
     try{
       await service.retryRevocation?.();if(epoch!==generation)return;
       let c=await service.read();if(epoch!==generation)return;
-      if(api.alarms?.get)await reconcileRecoveryAlarm(Boolean(c?.enabled||c?.unpairing),epoch);
+      if(c?.remoteSuspension==='pending'&&!c.enabled&&!c.unpairing&&service.retrySuspension){
+        await service.retrySuspension(c);if(epoch!==generation)return;
+        c=await service.read();if(epoch!==generation)return;
+      }
+      if(api.alarms?.get)await reconcileRecoveryAlarm(needsRecovery(c),epoch);
       if(epoch!==generation)return;
       if(!c?.enabled){connecting=false;return;}
       if(!pullLeaseActive())service.connection('connecting');const fresh=service.captureAuthentication?.()??(()=>true),currentAuth=()=>epoch===generation&&fresh();

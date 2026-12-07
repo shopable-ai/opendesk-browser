@@ -286,6 +286,12 @@ function diagnosticTone(status: string) {
  return 'wait';
 }
 
+function focusDiagnosticControl(event: React.MouseEvent<HTMLButtonElement>, selector: string) {
+ const target = event.currentTarget.ownerDocument.querySelector<HTMLElement>(selector);
+ target?.focus({preventScroll:true});
+ target?.scrollIntoView({block:'nearest'});
+}
+
 function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,wheels,selected,onWheel}: {
  timeline: DiagnosticEvent[]; source?: string; checkedAt?:number;
  canRead: () => boolean; current: DiagnosticRequest[]; onRequest?: (request: DiagnosticRequest) => void;
@@ -354,6 +360,7 @@ function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,whee
       {eventIdentityFields.map(([key,label])=>row[key]&&<p key={key}>{label} <code>{row[key]}</code></p>)}
       {row.taskId&&<p>脚本<TaskIdentity {...row}/></p>}
       <div className="od-toolbar" style={toolbar}>
+       <Button variant="quiet" onClick={event=>focusDiagnosticControl(event,'#webflow-diagnostic-filters > summary')}>返回筛选</Button>
        <Button disabled={!canRead()} onClick={()=>copyDiagnosticReceipt(row,canRead,
         message=>setDetailFeedback({event:eventKey,message}))}>复制详情</Button>
        {original&&onRequest&&<Button onClick={()=>onRequest(original)}>查询原请求</Button>}
@@ -434,6 +441,7 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
  if(mainPage){
   const eventsByStage=Object.fromEntries(facts.map(fact=>[fact.stage,fact.event]));
   const inScope=Boolean(selected||covered)&&!unavailable;
+  const logEvents=!selected&&!requestId&&!unavailable?events:timeline;
   const labelFor=(stage: string)=>{
    const event=eventsByStage[stage];
    return event?eventStatus(event):inScope?'未观测':'未确认';
@@ -446,33 +454,32 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
    aria-label={'查询原请求 '+query.requestId}>查询原请求</Button>:
    matchRejected&&onScripts?<Button variant="primary" onClick={onScripts}>查看脚本</Button>:
    probe?.recoveryAllowed===true&&!probeExpired?<Button variant="primary" onClick={onRecovery}>查看连接恢复操作</Button>:
-   <Button variant="primary" onClick={event=>{
-    const heading=event.currentTarget.ownerDocument.getElementById('webflow-diagnostic-log-heading');
-    heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});
-   }}>查看事件日志</Button>;
+   logEvents.length>0?<Button variant="primary" onClick={event=>
+    focusDiagnosticControl(event,'#webflow-diagnostic-log-heading')}>查看事件日志</Button>:
+   probe?.state!=='not-applicable'&&!diagnostic.busy?<Button onClick={diagnostic.refresh}>刷新诊断</Button>:null;
   return <div className="webflow-diagnostic-page">
    <section className="od-surface od-surface--padded webflow-diagnostic-focus" aria-label="当前状态与下一步" data-tone={tone}>
     <p className="od-note">本次诊断</p>
     <h4 id="webflow-diagnostics-heading" tabIndex={0}><span className="webflow-diagnostic-dot" aria-hidden="true"/>{title}</h4>
     <div className="webflow-diagnostic-reason" role="status" data-webflow-diagnostic-sensitive>
-     {stop?<>
+     {pending&&ackUnknown&&!failed.has(stop?.status??'')?'页面 ACK 未确认，已读回仍待批准的原请求。':stop?<>
       首个{uncertain(stop.status)?'未确认的':'停止'}阶段 · {copy(stages,stop.stage,'其他阶段')}
       {' · '}{statusWithEvidence(stop.stage,stop.status)}<Reason value={stop.code} showCode={false}/></>:
       pending?'可信入口已接收原请求。':issue&&issue!==title?<>{issue}<Reason value={diagnostic.issueCode} showCode={false}/></>:
       covered?'等待新的用户请求':probe?.reason?<Reason value={probe.reason} showCode={false}/>:
       '当前没有可核对的请求。'}
     </div>
-    <dl className="webflow-diagnostic-facts" data-webflow-diagnostic-sensitive>
+    <dl className="webflow-diagnostic-facts" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}} data-webflow-diagnostic-sensitive>
      <div><dt>接收</dt><dd>{labelFor('receive')}</dd></div>
      <div><dt>解析</dt><dd>{labelFor('parse')}</dd></div>
-     <div><dt>脚本匹配</dt><dd>{matched?.taskId?<><code>{matched.taskId}</code>{matched.taskVersion&&
+     <div style={{gridColumn:'1 / -1',borderInlineStart:0,paddingInlineStart:0}}><dt>脚本匹配</dt><dd>{matched?.taskId?<><code>{matched.taskId}</code>{matched.taskVersion&&
       <> · <code>{matched.taskVersion}</code></>}</>:labelFor('match')}</dd></div>
     </dl>
     <p className="od-note" data-webflow-diagnostic-sensitive>{pending||matchRejected?<>
       {matchRejected&&<>任务批准 · 未观测 / </>}实际派发 · {dispatch?.receipt?.label??(dispatchStatus?statusWithEvidence('dispatch',dispatchStatus):'未观测')}
      </>:!selected&&covered?'正常使用 ChatGPT 即可。':selected&&!witnessed?'显示最近可核对的轮次，尚未确认是否对应当前回复。':
      probe?.state==='not-applicable'?'切换到受支持的对话页面，再返回诊断查看事件。':null}</p>
-    <div className="od-toolbar" data-webflow-diagnostic-sensitive>{primaryAction}</div>
+    {primaryAction&&<div className="od-toolbar" data-webflow-diagnostic-sensitive>{primaryAction}</div>}
    </section>
    {reconciliation}
    <details className="od-disclosure" id="webflow-diagnostic-chain">
@@ -495,7 +502,7 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
      <li>脚本与授权 · 可调用范围、匹配版本及撤权</li><li>结果回调 · none / draft / send 的首期范围</li></ul>
    </details>
    <div data-webflow-diagnostic-sensitive>
-    <DiagnosticLog key={probe?.documentAlias} timeline={!selected&&!requestId&&!unavailable?events:timeline}
+    <DiagnosticLog key={probe?.documentAlias} timeline={logEvents}
      current={current} checkedAt={snapshot?.checkedAt} source={probe?.sourceAlias}
      canRead={()=>!!snapshot&&diagnostic.canUseSnapshot(snapshot)} wheels={wheels} selected={selected||undefined} onWheel={onWheel}
      onRequest={connectOriginal}/>

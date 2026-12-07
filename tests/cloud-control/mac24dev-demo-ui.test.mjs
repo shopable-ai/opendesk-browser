@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {parseHTML} from 'linkedom';
+import {encodeValue} from '../../src/framework/control/value.js';
+import {encodeValue as encodeFoundationValue} from '../../src/platform/page-port/codec.js';
 
 // COMPONENT: real HTML and event handlers; synthetic HTTP/storage only.
 // No Provider, Chrome Worker, live account or task execution is used here.
@@ -77,12 +79,14 @@ const ok = data => ({code: 1000, data});
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve}; };
 
-function fixture({storage = new Map(), catalogData = structuredClone(catalog), handle = () => undefined} = {}) {
+function fixture({storage = new Map(), catalogData = structuredClone(catalog), deploymentProviderId, handle = () => undefined} = {}) {
   const {window, document} = parseHTML(html);
   const $ = id => document.getElementById(id);
+  if (deploymentProviderId === null) $('provider-id').remove();
+  else if (deploymentProviderId !== undefined) $('provider-id').textContent = deploymentProviderId;
   // linkedom lacks native select setters, form reset and Option constructor.
   // Model only those DOM boundaries; app business handlers are never replaced.
-  Object.defineProperty($('device'), 'value', {writable: true, value: ''});
+  for (const id of ['device', 'task']) Object.defineProperty($(id), 'value', {writable: true, value: ''});
   $('device').add = option => $('device').append(option);
   $('login-form').reset = () => { $('username').value = ''; $('password').value = ''; };
   function Option(label, value) { const option = document.createElement('option'); option.textContent = label; option.value = value; return option; }
@@ -112,7 +116,7 @@ function fixture({storage = new Map(), catalogData = structuredClone(catalog), h
   const flush = async () => { await tick(); await tick(); };
   const click = async id => { assert.equal(Boolean($(id).disabled), false, `${id} must be enabled`); event(id, 'click'); await flush(); };
   const submit = async id => { event(id, 'submit'); await flush(); };
-  const input = (id, value) => { $(id).value = value; event(id, id === 'device' ? 'change' : 'input'); };
+  const input = (id, value) => { $(id).value = value; event(id, ['device', 'task'].includes(id) ? 'change' : 'input'); };
   const login = async () => { input('username', 'component-user'); input('password', 'fixture-password'); await submit('login-form'); };
   const lookup = async (lookupKey = key) => { input('lookup-key', lookupKey); await submit('lookup-form'); };
   const draft = async () => { await login(); input('device', '1288'); await click('new-request'); input('name', 'Alice'); };
@@ -156,6 +160,25 @@ test('both hashes and exact parameter schema gate submission, not just task name
     await f.submit('submit-form');
     assert.equal(f.calls.some(c => c.path.endsWith('/submit')), false);
     assert.match(f.$('notice').textContent + f.$('task-label').textContent + f.$('device-status').textContent, /不一致|无法提交/);
+  }
+});
+
+test('catalog must match the deploy-time Provider UUID independently of its reviewed task', async () => {
+  const isolatedProviderId = '11111111-2222-4333-8444-555555555555';
+  const isolated = {...catalog, providerId: isolatedProviderId};
+  const matching = fixture({catalogData: isolated, deploymentProviderId: isolatedProviderId});
+  await matching.draft();
+  assert.equal(matching.$('submit').disabled, false);
+
+  for (const [catalogData, deploymentProviderId] of [
+    [isolated, undefined], [catalog, isolatedProviderId], [isolated, null],
+    [{...catalog, providerId: 'invalid'}, 'invalid'],
+  ]) {
+    const f = fixture({catalogData, deploymentProviderId});
+    await f.draft();
+    assert.equal(f.$('submit').disabled, true);
+    await f.submit('submit-form');
+    assert.equal(f.calls.some(call => call.path.endsWith('/submit')), false);
   }
 });
 
@@ -239,6 +262,33 @@ test('unknown submit response freezes input and only queries the same key after 
   assert.equal(reloaded.calls.some(c => c.path.endsWith('/submit')), false);
   assert.equal(reloaded.calls.find(c => c.path.endsWith('/status')).input.requestKey, original);
   assert.deepEqual([...storage], [[storedKey, original]], 'only account-scoped UUID is stored');
+});
+
+test('exiting cancellation by keyboard or button restores focus and leaves the original request untouched', async () => {
+  const f = fixture();
+  await f.login();
+  await f.lookup();
+  const focus = [];
+  for (const id of ['cancel', 'cancel-no', 'cancel-yes']) f.$(id).focus = () => focus.push(id);
+  const before = f.calls.length;
+  await f.click('cancel');
+  assert.equal(f.$('cancel').getAttribute('aria-expanded'), 'true');
+  assert.equal(focus.at(-1), 'cancel-no');
+  const {Event} = f.$('cancel-no').ownerDocument.defaultView;
+  const escape = new Event('keydown', {bubbles: true, cancelable: true});
+  Object.defineProperty(escape, 'key', {value: 'Escape'});
+  f.$('cancel-no').dispatchEvent(escape);
+  assert.equal(escape.defaultPrevented, true);
+  assert.equal(f.$('cancel-confirm').hidden, true);
+  assert.equal(f.$('cancel').getAttribute('aria-expanded'), 'false');
+  assert.equal(focus.at(-1), 'cancel');
+  await f.click('cancel');
+  await f.click('cancel-no');
+  assert.equal(focus.at(-1), 'cancel');
+  f.event('cancel-yes', 'click');
+  await f.flush();
+  assert.equal(f.calls.length, before);
+  assert.equal(f.$('request-key').textContent, key);
 });
 
 test('lost cancellation acknowledgement remains unknown and does not retry cancel or submit', async () => {
@@ -336,6 +386,95 @@ const custody = {
   transport: 'wss', readinessReason: 'CONNECTED', checkedAt: '2026-11-19T09:00:00.000Z',
   tasks: [{ taskId: 'sample.form-fill', version: '1.0.2', siteOrigins: ['http://127.0.0.1:43111'], resultAccess: 'status-only' }],
 };
+
+function dualCatalog() {
+  const data = structuredClone(catalog);
+  const form = upgrades[1];
+  const formTask = {...data.task, version: form.manifest.version, manifestHash: form.manifestHash,
+    sourceHash: form.manifest.program.sourceHash, siteOrigins: ['http://127.0.0.1:43111'], resultAccess: 'unconfirmed'};
+  const search = {taskId: 'sample.modern-search', version: '1.1.0',
+    manifestHash: 'ffc8a2e9f27fc18fa0da931b1e6fcf58d25af3af295450a54d6e6d0dad11fd17',
+    sourceHash: '73ac525a6fff40f0d3f7ed53e9001598e1a9ff06c7060ad91f9d3795835f8a62',
+    siteOrigins: formTask.siteOrigins, resultAccess: 'unconfirmed', paramsSchema: {type: 'object', properties: {
+      query: {type: 'string', title: '搜索关键词', minLength: 1, maxLength: 60},
+      targetTitle: {type: 'string', title: '精确标题', minLength: 1, maxLength: 60},
+      maxPages: {type: 'integer', title: '最多页数', minimum: 1, maximum: 2},
+      testSession: {type: 'string', title: '测试会话', minLength: 36, maxLength: 36},
+    }, required: ['query', 'targetTitle', 'maxPages', 'testSession'], additionalProperties: false}};
+  data.devices[0].readiness = 'NOT_AUTHORIZED'; // Old single-pin catalog does not grant 1.0.0 on this binding.
+  data.devices[0].detail = {...custody, readiness: 'READY', tasks: [formTask, search]};
+  return data;
+}
+
+test('dual binding chooses only its reviewed pin and freezes the original search request', async () => {
+  const data = dualCatalog();
+  const f = fixture({catalogData: data, handle: (path, input) => path.endsWith('/submit')
+    ? ok(row({requestKey: input.requestKey, taskId: input.taskId, version: input.version})) : undefined});
+  await f.draft();
+  assert.match(f.$('device').textContent, /Component device \(#1288\) · READY/);
+  assert.doesNotMatch(f.$('device').textContent, /NOT_AUTHORIZED/);
+  assert.equal(f.$('submit').disabled, true, 'dual binding requires an explicit task choice');
+  f.input('task', 'sample.modern-search');
+  f.input('query', '工具'); f.input('target-title', '目标'); f.input('test-session', otherKey);
+  f.input('max-pages', '3');
+  assert.equal(f.$('submit').disabled, true);
+  f.input('max-pages', '2');
+  assert.equal(f.$('submit').disabled, false);
+  await f.submit('submit-form');
+  const sends = f.calls.filter(call => call.path.endsWith('/submit'));
+  assert.equal(sends.length, 1);
+  assert.deepEqual(sends[0].input, {requestKey: f.storage.get(storedKey), deviceId: 1288,
+    taskId: 'sample.modern-search', version: '1.1.0', params: {query: '工具', targetTitle: '目标', maxPages: 2, testSession: otherKey}});
+  assert.equal(f.$('query').disabled, true);
+  await f.click('status-refresh');  // The fixture deliberately sends the old form task for the same key.
+  assert.equal(f.$('state').textContent, 'UNKNOWN');
+  assert.match(f.$('notice').textContent, /约定不一致/);
+  assert.equal(f.calls.filter(call => call.path.endsWith('/submit')).length, 1);
+
+  const form = fixture({catalogData: data, handle: (path, input) => path.endsWith('/submit')
+    ? ok(row({requestKey: input.requestKey, taskId: input.taskId, version: input.version})) : undefined});
+  await form.draft(); form.input('task', 'sample.form-fill'); await form.submit('submit-form');
+  assert.equal(form.calls.find(call => call.path.endsWith('/submit')).input.version, '1.0.2');
+
+  const tampered = dualCatalog();
+  tampered.devices[0].detail.tasks[1].siteOrigins = ['https://unapproved.invalid'];
+  const rejected = fixture({catalogData: tampered});
+  await rejected.draft(); rejected.input('task', 'sample.form-fill');
+  assert.equal(rejected.$('submit').disabled, true);
+  await rejected.submit('submit-form');
+  assert.equal(rejected.calls.some(call => call.path.endsWith('/submit')), false);
+});
+
+for (const [format, encode] of [['compact', encodeValue], ['foundation', encodeFoundationValue]]) {
+  test('search outcomes expose only the confirmed result and approved landing path (' + format + ')', async () => {
+    let value = {status: 'found', testSession: otherKey,
+      detailUrl: 'http://127.0.0.1:43111/journeys/apps/202?s=' + otherKey + '&from=' + key};
+    let confirmed = true;
+    const f = fixture({catalogData: dualCatalog(), handle: (path, input) => path.endsWith('/status')
+      ? ok(row({requestKey: input.requestKey, taskId: 'sample.modern-search', version: '1.1.0', state: 'completed',
+        receiptConfirmed: confirmed, result: {valueWire: encode(value)}})) : undefined});
+    const link = () => f.$('search-outcome-link').querySelector('code').textContent || null;
+    await f.login(); await f.lookup();
+    assert.match(f.$('result-summary').textContent, /找到目标/);
+    assert.equal(link(), value.detailUrl);
+    value = {status: 'no-match', testSession: otherKey};
+    await f.click('status-refresh');
+    assert.match(f.$('result-summary').textContent, /未找到匹配/);
+    assert.equal(link(), null);
+    value = {status: 'login-required', testSession: otherKey,
+      recoveryUrl: 'https://unapproved.invalid/journeys/login?s=' + otherKey};
+    await f.click('status-refresh');
+    assert.match(f.$('result-summary').textContent, /登录中断/);
+    assert.equal(link(), null);
+    value.recoveryUrl = 'http://127.0.0.1:43111/journeys/login?s=' + otherKey + '&from=' + key;
+    await f.click('status-refresh');
+    assert.equal(link(), value.recoveryUrl);
+    confirmed = false;
+    await f.click('status-refresh');
+    assert.equal(f.$('result-summary').hidden, true);
+    assert.equal(link(), null);
+  });
+}
 const triggerFor = f => f.$('device-directory').querySelector('button');
 
 test('custody is independently readable when the original request is locked, including with an older directory', async () => {

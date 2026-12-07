@@ -1,4 +1,12 @@
 import {BUILTIN_CATALOG} from '../src/libs/catalog.js';
+
+export function pageCoreCatalogSource(catalog=BUILTIN_CATALOG) {
+  const libraries=Object.fromEntries(Object.entries(catalog.libraries)
+    .filter(([,library])=>library.default&&library.worlds.includes('USER_SCRIPT'))
+    .map(([id,{version,methods}])=>[id,{default:true,version,methods}]));
+  return 'export const BUILTIN_ABI='+JSON.stringify(catalog.abi)+';\n'+
+    'export const BUILTIN_CATALOG='+JSON.stringify({libraries})+';\n';
+}
 // Two exact HTML surfaces, only ONE audited fixed classic Host.
 export {SIDEPANEL_DOCUMENT_PATH,APP_DOCUMENT_PATH} from '../src/tool-document-url.js';
 // Only reviewed PNG exports are public assets. The SVG source and original

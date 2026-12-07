@@ -7,6 +7,7 @@ import {WebSocketServer} from 'ws';
 import {validateTaskParams,verifyTaskPackage} from '../../src/platform/tasks/contract.js';
 import {registeredPackage,registeredTask,taskRegistryKey,taskPin,validateCloudTarget} from './task-registry.mjs';
 import {canonical} from '../../src/platform/protocol.js';
+import {canonicalCloudReceipt} from '../../src/cloud-control/receipt-digest.js';
 const builtinTask=await registeredPackage(JSON.parse(await readFile(new URL('../../examples/tasks/form-fill.v1.opendesk-task.json',import.meta.url),'utf8')));
 const token=()=>randomBytes(32).toString('hex');
 const hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
@@ -114,7 +115,7 @@ export async function openProvider({directory='.local/cloud-control',port=43112,
         delete row.package;
       }
   }
-  function once(scope,key,body,fn,maxKeyLength=150){if(typeof key!=='string'||key.length>maxKeyLength)fail('E_SCHEMA');const k=scope+':'+key,d=hash(body),old=state.requests[k];if(old){if(old.digest!==d)fail('E_REQUEST_CONFLICT');return structuredClone(old.answer);}const answer=fn();state.requests[k]={digest:d,answer:structuredClone(answer)};return answer;}
+  function once(scope,key,body,fn,maxKeyLength=150){if(typeof key!=='string'||key.length>maxKeyLength)fail('E_SCHEMA');const k=scope+':'+key,d=scope==='receipt'?createHash('sha256').update(canonicalCloudReceipt(body)).digest('hex'):hash(body),old=state.requests[k];if(old){if(old.digest!==d)fail('E_REQUEST_CONFLICT');return structuredClone(old.answer);}const answer=fn(d);state.requests[k]={digest:d,answer:structuredClone(answer)};return answer;}
   // Scope both remote status and Stop to the exact submitting client.
   function clientJob(jobId,client){
     const job=typeof jobId==='string'?state.jobs[jobId]:null;
@@ -434,12 +435,12 @@ function freshControl(b,executorId){
           case '/v1/receipt':{
             exact(b,['assignmentId','receiptKey','runRef','result'],[...bindingKeys,'binding']);const j=owned(b,executorId);assertBinding(j,b);validRunRef(b.runRef,j);
             if(!j.permit||canonical(j.runRef)!==canonical(b.runRef))fail('E_RUN_REF');if(b.receiptKey!==b.runRef.resultId)fail('E_RECEIPT_KEY');currentPermit(j);
-            out=once('receipt',b.receiptKey,b,()=>{if(!b.result||typeof b.result!=='object'||Array.isArray(b.result)||(ledger&&b.result.retirementState!=='released'))fail('E_RESULT_SCOPE');
+            out=once('receipt',b.receiptKey,b,digest=>{if(!b.result||typeof b.result!=='object'||Array.isArray(b.result)||(ledger&&b.result.retirementState!=='released'))fail('E_RESULT_SCOPE');
               const visibility=b.result.visibility??'status-only';
               if(visibility==='status-only'){const allowed=new Set(['visibility','state','retirementState']);if(Object.keys(b.result).some(k=>!allowed.has(k))||!['completed','failed','stopped','interrupted'].includes(b.result.state)|| (Object.hasOwn(b.result,'retirementState')&&b.result.retirementState!=='released'))fail('E_RESULT_SCOPE');}
               else if(visibility==='full'&&j.resultAllowed===true){exact(b.result,['visibility','runId','resultId','revision','state','sourceHash','retirementState'],['valueWire','error']);if(b.result.runId!==j.runRef.runId||b.result.resultId!==j.runRef.resultId||b.result.sourceHash!==j.runRef.sourceHash||b.result.revision?.sourceHash!==j.runRef.sourceHash||!['completed','failed','stopped','interrupted'].includes(b.result.state)||b.result.retirementState!=='released')fail('E_RESULT_SCOPE');}
               else fail('E_RESULT_SCOPE');
-              j.receipt={receiptId:randomUUID(),receivedAt:clock(),digest:hash(b),result:b.result};j.state='received';return {receiptId:j.receipt.receiptId,digest:j.receipt.digest};});break;}
+              j.receipt={receiptId:randomUUID(),receivedAt:clock(),digest,result:b.result};j.state='received';return {receiptId:j.receipt.receiptId,digest:j.receipt.digest};});break;}
           case '/v1/reconcile':exact(b,[]);out={...pairing(executorId),assignments:Object.values(state.jobs).filter(j=>j.assignment?.executorId===executorId&&activePairing(identity(j))).map(j=>{owned({assignmentId:j.assignment.assignmentId},executorId);return {...identity(j),...controlFields(j),runRef:j.runRef??null,permit:j.permit?currentPermit(j):null,cancelled:!!j.cancelled,leaseUntil:j.assignment.leaseUntil,receipt:j.receipt?{receiptId:j.receipt.receiptId,digest:j.receipt.digest}:null};})};break;
           case '/admin/program-deliver':{
             // Durable, immutable delivery is NOT a Run or installation.

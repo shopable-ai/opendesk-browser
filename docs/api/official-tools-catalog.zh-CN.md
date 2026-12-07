@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 可信官方源码登记 | 仓库根 `official-tools/catalog.json` | 审查后登记稳定 ID、来源项目、运行类型和安装策略 |
 | 工具源码 | `projects/<id>/tool.config.json`（已迁移）或 `examples/sidebar-tools/<id>/tool.config.json`（未迁移）、`src/`、可选 `assets/` | 版本、能力和内容的权威输入 |
+| 唯一正式工具包 | 工具项目根 `<id>.opendesk-tool.json` | 候选验证后晋升，已登记工具的发行优先使用这些原始字节 |
 | 运行框架 | `src/sidebar-tools/bridge.js`、`sandbox.html`、`official-catalog.js` | 宿主静态资源及可信目录解析；不保存生成工具包 |
 | WXT 暂存资源 | `.wxt/public/official-tools/catalog.json`、`.wxt/public/official-tools/<id>/<id>.opendesk-tool.json` | 构建生成，不提交、不手改 |
 | 生产扩展资源 | `dist/production/official-tools/catalog.json`、`dist/production/official-tools/<id>/<id>.opendesk-tool.json` | 实际 Chrome 按需读取的发行资源 |
@@ -15,7 +16,7 @@
 | 单工具本地包 | `artifacts/sidebar-tools/<id>/<version>/<id>.opendesk-tool.json` | 现有独立打包命令的输出 |
 | 可选独立官方生成输出 | `artifacts/official-tools-release/official-tools/...` | `node scripts/build-official-tools.mjs` 的默认输出 |
 
-当前随扩展发行的八个官方工具是 `reading-toc`、`web-markdown-clipper`、`quick-notes`、`markdown-workbench`、`knowledge-inbox`、`time-review`、`stay-focus`、`cookie-editor`。Catalog 已迁移的产品使用 `projects/<id>`，其他尚未迁移的产品仍使用 `examples/sidebar-tools/<id>`，两者均经精确 ID 路径校验；目录名称不表示其只是演示，也不授予特权。React/Vue starter 继续作为本地开发示例，不因位于 examples 目录就参与官方发行。新增候选只需符合现有包合同、提供可信项目并登记 Catalog；市场展示文案可选，缺省使用真实包标题和描述。
+随扩展发行的工具和默认预装策略以 [源码 Catalog](../../official-tools/catalog.json) 为准。Catalog 已迁移的产品使用 `projects/<id>`，其他尚未迁移的产品仍使用 `examples/sidebar-tools/<id>`，两者均经精确 ID 路径校验。React/Vue starter 继续作为本地开发示例。新增候选须符合现有包合同、提供可信项目并登记 Catalog。市场展示文案可选，缺省使用真实包标题和描述。
 
 不在 `src/sidebar-tools/` 或文档目录保存生成包。已交付工具在自身项目根保留唯一 `<id>.opendesk-tool.json`，按候选验证后显式晋升；它不是每次开发编译都覆盖的临时输出。
 
@@ -59,6 +60,7 @@
 npm run build:sidebar-tool -- projects/reading-toc
 
 # 按需检查整套官方资源的生成结果
+node scripts/build-official-tools.mjs --check
 node scripts/build-official-tools.mjs --out artifacts/official-tools-release
 
 # 正式扩展自动生成官方资源，不需要 cp 或手工同步 JSON
@@ -69,6 +71,8 @@ npm run verify
 ```
 
 `scripts/prepare-public.mjs` 为两种构建生成暂存资源；`scripts/build.mjs` 将 Catalog 及所有声明源文件纳入构建输入指纹。Chrome 运行时只读取固定扩展 JSON，不运行 Node/npm、不下载远程 JavaScript，也不把完整工具包导入 Service Worker 主 bundle。
+
+`--check` 输出项目配置版本、构建选中的版本、输入路径和 SHA-256。生产构建回执也记录这组数据，发现版本不同会打印 `OFFICIAL_TOOL_SOURCE_DIFFERS`。确认本轮预期的工具升级已晋升并进入发行提交。原商店入口会对照最终 ZIP 与上一份送审 ZIP 的工具版本，拒绝回退或同版本改包。 [GrayDove 发布检查清单](../release/greydove/RELEASE-CHECKLIST.zh-CN.md#0-standard-商店包预检)
 
 `npm run dev` 复用现有 WXT 监听和发布队列：声明源码变化重新生成资源，目录结构变化先重新生成 public 再重启现有服务以刷新资源清单。无关 README/starter 事件不会吞掉有效更新；语法错误、缺文件和发布失败保留上一份就绪标记，其他静态资源的成功不能解除未修复的官方错误。已安装的旧工具仍保持原包，须在 UI 重新审阅并确认更新。
 

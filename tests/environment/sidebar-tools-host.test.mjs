@@ -2235,7 +2235,7 @@ test('own PC page denies a plain window message without its private click port',
   assert.equal(f.frame.contentWindow.sent.find(row=>row.requestId==='1').error.code,'E_USER_GESTURE_REQUIRED');
 });
 test('Video SVIP official opening reaches its gesture gate before generic tool dispatch',async t=>{
-  const tool=await officialToolFixture('video-svip');
+  const tool=JSON.parse(await readFile('projects/video-svip/video-svip.opendesk-tool.json','utf8'));
   const opened=[];
   const f=await hostFixture(t,{tool,store:new Map([[SIDEBAR_TOOL_STORE,[tool]]]),configureApi(api){
     api.tabs={create:async params=>{opened.push(params);}};
@@ -2247,12 +2247,10 @@ test('Video SVIP official opening reaches its gesture gate before generic tool d
   assert.deepEqual(opened,[]);
 });
 test('Video SVIP epoch revocation disconnects the DOM-reading watch before old signals can run',async t=>{
-  const tool=await officialToolFixture('video-svip');
-  const release=(await officialFixtures()).catalog.apps.find(row=>row.toolId===tool.id);
+  const tool=JSON.parse(await readFile('projects/video-svip/video-svip.opendesk-tool.json','utf8'));
   const epoch='svip-installed',store=new Map([
     [SIDEBAR_TOOL_STORE,[tool]],[SIDEBAR_TOOL_ENABLE_STORE,{[tool.id]:true}],
-    [TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:epoch}],
-    [MARKET_PROVENANCE_STORE,{[tool.id]:{marketId:release.id,version:release.version,sha256:release.sha256}}]
+    [TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:epoch}]
   ]);
   const page={status:'available',windowId:1,tabId:4,frameId:0,documentId:'svip-doc',
     url:'https://v.qq.com/x/cover/test/abc.html',origin:'https://v.qq.com'};
@@ -4152,6 +4150,36 @@ test('page.request quietly recovers an exhausted loading snapshot before exact-d
   assert.equal((await read('disabled-page')).ok,false);
   assert.equal(queries,before,'disabled apps cannot re-observe the current page');
   assert.equal(dispatches.length,1,'recovery never replays a previous dispatch');
+});
+
+test('page.request offers a direct host help link only for the current user scripts blocker',async t=>{
+  const tool=await compoundToolFixture();
+  const tab={id:7,windowId:1,active:true,status:'complete',url:'https://article.example/read'};
+  const target=createCurrentPageTarget({api:{windows:{getCurrent:async()=>({id:1})},
+    tabs:{query:async()=>[tab]},webNavigation:{getAllFrames:async()=>[
+      {frameId:0,documentId:'document',documentLifecycle:'active',url:tab.url}]}}});
+  t.after(()=>target.dispose());await target.ready;
+  let code='E_APP_PAGE_ACTIVATION_REQUIRED';
+  const f=await hostFixture(t,{tool,store:new Map([[SIDEBAR_TOOL_STORE,[tool]]]),target,
+    foundationClient:{async request(){
+      if(code)throw Object.assign(new Error(code),{code});
+      return {items:[],sources:[]};
+    }}});
+  const read=async id=>{f.ask('page.request',{operation:'toc.snapshot',payload:{}},id);
+    await settle(()=>f.frame.contentWindow.sent.some(row=>row.kind==='response'&&row.requestId===id));};
+  const help=f.view.fields['sidebar-tool-web-feature-help'];
+  await read('waiting');
+  assert.equal(help.hidden,false);
+  const url=new URL(help.data.href);
+  assert.equal(url.protocol,'chrome-extension:');
+  assert.equal(url.pathname,'/sidepanel.html');
+  assert.equal(url.searchParams.get('panel'),'web-features');
+  code='E_PERMISSION';await read('site-permission');
+  assert.equal(help.hidden,true);
+  code='E_USER_SCRIPTS_UNAVAILABLE';await read('unavailable');
+  assert.equal(help.hidden,false);
+  code=null;await read('recovered');
+  assert.equal(help.hidden,true);
 });
 
 test('currentPage.info quietly resolves a stale loading snapshot on every authorized read',async t=>{

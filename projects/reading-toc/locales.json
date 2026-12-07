@@ -57,9 +57,10 @@
       "externalKind": "广告 · 待审核",
       "externalTitle": "广告展示位",
       "externalDescription": "尚无经过审核的广告素材；当前不加载外部广告。",
-      "activationRequired": "网页目录待开启。请返回「扩展 → 网页功能设置」，按提示开启 Chrome 的「允许用户脚本」，然后选择「检查网页功能」。若目录还未出现，请保存网页内容后刷新网页。",
+      "activationRequired": "网页目录待开启。请通过侧栏的「网页功能帮助」检查 Chrome 是否允许用户脚本，再刷新阅读目录。",
+      "siteRestricted": "当前网页访问受限。请检查扩展的网站访问权限，再刷新阅读目录。",
       "installationRepair": "网页模块尚未安装完整或已变化。请返回扩展，重新导入阅读目录安装包并选择「核对并恢复网页模块」，完成后刷新目录。",
-      "pageReloadRequired": "网页仍使用上一次浏览器会话的目录模块，已暂停自动重试。请先保存草稿、等待当前操作结束，再刷新网页，目录会重新连接。"
+      "pageReloadRequired": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。"
     },
     "en": {
       "title": {
@@ -283,16 +284,20 @@
         "text": "No approved materials are available. No external ads are loaded."
       },
       "activationRequired": {
-        "source": "网页目录待开启。请返回「扩展 → 网页功能设置」，按提示开启 Chrome 的「允许用户脚本」，然后选择「检查网页功能」。若目录还未出现，请保存网页内容后刷新网页。",
-        "text": "The page outline is waiting for activation. Go to Extensions → Web feature settings, enable “Allow User Scripts” in Chrome if needed, then choose “Check web features”. If the outline still does not appear, save your work and reload the webpage."
+        "source": "网页目录待开启。请通过侧栏的「网页功能帮助」检查 Chrome 是否允许用户脚本，再刷新阅读目录。",
+        "text": "The page outline is waiting for activation. Open “Web feature help” in the sidebar to check Allow User Scripts, then refresh the outline."
+      },
+      "siteRestricted": {
+        "source": "当前网页访问受限。请检查扩展的网站访问权限，再刷新阅读目录。",
+        "text": "Access to this page is restricted. Check the extension’s site access, then refresh the outline."
       },
       "installationRepair": {
         "source": "网页模块尚未安装完整或已变化。请返回扩展，重新导入阅读目录安装包并选择「核对并恢复网页模块」，完成后刷新目录。",
         "text": "The companion page module is missing or has changed. Return to Extensions, import the Reading TOC package and choose “Verify and restore page module”, then refresh the outline."
       },
       "pageReloadRequired": {
-        "source": "网页仍使用上一次浏览器会话的目录模块，已暂停自动重试。请先保存草稿、等待当前操作结束，再刷新网页，目录会重新连接。",
-        "text": "This page still uses a contents module from an earlier browser session. Automatic retries are paused. Save drafts and wait for ongoing actions to finish, then reload the webpage to reconnect."
+        "source": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。",
+        "text": "The outline has not connected to this tab. Save your work and wait for ongoing actions to finish, then reload the webpage."
       }
     },
     "ja": {
@@ -517,16 +522,20 @@
         "text": "審査済みの広告素材はありません。現在、外部広告は読み込まれません。"
       },
       "activationRequired": {
-        "source": "网页目录待开启。请返回「扩展 → 网页功能设置」，按提示开启 Chrome 的「允许用户脚本」，然后选择「检查网页功能」。若目录还未出现，请保存网页内容后刷新网页。",
-        "text": "ページの目次は有効化待ちです。「拡張機能 → ウェブ機能の設定」に戻り、必要に応じて Chrome の「ユーザースクリプトを許可する」をオンにしてから、「ウェブ機能を確認」を選んでください。目次が表示されない場合は、作業を保存してページを再読み込みしてください。"
+        "source": "网页目录待开启。请通过侧栏的「网页功能帮助」检查 Chrome 是否允许用户脚本，再刷新阅读目录。",
+        "text": "ページの目次は有効化待ちです。サイドバーの「ウェブ機能ヘルプ」でユーザースクリプトの許可を確認してから、目次を更新してください。"
+      },
+      "siteRestricted": {
+        "source": "当前网页访问受限。请检查扩展的网站访问权限，再刷新阅读目录。",
+        "text": "このページへのアクセスは制限されています。拡張機能のサイトへのアクセス権を確認してから、目次を更新してください。"
       },
       "installationRepair": {
         "source": "网页模块尚未安装完整或已变化。请返回扩展，重新导入阅读目录安装包并选择「核对并恢复网页模块」，完成后刷新目录。",
         "text": "連携するページモジュールが未完了、または変更されています。拡張機能に戻り、目次パッケージを再度読み込んで「ページモジュールを確認して復元」を選択し、完了後に目次を更新してください。"
       },
       "pageReloadRequired": {
-        "source": "网页仍使用上一次浏览器会话的目录模块，已暂停自动重试。请先保存草稿、等待当前操作结束，再刷新网页，目录会重新连接。",
-        "text": "このページには前のブラウザーセッションの目次モジュールが残っています。自動再試行を停止しました。下書きを保存し、実行中の操作が終わってからページを再読み込みしてください。"
+        "source": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。",
+        "text": "このタブでは目次に接続できていません。作業内容を保存し、実行中の操作が終わってからページを再読み込みしてください。"
       }
     }
   }

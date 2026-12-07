@@ -1,6 +1,7 @@
 import {createPageUI} from '@opendesk/ui';
-import {cleanRules, readScope, resolveRules, RULES_KEY, saveScope, updateScope, validateRuleChange} from '../rules.js';
-import {createIyfReader, isIyfBufferNudge, isIyfPage, iyfMediaSelector, nextIyfEpisode} from './iyf-player.js';
+import {applyRuleChanges, canInheritDefaults, cleanRules, PLAYLIST_SCOPE, readScope, resolveRules, ruleSource, RULES_KEY, saveScope, sharedRuleKind, updateScope, validateRuleBatch, validateRuleChange} from '../rules.js';
+import {createPlaybackDiagnostics} from './diagnostics.js';
+import {createIyfIntroTracker, createIyfTimingCompatibility, createIyfReader, isIyfBufferNudge, isIyfOrdinaryPlaylist, isIyfPage, iyfMediaSelector, nextIyfEpisode} from './iyf-player.js';
 import {identifyLocalPlayer, nextLocalEpisode} from './local-player.js';
 import {createNextReceipt} from './next-receipt.js';
 import {createPlayer} from './player.js';
@@ -14,6 +15,9 @@ const sameBinding = (a, b) => a && b.state === 'ready' && a.media === b.media &&
 export default function main({assets} = {}) {
   const bridge = globalThis.OpenDeskAppPage;
   if (window.top !== window || !bridge) return {state: 'skipped'};
+  const iyf = isIyfPage(location.href);
+  const diagnostic = createPlaybackDiagnostics(window);
+  diagnostic?.(null, 'module-start', {site: iyf ? 'iyf' : 'fixture'});
   const owner = createPageUI({id: 'app.video-auto-skip', assets, baseStyles: false});
   owner.host.hidden = true;
   owner.host.style.setProperty('display', 'none', 'important');
@@ -24,30 +28,76 @@ export default function main({assets} = {}) {
   const nextReceipt = createNextReceipt({storage: bridge.storage, navigation: window.navigation,
     arrivalType: performance.getEntriesByType('navigation')[0]?.type});
   const loading = new WeakSet();
-  const iyf = isIyfPage(location.href);
-  const readIyf = iyf && createIyfReader(document);
+  const iyfIntro = iyf && createIyfIntroTracker(document);
+  const readIyf = iyf && createIyfReader(document, iyfIntro.read);
+  const readTimingCompatibility = iyf && createIyfTimingCompatibility(performance, crypto.subtle);
+  const ruleContext = async (own, checkGroups = true) => {
+    if (!iyf) return own.context;
+    const groups = checkGroups ? await readTimingCompatibility(own) : {};
+    return {...own.context, ...groups, iyfPlaylist: isIyfOrdinaryPlaylist(own)};
+  };
+  const hasGroupedRules = (data, own) => {
+    const work = data.series[own.context.seriesKey];
+    return work?.intros || work?.outros;
+  };
   const readPlayer = () => iyf ? readIyf(location.href) : identifyLocalPlayer(document, location.href);
   const isCurrent = own => !closed && own && !loading.has(own.media) && sameBinding(own, readPlayer());
   const selectNext = iyf ? nextIyfEpisode : nextLocalEpisode;
   const player = createPlayer({
     getBinding: () => isCurrent(binding) ? binding : null,
+    isSaving: () => writingRules,
+    siteOwnsNext: iyf,
     acceptBufferNudge: iyf ? isIyfBufferNudge : undefined,
-    onOutroDecision: entry => console.debug('[连播助手][片尾]', JSON.stringify(entry)),
+    readNativeIntro: iyf ? iyfIntro.read : undefined,
+    // The iYF HLS player can buffer past five seconds after an automatic seek.
+    automaticSeekTimeoutMs: iyf ? 10000 : undefined,
+    onDiagnostic: diagnostic,
     onStatus({state, action}) {
       if (state !== 'ready' || action?.state !== 'confirmed' ||
           (action.kind !== 'intro' && action.kind !== 'outro') || action.id === lastNotifiedSkip) return;
       lastNotifiedSkip = action.id;
-      owner.toast({message: '连播助手：已跳过' + (action.kind === 'intro' ? '片头' : '片尾'), variant: 'success'});
+      let receipt;
+      try {
+        receipt = owner.toast({message: '连播助手：已跳过' + (action.kind === 'intro' ? '片头' : '片尾'), variant: 'success'});
+      } finally {
+        diagnostic?.(binding, 'toast', {kind: action.kind, id: action.id, shown: receipt?.shown === true});
+      }
     },
     async authorize(own) {
-      if (writingRules || !isCurrent(own)) return null;
+      if (writingRules || !isCurrent(own)) {
+        diagnostic?.(own, 'rules', {state: writingRules ? 'save-pending' : 'binding-changed'}, {dedupe: true});
+        return null;
+      }
       // The app bridge checks the live installation, permission and precise document on each read.
-      const {value} = await bridge.storage.get({key: RULES_KEY});
+      let saved;
+      try { saved = await bridge.storage.get({key: RULES_KEY}); }
+      catch (error) {
+        diagnostic?.(own, 'rules', {state: 'storage-read-failed'}, {dedupe: true});
+        throw error;
+      }
       if (writingRules || binding !== own || !isCurrent(own)) return null;
-      const data = cleanRules(value);
-      const rules = resolveRules(data, own.context);
-      return {...rules, outroSource: Object.hasOwn(readScope(data, own.context, 'episode'), 'outro') ? 'episode' :
-        Object.hasOwn(rules, 'outro') ? 'series' : 'none'};
+      let data;
+      try { data = cleanRules(saved.value); }
+      catch (error) {
+        diagnostic?.(own, 'rules', {state: 'invalid-stored-rules'}, {dedupe: true});
+        throw error;
+      }
+      const grouped = hasGroupedRules(data, own);
+      const playlist = readScope(data, own.context, PLAYLIST_SCOPE);
+      const context = grouped || Object.keys(playlist).length ? await ruleContext(own, Boolean(grouped)) : own.context;
+      if (writingRules || binding !== own || !isCurrent(own)) return null;
+      const rules = resolveRules(data, context);
+      const defaults = readScope(data, own.context, 'series');
+      const inheritance = canInheritDefaults(own.context);
+      const resolved = kind => {
+        const source = ruleSource(data, context, kind);
+        const reason = source !== 'none' ? undefined : Object.hasOwn(playlist, kind) ? 'playlist-membership-unconfirmed'
+          : !inheritance && Object.hasOwn(defaults, kind) ? 'unverified-series-default' : 'no-saved-rule';
+        return {source, reason, rule: rules[kind]};
+      };
+      const intro = resolved('intro'), outro = resolved('outro');
+      diagnostic?.(own, 'rules', {state: 'read', policy: inheritance ? 'series-defaults' : context.iyfPlaylist ? 'playlist' : context.introGroup ? 'intro-group' : context.outroGroup ? 'outro-group' : 'episode-only', intro, outro}, {dedupe: true});
+      return {...rules, introSource: intro.source, outroSource: outro.source};
     },
     selectNext,
     async navigate(own, target, canDispatch) {
@@ -100,8 +150,12 @@ export default function main({assets} = {}) {
     }, stop);
   }
 
-  async function saveRules(own, {scope, rules, ifMatch}) {
-    if (writingRules || !['series', 'episode'].includes(scope) || typeof ifMatch !== 'string') return {state: 'rejected'};
+  async function saveRules(own, {scope, rules, ifMatch, introGroup, outroGroup, changes}) {
+    const batch = changes !== undefined;
+    const kind = sharedRuleKind(scope);
+    if (writingRules || typeof ifMatch !== 'string' ||
+        (!batch && !kind && !['series', 'episode'].includes(scope))) return {state: 'rejected'};
+    if (batch && (!Array.isArray(changes) || !changes.length)) return {state: 'invalid'};
     writingRules = true;
     player.refresh(); // A save cannot authorize events queued under the previous rules.
     try {
@@ -109,13 +163,24 @@ export default function main({assets} = {}) {
       if (binding !== own || !isCurrent(own)) return {state: 'binding-changed'};
       if (before.etag !== ifMatch) return {state: 'conflict'};
       const saved = cleanRules(before.value);
-      if (scope !== saveScope(saved, own.context)) return {state: 'rejected'};
-      let next;
-      try { next = updateScope(saved, own.context, scope, rules); }
-      catch { return {state: 'invalid'}; }
-      if (validateRuleChange(saved, next, own.context, scope, own.media.duration)) {
-        return {state: 'invalid'};
+      const grouped = batch ? changes.some(change => sharedRuleKind(change?.scope)) : kind;
+      const checkGroups = Boolean(grouped || hasGroupedRules(saved, own));
+      const playlist = batch && changes.some(change => change?.scope === PLAYLIST_SCOPE);
+      const context = checkGroups || playlist || Object.keys(readScope(saved, own.context, PLAYLIST_SCOPE)).length
+        ? await ruleContext(own, checkGroups) : own.context;
+      if (binding !== own || !isCurrent(own)) return {state: 'binding-changed'};
+      if (!batch) {
+        const group = kind && context[kind + 'Group'];
+        if (kind ? !group || (kind === 'intro' ? introGroup : outroGroup) !== group
+          : scope !== saveScope(saved, context)) return {state: 'rejected'};
       }
+      let next;
+      try { next = batch ? applyRuleChanges(saved, context, changes) : updateScope(saved, context, scope, rules); }
+      catch (error) { return {state: error?.code === 'E_RULE_SCOPE' ? 'rejected' : 'invalid'}; }
+      const duration = own.media.duration;
+      const problem = batch ? validateRuleBatch(saved, next, context, changes, duration)
+        : validateRuleChange(saved, next, context, scope, duration);
+      if (problem) return {state: 'invalid'};
       const receipt = await bridge.storage.set({key: RULES_KEY, value: next, ifMatch});
       if (receipt?.saved !== true) return receipt;
       // Title metadata is non-authoritative: its failure cannot roll back or
@@ -127,15 +192,18 @@ export default function main({assets} = {}) {
       if (['E_HOST_STORAGE_QUOTA', 'E_TOOL_DATA_LIMIT', 'E_TOOL_LIMIT'].includes(error?.code)) return {state: 'quota'};
       return {state: 'unknown'};
     } finally {
-      player.refresh();
       writingRules = false;
+      player.refresh();
     }
   }
 
   function sync() {
     if (closed) return {state: 'unavailable', reason: '网页模块已停止。'};
+    if (iyf) iyfIntro.observe(location.href);
     const observed = readPlayer();
     const ready = observed.state === 'ready' && !loading.has(observed.media);
+    diagnostic?.(null, 'binding', {state: ready ? 'ready' : observed.state === 'ready' ? 'loading' : observed.state,
+      ...(!ready && observed.reason && {reason: observed.reason})}, {dedupe: true});
     if (!ready || !sameBinding(binding, observed)) {
       // Discard the old action binding immediately. Restore draft ownership only
       // if this document can identify the exact same player, source and episode.
@@ -165,14 +233,22 @@ export default function main({assets} = {}) {
       reason: observed.reason ?? '正片正在换源。'};
   }
 
-  function withViewport(snapshot) {
+  async function withViewport(snapshot) {
     if (snapshot.state !== 'ready' || !binding) return snapshot;
     // Viewport position is only a sidebar hint. Playback and authorization
     // still use the exact media binding even when the user scrolls away.
-    const rect = binding.media.getBoundingClientRect();
+    const own = binding;
+    const duration = own.media.duration;
+    const context = await ruleContext(own);
+    const pausedRules = await player.observePausedRules(own);
+    const latest = player.snapshot();
+    if (binding !== own || !isCurrent(own) || latest.state !== 'ready' || latest.binding !== own.id) return sync();
+    if (!Object.is(duration, own.media.duration)) return {...sync(), draftTarget: draftTarget.id};
+    const rect = own.media.getBoundingClientRect();
     const offscreen = rect.width > 0 && rect.height > 0 &&
       (rect.bottom <= 0 || rect.right <= 0 || rect.top >= window.innerHeight || rect.left >= window.innerWidth);
-    return {...snapshot, offscreen, draftTarget: draftTarget.id};
+    if (pausedRules) latest.playbackRecord.rules = pausedRules;
+    return {...snapshot, ...latest, context, offscreen, draftTarget: draftTarget.id};
   }
 
   function mediaLifecycle(event) {
@@ -182,7 +258,11 @@ export default function main({assets} = {}) {
     if (event.type === 'loadedmetadata') loading.delete(media);
     else {
       loading.add(media);
-      if (iyf) readIyf.invalidate(media);
+      if (iyf) {
+        readTimingCompatibility.invalidate(media);
+        iyfIntro.mediaEvent(event.type, media, location.href);
+        readIyf.invalidate(media);
+      }
     }
     sync();
   }
@@ -191,8 +271,16 @@ export default function main({assets} = {}) {
   const mediaEvents = ['emptied', 'loadstart', 'loadedmetadata', 'abort', 'error'];
   const pageEvents = ['popstate', 'hashchange'];
   const observeIyfMotion = event => {
-    if (event.isTrusted && event.target === binding?.media && !loading.has(event.target)) readPlayer();
+    if (!event.isTrusted || loading.has(event.target)) return;
+    if (event.target === binding?.media) readPlayer();
+    else if (!binding && event.target.matches?.(iyfMediaSelector)) sync();
   };
+  const observeIyfStartup = event => {
+    if (event.isTrusted && event.target.matches?.(iyfMediaSelector)) {
+      iyfIntro.mediaEvent(event.type, event.target, location.href);
+    }
+  };
+  const observeIyfInput = event => { if (event.isTrusted) iyfIntro.userInput(event); };
   function dispose() {
     if (closed) return;
     closed = true;
@@ -207,6 +295,8 @@ export default function main({assets} = {}) {
     for (const event of pageEvents) window.removeEventListener(event, sync);
     if (iyf) {
       document.removeEventListener('timeupdate', observeIyfMotion, true);
+      for (const type of ['seeking', 'pause']) document.removeEventListener(type, observeIyfStartup, true);
+      for (const type of ['pointerdown', 'keydown']) document.removeEventListener(type, observeIyfInput, true);
       window.navigation?.removeEventListener('currententrychange', sync);
     }
     window.removeEventListener('pagehide', dispose);
@@ -221,6 +311,8 @@ export default function main({assets} = {}) {
     for (const event of pageEvents) window.addEventListener(event, sync);
     if (iyf) {
       document.addEventListener('timeupdate', observeIyfMotion, true);
+      for (const type of ['seeking', 'pause']) document.addEventListener(type, observeIyfStartup, true);
+      for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, observeIyfInput, true);
       window.navigation?.addEventListener('currententrychange', sync);
     }
     window.addEventListener('pagehide', dispose, {once: true});
@@ -233,9 +325,9 @@ export default function main({assets} = {}) {
       if (operation === 'video.preview' || operation === 'video.undo') {
         if (!active || typeof payload.requestId !== 'string' || !/^[0-9a-f]{32}$/.test(payload.requestId)) return snapshot;
         const expected = {requestId: payload.requestId, mediaRevision: payload.mediaRevision, duration: payload.duration};
-        if (operation === 'video.undo') return player.undo(payload.binding, {...expected, actionId: payload.actionId});
+        if (operation === 'video.undo') return player.undo(payload.binding, {...expected, actionId: payload.actionId}).then(withViewport);
         const intent = ['outro', 'return'].includes(payload.intent) ? payload.intent : undefined;
-        return player.preview(payload.binding, {...expected, seconds: payload.seconds, intent});
+        return player.preview(payload.binding, {...expected, seconds: payload.seconds, intent}).then(withViewport);
       }
       throw new Error('Unsupported video operation');
     });

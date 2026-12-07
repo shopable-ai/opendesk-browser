@@ -20,7 +20,7 @@ const baseConfig={namespace,enabled:true,grantId:'grant-one',providerId:'provide
   url:'https://provider.example',credential:'private-credential',tasks:[]};
 
 function fixture({request=baseRequest,run=baseRun,result=baseResult,suspendAck=false,
-  remoteCancelled=true,loseReceiptOnce=false}={}){
+  remoteCancelled=true,loseReceiptOnce=false,mismatchedReceiptDigest=false}={}){
   let db=new Map();const messages=[],posts=[],fenceObservations=[],cancelObservations=[];
   const store=(name,key,value)=>{if(value!==null)db.set(name+':'+key,structuredClone(value));};
   store('frameworkKV','cloud:config',baseConfig);
@@ -64,13 +64,19 @@ function fixture({request=baseRequest,run=baseRun,result=baseResult,suspendAck=f
         assert.deepEqual(posts.at(-1).body.result,{visibility:'status-only',
           state:'completed',retirementState:'released'});
         if(loseReceiptOnce){loseReceiptOnce=false;throw TypeError('Receipt persisted remotely; reply lost');}
-        return new Response(JSON.stringify({receiptId:'status-receipt',digest:await digest(JSON.parse(options.body))}),
+        const receiptDigest=await digest(JSON.parse(options.body));
+        const digestForReply=mismatchedReceiptDigest
+          ? (receiptDigest[0]==='0'?'1':'0')+receiptDigest.slice(1)
+          : receiptDigest;
+        return new Response(JSON.stringify({receiptId:'status-receipt',digest:digestForReply}),
           {status:200,headers:{'Content-Type':'application/json'}});
       }
       throw Error('Unexpected Provider call '+url);
     }
   });
-  return {service,storage,read,messages,posts,fenceObservations,cancelObservations};
+  return {service,storage,read,messages,posts,fenceObservations,cancelObservations,
+    allowSuspend:()=>{suspendAck=true;},
+    restoreReceiptDigest:()=>{mismatchedReceiptDigest=false;}};
 }
 
 test('only matching original terminal released Run + Result can prove a cloud outcome',()=>{
@@ -100,6 +106,32 @@ test('Provider acknowledgement is distinguished from local-only Stop without del
   assert.equal(f.read('frameworkKV','cloud:config').remoteSuspension,'confirmed');
   assert.deepEqual(f.read('results',ref.resultId),baseResult);
   assert.equal(f.read('frameworkKV','cloud:request:'+requestId).state,'finished');
+});
+
+test('offline pause recovers ACK for the original pairing and rejects a stale hosting decision',async()=>{
+  const f=fixture();
+  const initial=await f.service.cloudStatus({},{});
+  assert.equal(initial.controlTarget.grantId,'grant-one');
+  assert.equal(JSON.stringify(initial.controlTarget).includes(baseConfig.credential),false);
+  for(const method of ['cloudStop','cloudUnpair']){
+    await assert.rejects(f.service[method]({expectedTarget:{...initial.controlTarget,grantId:'other'}},{}),
+      error=>error.code==='E_CLOUD_FENCED');
+  }
+  assert.equal(f.read('frameworkKV','cloud:config').enabled,true);
+  assert.deepEqual(f.posts,[]);
+
+  const stopped=await f.service.cloudStop({expectedTarget:initial.controlTarget},{});
+  assert.equal(stopped.remoteSuspension,'pending');
+  f.allowSuspend();
+  await f.service.retrySuspension();
+  await f.service.retrySuspension();
+  const recovered=await f.service.cloudStatus({},{});
+  assert.equal(recovered.remoteSuspension,'confirmed');
+  assert.equal(recovered.enabled,false);
+  assert.equal(recovered.controlTarget.grantId,initial.controlTarget.grantId);
+  assert.deepEqual(f.posts.map(post=>post.body),[{grantId:'grant-one'},{grantId:'grant-one'}]);
+  assert.deepEqual(f.read('runs',ref.runId),baseRun);
+  assert.deepEqual(f.read('results',ref.resultId),baseResult);
 });
 
 test('hosting Stop preserves original released Result before receipt acknowledgement',async()=>{
@@ -251,6 +283,33 @@ test('lost receipt acknowledgement retries only the same receipt without Run or 
   const receipts=f.posts.filter(p=>p.url.endsWith('/v1/receipt'));
   assert.equal(receipts.length,2);assert.deepEqual(receipts[0].body,receipts[1].body);
   assert.equal(f.read('frameworkKV','cloud:request:'+requestId).delivery.state,'confirmed');
+  assert.deepEqual(f.read('runs',ref.runId),baseRun);
+  assert.deepEqual(f.read('results',ref.resultId),baseResult);
+  assert.deepEqual(f.messages,[]);
+  assert.ok(f.posts.every(p=>/\/v1\/(reconcile|receipt)$/.test(p.url)));
+});
+
+test('a mismatched receipt digest stays pending and only the original receipt is retried',async()=>{
+  const f=fixture({mismatchedReceiptDigest:true});
+  const requestKey='cloud:request:'+requestId;
+  for(let attempt=0;attempt<2;attempt++){
+    await assert.rejects(f.service.reconcile(),{code:'E_RECEIPT'});
+    const row=f.read('frameworkKV',requestKey);
+    assert.equal(row.delivery.state,'pending');
+    assert.equal(row.receipt,undefined);
+    assert.deepEqual(row.runRef,ref);
+  }
+
+  f.restoreReceiptDigest();
+  await f.service.reconcile();
+  const receipts=f.posts.filter(p=>p.url.endsWith('/v1/receipt'));
+  assert.equal(receipts.length,3);
+  assert.deepEqual(receipts[1].body,receipts[0].body);
+  assert.deepEqual(receipts[2].body,receipts[0].body);
+  assert.equal(receipts[0].body.receiptKey,ref.resultId);
+  const confirmed=f.read('frameworkKV',requestKey);
+  assert.equal(confirmed.delivery.state,'confirmed');
+  assert.deepEqual(confirmed.receipt,{receiptId:'status-receipt',digest:await digest(receipts[0].body)});
   assert.deepEqual(f.read('runs',ref.runId),baseRun);
   assert.deepEqual(f.read('results',ref.resultId),baseResult);
   assert.deepEqual(f.messages,[]);

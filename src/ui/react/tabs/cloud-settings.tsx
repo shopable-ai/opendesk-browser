@@ -8,22 +8,21 @@ function trusted(event,callback,...args){
     callback(...args);
 }
 
-function closeOnEscape(event,summary,onClose){
+function closeOnEscape(event,onClose){
   if(event.nativeEvent?.isTrusted!==true||event.key!=='Escape')return false;
   event.preventDefault();
   event.stopPropagation();
   onClose();
-  summary.current?.focus({preventScroll:true});
   return true;
 }
 
 // Controlled fields are projections of the existing Cloud Controller, including
 // the short-lived pairing code. This component has no storage or Host access.
-export function CloudPairingSettings({model={},open=false,onOpenChange=()=>{}}){
+export function CloudPairingSettings({model={},open=false,opener,onOpenChange=()=>{}}){
   const summary=React.useRef(null),busy=Boolean(model.busy);
   const address=React.useRef(null),wasOpen=React.useRef(false);
   React.useLayoutEffect(()=>{
-    if(open&&!wasOpen.current)address.current?.focus({preventScroll:true});
+    if(open&&!wasOpen.current)address.current?.focus();
     wasOpen.current=open;
   },[open]);
   return <details id="cloud-hosting" className="task-scope-panel od-disclosure"
@@ -32,7 +31,12 @@ export function CloudPairingSettings({model={},open=false,onOpenChange=()=>{}}){
       if(next!==open)onOpenChange(next);
       if(!next&&model.pairingCode)model.onField?.('pairingCode','');
     }}
-    onKeyDown={event=>closeOnEscape(event,summary,()=>onOpenChange(false))}>
+    onKeyDown={event=>closeOnEscape(event,()=>{
+      const trigger=opener?.current;
+      onOpenChange(false);
+      const focusTarget=trigger?.getClientRects().length?trigger:summary.current;
+      focusTarget?.focus();
+    })}>
     <summary ref={summary}>连接设置与解除配对</summary>
     <p className="hint">当前状态：<span id="cloud-brief" className="cloud-status-brief">
       {model.brief??'未配对'}
@@ -126,7 +130,10 @@ export function CloudClientCredentials({model={}}){
       if(!event.currentTarget.open)model.onDismissToken?.();
     }}
     onKeyDown={event=>{
-      if(closeOnEscape(event,summary,()=>setOpen(false))&&hasToken)trusted(event,model.onDismissToken);
+      if(closeOnEscape(event,()=>{
+        setOpen(false);
+        summary.current?.focus({preventScroll:true});
+      })&&hasToken)trusted(event,model.onDismissToken);
     }}>
     <summary ref={summary}>外部应用授权{' '}
       <span id="cloud-clients-count" className="hint">

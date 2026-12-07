@@ -65,6 +65,10 @@ const sizeReport=summarizePackageResources({mode,status:'passed',bundleModules,r
 await writeFile(`${evidence}/build-${outputLabel}.json`, JSON.stringify({mode, attemptId, builder: 'WXT0.21.4/Vite7.3.6/Rollup', status: 'passed', cwd: process.cwd(), sourceInputs: inputsBefore, sourceDriftDuringBuild, bundleModules, sizeReport, report}, null, 2) + '\n');
 await writeFile(`${evidence}/build-${outputLabel}-latest.json`,JSON.stringify({status:'passed',mode,attemptId,receipt:`build-${outputLabel}.json`,packageHash:report.packageHash})+'\n');
 console.log(JSON.stringify({mode, edition, builder: 'wxt', status: 'passed', packageHash: report.packageHash, assets: report.files.length}));
+for(const tool of report.officialTools??[]){
+  if(tool.sourceVersion!==tool.bundledVersion)
+    console.warn(`OFFICIAL_TOOL_SOURCE_DIFFERS ${tool.id}: source=${tool.sourceVersion}, bundled=${tool.bundledVersion} (${tool.input})`);
+}
 for(const row of sizeReport.resources.filter(row=>['critical','watch'].includes(row.risk)))
   console.warn(`BUILD_SIZE_${row.risk.toUpperCase()} ${row.path}: ${row.bytes}/${row.budgetBytes}; remaining=${row.remainingBytes}`);
 for(const path of sizeReport.reviewRequired){

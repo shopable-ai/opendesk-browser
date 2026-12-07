@@ -101,6 +101,10 @@ git diff -- <owner>/
 
 ## 官方离线发行与日常开发扩展
 
+发布 Browser 前运行 `node scripts/build-official-tools.mjs --check`。核对本次要发布的每个工具的 `sourceVersion`、`bundledVersion`、输入路径和 SHA-256；如果预期版本仍只在源码或 `artifacts/`，先在工具项目完成定向测试并晋升唯一正式 JSON，再把该文件和配套固定源码纳入发行提交。本地包与 Browser 内置不是同一个发行入口，只有 `official-tools/catalog.json` 已登记的项目才随 Browser 分发。
+
+WXT 自动把选中的正式 JSON 原样写入 `dist/production/official-tools/`；没有正式包的源码项目沿用现有打包方式。交付时以最终 ZIP 及其构建回执为准，从中核对准备更新的工具 ID、版本和 SHA-256。商店版走 [GrayDove 发布检查清单](../../../docs/release/greydove/RELEASE-CHECKLIST.zh-CN.md#0-standard-商店包预检)。已有安装从「扩展」中的更新入口审阅新版。
+
 ```bash
 node scripts/build-official-tools.mjs --out artifacts/official-tools-release
 npm run check

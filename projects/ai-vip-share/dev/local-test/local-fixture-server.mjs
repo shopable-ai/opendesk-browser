@@ -25,6 +25,7 @@ const SESSION_COOKIE_NAME='opendesk_fixture_session';
 const CONTEXT_COOKIE_NAME='opendesk_fixture_context';
 const SESSION_TARGET='http://127.0.0.1:7898/session/';
 const MANUAL_SESSION_TARGET='http://127.0.0.1:7904/manual-session/';
+export const MANUAL_MEMBER_SCENARIOS=Object.freeze(['guest','query-failed','expired','missing-assignment']);
 const SHARED_ACCOUNTS=Object.freeze([
   {id:'shared-a',label:'公司共享账号 A',displayNameMasked:'a***@fixture.test'},
   {id:'shared-b',label:'公司共享账号 B',displayNameMasked:'b***@fixture.test'}
@@ -88,7 +89,8 @@ function readExpiredRedemption(value,currentTime){
 
 /** Start with a private in-memory ledger. Keep the server alive across sidebar/reload tests. */
 export function createLocalFixture({sessionTarget=SESSION_TARGET,cookieSource=null,proxyPort=7897,proxyKind='http',now=Date.now,extensionOrigin=null,
-  voucherAssignments=DEMO_ASSIGNMENTS,sessionLifetimeMs=3600000,expiredRedemption=null,
+  voucherAssignments=DEMO_ASSIGNMENTS,sessionLifetimeMs=3600000,expiredRedemption=null,dropFirstRedemptionReceipt=false,
+  manualMemberScenario=null,
   getMemberState=()=>({account:{state:'bound',id:ACCOUNT_ID,displayNameMasked:DISPLAY_NAME},entitlements:[]}),
   // Test-only revocation policy, checked for both delivery and every target-page visit.
   isSharedAccessAllowed=()=>true}={}){
@@ -97,6 +99,11 @@ export function createLocalFixture({sessionTarget=SESSION_TARGET,cookieSource=nu
     throw Error('sessionTarget must be an exact supported loopback session URL');
   const sessionPath=new URL(sessionTarget).pathname;
   const manual=sessionTarget===MANUAL_SESSION_TARGET;
+  if(typeof dropFirstRedemptionReceipt!=='boolean'||(dropFirstRedemptionReceipt&&!manual))
+    throw Error('First redemption receipt loss is only available for the manual fixture');
+  if(manualMemberScenario!==null&&(!manual||dropFirstRedemptionReceipt||!MANUAL_MEMBER_SCENARIOS.includes(manualMemberScenario)))
+    throw Error('Member scenario requires a read-only manual fixture');
+  let dropNextRedemptionReceipt=dropFirstRedemptionReceipt;
   const cookieNames=manual?['opendesk_manual_session','opendesk_manual_context']:[SESSION_COOKIE_NAME,CONTEXT_COOKIE_NAME];
   const allocationFeature=manual?'local-manual-session':'local-managed-proxy';
   if(!Number.isInteger(proxyPort)||proxyPort<1||proxyPort>65535)throw Error('proxyPort out of range');
@@ -212,6 +219,23 @@ export function createLocalFixture({sessionTarget=SESSION_TARGET,cookieSource=nu
             .map(key=>[key,cookie[key]]))))}:{displayNameMasked,targetUrl:sessionTarget,
         cookieScope:cookieNames.map(name=>({name,path:sessionPath}))})}))}}:{})};
   };
+  const sendMember=res=>{
+    if(manualMemberScenario==='query-failed'){
+      json(res,503,{error:'E_SIMULATED_QUERY_FAILURE'});return;
+    }
+    if(!manualMemberScenario){json(res,200,member());return;}
+    const serverNow=now(),guest=manualMemberScenario==='guest';
+    const snapshot={schemaVersion:1,serverNow,account:guest?{state:'guest'}:getMemberState().account,
+      entitlements:[],redemptions:[]};
+    if(!guest){
+      const expired=manualMemberScenario==='expired';
+      snapshot.entitlements=[{type:'time',status:expired?'expired':'active',title:'合成会员权益',
+        expiresAt:serverNow+(expired?-86400000:86400000)}];
+      if(!expired)snapshot.redemptions=[{redemptionId:'manual-missing-assignment',skuTitle:'合成会员权益',
+        redeemedAt:serverNow-3600000,status:'redeemed'}];
+    }
+    json(res,200,snapshot);
+  };
   const server=http.createServer(async(req,res)=>{
     try{
     const path=(req.url||'').split('?')[0];
@@ -268,7 +292,10 @@ export function createLocalFixture({sessionTarget=SESSION_TARGET,cookieSource=nu
     if(req.headers[TEST_HEADER]!=='1'){
       json(res,403,{error:'E_LOCAL_TEST_HEADER_REQUIRED',help:`send ${TEST_HEADER}: 1 with test API requests`});return;
     }
-    if(req.method==='GET'&&path==='/api/member'){json(res,200,member());return;}
+    if(manualMemberScenario&&path!=='/api/member'){
+      json(res,403,{error:'E_READ_ONLY_FIXTURE'});return;
+    }
+    if(req.method==='GET'&&path==='/api/member'){sendMember(res);return;}
     if(req.method==='GET'&&path==='/api/fixture/verify-delay'){
       json(res,200,getVerificationState());return;
     }
@@ -280,7 +307,7 @@ export function createLocalFixture({sessionTarget=SESSION_TARGET,cookieSource=nu
     if(req.url==='/api/member'&&cookieSource===null){
       if(req.headers.origin!==extensionOrigin){json(res,403,{error:'E_BROWSER_ORIGIN_DISABLED'});return;}
       if(Object.keys(data).length){json(res,400,{error:'E_MEMBER_FIELDS'});return;}
-      json(res,200,member());return;
+      sendMember(res);return;
     }
     if(path==='/api/fixture/verify-delay'){
       try{
@@ -347,7 +374,9 @@ export function createLocalFixture({sessionTarget=SESSION_TARGET,cookieSource=nu
               '仅限本机 HTTP 127.0.0.1:7897；演示权益，不是付费会员'}]};
       ledger.set(idempotencyKey,{previewId,code:pre.code,sharedAccountId,receipt,...(source?{sourceRevision:source.revision}:{})});
       previews.delete(previewId);
-      if(req.headers['x-fixture-drop-ack']==='1'){
+      const dropReceipt=dropNextRedemptionReceipt||req.headers['x-fixture-drop-ack']==='1';
+      dropNextRedemptionReceipt=false;
+      if(dropReceipt){
         // Deliberately emulate a lost receipt AFTER applying a single mock effect.
         json(res,504,{error:'E_SIMULATED_ACK_LOSS',note:'Query /api/status. Do NOT retry POST.'});return;
       }

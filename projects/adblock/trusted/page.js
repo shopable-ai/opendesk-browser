@@ -5,6 +5,7 @@ import {ADBLOCK_STORE,ADBLOCK_PAGE_PROTOCOL,adblockHost} from './policy.js';
 import {ADBLOCK_COSMETIC_HOSTS,createAdblockCosmeticController} from './cosmetic.js';
 import {ADBLOCK_COSMETIC_STORE,validCosmeticSelector} from './cosmetic-policy.js';
 import {createAdblockElementPicker} from './picker.js';
+import {watchIyfPlayer} from './iyf-page.js';
 
 const SLOT='__opendeskAdblockCosmeticsV1';
 const keys=[SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_ENABLE_STORE,
@@ -17,6 +18,9 @@ export function initAdblockCosmetics({api=globalThis.chrome,doc=globalThis.docum
   let runtimeId;
   try{runtimeId=api.runtime.id;}catch{return null;}
   if(!runtimeId)return null;
+  const iyf=watchIyfPlayer({api,doc,win});
+  const routeSource=win.navigation??win;
+  const routeEvent=win.navigation?'currententrychange':'popstate';
   const controller=createAdblockCosmeticController({document:doc,location:win.location});
   const deadlines=new Set();
   let disposed=false,paused=false,generation=0;
@@ -77,6 +81,8 @@ export function initAdblockCosmetics({api=globalThis.chrome,doc=globalThis.docum
   async function refresh(){
     if(!current()){dispose();return;}
     if(paused)return;
+    // Re-evaluate fixed IYF CSS on same-document navigation, before policy IO.
+    if(iyf)apply();
     const token=++generation,href=win.location.href;
     let expired=false;
     const timeout=win.setTimeout(()=>{
@@ -103,7 +109,7 @@ export function initAdblockCosmetics({api=globalThis.chrome,doc=globalThis.docum
   const storageChanged=(changes,area)=>{
     if(area!=='local')return;
     if(keys.some(key=>key!==ADBLOCK_COSMETIC_STORE&&Object.hasOwn(changes,key))){
-      invalidate();return;
+      iyf?.invalidate();invalidate();return;
     }
     // A confirmed cosmetic write should not erase the temporary CSS while
     // the click's acknowledgement and readback are still in flight.
@@ -138,7 +144,7 @@ export function initAdblockCosmetics({api=globalThis.chrome,doc=globalThis.docum
         inspection:counts.map(item=>({...item,visible:temporarilyVisible.has(item.selector)}))});
       return false;
     }
-    if(value.type==='invalidate')invalidate();
+    if(value.type==='invalidate'){iyf?.invalidate();invalidate();}
     if(value.type==='cancel-pick')picker.cancel('切换标签页后已退出选择模式');
     if(value.type==='start-pick'&&value.host===adblockHost(win.location?.href,{asUrl:true})){
       const ok=latest.enabled===true&&picker.begin();
@@ -155,18 +161,20 @@ export function initAdblockCosmetics({api=globalThis.chrome,doc=globalThis.docum
     api.storage.onChanged.removeListener(storageChanged);
     api.runtime.onMessage?.removeListener(message);
     win.removeEventListener('pagehide',pagehide);win.removeEventListener('pageshow',pageshow);
+    if(iyf)routeSource.removeEventListener(routeEvent,refresh);
     doc.removeEventListener('DOMContentLoaded',invalidate);
-    picker.dispose();clearPreview();temporarilyVisible.clear();controller.dispose();
+    iyf?.dispose();picker.dispose();clearPreview();temporarilyVisible.clear();controller.dispose();
     if(win[SLOT]===instance)delete win[SLOT];
   }
   // Existing fixed-site rules re-check frequently; other sites get local
   // storage invalidation and a slower fail-closed backstop.
   const timer=win.setInterval(()=>{void refresh();},
     ADBLOCK_COSMETIC_HOSTS.includes(adblockHost(win.location?.href,{asUrl:true}))?5000:30000);
-  const instance={refresh,dispose};win[SLOT]=instance;
+  const instance={refresh,dispose,get iyfReceipt(){return iyf?.receipt??null;}};win[SLOT]=instance;
   api.storage.onChanged.addListener(storageChanged);
   api.runtime.onMessage?.addListener(message);
   win.addEventListener('pagehide',pagehide);win.addEventListener('pageshow',pageshow);
+  if(iyf)routeSource.addEventListener(routeEvent,refresh);
   doc.addEventListener('DOMContentLoaded',invalidate,{once:true});
   void refresh();
   return instance;

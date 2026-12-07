@@ -129,6 +129,25 @@ export async function buildOfficialTools(outputRoot,{root=REPOSITORY_ROOT}={}){
   const result=await createOfficialToolResources({root});
   await writeOfficialToolResources(result,outputRoot);return result;
 }
+export async function officialToolVersionReport({catalog,sourceInputs},{root=REPOSITORY_ROOT}={}){
+  root=await realpath(root);
+  const sources=await readOfficialSources(root);
+  const inputs=new Set(sourceInputs.map(row=>row.path));
+  return Promise.all(catalog.apps.map(async release=>{
+    const row=sources.tools.find(row=>row.id===release.toolId);
+    const project=await projectPath(root,row);
+    const configPath=row.project+'/tool.config.json';
+    const input=inputs.has(configPath)?configPath:row.project+'/'+(row.packageFile||row.id+'.opendesk-tool.json');
+    let sourceVersion=null;
+    try{
+      const config=JSON.parse(await readFile(resolve(project,'tool.config.json'),'utf8'));
+      if(config.id===row.id&&typeof config.version==='string')sourceVersion=config.version;
+    }catch{
+      // This draft file is advisory for releases already bound to package bytes.
+    }
+    return {id:row.id,sourceVersion,bundledVersion:release.version,input,sha256:release.sha256};
+  }));
+}
 export async function writeOfficialToolResources(result,outputRoot){
   // The caller selects the output root; normalize platform aliases such as
   // macOS /var -> /private/var. Everything below that root remains symlink-free.
@@ -163,8 +182,15 @@ export async function writeOfficialToolResources(result,outputRoot){
   }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const flag=process.argv.indexOf('--out');
-  const result=await buildOfficialTools(flag>=0?process.argv[flag+1]:'artifacts/official-tools-release');
-  console.log(JSON.stringify({status:'GENERATED_NOT_INSTALLED',apps:result.catalog.apps,
-    output:resolve(flag>=0?process.argv[flag+1]:'artifacts/official-tools-release')},null,2));
+  const args=process.argv.slice(2);
+  if(args.length===1&&args[0]==='--check'){
+    const result=await createOfficialToolResources();
+    console.log(JSON.stringify(await officialToolVersionReport(result),null,2));
+  }else{
+    if(args.length&&!(args.length===2&&args[0]==='--out'&&args[1]))
+      fail('usage: node scripts/build-official-tools.mjs [--check | --out <directory>]');
+    const output=resolve(args[1]??'artifacts/official-tools-release');
+    const result=await buildOfficialTools(output);
+    console.log(JSON.stringify({status:'GENERATED_NOT_INSTALLED',apps:result.catalog.apps,output},null,2));
+  }
 }

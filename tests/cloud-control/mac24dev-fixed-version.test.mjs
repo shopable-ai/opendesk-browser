@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import {EventEmitter} from 'node:events';
+import {parseArgs} from 'node:util';
 import {createTaskPackage} from '../../src/platform/tasks/contract.js';
 import {readFixedDemoTaskPackage,taskPin} from '../../examples/cloud-control/mac24dev-demo/task-package.mjs';
 
@@ -15,6 +16,13 @@ const upgradeFile=new URL('../../examples/cloud-control/mac24dev-demo/form-fill.
 const revalidatedFile=new URL('../../examples/cloud-control/mac24dev-demo/form-fill.v1.0.2.opendesk-task.json',import.meta.url);
 const updateFile=fileURLToPath(new URL('../../examples/cloud-control/mac24dev-demo/update-binding.py',import.meta.url));
 const pkg=await readFixedDemoTaskPackage(upgradeFile),pin=taskPin(pkg);
+const reviewedForm=await readFixedDemoTaskPackage(revalidatedFile);
+const searchPin={taskId:'sample.modern-search',version:'1.1.0',
+  manifestHash:'ffc8a2e9f27fc18fa0da931b1e6fcf58d25af3af295450a54d6e6d0dad11fd17',
+  sourceHash:'73ac525a6fff40f0d3f7ed53e9001598e1a9ff06c7060ad91f9d3795835f8a62'};
+const taskPins=[taskPin(reviewedForm),searchPin];
+const reviewedSearch={manifest:{taskId:searchPin.taskId,version:searchPin.version,
+  program:{sourceHash:searchPin.sourceHash}},manifestHash:searchPin.manifestHash};
 const providerId='9c4f182d-7a5f-403d-9b4d-c2144ef35e5b';
 const bind={bindingId:'binding-new',deviceId:10,userId:1,executorId:'executor-real-fixture',
   clientId:'client-new',grantId:'grant-new',clientToken:'component-only-credential-0123456789'};
@@ -142,28 +150,76 @@ test('pin tampering, same client reuse and changes to another device fail withou
   assert.equal(await readFile(f.file,'utf8'),before);
 });
 
+test('paired binding adds the exact pins only to a fresh device and reconciles the complete saved binding',async t=>{
+  const legacy={...bind,bindingId:'legacy-binding',deviceId:1288,userId:2,clientId:'legacy-client'};
+  const f=await fixture(t,[legacy]);
+  const legacyConfig={...f.config,taskPin:pin};
+  await writeFile(f.file,JSON.stringify(legacyConfig));
+  const before=await readFile(f.file,'utf8');
+  const pair={taskPins,deviceId:10,userId:1,binding:bind};
+  assert.deepEqual(await update(f.directory,{...pair,checkOnly:true}),{checked:true});
+  await assert.rejects(update(f.directory,{...pair,deviceId:1288,checkOnly:true}),/DEVICE_ALREADY_BOUND/);
+  await assert.rejects(update(f.directory,{...pair,expectedBindingId:legacy.bindingId,checkOnly:true}),/PAIRED_BINDING_FRESH_ONLY/);
+  await assert.rejects(update(f.directory,{...pair,binding:{...bind,userId:2}}),/BINDING_IDENTITY/);
+  await assert.rejects(update(f.directory,{...pair,binding:{...bind,clientId:legacy.clientId}}),/FRESH_BINDING_REQUIRED/);
+  for(const invalid of [[pin,searchPin],[taskPins[0]],[searchPin,searchPin],
+    [taskPins[0],{...searchPin,manifestHash:pin.manifestHash}],[taskPins[0],{...searchPin,sourceHash:pin.sourceHash}]]){
+    await assert.rejects(update(f.directory,{...pair,taskPins:invalid,checkOnly:true}),/FIXED_PIN_PAIR/);
+  }
+  await assert.rejects(update(f.directory,{...pair,taskPin:pin,checkOnly:true}),/FIXED_PIN/);
+  assert.equal(await readFile(f.file,'utf8'),before);
+
+  assert.deepEqual(await update(f.directory,pair),{bound:true,replaced:false});
+  const stored={...legacyConfig,bindings:[legacy,{...bind,taskPins}]};
+  assert.deepEqual(JSON.parse(await readFile(f.file)),stored);
+  assert.deepEqual(await update(f.directory,{...pair,verifyOnly:true}),{verified:true});
+  await assert.rejects(update(f.directory,{...pair,binding:{...bind,grantId:'different'},verifyOnly:true}),/BINDING_NOT_CONFIRMED/);
+  await assert.rejects(update(f.directory,pair),/DEVICE_ALREADY_BOUND/);
+  await assert.rejects(update(f.directory,{...request,checkOnly:true,expectedBindingId:bind.bindingId}),/PAIRED_BINDING_FRESH_ONLY/);
+  assert.deepEqual(JSON.parse(await readFile(f.file)),stored);
+  assert.equal((await readdir(f.directory)).some(name=>name.startsWith('cloud-demo-binding-before-')),false);
+});
+
+test('parallel paired writes after preflight bind once and leave an absent legacy pin absent',async t=>{
+  const f=await fixture(t);
+  const pair={taskPins,deviceId:10,userId:1,binding:bind};
+  await update(f.directory,{...pair,checkOnly:true});
+  const writes=await Promise.allSettled([update(f.directory,pair),update(f.directory,{...pair,
+    binding:{...bind,bindingId:'racing-binding',clientId:'racing-client'}})]);
+  assert.equal(writes.filter(write=>write.status==='fulfilled').length,1);
+  assert.match(writes.find(write=>write.status==='rejected').reason.message,/DEVICE_ALREADY_BOUND/);
+  const stored=JSON.parse(await readFile(f.file));
+  assert.equal(Object.hasOwn(stored,'taskPin'),false);
+  assert.equal(stored.bindings.length,1);
+  assert.deepEqual(stored.bindings[0].taskPins,taskPins);
+});
+
 // Run the actual maintenance entry with transport boundaries substituted. The
 // remote updater itself is exercised above against real private fixture files.
-async function bindingTransport({readbackFails=false,wrongScope=false}={}){
+async function bindingTransport({readbackFails=false,paired=false,replacement=!paired,approveResult=false,
+  scopeChanges={},searchPackage=reviewedSearch,formPackage=paired?null:revalidatedFile}={}){
   const entry=new URL('../../examples/cloud-control/mac24dev-demo/bind-provider.mjs',import.meta.url);
   const source=(await readFile(entry,'utf8')).replace(/^import .+;$/gm,'')
     .replaceAll('import.meta.url',JSON.stringify(entry.href));
-  const selected=await readFixedDemoTaskPackage(revalidatedFile),selectedPin=taskPin(selected);
   const executorId='460154c0-4cec-449a-8075-734d86f7f686';
   const calls=[],remoteCalls=[],output=[];
-  let stored;
+  let stored,grantRequest,tlsOptions;
   const scope={providerId,executorId,clientId:'client-issued',grantId:'grant-issued',
-    tasks:[selectedPin],allowResult:false};
-  const context={URL,Buffer,JSON,Error,Object,Array,Promise,AbortSignal,resolve:join,
+    tasks:paired?taskPins:[taskPins[0]],allowResult:approveResult,...scopeChanges};
+  const context={URL,Buffer,JSON,Error,Object,Array,Promise,AbortSignal,resolve:join,parseArgs,
     randomUUID:()=> 'binding-issued',setTimeout,clearTimeout,
     process:{argv:['node','bind-provider.mjs','--executor',executorId,'--login-file','/private/login.json',
-      '--package',fileURLToPath(revalidatedFile),'--replace-binding','binding-old']},
+      ...(paired?['--search-package','/fixture/reviewed-search.json']:[]),
+      ...(formPackage?['--package',fileURLToPath(formPackage)]:[]),
+      ...(replacement?['--replace-binding','binding-old']:[]),...(approveResult?['--allow-result']:[])]},
     lstat:async()=>({isFile:()=>true,isSymbolicLink:()=>false,mode:0o600}),
     readFile:async path=>String(path).endsWith('login.json')?JSON.stringify({username:'fixture',password:'fixture',userId:1,deviceId:10}):
-      String(path).endsWith('admin.json')?JSON.stringify({adminToken:'fixture-admin'}):'fixture transport input',
-    readFixedDemoTaskPackage:async()=>selected,taskPin,defaultTaskPackage:revalidatedFile,
+      String(path).endsWith('admin.json')?JSON.stringify({adminToken:'fixture-admin'}):
+      String(path).endsWith('reviewed-search.json')?JSON.stringify(searchPackage):'fixture transport input',
+    readFixedDemoTaskPackage,taskPin,defaultTaskPackage:revalidatedFile,verifyTaskPackage:async pkg=>pkg,
     fetch:async(url,options={})=>{
       const path=new URL(url).pathname;calls.push(path);
+      if(path==='/admin/client-grant')grantRequest=JSON.parse(options.body);
       const data=path==='/app/user/login/loginSimple'?{code:1000,data:{token:'fixture-jwt'}}:
         path==='/app/user/info/person'?{code:1000,data:{id:1}}:
         path==='/app/operate/device/list'?{code:1000,data:[{id:10}]}:
@@ -171,11 +227,12 @@ async function bindingTransport({readbackFails=false,wrongScope=false}={}){
         path==='/admin/client-grant'?{clientId:scope.clientId,credential:'fixture-client'}:{};
       return {ok:true,json:async()=>data};
     },
-    https:{request:(_url,_options,onResponse)=>{
+    https:{request:(_url,options,onResponse)=>{
+      tlsOptions=options;
       const q=new EventEmitter();q.setTimeout=()=>{};q.destroy=()=>{};
       q.end=()=>queueMicrotask(()=>{
         const res=new EventEmitter();res.statusCode=200;onResponse(res);
-        res.emit('data',JSON.stringify({...scope,executorId:wrongScope?'other-executor':executorId}));
+        res.emit('data',JSON.stringify(scope));
         res.emit('end');
       });return q;
     }},
@@ -197,7 +254,7 @@ async function bindingTransport({readbackFails=false,wrongScope=false}={}){
   let error;
   try{await runInNewContext('(async()=>{'+source+'})()',context);}
   catch(caught){error=caught.message;}
-  return {calls,remoteCalls,output,stored,error};
+  return {calls,remoteCalls,output,stored,error,grantRequest,tlsOptions};
 }
 
 test('binding entry confirms a committed write after lost SSH response without revoking or writing twice',async()=>{
@@ -221,10 +278,53 @@ test('unconfirmed binding outcome preserves the original Client and reports unkn
 });
 
 test('scope failure before binding can revoke the unused new Client',async()=>{
-  const outcome=await bindingTransport({wrongScope:true});
+  const outcome=await bindingTransport({scopeChanges:{executorId:'other-executor'}});
   assert.equal(outcome.error,'BIND_FAILED_NEW_CLIENT_REVOKED_OR_REQUIRES_RECONCILIATION');
   assert.equal(outcome.calls.filter(path=>path==='/admin/client-revoke').length,1);
   assert.equal(outcome.remoteCalls.length,1);
   assert.equal(outcome.remoteCalls[0].checkOnly,true);
   assert.equal(outcome.stored,undefined);
+});
+
+test('paired CLI grants the exact pins and reconciles a lost response through pinned TLS',async()=>{
+  const outcome=await bindingTransport({paired:true,approveResult:true,scopeChanges:{tasks:[searchPin,taskPins[0]]}});
+  assert.equal(outcome.error,undefined);
+  assert.deepEqual(outcome.grantRequest.tasks,taskPins);
+  assert.equal(outcome.grantRequest.allowResult,true);
+  assert.equal(outcome.tlsOptions.rejectUnauthorized,true);
+  assert.equal(outcome.tlsOptions.ca,'fixture transport input');
+  assert.deepEqual(outcome.remoteCalls.map(call=>[call.checkOnly,call.verifyOnly]),
+    [[true,undefined],[undefined,undefined],[undefined,true]]);
+  for(const call of outcome.remoteCalls){
+    assert.deepEqual(call.taskPins,taskPins);
+    assert.equal(Object.hasOwn(call,'taskPin'),false);
+  }
+  assert.deepEqual(outcome.output[0].taskPins,taskPins);
+  assert.equal(outcome.calls.includes('/admin/client-revoke'),false);
+});
+
+test('paired CLI rejects replacement and an alternate search package before login or grant',async()=>{
+  const replacement=await bindingTransport({paired:true,replacement:true});
+  assert.match(replacement.error,/Usage:/);
+  const wrongPackage=await bindingTransport({paired:true,searchPackage:{...reviewedSearch,manifestHash:pin.manifestHash}});
+  assert.equal(wrongPackage.error,'REVIEWED_SEARCH_PACKAGE_REQUIRED');
+  const wrongForm=await bindingTransport({paired:true,formPackage:upgradeFile});
+  assert.equal(wrongForm.error,'PAIRED_FORM_PACKAGE_REQUIRED');
+  for(const outcome of [replacement,wrongPackage,wrongForm]){
+    assert.deepEqual(outcome.calls,[]);
+    assert.deepEqual(outcome.remoteCalls,[]);
+  }
+});
+
+test('paired CLI rejects incomplete, widened, duplicate or altered Provider scope before writing',async()=>{
+  for(const scopeChanges of [
+    {tasks:[taskPins[0]]},{tasks:[...taskPins,pin]},{tasks:[searchPin,searchPin]},
+    {tasks:[taskPins[0],{...searchPin,sourceHash:pin.sourceHash}]},{allowResult:true},
+  ]){
+    const outcome=await bindingTransport({paired:true,scopeChanges});
+    assert.equal(outcome.error,'BIND_FAILED_NEW_CLIENT_REVOKED_OR_REQUIRES_RECONCILIATION');
+    assert.equal(outcome.calls.filter(path=>path==='/admin/client-revoke').length,1);
+    assert.deepEqual(outcome.remoteCalls.map(call=>call.checkOnly),[true]);
+    assert.equal(outcome.stored,undefined);
+  }
 });
