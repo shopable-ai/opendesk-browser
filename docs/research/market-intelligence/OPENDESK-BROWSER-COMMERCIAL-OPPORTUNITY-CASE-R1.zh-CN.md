@@ -40,6 +40,7 @@ OpenDesk Browser 如何利用浏览器扩展宿主、Mini App、Workflow、AI �
 
 **OpenDesk Browser：真实业务应用与证据**
 本案例是上游通用方法在浏览器扩展商业生态中的 L4 应用，不反向改变上游通用链路定义。
+本案例是上游通用方法在浏览器扩展商业生态中的 L4 应用，不反向改变上游通用链路定义。OpenDesk 的长期产品范围归入 [四大产品发展宇宙 R1](../../product/browser-extension-ecosystem/product-universes-strategy-r1.zh-CN.md)；本案例负责保存这些宇宙在浏览器扩展业务中的具体市场、竞品和商业证据。
 
 ## 二、OpenDesk 的具体商业机会应用链
 
