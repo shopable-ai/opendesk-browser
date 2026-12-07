@@ -66,7 +66,8 @@ Do not duplicate those knowledge definitions in this source directory. The produ
 
 ## R1 implementation handoff
 
-Start with the [first browser workflow and acceptance criteria](docs/R1-SCOPE-AND-ACCEPTANCE.zh-CN.md). It records the candidate learning scenario, documented SDK boundaries, and the checks to carry from the interactive prototype into Chrome.
+- [网页生词学习与验收](docs/R1-READING-VOCABULARY.zh-CN.md)记录阅读原文、语境释义、收藏、找回与复习的首个验证场景。
+- [写作纠错范围与验收](docs/R1-SCOPE-AND-ACCEPTANCE.zh-CN.md)记录手动粘贴、保留原意、审阅及复制的验证场景。
 
 ## Phased delivery
 
