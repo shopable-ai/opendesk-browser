@@ -1,6 +1,7 @@
 # 三路线产品战略与发行决策
 
 > 基线：2026-10-12，研究方案。A、B、C 是产品与分发路线，不等于三个独立运行时；以既有受信 Host/Authority/SDK/Page/Task 为中心。
+> **长期战略范围：**OpenDesk 的四大产品发展宇宙见 [product-universes-strategy-r1.zh-CN.md](product-universes-strategy-r1.zh-CN.md)。本文 A/B/C 仅表示产品交付与发行路线（通用工作台、独立扩展、UserScript），不能与 U1/U2/U3/U4 四大产品宇宙混用。
 
 ## 1. 产品定位与业务边界
 
