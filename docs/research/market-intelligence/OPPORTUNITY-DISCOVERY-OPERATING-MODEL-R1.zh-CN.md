@@ -313,7 +313,7 @@ Signal → Evidence → Existing OPP mapping → Buyer qualification → EXP →
 
 1. AI 工具流量报告：2025-05 至 2026-04 的第三方报告估算 9,531 个 AI 工具共 144.5B 次访问，Top 100 占 89.69%；ChatGPT 64.7B、Claude 3.4B。访问不是独立用户或付费用户。来源：[MediaPost / 2026 AI Tools dataset PDF](https://s3.amazonaws.com/media.mediapost.com/uploads/2026_AI_tools.pdf)。
 2. AI 扩展数据：Crawlora 发布的 2026 年 7 月数据集收录 39,241 个 AI 标签 Chrome 扩展，字段包含安装量、评分、权限和数据声明；这是第三方抓取数据集，不是 Google 官方市场统计。来源：[GitHub dataset](https://github.com/Crawlora-org/ai-browser-extensions-data)。
-3. AI 助手细分：Ext Watch 页面显示 AI 助手细分约 23,430 个扩展，其中 ChatGPT/Claude/Gemini 附加工具为一个显著类别；不同数据商的收录和安装口径不同。来源：[Ext Watch AI Assistants](https://extwatch.com/niches/ai-assistants)。
+3. AI 助手细分：Ext Watch 页面于 2026-12-07 显示 AI assistants 分类有 15,939 matching listings；页面示例包括 Claude 约 20M、ChatGPT 约 8M、Sider 约 5M 商店用户。这是第三方目录/分桶估算，非精确安装数；分类与数据商口径会变化，不能与其他来源直接相加或排名。来源：[Ext Watch AI Assistants](https://extwatch.com/niches/ai-assistants)。
 4. YouTube：官方文档说明 Analytics API 用于定向查询，Reporting API 用于批量报告，所有请求必须由频道或内容所有者授权。来源：[YouTube Analytics and Reporting APIs](https://developers.google.com/youtube/reporting/)。
 5. TikTok 发布：Content Posting API 支持 Direct Post 和 Upload Draft；直接发布需要按官方流程获取授权并完成审核，未审计客户端可能限制为私密可见。来源：[Content Posting API](https://developers.tiktok.com/products/content-posting-api/)；[Direct Post reference](https://developers.tiktok.com/docs/zh-Hans/content-posting-api-reference-direct-post)。
 6. TikTok Shop：2026-09-28 的官方 Analytics API 更新扩展了 Shop、Video 和 LIVE 销售、流量转化及表现指标。来源：[TikTok Shop Analytics API Changelog](https://partner.tiktokshop.com/docv2/page/6az7iwe9)。
