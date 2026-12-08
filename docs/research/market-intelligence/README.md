@@ -43,3 +43,9 @@
 
 - Growth Intelligence 新增 [项目资产与三端自动化地图](growth-intelligence/BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md)，用于区分 OpenDesk Browser、OpenDesk Desktop、Todo-Use 手机自动化及其他项目。
 - 新对话继续执行时，请从 Growth Intelligence README 的阅读顺序进入 R2.4 总目标、项目资产地图和 R2.5 执行提示词；不要仅凭目录文件名判断项目已完成或已验证。
+
+
+## 灰色产业与自动化商业生态研究
+
+- OpenDesk Browser 的 Growth Intelligence 中保存了两个分阶段研究提示词：第一阶段独立产业研究，第二阶段现有工程资产匹配与合法商业机会排序。详见 [Growth Intelligence README](growth-intelligence/README.md)。
+- 这不是已批准的新顶级知识宇宙；VizTell Business Universe 当前阶段约束不变。
