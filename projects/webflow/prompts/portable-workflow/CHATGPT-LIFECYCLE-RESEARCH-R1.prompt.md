@@ -373,3 +373,38 @@ C. **混合模式：** 固定 Recipe 限定步骤、权限和预算；AI 协议�
 - 不得将自动触发设计、Mock 或本地测试描述为当前真实 Web Flow 已经实现。
 
 本轮研究仍须只读仓库，不修改源码或产品合同。以上是需要认真推导的用户目标，不是预先冻结的技术实现。
+
+
+---
+
+## 十二、最新用户纠正：触发协议必须携带新对话的实际 Prompt
+
+此前“要求启动下一项已定义任务”仍然不够准确。目标运行时动作应明确为**创建一个新的独立 ChatGPT 对话**，并且协议载荷必须包含新对话真正要执行的任务描述/完整 Prompt 和必要参数。
+
+研究时必须回答：
+
+1. 当前对话中的 AI 是否应根据已有上下文和前序结果，动态生成下一对话的完整 Prompt？
+2. 固定 Recipe 预先定义的是步骤/能力/约束/输出契约，还是也固定 Prompt 模板？动态 Prompt 如何在模板范围内变化？
+3. 协议需要表达哪些语义：workflowId、Recipe 版本、workflowRunId、stepId、触发身份、action=create_conversation、固定 taskId、prompt、parameters、send、returnMode、预期输出约束？
+4. prompt 应内嵌在触发协议，还是引用已持久化、可核验的输入产物？什么情况下需要摘要而不是全文？
+5. 前序任务结果怎样选择、摘要、引用并注入新对话，如何避免传递不相关或过量内容？
+6. 创建新对话、填入 Prompt、逐字读回、单次提交、完整回复、结果持久化与验证，怎样分别记录和恢复？
+7. 当前 chatgpt.conversation.create 的 prompt / send 参数如何由现有 V2 单任务合同承载？完整 workflow/recipe/step 父子关联如何在 V2 之外可信保存？
+8. 子对话是否也输出下一步创建协议，还是某些固定 Recipe 步骤由 Coordinator 自动推进？比较 AI 逐步触发、Runner 固定推进和混合模式。
+9. Prompt 可以动态变化，但如何阻止 Prompt 或参数中的文字扩大已安装 Recipe、Task、权限、目标、预算和动作范围？
+10. send:false 草稿准备与 send:true 提交的差异如何与 R3 PREPARE/SUBMIT_ONCE、R12.1 returnMode 合同兼容？不得把不同 Task 版本的行为混为一谈。
+
+示意载荷仅用于讨论，不是正式协议：
+
+- workflow/recipe 身份；
+- 当前步骤身份；
+- action=create_conversation；
+- taskId=chatgpt.conversation.create；
+- prompt=本次新对话完整任务描述；
+- parameters=本次任务的受限参数；
+- send=true/false；
+- 与当前固定 Task 版本兼容的结果交付模式。
+
+**关键要求：** 不能只传一个 stepId 或 capability 名称，让扩展猜测新对话该做什么。AI 必须生成本次实际任务内容；扩展只负责按固定定义和授权范围验证、创建、填充、提交和追踪。协议本身不是授权凭证。
+
+本轮研究只读仓库，不冻结最终字段名，不修改 V2，不执行真实网页动作。
