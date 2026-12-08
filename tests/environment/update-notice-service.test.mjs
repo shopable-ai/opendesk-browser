@@ -583,3 +583,12 @@ test('corrupt provenance or operation records are never treated as empty success
     assert.equal(current.problem,'E_UPDATE_READBACK');
   }
 });
+
+test('browser update receipt uses a generic title when manifest branding is unavailable',async()=>{
+  const f=await fixture();
+  f.api.runtime.getManifest=()=>({version:'0.1.0',name:''});
+  f.api.runtime.onUpdateAvailable.emit({version:'0.2.0'});
+  await f.lockManager.request('test',{mode:'exclusive'},async()=>{});
+  const row=(await f.service.replyList()).records.find(item=>item.kind==='browser');
+  assert.equal(row.title,'浏览器扩展');
+});

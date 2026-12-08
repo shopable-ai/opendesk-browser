@@ -264,7 +264,7 @@ test('reviewed ChatGPT route guard enters Native Settings Workspace only as pinn
   const make=target=>describeBundle({chunk:{fileName:target,modules},lock:{packages:{}}});
   for(const target of ['sw.js','ui/tool-shell.js','agents/chatgpt-fixed-bridge.js',
     'native-agent/settings.js'])
-    assert.equal(make(target).modules[0].reviewedFirstPartyBlob,'8e28adedd8cc2b49ff34897c0857d33cf2478c87');
+    assert.equal(make(target).modules[0].reviewedFirstPartyBlob,'88dd08c16a599d84ed5e69363907c0ddd50211fbc49e78ace8abd6f8d2f2a588');
   for(const target of ['native-agent/transport.js','agents/page-relay.js',
     'ui/sidebar-tool-host.js','scripting/sandbox/worker-runtime.js'])
     assert.throws(()=>make(target),/cannot enter a privileged fixed bundle/);
