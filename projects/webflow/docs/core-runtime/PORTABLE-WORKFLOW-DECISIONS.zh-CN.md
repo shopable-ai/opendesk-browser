@@ -482,3 +482,12 @@ A1.2 的目标仍是验证可移植工作流内核，但 Fake WebFlow Executor �
 6. 如果 A1.2 已经实现了新字段，应在审计中标记为待删除/待适配的重复设计，而不是将其升级成新标准。
 
 **后续研究和工程实现的第一原则：先复用已有协议与接口；只有证明已有合同无法表达必要语义，才提出最小版本化差量。**
+
+
+### 9.8 身份字段的来源：Host 填充，不让 AI 自行编造
+
+此前对 A→B handoff 的既有约定明确：workflowId、stepId、source、target 由可信 Host 填充/绑定。不得要求 ChatGPT 模型自行生成这些身份字段，也不得因为它们出现在 handoff.v2 Schema 中，就把它们解释成 AI 自由填写的业务参数。
+
+可信 Host 必须以真实原对话、当前 turn、profile、预先建立的工作流/步骤上下文和目标策略生成或绑定这些身份，再对模型提供的数据进行范围校验。handoffId、attemptId、idempotencyKey、authorizationRef 的生成、冻结和核验也必须遵循既有 owner/Host 合同，不在 Prompt 中临时重新分配责任。
+
+AI 负责生成任务内容层面的 objective、summary，以及符合允许范围的输入引用建议/任务材料；哪些字段确实由 AI 提供、哪些由 Host 注入，必须以现有生产者代码和原设计合同逐项确认。source/target 不能相信模型自报值；parser 的 expectedSource/expectedTarget 比对正是可信范围检查的一部分。
