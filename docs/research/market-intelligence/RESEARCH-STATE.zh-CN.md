@@ -41,3 +41,10 @@ PARTIAL / NOT_ACCEPTED。先读 [R1-D 执行记录](R1-D-EXECUTION.zh-CN.md)。�
 2. 本地重放：下载固定提交 [HughParry样本](https://github.com/HughParry/chrome-extension-identifier/blob/57038598d9169f911fdc3fa0cf58d1ffd199118f/data/top-600.json)，在许可允许的私有目录保存，执行 node analyze-snapshot.mjs INPUT SUMMARY [PRIVATE_RANK]；核blob 8f54fe5d615572331b3c7ecd38f877dfe6623425；正式测试 CLI 和 schema。不要把原始文件或私人数据加Git。按本字典将快照以 Parquet/DuckDB 按 source/date 分区。
 3. 逐日/周快照与同口径7/30/90指标；缺数据保留null。先验证来源，再扩到100机会；现有84 OPP只能补证据，待核独立需求由原账本分配；逐一核竞品价格/评论/搜索位与用户任务。对重点领域30深度竞品使用分层评论抽样和至少一个官方功能/价格证据。
 4. 每周核采集完整性和变化，每月更新市场机会映射、每季度复审收费/维护/政策；无日程或后台任务已启用。不得隐式消费付费额度、复制受限数据库、指纹探测用户浏览器或把品牌安装数当自然获客。
+
+
+## 2026-12-08 · Growth Intelligence 商业主线入口
+
+- 商业变现主线已集中在子目录 `growth-intelligence/`，请优先读其 [README](growth-intelligence/README.md) 和 [R2.4 商业目标导航](growth-intelligence/COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md)。
+- 本目录原有 R1-A/R1-B/R1-C/R1-D 状态主要是浏览器扩展市场数据集、Parquet、Top1000 和数据源校验任务；这些不是 U4 首单销售的前置条件。
+- 新增本目录总入口 [README.md](README.md)，区分市场数据工程任务与 Growth Intelligence 商业获客任务，避免后续对话误入旧任务。
