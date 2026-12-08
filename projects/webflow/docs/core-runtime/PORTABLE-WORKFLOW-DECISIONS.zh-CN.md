@@ -491,3 +491,122 @@ A1.2 的目标仍是验证可移植工作流内核，但 Fake WebFlow Executor �
 可信 Host 必须以真实原对话、当前 turn、profile、预先建立的工作流/步骤上下文和目标策略生成或绑定这些身份，再对模型提供的数据进行范围校验。handoffId、attemptId、idempotencyKey、authorizationRef 的生成、冻结和核验也必须遵循既有 owner/Host 合同，不在 Prompt 中临时重新分配责任。
 
 AI 负责生成任务内容层面的 objective、summary，以及符合允许范围的输入引用建议/任务材料；哪些字段确实由 AI 提供、哪些由 Host 注入，必须以现有生产者代码和原设计合同逐项确认。source/target 不能相信模型自报值；parser 的 expectedSource/expectedTarget 比对正是可信范围检查的一部分。
+
+
+## 10. 最终协议职责纠正：task.intent.v2 是执行触发，handoff.v2 不是执行命令（2026-12-08）
+
+> 本节优先纠正本文件第 7–9 节中可能导致误解的提案。此前提出的独立 trigger/action 字段、把完整 Prompt 放入 handoff.v2、让 AI 填 workflowId/stepId 等方向，不作为实施依据。
+
+### 10.1 用户实际要实现的产品能力
+
+用户在 ChatGPT 普通对话中提出目标。当前对话中的 AI 完成一个阶段后，按既定 opendesk-task 格式输出一个固定 Task 候选；Web Flow 监听完整助手回复，解析候选，调用已经安装的固定 Task。该 Task 创建新的独立 ChatGPT 对话，把 AI 生成的完整任务 Prompt 填入新对话，并按 send 决定是否提交。
+
+新对话完成后，结果被原可信链保存。若后续还要委派，当前对话（可能是 A，也可能是 B/C）再次输出同一种 opendesk-task 候选。Web Flow 识别当前来源对话与已有工作流关联，继续执行下一次委派。A/B/C 是运行中的动态角色，不是固定产品角色。
+
+### 10.2 实际执行触发协议：沿用 opendesk-task / webflow.task.intent.v2
+
+标准调用沿用已确定的 opendesk-task 代码块和现有 V2 五字段合同：
+
+- protocol: webflow.task.intent.v2
+- candidateId: 每次候选新生成，约定为 wf- + 全新 UUID
+- taskId: chatgpt.conversation.create
+- args: 只包含 prompt 和严格布尔值 send
+- returnMode: none / draft / send
+
+示意：
+
+~~~opendesk-task
+{
+  "protocol": "webflow.task.intent.v2",
+  "candidateId": "wf-8f42c91d-7b36-4e15-a620-9d3b5c71e842",
+  "taskId": "chatgpt.conversation.create",
+  "args": {
+    "prompt": "请根据以下输入完成竞品分析……",
+    "send": true
+  },
+  "returnMode": "none"
+}
+~~~
+
+这是一个固定 Task 调用，不是完整 Workflow Specification。V2 不含 targetUrl；不要增加 workflowId、stepId、action、嵌套 parameters 或新的 task 对象。不得重新设计字段名。
+
+args.prompt 就是新对话实际执行的任务描述；AI 必须生成完整、可独立执行的 Prompt，Web Flow 不猜测或补写任务。args.send 只控制新对话 B 是否提交，不控制结果是否回到来源对话。returnMode 是独立的编排元数据，控制 B 的结果是否以 none/draft/send 方式返回当前来源对话。两者不可混淆。
+
+旧 webflow.task.intent.v1 继续兼容其原五字段合同（包含 targetUrl）；不将 V1 与 V2 的字段拼接。
+
+### 10.3 早期 webflow.conversation.create.v1 不再采用
+
+2026-11-09 曾提出独立 webflow.conversation.create.v1 / opendesk-conversation 代码块，包含 target/provider、conversationOptions、prompt 和 executionOptions 等独立字段。它是历史提案，后续已选择统一复用 webflow.task.intent.v1/v2 与已安装 chatgpt.conversation.create Task。不得重新启用这套重复协议。
+
+### 10.4 handoff.v2 是交接数据合同，不是 opendesk-task 执行命令
+
+opendesk.workflow.handoff.v2（projects/webflow/src/chat-handoff-contract.js）继续保留其现有职责：描述 ChatGPT 对话之间的来源/目标、objective、summary、inputRefs、expectedResult、authorizationRef、stopConditions、limits 和幂等身份。
+
+它不含单独的 prompt、send、returnMode，解析器也不派发 Task。因此：
+- 不要把 handoff.v2 当成 AI 输出后即可直接创建对话的命令；
+- 不要给 handoff.v2 增加 prompt/action/task/parameters；
+- objective/summary/inputRefs 不自动等于 args.prompt；
+- 若真实业务链需要 handoff.v2，应复用它作为交接上下文/身份/证据合同，并核对现有可信适配如何绑定实际 Task Prompt SHA；
+- handoff.v2 的 parser 只验证数据与可信 scope，不授予权限。
+
+### 10.5 ID 的职责与生成者
+
+| 身份 | 所属层 | 生成/绑定责任 | 是否出现在 task.intent.v2 |
+|---|---|---|---|
+| candidateId | 单次 AI 候选 | AI 每次生成全新 wf- UUID；Host 去重并绑定来源轮次 | 是 |
+| workflowId | 一次连续工作流运行 | 可信 Host/协调状态创建或解析，不让 AI 自行编造 | 否 |
+| stepId | 工作流内部步骤 | 从已定义工作流和可信运行状态确定 | 否 |
+| handoffId / attemptId | 交接与尝试 | 沿既有可信 handoff/事务合同生成或绑定 | 否 |
+| operationKey / deliveryKey | 副作用幂等 | 原可信协调器生成、冻结和核验 | 否 |
+| requestId / runId / resultId | Task 执行事实 | 原 Web Flow / Controller / Durable Result 产生 | 否 |
+| conversationId | 真实 ChatGPT 会话 | 从 Task 的真实执行回执读取 | 否 |
+
+workflowId 确实存在于 handoff.v2、serial-two-step-run.js 和 Markdown Run 记录中，但它不是 task.intent.v2 的模型参数。没有活动工作流时，由可信侧建立内部运行记录；已有工作流时，由可信侧按当前 source conversation 与原 Run/Result 关联继续。不能要求 AI 在 opendesk-task 中提供 workflowId。
+
+### 10.6 正确的 Runtime 职责链
+
+1. 工作流定义（如 YAML）预先限定允许的步骤、依赖、固定 Task、输入/输出约束、预算和停止条件；它不替代 task.intent.v2。
+2. 当前 ChatGPT 对话的 AI 输出 opendesk-task，args.prompt 携带下一独立对话的完整任务说明。
+3. Web Flow 只在完整助手轮次中识别候选，验证协议、来源 conversation/turn、candidateId、防重放和当前工作流范围。
+4. 可信侧创建或解析内部 workflowId/stepId，绑定当前候选、Task 安装身份、授权和 operationKey；不把这些内部身份塞回 AI 协议。
+5. 原 chatgpt.conversation.create 固定 Task 创建新对话、填入 Prompt、按 send 单次提交并取得原 Run/Result。
+6. 真实子对话完成后，如需继续，子对话中的 AI 输出下一份相同的 opendesk-task；Web Flow 根据该 conversation 的可信父子关联，把它接入同一工作流上下文。
+7. 每个 Task 结果按 returnMode 和既有父子交接合同处理；最终结果返回根对话 A 的路径必须由可信运行关联保存，不能靠 AI 编造 conversationId。
+8. 超范围、撤权、预算耗尽或 UNKNOWN 时停止自动推进，只读原身份对账，不换 candidate/operation key 重放。
+
+### 10.7 当前真实缺口与正确工程方向
+
+当前仓库已有：
+- task.intent.v1/v2 解析器和候选准入链；
+- chatgpt.conversation.create 固定 Task 及 prompt/send；
+- opendesk.workflow.handoff.v2 数据合同；
+- chat-handoff-receipt.js 只读 B 回复验证；
+- serial-two-step-run.js 两步 B→A 事务协调器；
+- md-run-contract.js / md-run-ledger.js Markdown T01/T02 两任务运行记录。
+
+但不能据此声称任意长度的多对话工作流已完成。当前 handoff.v2 明确限制 maxSteps=2、maxHandoffs=1、maxNewConversations=1；serial-two-step-run.js 是单个 B 后向 A 交付的两步协调器；Markdown Run 合同也固定两项任务。
+
+因此，用户目标与现状之间真正的缺口不是“再设计一套 AI 参数协议”，而是：
+- 将已存在的 opendesk-task 候选与可信 workflow run/step 状态关联；
+- 将新创建的 conversationId 与其父工作流/来源对话可靠绑定；
+- 允许 B/C 等后续对话在同一有界工作流内再次输出同一 task.intent.v2；
+- 保存根 A、当前父对话、每个子对话及结果的关系；
+- 扩展 Web Flow 现有薄编排/持久记录以支持有界多步接续，而不新建第二套 Authority、Controller、Installer 或 Task 数据库；
+- 沿用原 Task、Run/Result、授权和 UNKNOWN 恢复机制。
+
+### 10.8 A1.2 本地 Demo 的正确验收要求
+
+A1.2 不得创建新的 Web Flow Trigger Schema。Fake WebFlow Executor 应模拟现有 opendesk-task / webflow.task.intent.v2 候选，字段保持真实；workflowId/stepId 仅存在于本地 Runner 的内部运行状态。
+
+最小测试应证明：
+- 同一 YAML 定义可以由 Local Executor 与 Fake WebFlow Executor 执行；
+- Fake WebFlow Executor 能解析真实五字段 task.intent.v2；
+- args.prompt 原样传给模拟的 chatgpt.conversation.create；
+- args.send 与 returnMode 分别生效；
+- 每次候选使用不同 candidateId；
+- Host/Runner 内部 workflowId 将 A、B、后续 C 和结果关联，不出现在 AI 候选 JSON；
+- B 可再次输出相同格式候选以创建 C；
+- 结果按原来源/父子关系回传；
+- 重复候选、未知派发、重启恢复均沿原身份对账，不重复创建/发送。
+
+若 A1.2 已创建其他协议字段，应报告与既有合同的差异，不将其升级为标准；仅在确有必要时做最小适配。
