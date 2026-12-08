@@ -40,3 +40,14 @@ P1：形成流量型/盈利型/战略型候选 Top20，给出目标客户、付�
 本专题新增“浏览器上下文广告网络 / 扩展赞助推荐”模型：扩展按当前页面主题提供相关赞助推荐，广告主购买展示、点击或有效线索。需区分扩展自有 UI、页面内独立赞助卡片、网站授权广告位和替换原站广告四种形态。Chrome 官方 FAQ 对窄用途的相关内容赞助推荐给出条件性合规示例，但不允许将广告注入与无关扩展功能捆绑；广告必须披露、标注来源且不得干扰/伪装原站广告与功能。浏览活动数据不得用于跨站用户画像或个性化广告。
 
 专题细则、风险、数据设计和验证问题见主文档第八节。当前优先研究，不立刻开发；扩展自有 UI 推荐优先，未经授权替换原站广告/内容直接否决。
+
+
+## 2026-12-08 增量：商业模式与 AI-Native 开发服务研究 R2
+
+新增报告：[BROWSER-EXTENSION-COMMERCIAL-UNIVERSE-R2.zh-CN.md](BROWSER-EXTENSION-COMMERCIAL-UNIVERSE-R2.zh-CN.md)。
+
+状态：**PARTIAL / NOT_ACCEPTED**。已核查 Chrome Ads、Single Purpose、Affiliate Ads、Limited Use 及 Edge/Firefox 数据政策；发现 ExtAds 扩展广告网络实例；补充 Chrome-Stats、Extension Downloader、Ext Watch 等数据情报订阅案例；采集少量近期 Upwork 采购样本和 Fiverr/专业服务商报价；补充 Scribe、Text Blaze、Grammarly 等收费案例。
+
+本轮没有完成 50 条逐条采购样本、15–30 家完整分发竞品审计、10 家服务商深度对比、广告主真实预算/成交核验或三项 AI-Native 同任务基准。没有客户联系、订单、合同、广告投放或收入。报告自评未达 95，不能作为商业验收通过。
+
+初步研究优先级为 U4 企业网页工作流交付与维护，其次 MV3 迁移/修复；U3 扩展自身 UI 赞助推荐作为长期验证方向，不先建设广告平台。替换/遮挡第三方网站广告或内容明确否决。四大宇宙、OPP/EXP 唯一账本和历史 GO/HOLD/DEFER/ARCHIVED_STOP 状态不变。
