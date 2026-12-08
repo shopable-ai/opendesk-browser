@@ -28,7 +28,7 @@
 
 > **2026-10-21 AdBlock / Stay Focus 最新业务解耦审计入口**：[Sidebar Tool 与 Browser Host 解耦合同](sidebar-tool-host-decoupling.zh-CN.md)。按 L1 源码归属、L2 宿主编译依赖、L3 声明式策略独立升级、L4 后台算法升级分别读结论；不要用目录搬迁或 JSON UI 更新冒充完全解耦。
 
-> **Sidebar Tool 自动更新与运行时安全 R1（2026-12-07）**：本仓库「扩展」选项卡中的应用，统一自动检查、每应用自动更新开关、低风险自动应用、变化时暂停自动应用，以及可信 Host 的敏感操作授权边界，见[自动更新与运行时安全架构 R1](sidebar-tool-auto-update-and-runtime-security-r1.zh-CN.md)。当前为产品决策/设计合同，不代表功能已实现；下一步先完成 R0 本地源码审计，不要求平台人工审批每个普通发行。
+> **Sidebar Tool 自动更新与运行时安全（2026-12-07）**。R0 已完成固定 main 的源码审计，涵盖 Worker、签名发行、安装事务、运行授权、分阶段实施和网页笔记 Demo。下一步为 R1 每应用更新偏好，产品实现与真实 Chrome 验收待执行。 [R0 源码审计与实施提示词](sidebar-tool-auto-update-r0-source-audit.zh-CN.md) · [R1 产品架构合同](sidebar-tool-auto-update-and-runtime-security-r1.zh-CN.md)
 
 ## 1. 一句话定位
 
