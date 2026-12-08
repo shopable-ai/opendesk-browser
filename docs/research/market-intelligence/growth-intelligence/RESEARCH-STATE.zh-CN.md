@@ -121,3 +121,12 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 未取得 OpenDesk 真实活跃用户、触达率、推荐曝光、广告主付款、联盟佣金、用户留存、CAC/LTV；没有开展客户联系、广告投放或产品开发。
 - 未修改任何 GO/HOLD/DEFER/ARCHIVED_STOP 状态，未修改唯一 OPP/EXP 账本。研究报告自评 78/100，未达 95，不验收。
 - 后续 P0：将 5 个建议实验映射到既有 experiment ID；选取一个真实活跃免费工具做对照式交叉推荐；测量激活与留存，而非只看点击。P1 再核广告主预算、联盟合同和实际结算。
+
+
+## 2026-12-08 · 商业目标与下一步执行路线 R2.4
+
+- 新增恢复导航：[COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md](COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md)，用于恢复此前商业讨论目标，避免跨对话重复推理。
+- 固化核心目标：先通过 U4 外包/企业自动化服务获得现金流；用 U1 OpenDesk + AI-Native 能力提高交付效率（必须实测）；把重复需求产品化为 U2；再通过 U3 浏览器自有场景、免费工具、SEO、交叉推荐、透明联盟/赞助形成分发与持续收入。
+- 本轮新增公开需求信号：Upwork Automation、Business Process Automation、Browser Automation、Scripts & Utilities 分类页及具体 AI/CRM/审批/电商项目；Pushbuild 对 Freelancer/Upwork 公开项目的第三方汇总。均非 OpenDesk 成交证据，详细来源、口径和限制见 R2.4。
+- 下一轮先用现有 34 来源注册表、UJ-01–UJ-15 和原模板，采集 30 条高质量跨领域采购需求；不等凑满 50 条，不重建清单，不把分类数量当市场规模。
+- 不修改唯一 OPP/EXP 账本，不改变任何历史状态；不发外联、不投广告、不购买服务、不做产品开发。
