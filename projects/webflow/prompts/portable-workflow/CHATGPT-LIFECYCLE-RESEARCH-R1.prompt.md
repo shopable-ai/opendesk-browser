@@ -421,3 +421,84 @@ C. **混合模式：** 固定 Recipe 限定步骤、权限和预算；AI 协议�
 - 嵌套 parameters 对象不符合现有 V2 args 合同。
 
 研究必须说明长 Prompt 怎样安全传递：短内容内嵌、受信任持久化内容引用、或由可信适配器从受限结构化参数生成。不得通过扩大 V2、接受任意外部 URL 或直接传嵌套对象绕过现有合同。
+
+
+---
+
+## 十三、协议审计纠正：必须恢复并复用既有 handoff.v2
+
+**重要纠正：** 不得继续设计新的 webflow.workflow.trigger.v1，也不得默认新增 action、task、parameters、prompt、send、returnMode 等字段。此前这些字段是未经现有协议审计的提案，不是正式决定。
+
+当前仓库已经存在 ChatGPT → ChatGPT 专用协议：
+
+projects/webflow/src/chat-handoff-contract.js
+
+协议名：
+
+opendesk.workflow.handoff.v2
+
+其封闭字段已经定义为：
+
+- protocol
+- workflowId
+- stepId
+- handoffId
+- attemptId
+- idempotencyKey
+- source
+- target
+- returnTo
+- objective
+- summary
+- inputRefs
+- expectedResult
+- authorizationRef
+- stopConditions
+- limits
+- createdAt
+- expiresAt
+
+目标已有 target.mode=create-new，source/returnTo 绑定 ChatGPT profile、conversation 和 turn；inputRefs 使用 kind/id/sha256；limits 约束 maxSteps、maxHandoffs、maxNewConversations 和 deadlineAt。
+
+必须同时核对：
+- projects/webflow/tests/chat-handoff-contract.test.mjs
+- projects/webflow/trusted/chat-handoff-receipt.js
+- projects/webflow/trusted/serial-two-step-run.js
+- projects/webflow/tests/serial-two-step-run.test.mjs
+- projects/webflow/src/md-run-contract.js
+- projects/webflow/trusted/md-run-ledger.js
+- projects/webflow/docs/multi-conversation-github-r2.zh-CN.md
+- projects/webflow/docs/product-contract.zh-CN.md
+- projects/webflow/docs/execution-plan.zh-CN.md
+
+### 13.1 必须区分的既有合同
+
+1. opendesk.workflow.handoff.v2：ChatGPT → ChatGPT handoff 数据合同，已存在。
+2. webflow.task.intent.v2：单个固定 Task 候选合同，外层是 protocol/candidateId/taskId/args/returnMode；实际 ChatGPT Task 使用 taskId=chatgpt.conversation.create，参数 args.prompt、args.send。
+3. opendesk.workflow.handoff.v1：ChatGPT Web → Codex Local 合同，target 严格 codex-local，不得扩展成 ChatGPT→ChatGPT。
+4. serial-two-step-run.js：可信两步事务协调器接口，包含 workflowId/operationKey/deliveryKey/authorizationRef 和 dispatchB/readB/prepareA/deliverA/readA。这些内部运行身份不能不加区分地塞入 AI 输出协议。
+5. md-run-contract.js / md-run-ledger.js：已有 Markdown T01/T02 工作流运行合同和状态账本，不得忽略后重新造一套。
+
+### 13.2 Prompt 的既有边界
+
+handoff.v2 当前字段中没有独立 prompt、send 或 returnMode。它已有 objective、summary、inputRefs 和 expectedResult。现有 chat-handoff-receipt.js 会核验固定 Task 请求的 args.prompt，并用可信 expectedPromptSha256 绑定实际 Prompt。
+
+因此研究必须先查明已有受信适配层怎样把 handoff.v2 的 objective/summary/inputRefs 转成 chatgpt.conversation.create 的实际 prompt；若尚未接线，报告具体缺口。不得给 handoff.v2 添加新 prompt 字段来绕过审计，也不得将 objective 简单视为完整 prompt。
+
+### 13.3 workflowId 是否正确
+
+workflowId 和 stepId 已明确存在于 handoff.v2 的源码与测试中，不是这轮新发明的字段。它们只在该合同及相应可信运行关联中使用；不能因此把它们添加到 webflow.task.intent.v2 的五字段外层。
+
+handoff.v2 的 parser 是 data-only，解析不授予权限或派发。chat-handoff-receipt.js 是只读 B 结果验收，不派发、不回传 A、不重试。serial-two-step-run.js 的回调是否连接生产网页链路，必须按当前执行计划和真实 E2E 证据判断。
+
+### 13.4 本轮研究要求
+
+- 不重新设计 handoff schema。
+- 不重新命名已有字段。
+- 不发明第二套 workflowId/stepId/operationKey/deliveryKey。
+- 先绘制 handoff.v2 → 可信适配 → task-intent.v2 → chatgpt.conversation.create → B Result → 原 A delivery 的既有合同关系。
+- 标出已实现 parser、receipt、ledger、coordinator、实际 dispatch 和 delivery 的不同证据状态。
+- 只提出已有合同无法表达的最小缺口，并说明是否需要版本化变更。
+- 对 A1.2 Fake WebFlow Executor，检查是否可以直接复用现有合同和测试夹具；若它已经新造字段，报告差异，不把重复设计升级为正式标准。
+
+**最终原则：不要为了让新方案看起来完整而重新发明已经存在的协议。先恢复、复用、接通和验收既有设计。**
