@@ -1,0 +1,31 @@
+# Market Intelligence · 研究索引
+
+本目录保存 OpenDesk Browser / GreyDove 的市场情报、商业生态结构、竞品、机会与证据研究。不同文档有不同职责，不以一份总图代替市场实证。
+
+## 商业生态总体架构
+
+1. [商业生态总图（R1 主文档，已挂接 R2 基线）](./COMMERCIAL-ECOSYSTEM-MAP-R1.zh-CN.md)：商业生态定义、13 个 L1、价值链、多维观察、横向主线、关系类型、U1-U4 映射和阶段路线。
+2. [商业生态总图 R2 审计记录](./COMMERCIAL-ECOSYSTEM-MAP-R2-AUDIT.zh-CN.md)：L1 边界裁决、L2 注册表、反方遗漏、关系矩阵、十类覆盖矩阵、VizTell Owner、差异、评分和下一阶段入口。
+
+## 商业研究与证据
+
+- [商业机会案例研究](./OPENDESK-BROWSER-COMMERCIAL-OPPORTUNITY-CASE-R1.zh-CN.md)：机会研究案例与项目适配。
+- [商业模式研究](./BUSINESS-MODELS.zh-CN.md)：OpenDesk 场景下的商业模式材料；通用商业模式理论以 VizTell 为准。
+- [竞品分析](./COMPETITOR-ANALYSIS.zh-CN.md)：竞品与替代方案证据。
+- [市场分析](./MARKET-ANALYSIS.zh-CN.md)：市场信号和市场分析。
+- [机会材料](./OPPORTUNITIES.zh-CN.md)：机会研究材料；不得替代 canonical OPP/EXP 唯一账本。
+- [数据来源](./DATA-SOURCES.zh-CN.md)：来源与采集口径。
+- [数据字典](./DATA-DICTIONARY.zh-CN.md)：数据字段与定义。
+
+## 知识 Owner 与边界
+
+- 通用商业模式、价值捕获、定价和经济性理论： [VizTell 商业模式宇宙](https://github.com/shopable-ai/VizTell/tree/main/docs/商业模式宇宙)。
+- 市场、用户、营销、渠道和客户生命周期： [VizTell 营销宇宙](https://github.com/shopable-ai/VizTell/tree/main/docs/营销宇宙)。
+- 多维研究协议与十类观察视图： [VizTell 跨宇宙多维推理协议](https://github.com/shopable-ai/VizTell/blob/main/docs/思维与方法宇宙/03_跨宇宙多维推理与节点续研协议.md)。
+- OpenDesk 保存浏览器商业生态实例、产品事实、市场证据、经营决策和实验结果。
+
+## 当前状态
+
+- R2 已完成 L1/L2 架构基线审计。
+- L3 专业研究地图和真实市场验证尚未完成。
+- 不因新增分类而自动创建机会、产品或开发任务。
