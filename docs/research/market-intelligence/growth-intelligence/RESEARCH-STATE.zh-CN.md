@@ -63,3 +63,14 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - Firefox 当前政策补充：网页广告注入需清楚标识扩展来源；修改网页内容或重定向插入联盟标签不允许；扩展自身 UI 的联盟推广可以接受，但仍需满足数据用途、披露和同意要求。
 - U4 进一步聚焦三个可产品化服务包：MV3 Reliability、Browser Workflow Pilot、AI Browser Agent Engineering。其合规和交付责任比纯编码更能形成差异化。
 - 本轮没有实际客户付款、成交核验或 OpenDesk 工程对照数据；50 条需求、15–30 家竞品、10 家服务商和三项 A/B/C 基准仍未完成。状态保持 PARTIAL / NOT_ACCEPTED，未改 OPP/EXP。
+
+
+## 2026-12-08 · R2.1 海外外包来源与 Skills 复用增量
+
+- 恢复 R1 明确列出的 Upwork、Fiverr、Freelancer、Contra、Toptal、PeoplePerHour、LinkedIn Jobs/Services、服务商官网和政府采购来源。
+- 纠正口径：既有 22 家竞品表是产品/服务 SaaS 案例，不是 22 家外包平台。
+- 新增 34 个来源注册表及两个采集模板，路径见 Growth Intelligence README。
+- 当前已核验部分平台页面和政府采购入口；其余标为候选或待重查。平台计数、报价、预算和目录均不能直接推断实际成交/收入。
+- 已重新读取 13 个 Marketing Skills 中的核心方法，并补充读取 prospecting/offers/sales-enablement；另发现 alirezarezvani 的 commercial 与 research-ops Skills，均为待采用审计候选。
+- MediaCrawler 于 2026-12-05 归档并删除历史源码；BettaFish README 明确禁止商业用途。更新旧工具审计结论，不用于商业采集。
+- **未完成**：50 条近期去重采购需求、10 家服务商同口径比较、AI-Native 三组工程基准、真实客户付款。状态仍 PARTIAL / NOT_ACCEPTED；不新增/修改 OPP/EXP。
