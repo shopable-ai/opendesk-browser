@@ -153,3 +153,18 @@ PARTIAL / NOT_ACCEPTED。先读 [R1-D 执行记录](R1-D-EXECUTION.zh-CN.md)。�
 - 全球案例只证明外部商业机制存在，不证明 OpenDesk 拥有相同市场份额、佣金、流量或利润。
 
 **治理：** OPP/EXP 文件未修改；U1–U4 未修改；无工程开发或新产品立项授权。
+
+
+## 2026-12-09｜User Lifecycle Commerce R2.3-R1.1：总框架前置与需求发现校准
+
+**正式主文档：** [USER-LIFECYCLE-COMMERCE-NETWORK-R2.3-INTEGRATED-BUSINESS-MODEL.zh-CN.md](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.3-INTEGRATED-BUSINESS-MODEL.zh-CN.md)
+
+**本轮修订：**
+- 将“用户生命周期商业闭环”前置到文档最顶部，先展示六阶段主框架、循环关系、三类收入引擎和关键边界，再进入详细研究。
+- 将第二阶段明确为“用户生命周期与需求发现”，固定六个观察维度：用户角色、用户关系生命周期、当前场景、用户意图、消费/任务阶段、潜在与后续需求。
+- 明确用户关系生命周期与某次商品/服务的消费阶段是不同维度，不能混为一个阶段字段。
+- 校准普通信息展示、广告、优惠、导购点击与 Agent 代理执行的边界：用户自主查看/点击/跳转/购买不需要被描述为每次都要授予 Agent 执行授权；读取受限数据、个性化处理、跨站处理和代理执行仍须按适用权限、告知、选择、同意及法律/平台政策分别处理。
+- 将流量广告、商品交易、产品服务作为三类收入引擎分类，不另建商业阶段。
+- 保留 R2.1 执行视角、R2.2 商业机会明细、U1–U4 和 OPP/EXP 唯一账本边界。
+
+**状态：** FRAMEWORK_REPOSITIONED / DISCOVERY_DIMENSIONS_DEFINED / OPEN_DESK_UNIT_ECONOMICS_NOT_VALIDATED。此修订是商业框架与概念边界校准，不代表实际收入或转化已经验证。
