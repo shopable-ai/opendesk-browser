@@ -18,6 +18,8 @@ const vendors=Object.values(BUILTIN_CATALOG.libraries).filter(row=>row.origin===
 const pageFrameworks=Object.values(PAGE_FRAMEWORK_RUNTIMES);
 const edition=resolveBrowserEdition();
 export const STATIC_RESOURCES=Object.freeze({
+  'src/_locales/en/messages.json':'_locales/en/messages.json',
+  'src/_locales/zh_CN/messages.json':'_locales/zh_CN/messages.json',
   'projects/markdown-viewer/src/vendor/THIRD-PARTY-NOTICES.txt':'licenses/markdown-viewer-MIT.txt',
   ...Object.fromEntries(BRAND_ICONS.map(row=>[row.source,row.output])),
   ...Object.fromEntries(PACKAGED_TASK_RESOURCES.map(row=>[row.sourcePath,row.path])),

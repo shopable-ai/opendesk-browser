@@ -84,6 +84,8 @@ export const MARKDOWN_VIEWER_CONTENT_SCRIPT=Object.freeze({
   run_at:'document_idle',all_frames:false,world:'ISOLATED'
 });
 export const FIXED_ASSETS = Object.freeze({
+  '_locales/en/messages.json': {bytes:161,sha256:'fdef0f4b40babaf31fe728941db7d12a4547742076a64b38a92457099b6fab04'},
+  '_locales/zh_CN/messages.json': {bytes:158,sha256:'fa7f43cf0e5a46b3e298bb1612de3e3bafa8ab80774bebd3323a3688cfb0857c'},
   'licenses/markdown-viewer-MIT.txt': {bytes:4393,sha256:'464f39d353d7c9046ee8bc144e6ff0a177f4cde1dc3538a428edc3b69c5e3c2d'},
   ...Object.fromEntries(BRAND_ICONS.map(({output,bytes,sha256})=>[output,{bytes,sha256}])),
   'licenses/video-downloader-mux-Apache-2.0.txt': {bytes: 11342, sha256: '1a3c5bb355ae9ea7f0e8e92836b72189c7acf85a487dd8706d5f1dfff9bf7d3d'},
@@ -138,6 +140,26 @@ const required=['manifest.json',BROWSER_EDITION_RECORD,MARKET_CHANNEL_PATH,SDK_R
     ...Object.keys(HTML_REFERENCES),'stay-focus/blocked.css','managed-site/blocked.css','ui/design-tokens.css','ui/design-system.css','ui/tool-shell.css',TRUSTED_AI_PROXY_STYLE,'ui/time-review.css','ui/cloud-hosting.css','ui/extension-center.css','ui/cloud-control-console.css','native-agent/settings.css','native-agent/workspace.css','ui/marketplace.css',...officialPaths,...officialPagePaths,...expectedJS,...Object.keys(FIXED_ASSETS)].sort();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+export async function verifyExtensionLocales(directory) {
+  const resources=Object.keys(FIXED_ASSETS).filter(path=>path.startsWith('_locales/'));
+  if(!same(resources,['_locales/en/messages.json','_locales/zh_CN/messages.json']))
+    throw new Error('Unexpected extension locale resource set');
+  for(const file of resources){
+    const bytes=await readFile(join(directory,file)),expected=FIXED_ASSETS[file];
+    if(bytes.length!==expected.bytes||digest(bytes)!==expected.sha256)
+      throw new Error(`Asset integrity mismatch in ${file}`);
+    let messages;
+    try { messages=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)); }
+    catch { throw new Error(`Invalid extension locale JSON: ${file}`); }
+    const entry=messages?.extensionDescription,text=entry?.message;
+    if(!same(Object.keys(messages||{}),['extensionDescription'])||
+       !same(Object.keys(entry||{}),['message'])||typeof text!=='string'||
+       !text||text.trim()!==text||[...text].length>132||
+       /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/.test(text))
+      throw new Error(`Invalid extension description metadata: ${file}`);
+  }
+  return resources;
+}
 // All fixed generated JS has an 8 MiB development cap. Production retains
 // SW's 2 MiB cap (512 KiB review), tool-shell's 3 MiB cap (2 MiB review),
 // sidebar-tool-host's 1 MiB cap and the ordinary 512 KiB cap.
@@ -237,7 +259,9 @@ export function verifyManifest(manifest,{mode='production',source=false,edition=
     throw Error('Extension short_name differs from root manifest.json branding');
   if(manifest.action?.default_title!==(source?'打开侧边栏':'打开 '+manifest.name))
     throw Error('Extension toolbar label must follow emitted manifest brand');
-  const fields = ['manifest_version', 'name', 'short_name', 'version', 'description', 'minimum_chrome_version', 'permissions', 'optional_permissions', 'host_permissions', 'background', 'icons', 'action', 'side_panel', 'options_ui', 'content_security_policy', 'incognito', 'sandbox', 'web_accessible_resources', 'content_scripts'];
+  if(manifest.default_locale!=='en'||manifest.description!=='__MSG_extensionDescription__')
+    throw Error('Extension description must use reviewed en/zh_CN metadata');
+  const fields = ['manifest_version', 'name', 'short_name', 'version', 'description', 'default_locale', 'minimum_chrome_version', 'permissions', 'optional_permissions', 'host_permissions', 'background', 'icons', 'action', 'side_panel', 'options_ui', 'content_security_policy', 'incognito', 'sandbox', 'web_accessible_resources', 'content_scripts'];
   if(Object.hasOwn(manifest,'version_name')){
     if(typeof manifest.version_name!=='string'||!manifest.version_name.trim())
       throw new Error('Invalid extension display version');
@@ -678,6 +702,7 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
   const actualChannel=JSON.parse(await readFile(join(root,MARKET_CHANNEL_PATH),'utf8'));
   if(!same(actualChannel,marketChannel))throw Error('Packaged market channel differs from reviewed build configuration');
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8')); verifyManifest(manifest,{mode,edition,channel:marketChannel});
+  await verifyExtensionLocales(root);
   const boundaries = [];
   for (const file of js) {
     const bytes = await readFile(join(root, file));

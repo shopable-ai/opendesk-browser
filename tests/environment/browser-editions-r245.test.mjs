@@ -8,6 +8,10 @@ import {
 import {PAGE_BROWSER_PRIVATE_FILES} from '../../src/libs/page-frameworks/contract.js';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {cp,mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {verifyManifest,verifyExtensionLocales} from '../../scripts/verify-package.mjs';
 
 test('Standard is the default production edition and declares browser compilation',()=>{
   assert.equal(resolveBrowserEdition(undefined),'standard');
@@ -55,4 +59,30 @@ test('Daily source development retains JSX/SFC while explicit Standard and packa
   assert.equal(resolveBrowserEdition(undefined),'standard');
   assert.equal(editionRecord(resolveDevelopmentBrowserEdition(undefined)).browserComponentCompiler,true);
   assert.throws(()=>resolveDevelopmentBrowserEdition('full'),/E_BROWSER_EDITION/);
+});
+
+test('Browser manifest description uses only reviewed en/zh_CN metadata',()=>{
+  const source=JSON.parse(readFileSync(new URL('../../manifest.json',import.meta.url),'utf8'));
+  assert.doesNotThrow(()=>verifyManifest(source,{source:true}));
+  const developer={...source,name:DEVELOPER_BROWSER_NAME};
+  assert.doesNotThrow(()=>verifyManifest(developer,{source:true,edition:'developer'}));
+  for(const update of [
+    {default_locale:'zh_CN'},
+    {description:'__MSG_unreviewedDescription__'},
+    {description:'Unreviewed product promise'}
+  ])assert.throws(()=>verifyManifest({...source,...update},{source:true}),/reviewed en\/zh_CN metadata/);
+});
+
+test('Browser locale metadata requires both reviewed descriptions and rejects tampering or missing files',async()=>{
+  assert.deepEqual(await verifyExtensionLocales('src'),['_locales/en/messages.json','_locales/zh_CN/messages.json']);
+  const root=await mkdtemp(join(tmpdir(),'graydove-locale-metadata-'));
+  try{
+    await cp('src/_locales',join(root,'_locales'),{recursive:true});
+    await verifyExtensionLocales(root);
+    const chinese=join(root,'_locales/zh_CN/messages.json');
+    await writeFile(chinese,JSON.stringify({extensionDescription:{message:'Unreviewed copy'}}));
+    await assert.rejects(verifyExtensionLocales(root),/Asset integrity mismatch/);
+    await rm(chinese);
+    await assert.rejects(verifyExtensionLocales(root),error=>error.code==='ENOENT');
+  }finally{await rm(root,{recursive:true,force:true});}
 });

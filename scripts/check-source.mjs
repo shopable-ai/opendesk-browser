@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {readFile, stat} from 'node:fs/promises';
-import {filesAt, PACKAGE_ENTRIES, FIXED_OUTPUTS, SANDBOX_HTML, SANDBOX_META_CSP, TOOL_SANDBOX_HTML, TOOL_SANDBOX_META_CSP, FIXED_ASSETS, verifyManifest, inspectScript, BUILD_CONTRACT_SOURCE} from './verify-package.mjs';
+import {filesAt, PACKAGE_ENTRIES, FIXED_OUTPUTS, SANDBOX_HTML, SANDBOX_META_CSP, TOOL_SANDBOX_HTML, TOOL_SANDBOX_META_CSP, FIXED_ASSETS, verifyManifest, verifyExtensionLocales, inspectScript, BUILD_CONTRACT_SOURCE} from './verify-package.mjs';
 import {PINNED_USER_SCRIPT_LIBRARIES} from './build-contract.mjs';
 import {JQUERY_371} from '../src/scripting/user-scripts/page-program-package.js';
 import {SDK_FILES} from '../src/framework/sdk/registry.js';
@@ -8,6 +8,7 @@ import {SDK_RESOURCE_PATHS, SDK_RESOURCE_ALIASES, SDK_RESOURCE_MANIFEST} from '.
 import {createHash} from 'node:crypto';
 import {verifyReadingTocTrustedLocales} from './generate-reading-toc-locales.mjs';
 await verifyReadingTocTrustedLocales();
+await verifyExtensionLocales('src');
 const files = [];
 for (const root of ['src', 'scripts', 'tests/environment']) {
   for (const file of await filesAt(root)) if (/\.(?:js|cjs|mjs)$/.test(file)) files.push(`${root}/${file}`);

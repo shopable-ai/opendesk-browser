@@ -4,7 +4,8 @@
   "short_name": "GrayDove",
   "version": "2.0.9",
   "version_name": "v2.0.9",
-  "description": "Reduce repetitive web work with installed browser automation tasks, and customize websites with JavaScript.",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
   "minimum_chrome_version": "138",
   "permissions": [
     "storage",
