@@ -157,3 +157,12 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 
 - [BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md](BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md)：统一导航 Browser/Desktop/Mobile 三端自动化和 Station、文档转换、语音输入、时间管理、AI Proxy、Pay Person、爬虫等现有项目资产；明确哪些已核实、哪些待核。
 - R2.5 全球采购需求研究必须跨三端及现有项目资产，不再把浏览器扩展当作全部市场边界。
+
+
+## 灰色产业与自动化商业生态研究（双阶段）
+
+这是一项独立的商业研究输入，不是已批准产品或新顶级知识宇宙：
+1. [第一阶段：灰色产业与自动化商业生态独立研究](GRAY-ECONOMY-AUTOMATION-UNIVERSE-RESEARCH-R1.zh-CN.md) —— 先中立研究产业，不绑定现有项目。
+2. [第二阶段：现有工程资产匹配与商业机会排序](CROSS-PLATFORM-AUTOMATION-ASSET-FIT-AND-OPPORTUNITY-R1.zh-CN.md) —— 再映射 Browser/Desktop/Mobile 和其他资产，筛选合法可销售机会。
+
+两阶段均未执行；不提供违规操作教程，不改变 OPP/EXP。
