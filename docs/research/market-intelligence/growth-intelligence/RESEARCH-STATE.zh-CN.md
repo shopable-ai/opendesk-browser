@@ -84,4 +84,4 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 已新增来源、质量、赞助披露、版本漂移和采用边界审计；前三项只作为只读研究方法参考，不直接安装或自动执行。
 - 尚未完成所有 13 项的完整 scripts/references/evals/依赖安全审计，也没有 A/B 对照结果。
 - 新对话接续提示词：NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md。
-- 状态：DOCUMENT_REVIEW_COMPLETE / EXECUTION_EVAL_NOT_RUN / NOT_ACCEPTED_AS_PRODUCTION_TOOLING。未改变 OPP/EXP。
+- 状态：SOURCE_AND_CORE_SKILL_REVIEW_COMPLETE / FULL_13_SKILL_AUDIT_NOT_COMPLETE / EVAL_NOT_RUN / NOT_ACCEPTED_AS_PRODUCTION_TOOLING。未改变 OPP/EXP。
