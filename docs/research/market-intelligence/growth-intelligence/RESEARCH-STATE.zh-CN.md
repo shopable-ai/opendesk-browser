@@ -85,3 +85,15 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 尚未完成所有 13 项的完整 scripts/references/evals/依赖安全审计，也没有 A/B 对照结果。
 - 新对话接续提示词：NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md。
 - 状态：SOURCE_AND_CORE_SKILL_REVIEW_COMPLETE / FULL_13_SKILL_AUDIT_NOT_COMPLETE / EVAL_NOT_RUN / NOT_ACCEPTED_AS_PRODUCTION_TOOLING。未改变 OPP/EXP。
+
+
+## 2026-12-08 · 商业 Skills 采用策略纠偏
+
+- 纠正“本地 13 个 Marketing Skills”的说法：13 项是历史 CSV 登记，不是已安装的 13 个本地 Skill 文件。
+- 当前 `.agents/skills/` 有 8 个 OpenDesk 第一方活跃 Skills 和一个 Marketplace 预留目录；全部保留。
+- 上游 [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) 当前有 53 个 Skill 目录，核查 commit 为 `b985a4d730746020a35e0cc5b40b41ce09b296d4`。
+- 决定直接采用完整 53 项，不再执行 13 项质量审计或 A/B 测试。官方安装命令：`npx skills add coreyhaines31/marketingskills`，安装位置 `.agents/skills/`。
+- **LOCAL_INSTALL_PENDING**：本轮本地 Codex 连接不可用，未执行安装；不得宣称安装成功。待本地 Codex 执行后回报目录数和来源版本。
+- 新接续提示词：[NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md](NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md)。
+- 原 R2.2 Skills 审计提示词已废止；详细审计文件保留为历史记录，不再作为商业执行门槛。
+- 商业任务回到客户、采购需求、服务套餐、报价、获客、销售材料和首个付费客户；U1–U4 与 OPP/EXP 唯一账本保持不变。
