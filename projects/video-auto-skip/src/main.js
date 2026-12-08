@@ -372,7 +372,7 @@ export function mountVideoSidebar(tool) {
   const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const recordClock = seconds => present(seconds) ? time(seconds) + '.' + Math.floor((seconds % 1) * 10) : '';
   const decisions = {
-    'rules-unavailable': 'editReadFailed', 'duration-unavailable': 'recordDuration',
+    'rules-unavailable': 'recordPageReadFailed', 'duration-unavailable': 'recordDuration',
     'no-active-rule': 'recordNoRule', disabled: 'summaryDisabled', 'invalid-interval': 'recordOutside',
     'waiting-for-native-intro': 'recordNativeWaiting',
     'position-not-seekable': 'reasonNotSeekable', 'target-not-seekable': 'reasonNotSeekable',
@@ -499,16 +499,16 @@ export function mountVideoSidebar(tool) {
       else if (!storage) {
         status = t(storageError ? 'editReadFailed' : 'recordReading');
         next = 'recordTryStorage';
-      }
-      else if (playlistUnconfirmed) status = t('recordPlaylistUnconfirmed');
+      } else if (playback?.decisions?.[key] === 'rules-unavailable') {
+        status = t('recordPageReadFailed');
+        next = 'recordTryStorage';
+      } else if (playlistUnconfirmed) status = t('recordPlaylistUnconfirmed');
       else if (unverified) { status = t('recordUnverified'); next = 'recordTryEdition'; }
       else if (otherEdition) { status = t('recordOtherEdition'); next = 'recordTryEdition'; }
       else if (rule === undefined) {
         short = t('summaryUnset');
-        const failed = playback?.decisions?.[key] === 'rules-unavailable';
-        status = t(failed ? 'editReadFailed' : matchesSaved ? 'recordNoRule' : 'recordAwaitRule');
-        if (failed) next = 'recordTryStorage';
-        else if (matchesSaved && !changedField(key)) next = key === 'intro' ? 'setupIntro' : 'setupOutro';
+        status = t(matchesSaved ? 'recordNoRule' : 'recordAwaitRule');
+        if (matchesSaved && !changedField(key)) next = key === 'intro' ? 'setupIntro' : 'setupOutro';
       }
       else if (!isEnabled(rule)) status = t('summaryDisabled');
       else if (!duration && !(matchesSaved && effective)) {
@@ -516,11 +516,7 @@ export function mountVideoSidebar(tool) {
         status = key === 'outro' && rule.kind === 'tail' ? t('recordTailWaiting', {time: time(rule.seconds)}) : t('recordDuration');
         next = 'recordTryMedia';
       } else if (duration && !resolveInterval(rule, duration)) { status = t('recordOutside'); next = 'recordTryInterval'; }
-      else if (!matchesSaved) {
-        const failed = playback?.decisions?.[key] === 'rules-unavailable';
-        status = t(failed ? 'editReadFailed' : 'recordAwaitRule');
-        if (failed) next = 'recordTryStorage';
-      }
+      else if (!matchesSaved) status = t('recordAwaitRule');
       else if (result?.status === 'confirmed') status = t('recordSkipped');
       else if (attempted) {
         short = t(result ? (result.reason === 'seek-timeout' ? 'recordTimeoutShort' : 'recordUnknownShort') : 'recordPendingShort');
@@ -530,7 +526,6 @@ export function mountVideoSidebar(tool) {
         const reason = playback?.decisions?.[key];
         status = snapshot.media?.paused ? t('mediaPaused') : labelDecision(reason, effective?.start) || t('recordWaiting');
         if (reason === 'target-not-seekable' || reason === 'position-not-seekable') next = 'recordTryMedia';
-        else if (reason === 'rules-unavailable') next = 'recordTryStorage';
         else if (reason === 'conflicting-intervals') next = 'recordTryInterval';
       }
       if (changedField(key)) status += ' · ' + t('recordDraft');

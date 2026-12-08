@@ -383,6 +383,41 @@ test('the log exposes a rule still active in the player after the saved rule is 
   assert.match(ui.get('record-rules').textContent, /本集未保存.*网页采用 当前集 · 00:00.0–01:05.0.*网页播放器尚未读到与此处一致/);
 });
 
+test('the copied record distinguishes an unsaved rule, a failed read, a mismatch, a missed window and an unknown landing', async t => {
+  const rule = {kind: 'fixed', start: 0, end: 118};
+  const storage = {value: {series: {'iyf:series': {defaults: {}, episodes: {}, playlist: {intro: rule}}}}};
+  const noRule = {source: 'none'};
+  const unmatched = {...linked, playbackRecord: {rules: {intro: noRule, outro: noRule}, events: []}};
+  const ui = mount(t, unmatched, {}, {}, {storage});
+  await settle();
+  const doc = ui.get('record').ownerDocument;
+  let copied;
+  doc.execCommand = () => { copied = doc.activeElement.value; return true; };
+  ui.get('record').open = true;
+  function copy() {
+    ui.get('record-copy').click();
+    return copied;
+  }
+
+  assert.match(copy(), /片尾 · 本集未保存 · 作品未设置 .*本集没有适用规则/);
+  assert.match(copy(), /片头.*选集已保存.*尚未确认属于此作品的普通剧集/);
+
+  await ui.next({...unmatched, playbackRecord: {decisions: {intro: 'rules-unavailable'}, events: []}});
+  assert.match(copy(), /片头.*选集已保存.*网页播放器读取规则失败/);
+  assert.doesNotMatch(copied, /尚未确认属于此作品的普通剧集/);
+
+  const matched = {...linked, context: {...linked.context, iyfPlaylist: true}};
+  const rules = {intro: {source: 'playlist', rule, interval: {start: 0, end: 118}}, outro: noRule};
+  await ui.next({...matched, playbackRecord: {rules, decisions: {intro: 'past-end'}, events: []}});
+  assert.match(copy(), /片头.*网页采用.*01:58\.0.*已过区间终点/);
+
+  const request = {type: 'seek-request', kind: 'intro', id: 1, start: 0, to: 118, time: 20};
+  const timeout = {type: 'seek-result', kind: 'intro', id: 1, to: 118, status: 'unknown', reason: 'seek-timeout'};
+  await ui.next({...matched, playbackRecord: {rules, events: [request, timeout]}});
+  assert.match(copy(), /片头.*已请求跳到 01:58，等待实际落点超时/);
+  assert.match(copied, /请求 1/);
+});
+
 test('reopening after a rejected two-rule commit reads back both original values', async t => {
   const original = {intro: {kind: 'fixed', start: 0, end: 40}, outro: {kind: 'tail', seconds: 45}};
   const ui = mount(t, localLinked, original, {}, {rejectSave: true});
