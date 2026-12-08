@@ -12,9 +12,13 @@
 - [R2.1 真实商业案例边界压力测试](./COMMERCIAL-ECOSYSTEM-MAP-R2.1-BOUNDARY-TEST.zh-CN.md)：13 L1/143 L2 核验、案例映射、边界冲突和裁决。
 - [L2 字段契约与 L3 专业研究地图](./COMMERCIAL-ECOSYSTEM-L3-RESEARCH-MAP.zh-CN.md)：143 个 L2 逐项研究契约、优先级、证据类型、上游依赖和 P1 顺序。
 
-## 商业研究与证据
+## 用户生命周期商业网络研究
 
 - [用户生命周期商业与自动化经济 R1](./USER-LIFECYCLE-COMMERCE-AUTOMATION-ECONOMY-R1.zh-CN.md)：连接需求图谱、商品服务供给、交易关系、自动化任务经济、三端云控能力、初步竞品证据、机会排序、贡献毛利和 90 天行动路线；明确不新增第五大宇宙、不修改 OPP/EXP 唯一账本。
+- [用户生命周期商业网络 R2](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.zh-CN.md)：扩展用户角色、需求类别、商品生命周期、二手与免费供给、用户经营、多方价值交换、全球案例和初步机会假设。
+- [用户生命周期商业网络 R2.1：上下文、意图与潜在需求发现](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.1-INTENT-DISCOVERY.zh-CN.md)：Phase 1 基线审计、六阶段唯一主干、概念边界、图谱与生命周期视图、VizTell Owner 映射、缺失模块及 Phase 2–7 路线。
+
+## 商业研究与证据
 
 - [商业机会案例研究](./OPENDESK-BROWSER-COMMERCIAL-OPPORTUNITY-CASE-R1.zh-CN.md)：机会研究案例与项目适配。
 - [商业模式研究](./BUSINESS-MODELS.zh-CN.md)：OpenDesk 场景下的商业模式材料；通用商业模式理论以 VizTell 为准。
@@ -34,5 +38,6 @@
 ## 当前状态
 
 - R2 已完成 L1/L2 架构基线审计。
-- R2.1 已完成三案例边界压力测试并建立 143 项 L3 初始队列；L3 深度专业研究和完整单位经济验证尚未完成。
+- R2.1 商业生态已完成三案例边界压力测试并建立 143 项 L3 初始队列；L3 深度专业研究和完整单位经济验证尚未完成。
+- 用户生命周期商业网络 R2.1 已完成 Phase 1 架构草案；Phase 2–7 尚未执行。
 - 不因新增分类而自动创建机会、产品或开发任务。
