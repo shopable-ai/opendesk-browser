@@ -2,10 +2,12 @@
 
 > 任务：OD-BROWSER-COMMERCIAL-ECOSYSTEM-MAP-R1  
 > 日期：2026-12-08  
-> 状态：ARCHITECTURE BASELINE / L1-L2 INITIALIZED / MARKET VALIDATION PENDING  
+> 状态：R2 ARCHITECTURE BASELINE ACCEPTED / L1=13 STABLE / L2 TAXONOMY REFINED / MARKET VALIDATION PENDING  
 > 适用范围：OpenDesk Browser / GreyDove 的长期商业生态、产品组合、流量分发、交易和经营战略。  
 > 本文是 OpenDesk 业务架构总图，不是通用商业知识本体、项目机会账本、工程任务表或获准开发清单。
 
+> **R2 审计入口（2026-12-08）：** 本文保留为商业生态总图主入口；L1/L2 完整性审计、L2 专属 Scope In/Out、反方遗漏、关系矩阵、十类覆盖矩阵、VizTell Owner 映射及评分，以 [R2 审计记录](./COMMERCIAL-ECOSYSTEM-MAP-R2-AUDIT.zh-CN.md) 为准。R2 保留 E01-E13 全部 L1 ID 和 R1 已有 L2 ID；新增 L2 只使用未占用的新编号。  
+>
 ## 0. 核心定义
 
 **OpenDesk Browser 商业生态**：以浏览器为用户入口和任务触点，连接用户、购买者、网站、应用、开发者、广告主、商家、服务商、企业、平台与合作伙伴；围绕需求发现、价值创造、产品供给、发现分发、交易变现、交付服务、客户关系和生态演化，形成可持续的多方价值交换系统。
@@ -550,3 +552,21 @@ flowchart TB
 8. 任何推荐、广告、交易和数据使用都必须尊重用户知情、授权、平台政策和适用法律。
 9. 每项商业判断必须区分事实、来源自述、第三方估算、推断、假设、实验和真实交易。
 10. 不提前建设复杂平台；先由真实业务需求拉动共用能力和生态机制。
+
+
+---
+
+## 14. R2 架构基线更新（2026-12-08）
+
+R2 审计裁决已记录于 [COMMERCIAL-ECOSYSTEM-MAP-R2-AUDIT.zh-CN.md](./COMMERCIAL-ECOSYSTEM-MAP-R2-AUDIT.zh-CN.md)。
+
+- L1：保留 13 个系统及 E01-E13 稳定 ID，不新增第 14 个一级系统。
+- L2：保留 R1 全部既有 ID；新增分类使用各 L1 现有最大编号之后的 ID。新增项重点补齐要素市场、供应链/采购、人才/劳动、无形资产、融资/债务、竞争反应、外部性、危机恢复和退出治理。
+- 十类观察结构：作为检查视图，不转化为目录。
+- VizTell：只建立专业 Owner 映射，不复制通用知识、不修改 VizTell。
+- OpenDesk U1-U4：保持不变；不新增第五大产品宇宙。
+- OPP/EXP 唯一机会账本：未修改。
+- 产品代码和浏览器功能：未修改。
+- 商业证据：仍未完成；架构验收不等于市场验证或商业成功。
+
+R2 状态：**L1 ACCEPTED / L2 BASELINE REFINED / L3 DOMAIN RESEARCH PENDING**。
