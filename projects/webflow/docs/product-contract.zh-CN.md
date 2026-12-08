@@ -806,3 +806,8 @@ handoff.v2 当前不含独立 prompt 字段；chat-handoff-receipt.js 已用可�
 serial-two-step-run.js 已有 workflowId/operationKey/deliveryKey/authorizationRef 和 dispatchB/readB/prepareA/deliverA/readA 事务接口；Markdown 两步链另有 md-run-contract.js、md-run-ledger.js。后续设计必须先核对这些现有组件，禁止平行重建。
 
 本条纠正前述未经证实的新增字段建议。当前 parser/receipt/状态机存在，不等于真实 A→B→A 生产闭环已接线或通过；实际状态继续以 execution-plan 和真实证据为准。
+
+
+### Portable Workflow 身份字段的生成责任（2026-12-08）
+
+既有 A→B handoff 设计中，workflowId、stepId、source、target 由可信 Host 填充/绑定，不应要求 ChatGPT 模型自行编造。模型主要提供任务内容层面的 objective、summary 和受限输入材料；身份、来源、目标、授权和幂等关联必须由可信侧建立并校验。其他 handoffId、attemptId、idempotencyKey、authorizationRef 的具体生成者也必须沿用原 owner/Host 合同，不在新 Prompt 中重新分配。实际字段生产责任以当前源码接线为准。
