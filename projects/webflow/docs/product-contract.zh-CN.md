@@ -789,3 +789,20 @@ Chrome 官方依据：[Worker 生命周期](https://developer.chrome.com/docs/ex
 当前 V2 单任务解析器对完整意图文本限制 4096 字符，args 最多 16 个字段，且字段值仅允许字符串、布尔值或有限数字；完整 JSON 外层也占用长度预算，嵌套 parameters 对象不能直接作为 V2 args。因而“协议必须携带实际 Prompt”不等于所有长 Prompt 都应直接内嵌在当前 V2 JSON 中。
 
 后续应比较短 Prompt 内嵌、长 Prompt 使用受信任持久化内容引用、以及可信适配器从受限结构化参数生成 Prompt。任何内容引用必须校验来源、身份、hash、长度和有效期；不能接受不可信网页任意 URL。不得放宽现有 V2 限制来绕过合同。
+
+
+---
+
+## Portable Workflow · 既有交接协议复用纠正（2026-12-08）
+
+前述讨论中提出的 webflow.workflow.trigger.v1、action=create_conversation 及新增 task / parameters / prompt / send / returnMode 字段，不应直接作为新协议实施。仓库已经存在专门的 ChatGPT → ChatGPT 数据合同 opendesk.workflow.handoff.v2，位于 projects/webflow/src/chat-handoff-contract.js，必须优先审计和复用。
+
+该 handoff.v2 已定义 workflowId、stepId、handoffId、attemptId、idempotencyKey、source、target、returnTo、objective、summary、inputRefs、expectedResult、authorizationRef、stopConditions、limits、createdAt、expiresAt；目标使用 target.mode=create-new。workflowId 和 stepId 是已有合同字段，不是这次新增的字段，但它们不属于单任务 V2 外层。
+
+现有 webflow.task.intent.v2 继续使用既定单任务外层 protocol/candidateId/taskId/args/returnMode；chatgpt.conversation.create 的实际 Prompt 和提交参数在 Task 请求的 args.prompt、args.send 中。两份协议职责不同，不合并、不互相增加字段。opendesk.workflow.handoff.v1 是 ChatGPT Web → Codex Local 的另一合同，不得挪作 ChatGPT → ChatGPT 使用。
+
+handoff.v2 当前不含独立 prompt 字段；chat-handoff-receipt.js 已用可信 expectedPromptSha256 核验真实 Task 请求的 args.prompt。必须先恢复已有受信适配层如何从 objective/summary/inputRefs 形成并冻结实际 Prompt；若映射未接线，记录真实缺口并最小补齐，不新造协议。
+
+serial-two-step-run.js 已有 workflowId/operationKey/deliveryKey/authorizationRef 和 dispatchB/readB/prepareA/deliverA/readA 事务接口；Markdown 两步链另有 md-run-contract.js、md-run-ledger.js。后续设计必须先核对这些现有组件，禁止平行重建。
+
+本条纠正前述未经证实的新增字段建议。当前 parser/receipt/状态机存在，不等于真实 A→B→A 生产闭环已接线或通过；实际状态继续以 execution-plan 和真实证据为准。
