@@ -1,3 +1,5 @@
+> **状态变更（2026-12-08）：本审计文档已被 [COMMERCIAL-SKILLS-ADOPTION.zh-CN.md](COMMERCIAL-SKILLS-ADOPTION.zh-CN.md) 取代为执行策略。不要继续执行本文第 8–9 节的 Skill 逐项审计和 A/B 测试计划。本文仅保留为历史来源/版本核查记录；当前决定是直接采用上游完整 53 个 Marketing Skills，优先推进商业变现。**
+
 # Commercial Intelligence Toolkit · 第三方 Marketing Skills 来源、质量与采用审计
 
 > 任务：OD-COMMERCIAL-SKILLS-QUALITY-AUDIT-R2.1  
