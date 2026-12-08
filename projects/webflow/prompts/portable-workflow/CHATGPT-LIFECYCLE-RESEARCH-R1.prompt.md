@@ -507,3 +507,62 @@ handoff.v2 的 parser 是 data-only，解析不授予权限或派发。chat-hand
 ### 13.5 身份字段由谁填写
 
 此前 A→B handoff 的既有约定明确 workflowId、stepId、source、target 由可信 Host 填充/绑定，不让 AI 自行编造。研究必须恢复其原始生产者和可信绑定点；不得让模型自由生成 workflowId、stepId、profileId、conversationId、turnId、target 或 authorizationRef。objective、summary 和任务材料属于内容层；身份、来源、目标、授权、幂等键的生产责任按既有 Host/owner 合同核对，不得重新分配。
+
+
+---
+
+## 十四、研究任务纠偏：不要再设计协议，解决既有协议的多对话接续
+
+本研究此前过度关注新协议字段和通用生命周期，偏离了用户真实需求。现在不再要求设计新 trigger schema，也不再把 handoff.v2 当作 AI 执行命令。
+
+### 14.1 目标产品能力
+
+ChatGPT 当前对话中的 AI 在需要委派时输出既有 opendesk-task 代码块，采用 webflow.task.intent.v2。Web Flow 自动解析、匹配已安装 Task，并调用 chatgpt.conversation.create 创建独立对话；新对话的完整任务说明通过 args.prompt 传入，args.send 控制是否提交。子对话可以再次输出相同协议，触发下一次委派。Web Flow 必须把多次委派关联到同一个有界工作流，最终结果可沿可信父子关系返回根对话。
+
+### 14.2 不得更改的协议
+
+V2 五字段约定：
+- protocol = webflow.task.intent.v2
+- candidateId = 每次全新 wf- + UUID
+- taskId = chatgpt.conversation.create
+- args = 仅 prompt、严格布尔 send
+- returnMode = none / draft / send
+
+args.send 是新对话 B 是否发送；returnMode 是结果是否回当前来源对话。不得混淆。
+
+旧的独立 webflow.conversation.create.v1 / opendesk-conversation 已被后续统一 Task 方案取代，不得复活。
+
+### 14.3 handoff.v2 的正确位置
+
+opendesk.workflow.handoff.v2 是 ChatGPT→ChatGPT 的交接数据合同，不是实际 task dispatch command。它已有 workflowId/stepId/handoffId/attemptId/idempotencyKey/source/target/returnTo/objective/summary/inputRefs/expectedResult/authorizationRef/stopConditions/limits/time 等字段。它不含 prompt/send/returnMode，不派发 Task。先核对现有可信生产者和消费者；不得添加新字段。
+
+workflowId、stepId、handoffId、attemptId、operationKey、deliveryKey 由可信 Host/协调状态生成或绑定，不由 AI 放进 task.intent.v2。AI 每次只生成已有合同要求的 candidateId 和任务内容。
+
+### 14.4 必须解决的工程问题
+
+1. 当前 task.intent.v2 候选如何绑定来源 conversationId/turnId？
+2. 第一次候选如何建立可信内部 workflow run；后续 B/C 输出相同 V2 时，如何根据已验证 conversationId 找回同一 workflow context？
+3. 如何把每次 candidateId、requestId、runId、resultId、conversationId 关联为父子任务链？
+4. 当前 chatgpt.conversation.create Task 如何原样接收 args.prompt/send，并验证实际 Prompt SHA？
+5. returnMode 如何作用于当前来源对话；多层接续时如何沿父子链将最终结果送回根 A？
+6. 如何在不改变 task.intent.v2 的前提下，支持多个子对话连续委派？
+7. 当前 handoff.v2 的 maxSteps=2/maxHandoffs=1/maxNewConversations=1，以及 serial-two-step-run 的单 B→A 范围，哪些可复用、哪些是明确扩展缺口？
+8. 持续授权/预算如何在可信 Host 中限制自动触发，而不要求每个正常步骤重复审批？
+9. UNKNOWN、重复候选、Worker 重启、来源对话切换、停止和撤权如何沿原身份恢复？
+10. A1.2 的 Fake WebFlow Executor 是否模拟了真实 V2 候选；如没有，最小修改是什么？
+
+### 14.5 研究输出必须给出解决方案
+
+不要再输出泛化的三生命周期长篇介绍作为主要结果。请输出：
+
+1. 用户真实目标的精确一句话定义。
+2. 现有协议职责图：opendesk-task / task.intent.v2、handoff.v2、固定 Task、Host 内部工作流状态。
+3. 精确字段归属表：AI 提供、Host 生成、Task 返回。
+4. A→B→C→…→A 的运行时序图。
+5. 已有代码可直接复用的部分。
+6. 支持多对话连续接力所缺的最小内部能力。
+7. A1.2 应如何模拟真实协议的验收矩阵。
+8. 唯一推荐的最小方案，以及明确不做的事项。
+9. 下一步只执行一项具体工作。
+
+评分必须根据证据，不得为了达到 95 分抬高。只读仓库，不修改代码，不新建协议，不重复开发 Runner/Authority/Installer/Task 数据库。
