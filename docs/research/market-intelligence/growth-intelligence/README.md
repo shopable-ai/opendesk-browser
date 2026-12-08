@@ -139,3 +139,10 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 - 明确与 VizTell 的商业模式宇宙、营销宇宙、通用链路宇宙等既有知识 Owner 的引用关系；不复制通用知识，不改变 OpenDesk 四大产品宇宙 U1-U4。
 - 本图为 L1-L2 架构基线；市场证据、开源项目审计、真实客户付费和单位经济验证仍待开展。
 - 状态：**L1-L2 BASELINE CREATED / ARCHITECTURE REVIEW PENDING / NOT MARKET-VALIDATED**。
+
+
+## 2026-12-08 · 商业目标恢复与执行导航 R2.4
+
+- **先读**：[COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md](COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md)。它概括此前商业目标、U1–U4 分工、四条收入路线、公开市场信号和下一轮 30 条高质量采购样本任务。
+- 核心顺序：U4 真实项目现金流 → U1 + AI-Native 交付效率验证 → U2 重复需求产品化 → U3 浏览器应用分发和流量变现。
+- 继承 R2.3、流量商业化 R1、行业应用组合 R1 和唯一 OPP/EXP；不创建第二套战略或账本。
