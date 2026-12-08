@@ -767,3 +767,18 @@ Chrome 官方依据：[Worker 生命周期](https://developer.chrome.com/docs/ex
 - 不得把 Mock 自动触发、协议解析通过或本地 Runner 自动推进宣称为真实网页端自动执行已完成。
 
 本条记录的是新的目标方向和待决策事项，**不是对 R12.1 的自动替换，不是已接受的产品合同，也不证明自动触发已经实现**。详细架构边界和研究问题见 [Portable Workflow 基础决策与生命周期边界](core-runtime/PORTABLE-WORKFLOW-DECISIONS.zh-CN.md)。
+
+
+---
+
+## Portable Workflow · 新对话创建触发载荷（2026-12-08，待产品评审）
+
+进一步明确 Runtime 目标：AI 输出的协议不能只是“启动下一项已定义任务”的抽象信号，而应明确要求创建一个新的独立 ChatGPT 对话，并包含该新对话实际执行所需的完整 Prompt/任务描述及必要参数。
+
+固定 Workflow/Recipe 负责约束允许步骤、Task、参数范围、输出要求、预算和授权；当前对话中的 AI 可以根据上下文和前序结果动态生成本次新对话的 Prompt、任务描述及必要参数。Web Flow 负责解析协议、验证来源/轮次/工作流版本/步骤/范围，匹配现有固定 Task，并通过原可信执行链创建新对话、填入 Prompt、读回验证、按授权提交。
+
+必须分开记录：新对话创建、Prompt 填写、Prompt 读回、单次提交、完整回复、结果持久化与验证、下一步触发和最终交付。stepId 不能代替 Prompt；扩展不得猜测新对话的任务内容。Prompt 中的文字也不能扩大工作流权限。
+
+当前 chatgpt.conversation.create Task 参数已包含 prompt、send 等字段，但具体能力受所选固定安装版本及 Manifest 限制。现有 webflow.task.intent.v2 可能承载单个 Task 的 prompt/send；完整 Workflow/Recipe 关联身份不能未经设计塞入 V2 args。工作流级外层触发合同与单 Task V2 的关系仍待设计。
+
+本节是目标语义澄清，不是最终协议 Schema，不覆盖 R3/R12.1，也不表示新对话自动创建和多步自动接续已经完成。详见 [Portable Workflow 架构决策](core-runtime/PORTABLE-WORKFLOW-DECISIONS.zh-CN.md)。
