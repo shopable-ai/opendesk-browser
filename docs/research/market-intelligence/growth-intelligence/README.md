@@ -101,3 +101,11 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 - 不删除历史 13 项记录，不删除 OpenDesk 第一方 8 项 Skills，不新增重复商业研究 Skill。
 
 后续重点回到真实买方、企业服务套餐、报价、获客、提案和首个付费客户，不再把 Skill 质量审计当作前置任务。
+
+
+## 2026-12-08 · Commercial Execution R2.3
+
+- 执行报告：[BROWSER-EXTENSION-COMMERCIAL-EXECUTION-R2.3.zh-CN.md](BROWSER-EXTENSION-COMMERCIAL-EXECUTION-R2.3.zh-CN.md)
+- 新增采购样本：[data/outsourcing-demand-samples-r2.3.csv](data/outsourcing-demand-samples-r2.3.csv)，仅收录本轮新增公开样本 UJ-12–UJ-15；历史 UJ-01–UJ-11 不复制。
+- 本轮结论：优先销售 U4 Browser Workflow Pilot，MV3 Reliability 做低门槛诊断/修复入口；AI Browser Agent Engineering 需先满足安全与合规证据。具体套餐、报价假设、贡献毛利、获客动作和提案见执行报告。
+- 本轮读取并使用上游 Skills，不代表网页端安装本地 Skills；完整安装待本地 Codex。无真实客户联系、付款、广告投放或产品部署；未修改 OPP/EXP 唯一账本。
