@@ -151,3 +151,9 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 ## 下一轮执行提示词 R2.5
 
 - [NEXT-PROMPT-COMMERCIAL-DEMAND-MINING-R2.5.zh-CN.md](NEXT-PROMPT-COMMERCIAL-DEMAND-MINING-R2.5.zh-CN.md)：全球软件外包与企业自动化采购需求挖掘，30 条高质量样本目标，首单机会筛选。先读 R2.4 总目标，再执行本提示词。
+
+
+## 2026-12-08 · 三端自动化与项目资产地图
+
+- [BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md](BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md)：统一导航 Browser/Desktop/Mobile 三端自动化和 Station、文档转换、语音输入、时间管理、AI Proxy、Pay Person、爬虫等现有项目资产；明确哪些已核实、哪些待核。
+- R2.5 全球采购需求研究必须跨三端及现有项目资产，不再把浏览器扩展当作全部市场边界。
