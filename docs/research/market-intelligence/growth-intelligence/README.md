@@ -87,3 +87,17 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 - [NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md](NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md)：新对话继续执行的完整提示词。
 
 采用原则：不因 GitHub Star、MIT 许可证或 SKILL.md 存在而默认质量合格。前三项只读参考；后续需以同任务 A/B 对照验证研究质量。未安装、未执行 eval、未运行脚本、未购买服务或联系客户。
+
+
+## 2026-12-08 增量：直接采用完整 Marketing Skills，转向商业执行
+
+纠正此前方向：历史 13 个 Marketing Skills 只是 `skill-audit.csv` / `skill-adoption-matrix.csv` 中的第三方上游子集，不是本地已安装文件。当前 `.agents/skills/` 有 8 个 OpenDesk 第一方工程 Skills，必须保留。
+
+决定直接采用 [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) 当前完整 53 个 Skills（核查 commit `b985a4d730746020a35e0cc5b40b41ce09b296d4`），官方项目安装命令为 `npx skills add coreyhaines31/marketingskills`，目标位置 `.agents/skills/`。本地安装状态仍为 **LOCAL_INSTALL_PENDING**，待本地 Codex 实际执行并核对；未执行前不声称安装成功。
+
+- [COMMERCIAL-SKILLS-ADOPTION.zh-CN.md](COMMERCIAL-SKILLS-ADOPTION.zh-CN.md)：采用决定、目录处理、安装命令和商业任务路由。
+- [NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md](NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md)：新对话直接使用 Skills 推进商业变现。
+- 原 [SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md](SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md) 和 R2.2 审计提示词已标记为历史/废止，不再继续执行。
+- 不删除历史 13 项记录，不删除 OpenDesk 第一方 8 项 Skills，不新增重复商业研究 Skill。
+
+后续重点回到真实买方、企业服务套餐、报价、获客、提案和首个付费客户，不再把 Skill 质量审计当作前置任务。
