@@ -570,3 +570,10 @@ R2 审计裁决已记录于 [COMMERCIAL-ECOSYSTEM-MAP-R2-AUDIT.zh-CN.md](./COMME
 - 商业证据：仍未完成；架构验收不等于市场验证或商业成功。
 
 R2 状态：**L1 ACCEPTED / L2 BASELINE REFINED / L3 DOMAIN RESEARCH PENDING**。
+
+
+## 15. R2.1 真实案例压力测试状态（2026-12-08）
+
+R2.1 已完成三个真实商业案例边界压力测试；13 个 L1、143 个 L2 完整性通过，原 128 个 ID 全部保留，新增 15 个 ID 稳定。未发现新增 L1/L2 的充分证据。逐 L2 字段契约、案例映射和 L3 路线图见 [R2.1 边界压力测试记录](./COMMERCIAL-ECOSYSTEM-MAP-R2.1-BOUNDARY-TEST.zh-CN.md) 与 [L3 专业研究地图](./COMMERCIAL-ECOSYSTEM-L3-RESEARCH-MAP.zh-CN.md)。
+
+状态：**R2.1 BOUNDARY TEST PASSED / L3 INITIAL QUEUE READY / DEEP DOMAIN RESEARCH PENDING**。
