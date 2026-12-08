@@ -365,3 +365,22 @@ R3 的 PREPARE/SUBMIT_ONCE 与 R12.1 的 send/returnMode 是不同版本合同�
 这比“AI 只输出 stepId，由扩展猜测下一步内容”更符合用户意图；也比让 AI 自由生成并执行任意任务更可控。
 
 最终仍需与 AI 逐步触发、Runner 固定推进、混合模式进行比较，确定后续子对话是否也必须输出触发协议，以及哪些步骤可由 Runner 自动推进。
+
+
+### 8.7 当前 V2 长度和参数形状限制
+
+当前源码还存在一个直接影响“协议携带完整 Prompt”的真实约束：
+
+- task-intent-contract.js 的 validateTaskIntent 对完整协议文本限制为 4096 字符。
+- normalizeTaskArgs 最多接受 16 个字段。
+- args 字段值仅允许字符串、布尔值或有限数字；字符串值最多 4096 字符。
+- 因为完整 JSON 外层也占用 4096 字符预算，实际可容纳的 prompt 字符数会小于 4096。
+- 嵌套 parameters 对象不能直接放入当前 V2 args。
+
+因此，未来工作流级触发协议必须研究：
+1. 短 Prompt/少量参数内嵌协议；
+2. 长 Prompt 使用可信持久化 artifactRef / contentRef，扩展经受权接口读取并校验长度、hash、来源和有效期；
+3. 由可信适配器将结构化参数渲染为受限 Prompt；
+4. 是否需要独立的 workflow-level 触发合同和专用长度/载荷限制。
+
+不得通过放宽现有 V2 限制或将任意嵌套对象塞入 args 来规避合同。也不得让公开/不可信网页自行提供一个 URL 就成为可读取的 Prompt 来源。
