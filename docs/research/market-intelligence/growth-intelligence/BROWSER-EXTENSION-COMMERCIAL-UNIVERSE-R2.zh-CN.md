@@ -417,3 +417,80 @@ Firefox 政策强调禁止传输与扩展主要功能无关的附带信息；浏
 - https://support.grammarly.com/hc/en-us/articles/115000090011-How-much-does-Grammarly-Pro-cost
 - https://gr0w.app/learn/browser-extension-business
 - https://trend-radar.app/item/33745
+
+
+---
+
+## 13. R2 第二轮增量：近期采购需求、采购质量与平台政策细化（2026-12-08）
+
+本节是第二轮新增证据，不覆盖前文。公开招聘页面会随时间变化，采集日期为 2026-12-08；职位预算和状态只代表页面抓取时可见内容。
+
+### 13.1 新增 Upwork 公开需求样本
+
+| ID | 公开需求 / 原始 URL | 时间/预算 | 客户与任务 | 采购质量判断 |
+|---|---|---|---|---|
+| UJ-01 | [HIPAA-ready AI browser agent](https://www.upwork.com/freelance-jobs/apply/Build-HIPAA-ready-browser-agent-Chrome-side-panel-Playwright-Claude-OpenAI_~022107321039009011461/) | 搜索结果显示近期发布；$85–100/h；30+ h/周；6+ 月 | 美国医疗收入周期公司；Chrome Side Panel + Playwright + Claude/OpenAI；PHI 场景，但首期仅合成数据、只读、审计轨迹、站点 allowlist、Azure 部署、无第三方遥测、付费试点及长期维护 | **高质量采购信号 C**：客户资料、预算、技术范围、里程碑和合规要求清晰；页面称 $255K 历史支出、9 hires，但仍非本项目成交证明 |
+| UJ-02 | [Dealership Group MV3 + Apps Script](https://www.upwork.com/freelance-jobs/apply/Chrome-Extension-Manifest-Google-Apps-Script-Automation-for-Dealership-Group_~022127522267782847712/) | 2026-11-30；$2,000 固定价 | 5 家汽车经销商；扩展读取库存车辆字段、Gemini 生成 Marketplace 描述、填充表单、Google Sheets 记录、每日 CSV 库存核对、交付源码和 README | **高质量采购信号 C**：真实业务组织、明确工作流、五门店、明确预算与验收/维护意向；需核实站点/平台自动化规则与账号授权 |
+| UJ-03 | [MV3 bug fix + permission audit](https://www.upwork.com/freelance-jobs/apply/Web-Development-Google-Chrome-Extension-Bug-Fix-and-Manifest-Audit-JavaScript-TypeScript_~022129970624956953175/) | 2026-12-08 附近发布；$25–50/h；1–3 月 | 复现 Service Worker/content script/popup 故障；Manifest V3 审查；权限收敛；API/REST 调用审计；修复说明与交接 | **明确服务采购需求 C**；页面客户历史支出较低（搜索页面显示 $505、6 hires），应谨慎评估预算兑现和范围 |
+| UJ-04 | [Chrome extension + Node/TypeScript](https://www.upwork.com/freelance-jobs/apply/Chrome-extension-Node-TypeScript_~022103227940107921725/) | $25–40/h；6+ 月；初始约 15 h/周后 5–10 h/周 | 已有 MV3 扩展与 AWS Node/TypeScript 后端；维护 content scripts、service worker、popup/options、CWS 发布、权限变化和 AWS 服务 | **较强持续采购信号 C**：客户页面显示 $434K 历史支出、215 hires、12 active；50+ proposals、7 interviewing。是维护合同价值的重要证据 |
+| UJ-05 | [AI-powered extension + web automation](https://www.upwork.com/freelance-jobs/apply/Expert-Full-Stack-Developer-MERN-for-Powered-Browser-Extension-Web-Automation_~022117567753268963958/) | $20–38/h；6+ 月；30+ h/周 | AI 浏览器扩展、网页自动化、MERN 后端和 Dashboard | **中等采购信号 C**：范围较大且长期，但 50+ proposals、0 interviewing；需警惕需求方尚未筛选/预算与实际能力错配 |
+| UJ-06 | [Chrome extension MVP – Amazon FBA profit calculator](https://www.upwork.com/freelance-jobs/apply/Chrome-Extension-Developer-Amazon-Seller-Profit-Calculator-MVP_~022129696563676803671/) | 2026-12-06；$500 固定价 | Amazon 商品页 Side Panel、输入采购成本、Amazon 费用、利润/ROI、价格与销量排名；三阶段付款 | **中等采购信号 C**：明确预算、里程碑和知识产权要求；15–20 proposals、0 interview，不能视为成交 |
+| UJ-07 | [Video face matching extension](https://www.upwork.com/freelance-jobs/apply/Chrome-Extension-Developer-Video-Based-Face-Matching-Verification-System-for-Spain-Appointment_~022129514232035542208/) | 2026-12-06；$50 固定价 | 本地视频抽帧、人脸检测/比对、预约网站页面识别 | **低质量预算信号 C**：技术范围与预算严重不匹配；涉及生物识别和第三方网站流程，不作为推荐服务切入点 |
+| UJ-08 | [Job-board extension long-term developer](https://www.upwork.com/freelance-jobs/apply/Senior-Chrome-Extension-Developer-Needed_~022094889646293670188/) | 页面显示 $1,000–1,300/月；长期 | 求职站简历定制、自动化和错误日志，要求现成 Demo | **中等采购信号 C**：明确长期维护需求；客户历史支出页面显示 $31K、35 hires，但需确认职位仍开放 |
+| UJ-09 | [Job application autofill](https://www.upwork.com/freelance-jobs/apply/Chrome-Extension-Developer-Job-Application-Autofill-Tool-Manifest_~022092151010648409465/) | 页面预算 $50 固定价 | Workday/Greenhouse/iCIMS 表单填充、保存档案、管理面板、Supabase | **低预算采购信号 C**：页面显示 1 hire；自动化行为需逐站授权和平台规则核查 |
+| UJ-10 | [PhysWall extension user acquisition](https://www.upwork.com/freelance-jobs/apply/Personalized-email-outreach-for-free-Chrome-extension-physics_~022122050714733664926/) | 页面显示 $200 固定价试单，后续约 10 h/周 | 免费物理/AI 扩展，寻找教师、学生、工程师和内容创作者，人工个性化触达；禁止买名单、群发、假安装和刷评 | **真实获客服务需求 C**：可作为 U3 获客服务旁证，不是扩展开发采购；规则强调人工研究和隐私合规 |
+| UJ-11 | [Frontend + React Native + AI + Chrome extensions](https://www.upwork.com/freelance-jobs/apply/Frontend-Developer-React-React-Native-AI-Chrome-Extensions-Long-Term_~022128739274613382097/) | 页面近期发布；预算需打开完整职位确认 | B2B SaaS 的前端、AI 功能和 Chrome 扩展持续开发 | **方向相关 C**：完整预算与采购记录尚缺，不计入预算统计 |
+| UJ-12 | [Chrome extension + Google Apps Script dealership](https://www.upwork.com/freelance-jobs/apply/Chrome-Extension-Manifest-Google-Apps-Script-Automation-for-Dealership-Group_~022127522267782847712/) | 同 UJ-02 | 同一经销商工作流样本 | **重复项**：不重复计数，表中 UJ-02 为 canonical row |
+
+**样本计数纪律：** 本轮新增 11 个记录，其中 1 条为重复链接，1 条属于扩展获客服务而非开发，1 条预算未核实；可计入“开发/维护采购”的不同链接最多 8–9 条。前文已登记的 Upwork 样本与本节有交叠，不能简单相加宣称完成 50 条。Upwork 分类目录显示 89 条 Browser Extension job、26 条 Chrome Extension Developer job，但目录结果含相邻/噪声职位，且页面计数会变化；它们不是 89/26 条合格需求，更不是市场规模。
+
+### 13.2 新增采购证据带来的判断变化
+
+最强信号并非“低价做一个小插件”，而是三类更有价值的采购：
+1. **企业级 AI 浏览器代理**：HIPAA 场景、合成数据、只读优先、allowlist、审计轨迹、Azure、模型供应商限制、prompt injection 测试、付费试点和长期维护。预算 $85–100/h，说明买方为合规、数据边界和工程责任付费，而不是只买代码。
+2. **跨系统内部工作流**：五门店汽车经销商、网页字段读取、AI 文案、Google Sheets、每日 CSV 对账，预算 $2,000。这个范围与 OpenDesk 的扩展 + Workflow + SaaS 集成能力更贴近。
+3. **已有扩展长期维护**：6+ 月、$25–40/h，覆盖扩展、Node/TypeScript、AWS、CWS 发布和权限变更；它证明维护/发布/兼容是可独立采购的持续工作。
+
+因此 U4 产品化服务应从“Chrome Extension Development”进一步收敛成三类有验收标准的套餐：
+- MV3 Reliability：复现、修复、权限审计、回归和发布支持。
+- Browser Workflow Pilot：一个授权网站/业务流程、人工审批、审计回执和集成。
+- AI Browser Agent Engineering：allowlist、只读/写入分级、数据隔离、模型白名单、人工确认、失败恢复和安全测试。
+
+### 13.3 Fiverr 公开市场价格的正确解释
+
+Fiverr 目录在本轮抓取时显示 677 个 Browser Extensions 服务结果，示例起价从 $10、$20、$30、$50、$75、$100 到 $300 不等，目录评分约 4.9/5、约 7K 评论。Fiverr 自己的 2026-08-03 成本指南称：
+- 固定价平均 $198.69；
+- 小型扩展 $150–600；
+- 中等复杂度 $800–2,500；
+- 高级 $3,000–8,000+；
+- 企业扩展 $10,000+；
+- 小型项目估算 15–30 小时，中型项目 40–80 小时。
+
+这些是 Fiverr 平台数据和编辑指南，不是行业全市场均价，也没有包含所有企业采购、维护、税费、退款与售后。低价起步服务与企业端项目不可直接比较。它们反而揭示 OpenDesk 不应定位为“更便宜的扩展代写”，而应定位为可验证的可靠交付、维护和合规工程服务。
+
+### 13.4 Firefox 广告政策补充
+
+Mozilla 当前 Add-on Policies 的 Monetization 条款明确：
+- 在网页内容中注入广告，必须清楚识别内容来自该扩展。
+- 修改网页内容或通过重定向插入联盟推广标签不允许。
+- 在明确标识为扩展自身 UI 的位置展示联盟推广可以接受。
+- 浏览活动仅可作为扩展主要功能的一部分进行传输；个人信息需明确说明并由用户主动 opt-in。
+- 传输数据必须限于功能所需，用户需有清晰控制。
+
+这使 Firefox 的跨网页广告/联盟改写边界比“只要标注就行”更严格。不能将 Chrome 的条件性规则直接平移到 Firefox。
+
+### 13.5 本轮来源
+
+- Upwork 采购样本：见 UJ-01 至 UJ-11 原始 URL。
+- Upwork 目录（页面计数快照）：https://www.upwork.com/freelance-jobs/browser-extension/ ；https://www.upwork.com/freelance-jobs/chrome-extension/
+- Fiverr 目录：https://www.fiverr.com/categories/programming-tech/software-development/browser-extension
+- Fiverr 2026 成本指南：https://www.fiverr.com/resources/guides/costs/chrome-extension-developer
+- ExtAds 官方产品页：https://extads.dev/
+- Chrome Ads：https://developer.chrome.com/docs/webstore/program-policies/ads
+- Chrome Quality Guidelines：https://developer.chrome.com/docs/webstore/program-policies/quality-guidelines
+- Chrome Quality Guidelines FAQ：https://developer.chrome.com/docs/webstore/program-policies/quality-guidelines-faq
+- Chrome Affiliate Ads FAQ：https://developer.chrome.com/docs/webstore/program-policies/affiliate-ads-faq
+- Edge Add-ons policies：https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies
+- Firefox Add-on Policies：https://extensionworkshop.com/documentation/publish/add-on-policies/
+
+**R2 当前状态仍为 PARTIAL / NOT_ACCEPTED。** 新增的采购样本增强了 U4 需求证据，但没有改变“无真实 OpenDesk 客户付款、无成交核验、无工程基准数据”的事实。
