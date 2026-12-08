@@ -112,3 +112,25 @@
 - **运行边界未完成**：PID65678及43119/43120监听均已不存在，旧锁文件不证明服务在线；没有启动dev/build、改配对或清锁。因用户本轮明确禁止另起writer，已请求确认通过原命令/互斥守卫恢复唯一服务；源码候选尚未应用，目标active。待正确应用后才做一条直接相关真实比较；无收益撤回，不用Node通过或局部理论收益替代性能证据。保留全部云控、开发Tab及installed bootstrap并行改动。
 - **收尾**：独立 `result.json` 绑定源码/测试和日志哈希；复用原exactSix函数补验该原始快照的完整安装token/代际/来源/回执/同session与空闲slot，无须重复网页操作。自有Space57已 `finish({keep:[]})`，没有留下采集器、DevTools会话或原生UI锁；后续不接管用户Space50。不提交、不推送，候选仅源码待验证。
 - **阻塞审计**：后续两轮只核对writer与候选哈希，未重复测试、构建或采样；同一服务缺失/恢复确认未答复累计三轮，原生工具已将目标设为blocked（未完成）。仅有旧锁文件不能当可复用进程，也不能以反复报告active维持空转；获准恢复原唯一writer或外部owner恢复后，先核对运行身份，再验证候选收益。
+
+## 10. 2026-12-07 启动优先级提案
+
+第 469 集的失败样本中，连播助手已准备就绪，仍等了 **12.611 秒**才取得父执行槽。同一标签的阅读目录和鼠标手势占着两个槽，两条较早任务的执行世界分配阶段各记录了 1323 次账本文档查询。对账本查询缩小范围后，连播助手同口径等待 **0.964 秒**，随后实际跳片头并续播。该对照来自账本修复。优先级是新的待验证策略。 [失败回执](../../artifacts/sidebar-tools/video-auto-skip/native-469-refresh-20261207/16-autorun-receipt-timings.json) · [占槽任务](../../artifacts/sidebar-tools/video-auto-skip/native-469-refresh-20261207/29-overlapping-receipt-phases.json) · [修复后回执](../../artifacts/sidebar-tools/video-auto-skip/native-469-refresh-20261207/35-469-scoped-runtime-timings.json) · [实播复验](../../artifacts/sidebar-tools/video-auto-skip/native-469-refresh-20261207/34-469-scoped-runtime-refresh.json)
+
+当前 OpenDesk 已安装 Page 启动调度有两个共享父槽。候选准备就绪后，选择符合顺序、同 owner 及手动屏障要求的任务，释放名额时照顾其他文档。连播助手的公开配置为具体 iYF 播放路径、`document_end`，阅读目录为 HTTP(S) 全站、`document_idle`。启动时机决定何时可准备，优先级可以用于多个候选都可执行时的出队顺序。 [调度入口](../../src/scripting/user-scripts/installed-programs.js#L226) · [并发上限](../../src/platform/host/preview-admission.js#L4) · [连播助手配置](../../projects/video-auto-skip/package.json) · [阅读目录配置](../../projects/reading-toc/package.json#L13) · [Chrome 注入时机](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts#run_time)
+
+| 建议优先级 | 本次实际命中已审阅的范围 | 例子 |
+| --- | --- | --- |
+| 1，站点限定 | 当前文档命中具体站点的允许规则，并已通过原准备条件。 | 连播助手命中 iYF 播放页。混合声明同时命中全站和特定站点规则时，取最具体的一条。 |
+| 2，全站通用 | 当前文档只命中全站允许规则。 | 阅读目录在普通网页；混合声明在该站点规则未命中时同样归此层。 |
+
+由宿主从可信文档 URL 和已审批且有效的范围派生优先级。先按原条件处理排除项、同 owner 顺序、手动 Run 屏障及跨文档轮转，再在选中文档内比较已就绪的自动任务。排序信息绑定核验过的 URL，同文档路由变化时失效，并交给原启动流程核验。平级保持入队顺序，也要验证通用任务在连续高优任务下能取得名额。运行中的租约按现有路径结算。安装授权、撤权、文档身份和未知回执仍由原路径判定。启动时限有实测证据后，可以进一步单独评估宿主管理的时限策略。 [准备期文档核验](../../src/scripting/user-scripts/installed-programs.js#L1408)
+
+第一版只改变空闲槽可选的就绪任务排序。两个槽先被通用任务占满时，具体站点任务也要等释放。若修复后仍有这类失败，先据时间线判断是否要分短占槽工作或为确有早期时限的任务试验有限预留。两条路径各自对照，避免排序、加槽和账本优化同时改动后无法归因。Chromium 的 `run_at` 指定注入时机，多个独立 Chrome 扩展之间的执行由浏览器处理。
+
+第一条定向用例先占满两个槽，同一文档让阅读目录先入队、连播助手后入队，两者均就绪时释放一槽，验证连播助手先取得空槽、阅读目录随后完成。其余覆盖混合规则命中两个不同 URL、同 owner、手动屏障、跨文档轮转、低优任务可达，以及排除、导航、撤权和未知回执。原生对照在同一宿主、同一 iYF 普通刷新和相同竞争模块下，记录入队、准备就绪、取得槽、模块启动、站点提示、助手请求和可信落点，同时确认阅读目录可用。排队统一取 `schedulerLeaseAcquiredAtMs − schedulerReadyAtMs`，按阶段找剩余等待。首要成功信号是在有效入区窗口内完成正确定位并续播，数值收益以该候选的对照为准。 [现有竞争测试](../../tests/environment/page-installed-programs.test.mjs#L341) · [连播助手业务验收](../../projects/video-auto-skip/dev/IYF-CORE-SPEC.zh-CN.md#最小验收)
+
+### 开发候选的受控验证
+
+- 以 `b8c5c18e3` 为源码基线，两个父槽保持占用，通用任务先入队，混合规则任务随后入队。两者均就绪后释放一槽，原调度器先运行通用任务。候选在 `/demo` 命中具体路径时先运行混合任务，在 `/plain` 仅命中全站规则时维持入队顺序。同文档 URL 改变后，待执行任务的旧排序标签失效，原执行授权继续核对实际页面。处于出队位置的通用任务最多被同文档的具体站点任务越过一次。 [调度器](../../src/scripting/user-scripts/installed-programs.js#L227) · [受控用例](../../tests/environment/page-installed-programs.test.mjs#L2969)
+- `page-installed-programs.test.mjs` 和 `page-startup-evaluator.test.mjs` 共 275 项通过。现有开发 watcher 产物含 `schedulerSitePriority`。相邻 App Page 套件的 5 项失败用原始源码也可复现，分别涉及文档错误码和停用伴随模块状态。GrayDove 的原生排序收益仍待同一窗口和可比场景实测。用调度器的 `schedulerClockOrigin` 加各阶段毫秒值，与网页 `performance.timeOrigin` 加模块启动和媒体事件的时间对齐，分别比较已占槽的持有时间、准备就绪到取得槽的等待，以及取得槽后的实际播放结果。

@@ -99,3 +99,8 @@ export function createPageProgramURLMatcher(value) {
   };
 }
 export function pageProgramUrlMatches(rules,href){return createPageProgramURLMatcher(rules)(href);}
+
+export function pageProgramMatchesSpecificSite(rules,href){
+  const matches=rules.matches.filter(pattern=>!/^[^:]+:\/\/\*(?=[:/])/.test(pattern));
+  return matches.length>0&&pageProgramUrlMatches({...rules,matches},href);
+}

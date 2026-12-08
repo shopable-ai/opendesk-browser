@@ -21,7 +21,7 @@ import {builtinIdentity,assertBuiltinIdentity,sameBuiltinCatalog} from '../../li
 import {pageInstallScope,pageInstallScopeDelta,pageHostPermissionOrigins,assertPageInstallAuthorization,pageInstallAffectedByRemoval} from './page-install-authorization.js';
 import {buildScrollSiteUpgradePackage,scrollSiteRevision} from './scroll-site-upgrade.js';
 import {SCROLL_CONFIG_PROGRAM_ID,SCROLL_CONFIG_MIN_REVISION,SCROLL_CONFIG_EMPTY,normalizeScrollConfig,scrollSiteInstallMatches,scrollProgramUrlMatches,scrollPathMatches} from './scroll-config-contract.js';
-import {pageProgramUrlMatches} from './page-program-rules.js';
+import {pageProgramUrlMatches,pageProgramMatchesSpecificSite} from './page-program-rules.js';
 import {PAGE_FRAME_ACTION} from './page-frame-runtime.js';
 import {SEND_QUEUE_PIN,admitsPinnedQueuePage} from '../../platform/host/send-queue-admission.js';
 import {MAX_INSTALLED_PARENT_INVOCATIONS,assertInstalledPageDispatch} from '../../platform/host/preview-admission.js';
@@ -223,6 +223,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   const executions=[],runningJobs=new Set();
   let lastSchedulerReleaseAt;
   const documentKey=sender=>canonical([session,namespace,sender?.tab?.id,sender?.documentId]);
+  const startupOrder=job=>job.siteOrder?.dependencyEpoch===removals.length?job.siteOrder:undefined;
   function drainExecutions(releasedDocument){
     if([...runningJobs].some(job=>job.exclusive))return;
     while(executions.length&&runningJobs.size<MAX_INSTALLED_PARENT_INVOCATIONS){
@@ -238,12 +239,29 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         const other=executions.findIndex((job,index)=>eligible(job,index)&&!job.exclusive&&job.documentKey!==releasedDocument);
         if(other>=0)index=other;
       }
+      const first=executions[index],order=startupOrder(first);
+      if(order?.priority===2&&!first.yieldedToSpecificSite){
+        for(let next=index+1;next<executions.length;next++){
+          const candidate=executions[next];
+          if(candidate.exclusive)break;
+          if(candidate.documentKey!==first.documentKey||!eligible(candidate,next))continue;
+          const nextOrder=startupOrder(candidate);
+          if(nextOrder?.url!==order.url)break;
+          if(nextOrder.priority===1){
+            // The oldest general startup yields once, even under a stream of site work.
+            first.yieldedToSpecificSite=true;
+            index=next;
+            break;
+          }
+        }
+      }
       const job=executions[index];
       // A waiting manual Run is a FIFO barrier, including later resources.
       if(job.exclusive&&(runningJobs.size||index>0))return;
       executions.splice(index,1);runningJobs.add(job);
       if(job.startupTimeline)Object.assign(job.startupTimeline,{
         schedulerLeaseAcquiredAtMs:performance.now(),
+        ...(startupOrder(job)?{schedulerSitePriority:job.siteOrder.priority}:{}),
         ...(lastSchedulerReleaseAt===undefined?{}:{schedulerLastReleaseAtMs:lastSchedulerReleaseAt})});
       releasedDocument=undefined;
       Promise.resolve().then(()=>{
@@ -261,7 +279,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     }
   }
   function scheduleDocument(sender,work,{exclusive=false,owner,executionKey,receiptNonce,
-    parentReceiptNonce,resourceRequestId,preparation,startupTimeline}={}){
+    parentReceiptNonce,resourceRequestId,preparation,startupTimeline,automatic=false}={}){
     invariant(executions.length<256,'E_QUOTA','页面启动等待队列已满');
     const queuedDocument=documentKey(sender),pendingOwner=owner&&typeof owner.then==='function';
     // A malformed synchronous owner must never leave an uninitialised FIFO barrier.
@@ -269,14 +287,15 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     return new Promise((resolve,reject)=>{
       const job={documentKey:queuedDocument,ownerKey,executionKey,receiptNonce,parentReceiptNonce,resourceRequestId,
         target:{tabId:sender?.tab?.id,documentId:sender?.documentId},
-        work,resolve,reject,exclusive,prepared:!preparation,dependents:new Set(),startupTimeline};
+        work,resolve,reject,exclusive,automatic,startupURL:sender?.url,prepared:!preparation,dependents:new Set(),startupTimeline};
       executions.push(job);
       if(startupTimeline)startupTimeline.schedulerQueuedAtMs=performance.now();
       // Waiting for immutable preparation consumes only the preparation pool,
       // never a parent execution lease. Failures still run through work's
       // original ordered suspension path; same-owner and manual order remain.
       if(preparation){
-        const prepared=()=>{
+        const prepared=result=>{
+          if(job.automatic&&!job.startupRouteChanged&&result?.siteOrder)job.siteOrder=result.siteOrder;
           job.prepared=true;
           // Numeric diagnostics only; never an admission or scheduling input.
           if(startupTimeline){
@@ -289,7 +308,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           }
           drainExecutions();
         };
-        Promise.resolve(preparation).then(prepared,prepared);
+        Promise.resolve(preparation).then(prepared,()=>prepared());
       }
       const ready=owner=>{job.ownerKey=canonical([owner,job.documentKey]);drainExecutions();};
       // Reserve arrival order before a late resource reads its parent identity.
@@ -337,7 +356,26 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   // identity. Coalesce the paired cleanup/hint selector; retain no source bytes.
   const preparationSelectors=new Map();
   let preparationReadbacks=0;
+  function invalidateStartupRoute({tabId,documentId,url,removed}){
+    for(const job of executions){
+      if(job.automatic&&job.target.tabId===tabId&&
+        (removed||job.target.documentId!==documentId||(job.siteOrder?.url??job.startupURL)!==url)){
+        job.startupRouteChanged=true;
+        job.siteOrder=undefined;
+      }
+    }
+  }
+  function invalidateHistoryRoute(details){
+    invalidateStartupRoute(details);
+    const {tabId,documentId,url}=details;
+    if(!Number.isSafeInteger(tabId)||typeof documentId!=='string'||typeof url!=='string')return;
+    const state=preparationDocuments.get(preparationDocumentKey(tabId,documentId));
+    if(state&&state.url!==url)discardPreparation(state);
+    const selector=preparationSelectors.get(tabId);
+    if(selector?.documentId===documentId&&selector.url!==url)preparationSelectors.delete(tabId);
+  }
   function invalidatePreparation(details){
+    invalidateStartupRoute(details);
     if(details.removed){
       preparationSelectors.delete(details.tabId);
       discardOtherPreparationDocuments(details); // Closure is synchronously proven.
@@ -408,7 +446,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           const current=await read(tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,row.programId)));
           if(!valid()||!current||!active(current)||current.nativeState!=='registered'||current.error||
             preparationIdentity(current)!==identity)return;
-          return {row,epoch,dependencyEpoch,desired,preparation,timings:{
+          return {row,epoch,dependencyEpoch,desired,preparation,url:details.url,timings:{
             preflightDescriptorMs:descriptorAt-startedAt,preflightCompilationMs:compiledAt-descriptorAt},
             preflightQueueMs:startedAt-queuedAt,preflightMs:performance.now()-startedAt,readyAt:performance.now()};
         },true).catch(()=>undefined),state.cancelled]);
@@ -1419,7 +1457,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     checkpoint('preflightDescriptorMs');
     const preparation=await preview.prepareInstalled(desired);
     checkpoint('preflightCompilationMs');
-    return {row,epoch,dependencyEpoch,desired,preparation,timings,preflightQueueMs:startedAt-queuedAt,
+    return {row,epoch,dependencyEpoch,desired,preparation,url:frame.url,timings,preflightQueueMs:startedAt-queuedAt,
       preflightMs:performance.now()-startedAt,readyAt:performance.now()};
   }
   let receiptMaintenance;
@@ -2204,20 +2242,27 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     try{assertBootSender(message,sender);if(source!=='manual')hint=claimPreparation(message,sender);}
     catch(error){return Promise.reject(error);}
     // Never hold a pool permit while waiting for a hint from that same pool.
+    const readyResult=value=>{
+      if(source!=='page_auto')return {value};
+      const {row,url,dependencyEpoch}=value;
+      const specific=row.programId===SCROLL_CONFIG_PROGRAM_ID?scrollProgramUrlMatches(row.pageRules,url):
+        pageProgramMatchesSpecificSite(row.pageRules,url);
+      return {value,siteOrder:{url,dependencyEpoch,priority:specific?1:2}};
+    };
     const ready=(async()=>{
       const value=await hint?.promise;
       if(value&&hint.valid()){
         const current=await bootInstallation(message);
-        if(hint.valid()&&preparationIdentity(current)===hint.identity){startupTimeline.schedulerHintUsed=1;return {value};}
+        if(hint.valid()&&preparationIdentity(current)===hint.identity){startupTimeline.schedulerHintUsed=1;return readyResult(value);}
       }
-      return {value:await prepare(()=>prepareBoot(message,sender,queuedAt,source))};
+      return readyResult(await prepare(()=>prepareBoot(message,sender,queuedAt,source)));
     })().catch(error=>({error}));
     return scheduleDocument(sender,async job=>{
       try{
         const prepared=await ready;if(prepared.error)throw prepared.error;
         return await boot(message,sender,source,manualReceiptId,manualHostDocumentId,prepared.value,job);
       }catch(error){return failed(error);}
-    },{exclusive:source==='manual',owner:message.nativeId,preparation:ready,startupTimeline});
+    },{exclusive:source==='manual',owner:message.nativeId,preparation:ready,startupTimeline,automatic:source==='page_auto'});
   }
   // An authenticated first-party Developer click can ask the *same* installed
   // USER_SCRIPT executor for one explicit invocation. It never replays the
@@ -2766,5 +2811,5 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   }
   return Object.freeze({prepareAppPage,importAppPage,verifyAppPage,checkAppPage,synchronizeAppPages,requestAppPage,importPageInstallPackage,prepareScrollSitePackage,verifyPageCandidate,makePageAvailable,installPageProgram,setInstalledPageEnabled,uninstallPageProgram,
     listPagePrograms,checkInstalledPage,runInstalledPageProgram,sendQueueOperation,readScrollSiteConfig,pickScrollSiteElement,observeScrollSitePage,saveScrollSiteRule,saveScrollNavigationSettings,recoverExecutions,reconcile,observeManagedCleanup,revokePermissions,handleBoot,hintPreparation,invalidatePreparation,
-    assertPageTaskSource,assertPageTaskSourceInTransaction,authorizeFixedQueue});
+    assertPageTaskSource,assertPageTaskSourceInTransaction,authorizeFixedQueue,invalidateHistoryRoute});
 }

@@ -316,8 +316,8 @@ test('an automatic startup cannot follow history outside an approved path or ori
   }
 });
 
-async function installAnother(f,programId){
-  const candidate=await f.prepare('document-idle',{programId});
+async function installAnother(f,programId,site){
+  const candidate=await f.prepare('document-idle',{programId,site});
   return f.service.installPageProgram({programId,revision:1,manifestHash:candidate.manifestHash,
     expectedInstalledManifestHash:null},{});
 }
@@ -2966,6 +2966,68 @@ for(const changed of ['installationId','generation'])test('R15 enable transactio
 
 
 const committed=f=>({tabId:f.target.tabId,frameId:0,documentId:f.target.documentId,url:f.target.expectedUrl});
+const startupOrderCases=[
+  {name:'specific pattern matches the current URL',path:'/demo',expected:['mixed','general'],priorities:[1,2]},
+  {name:'only the wildcard pattern matches',path:'/plain',expected:['general','mixed'],priorities:[2,2]},
+  {name:'the queued URL changes',path:'/demo',nextPath:'/plain',expected:['general','mixed'],priorities:[undefined,undefined]},
+  {name:'a general startup has already yielded',path:'/demo',extra:true,expected:['mixed','general','specific'],priorities:[1,2,1]}
+];
+for(const {name,path,nextPath,extra,expected,priorities} of startupOrderCases)test('automatic priority when '+name,async()=>{
+  const f=fixture();
+  await f.install();
+  await installAnother(f,'held');
+  await installAnother(f,'general','*://*/*');
+  await installAnother(f,'mixed','*://*/*\n// @match https://example.com/demo*');
+  if(extra)await installAnother(f,'specific','https://example.com/demo*');
+  f.target.expectedUrl=f.sender.url='https://example.com'+path;
+
+  const gates=Object.fromEntries(['script','held',...expected].map(id=>[id,deferred()]));
+  const started=[],compiled=new Set(),runs=[];
+  f.completionGate=input=>{
+    const id=executionProgram(f,input);
+    started.push(id);
+    return gates[id]?.promise;
+  };
+  const start=id=>{
+    const run=f.service.handleBoot(f.message(id),f.sender);
+    runs.push(run);
+    run.catch(()=>{});
+  };
+  try{
+    start('script');
+    start('held');
+    await reaches(()=>started.length>=2);
+    f.afterCompilation=desired=>compiled.add(desired.candidate.manifest.programId);
+    start('general');
+    start('mixed');
+    if(extra)start('specific');
+    await reaches(()=>expected.every(id=>compiled.has(id)));
+    await new Promise(setImmediate);
+    assert.equal(started.length,2,'both parent leases remain occupied');
+
+    if(nextPath){
+      f.target.expectedUrl='https://example.com'+nextPath;
+      f.service.invalidateHistoryRoute(committed(f));
+    }
+    gates.held.resolve();
+    for(const [index,id] of expected.entries()){
+      await reaches(()=>started.length>=index+3);
+      assert.deepEqual(started.slice(2),expected.slice(0,index+1));
+      gates[id].resolve();
+    }
+    await Promise.all(runs.slice(2));
+    const timings=expected.map(id=>f.rows().find(row=>row.tag==='page-execution-v1'&&row.programId===id).result.startupTimings);
+    assert.deepEqual(timings.map(value=>value.schedulerSitePriority),priorities);
+    assert.ok(timings.every(value=>value.schedulerReadyActiveLeases===2));
+    const first=timings[0];
+    assert.ok(first.schedulerReadyAtMs<=first.schedulerLastReleaseAtMs);
+    assert.ok(first.schedulerLastReleaseAtMs<=first.schedulerLeaseAcquiredAtMs);
+  }finally{
+    Object.values(gates).forEach(gate=>gate.resolve());
+    await Promise.allSettled(runs);
+  }
+});
+
 test('scheduler timeline separates early preparation age from a real held lease',async()=>{
   const f=fixture();await f.install();await installAnother(f,'second');await installAnother(f,'third');
   await f.service.hintPreparation(committed(f));

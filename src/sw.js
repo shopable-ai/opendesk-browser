@@ -288,7 +288,10 @@ chrome.webNavigation.onCommitted.addListener(details => {
 for(const navigationEvent of [chrome.webNavigation.onHistoryStateUpdated,
   chrome.webNavigation.onReferenceFragmentUpdated])
   navigationEvent?.addListener(details=>{
-    if(details.frameId===0)foundation.then(broker=>broker.authority.invalidatePageTaskSource(details))
+    if(details.frameId===0)foundation.then(broker=>{
+      broker.invalidateInstalledPageHistoryRoute(details);
+      return broker.authority.invalidatePageTaskSource(details);
+    })
       .catch(error=>console.error('Page Task source lifecycle',error?.code||error?.message));
   });
 chrome.permissions.onRemoved.addListener(removed => {

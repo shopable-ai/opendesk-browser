@@ -282,6 +282,7 @@ export async function createFoundationBroker({api = chrome, ports = new Map(), c
     handleInstalledPageBoot:(message,sender)=>message?.action==='page-frame'&&Object.hasOwn(message,'previewId')
       ?pageScriptPreview.handlePreviewFrame(message,sender):installedPages.handleBoot(message,sender),
     hintInstalledPagePreparation:installedPages.hintPreparation,
+    invalidateInstalledPageHistoryRoute:installedPages.invalidateHistoryRoute,
     authorizeFixedQueue:installedPages.authorizeFixedQueue,
     synchronizeAppPages:installedPages.synchronizeAppPages,
     reconcileInstalledPages:installedPages.reconcile,
