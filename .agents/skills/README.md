@@ -101,3 +101,17 @@ node scripts/agent-skills-r22-eval.mjs --repo "$PWD" --mode all
 沿用上面的**同一个** `scripts/agent-skills-r22-eval.mjs` 和现行本机 Codex 只读入口，增量运行 `--mode reasoning` 会针对六条不完整/模糊/冲突/高风险输入分别做 baseline 与明确采用 [唯一开发工作流 R2.1](../workflows/extension-creation.md) 的引导推理，共 **6 对、12 次独立只读会话**。命令示例：`node scripts/agent-skills-r22-eval.mjs --repo "$PWD" --mode reasoning`。仅在已安装、已登录 Codex、用户清楚模型调用可能收费且本地只读可用时运行；生成的私有原始事件和 `reasoningPairs` 留在 `~/.codex-evals/opendesk-r22/`。
 
 此模式的关键词检查统一标 `REVIEW_REQUIRED`，必须由独立评审者逐例检查语义、来源、P0/P1、错误扩张、历史冲突与权限，未实测不给 95 分。它**不是**浏览器“自然语言自动创建扩展”的产品入口；模型运行不生成、修改或安装工具项目，也不能代替现有 Preview/Dev/Package Skill 的实际交付和原生确认。
+
+
+## 第三方 Marketing Skills：完整上游直接采用（2026-12-08）
+
+本目录继续保留 OpenDesk 自有的 8 个 `opendesk-*` 工程 Skills。商业营销研究另直接采用上游完整技能库：
+- 上游：[coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills)
+- 当前核查版本：`b985a4d730746020a35e0cc5b40b41ce09b296d4`
+- 当前上游包含 53 个 Marketing Skill 目录。
+- 官方项目安装命令：`npx skills add coreyhaines31/marketingskills`
+- 官方 CLI 将通用 Agent Skills 安装到项目 `.agents/skills/`。
+
+**状态：LOCAL_INSTALL_PENDING。** 本文档和 GitHub 记录已决定采用，但必须等本地 Codex 在仓库根目录执行安装并核对结果后，才能标记已安装。安装时保留原有 8 个 OpenDesk Skills、README、UNIVERSE 和上游 MIT LICENSE；不得删除或覆盖第一方 Skill。
+
+Marketing Skills 是第三方商业方法库，不属于 OpenDesk 自有工程 Skill 的新增准入评分流程。不要对 53 项重复做逐个质量审计；按任务触发，读取对应 SKILL.md 和必要 references 后直接使用。历史 13 项 CSV 是旧子集记录，不是本地安装清单。
