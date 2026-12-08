@@ -56,6 +56,7 @@ VizTell 已有专业资产必须复用，不在 OpenDesk 复制通用定义：
 | OPC 经营、公司经营、任务推进、项目生命周期、交付与退出 | [通用链路宇宙](https://github.com/shopable-ai/VizTell/tree/main/docs/通用链路宇宙/00_总览与核心结论.md) | 复用 OPC 总链、公司经营循环、C01-C30 和场景装配 |
 | 机会推理、商业现象逆向拆解、真实经济性与商业决策工作流 | [商业模式宇宙当前入口](https://github.com/shopable-ai/VizTell/blob/main/docs/商业模式宇宙/00_导航与总览/00_当前有效版本与加载入口.md) | 用于从具体信号、产品和案例推导机会、经济性和实验 |
 | 广度/深度/时间/尺度/主体/因果/系统关系/反事实/证据/行动等推理坐标 | [跨宇宙多维推理协议](https://github.com/shopable-ai/VizTell/blob/main/docs/思维与方法宇宙/03_跨宇宙多维推理与节点续研协议.md) | 复用多维推理坐标，不另造一套通用思维方法 |
+| 复杂生态系统的结构层级、抽象层次、空间语境、网络、价值/资源流与治理视角 | [复杂生态系统多维应用配置（VizTell §9）](https://github.com/shopable-ai/VizTell/blob/main/docs/思维与方法宇宙/03_跨宇宙多维推理与节点续研协议.md#9-复杂生态系统研究的多维应用配置新增应用配置不新增通用坐标) | 复用通用坐标并按商业生态情境配置，不把专业视角误增为通用正交轴 |
 | 语义、结构、时间、规模、价值、执行、韧性、系统深挖 | [链路垂直深挖框架](https://github.com/shopable-ai/VizTell/blob/main/docs/通用链路宇宙/19_链路垂直深挖与审计框架.md) | 用于对重要商业子系统做纵向深挖和遗漏审计 |
 | 知识对象、来源、证据、关系、版本、生命周期 | [AI 原生知识系统](https://github.com/shopable-ai/VizTell/tree/main/docs/AI原生知识系统) | 复用知识身份、证据和治理标准 |
 | 社会激励、竞争合作、权力、制度与规则 | [社会运行规则宇宙](https://github.com/shopable-ai/VizTell/tree/main/docs/社会运行规则宇宙) | 解释生态参与者之间的激励、权力与治理 |
