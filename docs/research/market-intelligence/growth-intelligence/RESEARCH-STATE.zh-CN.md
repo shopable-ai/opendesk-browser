@@ -108,3 +108,16 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 建议报价假设：MV3 Diagnostic $350–$550；Fix Sprint $900–$1,800；Workflow Discovery $400–$650；One-Workflow Pilot $1,800–$3,000；Agent Architecture Assessment $750–$1,500。单位经济使用 $35/h 影子人工成本和 10% 平台费规划假设，非实际成本/费率/利润。
 - 未完成 50 条采购样本、10 家服务商深度比较、真实客户访谈/联系/付款或同任务 AI-Native 工程对照。未购买 API/服务，未发送邮件/投放广告，未部署产品。
 - OPP/EXP 唯一账本未修改；未新增 EXP/OPP ID；历史决策保持不变。
+
+
+## 2026-12-08 · OD-BROWSER-TRAFFIC-MONETIZATION-UNIVERSE-R1
+
+- 新增报告：[BROWSER-TRAFFIC-MONETIZATION-UNIVERSE-R1.zh-CN.md](BROWSER-TRAFFIC-MONETIZATION-UNIVERSE-R1.zh-CN.md)。
+- 状态：**PARTIAL / DESK_RESEARCH / NOT_ACCEPTED / NO_REVENUE_VALIDATION**。
+- 已核实 main 中既有商业案例 R1、商业宇宙 R2、商业执行 R2.3、U1–U4 战略、唯一 OPP/EXP 与 Growth Intelligence 索引；本轮按增量研究处理。
+- 新增商业模式分类与关系图、浏览器流量价值层级、Honey/Capital One Shopping/ExtAds 商业机制、Revive Adserver/TakeSlice/OpenPartner/AffiliateTracking/RefKit 开源候选、Chrome Web Store 2026 政策和 Mozilla 2026-12-01 政策边界。
+- 核心建议：优先验证“免费场景工具 → 自有 UI 交叉分发 → 自营 Pro/透明联盟”；以用户主动表达的企业需求连接 U4。自有 UI 赞助推荐作为第二阶段人工试单；不先建设广告网络。
+- 1 美元 CAC / 200 美元价值模型已给出公式和保守/中性/乐观情景，但所有数值均为显式规划假设，不能作为 OpenDesk 预测。普通消费广告/联盟/订阅模型难以自然达到每个用户 200 美元贡献；高价值 B2B 线索才可能抬高队列期望贡献，仍待真实成交验证。
+- 未取得 OpenDesk 真实活跃用户、触达率、推荐曝光、广告主付款、联盟佣金、用户留存、CAC/LTV；没有开展客户联系、广告投放或产品开发。
+- 未修改任何 GO/HOLD/DEFER/ARCHIVED_STOP 状态，未修改唯一 OPP/EXP 账本。研究报告自评 78/100，未达 95，不验收。
+- 后续 P0：将 5 个建议实验映射到既有 experiment ID；选取一个真实活跃免费工具做对照式交叉推荐；测量激活与留存，而非只看点击。P1 再核广告主预算、联盟合同和实际结算。
