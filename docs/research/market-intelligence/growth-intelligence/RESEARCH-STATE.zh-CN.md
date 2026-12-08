@@ -97,3 +97,14 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 新接续提示词：[NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md](NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md)。
 - 原 R2.2 Skills 审计提示词已废止；详细审计文件保留为历史记录，不再作为商业执行门槛。
 - 商业任务回到客户、采购需求、服务套餐、报价、获客、销售材料和首个付费客户；U1–U4 与 OPP/EXP 唯一账本保持不变。
+
+
+## 2026-12-08 · OD-BROWSER-COMMERCIAL-EXECUTION-R2.3
+
+- 新报告：[BROWSER-EXTENSION-COMMERCIAL-EXECUTION-R2.3.zh-CN.md](BROWSER-EXTENSION-COMMERCIAL-EXECUTION-R2.3.zh-CN.md)。状态 **PARTIAL / NOT_ACCEPTED / PUBLIC_EVIDENCE_AND_SALES_PREPARATION**。
+- 本轮实际读取并使用上游 Marketing Skills：reverse-engineer-marketing、competitor-profiling、customer-research、prospecting（含 demand-signals reference）、offers、pricing、sales-enablement、cold-email、marketing-plan。网页端只读上游文件并执行方法；未声称本地安装。完整 53 项本地安装仍待 Codex。
+- 新增 4 条可追溯公开 Upwork 采购样本 UJ-12–UJ-15，保存在 `data/outsourcing-demand-samples-r2.3.csv`；另有服务商/服务商品价格对照。采购预算、投标数、面试数均不等于成交/付款。
+- 当前商业优先级建议：首选 U4 Browser Workflow Pilot；MV3 Reliability 为较快切入的诊断/修复服务；AI Browser Agent Engineering 为高价值但受安全/合规经验限制的后续方向。均为销售验证排序，不修改 OPP/EXP。
+- 建议报价假设：MV3 Diagnostic $350–$550；Fix Sprint $900–$1,800；Workflow Discovery $400–$650；One-Workflow Pilot $1,800–$3,000；Agent Architecture Assessment $750–$1,500。单位经济使用 $35/h 影子人工成本和 10% 平台费规划假设，非实际成本/费率/利润。
+- 未完成 50 条采购样本、10 家服务商深度比较、真实客户访谈/联系/付款或同任务 AI-Native 工程对照。未购买 API/服务，未发送邮件/投放广告，未部署产品。
+- OPP/EXP 唯一账本未修改；未新增 EXP/OPP ID；历史决策保持不变。
