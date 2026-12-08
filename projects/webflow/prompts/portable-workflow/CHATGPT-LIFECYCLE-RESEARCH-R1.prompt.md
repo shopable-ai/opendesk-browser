@@ -1,0 +1,305 @@
+# GOAL：Web Flow · Portable Workflow Lifecycle Research R1 — 开发生命周期与运行生命周期分离、历史运行架构恢复
+
+**任务 ID：** WEBFLOW-PORTABLE-WORKFLOW-LIFECYCLE-RESEARCH-R1
+
+**执行环境：** ChatGPT 网页版普通对话（研究、推理、仓库阅读；不是 Codex 执行任务）
+
+**正式仓库：** shopable-ai/opendesk-browser
+
+**目标分支：** main
+
+**本轮性质：** 历史需求恢复、现有源码与文档审计、生命周期建模、产品与架构推导、方案比较。
+
+**本轮不执行代码、不修改仓库、不启动真实网页任务、不提前生成大型工程实施合同。**
+
+---
+
+## 一、原始目标
+
+重新推导 Portable Workflow / Web Flow 的正确产品与工程框架。
+
+之前的讨论把“开发流程”和“运行流程”混在一张图中，形成了不正确的“用户完整使用流程”。
+
+本轮必须纠正这一问题。
+
+首先明确：这里至少存在三个相互关联、但不能混为一谈的生命周期：
+
+1. **Web Flow 产品/软件开发生命周期**：Web Flow 功能本身如何被定义、设计、开发、测试、打包、安装、验收和维护。
+2. **Workflow Definition / Recipe 生命周期**：一份工作流定义如何被 AI 生成或人工编写、审阅、纠错、验证、测试、冻结版本、发布、安装、更新和停用。
+3. **Runtime Execution 生命周期**：用户实际运行工作流时，原始对话、工作流定义、可信授权、独立子任务、结果传递、暂停恢复和最终交付如何发生。
+
+前两项属于不同层次的开发生命周期；第三项是实际运行过程。
+
+不要把三者拼成一条流程图。
+
+## 二、重要执行上下文
+
+本地 Codex 已收到 Portable Workflow A1.2 提示词，正在进行本地工作流内核、YAML 定义和 Fake WebFlow 交接模拟。
+
+**A1.2 当前结果尚未在本对话取得真实证据。** 不得宣称其已完成或通过。可以将它作为正在进行的基础验证轨道，但本轮重点是恢复和完善产品/运行架构，不依赖猜测 A1.2 的结果。
+
+已经保存的基础决策：
+
+- **projects/webflow/docs/core-runtime/PORTABLE-WORKFLOW-DECISIONS.zh-CN.md**
+- **projects/webflow/docs/product-contract.zh-CN.md** 中的 Portable Workflow 基础决策章节
+
+先读取这两份文件。它们记录的是已确认基础决策与未决边界，不是完整流程，也不是最终 PRD。
+
+## 三、必须读取的仓库资料
+
+通过 GitHub 连接读取 shopable-ai/opendesk-browser 当前 main，首先记录真实 HEAD。
+
+至少读取：
+
+1. **projects/webflow/AGENTS.md**
+2. **projects/webflow/README.md**
+3. **projects/webflow/docs/product-contract.zh-CN.md**
+4. **projects/webflow/docs/execution-plan.zh-CN.md**
+5. **projects/webflow/docs/PRD.zh-CN.md**
+6. **projects/webflow/docs/multi-conversation-github-r2.zh-CN.md**
+7. **projects/webflow/docs/core-runtime/PORTABLE-WORKFLOW-DECISIONS.zh-CN.md**
+8. **projects/webflow/docs/core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md**
+9. **projects/webflow/docs/core-runtime/CORE-RUNTIME-DESIGN.zh-CN.md**
+10. **task-packs/chatgpt.conversation.create/README.md**
+11. **task-packs/chatgpt.conversation.create/contracts/result-v2.js**
+12. **task-packs/chatgpt.conversation.create/contracts/installed-result.js**
+
+还需要通过仓库搜索，核实以下历史运行相关文件当前是否存在、是否仍被调用、是否已迁移或退役：
+
+- md-run-contract.js
+- md-run-ledger.js
+- md-workflow-engine.js
+- serial-two-step-run.js
+- md-native-artifacts.js
+- chat-handoff-contract.js
+- chat-handoff-receipt.js
+- chatgpt-b-prepare-stage.js
+- chatgpt-result-adapter-v0.3.js
+- 其他与 Markdown 多任务、A/B 对话接续、工作流状态、持久化和恢复相关的源码与测试。
+
+路径仅作为检索线索，不得假定这些文件仍然存在或仍然有效。
+
+读取代码时区分：
+- 当前 main 中真实存在的源码。
+- 已提交但未接入的代码。
+- 历史实现或已退役代码。
+- 文档设计。
+- Mock/离线测试。
+- 真实 Chrome/官网验收证据。
+
+不得仅凭文档中的历史 PASS 推断当前 main 仍通过。
+
+## 四、必须恢复的既有 Runtime 设计
+
+之前多个对话已经推理过运行流程。本轮必须先恢复，再判断哪些仍然有效。
+
+### 4.1 Markdown 驱动的 T01 → T02 两任务接续
+
+历史设计包括：
+
+1. 从 Markdown 读取总目标和有序任务 T01、T02。
+2. T01 在一个独立普通 ChatGPT 对话中执行。
+3. 对 T01 的结果进行独立验收。
+4. 保存成果并重新读回。
+5. T02 必须消费 T01 已验证、已保存、已读回的完整成果。
+6. T02 在另一个独立 ChatGPT 对话中执行。
+7. 任务中断、刷新或恢复时沿原运行身份继续，不重复发送。
+
+需要查明：相关定义、解析器、运行账本、结果保存和 UI 是否仍存在，实际接线到哪一层，哪些仅是历史 Demo。
+
+### 4.2 A → 唯一 B → 原 A 的 R3 两阶段接续
+
+历史产品合同 R3 定义：
+
+1. 原始 ChatGPT 对话 A 发起任务。
+2. 创建唯一独立对话 B，先 PREPARE 未发送草稿。
+3. 可信界面冻结原 B、原 Run、草稿、安装和账号身份。
+4. 独立 APPROVE_SEND。
+5. 在同一个 retained B 上 borrowed SUBMIT_ONCE。
+6. 观察完整助手回复和真实 /c/ 链接。
+7. 对原 A 执行 DELIVER_ONCE。
+8. 不创建 B2，不重复提交，不在 ACK/副作用 UNKNOWN 时盲目继续。
+
+需要查明：这一流程哪些已实现、哪些未接线、哪些被后续合同调整。
+
+### 4.3 当前较新的 R12.1 合同
+
+当前产品合同还记录：
+
+- A 以自然语言提出任务。
+- 可信侧栏审阅候选、来源、固定 Task 版本、发送和回填模式。
+- B 可以只准备草稿，也可以独立执行。
+- none、draft、send 是不同的交付模式。
+- B 的完整结果进入原 Durable Result。
+- A 收到结果后，如果要继续分派，后续候选需要独立身份和可信审阅，并受同一工作流持久预算控制。
+- R12.1 文档状态为 NOT_ACCEPTED；部分装机、真实结果取回、撤权和恢复验收仍有缺口。
+
+**重要：** R3 与 R12.1 不能直接拼接。必须比较版本、目标、发送阶段、回传阶段和证据，明确当前有效合同及未决差异。
+
+### 4.4 Multi-conversation R2 架构决策
+
+已有设计明确：
+
+- Web Flow 只做薄编排与可信适配。
+- 不新增第二套 Runner、Authority、Host、Controller、Installer、Task 数据库。
+- 业务动作由原 Task/Authority → RunHost → Controller → Durable Result 执行。
+- operationKey 绑定 workflow/step/attempt/目标身份/内容 hash。
+- 动作前持久记录意图并复核身份、授权、安装、停止和预算。
+- 结果持久化、结果验证、交付意图、交付确认和 AI 回复完成是不同事实。
+- UNKNOWN 只读对账，不盲目重试。
+- 人工草稿、IME、附件和其他写入者优先，必要时 WAIT_INPUT_CLEAR。
+- 初期并发范围和原子锁能力必须以真实证据为准。
+
+这些属于既有架构约束，不是本轮重新发明的功能。
+
+## 五、先统一术语，避免概念混用
+
+至少区分：
+
+| 概念 | 含义 |
+|---|---|
+| Web Flow Product | 浏览器扩展产品本身 |
+| Workflow Definition | 可读、可审阅的工作流源定义 |
+| Workflow Recipe | 可复用、可版本化的工作流配方；是否需要独立资产生命周期待推导 |
+| Workflow Run | 一次工作流运行实例 |
+| Workflow Step / workflowTaskId | 工作流内部步骤 |
+| Controller Task / taskId | 现有已安装的原子业务 Task |
+| Executor | 执行当前工作流步骤的环境适配器 |
+| Conversation A | 原始用户对话和工作流入口 |
+| Child Conversation B/C | 独立执行对话，是否每步都创建新对话待推导 |
+| Request / Run / Result | 现有 Web Flow/Controller 可信执行身份 |
+
+不要将 Workflow Recipe、Task Package、Workflow Run、ChatGPT Conversation 统称为“脚本”或“任务”。
+
+## 六、必须回答的核心研究问题
+
+### A. Runtime Execution：先恢复真实运行流程
+
+1. 原始对话 A 在运行时究竟负责什么：提出目标、生成工作流、选择 Recipe、批准、决定后续步骤，还是多个角色兼有？
+2. 工作流定义由 A 动态生成，还是从已审阅/已安装的固定 Recipe 选择？是否需要混合模式？
+3. A 的自然语言如何变成一个可审阅的工作流候选？现有 V1/V2 单任务协议能负责哪些部分，不能负责哪些部分？
+4. 工作流级身份、子步骤身份、candidateId、requestId、runId、resultId、conversationId 怎样关联？
+5. 每个工作流步骤是否必然对应一个新的独立 ChatGPT 对话？
+6. 哪些场景使用 A→B→A，哪些场景使用 A→B→C→A，哪些场景需要同一个 B 的 PREPARE/SUBMIT 两阶段？
+7. T01 的完整结果经过什么验证后，才允许交给 T02？
+8. 子任务结果是自动传给下一个固定步骤，还是先回到 A，由 A 决定继续、暂停、结束或提出新任务？
+9. 最终结果由谁汇总、谁确认、通过什么既有交付模式返回原 A？
+10. 结果已持久化但未交付、交付 ACK UNKNOWN、原 A 已关闭、Worker 重启时怎样恢复？
+11. 现有 R12.1 对“后续候选需独立审阅”的要求，与“一次批准固定工作流后自动执行后续步骤”的设想是否冲突？若冲突，允许哪些有限模式？
+12. 哪些运行能力已由当前源码和真实测试证明，哪些仍只是设计或 Mock？
+
+### B. Workflow Definition / Recipe：工作流如何被创建和维护
+
+独立研究：
+
+1. 工作流是用户每次临时生成，还是可以保存为可复用 Recipe？
+2. YAML 是唯一源定义吗？如何进行 Schema 校验、语义校验、人工审阅和错误纠正？
+3. 人工修改 YAML 后，旧审核、旧授权和旧运行版本怎样失效？
+4. 如何冻结版本和语义 Hash？
+5. Recipe 是否需要独立的目录、版本、发布、安装、启用、停用、更新和卸载？
+6. Recipe 如何引用现有 Task ID、版本、Manifest/Content Hash 和输入输出 Schema？
+7. AI 动态生成的任务能否直接执行？哪些必须映射到受审固定 Task？
+8. 如何防止 YAML 变成任意代码执行入口？
+9. 工作流定义是否需要开发环境、测试环境和正式可用版本的区分？
+10. 工作流模板与某一次运行的状态数据如何分离？
+
+必须区分 Workflow Recipe 生命周期与现有 Controller Task Package 生命周期，不重复开发 Task Installer。
+
+### C. Web Flow Product Development：扩展功能怎样开发
+
+单独推导 Web Flow 作为软件产品的开发过程：
+
+- 需求与历史合同恢复。
+- 产品范围与非目标。
+- 源码架构审计。
+- 公开 SDK/可信接口缺口。
+- 架构和协议设计。
+- 最小实现。
+- Node/组件/打包测试。
+- Chrome/Native 实测。
+- 真实业务验收。
+- 发布、版本维护和回滚。
+
+明确 A1.2 本地 Portable Core Demo 在这个开发流程中的位置；它不是用户 Runtime 流程，也不等于 Web Flow 正式功能完成。
+
+### D. 三种生命周期之间的关系
+
+解释：
+
+- Web Flow 产品开发如何提供 Runtime 能力。
+- Workflow Recipe 如何被创建、版本化和交给 Runtime。
+- Runtime 如何执行一个 Recipe，并将证据反馈给产品和 Recipe 维护过程。
+
+分别绘制三张图，禁止合并为一张“用户完整流程”。
+
+## 七、架构路线比较
+
+至少比较：
+
+1. 临时 AI 生成工作流定义 + 受限执行。
+2. 版本固定的 Workflow Recipe + 现有 Task。
+3. 混合模式：已审阅 Recipe + 有界动态参数/步骤建议。
+
+另外比较：
+- Local Runner 与 Fake WebFlow Executor。
+- 自研最小 Runner 与 LangGraph.js。
+- LangChain.js、Langflow、Temporal、Inngest 的真实适用边界。
+
+评分应说明权重和证据，不为达到 95 分人为抬分。
+
+重点判断：
+- 人工审阅与纠错体验。
+- 工作流可读性和可维护性。
+- 跨环境兼容性。
+- 运行可靠性。
+- 安全和授权。
+- 与现有 Web Flow 复用程度。
+- 引入框架后的维护成本。
+- 长期扩展上限。
+
+## 八、必须识别并纠正的前序错误
+
+1. 把开发流程和运行流程画成一条“用户完整流程”。
+2. 把 Web Flow 软件开发、Workflow Recipe 开发和 Workflow Runtime 混为一谈。
+3. 把 YAML 临时文件直接等同于已安装固定脚本。
+4. 把现有 V2 单任务协议当作完整 Workflow Specification。
+5. 假定整个工作流一次批准后所有后续任务自然获得执行权。
+6. 未核对 R3、R12.1、Markdown T01/T02 历史合同就拼接流程。
+7. 将 Mock Request/Run/Result/Conversation 当成真实执行。
+8. 在 Web Flow 中重复建设已有 Controller、Authority、RunHost、Installer 或结果数据库。
+9. 把 RESULT_PERSISTED、DELIVERED 和 AI_REPLY_COMPLETED 混为一谈。
+10. 把 UNKNOWN 当成失败并自动重试。
+
+发现之前结论有误时，明确说明错误原因和修正依据，不要为了维护前文而保留错误。
+
+## 九、最终交付格式
+
+按以下顺序输出：
+
+1. **结论摘要：** 目前真正已经确定什么，哪些流程尚未确定。
+2. **术语与边界：** Product Development、Recipe Lifecycle、Runtime Execution。
+3. **仓库证据清单：** 文件、源码、提交/版本、状态和缺口。
+4. **既有 Runtime 设计恢复：** Markdown T01/T02、R3、R12.1、Multi-conversation R2 的差异对照。
+5. **三张独立流程图：** 软件开发、Recipe 生命周期、Runtime 执行。
+6. **推荐的 Runtime 模型：** 只在完成证据核对后给出，不得凭空补齐。
+7. **推荐的 Recipe 生命周期：** 包含 AI 生成、人工纠错、验证、版本冻结和发布/安装边界。
+8. **数据模型和身份关系：** YAML、最小 JSON 交接、父子身份、状态与证据。
+9. **方案比较与反方审计：** 逐项给出选择理由和放弃理由。
+10. **当前未决问题：** 按对产品正确性的影响排序。
+11. **分阶段路线：** A1.2 之后怎样继续，哪些是研究、哪些是开发、哪些是真实验收。
+12. **下一步唯一行动：** 明确应该先继续推导什么，不能同时启动所有阶段。
+
+## 十、执行约束
+
+- 本轮是 ChatGPT 网页端研究，不是本地 Codex 工程实施。
+- 只读当前仓库，不修改源码和文档。
+- 不生成大型工程实施合同。
+- 不提前实现新的 Workflow Coordinator。
+- 不提前确定一次批准整个工作流。
+- 不将历史设计和当前实现混为一谈。
+- 不将离线、Mock、Node 测试冒充真实 Chrome/ChatGPT 验收。
+- 所有未证实事项明确标记 NOT_TESTED、NOT_IMPLEMENTED、BLOCKED 或 DECISION_REQUIRED。
+- 如果当前仓库与历史讨论不一致，优先报告差异并说明证据。
+- 不重新讨论已经确认且没有反证的基础决策；重点补齐生命周期和运行流程。
+
+**最终目标：** 得到一套真正分离“软件如何开发、工作流定义如何成为可复用资产、用户如何实际运行工作流”的完整框架，并且与 Web Flow 已有源码、产品合同和历史运行设计兼容。
