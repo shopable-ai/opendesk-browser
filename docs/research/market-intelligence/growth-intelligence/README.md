@@ -65,3 +65,15 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 新增证据加强 U4 的企业工作流、合规 AI Agent、MV3 维护三类服务需求，但不构成实际成交。Firefox 当前政策明确网页广告注入必须标识来源，且修改网页内容/重定向插入联盟标签不允许；扩展自身 UI 联盟推广与网页内容修改需区分。
 
 **状态不变：PARTIAL / NOT_ACCEPTED。** 仍未完成 50 条合格采购样本、15–30 家完整竞品审计、10 家服务商深度对比和三项 AI-Native 工程基准。没有联系客户、投放广告或更新 OPP/EXP 账本。
+
+
+## 2026-12-08 增量：R2 外包采购数据源与 Skills 复用
+
+新增 [R2 商业情报研究报告](BROWSER-EXTENSION-COMMERCIAL-UNIVERSE-R2.zh-CN.md) 第 13 节，恢复并扩展海外外包/人才网络/代理商目录/政府采购来源。新增：
+- [outsourcing-source-register.csv](data/outsourcing-source-register.csv)：34 个来源，已区分买方项目、卖方服务、人才网络、代理商目录、职位、政府采购和流量工具。
+- [outsourcing-demand-sample-template.csv](data/outsourcing-demand-sample-template.csv)：公开采购需求字段模板。
+- [developer-service-provider-template.csv](data/developer-service-provider-template.csv)：服务商统一比较字段模板。
+
+明确区分历史 22 家产品竞品（不是 22 家外包平台）与外包数据源。原 13 个 Marketing Skills 继续复用；补充读取 prospecting/offers/sales-enablement，以及 alirezarezvani commercial/research-ops Skills 候选。新增开源工具许可/状态更正见 [OPEN-SOURCE-TOOLS.zh-CN.md](OPEN-SOURCE-TOOLS.zh-CN.md)。
+
+当前仍为 PARTIAL / NOT_ACCEPTED：尚未完成 50 条需求采集、10 家服务商同口径比较或实际成交核验；不改变 OPP/EXP。
