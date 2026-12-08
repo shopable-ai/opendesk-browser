@@ -6,6 +6,8 @@
 
 **定位：Chrome MV3 的 JavaScript 网页脚本与浏览器自动化工作台。** 跨页面操作走 Controller / RunHost / ChromePage；页面 JavaScript 走 User Scripts API 的 USER_SCRIPT。两者共享可信宿主，但不是同一个运行环境。
 
+**扩展描述本地化：** Chrome Manifest 的 `description` 由 `src/_locales/en/messages.json` 和 `src/_locales/zh_CN/messages.json` 提供；构建和包校验会固定检查两份文案的结构、长度与 SHA-256。
+
 ## 我想写 JavaScript，先看哪份说明？
 
 **统一操作入口：[单文件、Codex 本地目录、npm 与 HTTPS ESM 使用指南](docs/product/program-development-dual-format-and-sidebar.zh-CN.md)**。按照“想完成什么 → 从哪里操作 → 哪些还不支持”查阅，避免同时阅读多份架构历史记录。
