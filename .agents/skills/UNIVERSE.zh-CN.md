@@ -100,3 +100,18 @@ UI Skill 的历史验收起点（需按当前代码复核）：
 - 创建新 Skill 时同步 `.agents/skills/README.md`、本宇宙及对应专属工作流；预留目录只能有 RESERVED.md，不得被当成真实 SKILL.md 或假装远端发布成功；
 - 自动化测试核对目录 slug/frontmatter、README 路由、宇宙登记及新 Skill 的关键引用；这只是 `DOC_STATIC_PASS`；
 - 每次真实产品 UI 变更才执行相关源码测试、构建和原生 Chrome 视觉/行为验收。`95` 作为实际质量门槛不能靠 Skill 自评或静态检查代替。
+
+
+## 七、第三方 Marketing Skills 采用（不进入第一方 95 分新增准入）
+
+OpenDesk 工程 Skills 与第三方商业营销 Skills 是两类不同资产：
+- 第一方 `opendesk-*`：定义 OpenDesk Browser 自身开发、权限、运行、预览、打包和发布规范，继续按本宇宙管理。
+- 第三方 Marketing Skills：直接复用成熟营销/商业工作方法，不重写、不逐个做本宇宙的独立 Skill 创建评分。
+
+采用来源：[coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills)，当前核查 commit `b985a4d730746020a35e0cc5b40b41ce09b296d4`，包含 53 个 Skill 目录。官方项目级安装命令：`npx skills add coreyhaines31/marketingskills`，目标位置为 `.agents/skills/`。
+
+安装前后必须保留现有 8 个第一方 Skill；第三方 slug 不与 `opendesk-*` 冲突。保留上游 MIT LICENSE 和来源版本。未实际执行安装命令前标记 `LOCAL_INSTALL_PENDING`，不得把安装计划写成安装成功。
+
+第三方 Skills 按当前任务自动选择和使用，不要求每次加载全部 53 项。缺少付费 API、账号或权限时，使用现有公开来源继续完成研究并标明限制；不得因 Skill 推荐而自动采购工具、联系客户、发送邮件、发布内容或花费预算。
+
+历史 13 项 Marketing Skills 仅为过去的筛选记录，见 Growth Intelligence 的 `skill-audit.csv` 和 `skill-adoption-matrix.csv`；它们不是本地安装清单。无需删除历史记录，也不再要求执行 13 项质量审计/A-B 测试。
