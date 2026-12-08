@@ -18,7 +18,7 @@
 - [用户生命周期商业网络 R2](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.zh-CN.md)：扩展用户角色、需求类别、商品生命周期、二手与免费供给、用户经营、多方价值交换、全球案例和初步机会假设。
 - [用户生命周期商业网络 R2.1：上下文、意图与潜在需求发现](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.1-INTENT-DISCOVERY.zh-CN.md)：Phase 1 基线审计、六阶段唯一主干、概念边界、图谱与生命周期视图、VizTell Owner 映射、缺失模块及 Phase 2–7 路线。
 - [用户生命周期商业网络 R2.2：商业模式、收入来源与免费资源网络](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.2.zh-CN.md)：十二个业务方向、会员与数字权益、免费任务、CreatorOps、云端自动化、定制服务、资源网络和身份权益。作为 R2.3 的商业机会明细，不单独承担整体利润模型。
-- [用户生命周期商业网络 R2.3：整体商业模式、利润池与生命周期单位经济模型](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.3-INTEGRATED-BUSINESS-MODEL.zh-CN.md)：**当前整合主文档**。将五层经营架构、四个利润引擎、十二类业务、六阶段闭环、公开毛利参考、1,000 用户 cohort 三种情景、CAC 盈亏平衡、¥200 LTV 目标差距和现有 OPP/EXP 映射整合为一套商业经营模型。状态：模型已写入并读回；情景参数为假设，真实市场和单位经济验证未完成。
+- [用户生命周期商业网络 R2.3-R1.1：原始六阶段商业模型校准与生命周期利润研究](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.3-INTEGRATED-BUSINESS-MODEL.zh-CN.md)：**当前整合主文档**。保留原始商业经营六阶段，并与 R2.1 用户服务/执行六阶段建立非一一映射；整合七类用户端到端案例、收入/成本事件、单笔贡献毛利、CAC/LTV/cohort 口径、多边市场冷启动、全球商业机制案例及 U1–U4 治理边界。OpenDesk 自身 CAC、收入、贡献毛利、留存和 LTV 均未验证；¥1 CAC 与 ¥200 仅为待验证目标，不把旧 R2.3 假设情景当作事实。
 
 ## 商业研究与证据
 
