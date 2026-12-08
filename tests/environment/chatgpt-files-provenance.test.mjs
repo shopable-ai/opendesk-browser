@@ -21,7 +21,7 @@ const sources={
   'chatgpt-files-config.js':{pin:'622509c3ecf38fa40b32275b705e068a49c6c530',targets:['native-agent/transport.js','agents/chatgpt-fixed-bridge.js']},
   'chatgpt-files.html':{pin:'b8a723d99b97130a9f3fb7f75f2a9e29b34977e8',targets:['native-agent/settings.js']},
   'chatgpt-project-runtime-ui.js':{pin:'b775438992847dabc2f43ff5f42531d7a207389d',targets:['native-agent/settings.js']},
-  'chatgpt-conversation-route.js':{pin:'8e28adedd8cc2b49ff34897c0857d33cf2478c87',targets:['sw.js','ui/tool-shell.js','agents/chatgpt-fixed-bridge.js']}
+  'chatgpt-conversation-route.js':{pin:'88dd08c16a599d84ed5e69363907c0ddd50211fbc49e78ace8abd6f8d2f2a588',targets:['sw.js','ui/tool-shell.js','agents/chatgpt-fixed-bridge.js']}
 };
 const blob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 const describe=(root,path,target)=>describeBundle({root,lock:{packages:{}},chunk:{

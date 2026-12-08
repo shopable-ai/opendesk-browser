@@ -257,7 +257,7 @@ const compiledChatGPTFilesInputs=Object.freeze({
   'projects/webflow/trusted/chatgpt-files.html':'b8a723d99b97130a9f3fb7f75f2a9e29b34977e8',
   // Reviewed display-only correction: a Stop acknowledgement does not prove rollback.
   'projects/webflow/trusted/chatgpt-project-runtime-ui.js':'33ca63abba0fa7453902f4713bfd856a25596ab8',
-  'projects/webflow/trusted/chatgpt-conversation-route.js':'8e28adedd8cc2b49ff34897c0857d33cf2478c87',
+  'projects/webflow/trusted/chatgpt-conversation-route.js':'88dd08c16a599d84ed5e69363907c0ddd50211fbc49e78ace8abd6f8d2f2a588',
   // Reviewed pure result validation/formatting, including strict string IDs.
   // Its existing Host consumers alone may compile it; no Content/Native entry.
   'projects/webflow/src/chatgpt-conversation-result.js':'db70deb1ed311266d231fdcd1fe2d916af346a5b',
