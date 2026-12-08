@@ -384,3 +384,101 @@ R3 的 PREPARE/SUBMIT_ONCE 与 R12.1 的 send/returnMode 是不同版本合同�
 4. 是否需要独立的 workflow-level 触发合同和专用长度/载荷限制。
 
 不得通过放宽现有 V2 限制或将任意嵌套对象塞入 args 来规避合同。也不得让公开/不可信网页自行提供一个 URL 就成为可读取的 Prompt 来源。
+
+
+## 9. 协议复用纠正：沿用既有 ChatGPT→ChatGPT handoff.v2（2026-12-08）
+
+> **重要纠正：** 前文提出的 webflow.workflow.trigger.v1、action=create_conversation、以及新增 task / parameters / prompt / send / returnMode 字段，是未经必要性证明的重新设计。不得将其作为新协议实施。先恢复并复用仓库已有协议和运行合同。
+
+### 9.1 已存在的 ChatGPT → ChatGPT 交接协议
+
+当前 main 已有：
+- projects/webflow/src/chat-handoff-contract.js
+- 协议名：opendesk.workflow.handoff.v2
+- 定向测试：projects/webflow/tests/chat-handoff-contract.test.mjs
+
+它是专门的 ChatGPT → ChatGPT handoff 数据合同。当前封闭顶层字段为：
+
+protocol、workflowId、stepId、handoffId、attemptId、idempotencyKey、source、target、returnTo、objective、summary、inputRefs、expectedResult、authorizationRef、stopConditions、limits、createdAt、expiresAt。
+
+关键已有语义：
+- target.adapter = chatgpt-web
+- target.mode = create-new
+- target.conversationId = null
+- source 和 returnTo 绑定原 ChatGPT profile / conversation / turn
+- objective、summary 描述交接目标和摘要
+- inputRefs 引用带 SHA-256 的可信输入证据
+- expectedResult 描述预期 assistant reply 和证据要求
+- authorizationRef 是待可信 Host 验证的引用，不是协议自身授予的权限
+- stopConditions 和 limits 约束交接范围
+- idempotencyKey 由既有 protocol + workflowId + stepId + handoffId 确定
+- 当前 Schema 限定 maxSteps=2、maxHandoffs=1、maxNewConversations=1，整体 UTF-8 载荷上限 32 KiB
+
+因此，workflowId 和 stepId 并不是这次新发明的字段；它们已经属于 opendesk.workflow.handoff.v2。但它们不属于下面的单任务 V2 外层协议，不能跨合同混用。
+
+### 9.2 既有单任务协议仍保持原样
+
+webflow.task.intent.v2 是另一份合同，当前外层结构为：
+
+protocol、candidateId、taskId、args、returnMode。
+
+既有 ChatGPT Task：
+- taskId = chatgpt.conversation.create
+- 实际新对话提示词通过 args.prompt
+- 提交行为通过 args.send
+- returnMode 沿用现有 none / draft / send 语义
+- 已有使用约定中的 candidateId 使用 wf- 前缀和新 UUID
+
+不得把 workflowId、stepId、action、嵌套 parameters 或完整 Workflow YAML 添加到现有单任务 V2 外层或 args 中。
+
+### 9.3 两份协议的关系，不得合并
+
+- opendesk.workflow.handoff.v2：表达 ChatGPT → ChatGPT 的交接上下文、目标为 create-new、objective/summary/inputRefs、预期结果、范围和幂等身份。
+- webflow.task.intent.v2：表达一次具体的已安装固定 Task 候选；chatgpt.conversation.create 的真实 Prompt 与 send 位于其 Task 参数中。
+- opendesk.workflow.handoff.v1：现有 ChatGPT Web → Codex Local 合同，target 严格为 codex-local；不得放宽或挪作 ChatGPT → ChatGPT 使用。
+- workflowId / operationKey / deliveryKey / authorizationRef：部分属于既有可信运行记录/事务协调接口；不能未经核对就全部放进 AI 输出的 handoff 或单任务协议。
+
+### 9.4 Prompt 的正确位置仍需按现有实现恢复
+
+opendesk.workflow.handoff.v2 当前字段中没有单独的 prompt、send 或 returnMode。
+
+chatgpt.conversation.create 的实际 Task 请求则使用 args.prompt 和 args.send。当前 projects/webflow/trusted/chat-handoff-receipt.js 已核对该 Task 请求，并使用可信侧的 expectedPromptSha256 校验真实 request.args.prompt。
+
+所以：
+- 不得给 opendesk.workflow.handoff.v2 擅自增加 prompt 字段。
+- 不得把 objective 直接等同于最终完整 Prompt。
+- 必须先审计既有受信适配层是否、以及如何将 objective、summary、inputRefs 和可信读取的输入内容组合成实际 args.prompt，并绑定 Prompt SHA。
+- 如果这段映射尚未接线，记录为既有链路缺口；只补最小适配，不新造第二套参数协议。
+- Prompt 内容的具体格式和 send 仍以已安装 chatgpt.conversation.create 固定版本的 Task Manifest/合同为准。
+
+### 9.5 已有运行组件必须复用
+
+当前仓库还存在：
+- projects/webflow/trusted/serial-two-step-run.js：已有 dispatchB / readB / prepareA / deliverA / readA 注入接口，使用 workflowId、operationKey、deliveryKey、authorizationRef、source、task 和 inputRefs。
+- projects/webflow/src/md-run-contract.js
+- projects/webflow/trusted/md-run-ledger.js
+- projects/webflow/tests/serial-two-step-run.test.mjs
+- projects/webflow/tests/md-run-contract.test.mjs
+- projects/webflow/examples/workflows/md-demo.md
+
+它们是已有的两步运行/Markdown 工作流基础，不应在 A1/A2 或后续 Web Flow 设计中被忽略并平行重造。
+
+### 9.6 实现状态必须准确区分
+
+- chat-handoff-contract.js 是已存在的数据解析/校验合同；解析或保存不授予执行权，也不等于真实网页派发。
+- chat-handoff-receipt.js 是 B 回复的只读验收回执，不执行派发、不回传 A、不重试。
+- serial-two-step-run.js 提供可信两步事务协调接口，但其注入的 dispatch/read/deliver 回调是否已连接当前生产网页路径，必须以当前执行计划和真实证据为准。
+- multi-conversation-github-r2.zh-CN.md 明确指出 ChatGPT→ChatGPT handoff v2 数据合同存在，但真实生产闭环仍有接线缺口。
+- 不得把现有 parser/test/Mock 说成 A→B→A 已完成。
+
+### 9.7 对 A1.2 和后续研究的影响
+
+A1.2 的目标仍是验证可移植工作流内核，但 Fake WebFlow Executor 不应自行设计一套新 handoff 字段。它应：
+1. 读取并复用现有 opendesk.workflow.handoff.v2 数据合同；
+2. 读取并复用现有 webflow.task.intent.v2 单任务合同；
+3. 明确模拟二者之间的既有适配边界；
+4. 复用或引用既有 serial-two-step-run 的事务语义；
+5. 所有 Mock 仍显式标记 simulation；
+6. 如果 A1.2 已经实现了新字段，应在审计中标记为待删除/待适配的重复设计，而不是将其升级成新标准。
+
+**后续研究和工程实现的第一原则：先复用已有协议与接口；只有证明已有合同无法表达必要语义，才提出最小版本化差量。**
