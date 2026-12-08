@@ -584,11 +584,13 @@ test('corrupt provenance or operation records are never treated as empty success
   }
 });
 
-test('browser update receipt uses a generic title when manifest branding is unavailable',async()=>{
-  const f=await fixture();
-  f.api.runtime.getManifest=()=>({version:'0.1.0',name:''});
-  f.api.runtime.onUpdateAvailable.emit({version:'0.2.0'});
-  await f.lockManager.request('test',{mode:'exclusive'},async()=>{});
-  const row=(await f.service.replyList()).records.find(item=>item.kind==='browser');
-  assert.equal(row.title,'浏览器扩展');
+test('browser update receipt uses current manifest title and a generic fallback when unavailable',async()=>{
+  for(const name of ['GrayDove','']){
+    const f=await fixture();
+    f.api.runtime.getManifest=()=>({version:'0.1.0',name});
+    f.api.runtime.onUpdateAvailable.emit({version:'0.2.0'});
+    await f.lockManager.request('test',{mode:'exclusive'},async()=>{});
+    const row=(await f.service.replyList()).records.find(item=>item.kind==='browser');
+    assert.equal(row.title,name||'浏览器扩展');
+  }
 });
