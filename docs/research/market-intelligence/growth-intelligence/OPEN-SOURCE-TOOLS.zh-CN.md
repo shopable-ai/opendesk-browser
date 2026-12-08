@@ -82,3 +82,24 @@ marketingskills 同仓库：
 ### 4. 采用结论
 
 不安装第三方 Skill，不引入新 Agent 框架，不运行平台采集爬虫。先复用已审计的 Skills 和现有 GitHub 数据；逐个核验外部来源的访问条款、许可和可用字段。只有在 50 条样本和服务商对比流程稳定后，才考虑形成 OpenDesk 自有 commercial-intelligence Skill。
+
+
+## 2026-12-08 · Marketing Skills 来源与采用审计 R2.1
+
+新增 [SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md](SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md) 和 [skill-adoption-matrix.csv](data/skill-adoption-matrix.csv)。
+
+重要纠正：
+- 历史 13 个 Marketing Skills 来自公开上游仓库 [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills)，不是 ChatGPT 内置技能。
+- 历史固定 commit 为 2bf95edb4ebd37198ab7fd18b99ba95c2145ec64，根 LICENSE 为 MIT。
+- 上游 main 相对固定版本前进 48 commits；原 13 项中 5 个 SKILL.md 文件有变化。历史 skill-audit.csv 是版本快照，不是当前 main。
+- 三个核心 Skill 的 eval 定义存在：reverse-engineer-marketing 18 cases/93 assertions；competitor-profiling 7/37；customer-research 13/67。未运行 eval，不能写通过。
+- 上游 README 和 tools/PARTNERS.md 披露作者商业业务和付费 Verified Partners 计划；需保持工具推荐中立性审查。
+
+采用决定：
+- 前三项仅作为 P0 只读研究方法参考，不安装、不自动执行。
+- pricing、analytics、attribution 等按实际场景和授权数据后续采用。
+- marketing-council 是模拟观点，不是真实独立专家。
+- marketing-loops 不自动调度。
+- 未安装第三方 Skills，未运行脚本，未购买 API，未联系客户。
+
+完整范围、限制、版本差异、评估定义与后续 A/B 对照计划见上述审计文件。
