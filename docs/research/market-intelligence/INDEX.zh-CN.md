@@ -9,6 +9,8 @@
 
 ## 商业研究与证据
 
+- [用户生命周期商业与自动化经济 R1](./USER-LIFECYCLE-COMMERCE-AUTOMATION-ECONOMY-R1.zh-CN.md)：连接需求图谱、商品服务供给、交易关系、自动化任务经济、三端云控能力、初步竞品证据、机会排序、贡献毛利和 90 天行动路线；明确不新增第五大宇宙、不修改 OPP/EXP 唯一账本。
+
 - [商业机会案例研究](./OPENDESK-BROWSER-COMMERCIAL-OPPORTUNITY-CASE-R1.zh-CN.md)：机会研究案例与项目适配。
 - [商业模式研究](./BUSINESS-MODELS.zh-CN.md)：OpenDesk 场景下的商业模式材料；通用商业模式理论以 VizTell 为准。
 - [竞品分析](./COMPETITOR-ANALYSIS.zh-CN.md)：竞品与替代方案证据。
