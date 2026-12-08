@@ -33,3 +33,52 @@ Marketing Skills 真实固定提交 [2bf95edb4ebd37198ab7fd18b99ba95c2145ec64](h
 | PostHog/posthog | 41245 | 2026-11-30 | NOASSERTION；混合许可需按目录审查 | P1 最小事件；不启用默认录屏 |
 
 完整元数据和限制见 [repository-audit.csv](data/repository-audit.csv)。Star是当日GitHub API观测，不等于维护质量。除Marketing Skills许可证文本及固定SKILL.md外，其余主要是本轮API元数据及此前README，不称源码实测，精确部署成本与许可证目录需核。MediaCrawler明示商业限制，不可用于本商业数据采集。优先复用原SQLite脚本及DuckDB读取授权数据；没有批准的外部工具安装、付费账户或后台任务。新增来源TrustMRR、CWS指标、Product Hunt、AppSumo；未完成其他新增开源仓库的实质审计。
+
+
+## R2.1 · 2026-12-08 · 补充商业研究 Skills 与工具审计
+
+### 1. 原 13 个 Marketing Skills 继续作为主研究方法
+
+固定版本仍为 [coreyhaines31/marketingskills @ 2bf95edb4ebd37198ab7fd18b99ba95c2145ec64](https://github.com/coreyhaines31/marketingskills/commit/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64)，MIT。已重新读取核心文件：
+- `reverse-engineer-marketing` 1.2.0：增长历史、价格/渠道/招聘/流量时间线；支持 Quick/Teardown，付费数据调用需先估成本和用户批准。
+- `competitor-profiling` 2.1.9：服务商/竞品定位、价格、功能、评论和 SEO；Observed / Inferred / Not found 分离，按日期保存原始快照。
+- `customer-research` 2.0.9：公开评论/社区研究优先于访谈；访谈需授权；单个引用不代表总体。
+- `pricing` 2.1.7：价值计量、套餐、价格和 WTP；竞品价格只是数据点，不是定价目标。
+- `analytics` 2.2.7 与 `attribution` 1.1.10：后续用于自有、获授权事件和收入数据，不做跨站指纹或未同意身份拼接。
+
+### 2. 额外发现的 Skills（读取过，未完成本仓库采用审计）
+
+marketingskills 同仓库：
+- `prospecting` 1.8.0：ICP 与公开需求信号；明确不得抓取 LinkedIn。
+- `offers` 1.0.6：服务产品/高客单价 B2B 的套餐设计。
+- `sales-enablement` 2.4.4：提案、RFP、案例和销售异议；每项优势必须可举证。
+- `marketing-plan` 1.2.6：研究后的 GTM/渠道计划，不用于当前原始数据采集。
+
+[alirezarezvani/claude-skills](https://github.com/alirezarezvani/claude-skills) 当前读取的 LICENSE 为 MIT；候选：
+- Commercial orchestrator 2.8.0
+- pricing-strategist 2.8.0
+- channel-economics 2.8.0
+- partnerships-architect 2.8.0
+- research-ops/market-research 2.9.0
+- research-ops/product-research 2.9.0
+
+这些技能主要做商业经济计算、定价、渠道、伙伴和研究方法，不是数据源。需要将经核验的数据作为输入；不能把模板示例、默认数字或技能评分当成市场事实。
+
+发现目录：
+- [VoltAgent/awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills)：候选市场研究/竞争分析/GTM 技能目录，不是质量或许可背书。
+- [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills)：含 Lead Research Assistant、Competitive Ads Extractor 等候选；逐个检查依赖和许可。
+- [Agent Skills Specification](https://github.com/agentskills/agentskills)：开放 Skill 格式规范，不是商业研究方法。
+
+### 3. 开源工具状态更正
+
+- [Crawl4AI](https://github.com/unclecode/crawl4ai)：Apache-2.0，公开网页提取候选；不得绕过目标站点条款/访问限制。
+- [DuckDB](https://github.com/duckdb/duckdb)：MIT，优先复用现有 CSV/Parquet 分析路径。
+- [SearXNG](https://github.com/searxng/searxng)：AGPL-3.0，自托管前需评估网络服务许可义务，当前不部署。
+- [BettaFish](https://github.com/666ghj/BettaFish)：GitHub 标注 GPL-2.0，但 README 明确禁止商业用途，许可口径冲突；不用于商业研究流水线。
+- [MediaCrawler](https://github.com/NanmiCoder/MediaCrawler)：2026-12-05 已归档并删除历史源码，当前公告明确停止维护/分发；不使用历史副本和第三方 Fork。修正 2026-11-30 旧审计中“仅参考”但未考虑后续归档/删码的状态。
+- [trend-opportunity-radar](https://github.com/datou202307-design/trend-opportunity-radar)：仅元数据/许可声明级观察，未源码审计。
+- [PostHog](https://github.com/PostHog/posthog)：混合许可/NOASSERTION 需按目录核验，仅作为未来自有产品分析候选，不是市场数据采集工具。
+
+### 4. 采用结论
+
+不安装第三方 Skill，不引入新 Agent 框架，不运行平台采集爬虫。先复用已审计的 Skills 和现有 GitHub 数据；逐个核验外部来源的访问条款、许可和可用字段。只有在 50 条样本和服务商对比流程稳定后，才考虑形成 OpenDesk 自有 commercial-intelligence Skill。
