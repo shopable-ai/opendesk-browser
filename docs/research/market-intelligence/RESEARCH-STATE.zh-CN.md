@@ -130,3 +130,26 @@ PARTIAL / NOT_ACCEPTED。先读 [R1-D 执行记录](R1-D-EXECUTION.zh-CN.md)。�
 - 将所有示例假设替换为真实 OpenDesk 数据后，才能判断 ¥200 LTV 目标是否可行。
 
 **状态纪律：** R2.3 是已完成的战略模型草案，不是已验证商业计划；不宣称示例利润已实现，不因模型数字自动创建产品或工程任务。
+
+
+## 2026-12-09｜User Lifecycle Commerce R2.3-R1.1：原始六阶段商业模型校准
+
+**正式主文档：** [USER-LIFECYCLE-COMMERCE-NETWORK-R2.3-INTEGRATED-BUSINESS-MODEL.zh-CN.md](./USER-LIFECYCLE-COMMERCE-NETWORK-R2.3-INTEGRATED-BUSINESS-MODEL.zh-CN.md)
+
+**状态：** MODEL_REINTEGRATED / PUBLIC_CASES_VERIFIED / OPEN_DESK_UNIT_ECONOMICS_NOT_VALIDATED。
+
+**本轮整合：**
+- 恢复原始商业经营六阶段为唯一主框架：用户获取、需求发现、供需匹配、价值创造、交易与履约、收益与生命周期延续。
+- 保留 R2.1 六阶段为用户服务与执行视角，明确一对多映射及共享事实边界，不创建平行商业数据库。
+- 重写 CEO 结论、七类用户完整生命周期案例、十类收入机会映射、单笔利润公式、CAC/LTV/回本周期与 12/24/36 月 cohort 定义。
+- 加入多边市场冷启动顺序：单一需求、人工供给、付费试点、真实履约、重复需求产品化、再扩大市场。
+- 补充 Vinted、Upwork、Amazon Associates、Google AdSense、Digital Turbine/Fyber、Awin、Shopify App Store、GitHub Education 等公开商业机制案例。
+- 继续沿用 U1–U4；不修改 OPP/EXP 唯一账本，不进入工程开发，不重新设计云控内部架构。
+- 将原 R2.3 中未经 OpenDesk 实证校准的 1,000 用户情景参数降级为历史假设，不再把 ¥3.89/安装或 ¥24.45/安装作为经营基准。
+
+**关键未验证：**
+- OpenDesk 各渠道安装/激活/商业活跃 CAC、真实交易/佣金/订阅/项目回款、退款、AI/云/客服成本、续费留存和 cohort LTV 均为 UNKNOWN。
+- ¥1 CAC 与 ¥200 生命周期价值仍是研究目标；¥200 的收入、贡献毛利、扣 CAC 后贡献或用户净利益口径尚需经营决策明确。
+- 全球案例只证明外部商业机制存在，不证明 OpenDesk 拥有相同市场份额、佣金、流量或利润。
+
+**治理：** OPP/EXP 文件未修改；U1–U4 未修改；无工程开发或新产品立项授权。
