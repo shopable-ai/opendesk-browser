@@ -103,3 +103,12 @@ marketingskills 同仓库：
 - 未安装第三方 Skills，未运行脚本，未购买 API，未联系客户。
 
 完整范围、限制、版本差异、评估定义与后续 A/B 对照计划见上述审计文件。
+
+
+## 2026-12-08 决策纠偏：Marketing Skills 改为直接采用
+
+此前“先审计、暂不安装”的建议已被用户纠正，不再作为当前执行策略。上游 [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) 当前包含 53 个 Skills（核查 commit `b985a4d730746020a35e0cc5b40b41ce09b296d4`），决定直接采用完整集合。
+
+官方项目安装命令：`npx skills add coreyhaines31/marketingskills`。安装至 OpenDesk 项目 `.agents/skills/`，保留现有 8 个第一方 `opendesk-*` Skills 和上游 MIT LICENSE。当前本地安装尚未执行，状态为 LOCAL_INSTALL_PENDING。
+
+历史 13 项只是旧 CSV 子集，不删除历史记录，也不再继续逐项质量审计/A-B 测试。后续按商业任务选择对应 Skill 直接使用，优先推进客户、报价、销售、获客和收入验证。
