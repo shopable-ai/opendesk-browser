@@ -811,3 +811,36 @@ serial-two-step-run.js 已有 workflowId/operationKey/deliveryKey/authorizationR
 ### Portable Workflow 身份字段的生成责任（2026-12-08）
 
 既有 A→B handoff 设计中，workflowId、stepId、source、target 由可信 Host 填充/绑定，不应要求 ChatGPT 模型自行编造。模型主要提供任务内容层面的 objective、summary 和受限输入材料；身份、来源、目标、授权和幂等关联必须由可信侧建立并校验。其他 handoffId、attemptId、idempotencyKey、authorizationRef 的具体生成者也必须沿用原 owner/Host 合同，不在新 Prompt 中重新分配。实际字段生产责任以当前源码接线为准。
+
+
+---
+
+## Portable Workflow · 执行协议与内部工作流身份分层（2026-12-08）
+
+**本节纠正此前 2026-12-08 对 Runtime Trigger 的不准确描述，以本节为当前讨论基线。**
+
+### 实际执行触发
+
+AI 在 ChatGPT 完整助手回复中输出现有 opendesk-task 代码块，使用 webflow.task.intent.v2 五字段合同：
+
+- protocol
+- candidateId（每次全新 wf- + UUID）
+- taskId（新建 ChatGPT 对话时为 chatgpt.conversation.create）
+- args（严格只含 prompt 与布尔 send）
+- returnMode（none/draft/send，作为编排元数据，与 send 不同）
+
+args.prompt 是新对话真正执行的完整任务描述。args.send 控制新对话是否提交。returnMode 控制结果是否返回当前来源对话。不得新增 action、task、parameters 或 workflowId 字段，不得重命名已有参数。
+
+### 交接合同
+
+opendesk.workflow.handoff.v2 是已有的 ChatGPT→ChatGPT 交接数据合同，负责 source/target/returnTo、objective、summary、inputRefs、expectedResult、授权引用、停止条件、限制和幂等身份。它不是触发固定 Task 的 opendesk-task 命令，不包含 prompt/send/returnMode，也不直接派发。
+
+### 工作流身份
+
+workflowId 和 stepId 只属于既有 handoff/可信运行关联，不加入 task.intent.v2。由可信 Host 根据已定义工作流和来源对话建立或绑定。candidateId 标识一次 AI 候选；requestId/runId/resultId/conversationId 来自原执行系统，不由模型伪造。
+
+### 目标运行行为
+
+已定义的工作流约束可执行步骤和范围。A 或任意已关联的子对话中的 AI 在需要委派时输出同一种 opendesk-task，其中 args.prompt 提供下一独立对话的完整任务内容。Web Flow 自动识别并调用原安装 Task；B 完成后可以再次输出同一协议以创建 C。Web Flow 通过可信内部状态关联父子 conversation、workflow、step 和结果，最终按原父子链交付到根对话。
+
+当前真实差距是多步骤/多对话的可信关联和有界推进，不是新增外部协议。现有 handoff.v2 和 serial-two-step-run 的限制仍需按源码处理，不能宣称已支持任意长度工作流。自动执行仅在有效预授权范围内发生；协议本身不授予权限。
