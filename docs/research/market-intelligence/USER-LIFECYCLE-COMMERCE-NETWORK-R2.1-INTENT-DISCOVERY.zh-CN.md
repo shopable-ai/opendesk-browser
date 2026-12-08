@@ -9,6 +9,8 @@
 > 归属：既有 U1 平台基础设施、U2 应用产品、U3 流量与商业化、U4 服务与企业；不新增第五大产品宇宙。  
 > 本文是 Phase 1 战略架构与基线审计成果，不是市场验证报告、推荐算法设计、云控架构设计或工程实施授权。
 
+> **2026-12-09 架构定位校准：** 本文六阶段定义为“用户进入产品后的服务与任务执行视角”（User & Context → Need & Intent → Supply Matching → Decision & Authorization → Cross-Device Execution → Commerce & Lifecycle Value Capture），不再解释为 OpenDesk 整体商业经营的唯一主框架。整体商业经营主框架以 R2.3-R1.1 主文档定义的原始六阶段为准；两者通过主文档映射，共享同一组业务事实，不建立平行数据架构。本文原有执行链路、对象边界和证据规则继续有效。
+
 ---
 
 ## 0. Phase 1 核心结论
