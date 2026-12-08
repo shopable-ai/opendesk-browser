@@ -782,3 +782,10 @@ Chrome 官方依据：[Worker 生命周期](https://developer.chrome.com/docs/ex
 当前 chatgpt.conversation.create Task 参数已包含 prompt、send 等字段，但具体能力受所选固定安装版本及 Manifest 限制。现有 webflow.task.intent.v2 可能承载单个 Task 的 prompt/send；完整 Workflow/Recipe 关联身份不能未经设计塞入 V2 args。工作流级外层触发合同与单 Task V2 的关系仍待设计。
 
 本节是目标语义澄清，不是最终协议 Schema，不覆盖 R3/R12.1，也不表示新对话自动创建和多步自动接续已经完成。详见 [Portable Workflow 架构决策](core-runtime/PORTABLE-WORKFLOW-DECISIONS.zh-CN.md)。
+
+
+### Portable Workflow 新对话 Prompt 的载荷大小与参数形状（待设计）
+
+当前 V2 单任务解析器对完整意图文本限制 4096 字符，args 最多 16 个字段，且字段值仅允许字符串、布尔值或有限数字；完整 JSON 外层也占用长度预算，嵌套 parameters 对象不能直接作为 V2 args。因而“协议必须携带实际 Prompt”不等于所有长 Prompt 都应直接内嵌在当前 V2 JSON 中。
+
+后续应比较短 Prompt 内嵌、长 Prompt 使用受信任持久化内容引用、以及可信适配器从受限结构化参数生成 Prompt。任何内容引用必须校验来源、身份、hash、长度和有效期；不能接受不可信网页任意 URL。不得放宽现有 V2 限制来绕过合同。
