@@ -502,3 +502,8 @@ handoff.v2 的 parser 是 data-only，解析不授予权限或派发。chat-hand
 - 对 A1.2 Fake WebFlow Executor，检查是否可以直接复用现有合同和测试夹具；若它已经新造字段，报告差异，不把重复设计升级为正式标准。
 
 **最终原则：不要为了让新方案看起来完整而重新发明已经存在的协议。先恢复、复用、接通和验收既有设计。**
+
+
+### 13.5 身份字段由谁填写
+
+此前 A→B handoff 的既有约定明确 workflowId、stepId、source、target 由可信 Host 填充/绑定，不让 AI 自行编造。研究必须恢复其原始生产者和可信绑定点；不得让模型自由生成 workflowId、stepId、profileId、conversationId、turnId、target 或 authorizationRef。objective、summary 和任务材料属于内容层；身份、来源、目标、授权、幂等键的生产责任按既有 Host/owner 合同核对，不得重新分配。
