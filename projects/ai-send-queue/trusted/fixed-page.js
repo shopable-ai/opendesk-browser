@@ -16,8 +16,10 @@ const initialized=new WeakSet();
 export function initFixedSendQueue({api=globalThis.chrome,win=globalThis.window}={}){
   if(!win||win.top!==win||!api?.runtime?.id)return;
   const deepseek=win.location.origin==='https://chat.deepseek.com';
-  if(!fixedSendQueueOrigin(win.location.href)&&!(deepseek&&win.location.pathname==='/'))return;
+  const gemini=win.location.origin==='https://gemini.google.com';
   const canAuthorize=()=>!!fixedSendQueueOrigin(win.location.href);
+  // The Gemini content script can enter /app from another route without a new document.
+  if(!canAuthorize()&&!gemini&&!(deepseek&&win.location.pathname==='/'))return;
   const doc=win.document,runtimeId=api.runtime.id;
   if(initialized.has(doc))return;
   initialized.add(doc);
@@ -94,19 +96,24 @@ export function initFixedSendQueue({api=globalThis.chrome,win=globalThis.window}
   };
   api.runtime.onMessage.addListener((message,sender,reply)=>{
     if(message?.protocol!==FIXED_QUEUE_PROTOCOL||message.kind!=='status')return false;
-    if(sender?.id!==runtimeId||sender.tab!==undefined||sender.documentId!==undefined||message.url!==win.location.href)return false;
+    if(sender?.id!==runtimeId||sender.tab!==undefined||sender.documentId!==undefined)return false;
     const base=new URL(api.runtime.getURL('')),origin=base.protocol+'//'+base.host;
     const worker=api.runtime.getManifest().background?.service_worker;
     if(!worker||(sender.origin!==undefined&&sender.origin!==origin)||
       (sender.url===undefined?sender.origin!==origin:sender.url!==api.runtime.getURL(worker)))return false;
+    // The side panel retries this read against a fresh target after an SPA navigation.
+    const routeChanged={ok:false,code:'E_QUEUE_STATUS_PENDING',message:'对话地址已改变，等待当前网页队列状态'};
+    if(message.url!==win.location.href){reply(routeChanged);return false;}
     void ensure().then(()=>{
       if(message.url!==win.location.href||!handler||!owner?.active())throw reload();
       return handler({operation:'queue.status',payload:{}});
-    }).then(data=>reply({ok:true,data}),error=>reply({ok:false,code:error.code??'E_QUEUE_STATUS',message:error.message}));
+    }).then(data=>reply(message.url===win.location.href?{ok:true,data}:routeChanged),error=>{
+      reply(message.url===win.location.href?{ok:false,code:error.code??'E_QUEUE_STATUS',message:error.message}:routeChanged);
+    });
     return true;
   });
   api.storage.onChanged.addListener(onStorage);
-  if(deepseek){
+  if(gemini||deepseek){
     const onRoute=()=>{
       if(!canAuthorize()||owner?.active())return;
       // An earlier grant may still be settling for a different committed URL.

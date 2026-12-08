@@ -193,11 +193,18 @@ async function builtinPage(provider,{empty=false,custom=false}={}){
   const inputContainer=element('input-container'),dock=element('div'),queue=element('div');
   column.id='builtin-column';column.getBoundingClientRect=()=>regionRect(260,40,900,700);
   message.setAttribute('class',deepSeek?'ds-message':'model-response');
-  f.doc.body.append(f.main);f.main.append(element('aside'),column);
+  const history=element('aside');
+  f.doc.body.append(f.main);f.main.append(history,column);
   column.append(message,composer);
   f.editor.id='builtin-editor';
   if(deepSeek){
+    history.getBoundingClientRect=()=>regionRect(0,40,260,700);
+    composer.getBoundingClientRect=()=>regionRect(340,480,560,130);
+    const transcript=element('div');
+    transcript.setAttribute('class','ds-virtual-list ds-virtual-list--printable');
+    column.append(transcript);transcript.append(message);
     f.editor.tagName='TEXTAREA';f.editor.isContentEditable=false;
+    f.editor.setAttribute('name','search');
     f.editor.removeAttribute('contenteditable');f.editor.value='保留已有草稿🙂';
     composer.append(f.editor);
   }else{
@@ -247,8 +254,97 @@ async function builtinPage(provider,{empty=false,custom=false}={}){
   const hosts=()=>f.root.querySelectorAll('[data-opendesk-prompts]');
   const rail=()=>hosts()[0]?.shadow?.querySelector('nav');
   const openPrompts=()=>rail()?.children.filter(item=>item.className.includes('item'))||[];
-  return {...f,controller,hosts,rail,openPrompts,dock,queue,composer,row,library,rule,setRules,draft,selections,submissions};
+  return {...f,controller,hosts,rail,openPrompts,column,dock,queue,composer,row,library,rule,setRules,draft,selections,submissions};
 }
+
+test('DeepSeek targets the named chat composer when another textarea is present',async()=>{
+  const f=await builtinPage('DeepSeek');
+  try{
+    const other=f.doc.createElement('TEXTAREA');
+    other.value='另一处草稿';
+    f.main.append(other);
+    f.events.get('resize')?.();await settle();
+    assert.equal(f.hosts()[0].hidden,false);
+    const before=f.draft();
+    f.openPrompts()[0].emit('click',{isTrusted:true});await settle();
+    assert.equal(f.draft(),before+'\n'+f.row.body);
+    assert.equal(other.value,'另一处草稿');
+    assert.deepEqual(f.copied,[]);assert.deepEqual(f.submissions,[]);
+
+    other.setAttribute('name','search');
+    f.events.get('resize')?.();await settle();
+    assert.equal(f.hosts().length,0,'two matching composers are ambiguous');
+  }finally{f.controller.dispose();}
+});
+
+test('DeepSeek home docks inside the composer column when the app root has zero height',async()=>{
+  const f=await builtinPage('DeepSeek');
+  try{
+    f.win.location.href='https://chat.deepseek.com/';
+    f.main.querySelector('.ds-virtual-list--printable').remove();
+    f.main.getBoundingClientRect=()=>regionRect(0,0,1366,0);
+    f.editor.getBoundingClientRect=()=>regionRect(430,600,560,50);
+    f.editor.value='';
+    f.intervals[0]?.();await settle();
+    assert.equal(f.hosts().length,1);
+    assert.equal(f.hosts()[0].hidden,false);
+    assert.equal(f.hosts()[0].parentElement,f.column);
+    assert.equal(f.hosts()[0].style.left,'268px');
+    f.openPrompts()[0].emit('click',{isTrusted:true});await settle();
+    assert.equal(f.draft(),f.row.body);
+    assert.deepEqual(f.copied,[]);assert.deepEqual(f.submissions,[]);
+  }finally{f.controller.dispose();}
+});
+
+test('DeepSeek mounts one rail in the chat column across home, conversation, and sidebar transitions',async()=>{
+  const f=await builtinPage('DeepSeek');
+  try{
+    let historyWidth=260;
+    f.column.getBoundingClientRect=()=>regionRect(historyWidth,0,1366-historyWidth,768);
+    const history=f.main.children[0], overlay=f.doc.createElement('div');
+    history.getBoundingClientRect=()=>regionRect(0,0,historyWidth,768);
+    overlay.getBoundingClientRect=()=>regionRect(0,0,1366,768);
+    f.column.before(overlay);
+    f.composer.getBoundingClientRect=()=>regionRect(410,520,600,130);
+    f.editor.getBoundingClientRect=()=>regionRect(430,540,560,70);
+    const transcript=f.main.querySelector('.ds-virtual-list--printable');
+    transcript.getBoundingClientRect=()=>regionRect(historyWidth,60,1366-historyWidth,708);
+    const panel=f.doc.createElement('div');
+    panel.getBoundingClientRect=f.column.getBoundingClientRect;
+    f.column.append(panel);panel.append(transcript);transcript.append(f.composer);
+    f.events.get('resize')?.();await settle();
+    const [host]=f.hosts();
+    assert.equal(host.parentElement,f.column,'conversation rail belongs to the chat column outside the scrollport');
+    assert.equal(host.style.left,'268px');
+
+    transcript.remove();
+    const centered=f.doc.createElement('div');
+    centered.getBoundingClientRect=()=>regionRect(390,60,600,620);
+    panel.append(centered);centered.append(f.composer);
+    f.win.location.href='https://chat.deepseek.com/';
+    f.intervals[0]?.();await settle();
+    assert.equal(host.parentElement,f.column,'home rail belongs to the same chat column');
+    assert.equal(host.style.left,'268px');
+
+    historyWidth=0;
+    f.events.get('resize')?.();await settle();
+    assert.equal(host.parentElement,f.column,'collapsed history keeps the same chat parent');
+    assert.equal(host.style.left,'8px');
+
+    historyWidth=320;
+    f.events.get('resize')?.();await settle();
+    assert.equal(host.style.left,'328px','rail follows the left edge as the history sidebar changes');
+    assert.equal(f.rail().classList.contains('horizontal'),false);
+
+    const replacement=f.doc.createElement('section');
+    replacement.getBoundingClientRect=f.column.getBoundingClientRect;
+    f.main.append(replacement);replacement.append(panel);f.column.remove();
+    f.mutate([{target:f.main,addedNodes:[replacement],removedNodes:[f.column]}]);
+    await settle();
+    assert.deepEqual(f.hosts(),[host]);
+    assert.equal(host.parentElement,replacement,'SPA replacement moves the existing rail into the new chat column');
+  }finally{f.controller.dispose();}
+});
 
 for(const provider of ['DeepSeek','Gemini']){
   test('R2 builtin '+provider+' preserves a nonempty textarea/Quill draft, never sends, mounts one entry',async()=>{
@@ -504,6 +600,10 @@ function jumpDOM(node){
     nextElementSibling:{get(){
       const siblings=node.parentNode?.children||[];
       return siblings[siblings.indexOf(node)+1]||null;
+    }},
+    previousElementSibling:{get(){
+      const siblings=node.parentNode?.children||[];
+      return siblings[siblings.indexOf(node)-1]||null;
     }}
   });
   node.hasAttribute=name=>Object.hasOwn(node.attributes,name);

@@ -51,11 +51,11 @@ const compiledSendQueueInputs=Object.freeze({
   'projects/ai-send-queue/assets/queue.css':'ba7d667126f22432655bf614f2b60a09509c4691',
   'projects/ai-send-queue/src/page/cache.js':'6b3845894d3de10a31d525236ae6d060613cc035',
   'projects/ai-send-queue/src/page/engine.js':'b4c46fa21ff766f3471912cd0459c616bb9c1db9',
-  'projects/ai-send-queue/src/page/main.js':'783b29f4a7e06593783964ee9623a995d4e9bfe6',
+  'projects/ai-send-queue/src/page/main.js':'dbab94b1d75692b9f687e274d76891e073e1346d',
   'projects/ai-send-queue/src/page/site.js':'e4d7f85afcf38aba4c68a8f58002a67273408ba7',
-  'projects/ai-send-queue/src/page/status.js':'20736cee7a780f8d8c86aa0cd85a8f0b6d834141',
-  'projects/ai-send-queue/src/page/view.js':'d082e36272b6305eb04d6eaa0538b3cd709c5a07',
-  'projects/ai-send-queue/trusted/fixed-page.js':'c5c7784f29da6b583c9443f603192551d4192f8b'
+  'projects/ai-send-queue/src/page/status.js':'29eeba3dca2fe26aaae0e2e9cb0dca00b8f4bd92',
+  'projects/ai-send-queue/src/page/view.js':'741879eeb4b91a9a14d9249a151cdd8749487cd7',
+  'projects/ai-send-queue/trusted/fixed-page.js':'dc758bbc7d6cdfa65fd78d559943a78b8da814d9'
 });
 function reviewedCompiledSendQueue(target,path,root){
   if(!['agents/chatgpt-fixed-bridge.js','agents/gemini-fixed-send-queue.js'].includes(target)||
@@ -630,7 +630,8 @@ const compiledPromptShortcutInputs=Object.freeze({
   // No origin, permission, storage, navigation arrows, sender scope or injection surface changed.
   // Gemini keeps the fixed vertical rail clear of the native composer and Send Queue.
   // The rail uses its existing composer layout when an inline reply map overlaps its gutter.
-  'projects/prompt-shortcuts/trusted/page.js':'e7847190fa1979aa9c5f847a652f2c285deadfda',
+  // DeepSeek targets its named composer and anchors to the chat column instead of the app root.
+  'projects/prompt-shortcuts/trusted/page.js':'93e718e77df358a47300bbea7e9a72838f2bec51',
   'projects/prompt-shortcuts/trusted/asset-contract.js':'86e95bff786e52efb9089f97126542430f39a716',
   'projects/prompt-shortcuts/trusted/asset-host.js':'8de12e8e40c083392a58e07a5cc4a45eab79c56f',
   // The first-party OD gesture bridge is fixed SW code, never an installed package.

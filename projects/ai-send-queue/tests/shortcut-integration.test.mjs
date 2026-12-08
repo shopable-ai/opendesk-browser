@@ -10,7 +10,7 @@ import {memoryStorage} from './helpers/session-storage.mjs';
 const entry=await readFile(new URL('../src/page/main.js',import.meta.url),'utf8');
 // Real main/Site/Engine, inert DOM and UI. No browser or website sends.
 async function fixture({busy=false,storage=memoryStorage(),route='c/12345678',failRecovery=false}={}){
-  let now=0,poll,engine,actions,clears=0,recovery=null,renders=0,remoteChanges=0;
+  let now=0,poll,engine,actions,clears=0,recovery=null,renders=0,remoteChanges=0,openedRecoveries=0,confirmRecovery;
   const timers=new Map(),listeners=new Map(),sent=[],users=[],assistants=[],history=[],toasts=[];
   const state={busy,failRecovery,focus:()=>{},render:()=>{},place:()=>true};
   class Textarea{
@@ -56,13 +56,20 @@ async function fixture({busy=false,storage=memoryStorage(),route='c/12345678',fa
     createQueueEngine:options=>(engine=createQueueEngine({...options,clock:()=>now})),
     createQueueView:options=>{
       actions=options.actions;
-      return {place:()=>state.place(),render(){renders++;state.render();},hide(){},hasRecovery:()=>!!recovery,recovery:()=>recovery,offerRecovery(text,reason){if(state.failRecovery)throw Error('recovery UI unavailable');recovery??={text,reason};},toast(message){toasts.push(message);}};
+      confirmRecovery=()=>{
+        if(!recovery||!options.onConfirmRecovery())return false;
+        recovery=null;return true;
+      };
+      return {place:()=>state.place(),render(){renders++;state.render();},hide(){},hasRecovery:()=>!!recovery,recovery:()=>recovery,
+        offerRecovery(text,reason){if(state.failRecovery)throw Error('recovery UI unavailable');recovery??={text,reason};},
+        openRecovery(){if(!recovery)return false;openedRecoveries++;return true;},toast(message){toasts.push(message);}};
     },
     createSendQueueRemote:()=>({changed(){remoteChanges++;}})});
   vm.runInContext(entry.replace(/^import .*;\n/gm,'')
     .replace(/^export (?:default )?/gm,''),context);
   await context.main();
-  return {editor,state,sent,users,assistants,history,storage,win,toasts,poll:()=>poll(),get recovery(){return recovery;},get engine(){return engine;},
+  return {editor,state,sent,users,assistants,history,storage,win,toasts,confirmRecovery,poll:()=>poll(),
+    get recovery(){return recovery;},get openedRecoveries(){return openedRecoveries;},get engine(){return engine;},
     get clears(){return clears;},get actions(){return actions;},get renders(){return renders;},get remoteChanges(){return remoteChanges;},
     step(t){now=t;poll();},
     watchdog(t){now=t;assert.equal(typeof timers.get(5000),'function');timers.get(5000)();},
@@ -286,6 +293,32 @@ test('refresh restores an unfinished draft transfer as a manual copy, never a se
   assert.equal(b.recovery.text,'  未完成交接\n完整原文\n');
   assert.equal(b.engine.view().items.length,0);b.step(120000);assert.deepEqual(b.sent,[]);
   b.editor.value='new draft';assert.equal(b.actions.enqueue(),undefined);assert.equal(b.clears,0);
+});
+test('after a reply, both send controls open the same backup and only a saved review allows queued sends',async()=>{
+  const storage=memoryStorage(),cache=createQueueCache({storage:()=>storage}),route='c/12345678';cache.read(route);
+  const draft={text:'  未完成交接🙂\n原文  '};
+  cache.write({version:1,route,items:[{id:'q1',text:'等待续发',state:'paused'}],draft});
+  const h=await fixture({storage});
+  h.admit('先前消息');h.step(700);
+  assert.equal(h.actions.resume('q1'),true);
+  h.finishReply();h.step(1400);
+  h.actions.enqueue({sendQueuedIfEmpty:true});
+  assert.equal(h.actions.sendNow('q1'),false);
+  assert.equal(h.openedRecoveries,2);
+  assert.deepEqual(h.sent,[]);
+  assert.deepEqual(cache.read(route).data.draft,draft);
+  const save=storage.setItem;
+  storage.setItem=()=>{throw Error('cache unavailable');};
+  assert.equal(h.confirmRecovery(),false);
+  h.step(2100);assert.deepEqual(h.sent,[]);
+  assert.equal(h.recovery.text,draft.text);
+  assert.deepEqual(cache.read(route).data.draft,draft);
+  storage.setItem=save;
+  assert.equal(h.confirmRecovery(),true);
+  assert.equal(cache.read(route).data.draft,null);
+  assert.deepEqual(h.sent,[]);
+  for(const time of [2800,3500,4200,4900])h.step(time);
+  assert.deepEqual(h.sent,['等待续发']);
 });
 test('a corrupt cache cannot clear a native draft or be silently overwritten',async()=>{
   const storage=memoryStorage(),key='opendesk.ai-send-queue.session.v1:c/12345678';

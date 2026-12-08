@@ -87,12 +87,12 @@ export async function runQueue({assets,fixed,createRemote}={}) {
         view?.toast('队列缓存已恢复保存',{variant:'success'});
     },'cache-feedback');
   }
-  function checkpoint(state=engine.view(),removing=null){
+  function checkpoint(state=engine.view(),removing=null,{confirmingRecovery=false}={}){
     if(loadingCache)return true;
     if(!cacheReady||!cacheRoute)return false;
     const transfer=pending||(provenance?.id!==removing?provenance:null)||backup;
     const retained=transfer?.id&&state.items.some(item=>item.id===transfer.id&&item.text===transfer.text);
-    const recovery=view?.recovery?.();
+    const recovery=confirmingRecovery?null:view?.recovery?.();
     const text=cachedDraft?.text||recovery?.text||backup?.text||(!retained&&transfer?.text)||null;
     const ok=cache.write({version:1,route:cacheRoute,
       items:state.items.map(({id,text,state})=>({id,text,state})),
@@ -153,6 +153,15 @@ export async function runQueue({assets,fixed,createRemote}={}) {
     }});
     const notify=(message,options)=>attempt(()=>view?.toast(message,options),'toast');
     const reportError=message=>notify(message,{variant:'warning',copyable:true});
+    function reviewDraftBackup(){
+      if(!cachedDraft&&!view.hasRecovery())return false;
+      attempt(restoreDraft,'recovery-ui');
+      if(!view.openRecovery?.()){
+        const route=site.currentRoute?.()?.route;
+        notify(cacheRoute&&route!==cacheRoute?'请返回原对话核对草稿备份':'草稿备份待核对，请点击队列旁的 ⓘ');
+      }
+      return true;
+    }
     const unknownDirect='消息发送结果尚未确认，请核对网页；不会自动重发';
     function reconcileDirect(snap){
       if(!directSend)return;
@@ -317,9 +326,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
           notify('请先用 DeepSeek 的发送按钮发送首条消息，建立对话后即可加入队列。草稿已保留。');
           return false;
         }
-        if(cachedDraft||view?.hasRecovery()){
-          notify('请先核对并处理上一次草稿交接的备份，再继续操作');return;
-        }
+        if(reviewDraftBackup())return;
         const state=engine.view();
         if(state.inFlight){
           notify('当前发送尚未确认，请先核对原对话；草稿已保留');return;
@@ -467,9 +474,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
       },
       sendNow(id){
         if(blocked())return false;
-        if(view?.hasRecovery()){
-          notify('请先核对并处理草稿交接的备份，再提前发送');return false;
-        }
+        if(reviewDraftBackup())return false;
         const result=engine.requestNow(id);
         if(!result.ok)notify(result.reason||'当前状态不能强制发送');
         return result.ok;
@@ -511,6 +516,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
     const routeFor=chatgpt?null:deepseek?location=>deepSeekRoute(location,allowDeepSeekHome):geminiRoute;
     const currentRoute=routeFor?()=>routeFor(window.location):null;
     view=createQueueView({owner,createPageUI,assets,engine,getBackup,onRecoveryChange:checkpoint,
+      onConfirmRecovery:()=>checkpoint(undefined,null,{confirmingRecovery:true}),
       currentRoute:site.currentRoute||currentRoute,getNoticeRoute:()=>cacheRoute,
       trustedActions:!!fixed,
       actions:Object.fromEntries(Object.entries(actions).map(([name,action])=>

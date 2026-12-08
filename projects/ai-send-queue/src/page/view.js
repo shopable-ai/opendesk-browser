@@ -134,6 +134,7 @@ function composerSurface(editor,nativeButton,form,win){
   return null;
 }
 export function createQueueView({owner,createPageUI,assets,engine,actions,getBackup=()=>'',onRecoveryChange=()=>{},
+  onConfirmRecovery=()=>true,
   trustedActions=false,currentRoute=null,getNoticeRoute=()=>null}){
   const doc=owner.content.ownerDocument,css=owner.getAsset('assets/queue.css');
   // Keep one copy of the image in the package.
@@ -295,9 +296,11 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
   function recoveryFeedback(message,variant='warning',copyable=false){
     try{
       recoveryToast=button.toast?.({message,variant,duration:8000,position:'bottom',copyable})?.shown===true;
-    }catch{}
+      return recoveryToast;
+    }catch{return false;}
   }
-  function showInfo(){
+  function showInfo(prompt){
+    if(!infoAvailable())return false;
     const draft=recovery,warning=cacheWarning;
     const isAvailable=()=>infoAvailable()&&recovery===draft&&cacheWarning===warning;
     let canCopy=!!draft;
@@ -307,14 +310,19 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
       getText:()=>draft?draft.text:getBackup(),
       ...(draft?{onConfirm(){
         if(!isAvailable())return;
-        recovery=null;closeInfo();syncInfo();onRecoveryChange();
+        if(!onConfirmRecovery()){
+          showInfo('核对未保存，请恢复存储后重试');
+          return;
+        }
+        recovery=null;closeInfo();syncInfo();
         (info.hidden?blue:info).focus?.({preventScroll:true});
         recoveryFeedback('已核对草稿备份','success');
       }}:{})
     };
-    const message=draft?'草稿备份待核对':warning.split('。',1)[0];
-    recoveryFeedback(message,'warning',copyable);
+    const message=draft?prompt||'草稿备份待核对':warning.split('。',1)[0];
+    return recoveryFeedback(message,'warning',copyable);
   }
+  function openRecovery(){return recovery!==null&&showInfo('请复制并核对草稿备份');}
   function refreshInfo(){closeInfo();syncInfo();}
   function setCacheWarning(message){
     if(cacheWarning!==message){cacheWarning=message;refreshInfo();}
@@ -499,22 +507,28 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     }
     reset();
   }
+  let placementFailure=null;
   function place(snap){
-    const fail=reason=>{hide();if(reason)engine.wait(reason);return false;};
-    if(!snap?.ok||!snap.form?.isConnected)return fail();
+    const fail=(detail,reason)=>{
+      placementFailure={form:snap?.form,editor:snap?.editor,url:doc.URL,detail};
+      hide();if(reason)engine.wait(reason);return false;
+    };
+    placementFailure=null;
+    if(!snap?.ok||!snap.form?.isConnected)return fail('原生输入区已换页');
     const slot=bottomSlot(snap);
-    if(!slot)return fail();
+    if(!slot)return fail('原生按钮没有可用的工具栏锚点');
     const {native,anchor,toolbar}=slot,{form,editor}=snap,win=doc.defaultView;
     const parent=form.parentElement;
-    if(!parent||parent.closest('[contenteditable]'))return fail();
+    if(!parent||parent.closest('[contenteditable]'))return fail('原生输入区没有可用的外部挂载位置');
     geminiLayout=snap.placement?.gemini===true;
     const measureSurface=()=>geminiLayout?geminiSurface(form,win):composerSurface(editor,native,form,win);
     const prior=measureSurface(),input=editorViewport(editor,form,win);
-    if(!prior||!input)return fail();
+    if(!prior)return fail('无法测量原生输入区外框');
+    if(!input)return fail('无法测量原生编辑区可见范围');
     const controls=[...form.querySelectorAll(snap.placement?.controls||'button')]
       .map(node=>[node,visibleRect(node,win)]).filter(([,rect])=>rect);
     const width=native.offsetWidth,height=native.offsetHeight;
-    if(!(width>0&&height>0))return fail();
+    if(!(width>0&&height>0))return fail('原生按钮没有可用的布局尺寸');
     ensure();
     const restoreFocus=button.content.getRootNode?.()?.activeElement===blue;
     awaitingConversation=snap.newConversation===true;
@@ -525,7 +539,8 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     important(button.host,'display','inline-flex');
     important(button.host,'flex','0 0 '+width+'px');
     important(button.host,'margin-block-start','0');
-    important(button.host,'margin-inline-start','0');
+    // Leave space for Gemini's mode control beside the nested button group.
+    important(button.host,'margin-inline-start',geminiLayout?'6px':'0');
     important(button.host,'margin-inline-end','6px');
     important(button.host,'height',height+'px');
     important(button.host,'align-self','center');
@@ -539,7 +554,8 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
     if(list.host.nextSibling!==form){closeInfo();parent.insertBefore(list.host,form);}
     if(geminiLayout||!engine.view().items.length)render(snap);
     const surface=measureSurface();
-    if(!surface||surface.node!==prior.node)return fail('等待安全显示队列，避免覆盖原生输入区');
+    if(!surface||surface.node!==prior.node)
+      return fail('插入队列后原生输入区外框变化','等待安全显示队列，避免覆盖原生输入区');
     inline(list.host,surface.width);
     root.style.setProperty('--sq-surface-radius',surface.radius);
     important(list.host,'margin-left',surface.left-bounds(list.host).left+'px');
@@ -551,15 +567,29 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
       Math.abs(own.width-width)<=1&&Math.abs(own.height-height)<=1&&
       Math.abs(own.top+own.height/2-reference.top-reference.height/2)<=1;
     const overlaps=(a,b)=>a.left<b.right-.5&&a.right>b.left+.5&&a.top<b.bottom-.5&&a.bottom>b.top+.5;
-    if(!finalSurface||!current||current.width<input.width-1||!sizeMatches||
-      own.top<current.bottom-1||own.left<finalSurface.rect.left-1||own.right>finalSurface.rect.right+1||
-      own.bottom>finalSurface.rect.bottom+1||
-      controls.some(([node,before])=>{
-        const after=visibleRect(node,win);
-        return !after||after.width<before.width-1||after.height<before.height-1||overlaps(own,after);
-      })||Math.abs(band.left-finalSurface.left)>1||
+    const unsafe=detail=>fail(detail,'等待安全显示队列，避免覆盖或缩窄原生输入区');
+    if(!finalSurface)return unsafe('布局调整后无法测量原生输入区外框');
+    if(!current||current.width<input.width-1)return unsafe('原生编辑区可见宽度缩小');
+    if(!sizeMatches)return unsafe('皇冠与原生按钮的尺寸或垂直位置不匹配');
+    if(own.top<current.bottom-1||own.left<finalSurface.rect.left-1||own.right>finalSurface.rect.right+1||
+      own.bottom>finalSurface.rect.bottom+1)return unsafe('皇冠超出工具栏可用空间');
+    for(const [index,[node,before]] of controls.entries()){
+      const after=visibleRect(node,win);
+      const control='原生控件 '+(index+1)+(node===native?'（皇冠锚点）':
+        toolbar.contains(node)?'（底部工具栏）':snap.placement?.trailing?.contains(node)?'（右侧操作区）':'（输入区）');
+      if(!after)return unsafe(control+'变为不可见');
+      const size=rect=>Math.round(rect.width)+' × '+Math.round(rect.height);
+      if(after.width<before.width-1||after.height<before.height-1)
+        return unsafe(control+'缩小，'+size(before)+' → '+size(after)+' CSS px');
+      if(overlaps(own,after)){
+        const overlapWidth=Math.min(own.right,after.right)-Math.max(own.left,after.left);
+        const overlapHeight=Math.min(own.bottom,after.bottom)-Math.max(own.top,after.top);
+        return unsafe(control+'与皇冠重叠 '+size({width:overlapWidth,height:overlapHeight})+' CSS px');
+      }
+    }
+    if(Math.abs(band.left-finalSurface.left)>1||
       Math.abs(band.right-finalSurface.left-finalSurface.width)>1||Math.abs(band.bottom-finalSurface.rect.top)>1)
-      return fail('等待安全显示队列，避免覆盖或缩窄原生输入区');
+      return unsafe('队列外框未与原生输入区对齐');
     fitCrown(blue,arrow,crown,toolbar,win);
     if(restoreFocus&&button.content.getRootNode?.()?.activeElement!==blue)blue.focus?.({preventScroll:true});
     return true;
@@ -574,7 +604,11 @@ export function createQueueView({owner,createPageUI,assets,engine,actions,getBac
       button.host.nextSibling===slot.anchor&&!!visibleRect(list.host,win)&&
       !!visibleRect(button.host,win)&&!!editorViewport(snap.editor,snap.form,win);
   }
+  function placementIssue(snap){
+    const failure=placementFailure;
+    return failure&&failure.form===snap.form&&failure.editor===snap.editor&&failure.url===doc.URL?failure.detail:null;
+  }
   owner.onDispose(destroy);
-  return Object.freeze({place,render,hide,toast,clearError,setCacheWarning,offerRecovery,hasRecovery,isPlaced,
+  return Object.freeze({place,render,hide,toast,clearError,setCacheWarning,offerRecovery,openRecovery,hasRecovery,isPlaced,placementIssue,
     recovery:()=>recovery===null?null:{text:recovery.text},destroy});
 }

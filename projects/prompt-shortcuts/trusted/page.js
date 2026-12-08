@@ -127,12 +127,13 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     try{const found=doc.querySelectorAll(selector);return found.length===1?found[0]:null;}
     catch{return null;}
   };
-  const available=node=>{
+  const available=(node,{checkBounds=true}={})=>{
     if(!node?.isConnected||node.hidden||node.disabled||node.readOnly||
        node.closest?.('[hidden],[inert],[aria-hidden="true"],[data-opendesk-prompts],[role="dialog"],[aria-modal="true"]'))return false;
     const css=win.getComputedStyle?.(node);
     if(css&&(css.display==='none'||['hidden','collapse'].includes(css.visibility)||
        css.opacity==='0'))return false;
+    if(!checkBounds)return true;
     const r=node.getBoundingClientRect?.();
     return Boolean(r&&r.width>0&&r.height>0&&r.left<win.innerWidth&&r.top<win.innerHeight&&
        r.left+r.width>0&&r.top+r.height>0);
@@ -156,25 +157,15 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
       node.getAttribute?.('contenteditable')))return 'richtext';
     return null;
   };
-  const siteContainer=()=>{
-    const root=one(activeRule?.containerSelector);
-    if(activeRule?.builtin!=='deepseek'||!root)return root;
-    // DeepSeek has no main landmark. Find the common transcript/composer column
-    // from the real structure instead of pinning its generated CSS class.
-    const node=one(activeRule.editorSelector);
-    const messages=Array.from(root.querySelectorAll?.('.ds-message')||[]);
-    if(!node||!root.contains(node)||!messages.length)return root;
-    for(let parent=node.parentElement;parent&&parent!==root;parent=parent.parentElement){
-      if(messages.every(message=>parent.contains(message)))return parent;
-    }
-    return root;
-  };
   const checkedEditor=()=>{
-    const container=siteContainer();
-    const node=one(activeRule?.editorSelector);
+    const container=one(activeRule?.containerSelector);
+    const deepSeek=activeRule?.builtin==='deepseek';
+    // DeepSeek's chat composer has a stable machine name. Other textareas
+    // in the app must not participate in matching or receive the prompt.
+    const node=one(deepSeek?activeRule.editorSelector+'[name="search"]':activeRule?.editorSelector);
     // A previously tested selector can retarget after SPA/React reconciliation.
     // Never write into an editor outside the user's chosen button region.
-    return container&&available(container)&&node&&container.contains?.(node)&&
+    return available(container,{checkBounds:!deepSeek})&&node&&container.contains?.(node)&&
       editorKind(node)?node:null;
   };
   const pickerSelector=node=>{
@@ -343,18 +334,50 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     return {valid:true,containerMatches:1,editorMatches:1,editorType:kind,origin:here.origin};
   };
 
-  const mainRegion=()=>{
+  const siteRegion=node=>{
+    if(!available(node))return null;
+    const {left,top,width,height}=node.getBoundingClientRect();
+    return width>=200&&height>=90?{left,top,width,height}:null;
+  };
+  const observeRegion=node=>{
+    if(resizeObserver&&!observedRegions.has(node)){
+      observedRegions.add(node);resizeObserver.observe(node);
+    }
+  };
+  const mainRegion=target=>{
     if(activeRule){
-      const node=siteContainer();
-      if(!available(node))return null;
-      const rect=node.getBoundingClientRect();
-      return rect.width>=200&&rect.height>=90?{left:rect.left,top:rect.top,
-        width:rect.width,height:rect.height}:null;
+      const root=one(activeRule.containerSelector);
+      if(activeRule.builtin!=='deepseek')return siteRegion(root);
+      if(!target||!root?.contains(target))return null;
+      // The native history and chat are siblings, with an optional overlay
+      // between them. A collapsed history still has a full-height, zero-width box.
+      const transcripts=Array.from(root.querySelectorAll('.ds-virtual-list.ds-virtual-list--printable'))
+        .filter(node=>available(node));
+      const transcript=transcripts.length===1?transcripts[0]:null;
+      let column=null,conversation=null;
+      for(let parent=target.parentElement;parent&&parent!==root;parent=parent.parentElement){
+        const region=siteRegion(parent);
+        if(!region||region.height<win.innerHeight/2||transcripts.includes(parent))continue;
+        const candidate={...region,mount:parent};
+        column??=candidate;
+        if(transcript&&parent.contains(transcript))conversation??=candidate;
+        for(const sibling of parent.parentElement.children){
+          if(sibling===parent||!available(sibling,{checkBounds:false})||
+             win.getComputedStyle?.(sibling)?.position==='fixed')continue;
+          const box=sibling.getBoundingClientRect();
+          const sharedHeight=Math.min(box.bottom,region.top+region.height)-Math.max(box.top,region.top);
+          if(Math.abs(box.right-region.left)<=1&&sharedHeight>=region.height/2){
+            observeRegion(sibling);
+            return candidate;
+          }
+        }
+      }
+      return conversation??column;
     }
     // ChatGPT may keep a hidden old main while mounting a new conversation.
     // Prefer the live composer main and then the first visible main, not the
     // first #main regardless of whether it belongs to the current SPA screen.
-    const candidates=[editor()?.closest?.('main'),...Array.from(doc.querySelectorAll?.('main')||[])];
+    const candidates=[target?.closest?.('main'),...Array.from(doc.querySelectorAll?.('main')||[])];
     const preferred=doc.querySelector('main#main')||doc.querySelector('main');
     if(preferred&&!candidates.includes(preferred))candidates.push(preferred);
     let node=null,rect=null;
@@ -371,12 +394,7 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
       node=candidate;rect=box;break;
     }
     if(!node)return null;
-    const observe=element=>{
-      if(resizeObserver&&!observedRegions.has(element)){
-        observedRegions.add(element);resizeObserver.observe(element);
-      }
-    };
-    observe(node);
+    observeRegion(node);
     const right=rect.left+rect.width,bottom=rect.top+rect.height;
     let left=rect.left;
     // On some ChatGPT layouts the native left nav is a SIBLING of <main>,
@@ -386,7 +404,7 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
       ...Array.from(doc.querySelectorAll?.('aside, nav, [role="navigation"]')||[])
     ]);
     for(const navigation of navigations){
-      observe(navigation);
+      observeRegion(navigation);
       if(!navigation.isConnected||navigation.hidden||navigation.closest('[hidden], [aria-hidden="true"], [inert]'))continue;
       const style=win.getComputedStyle?.(navigation);
       if(style&&(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse'||style.opacity==='0'))continue;
@@ -400,9 +418,9 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     // The mobile shell includes history inside main. Prefer the outermost
     // full-height editor ancestor beyond that column, never the input box.
     let content=null;
-    for(let area=editor()?.parentElement;area&&area!==node;area=area.parentElement){
+    for(let area=target?.parentElement;area&&area!==node;area=area.parentElement){
       if(!node.contains(area))break;
-      observe(area);
+      observeRegion(area);
       const box=area.getBoundingClientRect();
       if(box.left>=left&&box.left+box.width<=right+1&&box.width>=200&&
         box.height>=rect.height/2&&box.top>=rect.top-1&&box.top+box.height<=bottom+1){
@@ -420,7 +438,7 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     if(!root||root===observedRoot)return;
     observer.disconnect();
     observer.observe(root,{subtree:true,childList:true,attributes:true,
-      attributeFilter:['class','style','hidden','aria-hidden','inert']});
+      attributeFilter:['class','style','hidden','aria-hidden','inert','name']});
     observedRoot=root;
   };
   const darkTheme=()=>{
@@ -440,14 +458,19 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
       if(old.isConnected)continue;
       resizeObserver?.unobserve?.(old);observedRegions.delete(old);
     }
-    const rect=mainRegion(),target=editor();
-    if(!rect||(activeRule&&!checkedEditor())){
-      host.hidden=true;return;
+    const target=editor(),rect=mainRegion(target);
+    if(!rect||(activeRule&&!target)){
+      host.hidden=true;
+      if(activeRule?.builtin==='deepseek')host.remove();
+      return;
     }
-    if(!host.isConnected){
-      doc.documentElement?.append(host);
+    const mount=rect.mount||doc.documentElement;
+    if(host.parentElement!==mount||!host.isConnected){
+      mount?.append(host);
       if(!host.isConnected)return;
+      host.setAttribute('data-opendesk-prompts-anchor',rect.mount?'deepseek-chat-column':'conversation-region-r18');
     }
+    if(rect.mount)observeRegion(rect.mount);
     host.classList.toggle('dark',!!darkTheme());
     // A temporarily absent ChatGPT editor must not break the existing
     // no-editor -> copy fallback; never guess a writable field.
@@ -463,13 +486,15 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     // Reset from a prior compact route BEFORE measuring vertical width;
     // scrollWidth from the horizontal rail would otherwise trap desktop layout.
     const gemini=activeRule?.builtin==='gemini';
+    const right=rect.mount?Math.min(win.innerWidth,rect.left+rect.width):win.innerWidth;
+    rail.style.maxWidth=rect.mount?Math.max(0,right-Math.max(0,rect.left)-16)+'px':'';
     rail.classList.toggle('horizontal',false);
-    if(gemini)host.hidden=false; // Measure the real width after an SPA route hid the host.
+    if(gemini||rect.mount)host.hidden=false; // Measure the real width after an SPA route hid the host.
     const verticalWidth=rail.offsetWidth||52;
     const safeLeft=rect.safeLeft??rect.left;
     const left=Math.max(8,rect.left+8,safeLeft+8);
     const fitsGutter=win.innerWidth>=600&&left>=Math.max(8,safeLeft+8)&&
-      left+verticalWidth+10<=targetRect.left&&targetRect.width>=200;
+      left+verticalWidth+10<=Math.min(right,targetRect.left)&&targetRect.width>=200;
     const overlapsReplyMap=fitsGutter&&Array.from(doc.querySelectorAll(
       '[data-opendesk-chatgpt-mindmap="viewer"]:not(.odmm-fullscreen)'
     )).some(viewer=>{
@@ -507,13 +532,14 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     }else{
       // At small widths, LEFT align above the composer; never jump to the right.
       // Horizontal rail scrolls; its intrinsic width must never hide every button.
-       const width=rail.offsetWidth||Math.min(win.innerWidth-16,250);
+      const availableWidth=right-(rect.mount?left:8)-8;
+      const width=rail.offsetWidth||Math.min(availableWidth,250);
       const height=rail.offsetHeight||52;
       const top=targetRect.top-height-18;
-      if(top<8||width>win.innerWidth-16){
+      if(top<Math.max(8,rect.mount?rect.top+8:0)||width>availableWidth){
         host.hidden=true;hideTip();return;
       }
-      const alignedLeft=Math.max(8,Math.min(targetRect.left,win.innerWidth-width-8));
+      const alignedLeft=Math.max(rect.mount?left:8,Math.min(targetRect.left,right-width-8));
       host.style.left=Math.round(alignedLeft)+'px';host.style.top=Math.round(top)+'px';
       host.style.transform='none';host.hidden=false;
     }
@@ -746,8 +772,8 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
   function render(){
     if(!visible)return;
     if(!host){
-    host=doc.createElement('div');host.setAttribute('data-opendesk-prompts','');
-    host.setAttribute('data-opendesk-prompts-anchor','conversation-region-r18');
+      host=doc.createElement('div');host.setAttribute('data-opendesk-prompts','');
+      host.setAttribute('data-opendesk-prompts-anchor','conversation-region-r18');
       shadow=host.attachShadow({mode:'closed'});
       const style=doc.createElement('style');style.textContent=STYLE;
       rail=doc.createElement('nav');rail.className='rail';rail.setAttribute('aria-label','提示词快捷按钮');
@@ -767,7 +793,9 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
       feedback.setAttribute('aria-hidden','true');
       announcer=doc.createElement('span');announcer.className='announcer';
       announcer.setAttribute('role','status');announcer.setAttribute('aria-live','polite');
-      shadow.append(style,rail,tip,feedback,announcer);doc.documentElement.append(host);
+      shadow.append(style,rail,tip,feedback,announcer);
+      if(activeRule?.builtin==='deepseek')host.hidden=true;
+      else doc.documentElement.append(host);
     }
     hideTip();rail.replaceChildren();rail.dataset.imageSize=imageSize;
     // Brand opens the existing Side Panel on built-in AI sites. No expander,

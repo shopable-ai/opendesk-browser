@@ -42,7 +42,8 @@ class Node {
   get offsetHeight(){return Math.round(this.getBoundingClientRect().height);}
 }
 function fixture({radius='28px',rightRadius=radius,paint=true,damage='',coarse=false,assetRecords,scrollOffset=null,
-  sharedToast=false,getNoticeRoute,backupText='  queued original\n🙂  ',currentRoute=null,nativeWidth=34,nativeHeight=34}={}){
+  sharedToast=false,getNoticeRoute,backupText='  queued original\n🙂  ',currentRoute=null,onConfirmRecovery,
+  nativeWidth=34,nativeHeight=34}={}){
   const doc={defaultView:{getComputedStyle:node=>node.computed,matchMedia:()=>({matches:coarse})},
     createElement:tag=>new Node(doc,tag),createElementNS:(_ns,tag)=>new Node(doc,tag)};
   doc.body=new Node(doc,'body');
@@ -69,7 +70,10 @@ function fixture({radius='28px',rightRadius=radius,paint=true,damage='',coarse=f
   if(scrollOffset!==null)Object.assign(editorShell.computed,{overflowX:'hidden',overflowY:'auto'});
   toolbar.measure=()=>rect(146,top()+104,528,40);
   native.measure=()=>rect(636,top()+106,shown('button')&&damage==='button'?20:nativeWidth,nativeHeight);
-  aux.measure=()=>rect(146,top()+106,34,34);
+  aux.measure=()=>{
+    const leftGap=parseFloat(getUI('button')?.host.style.getPropertyValue('margin-inline-start'))||0;
+    return rect(damage==='gemini-trailing'?564-leftGap:146,top()+106,34,34);
+  };
   Object.assign(surface.computed,{backgroundColor:paint?'rgb(255, 255, 255)':'transparent',
     borderTopLeftRadius:radius,borderTopRightRadius:rightRadius,
     borderBottomLeftRadius:radius,borderBottomRightRadius:rightRadius});
@@ -106,7 +110,7 @@ function fixture({radius='28px',rightRadius=radius,paint=true,damage='',coarse=f
     onDispose:fn=>disposals.push(fn),setTimeout(){}};
   if(sharedToast)owner.toast=options=>{notices.push(options);return {shown:true};};
   const engine={view:()=>state,wait:reason=>waits.push(reason)};
-  const view=createQueueView({owner,createPageUI,assets:[],engine,getBackup:()=>backupText,currentRoute,getNoticeRoute,
+  const view=createQueueView({owner,createPageUI,assets:[],engine,getBackup:()=>backupText,currentRoute,getNoticeRoute,onConfirmRecovery,
     actions:{sendNow:id=>calls.push(id),enqueue:options=>calls.push(options)}});
   return {view,doc,form,surface,wrapper,editor,native,toolbar,parent,managed,waits,calls,notices,
     snap:{ok:true,form,editor,sendButton:native},ui:getUI,
@@ -178,6 +182,25 @@ test('copyable feedback uses the shared Page toast and dismisses it when leaving
   assert.deepEqual(h.notices.at(-1),{dismissed:'list'});
 });
 
+test('the send action opens the full backup and a failed confirmation can be retried',()=>{
+  let saved=false;
+  const h=fixture({onConfirmRecovery:()=>saved});h.view.place(h.snap);
+  const original='  草稿备份🙂\n第二行  ';
+  assert.equal(h.view.openRecovery(),false);
+  h.view.offerRecovery(original,'草稿交接待核对');
+  assert.equal(h.view.openRecovery(),true);
+  const notice=h.notices.at(-1);
+  assert.equal(notice.message,'请复制并核对草稿备份');
+  assert.equal(notice.copyable.getText(),original);
+  notice.copyable.onConfirm();
+  assert.equal(h.view.recovery().text,original);
+  assert.equal(h.notices.at(-1).message,'核对未保存，请恢复存储后重试');
+  assert.equal(h.notices.at(-1).copyable.getText(),original);
+  saved=true;h.notices.at(-1).copyable.onConfirm();
+  assert.equal(h.view.hasRecovery(),false);
+  assert.deepEqual(h.calls,[]);
+});
+
 test('cache warning remains available through Info and only offers copy when there is a backup',()=>{
   const h=fixture({backupText:''});h.state({items:[]});h.view.place(h.snap);
   h.view.setCacheWarning('暂时无法读取已保存的队列。');
@@ -198,6 +221,7 @@ test('route changes and hidden composers invalidate copy and confirmation of rec
   h.view.offerRecovery('only draft','needs checking');openInfo(h);
   const first=h.notices.at(-1).copyable;
   current={route:'c/other'};
+  assert.equal(h.view.openRecovery(),false);
   assert.equal(first.isAvailable(),false,'the previous action is blocked before rendering');
   first.onConfirm();
   assert.equal(h.view.hasRecovery(),true);
@@ -425,6 +449,18 @@ for(const damage of ['editor','button','overlap','input-overlap'])test(`withdraw
   assert.equal(h.ui('list').host.style.getPropertyValue('display'),'none');
   assert.equal(h.editor.getBoundingClientRect().width,528);assert.equal(h.native.getBoundingClientRect().width,34);
   h.dispose();assert.ok(h.managed.every(ui=>!ui.host.isConnected));
+});
+
+test('Gemini crown leaves space for the adjacent native control',()=>{
+  const h=fixture({damage:'gemini-trailing'});
+  const snap={...h.snap,placement:{gemini:true,toolbar:h.toolbar}};
+  const adjacent=h.toolbar.children[0];
+  assert.equal(h.view.place(snap),true,h.view.placementIssue(snap));
+  assert.equal(h.view.isPlaced(snap),true);
+  assert.ok(adjacent.getBoundingClientRect().right<h.ui('button').host.getBoundingClientRect().left);
+  assert.equal(adjacent.getBoundingClientRect().width,34);
+  assert.equal(h.editor.getBoundingClientRect().width,528);
+  h.dispose();
 });
 
 test('missing, hidden or detached shared surface hides previously placed UI',()=>{

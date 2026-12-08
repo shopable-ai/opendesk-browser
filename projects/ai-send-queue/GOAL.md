@@ -2,6 +2,51 @@
 
 项目包见 [Tool JSON](ai-send-queue.opendesk-tool.json)，站点范围见 [README](README.zh-CN.md)。侧栏状态修复以实装 **0.1.47/r46** 验证；Gemini 网页修复见下方独立证据。
 
+## 2026-12-07 · 系统 Chrome 网页队列缺失
+
+目标是在系统 Google Chrome 的现有 OpenDesk 安装上恢复网页输入区的发送队列。已授权的对话在首次打开、刷新和切换后应显示唯一的皇冠与队列，侧栏以当前网页的实际回执显示连接状态。空输入点击皇冠不提交消息。恢复过程须保留草稿、待发项及未知发送状态。
+
+原 ChatGPT 对话有原生输入框，网页皇冠和队列缺失。扩展中心显示已安装 **1.0.4**，诊断详情返回 `E_QUEUE_STATUS_PENDING`。固定队列的状态查询已到达向当前顶层文档发送消息的步骤，网页未返回状态。同一扩展实例的新 ChatGPT 页面可以挂载并回应，原对话随后也恢复。在两次观察间未取得原文档生命周期的回执，最初为何没有响应仍未知。固定脚本的更新边界和对应错误路径见 [开发刷新合同](../../docs/framework/extension-development-r131.zh-CN.md#每天开发)及 [状态查询](../../src/scripting/user-scripts/installed-programs.js#L2746)。
+
+系统 Chrome 从本仓库 `dist/development` 加载原扩展 ID `ccfcjegpkdlgbclopjmadlcjedelidmf`。沿用现有 `npm run dev` 发布修复版 **33c62df91370**，系统 Chrome「调试 → 本地开发服务」已读回同一 revision。两个固定入口的 SHA-256 与发布清单一致。网页固定模块为 **1.0.5**，实测沿用已安装的侧栏工具 **1.0.4**。 [首轮开发发布回执](artifacts/system-chrome-20261207/system-development-publication.json)
+
+### Gemini 系统 Chrome 根因与修复
+
+在独立 Gemini 访客标签里，诊断版 **e38585e7b845** 确认原生编辑器与工具栏锚点通过检查，挂载失败发生在原生控件保护。测量版 **d78dd7f712de** 在刷新后回报「原生控件 2（右侧操作区）与皇冠重叠 2 × 32 CSS px」。因此扩展主动隐藏皇冠和队列。
+
+Gemini 皇冠朝相邻模式选择器的一侧增加 6 CSS px 间距，原有输入区宽度、原生控件尺寸和重叠检查继续生效。修复版 **33c62df91370** 在同一专用标签刷新后显示皇冠和空队列，网页侧栏状态变为「已连接 Gemini」。可以点击皇冠，且可以打开相邻的原生模式菜单。复现该重叠的定向测试在修复前失败、修复后通过。 [挂载与布局检查](src/page/view.js#L516) · [回归测试](tests/view.test.mjs#L454)
+
+### 关键 UI 条件与实测
+
+| 关键 UI 条件 | 系统 Chrome 实测 | 隔离 Chrome 实测 |
+| --- | --- | --- |
+| ChatGPT 首页与已有对话各显示一个皇冠及一处空队列。正常切换会话后，侧栏「重新检查」显示当前对话已就绪。 | **通过**。修复版在独立新标签验证首页「已连接 ChatGPT」，进入已有会话后显示唯一皇冠和空队列，重新检查返回「队列已就绪」。 | **通过**。同一文档内切换地址后，旧地址返回可重试原因，新地址返回就绪。 |
+| 安全刷新或切回标签后，队列恢复显示。空编辑器、空队列点击皇冠，消息提交次数为零。 | **部分通过**。Gemini、DeepSeek 都在安全刷新后显示唯一皇冠，空输入点击后仍停留在首页，队列为空。Gemini 切回标签后保持可见并再次显示已连接。ChatGPT 首页恢复了用户草稿，本轮跳过空输入点击。 | **通过**。合成 ChatGPT 刷新后恢复暂停条目，原生发送次数为零。 |
+| Gemini 访客页打开、刷新或从非对话路由同文档进入 `/app` 后，桌面及 390 CSS px 下只有一个皇冠，队列可见，皇冠和原生控件各自可操作。 | **桌面核心操作通过**。同一专用标签刷新后恢复，皇冠可点，原生模式选择器可展开，语音控件可见。系统 Chrome 的 390 CSS px 和非对话路由转换未复测。 | **显示通过**。当前修复版真实访客页在 390 CSS px 显示一个皇冠，上传和语音按钮各 40 × 40 CSS px，回报 `new-conversation`。较早候选已验证合成同文档路由挂载。窄屏原生控件点击待测。 [窄屏回执](artifacts/system-chrome-20261207/gemini-layout-fixed-narrow.json) |
+| Shift + 点击皇冠仅生成一条暂停。刷新后保留，切换会话时隐藏，返回后仍只有一条。 | **未测**。 | **通过**。合成 ChatGPT 通过，原生发送次数始终为零。 |
+| 已登录 Gemini 新聊天及已有会话在桌面与 390 CSS px 下均显示队列，皇冠及原生发送控件各自可操作。 | **未测**。 | **未测**。 |
+| 实站连续入队在上一条回复完成后按顺序发送，每条只提交一次。DeepSeek 首页首条发送进入会话后正确交接。 | **未测**。本轮未向实站提交消息。 | **未测**。 |
+
+本轮定向队列测试 **269 项通过**，另有 Gemini 固定来源与文档授权过滤测试通过。额外运行的扩展中心安装测试中，旧菜单 fixture 在查找 `detail.onClick` 时失败，未执行到此处实测的网页挂载。真实消息发送、DeepSeek 首条会话交接、已登录 Gemini 与正式包验收保留待测。
+
+### 根因复现与修复候选
+
+Chrome for Testing **155.0.8059.39** 使用独立 Profile、原开发产物和已审阅工具包 **1.0.4**。在合成 ChatGPT 对话内切换地址后，向同一个 `documentId` 发送旧地址的状态请求，原脚本忽略请求并返回空回执。后台将该结果显示为 `E_QUEUE_STATUS_PENDING`。系统 Chrome 初次失联时未捕获地址变化，无法确认当时的空回执是否由会话切换触发。另一次完整扩展重载实验使旧文档的状态连接立即断开，对应 `E_APP_PAGE_RELOAD_REQUIRED`，正常刷新网页后恢复。 [旧地址回执](artifacts/system-chrome-20261207/chatgpt-baseline.json) · [重载与刷新回执](artifacts/system-chrome-20261207/reload-baseline.json)
+
+在 Gemini 的合成页面上，原脚本于 `/library` 直接退出。页面随后用同一文档进入 `/app`，原生输入区已在但皇冠仍缺失。修复后 Gemini 的固定入口在同一文档监听路由，在合法对话地址重新取得当前文档授权并启动。ChatGPT 的旧地址请求会明确返回地址已变，沿用侧栏的只读重试。变更使用原固定入口、授权和来源校验。 [修复源码](trusted/fixed-page.js) · [原 Gemini 回执](artifacts/system-chrome-20261207/gemini-baseline.json)
+
+| 修复验收条件 | 隔离 Chrome 实测 |
+| --- | --- |
+| ChatGPT 同文档切换后，旧地址返回可重试原因。当前地址查状态返回就绪。 | 通过。原产物旧地址返回空结果，修复候选明确回报地址已改变。 [修复回执](artifacts/system-chrome-20261207/chatgpt-fixed.json) |
+| 已有对话中 Shift + 点皇冠只生成一条暂停。普通刷新后恢复，切到其他会话隐藏，返回后仍只有一条。 | 通过。合成文本及「恢复此条」均可见，四次观察的原生发送次数均为 0。 [修复回执](artifacts/system-chrome-20261207/chatgpt-fixed.json) |
+| Gemini 从不支持的地址进入 `/app` 前暂无 UI，进入后无需点侧栏即显示一个皇冠，原生发送控件仍可见。 | 通过。同一文档自动挂载。桌面宽度下各有一个皇冠及原生发送控件，390 CSS px 下仍只有一个皇冠。 [修复回执](artifacts/system-chrome-20261207/gemini-fixed.json) |
+
+同一隔离候选访问真实站点时，Gemini 访客新聊天显示一个皇冠并返回 `new-conversation`。ChatGPT 访客页回报「原生输入框不存在或不唯一」，未显示皇冠。DeepSeek 访客首页跳转登录。系统 Chrome 上已登录 ChatGPT 和 DeepSeek 的显示结果见上表。 [真实站点读回](artifacts/system-chrome-20261207/real-guest.json)
+
+修复候选在隔离副本中重新编译了两个固定入口，并通过来源哈希、经典脚本和 CSP 检查。定向源码测试另有 4 项通过，覆盖已审阅多站点队列、撤权和 Gemini 固定来源。较宽的测试运行中有 138 项通过、1 项失败，失败项要求 ChatGPT 构建依赖图排除 `builtin-releases.js`，将队列改动替换为原源码后同样失败。正式包验收待执行。 [隔离编译回执](artifacts/system-chrome-20261207/isolated-build.json)
+
+用仓库原 WXT 配置在隔离目录只重编两个固定脚本，再组合到上次开发发布的基线。候选 revision **40b753672bae** 的 161 个运行资源中只有两个固定脚本哈希改变，两份源映射相较原编译只改变了 `trusted/fixed-page.js`。标准开发 staging 副本通过 206 个文件的包校验与 WXT 固定来源审查，随后通过原发布器写入日常开发目录，逐一核对了 161 个运行资源哈希。该候选通过隔离 Chrome 的 ChatGPT 暂停恢复、旧地址回执及 Gemini 同文档挂载和 390 CSS px 检查，真实 Gemini 访客新聊天显示一个皇冠。 [WXT 候选](artifacts/system-chrome-20261207/wxt-development-candidate.json) · [ChatGPT 复测](artifacts/system-chrome-20261207/wxt-chatgpt.json) · [Gemini 复测](artifacts/system-chrome-20261207/wxt-gemini.json) · [真实站点读回](artifacts/system-chrome-20261207/wxt-real-guest.json)
+
 ## 2026-12-06 · 草稿恢复通知
 
 点击 ⓘ 后仅显示底部框架 Page Toast。原有 copyable 只复制提示文案，无法保留超过 240 字符的独立备份或处理核对，因此在同一个通知组件中支持原文复制和显式核对。队列负责原对话检查、原文和恢复锁。
