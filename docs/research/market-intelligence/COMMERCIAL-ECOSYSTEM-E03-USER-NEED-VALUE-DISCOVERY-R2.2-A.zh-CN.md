@@ -41,6 +41,22 @@ E03 的九个 L2 共同组成一条分析链：
 
 **边界裁决：** E03.03、E03.05 的主 Owner 是营销宇宙，商业模式只提供价值/付款机制引用；E03.06 的主 Owner 是商业模式 U10，营销 D09 只负责价格感知与 WTP 测量方法。法律合规归 E11，不在 E03.09 重建。
 
+### 2.1 VizTell 权威知识入口
+
+- [营销宇宙当前有效版本与加载入口](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/00_导航与总览/00_当前有效版本与加载入口.md)
+- [D03 用户消费者与组织行为知识地图](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/01_知识地图/D03_用户消费者与组织行为知识地图.md)
+- [D04 需求发现与市场机会知识地图](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/01_知识地图/D04_需求发现与市场机会知识地图.md)
+- [D06 市场细分目标市场与定位知识地图](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/01_知识地图/D06_市场细分目标市场与定位知识地图.md)
+- [D09 定价收入与商业化知识地图](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/01_知识地图/D09_定价收入与商业化知识地图.md)
+- [D19 客户生命周期与客户价值知识地图](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/01_知识地图/D19_客户生命周期与客户价值知识地图.md)
+- [MKT-PB-002 JTBD 用户访谈与行为研究 SOP](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/05_行动与决策/MKT-PB-002_JTBD用户访谈与行为研究SOP.md)
+- [MKT-PB-003 需求与市场机会验证 SOP](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/05_行动与决策/MKT-PB-003_需求与市场机会验证SOP.md)
+- [MKT-PB-004 STP 与定位决策 SOP](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/05_行动与决策/MKT-PB-004_STP与定位决策SOP.md)
+- [MKT-PB-005 定价研究与价格测试 SOP](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/05_行动与决策/MKT-PB-005_定价研究与价格测试SOP.md)
+- [MKT-PB-007 客户反馈、投诉与流失原因研究 SOP](https://github.com/shopable-ai/VizTell/blob/main/docs/营销宇宙/05_行动与决策/MKT-PB-007_客户反馈投诉与流失原因研究SOP.md)
+- [商业模式 U10：定价、计量、支付者与补贴](https://github.com/shopable-ai/VizTell/blob/main/docs/商业模式宇宙/01_核心机制与组合模式/10_结构化知识地图/10_定价_计量_支付者与补贴.md)
+- [社会运行规则：用户信任、隐私与控制预期机制研究](https://github.com/shopable-ai/VizTell/blob/main/docs/社会运行规则宇宙/用户信任隐私与控制预期机制研究.md)
+
 ## 3. E03 九个 L2 的专业研究成果与 OpenDesk 适用性
 
 ### E03.01 用户与客户分群
