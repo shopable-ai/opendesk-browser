@@ -102,7 +102,6 @@
 .folder, .receipt, .empty { border: 1px solid var(--shelf-border); border-radius: 8px; }
 .receipt, .empty { padding: 8px; }
 .receipt { margin-bottom: 8px; color: var(--shelf-muted); line-height: 1.5; }
-.receipt .receipt-scope { color: var(--shelf-ink); font-weight: 650; }
 .notices button { margin-block: 4px; }
 .notices:has(> :not([hidden])) { padding: 8px 8px 0; }
 .folder-head { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 6px 8px; }

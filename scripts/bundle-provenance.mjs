@@ -1057,9 +1057,9 @@ const tabShelfPins = Object.freeze({
   'trusted/tool-host.js': ['cfa9f9ea2620c87152c42c89676651ed285a2789', tabShelfSidebar],
   'src/compatibility.html': ['3109d415d3380e3de2c7954805b5ab0d71115ce3', tabShelfSidebar],
   'src/compatibility.js': ['29435cc62659859033612d2f3d5eee9e0a66ac3e', tabShelfSidebar],
-  'src/main.js': ['18bc446d43ed4f6039a097e3f2a8ef41142cf153', tabShelfSidebar],
+  'src/main.js': ['ba946138e4ed1e3ac696645be0a890dddaa30c9f', tabShelfSidebar],
   'src/style.css': ['29de296ae59fea126bbb2206eefcaa8466c33541', tabShelfSidebar],
-  'src/directory.css': ['e06ca80de0bab22cc14f8076ece4d6a820b42cd1', tabShelfSidebar],
+  'src/directory.css': ['ad02af96a8d2295b3b2f677f6835f8c6055a826c', tabShelfSidebar],
 });
 function reviewedCompiledTabShelf(target,path,root){
   const prefix='projects/tab-depot/';

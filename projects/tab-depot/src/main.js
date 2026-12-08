@@ -184,23 +184,13 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   }
 
   function renderCloseReceipt() {
-    if (!closeReceipt) {
-      receipt.hidden = true;
-      return;
-    }
-    const {scope, saved, closed, retained, skipped, reason, unknown, acknowledged, status} = closeReceipt;
-    const unconfirmed = unknown || status === 'pending';
-    const totals = [saved == null ? '保存数量未确认' : '已保存 ' + saved,
-      closed == null ? '关闭数量未确认' : '已关闭 ' + closed,
-      retained == null ? '保留数量未确认' : (unconfirmed ? '本次未确认关闭 ' : '保留 ') + retained,
-      skipped == null ? '跳过数量未确认' : '跳过 ' + skipped];
-    const details = [element('p', SCOPE_LABELS[scope], 'receipt-scope'), element('p', totals.join(' · '))];
-    if (reason) details.push(element('p', reason));
-    if (unconfirmed) {
-      details.push(element('p', acknowledged ? '已核对，部分操作结果仍未确认。'
+    const details = [];
+    if (closeReceipt?.reason) details.push(element('p', closeReceipt.reason));
+    if (closeReceipt?.unknown || closeReceipt?.status === 'pending') {
+      details.push(element('p', closeReceipt.acknowledged ? '已核对，部分操作结果仍未确认。'
         : '操作结果尚未确认。请先核对浏览器窗口和标签页，再点「重新读取」。'));
     }
-    receipt.hidden = false;
+    receipt.hidden = details.length === 0;
     receiptText.replaceChildren(...details);
   }
 
@@ -532,6 +522,10 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
       if (disposed || skipReadResult) return;
       const changed = !loaded || JSON.stringify(batches) !== JSON.stringify(result.batches);
       const receiptChanged = JSON.stringify(closeReceipt) !== JSON.stringify(result.closeReceipt ?? null);
+      const savedByMenu = result.closeReceipt;
+      const showMenuBatch = loaded && savedByMenu?.batchId && savedByMenu.saved > 0 &&
+        (savedByMenu.batchId !== closeReceipt?.batchId || !(closeReceipt?.saved > 0)) &&
+        result.batches.some(batch => batch.id === savedByMenu.batchId);
       if (!loaded) expanded = result.batches.toSorted((a, b) => b.at - a.at)[0]?.id ?? null;
       loaded = true;
       suspended = false;
@@ -547,7 +541,10 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
         const {opened, total, id} = result.restoreReceipt;
         showRestoreReceipt(opened, total, id);
       }
-      if (changed) renderList();
+      if (showMenuBatch) {
+        setExpanded(savedByMenu.batchId);
+        main.scrollTop = 0;
+      } else if (changed) renderList();
       if (receiptChanged) renderCloseReceipt();
       renderMenu();
       void readMenu();

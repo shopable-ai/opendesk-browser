@@ -375,10 +375,9 @@ try {
   await page.click('.settings-back');
 
   const receipt = '[aria-label="收纳并关闭回执"]';
-  const checkReceipt = async (scope, counts) => {
-    await page.waitForSelector(receipt + ':not([hidden])');
-    await contains(receipt + ' .receipt-scope', scope);
-    await contains(receipt, counts);
+  const checkNoReceipt = async () => {
+    await settled();
+    assert.equal(await page.evaluate(selector => document.querySelector(selector).hidden, receipt), true);
   };
   await resize(360);
   await checkLayout(360);
@@ -387,9 +386,9 @@ try {
     id: 'historical-all-close', scope: 'all', status: 'complete',
     saved: 6, closed: 5, retained: 2, skipped: 1,
   }));
-  await checkReceipt('全部普通窗口', '已保存 6 · 已关闭 5 · 保留 2 · 跳过 1');
+  await checkNoReceipt();
   await page.reload();
-  await checkReceipt('全部普通窗口', '已保存 6 · 已关闭 5 · 保留 2 · 跳过 1');
+  await checkNoReceipt();
 
   const nativeReceiptId = 'native-window-close';
   await page.evaluate(id => window.fixture.seedCloseReceipt({
@@ -397,7 +396,8 @@ try {
     saved: null, closed: 0, retained: 6, skipped: 1,
     reason: '保存回执未能独立核实。',
   }), nativeReceiptId);
-  await checkReceipt('当前窗口', '保存数量未确认 · 已关闭 0 · 本次未确认关闭 6');
+  await page.waitForSelector(receipt + ':not([hidden])');
+  await contains(receipt, '操作结果尚未确认');
   await contains(receipt, '保存回执未能独立核实');
   await page.click(settings);
   await contains('.notices', '关页结果尚未确认');
@@ -412,7 +412,7 @@ try {
   await page.click(collect);
   await contains('.status', '已收纳 7 个网页');
   assert.equal(await batchCount(), beforeCollectWithReceipt + 1);
-  await contains(receipt, '本次未确认关闭 6');
+  await contains(receipt, '操作结果尚未确认');
   await page.evaluate(() => window.fixture.notify());
   await settled();
   const acknowledgements = () => page.evaluate(() => window.fixture.calls
