@@ -1,3 +1,7 @@
+> **已废止（2026-12-08）：不要复制或执行本提示词。** 它错误地把商业任务变成 Skills 质量审计。正确接续任务为 [NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md](NEXT-PROMPT-COMMERCIAL-EXECUTION-R2.3.zh-CN.md)：直接采用完整 Marketing Skills，推进 OpenDesk 客户、服务套餐、报价、获客和收入验证。
+
+---
+
 # GOAL：OpenDesk Browser · Commercial Intelligence Skills 质量审计、对照测试与采用决策 R2.2
 
 任务 ID：OD-COMMERCIAL-SKILLS-QUALITY-AUDIT-R2.2
