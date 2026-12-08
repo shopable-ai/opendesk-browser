@@ -48,3 +48,12 @@ PARTIAL / NOT_ACCEPTED。先读 [R1-D 执行记录](R1-D-EXECUTION.zh-CN.md)。�
 - 商业变现主线已集中在子目录 `growth-intelligence/`，请优先读其 [README](growth-intelligence/README.md) 和 [R2.4 商业目标导航](growth-intelligence/COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md)。
 - 本目录原有 R1-A/R1-B/R1-C/R1-D 状态主要是浏览器扩展市场数据集、Parquet、Top1000 和数据源校验任务；这些不是 U4 首单销售的前置条件。
 - 新增本目录总入口 [README.md](README.md)，区分市场数据工程任务与 Growth Intelligence 商业获客任务，避免后续对话误入旧任务。
+
+
+## 2026-12-08｜Commercial Ecosystem R2.2-A：E03 用户需求与价值发现
+
+**状态：** 专业研究框架已建立；项目级市场验证未完成。  
+**成果：** [COMMERCIAL-ECOSYSTEM-E03-USER-NEED-VALUE-DISCOVERY-R2.2-A.zh-CN.md](./COMMERCIAL-ECOSYSTEM-E03-USER-NEED-VALUE-DISCOVERY-R2.2-A.zh-CN.md)。  
+**Owner：** 九个 L2 均指定唯一主 Owner；E03.03/E03.05 辅助领域不再作为第二 Owner；E03.06 归商业模式 U10，营销 D09 负责测量方法。  
+**VizTell 回写：** MKT-PB-002 至 MKT-PB-005 深化；新增 MKT-PB-007；扩展商业模式 U10；新增社会运行规则的信任/隐私/控制研究。  
+**未完成：** 真实 OpenDesk 用户样本、项目级实际付款/续费证据、正式 SOP Benchmark。未修改 OPP/EXP。
