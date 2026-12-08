@@ -41,3 +41,15 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 专题文档第八节已增加四种投放形态：扩展自有 UI、页面内独立赞助卡片、网站授权广告位、替换原站广告/内容。优先研究扩展自有 UI；页面内注入仅作单一、狭窄用途产品的条件性研究；替换/覆盖原站广告和内容直接否决。
 - 政策复核：Chrome Web Store FAQ 给出“相关内容扩展展示赞助文章链接”的窄范围单一用途示例；不能把广告注入捆绑进无关工具。第三方网页旁广告必须清晰披露、标注来源、不干扰/伪装原站广告或功能。Affiliate 还要求披露、相关用户动作和真实直接用户利益。浏览活动数据不得转移/出售给广告平台或用于个性化广告。
 - 当前仅完成政策边界初步核对和研究范围更新；广告网络竞品、广告主需求、库存、真实 CPM/CPC/CPL、网站合作意愿和商店审核结果尚未调查。不得宣称已证明可盈利或已获商店批准。
+
+
+## 2026-12-08 · OD-BROWSER-COMMERCIAL-UNIVERSE-RESEARCH-R2
+
+- 报告：[BROWSER-EXTENSION-COMMERCIAL-UNIVERSE-R2.zh-CN.md](BROWSER-EXTENSION-COMMERCIAL-UNIVERSE-R2.zh-CN.md)
+- 状态：**PARTIAL / NOT_ACCEPTED / DESK_RESEARCH_ONLY**。
+- 本轮公开证据：Chrome 官方 Ads/Single Purpose/Affiliate/Limited Use 政策；Edge 和 Firefox 数据政策；ExtAds 广告网络产品及其自述门槛/结算方式；Chrome-Stats、Extension Downloader、Ext Watch 数据情报/订阅产品；少量 Upwork 公开采购样本；Fiverr 与专业开发服务商报价；Scribe、Text Blaze、Grammarly 等订阅案例。
+- 初步判断：U4 企业网页工作流交付/维护和 MV3 迁移修复比先建流量广告平台更接近可验证现金流；ExtAds 证明扩展自有 UI 广告网络已有竞品，但广告主预算、广告库存、实际发布者收入未独立验证；AI-Native 框架优势未通过实测。
+- 缺口：未完成 50 条近期采购样本、15–30 家完整竞品审计、10 家服务商深度对比、10 个案例原始证据追溯、广告主实际预算/成交核验、三个 A/B/C 工程对照基准。
+- 未执行客户联系、广告投放、合同、开发或新产品立项。未更新 OPP/EXP 唯一账本；既有决策保持不变。
+- 自评：研究报告各维度分数见 R2 报告，未达到 95/100；非独立专家评审，不验收。
+- 下一步：先补足采购样本和服务商证据，再执行同任务成本基准；未经授权不得联系客户。不得重复 R1-D Extension Tracker Parquet 下载任务。
