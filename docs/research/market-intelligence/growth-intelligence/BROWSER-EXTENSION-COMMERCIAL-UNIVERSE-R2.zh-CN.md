@@ -494,3 +494,140 @@ Mozilla 当前 Add-on Policies 的 Monetization 条款明确：
 - Firefox Add-on Policies：https://extensionworkshop.com/documentation/publish/add-on-policies/
 
 **R2 当前状态仍为 PARTIAL / NOT_ACCEPTED。** 新增的采购样本增强了 U4 需求证据，但没有改变“无真实 OpenDesk 客户付款、无成交核验、无工程基准数据”的事实。
+
+
+## 13. R2.1 · 2026-12-08 · 海外外包数据源、商业研究 Skills 与开源工具复用
+
+### 13.1 历史资料恢复：先区分三类“网站列表”
+
+已恢复 R1 中的外包/采购来源清单：Upwork、Fiverr、Freelancer、Contra、Toptal、PeoplePerHour、LinkedIn Jobs/Services、专业开发商官网和公开采购平台。
+
+需要纠正一个容易混淆的口径：
+- `competitor-research.zh-CN.md` 的“22 家竞品”是 22 个浏览器/AI/自动化/数据/卖家产品及 SaaS 价格案例，不是 22 个海外外包网站。
+- `BROWSER-EXTENSION-ECONOMY-AND-AI-NATIVE-SERVICES-R1.zh-CN.md` 中列出的 7 类外包来源是市场调查入口，不是已完成的采购需求数据库。
+- `OPEN-SOURCE-TOOLS.zh-CN.md` 与 `skill-audit.csv` 已经审计 13 个 Marketing Skills；这批 Skills 是研究方法，不是市场数据来源。
+
+本次新增：
+- [海外外包、人才网络、代理商目录、政府采购及流量数据源注册表](data/outsourcing-source-register.csv)：34 个来源，区分来源类型、可证明内容、不能推断的内容、优先级和核查状态。
+- [公开采购需求样本模板](data/outsourcing-demand-sample-template.csv)。
+- [开发服务商报价与能力模板](data/developer-service-provider-template.csv)。
+
+### 13.2 来源分层与用途
+
+| 来源类型 | 代表来源 | 能证明什么 | 不能直接证明什么 |
+|---|---|---|---|
+| 买方项目市场 | Upwork、Freelancer、Contra、PeoplePerHour、Guru、Workana | 公开项目、预算、范围、时间、竞争提案、买方历史 | 实际成交价、实际到账和长期续费，除非有交易证据 |
+| 卖方服务目录 | Fiverr | 服务套餐、公开起价、评价、供给密度 | 买方采购需求、真实销量和服务商利润 |
+| 筛选型人才网络 | Toptal、Arc、Lemon.io、Gun.io、Turing、A.Team、Braintrust | 人才定位、筛选机制、合同形式、费率/报价机制 | 浏览器扩展项目需求量；供应商宣传的候选人数量不是活跃供给 |
+| 代理商目录 | Clutch、GoodFirms、DesignRush | 公司服务、小时费率区间、最低项目预算、客户评价和案例 | 实际发票金额；赞助排名不等于自然排名 |
+| 职位网站 | LinkedIn Jobs、Indeed、Wellfound | 招聘/合同岗位、技能需求、期限、组织招聘信号 | 外包项目预算；全职岗位不能计入外包项目样本 |
+| 政府采购 | SAM.gov、UK Contracts Finder/Find a Tender、TED、CanadaBuys、AusTender | 招标公告、采购范围、预算/合同金额、授标记录 | 合同金额不等于已支付金额；公告不等于中标 |
+| 服务商官网 | JSK、ZAWN、Trustoryx、Browser Developers | 服务范围、公开报价、交付定位、案例自述 | 独立验证的成交、收入或毛利 |
+| 流量/SEO 工具 | Similarweb、Semrush、Ahrefs、DataForSEO | 第三方流量/关键词/反向链接估算 | 网站后台访问、安装、活跃用户和收入 |
+
+本轮已核验的来源页面包括：
+- Upwork Chrome/Browser Extension 职位目录：页面可显示近期职位、预算和项目类型；页面计数是动态快照，不是市场规模。
+- Fiverr Browser Extensions 分类：页面显示服务商供给与套餐价格，不能计作买方需求。
+- Workana：官网自述每月超过 25,000 个跨类别项目，这是平台级自述，不能推断浏览器扩展项目数量。
+- Guru：公开项目页可见预算区间、发布时间和收到的报价数。
+- PeoplePerHour 官方帮助说明买方可购买固定价 Offer、发布项目或向服务商询价，并通过 escrow 保障付款；这说明平台交易机制，不等于特定项目已成交。
+- Gun.io、A.Team、Arc、Lemon.io 等适合比较筛选人才、月度 retainer、小时费率和团队交付模式，不应与低价竞标平台放进同一价格均值。
+- Clutch、GoodFirms、DesignRush 的目录/评价可用于建立服务商样本，但需标记赞助排名、验证口径和目录筛选偏差。
+- SAM.gov、TED、CanadaBuys、UK Contracts Finder 和 AusTender 提供政府采购公告/授标或合同记录，是比职位数量更强的采购证据；仍要区分公告、授标、合同金额和实际付款。
+
+### 13.3 采购样本采集规则
+
+R2 下一阶段建立至少 50 条近期、去重的浏览器扩展/网页自动化公开需求；优先窗口为最近 180 天，记录发布日期和观察日期。若有效样本不足 50 条，报告实际数量，不补造。
+
+搜索词族：
+- Chrome Extension Developer / Browser Extension Development
+- Manifest V3 Migration / Extension Maintenance
+- Chrome Extension Bug Fix / Compatibility Audit
+- Browser Automation / Web Automation
+- AI Browser Agent / Agentic Browser Workflow
+- Enterprise Browser Extension / Internal Extension
+- White-label Extension / OEM Browser App
+- CRM / ERP / Helpdesk Browser Integration
+- Extension Security / Permission Audit / Store Publishing
+
+每条需求至少记录：
+- 原始 URL、平台项目 ID、发布日期、观察日期、页面状态。
+- 买方地区/客户类型、项目目标、范围、目标浏览器、技术栈。
+- 固定价/时薪/预算区间/币种、期限、工时、截止日期。
+- 提案数、买方历史支出/雇佣率/付款验证（仅在页面公开时）。
+- 是否为真实买方发布、是否为招聘而非外包、是否有明确采购意愿。
+- 授标/雇佣/合同/实际付款分别记录；不可用一个“成交”字段混为一谈。
+- 重复项目簇、证据等级、原始页面快照位置和缺失项。
+
+去重规则：优先按平台原生项目 ID；跨站转发则按标题、买方、描述相似度和日期形成 duplicate cluster。一个项目跨多个平台发布只计一个独立需求。
+
+**重要来源纪律：**
+- Fiverr 卖家套餐是供给价格，不是买家需求样本。
+- LinkedIn 只使用公开可访问页面/搜索结果和经授权的官方工具；不抓取 LinkedIn，不收集个人联系人或非公开个人资料。
+- 不绕过登录、付费墙、验证码、访问限制或网站条款；被阻止时标记 BLOCKED，改用允许的公开来源。
+- 不联系客户、供应商、广告主或平台工作人员；任何一手访谈、注册、Demo 或采购操作都必须另行取得用户批准。
+- 预算、报价、平台“付款验证”、客户历史、授标和真实到账是不同证据字段。
+
+### 13.4 Skills 复用策略：按研究阶段调用，不要一次性运行全部 Skills
+
+#### A. 已审计的 13 个 Marketing Skills
+
+沿用固定版本：
+[coreyhaines31/marketingskills @ 2bf95edb4ebd37198ab7fd18b99ba95c2145ec64](https://github.com/coreyhaines31/marketingskills/commit/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64)
+
+最适合本轮的顺序：
+1. `reverse-engineer-marketing`：还原服务商/竞品增长时间线，结合价格变化、招聘、渠道和公开流量；付费数据调用需预算授权。
+2. `competitor-profiling`：对服务商、扩展数据平台、广告网络和 SaaS 竞品建立同口径档案；原始抓取、SEO 和评论资料按日期保留。
+3. `customer-research`：从公开评论、论坛、社区和项目需求中提取真实任务、痛点、替代方案和购买触发；公开评论不能代表总体。
+4. `pricing`：比较 SaaS 订阅、按席位、按用量和价值计价；不能仅复制竞品价格。
+5. `analytics` / `attribution`：后续仅用于 OpenDesk 自有、获得同意的数据，核对有效线索、付费订单、渠道成本和贡献毛利。
+
+#### B. 已发现但不在原 13 项审计范围内的补充 Skills
+
+这些文件已读取，但尚未纳入 OpenDesk 的完整安全/许可/脚本测试审计：
+- `prospecting`（marketingskills 1.8.0）：按 ICP 和公开需求信号找买方；其规范明确禁止抓取 LinkedIn。
+- `offers`（1.0.6）：把企业服务打包为固定范围、里程碑、保障和风险边界；适合 MV3 迁移/修复套餐与 Browser Workflow Pilot。
+- `sales-enablement`（2.4.4）：把证据转为服务方案、案例、RFP 和异议处理；不能写无证据的竞争优势。
+- `marketing-plan`（1.2.6）：适合研究完成后的渠道计划，不是当前数据采集的第一工具。
+
+#### C. 额外商业/研究 Skills 候选
+
+[alirezarezvani/claude-skills](https://github.com/alirezarezvani/claude-skills) 的公开 LICENSE 为 MIT；已检查文件：
+- `commercial-skills` 2.8.0：商业问题路由。
+- `pricing-strategist` 2.8.0：定价模型、WTP 区间和套餐结构。
+- `channel-economics` 2.8.0：全口径渠道服务成本、渠道 ROI 和渠道组合。
+- `partnerships-architect` 2.8.0：Referral/Reseller/OEM/SI 合作分层、分成和联合 GTM。
+- `market-research` 2.9.0：TAM/SAM/SOM、抽样计划、细分评分。
+- `product-research` 2.9.0：研究方法、样本饱和和跨参与者洞察合成。
+
+这些 Skills 是商业决策/计算方法，不是自动数据来源；必须把经核验的输入数据交给它们，不能让示例数据或默认假设伪装成市场事实。
+
+#### D. Skill 发现目录，不等于质量认证
+
+- [VoltAgent/awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills)：收录 competitor-analysis、market-sizing、market-segments、ICP、GTM 等候选技能；目录仅用于发现，逐个核对源码、许可证、依赖和输入输出。
+- [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills)：含 Lead Research Assistant、Competitive Ads Extractor 等候选；需要检查 API 依赖、权限、采集边界和许可证。
+- [Agent Skills Specification](https://github.com/agentskills/agentskills)：定义可移植 Skill 的 `SKILL.md`、脚本、references 和 assets 结构；它是格式规范，不是商业研究方法。
+
+### 13.5 开源工具的适用性和禁用边界
+
+| 项目 | 适合用途 | 本轮处理 |
+|---|---|---|
+| [Crawl4AI](https://github.com/unclecode/crawl4ai) | 在网站允许的前提下提取公开网页、转 Markdown/结构化数据 | Apache-2.0；可作为候选，先小样本审计，不绕过网站限制 |
+| [DuckDB](https://github.com/duckdb/duckdb) | 分析 CSV/Parquet、去重、聚合、时间序列和单位经济 | MIT；优先复用现有 R1-D 数据流程，不重复下载已有数据 |
+| [SearXNG](https://github.com/searxng/searxng) | 自托管元搜索和公开搜索入口聚合 | AGPL-3.0；需评估部署与网络服务许可义务；当前不必部署 |
+| [BettaFish](https://github.com/666ghj/BettaFish) | 多 Agent 舆情分析架构参考 | 仓库标注 GPL-2.0，但 README 同时明确禁止商业用途；存在许可表述冲突，禁止直接用于商业研究流水线 |
+| [MediaCrawler](https://github.com/NanmiCoder/MediaCrawler) | 不采用 | 2026-12-05 已归档并删除历史源码；当前公告明确停止维护/分发并反对未经授权采集，不使用历史副本或第三方 Fork |
+| [trend-opportunity-radar](https://github.com/datou202307-design/trend-opportunity-radar) | 趋势/机会雷达思路参考 | 仅有基础仓库元数据和许可证声明，未做源码、数据源和结果质量审计 |
+| [PostHog](https://github.com/PostHog/posthog) | 未来 OpenDesk 自有产品事件分析 | 当前不是外部市场情报采集工具；混合许可需逐目录核验，不启用默认录屏/会话回放 |
+
+抓取工具许可证只说明工具代码许可，不授予目标网站数据、评论、用户内容或职位页面的再利用权。
+
+### 13.6 建议执行顺序
+
+1. 先用 source register 建立来源覆盖图，确认哪些是买方需求、卖方供给、人才费率、代理商目录、政府采购、职位和流量估算。
+2. 先手工核验每类来源的访问规则、公开字段和搜索覆盖，再采集 10 条小样本；字段与去重规则通过后再扩至 50 条。
+3. 并行建立 10 家服务商统一报价档案，重点对比范围、交付责任、维护/SLA、IP、权限安全、跨浏览器支持和案例证据。
+4. 用 Skills 做分析而不是替代数据：先 profiling/reverse-engineering，再 customer research/prospecting，再 offers/pricing，最后 channel economics/attribution。
+5. 只在原始证据和样本结构稳定后，考虑编写 OpenDesk 专属 `commercial-intelligence` Skill；当前不新增重复 Skill、不安装第三方 Skill、不引入新 Agent 框架。
+
+**本增量仅完善研究数据来源和方法，不表示 50 条样本已采集，不改变任何 OPP/EXP 状态，也不批准广告平台或服务产品开发。**
