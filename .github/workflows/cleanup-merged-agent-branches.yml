@@ -112,11 +112,6 @@ jobs:
             // Explicit no-PR closeout: only delete an unchanged head after main contains its entire history.
             // This ref was retained after PR #55 joined its exact commit into main.
             const completedNoPrBranches = [
-              // 2026-12-08 selective integration: current GrayDove main is authoritative;
-              // useful branch changes were ported, and exact branch histories are merge parents.
-              {name:'content/blog-greydove-vs-tampermonkey-20261117',sha:'ec8766088b4f290386cf05d5848b56f767ce6d06'},
-              {name:'docs/greydove-content-marketing-universe-20261117',sha:'e9551d13ededd2d60af1038522cee057fb3a3fcd'},
-              {name:'feat/greydove-brand',sha:'49ed58ca1ba7132f4d0cf836045dc78a4ab1103a'},
               // R24.5 no-PR closeout: delete only after exact commit becomes an ancestor of main.
               {name:'feature/r245-optional-browser-compiler',sha:'8e3f3a2517a157133c388214d679365432955b4c'},
               {name:'agent/local-ai-r1-final-01a12158',sha:'2921401fbfa45321f89aaca5fac39a5a1d00defa'}
