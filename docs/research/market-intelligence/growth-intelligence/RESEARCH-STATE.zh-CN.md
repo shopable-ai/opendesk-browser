@@ -149,3 +149,13 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 更新 R2.5 执行提示词：采购需求挖掘必须同时考虑 Browser/Desktop/Mobile 三端，并将其他现有项目作为可复用交付资产；不再只围绕浏览器扩展。
 - 商业方向清单中的验证码绕过、批量虚假注册、水军/假互动/假热榜、垃圾群发、指纹伪装规避平台风控等不进入可销售服务；保留合规 RPA、授权账号管理、官方 API 发布、QA 和真实客服辅助。
 - 本轮是资产盘点与范围校正，不代表全部项目已通过源码/真机验收或已具备可销售能力；不修改 OPP/EXP。
+
+
+## 2026-12-08 · 灰色产业研究双阶段任务 R1
+
+- 新增两个分阶段提示词：
+  1. [GRAY-ECONOMY-AUTOMATION-UNIVERSE-RESEARCH-R1.zh-CN.md](GRAY-ECONOMY-AUTOMATION-UNIVERSE-RESEARCH-R1.zh-CN.md)：独立研究灰色产业、平台规则边缘经济与自动化服务生态，不绑定 OpenDesk 资产；研究产业结构、需求、资金流、商业模式、技术类别、法律/平台风险及合法替代机会。
+  2. [CROSS-PLATFORM-AUTOMATION-ASSET-FIT-AND-OPPORTUNITY-R1.zh-CN.md](CROSS-PLATFORM-AUTOMATION-ASSET-FIT-AND-OPPORTUNITY-R1.zh-CN.md)：将第一阶段结果映射到 Browser/Desktop/Mobile/Crawler/AI/Station/文档/语音/时间/支付等现有资产，筛选并排序合法商业机会。
+- 两阶段尚未执行；本次只创建任务提示词，不代表灰色产业市场已完成研究，也不代表任何方向获准开发。
+- 安全边界：允许研究产业结构、公开案例、经济机制、治理、防御和合法替代；不提供 CAPTCHA 绕过、虚假注册、水军/刷量、垃圾群发、指纹规避、盗号、支付欺诈、未授权数据获取等操作步骤、代码或规避策略。
+- 研究归属暂不创建 VizTell 新顶级知识宇宙。VizTell 的 Business Universe 仍受第一阶段未验收约束；通用社会机制引用社会运行规则宇宙，商业模式引用商业模式宇宙；OpenDesk Browser 仅保存应用资产匹配和商业机会筛选结果。
