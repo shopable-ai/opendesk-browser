@@ -656,4 +656,4 @@ R2 下一阶段建立至少 50 条近期、去重的浏览器扩展/网页自动
 - [skill-adoption-matrix.csv](data/skill-adoption-matrix.csv)
 - [NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md](NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md)
 
-当前状态：文档级审阅完成；脚本、eval 和 A/B 执行未完成；NOT ACCEPTED AS PRODUCTION TOOLING。
+当前状态：来源与三个核心 Skill 的文档级审阅完成；其余 Skills 的完整文件审计、脚本运行、eval 和 A/B 对照未完成；NOT ACCEPTED AS PRODUCTION TOOLING。
