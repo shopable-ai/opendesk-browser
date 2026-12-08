@@ -139,3 +139,13 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 必须先读 R2.4 商业目标导航、R2.3 执行报告、现有 34 来源注册表、UJ-01–UJ-15 和现有模板；不重复建体系、不重复计数。
 - 本轮新增文件仅为下一轮执行提示词；尚未执行 R2.5 采购采集。没有新客户联系、投递、付款或产品开发。
 - 质量提醒：R2.4 中 Upwork 分类数量和第三方平台汇总仅为当时公开页面观察/第三方口径；下一轮不得当作当前值或有效买方数量，必须重新打开原始页面并标注观察时间。R2.3 的四条新增 CSV 样本已做 35 列一致性校验，但采购/付款仍未验证。
+
+
+## 2026-12-08 · 项目资产与三端自动化范围补充
+
+- 新增 [BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md](BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md)，整理 OpenDesk Browser、OpenDesk Desktop、用户所称 Todo-Use 手机自动化，以及 Station、文档转换、Voice Input、AI Proxy、TimeReview、Pay Person、ScrapyJs 等资产与商业方向。
+- 核对仓库：`shopable-ai/opendesk-browser`（main）、`shopable-ai/opendesk`（master）、`shopable-ai/shopable-station`（main）、`shopable-ai/todo-user`（main）、`shopable-ai/document-to-markdown-workflow`（main）、`shopable-ai/voice-input`（main）、`shopable-ai/ai-proxy`（main）、`shopable-ai/timebank-log-go`（master）、`shopable-ai/pay-person`（main）。
+- **待核**：用户称 Todo-Use 为手机自动化，但可访问的 `todo-user` README 主要定位“时间清单”，不得直接认定为同一项目；BigApp 当前未确认对应仓库。
+- 更新 R2.5 执行提示词：采购需求挖掘必须同时考虑 Browser/Desktop/Mobile 三端，并将其他现有项目作为可复用交付资产；不再只围绕浏览器扩展。
+- 商业方向清单中的验证码绕过、批量虚假注册、水军/假互动/假热榜、垃圾群发、指纹伪装规避平台风控等不进入可销售服务；保留合规 RPA、授权账号管理、官方 API 发布、QA 和真实客服辅助。
+- 本轮是资产盘点与范围校正，不代表全部项目已通过源码/真机验收或已具备可销售能力；不修改 OPP/EXP。
