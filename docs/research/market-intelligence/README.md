@@ -37,3 +37,9 @@
 - 本目录报告保存证据、研究、假设和执行交接；不建立第二套机会账本。
 - 不把职位、预算、报价、目录数量、安装量、供应商自述当成 OpenDesk 的真实收入或成交。
 - 不未经授权联系客户、投递、发送邮件、投放广告、付款或启动工程开发。
+
+
+## 2026-12-08 · 项目资产地图新增
+
+- Growth Intelligence 新增 [项目资产与三端自动化地图](growth-intelligence/BUSINESS-PORTFOLIO-AND-CAPABILITY-MAP-R1.zh-CN.md)，用于区分 OpenDesk Browser、OpenDesk Desktop、Todo-Use 手机自动化及其他项目。
+- 新对话继续执行时，请从 Growth Intelligence README 的阅读顺序进入 R2.4 总目标、项目资产地图和 R2.5 执行提示词；不要仅凭目录文件名判断项目已完成或已验证。
