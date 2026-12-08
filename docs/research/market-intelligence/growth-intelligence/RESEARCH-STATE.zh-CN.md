@@ -74,3 +74,14 @@ R1-D：官方2026-11-29发布已在前轮登记312469扩展（含非live）、12
 - 已重新读取 13 个 Marketing Skills 中的核心方法，并补充读取 prospecting/offers/sales-enablement；另发现 alirezarezvani 的 commercial 与 research-ops Skills，均为待采用审计候选。
 - MediaCrawler 于 2026-12-05 归档并删除历史源码；BettaFish README 明确禁止商业用途。更新旧工具审计结论，不用于商业采集。
 - **未完成**：50 条近期去重采购需求、10 家服务商同口径比较、AI-Native 三组工程基准、真实客户付款。状态仍 PARTIAL / NOT_ACCEPTED；不新增/修改 OPP/EXP。
+
+
+## 2026-12-08 · R2.1 Marketing Skills 质量与采用审计
+
+- 已确认历史 13 项来自 coreyhaines31/marketingskills 的公开 GitHub 仓库，固定版本 commit 为 2bf95edb4ebd37198ab7fd18b99ba95c2145ec64，根 LICENSE 为 MIT。
+- 上游 main 比固定版本前进 48 commits；13 项中 5 个 Skill 文件有变化。历史 skill-audit.csv 不代表最新版本。
+- 三个核心 Skill 有 eval 场景定义，但本轮未执行：18/93、7/37、13/67（cases/assertions）。
+- 已新增来源、质量、赞助披露、版本漂移和采用边界审计；前三项只作为只读研究方法参考，不直接安装或自动执行。
+- 尚未完成所有 13 项的完整 scripts/references/evals/依赖安全审计，也没有 A/B 对照结果。
+- 新对话接续提示词：NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md。
+- 状态：DOCUMENT_REVIEW_COMPLETE / EXECUTION_EVAL_NOT_RUN / NOT_ACCEPTED_AS_PRODUCTION_TOOLING。未改变 OPP/EXP。
