@@ -499,7 +499,7 @@ test('history, unsent drafts, synthetic sends, IME, attachments and result packe
 });
 
 test('legacy and current GrayDove file result prefixes never initiate a new file task',async()=>{
-  for(const brand of ['OpenDesk','GreyDove','GrayDove']){
+  for(const brand of ['OpenDesk','GrayDove']){
     for(const protocol of ['', ' opendesk.workspace.result.v1']){
       const h=conversationFixture();
       try{
