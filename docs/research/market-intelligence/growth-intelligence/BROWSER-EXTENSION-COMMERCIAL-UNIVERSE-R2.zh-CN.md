@@ -631,3 +631,29 @@ R2 下一阶段建立至少 50 条近期、去重的浏览器扩展/网页自动
 5. 只在原始证据和样本结构稳定后，考虑编写 OpenDesk 专属 `commercial-intelligence` Skill；当前不新增重复 Skill、不安装第三方 Skill、不引入新 Agent 框架。
 
 **本增量仅完善研究数据来源和方法，不表示 50 条样本已采集，不改变任何 OPP/EXP 状态，也不批准广告平台或服务产品开发。**
+
+
+## 14. R2.1 · 2026-12-08 · Marketing Skills 来源、质量与采用边界
+
+本轮发现并审计了此前登记的 13 个 Marketing Skills 的上游来源：
+- [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills)
+- 历史固定 commit：2bf95edb4ebd37198ab7fd18b99ba95c2145ec64
+- 固定版本根 LICENSE：MIT
+- Skills 文件路径：skills/<skill-name>/SKILL.md
+- 这些 Skills 是第三方 Agent 方法包，不是 ChatGPT 内置工具或市场数据来源。
+
+上游 main 比历史固定 commit 前进 48 commits；原 13 项中 5 个 Skill 文件变化。三个核心 Skill 存在 eval 场景定义（18/93、7/37、13/67），但没有执行结果。不得将 eval 数量当作通过率或质量证明。
+
+本轮采用决定：
+- reverse-engineer-marketing、competitor-profiling、customer-research：P0，只读方法参考。
+- pricing、analytics、attribution：后续按实际买方数据和 OpenDesk 自有授权数据采用。
+- marketing-council：仅模拟观点，不是真实专家意见。
+- marketing-loops：只参考状态/停止规则，不自动创建调度。
+- 不安装全部 13 项，不执行第三方脚本，不购买付费数据，不联系客户。
+
+详细审计、版本矩阵和下一阶段 A/B 测试要求见：
+- [SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md](SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md)
+- [skill-adoption-matrix.csv](data/skill-adoption-matrix.csv)
+- [NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md](NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md)
+
+当前状态：文档级审阅完成；脚本、eval 和 A/B 执行未完成；NOT ACCEPTED AS PRODUCTION TOOLING。
