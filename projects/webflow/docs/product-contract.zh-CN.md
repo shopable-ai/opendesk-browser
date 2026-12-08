@@ -731,3 +731,20 @@ Chrome 官方依据：[Worker 生命周期](https://developer.chrome.com/docs/ex
 已提交原 Run 由原宿主凭 Controller Durable Result 的身份、版本与完成/释放状态结算 `not-required`，不执行 A 回填、发送、消息读回，不恢复撤销的 A 授权。长结果仍由 Controller 保存，不进入 A 的 8192 字节格式化器。send=false 不代表 B 已回复或持久会话已创建。
 
 候选示例（仅在新版、安装和授权核实后）：`{"protocol":"webflow.task.intent.v2","candidateId":"wf-unique-00000000000000000001","taskId":"chatgpt.conversation.create","args":{"prompt":"独立分析需求","send":true},"returnMode":"none"}`。显式 draft/send 尚待实现；不得以旧自动发送满足只填草稿。R11 原 A UNKNOWN 不变，不得重发或放宽原哈希校验。
+
+
+---
+
+## Portable Workflow · 基础决策与流程分离（2026-12-08）
+
+本节只确认可迁移工作流的基础数据和架构边界，不冻结完整用户流程。必须分别研究 Web Flow 产品/软件开发生命周期、Workflow Definition/Recipe 生命周期和 Runtime Execution 生命周期；不得把开发过程与用户实际运行过程合并成一条流程。
+
+- 工作流定义优先采用可读、可人工纠错的 YAML 受限子集。
+- YAML 解析为内部规范化对象即可；JSON 只用于必要的机器交接，且优先提取当前任务所需的最小数据，不要求把完整工作流转换并传递给每个子任务。
+- 现有 webflow.task.intent.v2 继续表示单个固定 Task，不承载完整 Workflow Specification。
+- workflowTaskId/stepId 与现有 taskId 分开；workflowId、candidateId、requestId、runId、resultId、conversationId 分别保留各自语义。
+- Local Executor 与 Fake WebFlow Executor 使用同一工作流定义和可移植内核；Mock 数据不得冒充真实 Web Flow 执行证据。
+- Web Flow 继续薄编排并复用原 Task、Authority、Controller、RunHost、Durable Result；不另建第二套 Runner/Authority/Controller/Installer/Task 数据库。
+- 框架选型暂不锁定；先完成原生最小基线，再以同一测试集比较 LangGraph.js 等候选。
+
+以上只是基础决策。既有运行设计及仍待解决的流程问题，见[Portable Workflow 基础决策与生命周期边界](core-runtime/PORTABLE-WORKFLOW-DECISIONS.zh-CN.md)。现有 R3、R12.1 和 Markdown T01/T02 运行合同仍须按各自版本和验收状态分别核对，不能拼接成未经确认的新流程。
