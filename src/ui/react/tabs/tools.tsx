@@ -12,7 +12,8 @@ const LocaleManager=React.lazy(()=>import('./locale-manager.tsx'));
 
 // Sole owner of extension-center-list children. All actions delegate to the
 // trusted existing Extension Center; user packages stay in their sandbox.
-export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onInlineUpdate,onWebFeatures,locale='zh-CN'}){
+export function ExtensionRows({rows,busy,pendingKey,togglingKeys=[],menuKey,onOpenRow,onMore,onInlineUpdate,onWebFeatures,locale='zh-CN'}){
+  const statusPrefix=React.useId();
   const [openingKey,setOpeningKey]=React.useState(null);
   const [updateError,setUpdateError]=React.useState(null);
   const connectActions=React.useCallback(node=>{
@@ -52,13 +53,18 @@ export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onI
   const activeActionKey=rows.some(row=>row.installed&&row.key===lastInteractedKey)
     ?lastInteractedKey:rows.find(row=>row.installed)?.key;
   return rows.map(row=>{
+    const locked=busy||pendingKey===row.key||togglingKeys.includes(row.key);
     const label=row.primaryAction||t('details');
+    const enablement=row.installed&&row.stateKnown!==false&&typeof row.enabled==='boolean'
+      ?(row.enabled?'enabled':'disabled'):undefined;
+    const statusId=enablement==='disabled'?statusPrefix+'-'+row.key:undefined;
     const identity=row.installed&&titles.get(row.title)>1?row.key.slice(row.key.indexOf(':')+1):null;
     const accessible=t('actionTitle',{action:label,title:row.title})+(row.pinned?' · '+t('pinned'):'')+(identity?' · '+t('installationId')+identity:'');
     return <li key={row.key} data-extension-id={row.key}
       className={'ec-row od-collection-row'+(row.installed&&row.key===activeActionKey?' ec-row--action-visible':'')+
         (row.inlineUpdate?' ec-row--has-update':'')+(row.webRecovery?' ec-row--web-recovery':'')}
-      aria-busy={busy||pendingKey===row.key?'true':undefined}
+      aria-busy={locked?'true':undefined}
+      data-enablement={enablement}
       data-pinned={row.pinned?'true':undefined}
       onPointerEnter={event=>{
         if(row.installed&&event.pointerType!=='touch')setLastInteractedKey(row.key);
@@ -67,12 +73,13 @@ export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onI
         if(row.installed)setLastInteractedKey(row.key);
       }}>
       <button type="button" className="ec-row-main" data-extension-key={row.key}
-        data-extension-action="main" disabled={busy}
-        aria-label={accessible} title={accessible}
+        data-extension-action="main" disabled={locked}
+        aria-label={accessible} aria-describedby={statusId} title={accessible}
         onClick={event=>row.onSelect?row.onSelect(event.nativeEvent):onOpenRow?.(row.key,event.nativeEvent)}>
         <span className="ec-glyph" aria-hidden="true">
           <svg viewBox="0 0 24 24">
-            {row.kind==='page'?<><rect x="3" y="4" width="18" height="16" rx="2"/>
+            {enablement==='disabled'?<><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></>:
+              row.kind==='page'?<><rect x="3" y="4" width="18" height="16" rx="2"/>
               <path d="M3 9h18M7 6.5h.01M10 6.5h.01m-2 8 2 2 5-5"/></>:
               <><rect x="3" y="3" width="7" height="7" rx="1.5"/>
                 <rect x="14" y="3" width="7" height="7" rx="1.5"/>
@@ -90,19 +97,22 @@ export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onI
             </span>}
             <span className="ec-type" title={row.type}>{row.type}</span>
           </span>
-          <span className="ec-description" title={row.description}>{row.description}</span>
+          <span className="ec-row-meta">
+            {statusId&&<span className="ec-row-status" id={statusId}>{t('disabled')}</span>}
+            {row.description&&<span className="ec-description" title={row.description}>{row.description}</span>}
+          </span>
           {identity&&<span className="ec-description ec-identity">{t('installationId')}{identity}</span>}
         </span>
       </button>
       <span className="ec-row-actions" ref={connectActions}>
         {row.inlineUpdate&&<button type="button" className="ec-row-update"
           data-extension-key={row.key} data-extension-action="update"
-          disabled={busy||Boolean(openingKey)||row.inlineUpdate.disabled}
+          disabled={locked||Boolean(openingKey)||row.inlineUpdate.disabled}
           title={row.inlineUpdate.reason||row.inlineUpdate.label+' '+row.title+' · v'+row.inlineUpdate.record.version}
           aria-description={row.inlineUpdate.reason||undefined}
           aria-label={row.inlineUpdate.label+' '+row.title+' 的可信更新，进入安装审阅'}
           onClick={event=>review(row,event.nativeEvent)}>{row.inlineUpdate.label}</button>}
-        {row.installed&&<IconButton className="ec-row-more" disabled={busy||Boolean(openingKey)}
+        {row.installed&&<IconButton className="ec-row-more" disabled={locked||Boolean(openingKey)}
           label={t('manageTitle',{title:row.title})+(identity?' · '+t('installationId')+identity:'')} data-extension-key={row.key}
           data-extension-action="more" aria-haspopup="menu"
           aria-expanded={menuKey===row.key} aria-controls="extension-center-row-menu"
@@ -112,7 +122,7 @@ export function ExtensionRows({rows,busy,pendingKey,menuKey,onOpenRow,onMore,onI
           </svg>
         </IconButton>}
       </span>
-      {row.webRecovery&&<RowWebRecovery feature={row.webRecovery} row={row}
+      {row.webRecovery&&<RowWebRecovery feature={{...row.webRecovery,busy:locked||row.webRecovery.busy}} row={row}
         title={row.title+(identity?' · '+identity:'')} t={t} onWebFeatures={onWebFeatures}/>}
       {updateError?.key===row.key&&<p className="ec-update-error" role="alert">{updateError.text}</p>}
     </li>;

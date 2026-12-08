@@ -1006,6 +1006,37 @@ test('R-FINAL T2 consecutive clicks serialize stop and durable restore never rev
   assert.deepEqual(store.get(key),privateData);
 });
 
+for(const fail of [false,true])test('R-FINAL T2 pending stop preserves a peer tool, stop failure='+fail,async t=>{
+  const gate=deferred(),entered=deferred();let writes=0;
+  t.after(()=>gate.resolve());
+  const peer={...sample,id:'peer-tool',title:'Peer Tool'};
+  const store=new Map([[SIDEBAR_TOOL_STORE,[sample,peer]]]);
+  const f=await hostFixture(t,{store,startTool:false,setHook:async rows=>{
+    if(!Object.hasOwn(rows,SIDEBAR_TOOL_ENABLE_STORE))return;
+    writes++;entered.resolve();await gate.promise;
+    if(fail)throw Error('stop acknowledgement lost');
+  }});
+  const stopped=f.host.toggleEnabled(sample.id,{isTrusted:true});
+  await entered.promise;
+  assert.equal(await f.host.toggleEnabled(sample.id,{isTrusted:true}),false);
+  assert.equal(f.host.openTool(sample.id),undefined);
+  assert.equal(f.host.openSettings(peer.id),true);
+  assert.equal(f.elements['sidebar-tool-enable'].disabled,false);
+  assert.ok(f.host.openTool(peer.id));
+  const peerFrame=f.runtime.frameRoot.children[0];
+  assert.ok(peerFrame);
+  gate.resolve();
+  assert.equal(await stopped,!fail);
+  assert.equal(f.runtime.frameRoot.children[0],peerFrame);
+  assert.equal(writes,1);
+  if(fail){
+    assert.equal(await f.host.toggleEnabled(sample.id,{isTrusted:true}),false);
+    assert.equal(f.host.openSettings(sample.id),true);
+    assert.equal(f.elements['sidebar-tool-enable-retry'].hidden,false);
+    assert.equal(writes,1);
+  }
+});
+
 test('R-FINAL T2 stale initial enable receipt cannot overwrite a newer stop event',async t=>{
   const gate=deferred(),entered=deferred();let hold=true,writes=0;
   t.after(()=>gate.resolve());

@@ -41,6 +41,9 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   if(!extensionList||extensionList.owner!=='extension-list'||list?.dataset.opendeskReactOwner!=='extension-list')
     throw new Error('E_REACT_LIST_OWNERSHIP');
   let disposed=false,sequence=0,officialSequence=0,pageOfficialSequence=0,busy=false,pendingKey=null,installed=[],pages=[],enabled={},official=[],officialPages=[];
+  const togglingKeys=new Set();
+  const rowBusy=key=>Boolean(busy||pendingKey||togglingKeys.has(key));
+  let latestReads;
   let appStatusKnown=false,pageStatusKnown=false,pendingCleanups=new Set(),freshPageCleanupIds=new Set(),appEpochs={};
   let lastPageDiagnostics=[],pageDiagnosticsKnown=false,pageDiagnosticsRead=0;
   let appPages=[],appPageOwners={};
@@ -579,10 +582,15 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(!target)return false;
     target.focus({preventScroll:true});return true;
   };
-  let rowMenuKey=null,rowMenuTrigger=null;
+  let rowMenuKey=null,rowMenuTrigger=null,rowMenuEntry=null;
+  function matchesRowMenu(current,row){
+    return current?.enabled===row.enabled&&current?.stateKnown===row.stateKnown&&
+      (row.kind==='page'?samePageIdentity(current,pageIdentity(row)):
+        current?.installed&&sameSidebarToolPackage(current.record,row.record)&&current.installEpoch===row.installEpoch);
+  }
   function closeRowMenu(returnFocus=false){
     const key=rowMenuKey,trigger=rowMenuTrigger;
-    rowMenuKey=null;rowMenuTrigger=null;
+    rowMenuKey=null;rowMenuTrigger=null;rowMenuEntry=null;
     if(returnFocus){
       if(trigger?.isConnected)trigger.focus({preventScroll:true});
       else if(key)restoreRowFocus(key,'more');
@@ -617,7 +625,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }
   }
   async function setExtensionPinned(row,pinned,event){
-    if(!event?.isTrusted||disposed||busy||pendingKey||!pinStateKnown||!row?.installed||row.stateKnown===false)return;
+    if(!event?.isTrusted||disposed||rowBusy(row?.key)||!pinStateKnown||!row?.installed||row.stateKnown===false)return;
     const current=find(row.key);
     if(!current?.installed||current.kind!==row.kind||current.stateKnown===false)return;
     pendingKey=row.key;draw();
@@ -637,18 +645,17 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }
   }
   function showRowMenu(key,trigger){
-    if(busy||pendingKey||disposed)return;
+    if(rowBusy(key)||disposed)return;
     if(rowMenuKey===key){closeRowMenu(true);return;}
     const row=find(key);if(!row?.installed)return;
     closeRowMenu();closeMenu();
-    rowMenuKey=key;rowMenuTrigger=trigger;
+    rowMenuKey=key;rowMenuTrigger=trigger;rowMenuEntry=row;
     extensionList.setMenuKey(key);
     const menuItems=[];
     const add=(label,fn,actionId)=>{
       const activate=event=>{
         const current=find(row.key);
-        if(!event?.isTrusted||disposed||busy||pendingKey||(row.kind==='page'
-          ?!samePageIdentity(current,pageIdentity(row)):current?.record!==row.record||current?.installEpoch!==row.installEpoch))return;
+        if(!event?.isTrusted||disposed||rowBusy(row.key)||rowMenuEntry!==row||!matchesRowMenu(current,row))return;
         closeRowMenu(true);fn(event);
       };
       menuItems.push({id:actionId,label,onClick:activate});
@@ -674,14 +681,14 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       add(t('uninstallAction'),event=>openListUninstallReview(row.key,event),'uninstall');
     if(row.kind==='app'&&!row.queueProduct&&row.stateKnown!==false&&typeof sidebarTools.toggleEnabled==='function'){
       add(row.enabled?t('disableApp'):t('enableApp'),event=>{
-          if(pendingKey)return;
+          const origin=doc.activeElement;
           // Dispatch under the originating trusted click, before any Promise
           // or await; the original Sidebar Host keeps package/epoch/draft authority.
           let result;
           try{result=sidebarTools.toggleEnabled(row.id,event,{expectedPackage:row.record,
             expectedEpoch:row.installEpoch,expectedEnabled:row.enabled});}
           catch(error){message((error?.code||'E_TOOL')+'：'+errorText(error),'error');return;}
-          pendingKey=row.key;draw();
+          togglingKeys.add(row.key);draw();
           // Host false may mean an unsaved-draft confirmation is pending.
           // Only a true Host result AND a fresh matching persistent record earn success.
           void (async()=>{
@@ -690,8 +697,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
               operationError=error;
               if(!disposed)message((error?.code||'E_TOOL')+'：'+errorText(error),'error');
             }
-            try{readback=await refresh();}catch(error){operationError??=error;}
-            pendingKey=null;
+            try{readback=await refreshToggleState('app');}catch(error){operationError??=error;}
+            togglingKeys.delete(row.key);
             if(disposed)return;
             const current=find(row.key);
             if(operationError)message((operationError?.code||'E_TOOL')+'：'+
@@ -702,9 +709,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
             else if(outcome===false)
               message(()=>t('toggleDeferred'),'error');
             else message(()=>t('toggleUnconfirmed'),'error');
-            draw();
+            const restore=doc.activeElement===origin||doc.activeElement===doc.body;
+            draw({keepRowMenu:true});
             if(selectedKey)renderDetail();
-            else restoreRowFocus(row.key,'more');
+            else if(restore&&origin?.dataset?.extensionKey===row.key&&!rowMenuKey)
+              restoreRowFocus(row.key,'more');
           })();
       },'toggle');
     }else if(row.kind==='page'&&row.stateKnown!==false&&!pageRequiresInstallReview(row.record.installed)){
@@ -743,7 +752,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         sameSidebarToolPackage(row.record,review.package)));
   }
   function openListUninstallReview(key,event){
-    if(!event?.isTrusted||disposed||busy||pendingKey||listUninstallReview||uninstallReview)return;
+    if(!event?.isTrusted||disposed||rowBusy(key)||listUninstallReview||uninstallReview)return;
     const row=find(key);
     if(!row?.installed||row.stateKnown===false)return;
     if(row.kind==='page'){
@@ -804,11 +813,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
 
   function rowDescription(row){
     const disableStatus=row.kind==='page'&&describePageDisableStatus(row.record?.installed,language());
-    const reason=pendingKey===row.key?t('processing'):row.cleanupPending?t('cleanupPending'):
+    const reason=pendingKey===row.key||togglingKeys.has(row.key)?t('processing'):row.cleanupPending?t('cleanupPending'):
       !row.installed?(row.kind==='page'
         ?(row.release?.status==='blocked'?t('installBlocked')+row.release.blockedReason:t('installNeedsPermission'))
         :t('installAvailable')):row.stateKnown===false?t('stateUnverified'):
-      row.enabled===false?(disableStatus?.status||t('disabled')):
+      row.enabled===false?(disableStatus?.status||''):
       row.kind==='page'&&(row.record?.installed?.authorization?.status==='suspended'||
         row.record?.installed?.error?.code==='E_PERMISSION')?t('siteAccessRestricted'):
       row.kind==='page'&&row.record?.installed?.nativeState==='blocked'?t('nativeRestore'):
@@ -827,7 +836,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       description:t(configure?'companionSwitchOff':companionChromeAccess!==true?'companionChromeUnknown':
         feature.state==='unknown'?'companion_unknown':'companionNeedsCheck')};
   }
-  function draw(){
+  function draw({keepRowMenu=togglingKeys.size>0}={}){
     if(disposed)return;
     if(listUninstallReview&&!busy&&!pendingKey&&
       !matchesListReview(find(listUninstallReview.key),listUninstallReview)){
@@ -838,9 +847,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     const key=list.contains(active)?active?.dataset?.extensionKey:null;
     const action=active?.dataset?.extensionAction;
     const menuFocusKey=get('extension-center-row-menu')?.contains(active)?rowMenuKey:null;
-    closeRowMenu();
     const rows=prioritizePinnedExtensionEntries(
       filterExtensionEntries(all().map(row=>({...row,title:titleOf(row),description:descriptionOf(row)})),{query,kind,scope}),pinnedKeys);
+    const menuStillCurrent=keepRowMenu&&rowMenuEntry&&!rowBusy(rowMenuKey)&&
+      matchesRowMenu(rows.find(row=>row.key===rowMenuKey),rowMenuEntry);
+    if(!menuStillCurrent)closeRowMenu();
     // A cleanup journal is not an installed app or a trusted Catalog release.
     // Show a recovery-only control in discovery even if the catalog is offline.
     const orphaned=scope==='available'&&appStatusKnown&&kind!=='page'?
@@ -855,7 +866,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     extensionList.renderRows({
         rows:rows.map(row=>({
           key:row.key,title:titleOf(row),kind:row.kind,type:typeOf(row),
-          description:rowDescription(row),installed:row.installed,stateKnown:row.stateKnown,pinned:row.pinned,
+          description:rowDescription(row),installed:row.installed,enabled:row.enabled,
+          stateKnown:row.stateKnown,pinned:row.pinned,
           // Bind a verified online candidate to the actual installed bytes.
           // The bundled Catalog need not contain the newer online version.
           installedUpdateIdentity:row.kind==='app'&&row.installed&&appStatusKnown&&
@@ -874,7 +886,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
             row.kind==='app'&&row.installed&&row.stateKnown!==false&&!row.queueProduct?t('settingsAction'):null,
           webRecovery:scope==='available'?null:listWebRecovery(row),onSelect:event=>openRow(row,event)
         })),
-        busy:Boolean(busy||pendingKey),pendingKey,
+        busy:Boolean(busy||pendingKey),pendingKey,togglingKeys:[...togglingKeys],
         onMore:showRowMenu
       });
     const showEmpty=rows.length===0&&orphaned.length===0&&hasLoaded&&
@@ -891,7 +903,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     syncListUninstallReview();
     if(!busy&&!pendingKey){
       if(key)restoreRowFocus(key,action);
-      else if(menuFocusKey&&!restoreRowFocus(menuFocusKey,'more'))
+      else if(menuFocusKey&&!menuStillCurrent&&!restoreRowFocus(menuFocusKey,'more'))
         search.focus({preventScroll:true});
     }
   }
@@ -1088,7 +1100,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       message(()=>t('appOpenDeferred'),'error');
   }
   function openRow(baseline,event){
-    if(event?.isTrusted!==true||disposed||busy||pendingKey||selectedKey||openingAppUse)return;
+    if(event?.isTrusted!==true||disposed||rowBusy(baseline.key)||selectedKey||openingAppUse)return;
     const row=find(baseline.key);
     if(!row||row.enabled!==baseline.enabled||row.stateKnown!==baseline.stateKnown)return;
     if(row.kind==='page'&&row.installed?!samePageIdentity(row,pageIdentity(baseline)):
@@ -1116,7 +1128,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     closeRowMenu();
     const target={kind:'app-use',key:row.key,installEpoch:row.installEpoch};
     openingAppUse=target;
-    const current=()=>!disposed&&openingAppUse===target&&!selectedKey&&!busy&&!pendingKey&&
+    const current=()=>!disposed&&openingAppUse===target&&!selectedKey&&!rowBusy(row.key)&&
       doc.documentElement.dataset.opendeskTab==='tools';
     extensionList.renderView('opening');
     // Make the navigation durable before the tool is visible and can be closed.
@@ -1352,7 +1364,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       const actions=[];
       const identity=selectedIdentity;
       const isCurrentDetail=()=>{
-        if(disposed||busy||pendingKey||selectedIdentity!==identity)return false;
+        if(disposed||rowBusy(row.key)||selectedIdentity!==identity)return false;
         const current=find(row.key);
         // Page rows are fresh projections. Compare the pinned installation
         // identity, including its authorization generation, rather than wrappers.
@@ -1426,7 +1438,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
           }
         }:null,
         description:row.kind==='page'?descriptionOf({...row,description:
-          page?.description||row.release?.description||''}):descriptionOf(row),actions,busy:Boolean(busy||pendingKey),
+          page?.description||row.release?.description||''}):descriptionOf(row),actions,busy:rowBusy(row.key),
         focusAction:focused,
         companion:localCompanion,
         scrollStatusRead:scrollDetail&&!pageControl?{
@@ -1441,7 +1453,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
           ...pageControl,
           ...(scriptsReadyForRecovery?{status:t('pageScriptsReadyForRecovery'),note:t('pageScriptsRestoreNote')}:null),
           ...(localCompanion?{note:''}:null),
-          busy:Boolean(busy||pendingKey),
+          busy:rowBusy(row.key),
           canRestore:pageControl.canRestore&&(!scriptsBlocked||companionChromeAccess===true),
           scriptsSettings:!localCompanion&&page.enabled===true&&companionChromeAccess!==true&&
             ((page.authorization?.status==='active'&&page.nativeState==='waiting-user-scripts')||
@@ -1860,7 +1872,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }
   }
   async function togglePage(row,event,desiredEnabled){
-    if(disposed||!event?.isTrusted||busy||pendingKey||row.kind!=='page')return;
+    if(disposed||!event?.isTrusted||rowBusy(row.key)||row.kind!=='page')return;
     if(row.stateKnown===false)return;
     if(!samePageIdentity(find(row.key),pageIdentity(row))){
       message(()=>t('pageStateChanged'),'error');void refresh();return;
@@ -1876,12 +1888,12 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     const origin=doc.activeElement;
     const detailAction=inDetail&&origin?.closest?.('[data-ec-detail-action]')?.dataset.ecDetailAction;
     const ownsRowFocus=origin?.dataset?.extensionKey===row.key;
-    busy=true;pendingKey=row.key;draw();if(inDetail)renderDetail();
+    togglingKeys.add(row.key);draw();if(inDetail)renderDetail();
     try{
       let result,operationError,readback=false;
       try{result=await setInstalledPageProgramEnabled({api,client,row:row.record,enabled:desiredEnabled});}
       catch(error){operationError=error;}
-      try{readback=await refresh({pageReadback:true});}catch(error){operationError??=error;}
+      try{readback=await refreshToggleState('page');}catch(error){operationError??=error;}
       if(disposed)return;
       const current=find(row.key),currentInstall=current?.record?.installed;
       if(operationError){
@@ -1907,13 +1919,13 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         message(()=>t('pageDisablePending'),'info','action',{notifyOnly:true});
       else message(()=>t('pageToggleConfirmed'),'success');
     }finally{
-      busy=false;pendingKey=null;
+      togglingKeys.delete(row.key);
       if(!disposed){
         const restore=doc.activeElement===origin||doc.activeElement===doc.body;
         if(restore&&detailAction&&selectedKey===row.key)detailFocusAction=detailAction;
-        draw();
+        draw({keepRowMenu:true});
         if(selectedKey)renderDetail();
-        else if(restore&&ownsRowFocus)restoreRowFocus(row.key,'more');
+        else if(restore&&ownsRowFocus&&!rowMenuKey)restoreRowFocus(row.key,'more');
       }
     }
   }
@@ -1955,8 +1967,21 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     const response=await client.request('listPagePrograms',{}).catch(()=>null);
     finish(response);
   }
+  async function refreshToggleState(kind){
+    if(disposed)return false;
+    void refresh().catch(()=>{});
+    // A storage notification or another toggle can supersede this inventory
+    // read. Confirm against the latest published inventory of the same kind.
+    let reads;
+    do{
+      reads=latestReads;
+      await reads[kind];
+    }while(!disposed&&reads!==latestReads);
+    return !disposed&&(kind==='app'?appStatusKnown:pageStatusKnown);
+  }
   async function refresh({pageReadback=false,appReadback=false}={}){
     if(disposed)return false;
+    const keepRowMenu=togglingKeys.size>0;
     const id=++sequence;
     const current=()=>!disposed&&id===sequence;
     let appsDone=false,pagesDone=false,appsError=null,pagesError=null;
@@ -1970,7 +1995,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       else if(hasLoaded&&(statusOrigin==='read'||statusOrigin==='loading'||statusOrigin==='catalog'))
         message(()=>catalogError||pageCatalogError?t('catalogPartial')+[catalogError,pageCatalogError].filter(Boolean).join('；'):'',
           catalogError||pageCatalogError?'error':'info',catalogError||pageCatalogError?'catalog':'read');
-      draw();
+      draw({keepRowMenu:keepRowMenu||togglingKeys.size>0});
       if(pagesDone&&scrollAwaitingReview&&scrollDraft&&!selectedKey){
         const updated=find('page:'+SCROLL_CONFIG_PROGRAM_ID);
         const installation=updated?.record?.installed;
@@ -2042,6 +2067,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       finishDiagnostics?.(null);
     }finally{pendingPageReads--;if(current()){pageReadPending=false;pageUpdatePending=false;}}
     pagesDone=true;publish();})();
+    latestReads={app:readApps,page:readPages};
     await Promise.all([readApps,readPages]);
     if(!current())return false;
     // Browser access is independent of the installation's registration. The
@@ -2055,7 +2081,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(access===true)companionSettingsFailed=false;
     await readPinnedState();
     if(!current())return false;
-    draw();
+    draw({keepRowMenu:keepRowMenu||togglingKeys.size>0});
     if(selectedKey)renderDetail();
     return appReadback?appStatusKnown:pageReadback?pageStatusKnown:!dataError;
   }

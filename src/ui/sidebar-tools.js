@@ -384,6 +384,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   let listSettingsReturn=null;
   const siteTogglePending=new Set();
   let captureGrants={},enableRecords,enableReadEpoch=0,enableReadError=true,enableRecordsLoading=true;
+  const enablePendingIds=new Set(),enableUnconfirmedIds=new Set();
+  const enableUnknownFor=id=>enableReadError||enableUnconfirmedIds.has(id);
   let promptWebButtons=null,promptWebPending=false,promptWebChanged=false;
   let knowledgeWindowStart=0,knowledgeRequestCount=0;
   let knowledgeDirty=false;
@@ -1654,7 +1656,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const managed=Boolean(active&&!readOnlyPreview),id=active?.id,promptSettings=managed&&id===PROMPT_ID;
     if(managed&&id==='cookie-editor')prepareCookieAdmission(active);
     setToolFieldAttribute(view, settingsView, 'data-tool', managed?id:'');
-    const enabled=Boolean(managed&&!enableReadError&&!enableRecordsLoading&&sidebarToolEnabled(enableRecords,id));
+    const enableUnknown=enableUnknownFor(id),enablePending=enablePendingIds.has(id);
+    const enabled=Boolean(managed&&!enableUnknown&&!enableRecordsLoading&&sidebarToolEnabled(enableRecords,id));
     timePermissions?.render(active,readOnlyPreview,frameRoot?.dataset?.timeReviewNative==='true');
     focusPermissions?.render(active,readOnlyPreview,enabled);
     // Never revive the abandoned native controller for historical installs.
@@ -1688,7 +1691,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       'permissionsManagement','appManagement','openTabLabel','retryRead']);
     view.patchLabels(Object.fromEntries(Object.entries(view.labels).map(([key])=>[key,commonLabels.has(key)?commonText(key):tocText(key)])));
     if(promptEnableLabel)patchToolField(view, promptEnableLabel, {textContent:commonText(
-      enableReadError||enableRecordsLoading?'toggleHeading':enabled?'toolEnabled':'toolDisabled')});
+      enableUnknown||enableRecordsLoading?'toggleHeading':enabled?'toolEnabled':'toolDisabled')});
     if(promptEnableDescription)patchToolField(view, promptEnableDescription, {hidden:true});
     setToolFieldAttribute(view, settingsView, 'aria-label', commonText('settingsTitle'));
     setToolFieldAttribute(view, settingsView, 'lang', settingsLocale);
@@ -1777,11 +1780,10 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     patchToolField(view, removeButton, {hidden: readOnlyPreview});if(openTabButton)patchToolField(view, openTabButton, {hidden: readOnlyPreview});
     // Never render an unknown or unread value as an ordinary OFF switch.
     // Normal ON/OFF uses the switch alone; the hint is only for exceptional states.
-    const enableUnknown=enableReadError&&!enableRecordsLoading;
     if(enableButton){
       patchToolField(view, enableButton, {textContent:'',
-        hidden:!managed||enableReadError||enableRecordsLoading,
-        disabled:busy||toolSaving||readOnlyPreview,
+        hidden:!managed||enableUnknown||enableRecordsLoading,
+        disabled:busy||enablePending||toolSaving||readOnlyPreview,
         title:commonText(enabled?'toolDisable':'toolEnable')});
       setToolFieldAttribute(view, enableButton, 'role', 'switch');
       setToolFieldAttribute(view, enableButton, 'aria-label', commonText('toolEnable'));
@@ -1789,13 +1791,13 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       setToolFieldAttribute(view, enableButton, 'aria-pressed', null);
     }
     if(enableRetry)patchToolField(view, enableRetry, {
-      hidden:!managed||!enableUnknown,disabled:busy||toolSaving||readOnlyPreview});
+      hidden:!managed||!enableUnknown||enableRecordsLoading,disabled:busy||enablePending||toolSaving||readOnlyPreview});
     const enableStatus=enableRecordsLoading?commonText('statusLoading'):
       enableUnknown?commonText('toolStatusError'):
-        busy||toolSaving?commonText('processing'):'';
+        busy||enablePending||toolSaving?commonText('processing'):'';
     if(enableHint)patchToolField(view, enableHint, {
       hidden:!enableStatus,textContent:enableStatus});
-    if(launchButton){patchToolField(view, launchButton, {hidden: !managed||Boolean(frame||nativeUI||nativePending)});patchToolField(view, launchButton, {disabled: busy||!enabled});
+    if(launchButton){patchToolField(view, launchButton, {hidden: !managed||Boolean(frame||nativeUI||nativePending)});patchToolField(view, launchButton, {disabled: busy||enablePending||!enabled});
       patchToolField(view, launchButton, {textContent: isToc?tocText(enabled?'launch':'launchDisabled'):commonText(enabled?'launch':'launchDisabled')});}
     const url=currentPageTarget?.snapshot?.url,capability=siteCapability(active);
     const origin=capability===CAPTURE_CAPABILITY?chatCaptureOrigin(url):websiteOrigin(url);
@@ -2418,12 +2420,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   }
   function openTool(id,{launchGate=null,userInitiated=false,initialPage=null,expectedPackage=null,expectedEpoch}={}) {
     cancelRemovalReview();
-    if(disposed||busy||!visible)return;
+    if(disposed||busy||enablePendingIds.has(id)||!visible)return;
     if(readOnlyPreview){notice('本地应用正在调试；请先进入「应用调试」停止调试，再打开安装版应用。',true);return false;}
     if(installedReadError||revocationReadError){notice('安装记录读取失败，请刷新核对后再打开应用。',true);return;}
     const launchEpoch=expectedEpoch===undefined?revocationEpochs[id]??null:expectedEpoch;
     const matchesLaunch=tool=>!expectedPackage||Boolean(tool&&samePackage(tool,expectedPackage)&&
-      !installedReadError&&!revocationReadError&&!enableReadError&&sidebarToolEnabled(enableRecords,id)&&
+      !installedReadError&&!revocationReadError&&!enableUnknownFor(id)&&sidebarToolEnabled(enableRecords,id)&&
       (revocationEpochs[id]??null)===launchEpoch);
     const reportChangedLaunch=()=>notice('此应用的安装记录或启用状态已变化，请返回扩展列表重新选择。',true);
     const tool=toolById(id);
@@ -2442,7 +2444,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(active&&!canLeave(()=>{
       const target=toolById(id);
       if(disposed||!matchesLaunch(target)){if(!disposed)reportChangedLaunch();return;}
-      if(target&&visible&&!busy){
+      if(target&&visible&&!busy&&!enablePendingIds.has(id)&&!enableUnknownFor(id)&&sidebarToolEnabled(enableRecords,id)){
         mountTool(target,{initialPage});
         if(userInitiated===true)pendingAnalyticsOpen=instance;
       }
@@ -2450,7 +2452,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(!tool){notice('找不到已安装的工具',true);return;}
     try{requireToolRuntime(tool);}
     catch(error){notice((error.code||'E_TOOL_RUNTIME')+'：'+error.message,true);return;}
-    if(enableReadError||!sidebarToolEnabled(enableRecords,id)){
+    if(enableUnknownFor(id)||!sidebarToolEnabled(enableRecords,id)){
       destroyFrame();active=tool;readOnlyPreview=false;tocSettingsOpen=true;render();requestToolFieldEffect(view, backButton, 'focus');return;
     }
     mountTool(tool,{launchGate,initialPage});
@@ -2460,7 +2462,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   // Management never mounts untrusted code. The existing trusted settings UI
   // owns site grants, enable/disable, version details and uninstall reviews.
   function openSettings(id,{returnAction=null,expectedPackage=null,expectedEpoch}={}){
-    if(disposed||busy||!visible||installedReadError)return false;
+    if(disposed||busy||enablePendingIds.has(id)||!visible||installedReadError)return false;
     if(readOnlyPreview){notice('本地应用正在调试；请先进入「应用调试」停止调试，再打开安装版设置。',true);return false;}
     const tool=toolById(id);
     if(!tool){notice('找不到已安装的工具',true);return false;}
@@ -2473,7 +2475,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const sameLiveCookie=tool.id==='cookie-editor'&&!readOnlyPreview&&
       active?.id===id&&samePackage(active,tool);
     const show=()=>{
-      if(disposed||!visible||busy||installedReadError||!samePackage(tool,toolById(id))||!matches())return;
+      if(disposed||!visible||busy||enablePendingIds.has(id)||installedReadError||!samePackage(tool,toolById(id))||!matches())return;
       cancelRemovalReview();setImportOpen(false);clearTransientNotice();
       if(!sameLiveCookie)destroyFrame();
       listSettingsReturn=returnAction?{action:returnAction,park:sameLiveCookie&&toolParked}:null;
@@ -5178,14 +5180,14 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       throw error;
     }
   }
-  async function loadEnableRecords(){
+  async function loadEnableRecords({background=false}={}){
     const epoch=enableReadEpoch;
-    enableRecordsLoading=true;render();
+    if(!background){enableRecordsLoading=true;render();}
     try{const saved=await api.storage.local.get(SIDEBAR_TOOL_ENABLE_STORE);
       if(disposed||epoch!==enableReadEpoch)return;
       enableRecords=saved[SIDEBAR_TOOL_ENABLE_STORE];requireToolEnableRecords(enableRecords);enableReadError=false;
     }catch(error){if(epoch!==enableReadEpoch||disposed)return;enableReadError=true;throw error;}
-    finally{enableRecordsLoading=false;render();}
+    finally{if(!background)enableRecordsLoading=false;render();}
   }
   async function loadSites(){
     const epoch=siteEpoch;
@@ -6045,7 +6047,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(pendingAction)return false;
     if(installedReadError)throw new Error('安装记录待核对，无法卸载旧缓存中的工具');
     const item=toolById(id);
-    if(!item||busy||disposed)return false;
+    if(!item||busy||enablePendingIds.has(id)||disposed)return false;
     if(active?.id===id&&toolSaving){notice('当前工具正在保存，请完成保存后再卸载。',true);return false;}
     if(!confirmed){
       pendingUninstallId=id;pendingUninstallBaseline=structuredClone(item);
@@ -6540,7 +6542,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   // The Extension Center overflow and this settings button share one guarded lifecycle.
   // Never expose the raw storage mutation to a presentation caller.
   async function toggleEnabled(id,event,{expectedPackage=null,expectedEpoch,expectedEnabled}={}){
-    if(!event?.isTrusted||disposed||busy||!visible||enableReadError||enableRecordsLoading||toolSaving||
+    if(!event?.isTrusted||disposed||busy||enablePendingIds.has(id)||!visible||enableUnknownFor(id)||enableRecordsLoading||toolSaving||
       installedReadError||revocationReadError)return false;
     const tool=toolById(id);
     if(!tool||readOnlyPreview&&active?.id===id){
@@ -6559,7 +6561,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const apply=async()=>{
       // The user might confirm discarding a draft after a newer install, update
       // or state change. Lock down all original assumptions before the mutation.
-      if(disposed||busy||toolSaving||!visible||enableReadError||enableRecordsLoading||
+      if(disposed||busy||enablePendingIds.has(id)||toolSaving||!visible||enableUnknownFor(id)||enableRecordsLoading||
         installedReadError||revocationReadError||(revocationEpochs[id]??null)!==epoch||
         !samePackage(toolById(id),tool)||active?.id!==activeId||
         (activeId===id&&instance!==session)||
@@ -6567,23 +6569,24 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         reportChanged();
         return false;
       }
-      busy=true;render();
+      enablePendingIds.add(id);render();
       try{
         await setInstalledSidebarToolEnabled({api,lockManager,tool,enabled,pageClient:foundationClient,
           expectedEpoch:epoch,expectedEnabled:wasEnabled});
         if(active?.id===id){
           destroyFrame();toolDirty=false;toolSaving=false;knowledgeDirty=false;tocSettingsOpen=true;
         }
-        await Promise.all([loadEnableRecords(),loadInstalled()]);
+        await Promise.all([loadEnableRecords({background:true}),loadInstalled()]);
         successNotice(enabled?(id===READING_TOC_TOOL_ID?
           '阅读目录已恢复；符合条件的网页会自动显示目录。':
           '应用已恢复使用；可按需打开界面。'):'已停用；数据和授权保留');
         return true;
       }catch(error){
-        // Every entry point, including the Extension Center row action, must
-        // quarantine an uncertain write before allowing another mutation.
-        enableReadError=true;
-        if(active&&!readOnlyPreview){
+        // The transaction checks and writes one installation. Keep an unknown
+        // outcome fenced for that ID until an explicit read. A failed shared
+        // registry read still invalidates the shared state.
+        enableUnconfirmedIds.add(id);
+        if(active&&!readOnlyPreview&&(active.id===id||enableReadError)){
           if(toolDirty||toolSaving||knowledgeDirty)
             recoverableDrafts.set(active.id,frameDraft||'未收到可恢复的表单内容；工具已安全停止。');
           destroyFrame();toolDirty=false;toolSaving=false;knowledgeDirty=false;tocSettingsOpen=true;
@@ -6592,9 +6595,10 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           (error?.code||'E_TOOL')+'：'+String(error?.message||error).slice(0,180),true);
         return false;
       }finally{
-        busy=false;render();
-        if(restoreEnableFocus&&!disposed&&visible&&active?.id===id&&tocSettingsOpen)
-          requestToolFieldEffect(view,enableReadError?enableRetry:enableButton,'focus',{preventScroll:true});
+        enablePendingIds.delete(id);render();
+        if(restoreEnableFocus&&!disposed&&visible&&active?.id===id&&tocSettingsOpen&&
+          (!doc.activeElement||doc.activeElement===doc.body||doc.activeElement.id===enableButton?.key))
+          requestToolFieldEffect(view,enableUnknownFor(id)?enableRetry:enableButton,'focus',{preventScroll:true});
       }
     };
     // Changing another tool never discards the current tool's unsaved draft.
@@ -6606,15 +6610,17 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   });
   if(enableRetry)listen(enableRetry,'click',event=>{
     if(event?.isTrusted!==true||disposed||!visible||!active||readOnlyPreview||
-      busy||toolSaving||enableRecordsLoading||!enableReadError)return;
+      busy||toolSaving||enablePendingIds.has(active.id)||enableRecordsLoading||!enableUnknownFor(active.id))return;
     const activeId=active.id;
     busy=true;render();
-    void loadEnableRecords().then(()=>notice(''),error=>notice(
+    void loadEnableRecords().then(()=>{
+      if(!enableReadError){enableUnconfirmedIds.delete(activeId);notice('');}
+    },error=>notice(
       '工具状态仍不可用：'+String(error?.message||error).slice(0,180),true))
       .finally(()=>{
         busy=false;render();
         if(!disposed&&visible&&active?.id===activeId&&tocSettingsOpen)
-          requestToolFieldEffect(view,enableReadError?enableRetry:enableButton,'focus',{preventScroll:true});
+          requestToolFieldEffect(view,enableUnknownFor(activeId)?enableRetry:enableButton,'focus',{preventScroll:true});
       });
   });
   if(launchButton)listen(launchButton,'click',event=>{

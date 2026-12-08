@@ -5,6 +5,7 @@ import {load} from 'cheerio';
 import postcss from 'postcss';
 import {renderSidebarFixture} from '../helpers/sidebar-react-fixture.mjs';
 import {composeExtensionEntries,resolveExtensionPrimaryAction} from '../../src/ui/extension-center-model.js';
+import {extensionCenterText} from '../../src/ui/extension-center-localization.js';
 
 test('A newer release does not change which installed app can be opened',()=>{
   const installed={id:'notes',title:'Notes',description:'编辑笔记',version:'1.0.0'};
@@ -34,6 +35,30 @@ test('R4.7 main action is genuinely optional for disabled/unknown/Page/candidate
   }
   assert.deepEqual(resolveExtensionPrimaryAction({installed:true,kind:'app',enabled:true}),
     {id:'open',label:'打开'});
+});
+
+test('Extension rows label known disabled installations and leave default enabled rows unmarked',async()=>{
+  const rows=[
+    {key:'app:notes',title:'Notes',kind:'app',type:'App',installed:true,enabled:true},
+    {key:'page:reader',title:'Reader',kind:'page',type:'Web enhancement',installed:true,enabled:false},
+    {key:'app:unknown',title:'Unverified',kind:'app',installed:true,stateKnown:false,enabled:false},
+    {key:'app:available',title:'Available',kind:'app',installed:false,enabled:false}
+  ];
+  for(const locale of ['zh-CN','en','ja','zh-TW']){
+    const $=load(await renderSidebarFixture({activeTab:'tools',extensionProps:{toolbarModel:{locale},rowsModel:{rows}}}));
+    const row=$('[data-extension-id="page:reader"]');
+    const status=row.find('.ec-row-status');
+    const button=row.find('.ec-row-main');
+    assert.equal(row.attr('data-enablement'),'disabled');
+    assert.equal(status.text(),extensionCenterText(locale,'disabled'));
+    assert.equal(button.attr('aria-describedby'),status.attr('id'));
+    assert.equal(button.is(':disabled'),false);
+    assert.equal(row.find('.ec-glyph circle').length,1);
+    assert.equal(row.find('.ec-type').text(),'Web enhancement');
+
+    const otherRows=$('[data-extension-id="app:notes"],[data-extension-id="app:unknown"],[data-extension-id="app:available"]');
+    assert.equal(otherRows.find('.ec-row-status,.ec-glyph circle,.ec-row-main[aria-describedby]').length,0);
+  }
 });
 
 test('R5.11 hover and keyboard reveal one overlay; touch retains one 44px menu',async()=>{
@@ -96,7 +121,8 @@ test('R4.3 list and detail foregrounds remain readable against normal and hover 
   for(const theme of ['light','dark']){
     const palette={...roots[0],...(theme==='dark'?roots[1]:{})};
     const resolve=value=>value.replace(/var\((--[\w-]+)\)/g,(_,name)=>resolve(palette[name]));
-    for(const [selector,minimum] of [['.ec-row-more',3],['.ec-detail-back',4.5],['.ec-detail-actions .od-button',4.5],['.ec-glyph',3]]){
+    for(const [selector,minimum] of [['.ec-row-more',3],['.ec-detail-back',4.5],['.ec-detail-actions .od-button',4.5],['.ec-glyph',3],
+      ['.ec-row[data-enablement=disabled] .ec-glyph',3],['.ec-row[data-enablement=disabled] .ec-name',4.5],['.ec-row-status',4.5]]){
       const rule=css.slice(css.indexOf(selector+'{')+selector.length+1).split('}')[0];
       const foreground=resolve(rule.match(/(?:^|;)color:([^;]+)/)[1]);
       for(const background of ['--od-paper','--od-muted']){

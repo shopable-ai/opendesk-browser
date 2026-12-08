@@ -119,13 +119,20 @@
 .ec-glyph{display:grid;place-items:center;width:29px;height:29px;border-radius:var(--radius-control);background:color-mix(in srgb,var(--od-accent-ink) 8%,var(--od-paper));color:var(--od-accent-ink)}
 .ec-row:hover .ec-glyph,.ec-row:focus-within .ec-glyph{background:var(--od-paper)}
 .ec-glyph svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ec-row[data-enablement=disabled] .ec-glyph{background:var(--od-muted);color:var(--od-sub)}
+.ec-row[data-enablement=disabled]:is(:hover,:focus-within) .ec-glyph{background:var(--od-paper)}
 .ec-copy{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);min-width:0}
 .ec-name-line{display:flex;align-items:center;gap:6px;min-width:0;min-height:18px}
 .ec-name{display:flex;flex:0 1 auto;align-items:center;min-width:0;min-height:18px;text-align:left;font-size:var(--od-note-size);line-height:1.5;font-weight:680;color:var(--od-ink)}
+.ec-row[data-enablement=disabled] .ec-name{color:var(--od-sub)}
 .ec-name-text{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ec-pin-indicator{display:inline-grid;place-items:center;flex:none;width:14px;height:14px;color:var(--od-accent-ink)}
 .ec-pin-indicator svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ec-type{flex:none;display:inline-flex;align-items:center;min-height:16px;padding:1px 5px;border:0;border-radius:4px;background:var(--od-muted);white-space:nowrap;color:var(--od-sub);font-size:var(--od-meta-size);line-height:1.3}
+.ec-row-meta{display:flex;align-items:baseline;gap:var(--space-2);min-width:0}
+.ec-row-meta:empty{display:none}
+.ec-row-status{flex:none;color:var(--od-sub);font-size:var(--od-note-size);line-height:1.5;white-space:nowrap}
+.ec-row[data-enablement=disabled] .ec-row-status{font-weight:650}
 .ec-description{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--od-sub);font-size:var(--od-meta-size);line-height:1.5}
 /* Only duplicate-title installed apps show their authoritative ID. Avoid truncating identity at 320px. */
 .ec-identity{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
@@ -237,6 +244,10 @@
   .ec-name{flex:1 1 70px;max-width:100%;min-height:18px}
   .ec-description{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .ec-row-actions{right:6px}
+  .ec-row--has-update[data-enablement] > .ec-row-actions{position:static;grid-area:auto;transform:none;
+    width:max-content;margin:0 var(--space-2) var(--space-1) auto}
+  .ec-row--has-update[data-enablement] > .ec-row-actions::before{content:none}
+  .ec-row--has-update[data-enablement] .ec-row-main .ec-name-line{max-width:100%}
   .ec-row-web-recovery{margin-inline:6px;padding-inline-start:30px}
   .ec-more{right:0;max-width:calc(100vw - 20px)}
 }

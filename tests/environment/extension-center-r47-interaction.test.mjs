@@ -790,7 +790,8 @@ test('R4.7 stopped app main opens Settings; overflow enable uses the sole truste
   const f=fixture(t,{disabled:true});await f.ui.refresh();
   assert.deepEqual(f.buttons('app:quick-notes').map(n=>n.dataset.extensionAction),['main','more']);
   const row=f.list.children.find(node=>node.dataset.extensionId==='app:quick-notes');
-  assert.match(row.children[0].textContent,/已停用/);
+  assert.equal(row.querySelector('.ec-row-status')?.textContent,'已停用');
+  assert.equal(row.querySelector('.ec-description')?.textContent,app.description);
   f.button('app:quick-notes','main').dispatch('click');
   assert.equal(f.nodes['extension-center-detail'].hidden,true);
   assert.deepEqual(f.invocations,[['settings',app.id]]);
@@ -803,6 +804,7 @@ test('R4.7 stopped app main opens Settings; overflow enable uses the sole truste
   f.menuItem('启用').dispatch('click');
   await settle(()=>f.store.get(SIDEBAR_TOOL_ENABLE_STORE)[app.id]===true);
   await settle(()=>f.button('app:quick-notes','more')?.disabled===false);
+  assert.equal(f.button('app:quick-notes','main').querySelector('.ec-row-status'),null);
   assert.deepEqual(f.invocations.filter(x=>x[0]==='toggle'),[['toggle','quick-notes']]);
   assert.equal(f.invocations.some(x=>x[0]==='open'),false,'enabling must never execute');
 });
@@ -928,7 +930,9 @@ test('app receipts reuse Host notifications without duplicating them or leaving 
     const result=await toggle(...args);notify('Host toggle',{type:'success'});return result;
   };
   f.button('app:quick-notes','more').dispatch('click');f.menuItem('停用').dispatch('click');
-  await settle(()=>f.store.get(SIDEBAR_TOOL_ENABLE_STORE)[app.id]===false&&!f.state.rowsModel.pendingKey);
+  await settle(()=>f.store.get(SIDEBAR_TOOL_ENABLE_STORE)[app.id]===false&&
+    !f.state.rowsModel.togglingKeys.includes('app:quick-notes'));
+  assert.equal(f.button('app:quick-notes','main').querySelector('.ec-row-status')?.textContent,'已停用');
   assert.deepEqual(notices.map(row=>row.message),['Host toggle']);
   assert.notEqual(f.state.statusModel.state,'success');
   assert.doesNotMatch(f.nodes['extension-center-status'].textContent,/本机安装记录确认应用停用/);
@@ -1401,15 +1405,15 @@ test('R4.7 context menu closes on outside click/scroll and never stays outside v
 });
 
 
-test('R4.7 async app toggle is single-flight and exposes processing without a second action',async t=>{
-  const f=fixture(t,{disabled:true});await f.ui.refresh();
+test('R4.7 pending app stop keeps other rows, search and the current menu usable',async t=>{
+  const f=fixture(t,{installedRows:[app,{...app,id:'other-notes',title:'Other Notes'}]});await f.ui.refresh();
   let release,requested=0;
   const gate=new Promise(resolve=>{release=resolve;});
   f.sidebarTools.toggleEnabled=(_id,event)=>{
     assert.equal(event.isTrusted,true);requested++;return gate;
   };
   f.button('app:quick-notes','more').dispatch('click');
-  const oldAction=f.menuItem('启用');
+  const oldAction=f.menuItem('停用');
   oldAction.dispatch('click');
   assert.equal(requested,1);
   const row=f.list.children.find(node=>node.dataset.extensionId==='app:quick-notes');
@@ -1417,20 +1421,66 @@ test('R4.7 async app toggle is single-flight and exposes processing without a se
   assert.equal(row.getAttribute('aria-busy'),'true');
   assert.equal(f.button('app:quick-notes','main').disabled,true);
   assert.equal(f.button('app:quick-notes','more').disabled,true);
-  assert.equal(f.button('page:reader','main').disabled,true,
-    'unrelated row must not appear clickable when the host blocks all actions');
-  assert.equal(f.button('page:reader','more').disabled,true);
-  assert.equal(f.list.getAttribute('aria-busy'),'true');
+  assert.equal(f.button('page:reader','main').disabled,false);
+  assert.equal(f.button('page:reader','more').disabled,false);
+  assert.equal(f.list.getAttribute('aria-busy'),'false');
   oldAction.dispatch('click');
   assert.equal(requested,1,'stale menu click cannot start concurrent action');
-  f.store.set(SIDEBAR_TOOL_ENABLE_STORE,{[app.id]:true});
+  f.button('app:other-notes','main').dispatch('click');
+  assert.deepEqual(f.invocations.at(-1).slice(0,2),['open','other-notes']);
+  f.button('page:reader','main').dispatch('click');
+  assert.equal(f.nodes['extension-center-detail'].hidden,false);
+  f.nodes['extension-center-back'].dispatch('click');
+  const search=f.nodes['extension-center-search'];
+  search.focus();search.value='Other';search.dispatch('input');
+  assert.equal(f.button('app:quick-notes','more'),undefined);
+  assert.ok(f.button('app:other-notes','more'));
+  search.value='';search.dispatch('input');
+  f.button('page:reader','more').dispatch('click');
+  const menu=f.rowMenu(),focus=f.doc.activeElement;
+  f.store.set(SIDEBAR_TOOL_ENABLE_STORE,{[app.id]:false});
   release(true);
   await settle(()=>f.button('app:quick-notes','more')?.disabled===false);
   assert.equal(f.button('app:quick-notes','more').disabled,false);
   assert.equal(f.button('page:reader','more').disabled,false);
   assert.equal(f.list.getAttribute('aria-busy'),'false');
-  assert.equal(f.list.children.find(node=>node.dataset.extensionId==='app:quick-notes')
-    .textContent.includes('处理中'),false);
+  const stopped=f.list.children.find(node=>node.dataset.extensionId==='app:quick-notes');
+  assert.equal(stopped.textContent.includes('处理中'),false);
+  assert.equal(stopped.getAttribute('data-enablement'),'disabled');
+  assert.equal(f.rowMenu(),menu);
+  assert.equal(f.doc.activeElement,focus);
+  f.menuItem('开发').dispatch('click');
+  assert.deepEqual(f.invocations.at(-1),['navigate','develop']);
+});
+
+test('R4.7 pending Page stop allows app stop to confirm even when Page inventory is slow',async t=>{
+  const f=fixture(t);await f.ui.refresh();
+  let releasePage,releaseInventory,holdInventory=false,pageRequests=0;
+  const pageGate=new Promise(resolve=>{releasePage=resolve;});
+  const inventoryGate=new Promise(resolve=>{releaseInventory=resolve;});
+  t.after(()=>{releasePage();releaseInventory();});
+  const request=f.client.request;
+  f.client.request=async (name,args)=>{
+    if(name==='setInstalledPageEnabled'){pageRequests++;await pageGate;}
+    if(name==='listPagePrograms'&&holdInventory)await inventoryGate;
+    return request(name,args);
+  };
+  f.button('page:reader','more').dispatch('click');
+  f.menuItem('停用').dispatch('click');
+  await settle(()=>pageRequests===1);
+  assert.equal(f.button('page:reader','more').disabled,true);
+  assert.equal(f.list.getAttribute('aria-busy'),'false');
+  holdInventory=true;
+  f.button('app:quick-notes','more').dispatch('click');
+  f.menuItem('停用').dispatch('click');
+  const search=f.nodes['extension-center-search'];search.focus();
+  await settle(()=>f.button('app:quick-notes','more')?.disabled===false);
+  assert.equal(f.button('page:reader','more').disabled,true);
+  assert.equal(f.doc.activeElement,search);
+  releaseInventory();releasePage();
+  await settle(()=>f.button('page:reader','more')?.disabled===false);
+  assert.equal(f.list.querySelector('[data-extension-id="page:reader"]').getAttribute('data-enablement'),'disabled');
+  assert.equal(f.doc.activeElement,search);
 });
 
 
@@ -1695,6 +1745,9 @@ test('R5.6 disabled setting with unconfirmed native unregister remains a pending
   assert.equal(f.state.detailModel.pageControl.state,'pending');
   assert.equal(f.state.detailModel.pageControl.enabled,false);
   assert.equal(f.state.detailModel.pageControl.status,'停用设置已保存 · Chrome 原生注销待核对');
+  const row=f.button('page:reader','main');
+  assert.equal(row.querySelector('.ec-row-status')?.textContent,'已停用');
+  assert.match(row.querySelector('.ec-description')?.textContent,/Chrome 原生注销待核对/);
   await f.ui.refresh();
   assert.equal(f.state.detailModel.pageControl.state,'pending');
   assert.equal(notices.length,1,'passive refresh must not repeat the receipt');

@@ -55,7 +55,7 @@ export function SidebarAppShell({
   const list=extensionProps.rowsModel||{rows:[]};
   const defaultOrder=pageSurface!=='app'&&controls.scope==='smart'&&
     controls.kind==='all'&&!(controls.query||'').trim()&&
-    !list.busy&&!list.pendingKey&&
+    !list.busy&&!list.pendingKey&&!list.togglingKeys?.length&&
     !document.activeElement?.closest?.('#extension-center-list');
   const inlineRows=projectTrustedInlineUpdates(list.rows||[],updateNotice.state,
     {promote:Boolean(defaultOrder)});
@@ -63,7 +63,7 @@ export function SidebarAppShell({
   // Keep only display order: release eligibility is still recomputed above.
   const orderContext=JSON.stringify([pageSurface,controls.scope,controls.kind,controls.query||'']);
   const committedOrder=React.useRef({context:null,keys:[]});
-  const rowInteraction=Boolean(list.busy||list.pendingKey||extensionProps.menuKey||
+  const rowInteraction=Boolean(list.busy||list.pendingKey||list.togglingKeys?.length||extensionProps.menuKey||
     extensionProps.rowMenuModel||globalThis.document?.activeElement?.closest?.(
       '#extension-center-list,#extension-center-row-menu'));
   if(rowInteraction&&committedOrder.current.context===orderContext){
