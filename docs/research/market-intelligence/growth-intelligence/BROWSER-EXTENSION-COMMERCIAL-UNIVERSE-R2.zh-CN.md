@@ -657,3 +657,18 @@ R2 下一阶段建立至少 50 条近期、去重的浏览器扩展/网页自动
 - [NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md](NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md)
 
 当前状态：来源与三个核心 Skill 的文档级审阅完成；其余 Skills 的完整文件审计、脚本运行、eval 和 A/B 对照未完成；NOT ACCEPTED AS PRODUCTION TOOLING。
+
+
+## 15. R2.3 · 2026-12-08 · Commercial Skills 采用策略纠偏
+
+用户明确纠正上一轮方向：不应把商业研究变成第三方 Skills 质量审计，也不应花费大量时间做普通 ChatGPT 与 Skill 的 A/B 测试。应直接利用成熟开源 Skills 推进 OpenDesk 商业变现。
+
+事实澄清：
+- 历史 13 项只是 `data/skill-audit.csv` 和 `data/skill-adoption-matrix.csv` 中登记的上游技能子集，不是 13 个已安装本地 Skill 文件。
+- 当前仓库 `.agents/skills/` 有 8 个 OpenDesk 第一方工程 Skills，另有一个 Marketplace 预留目录。不得删除或覆盖。
+- 上游 [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) 当前包含 53 个 Skill 目录；核查 commit：`b985a4d730746020a35e0cc5b40b41ce09b296d4`。
+- 决定直接采用上游完整 53 项。官方安装命令：`npx skills add coreyhaines31/marketingskills`，目标位置为 `.agents/skills/`。
+- 本地 Codex 连接本轮不可用，尚未执行安装，状态必须保持 LOCAL_INSTALL_PENDING；不得声称已经安装。
+- 旧的 R2.2 Skills 质量审计提示词已废止；审计报告仅保留为历史记录，不再作为商业执行门槛。
+
+后续使用原则：根据商业任务调用对应 Skills，直接读取 SKILL.md 与必要 references 并执行方法；不需要每次加载全部 53 项。重点推进 U4 企业服务、真实买方、采购需求、服务套餐、报价、销售材料、获客和首个付费客户。保留 U1–U4 和唯一 OPP/EXP，不新建重复商业研究框架。
