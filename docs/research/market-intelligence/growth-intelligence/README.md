@@ -146,3 +146,8 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 - **先读**：[COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md](COMMERCIAL-NORTH-STAR-AND-NEXT-EXECUTION-R2.4.zh-CN.md)。它概括此前商业目标、U1–U4 分工、四条收入路线、公开市场信号和下一轮 30 条高质量采购样本任务。
 - 核心顺序：U4 真实项目现金流 → U1 + AI-Native 交付效率验证 → U2 重复需求产品化 → U3 浏览器应用分发和流量变现。
 - 继承 R2.3、流量商业化 R1、行业应用组合 R1 和唯一 OPP/EXP；不创建第二套战略或账本。
+
+
+## 下一轮执行提示词 R2.5
+
+- [NEXT-PROMPT-COMMERCIAL-DEMAND-MINING-R2.5.zh-CN.md](NEXT-PROMPT-COMMERCIAL-DEMAND-MINING-R2.5.zh-CN.md)：全球软件外包与企业自动化采购需求挖掘，30 条高质量样本目标，首单机会筛选。先读 R2.4 总目标，再执行本提示词。
