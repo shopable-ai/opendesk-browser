@@ -77,3 +77,13 @@ R2 报告第 13 节新增近期 Upwork 采购样本 UJ-01 至 UJ-11（去重后�
 明确区分历史 22 家产品竞品（不是 22 家外包平台）与外包数据源。原 13 个 Marketing Skills 继续复用；补充读取 prospecting/offers/sales-enablement，以及 alirezarezvani commercial/research-ops Skills 候选。新增开源工具许可/状态更正见 [OPEN-SOURCE-TOOLS.zh-CN.md](OPEN-SOURCE-TOOLS.zh-CN.md)。
 
 当前仍为 PARTIAL / NOT_ACCEPTED：尚未完成 50 条需求采集、10 家服务商同口径比较或实际成交核验；不改变 OPP/EXP。
+
+
+## 2026-12-08 增量：Marketing Skills 来源、质量与采用审计
+
+新增：
+- [SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md](SKILLS-QUALITY-AND-ADOPTION-AUDIT.zh-CN.md)：上游来源、MIT 许可、赞助披露、固定版本与 main 差异、13 项质量/适配判断、三个核心 Skill 的 eval 定义和未执行边界。
+- [skill-adoption-matrix.csv](data/skill-adoption-matrix.csv)：13 项采用矩阵。
+- [NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md](NEXT-PROMPT-COMMERCIAL-SKILLS-AUDIT-R2.2.zh-CN.md)：新对话继续执行的完整提示词。
+
+采用原则：不因 GitHub Star、MIT 许可证或 SKILL.md 存在而默认质量合格。前三项只读参考；后续需以同任务 A/B 对照验证研究质量。未安装、未执行 eval、未运行脚本、未购买服务或联系客户。
