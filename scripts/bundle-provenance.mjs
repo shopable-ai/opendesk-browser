@@ -77,15 +77,16 @@ function reviewedPackagedTask(target,path,root){
 // Web Flow's trigger policy is pure data validation; only its compiled settings
 // component enters the trusted shell. Installed sandbox JSON cannot replace either.
 const compiledWebFlowInputs=Object.freeze({
-  'projects/webflow/trusted/core-runtime-health.js':'015e1c90e1babf7d4628ee18694649852146572b',
+  'projects/webflow/trusted/core-runtime-health.js':'7b8b268060e1ae14d98e10afde33988f4127fa0c',
+  'projects/webflow/trusted/workflow-coordinator.js':'7236cc3705be179969e13e786d0d4f14b48cf858',
   // Reviewed compatibility fence: read old AppStorage under the original
   // lifecycle lock before Authority admission; no execution or data writes.
   // Reviewed original shared-sheet lock/UNKNOWN guard; no migration or replay.
   'projects/webflow/trusted/task-run-recovery.js':'21bac4fbeb97923ddfc50f2ceb6fddd229f64496',
-  'projects/webflow/src/auto-grants.js':'9c797d4866c6ddfa47eb7c4e8dce96ae10a4a819',
+  'projects/webflow/src/auto-grants.js':'c3c321687a94a3595cf88f4011153ce9957b8149',
   // Reviewed workflow capability bundle: shared only by the original SW
   // transaction owner and its trusted Side Panel review Host.
-  'projects/webflow/trusted/issue-workflow-authorization.js':'cd62e8cbfc0f50c40f2477d603e207a07b66ad3a',
+  'projects/webflow/trusted/issue-workflow-authorization.js':'5d33a73888655b0e053adb0638e39fcdec8698a7',
   // R10: only the audited SW composition may import the business grant adapter.
   'projects/webflow/trusted/issue-workflow-auth-host.js':'9d98371cc66ff965e777b4292eb5dfd2bf1a3e08',
   // Reviewed bounded keyword policy shared by the ledger and compiled controls.
@@ -101,7 +102,7 @@ const compiledWebFlowInputs=Object.freeze({
   // Reviewed optional display adapter init/dispose; Task bridge is unchanged.
   // R1.1 reviewed read-only Worker probe and isolation of optional file intent startup.
   // Fixed-page observations and a diagnostic probe isolated from the refresh challenge.
-  'projects/webflow/trusted/chatgpt-bridge-page.js':'e273be442d927f40c4a6706d65e9518efc8612c8',
+  'projects/webflow/trusted/chatgpt-bridge-page.js':'7d18e748f6bd71706b28ff983474fe546bb665ee',
   'projects/webflow/trusted/legacy-chatgpt-panel.js':'c25df281a5df633afad53c94c8dc1ad04ba1d0da',
   // Reviewed read-only display preference; no Task dispatch or grant writes.
   'projects/webflow/trusted/page-panel-ui.js':'4ba1e76028ed9afee2692e5853d08df5d360af87',
@@ -117,16 +118,18 @@ const compiledWebFlowInputs=Object.freeze({
   // Developer diagnostics displays the verified, redacted snapshot and allows
   // copying a single projected event through the same read fence as the log.
   // Developer workspace tabs project existing presentation-only navigation.
-  'projects/webflow/trusted/AutoSettings.tsx':'3ad93481d010a52b81b803a9dbb34fef5abb1058',
-  'projects/webflow/trusted/Diagnostics.tsx':'a0702d076095845e4d808bdfcffc7fc55c44110d',
-  'projects/webflow/trusted/useDiagnostics.ts':'97b7a6c65af5de17b2fc83fe3b67e4b875b0470e',
-  'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'83240e6ea3294c1ce5f17dd322d970e6d078abe9',
+  // 2026-12-10 reviewed: return null when hidden while preserving hooks, and
+  // retain showExecutionTab and legacy 0.2.0/0.2.1 review rules in ChatGPT copy.
+  'projects/webflow/trusted/AutoSettings.tsx':'43b08a0484cacef040b93e80e8c0574afce664b6',
+  'projects/webflow/trusted/Diagnostics.tsx':'8103cb34b9d529930c1d538956ecd37761c81354',
+  'projects/webflow/trusted/useDiagnostics.ts':'0cd0b1238b840323b3cbc00758c562bfc319369d',
+  'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'02306759c81e0d79e37921c0a7f4ff4035200208',
   // Reviewed read-only projection: correlate the same request, prefer its Run,
   // distinguish reserved IDs/persistence/delivery/release; UNKNOWN never replays.
   // Reviewed same-receipt, owner-bound Toast projection; execution stays unchanged.
   // R11: distinguish the exact 0.2 send/B-to-A review from unsubmitted drafts.
   // R7: original-request draft-only review and verified draft receipt.
-  'projects/webflow/trusted/CurrentTask.tsx':'b227cb21542aabed8322b87c438b30146d6cd03f',
+  'projects/webflow/trusted/CurrentTask.tsx':'0eaf0405c08d38cdf1305755988e0eb34065f2d0',
   // Reviewed display-only scripts route, consumed by the same fixed tool shell.
   'projects/webflow/src/ui/app-page-routes.js':'04468dd893393f82482123355243d8cdad4b1fb7',
   'projects/webflow/trusted/RuntimePanel.tsx':'2f83caff3760d0fe0cd0b17f83ae7893842d98c2'
@@ -134,7 +137,8 @@ const compiledWebFlowInputs=Object.freeze({
 function reviewedCompiledWebFlow(target,path,root){
   if(!Object.hasOwn(compiledWebFlowInputs,path))return null;
   const workerOnly=path==='projects/webflow/trusted/core-runtime-health.js'||
-    path==='projects/webflow/trusted/issue-workflow-auth-host.js';
+    path==='projects/webflow/trusted/issue-workflow-auth-host.js'||
+    path==='projects/webflow/trusted/workflow-coordinator.js';
   const siteAdapter=path==='projects/webflow/trusted/chatgpt-bridge-page.js'||
     path==='projects/webflow/trusted/legacy-chatgpt-panel.js'||
     path==='projects/webflow/trusted/page-panel-ui.js';
@@ -260,15 +264,15 @@ const compiledChatGPTFilesInputs=Object.freeze({
   'projects/webflow/trusted/chatgpt-conversation-route.js':'f876008c129faf7e9753d65fa5879b72552f2378',
   // Reviewed pure result validation/formatting, including strict string IDs.
   // Its existing Host consumers alone may compile it; no Content/Native entry.
-  'projects/webflow/src/chatgpt-conversation-result.js':'db70deb1ed311266d231fdcd1fe2d916af346a5b',
+  'projects/webflow/src/chatgpt-conversation-result.js':'73c2776924b00ac3888d940141ed00f96e05ebd1',
   // Fixed-compiled ChatGPT Task 0.2.0 business-result registry: immutable
   // release identity, retained B provenance and no dynamic package validators.
-  'projects/webflow/trusted/chatgpt-result-adapter.js':'6c444f8b3ee8c22001ef3697a76f0f58ff8c85b3',
+  'projects/webflow/trusted/chatgpt-result-adapter.js':'2aae7b200121e571e356f908f85b8ba29417beb3',
   // 0.3 is opt-in and cannot claim a completed A/B workflow from a draft.
   // Its strict results and retained-B proof are first-party compiled inputs.
   'projects/webflow/src/chatgpt-conversation-result-v0.3.js':'53fd0ca5ae064053fc00d34ce5771800289efcc4',
   'projects/webflow/trusted/chatgpt-result-adapter-v0.3.js':'21021f0c9427b6492a5ada0fd482a7ae840db8d8',
-  'projects/webflow/trusted/chatgpt-b-prepare-stage.js':'68eeee6e3dee11d6d9abd1c534fe960c4a083e01'
+  'projects/webflow/trusted/chatgpt-b-prepare-stage.js':'d886e4eeda4f5901dce7efa96e23658916ddd920'
 });
 const chatGPTFilesTargets=Object.freeze({
   'chatgpt-files-service.js':['native-agent/transport.js'],
@@ -622,20 +626,20 @@ export function trustedToolShellStyle(root=process.cwd()){
 // and center using its painted height. No added permission, origin, action,
 // Host call, input write, storage access, or dynamic module.
 const compiledPromptShortcutInputs=Object.freeze({
-  // Reviewed dffeec493 model-only delta: discard retired navigation settings;
-  // prompt/image handling, current settings and quotas remain unchanged.
-  'projects/prompt-shortcuts/trusted/model.js':'730496110c2ebc316eb74e1c29ac66dc74d60561',
+  // Reviewed Claude built-in site rule and dual-main / sidebar-safe composer hint.
+  // Prompt/image handling, current settings and quotas remain unchanged.
+  'projects/prompt-shortcuts/trusted/model.js':'b2c3f12e1bd70d02d480d267c356f5daee3cc047',
   'projects/prompt-shortcuts/trusted/policy.js':'6a837d85880378262b21b8e51bb18d81e52d0a90',
   // OD entry restored from ed7ceb65; first built-in rail button only, using already pinned SW gesture bridge.
-  // No origin, permission, storage, navigation arrows, sender scope or injection surface changed.
+  // Claude anchors to the active conversation main/column clear of its collapsible aside and fieldset composer.
   // Gemini keeps the fixed vertical rail clear of the native composer and Send Queue.
   // The rail uses its existing composer layout when an inline reply map overlaps its gutter.
   // DeepSeek targets its named composer and anchors to the chat column instead of the app root.
-  'projects/prompt-shortcuts/trusted/page.js':'93e718e77df358a47300bbea7e9a72838f2bec51',
+  'projects/prompt-shortcuts/trusted/page.js':'57468ec384062b263bec4917ff49fd96870d1b4e',
   'projects/prompt-shortcuts/trusted/asset-contract.js':'86e95bff786e52efb9089f97126542430f39a716',
   'projects/prompt-shortcuts/trusted/asset-host.js':'8de12e8e40c083392a58e07a5cc4a45eab79c56f',
   // The first-party OD gesture bridge is fixed SW code, never an installed package.
-  'projects/prompt-shortcuts/trusted/rail-open.js':'3131842ad495be96fcf26c83571f7061bc66c3d7'
+  'projects/prompt-shortcuts/trusted/rail-open.js':'e7a606d835e8d785f61b5e3b4eb9a97c46111e35'
 });
 const promptFixedTargets=new Set(['agents/page-relay.js','ui/sidebar-tool-host.js']);
 // The original installer is shared by Marketplace and the fixed tool shell.
@@ -896,7 +900,8 @@ const compiledHostStyleInputs=Object.freeze({
   'projects/cookie-editor/trusted/host.css':'b3d57a5df9a1f6089a3dfe97017ecdf73ea05a1f',
   'projects/ai-vip-share/trusted/host.css':'634786710c463671b9c24c424725bf6c7ff4ec8e',
   'projects/prompt-shortcuts/trusted/host.css':'aa08e38ebd56e34c49c1c07be5a1b6727426865b',
-  'projects/reading-toc/trusted/host.css':'93db2443725c8fac84dd94585d08d933766c2040'
+  'projects/reading-toc/trusted/host.css':'93db2443725c8fac84dd94585d08d933766c2040',
+  'projects/webflow/trusted/host.css':'38e810a5486276c3227d2e627333bfdb57b54fc1'
 });
 function reviewedCompiledHostStyle(target,path,root){
   if(target!=='ui/tool-shell.js'||!Object.hasOwn(compiledHostStyleInputs,path))return null;

@@ -1,6 +1,12 @@
 # AI 提示词快捷按钮 · Prompt Shortcuts
 
-## 当前安装包：1.1.28（2026-11-27）
+## 当前安装包：1.1.29（2026-12-10）
+
+新增 **Claude（`https://claude.ai`）对话页内置默认适配**，与 ChatGPT、DeepSeek、Gemini 一样无需逐页配置选择器或保存网站规则：支持首页与新对话（`/`、`/new`）、单条对话（`/chat/<id>`）及项目对话页（`/project/<id>`），排除会话列表（`/chats`）、项目目录（`/projects`）、设置与登录等非输入页。针对 Claude 实际页面同时存在零高度占位 `<main role="presentation">` 与活跃对话 `<main data-page="true">`、左侧可折叠 `<aside>`（含收起态裁剪的 `#frame-peek-popover`）、内联消息编辑 `<textarea>`、底部 `<fieldset>` 组合输入框、右侧 Artifact 分栏以及 `data-mode="dark"` 暗色模式完成适配：快捷栏默认停靠在活跃对话列左缘且垂直居中，窄栏或分栏下自动切换为输入框上方横向滚动条，点击仅向当前 Tiptap ProseMirror 草稿追加完整多行文本、不自动发送，内置 `OD` 入口可直接唤起侧边栏管理页。
+
+可在「扩展」导入并审阅 [唯一正式安装包](prompt-shortcuts.opendesk-tool.json)，无需先卸载。同源校验通过，159,477 UTF-8 bytes，SHA-256：`9310f85073b4fc8cdba7989621eda18ebb946f826b4fe912c299735890d7fafa`。可信页面与 `OD` 入口适配器属于扩展固定源码（`dist/development/agents/page-relay.js`、`sw.js`），须随扩展加载生效，单独导入 JSON 不会替换固定网页脚本。
+
+## 历史安装包：1.1.28（2026-11-27）
 
 列表的「更多」保留六项纵向菜单。桌面触发器与相邻复制按钮同为 34 × 34 CSS px，三点在按钮中央加粗；粗指针下的触发器和菜单行均为 44 CSS px。菜单按文案定宽，当前六项实测为 104 CSS px，图标与文字沿各自的列对齐，可用项整行可点。删除单独分隔并保留确认。菜单沿触发器右边对齐，短窗可向上展开，滚轮、触摸和键盘都能在菜单内滚动，且不显示滚动条。打开后不改变卡片尺寸。方向键可选择操作，Home / End 可到首尾，Esc 可关闭并回到「更多」，点击外部也可关闭。
 

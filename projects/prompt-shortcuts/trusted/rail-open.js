@@ -9,6 +9,7 @@ const validSiteUrl=value=>{
     const url=new URL(value);
     return !url.username&&!url.password&&(
       url.origin==='https://chatgpt.com'||
+      url.origin==='https://claude.ai'&&/^(?:\/|\/new\/?|\/(?:chat|project)\/[A-Za-z0-9_-]+\/?)$/u.test(url.pathname)||
       url.origin==='https://chat.deepseek.com'&&/^(?:\/|\/a\/chat\/s\/[a-f0-9-]+\/?)$/iu.test(url.pathname)||
       url.origin==='https://gemini.google.com'&&/^\/app(?:\/[A-Za-z0-9_-]+)?\/?$/u.test(url.pathname));
   }catch{return false;}

@@ -490,7 +490,7 @@ function renderSites(){
   // Fixed-source support is distinct from custom-site configuration and demos.
   for(const [name,detail,mark] of [
     ['ChatGPT','内置适配 · 真实站点仍需验收','内置'],
-    ['Claude','候选 CSS 定位 · 需实站验证','可尝试'],
+    ['Claude','对话页默认适配 · 无需逐页配置','内置'],
     ['Gemini','对话页默认适配 · 无需逐页配置','内置'],
     ['DeepSeek','对话页默认适配 · 无需逐页配置','内置'],
     ['Perplexity','候选 CSS 定位 · 需实站验证','可尝试'],
@@ -753,7 +753,7 @@ async function toggleSites(){
     try{
       const context=await request('prompt.page.context',{});
       el('ps-current-site-status').textContent=context?.status==='available'&&context?.origin?
-        '当前网站：'+context.origin+(['https://chatgpt.com','https://chat.deepseek.com','https://gemini.google.com'].includes(context.origin)?' · 对话页内置适配':' · 可配置自定义规则'):
+        '当前网站：'+context.origin+(['https://chatgpt.com','https://claude.ai','https://chat.deepseek.com','https://gemini.google.com'].includes(context.origin)?' · 对话页内置适配':' · 可配置自定义规则'):
         '当前网页不可用；仍可管理已保存的网站规则。';
     }catch{el('ps-current-site-status').textContent='当前网页不可用；仍可管理已保存的网站规则。';}
   }

@@ -160,12 +160,13 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
   const checkedEditor=()=>{
     const container=one(activeRule?.containerSelector);
     const deepSeek=activeRule?.builtin==='deepseek';
+    const claude=activeRule?.builtin==='claude';
     // DeepSeek's chat composer has a stable machine name. Other textareas
     // in the app must not participate in matching or receive the prompt.
     const node=one(deepSeek?activeRule.editorSelector+'[name="search"]':activeRule?.editorSelector);
     // A previously tested selector can retarget after SPA/React reconciliation.
     // Never write into an editor outside the user's chosen button region.
-    return available(container,{checkBounds:!deepSeek})&&node&&container.contains?.(node)&&
+    return available(container,{checkBounds:!deepSeek&&!claude})&&node&&container.contains?.(node)&&
       editorKind(node)?node:null;
   };
   const pickerSelector=node=>{
@@ -347,7 +348,46 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
   const mainRegion=target=>{
     if(activeRule){
       const root=one(activeRule.containerSelector);
-      if(activeRule.builtin!=='deepseek')return siteRegion(root);
+      if(activeRule.builtin==='claude'){
+        if(!target||!root?.contains(target))return null;
+        // Claude mounts a zero-height presentation <main> alongside the active
+        // conversation <main data-page="true"> (and an optional Artifact pane).
+        // Anchor to the active composer's conversation <main> or stage column,
+        // and stay clear of the collapsible left <aside>.
+        const pageMain=target.closest?.('main');
+        let base=pageMain&&root.contains(pageMain)?siteRegion(pageMain):null;
+        if(base)observeRegion(pageMain);
+        if(!base){
+          for(let parent=target.parentElement;parent&&parent!==root;parent=parent.parentElement){
+            const region=siteRegion(parent);
+            if(!region||region.height<win.innerHeight/2)continue;
+            observeRegion(parent);base=region;
+          }
+        }
+        if(!base){
+          base=siteRegion(root);
+          if(base)observeRegion(root);
+        }
+        if(!base)return null;
+        let safeLeft=base.left;
+        for(const sidebar of Array.from(root.querySelectorAll?.('aside,[data-app-frame-sidebar]')||[])){
+          observeRegion(sidebar);
+          if(!available(sidebar,{checkBounds:false})||
+             win.getComputedStyle?.(sidebar)?.position==='fixed')continue;
+          const box=sidebar.getBoundingClientRect(),edge=box.left+box.width;
+          const sharedHeight=Math.min(box.bottom,base.top+base.height)-Math.max(box.top,base.top);
+          if(box.width>0&&box.left<=base.left+1&&edge>base.left&&
+             edge<=base.left+base.width/2&&sharedHeight>=base.height/2)
+            safeLeft=Math.max(safeLeft,edge);
+        }
+        const right=base.left+base.width;
+        return right-safeLeft>=200?{left:safeLeft,top:base.top,width:right-safeLeft,height:base.height,safeLeft}:null;
+      }
+      if(activeRule.builtin!=='deepseek'){
+        const region=siteRegion(root);
+        if(region)observeRegion(root);
+        return region;
+      }
       if(!target||!root?.contains(target))return null;
       // The native history and chat are siblings, with an optional overlay
       // between them. A collapsed history still has a full-height, zero-width box.
@@ -438,13 +478,14 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     if(!root||root===observedRoot)return;
     observer.disconnect();
     observer.observe(root,{subtree:true,childList:true,attributes:true,
-      attributeFilter:['class','style','hidden','aria-hidden','inert','name']});
+      attributeFilter:['class','style','hidden','aria-hidden','inert','name','data-theme','data-mode']});
     observedRoot=root;
   };
   const darkTheme=()=>{
     const root=doc.documentElement;
     const scheme=win.getComputedStyle?.(root)?.colorScheme||'';
     return root?.classList?.contains?.('dark')||root?.getAttribute?.('data-theme')==='dark'||
+      root?.getAttribute?.('data-mode')==='dark'||
       scheme==='dark'||(scheme.split(/\s+/).includes('dark')&&themeMedia?.matches);
   };
   const layout=()=>{
@@ -472,9 +513,18 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     }
     if(rect.mount)observeRegion(rect.mount);
     host.classList.toggle('dark',!!darkTheme());
+    const claude=activeRule?.builtin==='claude';
+    const claudeComposer=claude?target?.closest?.('fieldset'):null;
+    const claudeForm=claude?(claudeComposer?.closest?.('form')||target?.closest?.('form')):null;
+    if(claudeComposer)observeRegion(claudeComposer);
+    if(claudeForm)observeRegion(claudeForm);
+    const claudeComposerRect=claudeComposer&&available(claudeComposer)?
+      claudeComposer.getBoundingClientRect():null;
+    const claudeFormRect=claudeForm&&available(claudeForm)?
+      claudeForm.getBoundingClientRect():null;
     // A temporarily absent ChatGPT editor must not break the existing
     // no-editor -> copy fallback; never guess a writable field.
-    const targetRect=target?.getBoundingClientRect?.()||{
+    const targetRect=claudeComposerRect||target?.getBoundingClientRect?.()||{
       left:rect.left+Math.min(140,rect.width*0.2),top:rect.top+rect.height/2,
       width:Math.max(200,rect.width*0.6),height:48
     };
@@ -486,15 +536,16 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     // Reset from a prior compact route BEFORE measuring vertical width;
     // scrollWidth from the horizontal rail would otherwise trap desktop layout.
     const gemini=activeRule?.builtin==='gemini';
-    const right=rect.mount?Math.min(win.innerWidth,rect.left+rect.width):win.innerWidth;
-    rail.style.maxWidth=rect.mount?Math.max(0,right-Math.max(0,rect.left)-16)+'px':'';
+    const boundedColumn=Boolean(rect.mount||claude);
+    const right=boundedColumn?Math.min(win.innerWidth,rect.left+rect.width):win.innerWidth;
+    rail.style.maxWidth=boundedColumn?Math.max(0,right-Math.max(0,rect.left)-16)+'px':'';
     rail.classList.toggle('horizontal',false);
-    if(gemini||rect.mount)host.hidden=false; // Measure the real width after an SPA route hid the host.
+    if(gemini||claude||rect.mount)host.hidden=false; // Measure the real width after an SPA route hid the host.
     const verticalWidth=rail.offsetWidth||52;
     const safeLeft=rect.safeLeft??rect.left;
     const left=Math.max(8,rect.left+8,safeLeft+8);
     const fitsGutter=win.innerWidth>=600&&left>=Math.max(8,safeLeft+8)&&
-      left+verticalWidth+10<=Math.min(right,targetRect.left)&&targetRect.width>=200;
+      left+verticalWidth+(claude?4:10)<=Math.min(right,targetRect.left)&&targetRect.width>=200;
     const overlapsReplyMap=fitsGutter&&Array.from(doc.querySelectorAll(
       '[data-opendesk-chatgpt-mindmap="viewer"]:not(.odmm-fullscreen)'
     )).some(viewer=>{
@@ -532,14 +583,19 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
     }else{
       // At small widths, LEFT align above the composer; never jump to the right.
       // Horizontal rail scrolls; its intrinsic width must never hide every button.
-      const availableWidth=right-(rect.mount?left:8)-8;
+      const minLeft=boundedColumn?Math.max(8,left):8;
+      const availableWidth=right-minLeft-8;
       const width=rail.offsetWidth||Math.min(availableWidth,250);
       const height=rail.offsetHeight||52;
-      const top=targetRect.top-height-18;
-      if(top<Math.max(8,rect.mount?rect.top+8:0)||width>availableWidth){
+      const columnBottom=Math.min(win.innerHeight,rect.top+rect.height);
+      const claudeAnchorBottom=Math.max(targetRect.bottom,claudeFormRect?.bottom||0);
+      const placeBelowHero=claude&&columnBottom-claudeAnchorBottom>=height+24&&
+        targetRect.top>=Math.max(0,rect.top)+120;
+      const top=placeBelowHero?claudeAnchorBottom+14:targetRect.top-height-18;
+      if(top<Math.max(8,boundedColumn?rect.top+8:0)||top+height>win.innerHeight-4||width>availableWidth){
         host.hidden=true;hideTip();return;
       }
-      const alignedLeft=Math.max(rect.mount?left:8,Math.min(targetRect.left,right-width-8));
+      const alignedLeft=Math.max(minLeft,Math.min(targetRect.left,right-width-8));
       host.style.left=Math.round(alignedLeft)+'px';host.style.top=Math.round(top)+'px';
       host.style.transform='none';host.hidden=false;
     }
@@ -714,6 +770,7 @@ export function initPromptShortcuts({api=globalThis.chrome,doc=globalThis.docume
       // Use the browser's real editing command; never assign DOM draft values,
       // dispatch synthetic input events, click Send, or replace a selection.
       if(!doc.execCommand('insertText',false,insertion))throw Error('编辑器未确认插入');
+      layout();
       // Wait for a framework-controlled editor to commit or reject the DOM
       // edit before confirming. Never retry an unknown effect automatically.
       if(activeRule){

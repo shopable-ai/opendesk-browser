@@ -165,7 +165,7 @@ test('reviewed prompt rail bridge is pinned for fixed Service Worker only, never
     chunk:{fileName,modules:{[resolve(root,path)]:info}}});
   const modulePath='projects/prompt-shortcuts/trusted/rail-open.js';
   const trusted=bundle('sw.js',modulePath);
-  assert.equal(trusted.modules[0].reviewedFirstPartyBlob,'3131842ad495be96fcf26c83571f7061bc66c3d7');
+  assert.equal(trusted.modules[0].reviewedFirstPartyBlob,'e7a606d835e8d785f61b5e3b4eb9a97c46111e35');
   assert.throws(()=>bundle('sw.js','projects/prompt-shortcuts/trusted/page.js'),
     /Historical\/user\/vendor code cannot enter/);
   assert.throws(()=>bundle('scripting/user-scripts.js',modulePath),

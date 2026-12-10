@@ -24,9 +24,10 @@ async function model(){
 }
 const fixtureId=()=> 'example-123456';
 
-test('R2 builtin defaults work without saved rules on exact DeepSeek and Gemini paths',async()=>{
+test('R2 builtin defaults work without saved rules on exact Claude, DeepSeek and Gemini paths',async()=>{
   const m=await model();
   for(const [origin,pathScope,paths] of [
+    ['https://claude.ai','/',['/','/new','/new/','/chat/0b44d94e-7b61-4df8-a26a-259490b7d856','/project/0195a1b2-c3d4-7e8f-9a0b-1c2d3e4f5a6b/']],
     ['https://chat.deepseek.com','/',['/','/a/chat/s/0123-abcd','/a/chat/s/ABCDEF-123/']],
     ['https://gemini.google.com','/app',['/app','/app/','/app/chat_123-ABC']]
   ]){
@@ -56,7 +57,10 @@ test('R2 builtin defaults reject other origins and lookalike or unrelated paths'
     'http://gemini.google.com/app','https://gemini.google.com:444/app',
     'https://gemini.google.com.evil.test/app','https://gemini.google.com/',
     'https://gemini.google.com/application','https://gemini.google.com/app/id/extra',
-    'https://gemini.google.com/app//id','https://claude.ai/new'
+    'https://gemini.google.com/app//id','http://claude.ai/new','https://claude.ai:444/new',
+    'https://claude.ai.evil.test/new','https://claude.ai/chats','https://claude.ai/projects',
+    'https://claude.ai/settings','https://claude.ai/login','https://claude.ai/chat/',
+    'https://claude.ai/chat/0123-abcd/extra','https://claude.ai/project/'
   ]){
     assert.equal(m.builtinSite(url),null,url);
     assert.equal(m.siteFor(undefined,url),null,url+' cannot fall back to a default');
@@ -66,6 +70,7 @@ test('R2 builtin defaults reject other origins and lookalike or unrelated paths'
 test('R2 builtin fallback yields to longest custom path and never revives a disabled rule',async()=>{
   const m=await model();
   for(const [origin,path] of [
+    ['https://claude.ai','/chat/abcd-1234'],
     ['https://chat.deepseek.com','/a/chat/s/abcd-1234'],
     ['https://gemini.google.com','/app/abcd-1234']
   ]){
@@ -149,7 +154,8 @@ test('R1.13 ChatGPT entry: installed and enabled is sufficient without repeat si
   const args={installed:[tool],grants,enabled:{},epochs:{[PROMPT_ID]:'epoch-test'},
     url:'https://chatgpt.com/c/123'};
   assert.equal(await allowedPromptSite(args),true);
-  assert.equal(await allowedPromptSite({...args,url:'https://claude.ai/'}),false);
+  assert.equal(await allowedPromptSite({...args,url:'https://claude.ai/new'}),true);
+  assert.equal(await allowedPromptSite({...args,url:'https://claude.ai/settings'}),false);
   assert.equal(await allowedPromptSite({...args,enabled:{[PROMPT_ID]:false}}),false);
   assert.equal(await allowedPromptSite({...args,installed:[]}),false);
   assert.equal(await allowedPromptSite({...args,epochs:{[PROMPT_ID]:'other'}}),true);
@@ -180,13 +186,12 @@ test('R1.4 fixed controller only uses scoped selectors, native insertion and no 
 
 test('R1.4 provenance pins only audited trusted tool modules to exact fixed entry points',()=>{
   const fixtures=[
-    ['trusted/model.js','730496110c2ebc316eb74e1c29ac66dc74d60561'],
-    ['trusted/policy.js','4c6f608a26e0d69278c18a0afda94b3c8ce8274c'],
-    // Existing exact approval includes the restored first-party OD rail entry.
-    ['trusted/page.js','96290d6c96b957bf530c37f67bb74ddbc4b8d6fb'],
+    ['trusted/model.js','b2c3f12e1bd70d02d480d267c356f5daee3cc047'],
+    ['trusted/policy.js','6a837d85880378262b21b8e51bb18d81e52d0a90'],
+    // Existing exact approval includes the restored first-party OD rail entry and Claude layout adapter.
+    ['trusted/page.js','57468ec384062b263bec4917ff49fd96870d1b4e'],
     ['trusted/asset-contract.js','86e95bff786e52efb9089f97126542430f39a716'],
-    // Exact approval was updated by bffde8f49 after the audited asset recovery fix 3d75d1a13.
-    ['trusted/asset-host.js','b960044deb5e7d059c26d5d520f912c0b72c7b0e']
+    ['trusted/asset-host.js','8de12e8e40c083392a58e07a5cc4a45eab79c56f']
   ];
   const examined=(path,target)=>describeBundle({chunk:{fileName:target,
       modules:{[resolve(ROOT+'/'+path)]:{renderedLength:1,originalLength:1}}},
@@ -198,11 +203,11 @@ test('R1.4 provenance pins only audited trusted tool modules to exact fixed entr
   }
   for(const target of ['agents/page-relay.js','sw.js']){
     assert.equal(examined('trusted/rail-open.js',target).reviewedFirstPartyBlob,
-      '5f0184b28abe5d8e03855f9c130d45faba807d1e');
+      'e7a606d835e8d785f61b5e3b4eb9a97c46111e35');
   }
   assert.throws(()=>examined('trusted/rail-open.js','ui/sidebar-tool-host.js'),
     /Historical\/user\/vendor code cannot enter/);
-  const jump='../../programs/chatgpt-jump-top/src/conversation.js';
+  const jump='../examples/programs/chatgpt-jump-top/src/conversation.js';
   for(const target of ['agents/page-relay.js','sw.js','ui/sidebar-tool-host.js']){
     assert.throws(()=>examined(jump,target),/Historical\/user\/vendor code cannot enter/);
   }
@@ -219,7 +224,7 @@ test('R2.0 reviewed Prompt model permits only exact bytes at the two approved ta
   try{
     await mkdir(dirname(file),{recursive:true});await writeFile(file,source);
     for(const target of ['agents/page-relay.js','ui/sidebar-tool-host.js'])
-      assert.equal(examined(target).reviewedFirstPartyBlob,'730496110c2ebc316eb74e1c29ac66dc74d60561');
+      assert.equal(examined(target).reviewedFirstPartyBlob,'b2c3f12e1bd70d02d480d267c356f5daee3cc047');
     assert.throws(()=>examined('sw.js'),/Historical\/user\/vendor code cannot enter/);
     await writeFile(file,Buffer.concat([source,Buffer.from('\n// unreviewed drift\n')]));
     assert.throws(()=>examined('agents/page-relay.js'),/review and re-pin/);

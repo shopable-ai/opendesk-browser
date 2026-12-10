@@ -169,8 +169,9 @@ async function builtinPage(provider,{empty=false,custom=false}={}){
   const pkg=await createSidebarToolPackage('projects/prompt-shortcuts');
   const row=globalThis.OpenDeskPromptShortcutsModel.draft({body:'完整提示词🙂\n第二行'},null,()=> 'builtin-prompt');
   const library={schema:1,items:empty?[]:[row],settings:{webButtons:true}};
-  const f=fixture({pkg,library,grants:{}}),deepSeek=provider==='DeepSeek';
+  const f=fixture({pkg,library,grants:{}}),deepSeek=provider==='DeepSeek',claude=provider==='Claude';
   const url=deepSeek?'https://chat.deepseek.com/a/chat/s/abcd-0123':
+    claude?'https://claude.ai/chat/0b44d94e-7b61-4df8-a26a-259490b7d856':
     'https://gemini.google.com/app/chat_123';
   const decorate=node=>{
     jumpDOM(node);
@@ -186,11 +187,13 @@ async function builtinPage(provider,{empty=false,custom=false}={}){
   for(const node of [f.root,f.doc.body,f.main,f.editor])decorate(node);
   f.win.location.href=url;
   f.doc.createElement=element;
-  f.main.tagName=deepSeek?'DIV':'chat-window';
-  if(deepSeek)f.main.id='root';
+  f.main.tagName=deepSeek||claude?'DIV':'chat-window';
+  if(deepSeek||claude)f.main.id='root';
   f.main.getBoundingClientRect=()=>regionRect(0,0,1366,768);
-  const column=element('section'),message=element('div'),composer=element(deepSeek?'form':'input-area-v2');
+  const column=element(claude?'main':'section'),message=element('div'),
+    composer=element(deepSeek?'form':claude?'fieldset':'input-area-v2');
   const inputContainer=element('input-container'),dock=element('div'),queue=element('div');
+  const shellMain=element('main'),peekNav=element('nav');
   column.id='builtin-column';column.getBoundingClientRect=()=>regionRect(260,40,900,700);
   message.setAttribute('class',deepSeek?'ds-message':'model-response');
   const history=element('aside');
@@ -206,6 +209,24 @@ async function builtinPage(provider,{empty=false,custom=false}={}){
     f.editor.tagName='TEXTAREA';f.editor.isContentEditable=false;
     f.editor.setAttribute('name','search');
     f.editor.removeAttribute('contenteditable');f.editor.value='保留已有草稿🙂';
+    composer.append(f.editor);
+  }else if(claude){
+    history.setAttribute('data-app-frame-sidebar','true');
+    history.getBoundingClientRect=()=>regionRect(0,0,288,768);
+    peekNav.id='frame-peek-popover';
+    peekNav.getBoundingClientRect=()=>regionRect(-4,45,287,652);
+    history.append(peekNav);
+    shellMain.setAttribute('role','presentation');
+    shellMain.setAttribute('class','dframe-content');
+    shellMain.getBoundingClientRect=()=>regionRect(288,0,1078,0);
+    f.main.append(shellMain);
+    column.setAttribute('data-page','true');
+    column.getBoundingClientRect=()=>regionRect(288,0,1078,768);
+    composer.getBoundingClientRect=()=>regionRect(431,640,768,84);
+    f.editor.setAttribute('data-testid','chat-input');
+    f.editor.setAttribute('class','tiptap ProseMirror');
+    f.editor.getBoundingClientRect=()=>regionRect(445,652,710,24);
+    f.editor.textContent='保留已有草稿🙂';
     composer.append(f.editor);
   }else{
     dock.setAttribute('class','input-area-container');
@@ -254,8 +275,58 @@ async function builtinPage(provider,{empty=false,custom=false}={}){
   const hosts=()=>f.root.querySelectorAll('[data-opendesk-prompts]');
   const rail=()=>hosts()[0]?.shadow?.querySelector('nav');
   const openPrompts=()=>rail()?.children.filter(item=>item.className.includes('item'))||[];
-  return {...f,controller,hosts,rail,openPrompts,column,dock,queue,composer,row,library,rule,setRules,draft,selections,submissions};
+  return {...f,controller,hosts,rail,openPrompts,history,shellMain,peekNav,column,dock,queue,composer,row,library,rule,setRules,draft,selections,submissions};
 }
+
+test('Claude built-in ignores zero-height presentation main and inline edit textareas across sidebar and Artifact layouts',async()=>{
+  const f=await builtinPage('Claude');
+  try{
+    const inlineEdit=f.doc.createElement('TEXTAREA');
+    inlineEdit.setAttribute('aria-label','编辑消息');
+    inlineEdit.value='正在编辑的旧消息';
+    f.column.append(inlineEdit);
+    const staticFallback=f.doc.createElement('TEXTAREA');
+    staticFallback.id='static-composer-input';
+    staticFallback.getBoundingClientRect=()=>regionRect(0,0,0,0);
+    f.column.append(staticFallback);
+    f.events.get('resize')?.();await settle();
+    const [host]=f.hosts();
+    assert.equal(host.hidden,false);
+    assert.equal(host.style.left,'296px','docks 8px inside active conversation main beyond 288px sidebar');
+    assert.equal(f.rail().classList.contains('horizontal'),false);
+
+    // Collapsing the sidebar leaves the clipped peek nav in DOM; rail must move to 8px, not stay at 296px.
+    f.history.getBoundingClientRect=()=>regionRect(0,0,0,768);
+    f.column.getBoundingClientRect=()=>regionRect(0,0,1366,768);
+    f.composer.getBoundingClientRect=()=>regionRect(287,640,768,84);
+    f.editor.getBoundingClientRect=()=>regionRect(301,652,710,24);
+    f.events.get('resize')?.();await settle();
+    assert.equal(host.style.left,'8px');
+    assert.equal(f.rail().classList.contains('horizontal'),false);
+
+    // Narrow Artifact split-view switches to horizontal above fieldset composer and stays within chat column.
+    f.history.getBoundingClientRect=()=>regionRect(0,0,288,768);
+    f.column.getBoundingClientRect=()=>regionRect(288,0,520,768);
+    f.composer.getBoundingClientRect=()=>regionRect(304,620,488,100);
+    f.editor.getBoundingClientRect=()=>regionRect(318,648,460,24);
+    f.events.get('resize')?.();await settle();
+    assert.equal(f.rail().classList.contains('horizontal'),true);
+    assert.equal(host.style.left,'304px','horizontal rail left-aligns to fieldset inside chat column');
+    assert(Number.parseFloat(host.style.top)+52<=602,'horizontal rail clears top of fieldset composer card');
+
+    // data-mode="dark" toggles dark theme even when data-theme is "claude".
+    f.root.setAttribute('data-theme','claude');
+    f.root.setAttribute('data-mode','dark');
+    f.events.get('resize')?.();await settle();
+    assert.equal(host.classList.contains('dark'),true);
+
+    const before=f.draft();
+    f.openPrompts()[0].emit('click',{isTrusted:true});await settle();
+    assert.equal(f.draft(),before+'\n'+f.row.body);
+    assert.equal(inlineEdit.value,'正在编辑的旧消息');
+    assert.deepEqual(f.copied,[]);assert.deepEqual(f.submissions,[]);
+  }finally{f.controller.dispose();}
+});
 
 test('DeepSeek targets the named chat composer when another textarea is present',async()=>{
   const f=await builtinPage('DeepSeek');
@@ -346,7 +417,7 @@ test('DeepSeek mounts one rail in the chat column across home, conversation, and
   }finally{f.controller.dispose();}
 });
 
-for(const provider of ['DeepSeek','Gemini']){
+for(const provider of ['Claude','DeepSeek','Gemini']){
   test('R2 builtin '+provider+' preserves a nonempty textarea/Quill draft, never sends, mounts one entry',async()=>{
     const f=await builtinPage(provider);
     try{

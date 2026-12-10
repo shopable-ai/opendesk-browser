@@ -170,22 +170,25 @@ function siteFor(sites,value){
 // Fixed extension defaults, never persisted into the user's custom rules.
 function builtinSite(value){
   let url;try{url=siteUrl(value);}catch{return null;}
+  const claude=url.origin==='https://claude.ai'&&
+    /^(?:\/|\/new\/?|\/(?:chat|project)\/[A-Za-z0-9_-]+\/?)$/u.test(url.pathname);
   const deepSeek=url.origin==='https://chat.deepseek.com'&&
     /^(?:\/|\/a\/chat\/s\/[a-f0-9-]+\/?)$/iu.test(url.pathname);
   const gemini=url.origin==='https://gemini.google.com'&&
     /^\/app(?:\/[A-Za-z0-9_-]+)?\/?$/u.test(url.pathname);
-  if(!deepSeek&&!gemini)return null;
-  return {...siteRule({origin:url.origin,pathScope:deepSeek?'/':'/app',
-    containerSelector:deepSeek?'#root':'chat-window',
-    editorSelector:deepSeek?'#root textarea':'rich-textarea div.ql-editor[contenteditable="true"]'}),
-    builtin:deepSeek?'deepseek':'gemini'};
+  if(!claude&&!deepSeek&&!gemini)return null;
+  return {...siteRule({origin:url.origin,pathScope:gemini?'/app':'/',
+    containerSelector:gemini?'chat-window':'#root',
+    editorSelector:claude?'[data-testid="chat-input"][contenteditable="true"]':
+      deepSeek?'#root textarea':'rich-textarea div.ql-editor[contenteditable="true"]'}),
+    builtin:claude?'claude':deepSeek?'deepseek':'gemini'};
 }
 
 // Candidate CSS selectors are suggestions, never automatic permissions or compatibility claims.
 // The existing trusted prompt.page.check must validate them on the real page before saving.
 const SITE_HINTS=Object.freeze({
   'https://claude.ai':{
-    name:'Claude',pathScope:'/',containers:['main','[role="main"]'],
+    name:'Claude',pathScope:'/',containers:['main[data-page="true"]','#root','main','[role="main"]'],
     editors:['[data-testid="chat-input"][contenteditable="true"]',
       '[data-testid="chat-input"] div.ProseMirror[contenteditable="true"]',
       'div.ProseMirror[contenteditable="true"]']

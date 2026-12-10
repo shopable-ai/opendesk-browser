@@ -13,13 +13,13 @@ test('R2.15 fixed build admits exact reviewed rail code only in its two owners',
   const describe=(target,root=process.cwd(),input=path)=>describeBundle({root,
     chunk:{fileName:target,modules:{[resolve(root,input)]:{renderedLength:1,originalLength:1}}},lock:{packages:{}}});
   for(const target of ['sw.js','agents/page-relay.js'])
-    assert.equal(describe(target).modules[0].reviewedFirstPartyBlob,'5f0184b28abe5d8e03855f9c130d45faba807d1e');
+    assert.equal(describe(target).modules[0].reviewedFirstPartyBlob,'e7a606d835e8d785f61b5e3b4eb9a97c46111e35');
   for(const target of ['ui/sidebar-tool-host.js','ui/tool-shell.js'])
     assert.throws(()=>describe(target),/cannot enter a privileged fixed bundle/);
   for(const name of ['model.js','policy.js','page.js'])
     assert.throws(()=>describe('sw.js',process.cwd(),path.replace('rail-open.js',name)),/cannot enter a privileged fixed bundle/);
   assert.equal(describe('agents/page-relay.js',process.cwd(),path.replace('rail-open.js','page.js')).modules[0].reviewedFirstPartyBlob,
-    'cb7dcbd4733ba546c4b50790433f1b3cb4e3fd6f');
+    '27e2e9e1847e097863deaf50ab1934d367f74be5');
   const root=await realpath(await mkdtemp(join(tmpdir(),'prompt-rail-provenance-')));
   try{
     await mkdir(resolve(root,'projects/prompt-shortcuts/trusted'),{recursive:true});
@@ -37,8 +37,11 @@ const sender=()=>({id:'opendesk',frameId:0,documentLifecycle:'active',
 const message=()=>({protocol:PROMPT_RAIL_OPEN_PROTOCOL,expectedUrl:'https://chatgpt.com/c/test'});
 const reply=()=>{const received=[];return {received,respond:x=>received.push(x)};};
 
-test('Built-in site OD entry opens only the current exact DeepSeek/Gemini page',async()=>{
-  const urls=['https://chat.deepseek.com/',
+test('Built-in site OD entry opens only the current exact Claude/DeepSeek/Gemini page',async()=>{
+  const urls=['https://claude.ai/','https://claude.ai/new',
+    'https://claude.ai/chat/0b44d94e-7b61-4df8-a26a-259490b7d856',
+    'https://claude.ai/project/0195a1b2-c3d4-7e8f-9a0b-1c2d3e4f5a6b',
+    'https://chat.deepseek.com/',
     'https://chat.deepseek.com/a/chat/s/01234567-89ab-cdef',
     'https://gemini.google.com/app','https://gemini.google.com/app/01234567'];
   for(const url of urls){
@@ -51,7 +54,10 @@ test('Built-in site OD entry opens only the current exact DeepSeek/Gemini page',
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(r.received[0]?.ok,true);
   }
-  for(const url of ['https://gemini.google.com/','https://gemini.google.com/settings',
+  for(const url of ['https://claude.ai/chats','https://claude.ai/projects',
+    'https://claude.ai/settings','https://claude.ai/chat/id/extra',
+    'https://claude.ai:444/new','https://claude.ai.evil.example/new',
+    'https://gemini.google.com/','https://gemini.google.com/settings',
     'https://chat.deepseek.com/settings','https://chat.deepseek.com/a/chat/s/id/extra',
     'https://chat.deepseek.com:444/','https://user@chat.deepseek.com/',
     'https://gemini.google.com.evil.example/app']){
@@ -84,6 +90,7 @@ test('R2.15 genuine top-level ChatGPT sender opens existing Chrome panel synchro
 
 test('OD accepts a built-in SPA route while binding the click to the current tab URL',async()=>{
   for(const [documentUrl,currentUrl] of [
+    ['https://claude.ai/new','https://claude.ai/chat/0b44d94e-7b61-4df8-a26a-259490b7d856'],
     ['https://chat.deepseek.com/','https://chat.deepseek.com/a/chat/s/01234567-89ab-cdef'],
     ['https://chatgpt.com/','https://chatgpt.com/c/test'],
     ['https://gemini.google.com/app','https://gemini.google.com/app/01234567']

@@ -109,7 +109,7 @@ test('Subagent Result projection admits only three exact SW blobs and rejects ot
 
 test('A2B2A capability grant source is pinned to the original SW and trusted Side Panel only',async t=>{
   const path='projects/webflow/trusted/issue-workflow-authorization.js';
-  const pinned='cd62e8cbfc0f50c40f2477d603e207a07b66ad3a';
+  const pinned='5d33a73888655b0e053adb0638e39fcdec8698a7';
   const allowed=target=>describeBundle({chunk:{fileName:target,
     modules:{[resolve(path)]:{renderedLength:1,originalLength:1}}},
     lock:{packages:{}}});
@@ -780,7 +780,7 @@ test('Clipper connection repair is pinned exclusively to the original Sidebar Ho
 
 test('Prompt Shortcuts OD rail bridge requires its reviewed SW blob and fixed outputs',async ctx=>{
   const path='projects/prompt-shortcuts/trusted/rail-open.js';
-  const pin='3131842ad495be96fcf26c83571f7061bc66c3d7';
+  const pin='e7a606d835e8d785f61b5e3b4eb9a97c46111e35';
   const make=(target,root=process.cwd())=>describeBundle({chunk:{fileName:target,
     modules:{[resolve(root,path)]:{renderedLength:1,originalLength:1}}},root,lock:{packages:{}}});
   for(const target of ['sw.js','agents/page-relay.js'])
