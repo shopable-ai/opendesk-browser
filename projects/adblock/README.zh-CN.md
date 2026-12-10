@@ -6,6 +6,10 @@
 
 遇到新网站的漏拦广告，从[网站广告分析与过滤工作流](AD-INVESTIGATION.zh-CN.md)开始。按实测选择网络规则、元素屏蔽或播放器层实验，并记录关闭过滤后的对照结果。
 
+## 1.2.7：同步 React 侧栏回执、焦点恢复与中插文案（2026-12-11）
+
+基于当前 `src/App.jsx` 与 `src/layout.css` 重新编译生成 `dist/tool.js`、`dist/tool.css` 与 `dist/build-ready.json`，并经候选检验与原打包器晋升唯一正式包 [adblock.opendesk-tool.json](adblock.opendesk-tool.json)（`1.2.6 → 1.2.7`，`32,083` UTF-8 bytes，SHA-256：`fb3bb672f9295a88d3d2d8c08816bee1d6d9c8f91c828e3c42eedf1ee454ccb2`，能力仍为 `adblock.control`）。定向 Node 回归与同源检查通过；真实 Chrome 升级与实站播放中插拦截仍待实机验收（`trusted/` 后台规则随 Browser 本体编译生效）。
+
 ## 1.2.6 候选：切换网站后仍显示原操作回执
 
 切换网页或标签时，侧栏可立即读取新网站的状态和规则。仍在等待的写入不会重发；确认保存、替换、删除选择器或更新过滤例外后，回执标明原网站。结果未确认时保留错误，提示核对原网站。旧网页的选择和匹配结果不再显示在新文档上。
