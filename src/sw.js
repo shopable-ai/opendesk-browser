@@ -85,18 +85,18 @@ chrome.webNavigation?.onCommitted?.addListener(details => {
 });
 // Same-document URL changes retire Page-origin approvals as well. Returning to
 // the old URL may recover a read-only request, but never revives its approval.
-for(const navigationEvent of [chrome.webNavigation?.onHistoryStateUpdated,
-  chrome.webNavigation?.onReferenceFragmentUpdated])
-  navigationEvent?.addListener(details=>{
-    if(details.frameId===0){
-      swFenceEpochs.bumpTab(details.tabId);
-      foundation.then(broker=>{
-        broker.invalidateInstalledPageHistoryRoute(details);
-        return broker.authority.invalidatePageTaskSource(details);
-      })
-        .catch(error=>console.error('Page Task source lifecycle',error?.code||error?.message));
-    }
-  });
+const handleSameDocumentNavigation=details=>{
+  if(details.frameId===0){
+    swFenceEpochs.bumpTab(details.tabId);
+    foundation.then(broker=>{
+      broker.invalidateInstalledPageHistoryRoute(details);
+      return broker.authority.invalidatePageTaskSource(details);
+    })
+      .catch(error=>console.error('Page Task source lifecycle',error?.code||error?.message));
+  }
+};
+chrome.webNavigation?.onHistoryStateUpdated?.addListener(handleSameDocumentNavigation);
+chrome.webNavigation?.onReferenceFragmentUpdated?.addListener(handleSameDocumentNavigation);
 chrome.tabs?.onRemoved?.addListener(tabId => {
   swFenceEpochs.bumpTab(tabId);
   invalidateSdk('tab-removed',{tabId});
