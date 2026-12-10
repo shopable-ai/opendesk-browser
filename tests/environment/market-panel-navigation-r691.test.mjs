@@ -8,9 +8,10 @@ import {createMarketPanelNavigation,validMarketPanelNavigation,queueMarketPanelN
   marketPanelNavigationKey,MARKET_PANEL_NAV_PROTOCOL,MARKET_PANEL_NAV_TTL} from '../../src/marketplace/panel-navigation.js';
 
 const SHA='a'.repeat(64),EXT='a'.repeat(32);
+const APP_URL='chrome-extension://'+EXT+'/app.html?hostInstanceId=12345678-1234-4123-8123-123456789abc&toolId=example-app';
 const sample=(overrides={})=>createMarketPanelNavigation({windowId:7,tabId:12,
-  source:'built-in',action:'detail',toolId:'example-app',
-  sourceDocumentId:'1'.repeat(32),sourceUrl:'chrome-extension://'+EXT+'/ui/marketplace.html',
+  source:'built-in',action:'review',toolId:'example-app',
+  sourceDocumentId:'1'.repeat(32),sourceUrl:APP_URL,
   marketId:'opendesk/example-app',version:'1.0.0',sha256:SHA,
   requestId:randomUUID(),issuedAt:Date.now(),...overrides});
 function fixture(){
@@ -19,7 +20,7 @@ function fixture(){
     runtime:{id:EXT,getURL:path=>'chrome-extension://'+EXT+'/'+path,
       async getContexts(filter){events.push('contexts');api.contextFilter=filter;
         return [{contextType:'TAB',documentId:'1'.repeat(32),frameId:0,
-          documentUrl:api.runtime.getURL('ui/marketplace.html'),tabId:12,windowId:7,incognito:false}];},
+          documentUrl:APP_URL,tabId:12,windowId:7,incognito:false}];},
       onMessage:{addListener(fn){api.listener=fn;},removeListener(){}}},
     storage:{
       onChanged:{addListener:fn=>listeners.add(fn),removeListener:fn=>listeners.delete(fn)},
@@ -36,7 +37,7 @@ function fixture(){
     },
     sidePanel:{open(options){events.push('panel:'+options.windowId);return Promise.resolve();}},
     tabs:{async get(tabId){events.push('tab:'+tabId);return {id:tabId,windowId:7,
-      url:api.runtime.getURL('ui/marketplace.html'),incognito:false};}},
+      url:APP_URL,incognito:false};}},
     // Chrome does not expose extension-owned TABs through webNavigation.
     webNavigation:{async getFrame(){events.push('frame');return null;}}
   };
@@ -107,14 +108,14 @@ test('blocked editor keeps a recoverable request; explicit retry can succeed',as
     onNavigate:async()=>{calls++;return guarded?{status:'NAVIGATION_BLOCKED',message:'未保存草稿'}:{status:'APP_OPENED'};},
     onBlocked:r=>reported.push(r)});
   receiver.start(7);
-  const first=await queueMarketPanelNavigation(h.api,sample({action:'open'}));
+  const first=await queueMarketPanelNavigation(h.api,sample({source:'external',sourceUrl:'https://market.example/apps/example-app',action:'open'}));
   assert.equal((await waitMarketPanelNavigation(h.api,first,{timeoutMs:80})).status,'NAVIGATION_BLOCKED');
   assert.equal(h.values[marketPanelNavigationKey(7)].message,'未保存草稿');
   assert.equal(reported.length,1);
   await assert.rejects(queueMarketPanelNavigation(h.api,sample({action:'review'})),{code:'E_NAV_BUSY'});
   assert.equal(h.values[marketPanelNavigationKey(7)].requestId,first.requestId);
   guarded=false;
-  const second=await queueMarketPanelNavigation(h.api,sample({action:'open'}));
+  const second=await queueMarketPanelNavigation(h.api,sample({source:'external',sourceUrl:'https://market.example/apps/example-app',action:'open'}));
   assert.notEqual(second.requestId,first.requestId);
   assert.equal((await waitMarketPanelNavigation(h.api,second,{timeoutMs:80})).status,'APP_OPENED');
   assert.equal(calls,2);
@@ -186,11 +187,11 @@ test('external sender without a fragment matches only the same active document a
 });
 
 test('identical outstanding click deduplicates instead of replacing pending intent',async()=>{
-  const h=fixture(),first=sample({action:'open'});
+  const h=fixture(),first=sample({source:'external',sourceUrl:'https://market.example/apps/example-app',action:'open'});
   const a=await queueMarketPanelNavigation(h.api,first);
-  const b=await queueMarketPanelNavigation(h.api,sample({action:'open'}));
+  const b=await queueMarketPanelNavigation(h.api,sample({source:'external',sourceUrl:'https://market.example/apps/example-app',action:'open'}));
   assert.equal(a.requestId,b.requestId);
-  await assert.rejects(queueMarketPanelNavigation(h.api,sample({action:'detail'})),{code:'E_NAV_BUSY'});
+  await assert.rejects(queueMarketPanelNavigation(h.api,sample({action:'review'})),{code:'E_NAV_BUSY'});
   assert.equal(h.values[marketPanelNavigationKey(7)].requestId,first.requestId);
 });
 test('receiver never consumes another window or expired/stale locator',async()=>{
@@ -201,13 +202,12 @@ test('receiver never consumes another window or expired/stale locator',async()=>
   await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(called,0);receiver.dispose();
 });
-test('internal marketplace immediately requests Side Panel before asynchronous document validation',async()=>{
+test('trusted app page immediately requests Side Panel before asynchronous document validation',async()=>{
   const h=fixture(),receiver=createMarketPanelNavigationReceiver({api:h.api,
     onNavigate:async()=>({status:'REVIEW_REQUEST_ACCEPTED'})});
   receiver.start(7);const unregister=registerTrustedMarketNavigation(h.api);
   const source={id:EXT,frameId:0,documentId:'1'.repeat(32),documentLifecycle:'active',
-    url:h.api.runtime.getURL('ui/marketplace.html'),tab:{id:12,windowId:7,incognito:false,
-      url:h.api.runtime.getURL('ui/marketplace.html')}};
+    url:APP_URL,tab:{id:12,windowId:7,incognito:false,url:APP_URL}};
   const response=await new Promise(resolve=>h.api.listener({
     protocol:MARKET_PANEL_NAV_PROTOCOL,action:'NAVIGATE',target:'review',
     toolId:'example-app',version:'1.0.0',marketId:'opendesk/example-app',sha256:SHA
@@ -221,30 +221,9 @@ test('internal marketplace immediately requests Side Panel before asynchronous d
   unregister();receiver.dispose();
 });
 
-test('internal SPA navigation binds the current hash route while Chrome sender URL stays at the document URL',async()=>{
-  const h=fixture(),url=h.api.runtime.getURL('ui/marketplace.html'),
-    current=url+'#/apps/opendesk/example-app/versions/1.0.0';
-  h.api.tabs.get=async()=>({id:12,windowId:7,url:current,incognito:false});
-  h.api.runtime.getContexts=async filter=>{h.api.contextFilter=filter;return [{contextType:'TAB',
-    documentId:'1'.repeat(32),frameId:0,documentUrl:current,tabId:12,windowId:7,incognito:false}];};
-  const receiver=createMarketPanelNavigationReceiver({api:h.api,
-    onNavigate:async()=>({status:'REVIEW_REQUEST_ACCEPTED'})});
-  receiver.start(7);registerTrustedMarketNavigation(h.api);
-  const response=await new Promise(resolve=>h.api.listener({
-    protocol:MARKET_PANEL_NAV_PROTOCOL,action:'NAVIGATE',target:'review',
-    toolId:'example-app',version:'1.0.0',marketId:'opendesk/example-app',sha256:SHA
-  },{id:EXT,frameId:0,documentId:'1'.repeat(32),documentLifecycle:'active',
-    url,tab:{id:12,windowId:7,incognito:false,url:current}},resolve));
-  assert.equal(response.ok,true);
-  assert.equal(response.status,'REVIEW_REQUEST_ACCEPTED');
-  assert.deepEqual(h.api.contextFilter.documentUrls,[current]);
-  assert.equal(h.values[marketPanelNavigationKey(7)].sourceUrl,current);
-  receiver.dispose();
-});
-
-test('internal SPA sender and tab may differ only in fragment, never origin, path or query',async()=>{
-  const url='chrome-extension://'+EXT+'/ui/marketplace.html';
-  for(const tabUrl of [url+'?other=1',url.replace('/marketplace.html','/other.html')+'#/apps/other',
+test('trusted app navigation rejects fragments and mismatched sender/tab origin, path or query',async()=>{
+  const url=APP_URL;
+  for(const tabUrl of [url+'#review',url+'&other=1',url.replace('/app.html','/other.html'),
     url.replace(EXT,'b'.repeat(32)),undefined]){
     const h=fixture();
     registerTrustedMarketNavigation(h.api);
@@ -253,43 +232,44 @@ test('internal SPA sender and tab may differ only in fragment, never origin, pat
       toolId:'example-app',version:'1.0.0',marketId:'opendesk/example-app',sha256:SHA
     },{id:EXT,frameId:0,documentId:'1'.repeat(32),documentLifecycle:'active',
       url,tab:{id:12,windowId:7,incognito:false,url:tabUrl}},resolve));
-    assert.equal(response.ok,false);
+    assert.equal(response.ok,false,String(tabUrl));
     assert.equal(response.error.code,'E_NAV_SENDER');
     assert.equal(h.events.length,0);
     assert.deepEqual(h.values,{});
   }
 });
 
-test('internal market refuses stale or missing context before enqueueing a review',async()=>{
+test('trusted app navigation refuses stale or missing context before enqueueing a review',async()=>{
   const h=fixture();registerTrustedMarketNavigation(h.api);
   h.api.runtime.getContexts=async()=>[];
   const response=await new Promise(resolve=>h.api.listener({
     protocol:MARKET_PANEL_NAV_PROTOCOL,action:'NAVIGATE',target:'review',
     toolId:'example-app',version:'1.0.0',marketId:'opendesk/example-app',sha256:SHA
   },{id:EXT,frameId:0,documentId:'1'.repeat(32),documentLifecycle:'active',
-    url:h.api.runtime.getURL('ui/marketplace.html'),tab:{id:12,windowId:7,incognito:false,
-      url:h.api.runtime.getURL('ui/marketplace.html')}},resolve));
+    url:APP_URL,tab:{id:12,windowId:7,incognito:false,url:APP_URL}},resolve));
   assert.equal(response.ok,false);
   assert.equal(response.error.code,'E_NAV_DOCUMENT');
   assert.deepEqual(h.values,{});
 });
-test('non-market document cannot enqueue navigation or open the panel',async()=>{
-  const h=fixture();registerTrustedMarketNavigation(h.api);
-  const response=await new Promise(resolve=>h.api.listener({protocol:MARKET_PANEL_NAV_PROTOCOL,
-    action:'NAVIGATE',target:'open',toolId:'example-app',version:'1.0.0',
-    marketId:'opendesk/example-app',sha256:SHA},
-    {id:EXT,frameId:0,url:h.api.runtime.getURL('ui/other.html'),tab:{id:12,windowId:7}},resolve));
-  assert.equal(response.ok,false);assert.equal(response.error.code,'E_NAV_SENDER');
-  assert.equal(h.events.length,0);assert.equal(Object.keys(h.values).length,0);
+test('retired marketplace and other non-app documents cannot enqueue navigation or open the panel',async()=>{
+  for(const badUrl of ['ui/other.html','ui/marketplace.html']){
+    const h=fixture();registerTrustedMarketNavigation(h.api);
+    const full=h.api.runtime.getURL(badUrl);
+    const response=await new Promise(resolve=>h.api.listener({protocol:MARKET_PANEL_NAV_PROTOCOL,
+      action:'NAVIGATE',target:'review',toolId:'example-app',version:'1.0.0',
+      marketId:'opendesk/example-app',sha256:SHA},
+      {id:EXT,frameId:0,documentId:'1'.repeat(32),documentLifecycle:'active',
+        url:full,tab:{id:12,windowId:7,incognito:false,url:full}},resolve));
+    assert.equal(response.ok,false,badUrl);assert.equal(response.error.code,'E_NAV_SENDER');
+    assert.equal(h.events.length,0);assert.equal(Object.keys(h.values).length,0);
+  }
 });
 test('production single-app entry points do not create tool tabs or bypass confirmed routing',async()=>{
-  const [page,external,center,client,shell]=await Promise.all([
-    readFile('src/marketplace/page.js','utf8'),readFile('src/marketplace/external.js','utf8'),
+  const [external,center,client,shell]=await Promise.all([
+    readFile('src/marketplace/external.js','utf8'),
     readFile('src/ui/extension-center.js','utf8'),readFile('src/market-site/client.js','utf8'),
     readFile('src/ui/tool-shell.js','utf8')]);
-  assert.doesNotMatch(page,/toolPageHref\(/);
   assert.doesNotMatch(external,/toolPageHref\(/);
-  assert.match(page,/navigatePanel\('review',app\)/);
   assert.match(external,/loadMarketReleaseDescriptor\(request\.subject/);
   assert.match(external,/storedSource\?\.sha256!==release\.sha256/);
   assert.match(center,/sidebarTools\.openOfficialReview\(selected\.release\.toolId\)/);

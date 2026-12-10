@@ -68,11 +68,12 @@ src/libs/
 
 ## 已保存程序的升级阻断
 
-- Page Candidate 验证回执保存 `builtinAbi`、`builtinCatalogSha256`、`builtinBundleSha256`。安装、恢复、授权与自动执行时，先逐项校验当前包的资源哈希，再比较保存的运行时身份。仅接受完全匹配的身份以及 `src/libs/identity.js` 中已审查的具体等效指纹。缺失身份或未经审查的运行时变化会暂停执行。
-- Page CORE 构建仅打入默认 Page 库的版本和方法声明。可选库及许可证等作者元数据的变更不再改写该执行文件。已声明的可选库继续按各自的资源哈希和验证回执校验。
-- Controller 每次准备运行时，在可信持久 run 记录保存 `builtinAbi`。Task Candidate 必须用带当前 ABI、真实完成回执、匹配 sourceHash 的 Controller run 完成验证，随后将 ABI 写入验证记录；旧运行/旧候选不能继续启用、安装或执行，返回 `E_BUILTIN_VERSION_UNAVAILABLE`。
-- 不会静默重写老 Task/Page Candidate 的不可变验证回执；通过新版本重新验证后才允许安装。普通草稿继续由当前已审核扩展包的库加载器提供零配置库。
-- 以上是本次实现的 source/Node 回归合同；升级后的真实用户 Chrome 长期存量数据、跨版本离线重启仍需独立原生验收。
+- Page 与 Task Candidate、安装记录均持久化保存 `builtinAbi`、`builtinCatalogSha256`、`builtinBundleSha256`。当前扩展包内文件防篡改完整性由 `src/libs/loader.js` 按当前包 `libs/builtin-resources.json`（含 `manifest.catalogSha256`、逐文件字节/SHA-256 与 vendor 固定 SHA）保证，并在编译执行处再次复核源码摘要。
+- 跨扩展版本运行时兼容准入（`src/libs/identity.js` 的 `assertPageBuiltinIdentity` 与 `assertControllerBuiltinIdentity`）统一按显式破坏性契约 `BUILTIN_ABI` 控制，强制校验并保留 64 位 `catalogSha256` 与 `bundleSha256` 审计字段，不再依赖静态编译哈希白名单或全量 Catalog 哈希配对表阻断常规版本重编译、新增不相关可选库或升级打包器；若新版本对破坏性默认运行契约发生变更，必须提升 `BUILTIN_ABI`（由 `scripts/verify-builtin-upgrade.mjs` 默认契约锁强制保证），旧 ABI 下的已保存程序将被拒绝并要求重新验证。同一安装快照（`describeFrozenMaterial`）与同会话校验/入队（`verifyTaskCandidate`、`preparation`/重复运行）继续强制严格 `assertBuiltinIdentity`。
+- Page CORE 构建仅打入默认 Page 库的版本和方法声明。可选库及许可证等作者元数据的变更不再改写该执行文件。已声明的可选库继续按当前包固定清单与回执声明校验，不再因 WXT/Vite 重编译可选 npm 库字节而永久暂停既有安装。
+- Controller 每次准备运行时，在可信持久 run 记录保存 `builtinAbi`。Task Candidate 必须用带当前 ABI、真实完成回执、匹配 sourceHash 的 Controller run 完成验证；破坏性 ABI 升级后旧运行/旧候选不能继续启用、安装或执行，返回 `E_BUILTIN_VERSION_UNAVAILABLE` 并走显式重验与同版本重装恢复链。
+- 不会静默重写老 Task/Page Candidate 的不可变验证回执。构建与打包门禁 `scripts/verify-builtin-upgrade.mjs`（已接入 `check` / `verify` / `pack` / `cws:package -- --baseline`）在出包前自动锁定默认 ABI 契约，并复测历史版本 blocked Page 记录自愈恢复及历史 Task 准入。
+- 以上是本次实现的 source/Node 回归与发版门禁合同；升级后的真实用户 Chrome 长期存量数据、跨版本原位重启恢复仍需同候选原生验收。
 
 ## 验收边界
 

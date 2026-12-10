@@ -286,7 +286,11 @@ npm run verify
 npm test
 npm run pack
 npm run pack:dev
+node scripts/verify-builtin-upgrade.mjs dist/production [--baseline <上一商店.zip>]
 ```
+
+- **当前包防篡改 vs 跨版本准入职责边界**：`src/libs/loader.js` 与 `verify-package.mjs` 按当前扩展包的 `libs/builtin-resources.json`（含 `manifest.catalogSha256` 与逐文件 SHA-256）校验运行文件防篡改；`src/libs/identity.js` 的 `assertPageBuiltinIdentity` / `assertControllerBuiltinIdentity` 则作为跨扩展版本运行时兼容性门禁，统一仅按破坏性 `BUILTIN_ABI` 准入并强制保留 64 位 `catalogSha256` / `bundleSha256` 取证字段（零硬编码哈希白名单），彻底消除每次重编译 `page-core.js` / `worker-runtime.js` 或新增不相关可选库导致老用户升级报 `E_BUILTIN_VERSION_UNAVAILABLE` / `E_PAGE_ENVIRONMENT` 的风险。同快照 `page-installed-v1` 与 `page-candidate-v1` 一致性及同会话运行/校验绑定继续使用严格 `assertBuiltinIdentity`。
+- **自动化升级门禁（`scripts/verify-builtin-upgrade.mjs`）**：已接入 `npm run check`、`npm run verify`、`npm run pack` 与 `npm run cws:package -- --baseline`。源码阶段锁定 `BUILTIN_ABI` 默认库契约，打包阶段用当前构建出的真实 Page / Worker 运行时复测历史 `2.0.8`、`2.0.9_0` 及上一商店 ZIP 的 Page `reconcile()` 自愈与 Task `assertInstalledTask` 准入，不通过直接阻断出包。
 
 当前固定入口集合由 `scripts/build-contract.mjs` 的 `PACKAGE_ENTRIES`、`FIXED_OUTPUTS` 唯一定义；历史 19/20 个入口的数字已过时，脚本和测试须随真实入口变更同步核对。现行 `BUILD_POLICY`：**生产 SW 1 MiB 硬限、512 KiB 复核线；其他独立固定 JS 512 KiB 硬限、320 KiB 复核线；开发 SW 1.5 MiB**。此数值是仓库工程约束而不是 Chrome 平台强制上限；历史 327680 B 合同已被后续构建策略替代。单独按需库超限时应先精简依赖、确认模块溯源和拆分是否可行，确需提高某一类资源上限必须**同步调整加载器、manifest 校验、固定包验证、测试和文档**，不能仅修改一个 WXT 常量获得 PASS。所有体积调整均不允许扩大 Chrome 权限或放宽 CSP/供应链校验。Node CI/ZIP 结果和同包 Mac Chrome 结果分别记录；Chrome 未核验时为 `NATIVE_UNVERIFIED`。
 

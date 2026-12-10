@@ -44,10 +44,6 @@ export function validateMarketMessage(value){
   return {protocol:MARKET_INTENT_PROTOCOL,action:value.action,intentId:value.intentId,
     subject:validateMarketSubject(value.subject)};
 }
-export const marketSubjectRoute=subject=>subject.kind==='app'?
-  '#/apps/'+subject.marketId+'/versions/'+subject.version:
-  '#/collections/'+subject.collectionId+'/revisions/'+subject.revision;
-export const marketReviewURL=(api,reviewId,subject)=>api.runtime.getURL(subject?.kind==='app'?'ui/market-install.html':'ui/marketplace.html')+'?intent='+reviewId;
 export function readMarketIntentStore(value){
   if(value===undefined)return {schema:'opendesk.market.intents.v1',intents:[],requests:[]};
   if(!fields(value,['schema','intents','requests'])||value.schema!==MARKET_INTENTS_STORE||

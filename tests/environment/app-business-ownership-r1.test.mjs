@@ -36,8 +36,8 @@ test('R1.3 fixed bundle accepts only audited app-owned blobs in approved Chrome 
   const approved=[
     ['projects/web-markdown-clipper/trusted/page.js','agents/page-relay.js'],
     ['examples/shared/markdown/convert.js','agents/page-relay.js'],
-    ['projects/web-markdown-clipper/trusted/policy.js','ui/marketplace.js'],
-    ['projects/reading-toc/trusted/policy.js','ui/marketplace.js'],
+    ['projects/web-markdown-clipper/trusted/policy.js','ui/tool-shell.js'],
+    ['projects/reading-toc/trusted/policy.js','ui/tool-shell.js'],
     ['projects/reading-toc/trusted/locales.generated.js','ui/tool-shell.js']
   ];
   const check=(name,target)=>describeBundle({chunk:{fileName:target,modules:{

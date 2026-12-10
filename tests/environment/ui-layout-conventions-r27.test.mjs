@@ -44,16 +44,15 @@ test('R27 Side Panel base controls consume spacing tokens, not unrelated one-off
 });
 
 test('R27 each trusted page uses only its appropriate stylesheet and sandbox stays independent',async()=>{
-  const [sidebar,workspace,settings,market,sandbox,notes]=await Promise.all([
+  const [sidebar,workspace,settings,sandbox,notes]=await Promise.all([
     renderSidebarFixture(),read('src/native-agent/workspace.html'),
-    read('src/native-agent/settings.html'),read('src/marketplace/marketplace.html'),
+    read('src/native-agent/settings.html'),
     read('src/sidebar-tools/sandbox.html'),read('projects/quick-notes/src/style.css')
   ]);
   assert.match(sidebar,/href="ui\/design-tokens\.css"><link rel="stylesheet" href="ui\/design-system\.css"/);
   assert.match(workspace,/href="workspace\.css"/);
   assert.doesNotMatch(workspace,/<link[^>]+design-tokens\.css/,'Workspace tokens are inlined at build time');
   assert.match(settings,/href="\.\.\/ui\/design-tokens\.css"/);
-  assert.match(market,/href="design-tokens\.css"/);
   assert.match(sandbox,/default-src 'none'/);
   assert.doesNotMatch(sandbox,/tailwind|design-system\.css|design-tokens\.css/i);
   assert.match(notes,/^\/\* @opendesk-shared-design \*\//);

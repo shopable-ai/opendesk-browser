@@ -29,7 +29,7 @@ const pins={
 const contract='trusted/account-contract.js';
 const contractTargets=[
   'sw.js','ui/tool-shell.js','ui/stay-focus-controls.js','ui/sidebar-tool-host.js',
-  'ui/marketplace.js','marketplace/market-host.js','knowledge/knowledge-host.js',
+  'marketplace/market-host.js','knowledge/knowledge-host.js',
   'platform/context-menus.js','sidebar-tools/preinstall-intent.js'
 ];
 const allowedTargets=name=>name===contract?contractTargets:

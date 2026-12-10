@@ -205,3 +205,43 @@
 - [同候选报告与逐项剩余范围](SDK-HOST-RECONCILIATION-20261203.zh-CN.md)、[证据文件SHA索引](../../../work/sdk-graydove-final-20261204/evidence-index.json)、[83项操作账本](../../../work/sdk-graydove-final-20261204/candidate-operation-evidence.json)。源码/模块构建83、有界Node23、代表Native6分列，不能称全量Native或P0全部验收完成。
 - 没有生成cws-release.json。可选原生菜单/权限拒绝与撤回、指纹成功控制及撤权全流程、完整消费者/Document/epoch/并发租户矩阵、商店ID原位升级和Chrome138/稳定版均NOT_TESTED；完整敏感权限发行审查与商店放行未完成。旧d86…菜单反馈失败继续保留。本轮不上传、不发布、不开展全量正式验收。
 - 本轮CFT/Profile和fixture服务已关闭；日常watcher PID66940与root输出/依赖未由本轮覆盖。证据文档提交不改变上述构建源码和ZIP身份。§9旧源码缺发行入口的诊断为历史状态，本候选已包含该入口；相关CI workflow并行草案仍缺匹配host-tool材料，不宣称CI已接通。
+
+
+## 11. 2026-12-11 线上 `2.0.8 -> 2.0.9_0` 跨版本升级 `E_BUILTIN_VERSION_UNAVAILABLE` 根因分析与架构治本
+
+### 线上真实回归事实
+
+- 对 EGO 浏览器从商店安装的 GrayDove `2.0.9_0`（扩展 ID `nclbdhaenlgemeljnnieohoaneebplod`，12 月 7 日构建）取证确认：
+  - 老用户从 `2.0.8` 原位升级后，IndexedDB `frameworkKV -> page-installed-v1` 保存的 `USER_SCRIPT` 组合哈希为 `bundleSha256 = cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad`。
+  - 商店下发 `2.0.9_0` 实际编译产出的 `USER_SCRIPT` 组合哈希为 `bundleSha256 = b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246`（由提交 `789c8c93` 在 `src/libs/catalog.js` 加入 `fingerprintjs` 时影响当时尚未剥离 Catalog 依赖的 `page-core.js` 编译字节所致）。
+  - 商店实际发布的 `2.0.9_0/sw.js` 构建时仅含早期开发版两条哈希（`332a2166... <-> 302fde4f...`），漏掉了后续才在 `src/libs/identity.js` 补上的 `productionPageBundles` 白名单，导致所有老用户升级时在 `onInstalled(update)` / 启动 `installedPages.reconcile()` 校验失败并报错 `E_BUILTIN_VERSION_UNAVAILABLE`，被撤销 `chrome.userScripts` 注册、标记 `nativeState: "blocked"`（`authorization.status` 仍为 `"active"`），直接影响 `AI New Chat`、`阅读目录`、`AI 对话滚动导航` 等内置页面扩展。
+- **为何全新安装 `2.0.9_0` 未复现**：全新安装直接在当前版本下写入 `b646b9a2...` 候选记录并立即与当前包自洽匹配；只有存在跨版本历史持久化 `page-installed-v1` / `page-candidate-v1` 的老用户原位升级才会走历史记录比对路径并踩坑。
+
+### 架构根治与发版硬门禁
+
+- **架构拆分（`src/libs/identity.js`、`installed-programs.js`、`tasks/service.js`、`controller-methods.js`、`sandbox/controller.js`）**：明确分离三层边界，实现 `src/libs/identity.js` **零硬编码历史哈希表**：
+  1. **当前扩展包内防篡改完整性**：继续由 `src/libs/loader.js` 对照当前包唯一 `libs/builtin-resources.json`（含 `abi`、`manifest.catalogSha256 === digest(BUILTIN_RUNTIME_CATALOG)` 与逐文件字节/SHA-256、固定 vendor SHA-256）保证，并在执行编译期由 `compileLockedPageSource` 复核源码摘要（不匹配仍报 `E_BUILTIN_HASH`）。
+  2. **跨扩展版本运行时兼容性准入（Page 与 Controller / Task 双世界统一）**：`assertPageBuiltinIdentity` / `assertControllerBuiltinIdentity`（共走 `assertCompatibleBuiltinIdentity`）彻底移除易漏维护的静态 `bundleSha256` 白名单与 `compatiblePageCatalogPairs` 清单哈希配对表，仅按显式破坏性契约 `BUILTIN_ABI` 准入，同时强制校验并保留 64 位 `catalogSha256`、`bundleSha256` 取证字段；`installed-programs.js` 的 `verifiedEnvironment` 与可选库核验不再因新增不相关可选库或 WXT/Vite 重编译可选 npm 库而触发 `E_PAGE_ENVIRONMENT` 永久 `suspended`。这样常规版本升级、编译 `page-core.js` / `worker-runtime.js`（历史 `2.0.8` Worker `0d9546d5...` -> `2.0.9_0` `f75e6d97...`）、新增可选库均不再阻断已安装 Page 扩展与已安装 Task / 定时任务 / 云控任务 / App Controller。
+  3. **同快照与同会话严格绑定**：`describeFrozenMaterial`（`row.builtinIdentity === candidate.builtinIdentity`）、`verifyTaskCandidate`（新运行回执与结果绑定当前实例）、`startControllerRun`（同会话 preparation 与幂等重复入队）继续使用严格 `assertBuiltinIdentity`。
+- **升级自愈测试与自动化发版门禁（`scripts/verify-builtin-upgrade.mjs`）**：
+  - 接入 `npm run check`（`verifyBuiltinSourceUpgradeContract`）：锁定 `opendesk-builtins.v10` 默认运行时语义契约（`bootstrapSha256` + `lodash@4.18.1` / `dayjs@1.11.23` / `myUtils@1.0.0`），防止未升 `BUILTIN_ABI` 却破坏默认库；同时校验历史 `2.0.8` / `2.0.9_0` Page 与 Worker 基线兼容。
+  - 接入 `npm run verify`、`npm run pack`、`npm run cws:package -- --baseline <上一商店.zip>`（`verifyPackageBuiltinUpgrade`）：直接加载构建产物真实 `libs/builtin-resources.json` 与 Page / Worker 运行时资产，对历史 `2.0.8`（Page `cd21c859...` / Worker `0d9546d5...`）、`2.0.9_0`（Page `b646b9a2...` / Worker `f75e6d97...`）及 `--baseline` ZIP 实测 Page `reconcile()` 自愈恢复 `registered` 及 Task `assertInstalledTask` 准入，不通过直接失败阻断出包。
+- **待做实机验收**：本轮改动提供了 Page 与 Controller/Task 全链条代码根治与 Node/构建包门禁；下一发版候选产出标准 ZIP 后，仍须在真实 Chrome / EGO 浏览器保留老版本（`2.0.8` / `2.0.9_0`）配置原位覆盖升级，确认真实内置页面扩展与已安装任务均自愈恢复并正常执行。
+
+
+## 12. 2026-12-11 全链路跨版本升级隐患深度排查与门禁扩充
+
+- **伴生页面自愈与防误删修复（`src/scripting/user-scripts/installed-programs.js`）**：
+  - 修复 `synchronizeAppPages` 两处跨版本/恢复盲区：
+    1. 对已安装且有效匹配的停用父应用伴生页（`assertAppParent` 通过、`enabled: false`、`authorization.status: "disabled"`），若因历史 `E_USER_SCRIPTS_UNAVAILABLE` / `E_USER_SCRIPTS_NATIVE` / `E_BUILTIN_VERSION_UNAVAILABLE` 处于 `nativeState: "blocked"`，此前要求 `nativeState === "disabled" && !previous.error`，导致用户重新开启 Chrome「允许用户脚本」开关或升级后同步时被误删除；现已允许结合实时 Chrome 无残留脚本确认（`!scripts.length`）保留该停用授权并交由后续 `reconcile()` 清错复原，同时保持存在残留脚本或父应用 `installEpoch` 轮转时仍按 `E_APP_PAGE_OWNER` 强制退役的原有安全边界。
+    2. 对非 `E_APP_PAGE_OWNER` 的存储读异常不再吞错直接删行（与 `waiting-user-scripts` 分支对齐，仅父应用失配才退役）；且当有效停用父应用遭遇 `getScripts` 暂不可用时仅上报 `revocationPending`/`cleanupPending` 而不再旋转或删除记录。
+  - 修复 `verifyAppPage` 对同类的有效停用阻塞伴生页（`!scripts.length`）在 `reconcile()` 尚未运行前点击启用的误报阻断；同步保留并发并行会话对 `reconcileOne` 中 `userScriptsSwitchOff` 在 `active(row)` 前判定的修正（保障无 `authorization` 的遗留迁移路径不被破坏）。
+- **其余全链路只读核查结论（确认安全或已有契约覆盖）**：
+  - **固定框架与供应商二进制（`PAGE_FRAMEWORK_RUNTIMES`、`JQUERY_371`、`E_PAGE_ENVIRONMENT`）**：React 19.2.0 / Vue 3.5.22 与 jQuery 3.7.1 属于仓库冻结的静态 vendor 产物，常规 WXT/Vite 构建不会改变其 SHA-256；`verifiedEnvironment` 锁定其摘要及 `reconcileOne` 对 `E_PAGE_ENVIRONMENT` 挂起 `suspended` 属于 `page-installed-programs.test.mjs` 明确测试的防篡改边界，保持不变。
+  - **官方目录升级与 `reading-toc` / `stay-focus` 兼容迁移**：扩展升版时 `preinstall-intent` 返回 `skipped-existing` 保留用户既有工具，`SIDEBAR_TOOL_STORE` 原包哈希与 `installEpoch` 不随内置目录新版号失效，不触发 `E_APP_PAGE_OWNER`；`tasks/service.js` 的 `identityCurrent` / `runtimeCurrent` 与 `app-controller-contract.js` / `controller-methods.js` 均已走 `assertControllerBuiltinIdentity`。
+  - **持久化协议与调度/云控**：`CONTRACT_HASH` 与 `sidebarToolPackageContractHash` 仅作同扩展实例实时握手校验，不跨版本锁死存量记录；IndexedDB `v1/v2/v3` 升级沿用 `idb.js` 事务备份保护；`schedule-repository.js` 与 `cloud-control/service.js` 不持有脆弱运行库摘要锁。
+- **门禁扩充（`scripts/verify-builtin-upgrade.mjs` & `tests/environment/builtin-upgrade-gate.test.mjs`）**：
+  - `verifyPackageBuiltinUpgrade` 现针对全部历史 Page/Worker 基线与 `--baseline` ZIP 实测 4 类跨版本自愈与准入链路：独立 Page 阻塞自愈、`appOwner` Companion（启用态 `blocked + E_BUILTIN_VERSION_UNAVAILABLE` 与停用态 `blocked + E_USER_SCRIPTS_UNAVAILABLE`）经 `synchronizeAppPages() + reconcile()` 自愈、带 `@opendesk-lib`（单库 `cheerio` 及多库 `axios + js-cookie` 在历史摘要不同条件下）Page 自愈，以及带 `appController` 的 Sidebar Tool 准入。
+  - 单元测试补充覆盖 `waiting-user-scripts` 升级恢复、停用阻塞伴生页开关关/开恢复及 epoch 撤销边界、内置官方目录升版不触发 `E_APP_PAGE_OWNER`，以及 ABI 越界与单库回执扩权拒绝边界。
+- **现有本地构建产物核查说明（不干扰后台 `dev.mjs` watcher）**：
+  - 已核实磁盘既有 `dist/production` 建于 `Dec 10 13:09`（当时含旧入口 `ui/marketplace.js` 与旧 `prompt-shortcuts 1.1.28`，而源码 `projects/prompt-shortcuts/tool.config.json` 为 `1.1.30`、`prompt-shortcuts.opendesk-tool.json` 为 `1.1.29`），且后台 `scripts/dev.mjs` 通过 `.wxt/development.lock` 与端口 `127.0.0.1:43120` 独占 `.wxt/public` 与 `dist/development`。因此直接校验既有目录会因已移除 `ui/marketplace.js` 或 dev `development-update.json` 报错，正式发版需先在原终端停止 `dev.mjs` 后再执行 `npm run build && npm run verify && npm run cws:package -- --baseline <上一商店.zip>`。

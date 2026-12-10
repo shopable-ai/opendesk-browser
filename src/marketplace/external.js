@@ -1,5 +1,5 @@
 import {MARKET_INTENT_PROTOCOL,MARKET_INTENTS_STORE,MARKET_INTENT_TTL,MARKET_INTENT_CAPACITY,
-  marketError,validateMarketMessage,readMarketIntentStore,marketReviewURL,withMarketIntentLock,validateMarketSubject,marketIntentUnresolved,validateMarketPanelSource} from './intent.js';
+  marketError,validateMarketMessage,readMarketIntentStore,withMarketIntentLock,validateMarketSubject,marketIntentUnresolved,validateMarketPanelSource} from './intent.js';
 import {MARKET_OPERATIONS_STORE,MARKET_PROVENANCE_STORE} from '../ui/sidebar-tools/installation.js';
 import {MARKET_BATCH_STORE,marketBatchUnresolved,readMarketBatch} from './batch.js';
 import {sameStorageValue} from '../ui/sidebar-tools/storage-state.js';
@@ -135,6 +135,8 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       if(intent.subject.kind==='collection'&&status.installation==='review'&&intent.tabId!==null&&!(await api.tabs.query({})).some(tab=>tab.id===intent.tabId))status.installation='cancelled';
       return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status:'INSTALL_STATUS',intentId:request.intentId,...status};
     }
+    if(request.action==='OPEN_INSTALL_REVIEW'&&request.subject.kind!=='app')
+      throw marketError('E_INTENT_FIELDS','不再支持整套批量安装，请在应用商店逐个安装所需应用。');
     if(request.action==='OPEN_INSTALL_REVIEW'&&!intent){
       // Repeated user initiation focuses the original transaction, including
       // historical pageReview/consumed records. It never creates a replacement
@@ -145,6 +147,8 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
           row.expiresAt>time&&(!row.panelTarget||row.panelTarget.tabId===sender.tab.id&&row.panelTarget.documentId===sender.documentId)&&
           (row.subject.kind==='app'||row.tabId===null||tabs.some(tab=>tab.id===row.tabId))));
     }
+    if(request.action==='OPEN_INSTALL_REVIEW'&&request.subject.kind!=='app')
+      throw marketError('E_INTENT_FIELDS','不再支持整套批量安装，请在应用商店逐个安装所需应用。');
     if(request.action==='OPEN_INSTALL_REVIEW'&&!intent){
       if(state.intents.length>=MARKET_INTENT_CAPACITY)throw marketError('E_INTENT_CAPACITY','待审阅请求已达上限，请完成审阅或稍后再试。');
       const recent=state.intents.filter(row=>row.createdAt>time-60000);
@@ -165,30 +169,17 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
     if(request.action==='PROBE')return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status:'CONNECTED'};
     if(intent.cancelledAt!=null||intent.pageReview?.cancelledAt!=null)
       throw marketError('E_INTENT_CANCELLED','此安装已取消，请重新发起审阅。');
-    if(intent.subject.kind==='app'){
-      // The native click opens presentation before async IO drops activation.
-      // Approval still requires the complete live source and panel checks.
-      await validateMarketSender(api,sender,config);
-      let opened=true;
-      if(panelOpening)opened=await panelOpening;
-      else try{await api.sidePanel.open({windowId:intent.panelTarget.windowId});}catch{opened=false;}
-      const visible=opened&&await hasMarketPanelContext(api,intent.panelTarget.windowId);
-      if(visible){intent.phase='opened';await persist(state);}
-      return {ok:true,protocol:MARKET_INTENT_PROTOCOL,
-        status:!opened?'PANEL_REQUIRED':visible?'REVIEW_OPENED':'REVIEW_PENDING',intentId:intent.intentId,
-        ...(!opened?{message:'请点击 Chrome 工具栏中的 OpenDesk 图标打开侧边栏，继续审阅原安装请求。'}:{})};
-    }
-    const url=marketReviewURL(api,intent.reviewId,intent.subject);
-    const tabs=await api.tabs.query({});
-    let tab=tabs.find(item=>!item.incognito&&(item.url===url||item.pendingUrl===url));
-    try{
-      if(tab){await api.tabs.update(tab.id,{active:true});await api.windows.update(tab.windowId,{focused:true});}
-      else tab=await api.tabs.create({url,active:true});
-      if(!Number.isSafeInteger(tab?.id))throw Error('Missing created tab identity');
-      intent.tabId=tab.id;intent.phase='opened';await persist(state);
-    }catch{throw marketError('E_HANDOFF_UNKNOWN','审阅交接结果待核对。请查看已打开的 OpenDesk 标签页，或用同一请求重试连接。');}
-    // This says nothing about the installed registry, permissions, or tool data.
-    return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status:'REVIEW_OPENED',intentId:intent.intentId};
+    // The native click opens presentation before async IO drops activation.
+    // Approval still requires the complete live source and panel checks.
+    await validateMarketSender(api,sender,config);
+    let opened=true;
+    if(panelOpening)opened=await panelOpening;
+    else try{await api.sidePanel.open({windowId:intent.panelTarget.windowId});}catch{opened=false;}
+    const visible=opened&&await hasMarketPanelContext(api,intent.panelTarget.windowId);
+    if(visible){intent.phase='opened';await persist(state);}
+    return {ok:true,protocol:MARKET_INTENT_PROTOCOL,
+      status:!opened?'PANEL_REQUIRED':visible?'REVIEW_OPENED':'REVIEW_PENDING',intentId:intent.intentId,
+      ...(!opened?{message:'请点击 Chrome 工具栏中的 OpenDesk 图标打开侧边栏，继续审阅原安装请求。'}:{})};
   }
   async function persist(state){
     try{

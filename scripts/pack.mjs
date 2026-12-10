@@ -12,7 +12,8 @@ if (!['production', 'development'].includes(mode)) throw new Error('Invalid mode
 const edition = resolveBrowserEdition();
 const label = editionOutputName(mode, edition);
 const dist = join('dist', label);
-const report = await verifyPackage(dist, {mode});
+const baselineArchive = process.env.OPENDESK_UPGRADE_BASELINE_ZIP || undefined;
+const report = await verifyPackage(dist, {mode, baselineArchive});
 if (report.edition !== edition) throw new Error('Requested edition differs from package identity');
 const outputDir = process.env.OPENDESK_PACKAGE_OUTPUT_DIR || 'artifacts';
 const evidenceDir = process.env.OPENDESK_PACKAGE_EVIDENCE_DIR || 'docs/framework/evidence/wxt/packages';
@@ -32,7 +33,7 @@ try {
       JSON.stringify(zip.builtinResources) !== JSON.stringify(report.builtinResources)) {
     throw new Error('Final ZIP bytes or built-in resource manifest differ from the verified package');
   }
-  const receipt = {status: 'passed', mode, edition, packageHash, zipSha256: zip.zipSha256, bytes: zip.bytes, fingerprintjs};
+  const receipt = {status: 'passed', mode, edition, packageHash, zipSha256: zip.zipSha256, bytes: zip.bytes, fingerprintjs, builtinUpgrade: report.builtinUpgrade};
   const packName = 'pack-' + label + '.json';
   await mkdir(evidenceDir, {recursive: true});
   const evidenceStaging = await mkdtemp(join(evidenceDir, '.pack-'));

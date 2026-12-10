@@ -23,7 +23,7 @@ npm run cws:package -- --commit "$release_commit" --host-tool "$host_tool" --out
   --baseline "$previous_zip" --baseline-sha256 "$previous_sha" 2>&1 | tee "$out.log"
 ```
 
-命令对最终 ZIP 执行可读性、CRC、逐文件大小及 SHA-256 比对，并校验构建和打包回执。打包器和商店入口都会从最终 ZIP 核对 FingerprintJS 脚本、MIT 许可的锁定哈希和内置资源清单，并把两项归档身份写入打包和交付回执。来源与升级步骤见 [FingerprintJS 维护说明](../../../src/libs/README.md)。`$out/cws-scope.json` 记录实际 ZIP 与上一份送审包的新增、删除、内容变化，以及 Manifest、edition 和市场渠道差异。发行范围指纹覆盖全部 ZIP 路径和除版本号外的 Manifest 字段，也覆盖 edition、市场渠道、内置工具权限与安装策略、页面匹配规则和任务站点权限。文件内容变化在范围报告列出，并由最终 ZIP SHA-256 与构建证据逐一绑定。出包回执另有门禁文件指纹，发布、CI 和交付校验入口均要求门禁文件与选定提交中的原始字节一致。交付校验还核对选定提交的库锁，以及实际 ZIP 内脚本和 MIT 许可的身份。
+命令对最终 ZIP 执行可读性、CRC、逐文件大小及 SHA-256 比对，并校验构建和打包回执。`pack` / `verify` / `cws:package -- --baseline "$previous_zip"` 同时执行内置运行时跨版本升级自愈门禁（`scripts/verify-builtin-upgrade.mjs`）：锁定 `BUILTIN_ABI` 默认库语义契约（`bootstrapSha256`、`lodash`/`dayjs`/`myUtils`），读取当前包的 `libs/builtin-resources.json` 与 Page / Worker 双世界运行时资产，对照已归档历史身份（含 `2.0.8` Page `cd21c859...` / Worker `0d9546d5...`、`2.0.9_0` Page `b646b9a2...` / Worker `f75e6d97...`）及 `--baseline` 传入的上一商店 ZIP 实际运行时身份，验证历史 `E_BUILTIN_VERSION_UNAVAILABLE` blocked Page 记录在升级 `reconcile()` 后可自动恢复 `registered`，且历史已安装 Task 仍通过 `assertInstalledTask` 准入；不通过直接退出非零阻断出包。打包器和商店入口都会从最终 ZIP 核对 FingerprintJS 脚本、MIT 许可的锁定哈希和内置资源清单，并把两项归档身份写入打包和交付回执。来源与升级步骤见 [FingerprintJS 维护说明](../../../src/libs/README.md)。`$out/cws-scope.json` 记录实际 ZIP 与上一份送审包的新增、删除、内容变化，以及 Manifest、edition 和市场渠道差异。发行范围指纹覆盖全部 ZIP 路径和除版本号外的 Manifest 字段，也覆盖 edition、市场渠道、内置工具权限与安装策略、页面匹配规则和任务站点权限。文件内容变化在范围报告列出，并由最终 ZIP SHA-256 与构建证据逐一绑定。出包回执另有门禁文件指纹，发布、CI 和交付校验入口均要求门禁文件与选定提交中的原始字节一致。交付校验还核对选定提交的库锁，以及实际 ZIP 内脚本和 MIT 许可的身份。
 
 若范围变化，命令退出非零，只保留范围报告和调用方日志。负责产品范围的维护者核对新增资源和 Manifest 差异后，如确认本次允许变更，在同一固定提交上用新 `--out` 重跑，并加 `--scope-sha256 <经确认的 scope.sha256>`。内容范围确认和指纹记入发行账本。本地 `--check-only` 也强制宿主门禁并要求 `--host-tool`；仅保留 `checked/`，不创建可上传发行回执。CI 接入本入口时同样必须提供匹配声明的工具包；现有未提交的 CI 修订尚未接入该材料，不宣称 CI 已通过。
 
@@ -163,14 +163,18 @@ Developer 构建由现有脚本设置 Developer edition；它不是 Standard 包
 
 以下已勾选记录同样仅适用于上述历史 r5 候选，不是本次同步后重新执行的结果。
 
-- [ ] `npm run check` 通过。
+- [ ] `npm run check` 通过（含 `verifyBuiltinSourceUpgradeContract`：默认运行时 ABI 契约锁与历史 Page / Worker 跨版本兼容校验）。
 - [x] 相关定向测试通过。
+- [ ] `node --test tests/environment/builtin-upgrade-gate.test.mjs tests/environment/page-installed-programs.test.mjs tests/environment/task-builtin-initialization.test.mjs tests/environment/libs-layout-r156.test.mjs` 通过，确认历史 `2.0.8` / `2.0.9_0` blocked Page 自愈恢复且已安装 Task / Controller 保持可用，无 `E_BUILTIN_VERSION_UNAVAILABLE` / `E_PAGE_ENVIRONMENT` 退化。
 - [ ] 所选回归/CI 范围、未执行项及失败分类已记录，不隐藏失败。
 - [x] 当前 Standard production 目录通过原严格 `verify-package`。
+- [ ] `npm run verify` 与 `npm run pack` 通过 `verifyPackageBuiltinUpgrade` 历史商店升级自愈门禁（覆盖独立 Page、`appOwner` Companion 启用/停用阻塞与 `waiting-user-scripts`、`@opendesk-lib` 单库与多库、已安装 Task 及 `appController` 工具跨版本准入）；如使用 `cws:package -- --baseline <上一商店.zip>`，同时核验上一商店 ZIP 到本候选的真实 `bundleSha256` 兼容自愈。
+- [ ] 执行 `npm run build` / `npm run verify` / `npm run cws:package` 前，先确认无 `scripts/dev.mjs` 进程持有 `.wxt/development.lock`（端口 `43120`）并先在原终端停止 dev 服务，避免旧 `.wxt/public` 或 dev 独占锁干扰正式产物一致性。
 - [x] `npm run pack` 成功。
 - [x] 产物 SHA-256 已记录。
 
 - [ ] 当前最终 Standard ZIP 已通过 `cws:package` 门禁，旧包负例的退出码和诊断已归档。
+- [ ] 禁止跳过 `cws:package` 流程、在未合入官方 `main` 或缺少 `verifyPackageBuiltinUpgrade` 校验的临时工作树直接打包上传商店（防止重演 `2.0.9_0` 漏带兼容修复事故）。
 
 ### 真实 Chrome
 
@@ -186,7 +190,8 @@ Developer 构建由现有脚本设置 Developer edition；它不是 Standard 包
 - [ ] 权限拒绝、撤销和恢复路径正确。
 - [ ] 核心脚本和自动化任务可运行。
 - [ ] 运行结果、错误提示和停止流程正确。
-- [ ] 卸载/重新安装及已有用户升级路径已评估。
+- [ ] 卸载/重新安装及**保留已有用户数据的原位跨版本升级路径**已实测验证（禁止只测全新安装）：使用同一扩展 ID 的验收 Profile，保留旧版（如已上架商店版或前一次触发阻断的历史版本）IndexedDB `frameworkKV -> page-installed-v1` 数据后就地升级到本候选，确认 `AI New Chat`、`阅读目录`、`AI 对话滚动导航` 等内置页面扩展自动恢复 `registered` 且无 `E_BUILTIN_VERSION_UNAVAILABLE`。
+- [ ] 如本次刻意变更了破坏性 `BUILTIN_ABI`（非常规维护编译），已记录对应的迁移策略并在升级前后原生验证。
 - [ ] 浏览器控制台无未解释的严重错误。
 
 Node 测试、构建成功或 ZIP 校验通过，都不能替代真实 Chrome 安装验收。

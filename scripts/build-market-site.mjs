@@ -219,6 +219,8 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
   };
   try{
     for(const [input,path] of [['src/market-site/market.css','market.css'],['src/market-site/client.js','client.js'],['src/market-site/vip-continuation.js','vip-continuation.js'],['src/ui/design-tokens.css','design-tokens.css']])await write(path,await readFile(input));
+    for(const row of before.filter(item=>item.path.startsWith('src/market-site/assets/')))
+      await write(row.path.slice('src/market-site/'.length),await readFile(row.path));
     await write('channel.json',JSON.stringify(channel,null,2)+'\n');
     const downloads=[];
     for(const row of archived.releases){
@@ -262,8 +264,6 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
     await page('/collections/','官方套装','固定应用组合与不可变 revision。',collectionList(archived.collections,{apps:current}),'collections');
     for(const col of archived.collections){
       await page(collectionPath(col),col.title+' · revision '+col.revision,col.description,collectionDetail(col,{releases:archived.releases,current:official.catalog.apps}),'collections');
-      const subject={kind:'collection',collectionId:col.id,revision:col.revision};
-      await page(installPath(subject),'安装 '+col.title+' · revision '+col.revision,'逐项审阅固定版本套装。',installPage(subject,col.title),'collections');
     }
     await page('/how-to-install/','安装帮助','在浏览器中审阅安装应用，无需 OpenDesk 桌面应用。',helpPage(channel),'help');
     await write('404.html',layout({title:'页面不存在',description:'请检查应用与固定版本地址。',body:'<section class="hero"><h1>找不到这个页面</h1><p class="lead">请检查链接。已有固定版本不会自动改为其他版本。</p><p><a href="/">返回应用市场</a></p></section>',path:'/404.html',channel,origin,clientRevision}));

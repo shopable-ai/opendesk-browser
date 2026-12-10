@@ -26,7 +26,7 @@ on:
       - 'tests/environment/managed-site-authority-r44.test.mjs'
       - 'tests/environment/managed-site-runtime-contract-r45.test.mjs'
       - 'src/platform/host/managed-site-runtime-contract.js'
-      - 'src/marketplace/page.js'
+      - 'src/marketplace/install.js'
       - 'tests/environment/stay-focus-r45-marketplace-admission.test.mjs'
       - 'tests/environment/browser-managed-site-policy-r44.test.mjs'
       - 'tests/environment/stay-focus-r44-transport.test.mjs'

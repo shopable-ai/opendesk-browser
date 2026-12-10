@@ -31,7 +31,6 @@ export const PACKAGE_ENTRIES = Object.freeze({
   'ui/trusted-cookie-ui': './src/entrypoints/trusted-cookie-ui.js',
   'ui/sidebar-tool-host': './src/entrypoints/sidebar-tool-host.js',
   'ui/cloud-console': './src/ui/cloud-control-console.js',
-  'ui/marketplace': './src/marketplace/page.js',
   'marketplace/market-host': './src/marketplace/external.js',
   'native-agent/settings': './src/native-agent/settings.js',
   'native-agent/transport': './src/native-agent/transport.js',

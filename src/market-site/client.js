@@ -321,6 +321,14 @@ sortSelect?.addEventListener('change',sortCards);
 for(const button of document.querySelectorAll('[data-filter]'))button.addEventListener('click',()=>{
   selected=button.dataset.filter;for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer===button));filter();
 });
+for(const trigger of document.querySelectorAll('[data-quick-filter]'))trigger.addEventListener('click',()=>{
+  const target=trigger.dataset?.quickFilter;if(!target)return;
+  if(search)search.value='';
+  selected=target;
+  for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer.dataset?.filter===target));
+  filter();
+  $('#catalog')?.scrollIntoView?.({behavior:'smooth',block:'start'});
+});
 $('[data-reset-filters]')?.addEventListener('click',()=>{
   if(search)search.value='';
   selected='全部';
@@ -361,7 +369,7 @@ for(const button of tocButtons)button.addEventListener('click',()=>{
 });
 const copyShaButton=$('[data-copy-sha]');
 copyShaButton?.addEventListener('click',async()=>{
-  const sha=copyShaButton.dataset?.sha;if(!sha)return;
+  const sha=copyShaButton.dataset?.copySha||copyShaButton.dataset?.sha;if(!sha)return;
   try{await globalThis.navigator?.clipboard?.writeText?.(sha);copyShaButton.textContent='已复制 ✓';}
   catch{copyShaButton.textContent='请手动复制';}
   globalThis.setTimeout?.(()=>{copyShaButton.textContent='复制';},1800);

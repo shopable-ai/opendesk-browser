@@ -16,8 +16,8 @@ function validSourceURL(source,url){
     const parsed=new URL(url);
     if(parsed.username||parsed.password)return false;
     return source==='built-in'?
-      parsed.protocol==='chrome-extension:'&&(parsed.pathname==='/ui/marketplace.html'||
-        parsed.pathname==='/app.html'&&Boolean(toolDocumentIdentity(url,url)?.hostInstanceId)):
+      parsed.protocol==='chrome-extension:'&&
+        parsed.pathname==='/app.html'&&Boolean(toolDocumentIdentity(url,url)?.hostInstanceId):
       ['https:','http:'].includes(parsed.protocol)&&Boolean(parsed.hostname);
   }catch{return false;}
 }
@@ -86,7 +86,7 @@ export async function verifyMarketPanelNavigationSource(api,request){
       const parsed=new URL(url);parsed.hash='';return parsed.href;
     };
     if(builtIn&&(!validSourceURL('built-in',request.sourceUrl)||
-      new URL(request.sourceUrl).host!==new URL(api.runtime.getURL('ui/marketplace.html')).host))return false;
+      new URL(request.sourceUrl).host!==new URL(api.runtime.getURL('app.html')).host))return false;
     // Extension TAB documents are exposed by runtime.getContexts, not
     // webNavigation.getFrame (which returns null for the built-in market).
     const [tab,proof]=await Promise.all([
@@ -189,21 +189,18 @@ export function createMarketPanelNavigationReceiver({api,onNavigate,now=Date.now
     dispose(){closed=true;if(key)api.storage.onChanged.removeListener?.(changed);key=null;}
   });
 }
-// Fixed marketplace and installed-app update UI share the same presentation path.
+// Installed-app update UI shares the trusted Side Panel presentation path.
 // Opening must be initiated before any asynchronous document or storage checks.
 export function registerTrustedMarketNavigation(api=globalThis.chrome){
   const listener=(message,sender,sendResponse)=>{
     if(message?.protocol!==MARKET_PANEL_NAV_PROTOCOL)return;
     const url=typeof sender?.url==='string'?sender.url:'';
-    const expected=api.runtime.getURL('ui/marketplace.html');
+    const expected=api.runtime.getURL('app.html');
     let legitimate=false;
     try{
       const target=new URL(url),fixed=new URL(expected),current=new URL(sender?.tab?.url);
-      // Chrome's sender URL can retain the original document URL after a
-      // same-document hash route. Bind the intent to the current browser URL.
-      target.hash='';current.hash='';
-      const fixedSource=target.pathname===fixed.pathname||
-        target.pathname==='/app.html'&&Boolean(toolDocumentIdentity(url,url)?.hostInstanceId)&&
+      const fixedSource=target.pathname===fixed.pathname&&
+        Boolean(toolDocumentIdentity(url,url)?.hostInstanceId)&&
         message.target==='review';
       legitimate=sender?.id===api.runtime.id&&sender?.frameId===0&&
         sender?.documentLifecycle==='active'&&typeof sender?.documentId==='string'&&
@@ -212,7 +209,7 @@ export function registerTrustedMarketNavigation(api=globalThis.chrome){
         !target.username&&!target.password&&target.href===current.href;
     }catch{/* Reject malformed extension-origin requests. */}
     if(!legitimate){sendResponse({ok:false,protocol:MARKET_PANEL_NAV_PROTOCOL,
-      error:{code:'E_NAV_SENDER',message:'只允许扩展内可信市场页面发起导航。'}});return true;}
+      error:{code:'E_NAV_SENDER',message:'只允许扩展内可信应用页面发起更新导航。'}});return true;}
     let opening;
     try{opening=Promise.resolve(api.sidePanel.open({windowId:sender.tab.windowId})).then(()=>true,()=>false);}
     catch{opening=Promise.resolve(false);}

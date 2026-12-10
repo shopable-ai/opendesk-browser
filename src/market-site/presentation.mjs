@@ -356,3 +356,72 @@ export function toolPresentation(toolId) {
 export function tileClass(toolId) {
   return TOOL_PRESENTATION[toolId] ? 'tile-' + toolId : 'tile-default';
 }
+
+export const MARKET_ARTWORK = Object.freeze({
+  hero: {
+    src: '/assets/hero-studio.webp',
+    width: 1200,
+    height: 675,
+    alt: 'OpenDesk 浏览器侧边栏与模块化本地扩展视觉示意图'
+  },
+  reading: {
+    src: '/assets/editorial-reading.webp',
+    width: 1200,
+    height: 675,
+    alt: '深度阅读、网页目录与笔记整理场景视觉图'
+  },
+  ai: {
+    src: '/assets/editorial-ai.webp',
+    width: 1200,
+    height: 675,
+    alt: 'AI 对话协作、提示词捷径与工作流编排场景视觉图'
+  },
+  focus: {
+    src: '/assets/editorial-focus.webp',
+    width: 1200,
+    height: 675,
+    alt: '专注守护、时长回顾与浏览器开发工具场景视觉图'
+  },
+  install: {
+    src: '/assets/install-shield.webp',
+    width: 1200,
+    height: 675,
+    alt: '浏览器扩展工具栏入口与侧边栏安全审阅安装视觉图'
+  }
+});
+
+export function categoryArtwork(category) {
+  if (category === '阅读' || category === '笔记与写作') return MARKET_ARTWORK.reading;
+  if (category === 'AI 工具') return MARKET_ARTWORK.ai;
+  return MARKET_ARTWORK.focus;
+}
+
+export const EDITORIAL_STORIES = Object.freeze([
+  {
+    id: 'reading-workflow',
+    badge: '固定套装 · 精选组合',
+    title: '深度阅读与知识沉淀',
+    summary: '网页目录、正文纯净剪藏与随手笔记协作，沉淀可长期检索的本机知识库。',
+    cta: '查看固定套装',
+    href: '/collections/',
+    artwork: MARKET_ARTWORK.reading
+  },
+  {
+    id: 'ai-workflow',
+    badge: 'AI 效率专题',
+    title: 'AI 对话协作与工作流',
+    summary: '快捷提示词、多消息排队续发、独立新会话与可信动态任务编排。',
+    cta: '筛选 AI 工具',
+    filter: 'AI 工具',
+    artwork: MARKET_ARTWORK.ai
+  },
+  {
+    id: 'focus-dev-suite',
+    badge: '效率与调试专题',
+    title: '专注守护与浏览器工具箱',
+    summary: '离线广告过滤、分钟级时长回顾、娱乐限额护航与实用开发调试工具。',
+    cta: '筛选效率扩展',
+    filter: '效率',
+    artwork: MARKET_ARTWORK.focus
+  }
+]);

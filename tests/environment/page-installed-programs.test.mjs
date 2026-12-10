@@ -941,7 +941,7 @@ test('fresh candidate and packaged builtin reads overlap without allowing an unv
   let release,sourceEntered=false,builtinEntered=false;
   const gate=new Promise(resolve=>release=resolve);
   f.dependencies.readStoredPageCandidate=async(...args)=>{sourceEntered=true;await gate;return read(...args);};
-  f.readBuiltin=async()=>{builtinEntered=true;return {...f.builtinSource,sha256:'b'.repeat(64)};};
+  f.readBuiltin=async()=>{builtinEntered=true;return {...f.builtinSource,abi:'future-runtime'};};
   const running=f.service.handleBoot(f.message(),f.sender);running.catch(()=>{});
   try{
     await reaches(()=>sourceEntered);
@@ -1176,7 +1176,7 @@ test('old library ABI, catalog or jQuery receipts cannot approve a changed envir
     return {ok:true,text:async()=>jqueryCode};
   });
   const sourceUtf8='// @opendesk-lib jquery\nasync function main(){return typeof jQuery;}';
-  for(const mismatch of ['missing','different','old-abi','changed-catalog']){
+  for(const mismatch of ['missing','different','old-abi','malformed-catalog']){
     const f=fixture();f.packagedJquerySha256=JQUERY_371.sha256;
     const candidate=await f.prepare('document-idle',{sourceUtf8});
     const installed=await f.service.installPageProgram({programId:'script',revision:1,
@@ -1186,7 +1186,7 @@ test('old library ABI, catalog or jQuery receipts cannot approve a changed envir
     if(mismatch==='missing')delete oldProof.receipt.packagedJquerySha256;
     else if(mismatch==='different')oldProof.receipt.packagedJquerySha256='0'.repeat(64);
     else if(mismatch==='old-abi')oldProof.receipt.builtinAbi='opendesk-builtins.v1';
-    else oldProof.receipt.builtinCatalogSha256='0'.repeat(64);
+    else oldProof.receipt.builtinCatalogSha256='not-a-sha';
     // This is a self-consistent historical receipt, not a broken receipt hash.
     oldProof.receiptHash=await digest(oldProof.receipt);
     await f.storage.transaction(['frameworkKV'],'readwrite',tx=>tx.put('frameworkKV',oldProof,proofKey));
@@ -1929,21 +1929,22 @@ test('extension session reset and BFCache omission cannot release a surviving ex
 test('Page startup recovers the same installation after equivalent default runtime rebuilds',async()=>{
   const f=fixture();
   const legacyCatalog=await digestUtf8(JSON.stringify({...BUILTIN_RUNTIME_CATALOG,resourceManifest:'libs/manifest.json'}));
-  // The filename is also embedded in the Page core, changing its bundle SHA.
   const previousBundle='332a21665293c2988e201d304c4018184e15c2502516b18490dff72d002cfceb';
   const currentBundle='302fde4fb0c3a7cf07352e00452bb15ebf5caa8d30274ebe0a30bf33d01e2860';
   f.builtinSource={...fakeBuiltinSource,catalogSha256:legacyCatalog,sha256:previousBundle};
   const installed=await f.install(),boot=f.message();
   const proof=f.rows().find(row=>row.tag==='page-verification-v1');
+  f.builtinSource={...fakeBuiltinSource,catalogSha256:'not-a-sha',sha256:currentBundle};
+  await f.service.reconcile();
+  assert.equal(f.installation().error.code,'E_BUILTIN_VERSION_UNAVAILABLE');
+  assert.equal(f.native.size,0);
+  f.builtinSource={...fakeBuiltinSource,abi:'future-runtime',sha256:currentBundle};
+  await f.service.reconcile();
+  assert.equal(f.installation().error.code,'E_BUILTIN_VERSION_UNAVAILABLE');
+  assert.equal(f.native.size,0);
+  // Adding unrelated optional libraries changes catalogSha256 while keeping
+  // BUILTIN_ABI intact; existing Page grants must recover without suspension.
   f.builtinSource={...fakeBuiltinSource,catalogSha256:'c'.repeat(64),sha256:currentBundle};
-  await f.service.reconcile();
-  assert.equal(f.installation().error.code,'E_BUILTIN_VERSION_UNAVAILABLE');
-  assert.equal(f.native.size,0);
-  f.builtinSource={...fakeBuiltinSource,sha256:'b'.repeat(64)};
-  await f.service.reconcile();
-  assert.equal(f.installation().error.code,'E_BUILTIN_VERSION_UNAVAILABLE');
-  assert.equal(f.native.size,0);
-  f.builtinSource={...fakeBuiltinSource,sha256:currentBundle};
   f.restart();
 
   await f.service.reconcile();
@@ -1953,10 +1954,10 @@ test('Page startup recovers the same installation after equivalent default runti
   assert.deepEqual(f.installation().authorization,installed.authorization);
   assert.deepEqual(f.rows().find(row=>row.tag==='page-verification-v1'),proof);
   assert.equal(f.executeCalls,0);
-  // The user-visible regression was a stored post-rename approval followed by
-  // an opt-in FingerprintJS provenance change. That intermediate bundle and
-  // the new default-only catalog must both recover the same legacy approval.
-  for(const sha256 of ['e5763a376f28cc7c66b3431c03fc4252e1a3263e4a9fc8e6995365e7888d0f0a',
+  // Any compatible rebuild (historical or newly compiled) recovers under
+  // compatible ABI and catalog without requiring manual hash whitelists.
+  for(const sha256 of ['b'.repeat(64),
+    'e5763a376f28cc7c66b3431c03fc4252e1a3263e4a9fc8e6995365e7888d0f0a',
     '65b663ed4d241aa52cf77e55b228a377e81532a32f24f0daeb33275c4a461c58']){
     f.builtinSource={...fakeBuiltinSource,sha256};
     f.restart();await f.service.reconcile();
@@ -1974,52 +1975,71 @@ test('Page startup recovers the same installation after equivalent default runti
 const grayDove208Bundle='cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad';
 const grayDove209Bundle='b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246';
 
-test('GrayDove startup restores a blocked 2.0.8 Page grant on the reviewed 2.0.9 runtime',async()=>{
-  for(const scenario of ['active','revoked','installation mismatch']){
-    const f=fixture();f.builtinSource={...fakeBuiltinSource,sha256:grayDove208Bundle};
-    const installed=await f.install(),boot=f.message(),installKey='page-installed:'+canonical(['tool:test','script']);
-    const candidateBefore=structuredClone(f.rows().find(row=>row.tag==='page-candidate-v1'));
-    const proofBefore=structuredClone(f.rows().find(row=>row.tag==='page-verification-v1'));
-    // On the shipping 2.0.9 worker the unequal runtime hashes blocked the
-    // existing row and removed its bootstrap without revoking the approval.
-    await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
-      const row=await tx.get('frameworkKV',installKey);
-      row.nativeState='blocked';row.error={code:'E_BUILTIN_VERSION_UNAVAILABLE'};
-      if(scenario==='installation mismatch')row.builtinIdentity.bundleSha256=grayDove209Bundle;
-      await tx.put('frameworkKV',row,installKey);
-    });
-    f.native.clear();
-    if(scenario==='revoked')await f.service.revokePermissions({origins:['https://example.com/*']});
+test('GrayDove startup self-heals blocked 2.0.8 and 2.0.9_0 Page installations onto newly rebuilt runtimes',async()=>{
+  const rebuiltCode=fakeBuiltinSource.code+'\n// rebuilt builtin core\n';
+  const rebuiltSha256=await digestUtf8(rebuiltCode);
+  for(const priorBundle of [grayDove208Bundle,grayDove209Bundle]){
+    for(const scenario of ['active','suspended','revoked','installation mismatch']){
+      const f=fixture();f.builtinSource={...fakeBuiltinSource,sha256:priorBundle};
+      const installed=await f.install(),boot=f.message(),installKey='page-installed:'+canonical(['tool:test','script']);
+      const candidateBefore=structuredClone(f.rows().find(row=>row.tag==='page-candidate-v1'));
+      const proofBefore=structuredClone(f.rows().find(row=>row.tag==='page-verification-v1'));
+      // Simulate a persisted store upgrade record that 2.0.9_0 marked blocked
+      // with E_BUILTIN_VERSION_UNAVAILABLE while leaving authorization active.
+      await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+        const row=await tx.get('frameworkKV',installKey);
+        row.nativeState='blocked';
+        row.error={code:'E_BUILTIN_VERSION_UNAVAILABLE',message:'内置运行时已改变或旧版本未记录身份；请对同一固定程序包重新验证'};
+        if(scenario==='suspended'){
+          row.authorization={...row.authorization,status:'suspended',generation:row.authorization.generation+1};
+        }
+        if(scenario==='installation mismatch')row.builtinIdentity.bundleSha256=rebuiltSha256;
+        await tx.put('frameworkKV',row,installKey);
+      });
+      f.native.clear();
+      if(scenario==='revoked')await f.service.revokePermissions({origins:['https://example.com/*']});
 
-    f.builtinSource={...fakeBuiltinSource,sha256:grayDove209Bundle};f.restart();await f.service.reconcile();
-    const current=f.installation();
-    assert.equal(current.nativeState,scenario==='active'?'registered':'blocked',scenario);
-    assert.equal(f.native.size,scenario==='active'?1:0,scenario);
-    assert.deepEqual(current.pageRules,installed.pageRules);
-    assert.deepEqual(f.rows().find(row=>row.tag==='page-candidate-v1'),candidateBefore);
-    assert.deepEqual(f.rows().find(row=>row.tag==='page-verification-v1'),proofBefore);
-    assert.equal(f.permissionRequests.length,0);
-    if(scenario==='active'){
-      assert.equal(current.error,null);
-      assert.equal(current.token,boot.token);
-      assert.deepEqual(current.authorization,installed.authorization);
-      assert.deepEqual(f.native.get(current.nativeId).matches,installed.pageRules.matches);
-    }else await fails(()=>f.service.handleBoot(boot,f.sender),'E_PERMISSION');
-    assert.equal(f.executeCalls,0);
+      f.builtinSource={...fakeBuiltinSource,code:rebuiltCode,sha256:rebuiltSha256};
+      f.restart();
+      await f.service.reconcile();
+
+      const current=f.installation();
+      assert.equal(current.nativeState,scenario==='active'?'registered':'blocked',`${priorBundle}:${scenario}`);
+      assert.equal(f.native.size,scenario==='active'?1:0,`${priorBundle}:${scenario}`);
+      assert.deepEqual(current.pageRules,installed.pageRules);
+      assert.deepEqual(f.rows().find(row=>row.tag==='page-candidate-v1'),candidateBefore);
+      assert.deepEqual(f.rows().find(row=>row.tag==='page-verification-v1'),proofBefore);
+      assert.equal(f.permissionRequests.length,0);
+      if(scenario==='active'){
+        assert.equal(current.error,null);
+        assert.equal(current.token,boot.token);
+        assert.deepEqual(current.authorization,installed.authorization);
+        assert.deepEqual(f.native.get(current.nativeId).matches,installed.pageRules.matches);
+        const execution=await f.service.handleBoot(boot,f.sender);
+        assert.equal(execution.state,'completed');
+        assert.equal(f.executeCalls,1);
+      }else{
+        await fails(()=>f.service.handleBoot(boot,f.sender),'E_PERMISSION');
+        assert.equal(f.executeCalls,0);
+      }
+    }
   }
 });
 
-test('installed Page rejects missing legacy identity and CORE byte/catalog/ABI upgrades before native dispatch',async()=>{
-  for(const kind of ['missing','abi','bundle','catalog']){
+test('installed Page rejects missing legacy identity and ABI/malformed-catalog/tampered-byte upgrades before native dispatch',async()=>{
+  for(const kind of ['missing','abi','malformed-catalog','tampered-bundle']){
     const f=fixture();await f.install();const registrations=f.registerCalls;
     if(kind==='missing')await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
       const row=(await tx.all('frameworkKV')).find(row=>row.tag==='page-candidate-v1');
       delete row.builtinIdentity;await tx.put('frameworkKV',row,'page-candidate:'+canonical([row.namespace,row.manifest.programId,row.manifest.revision]));
     });
-    else f.builtinSource={...fakeBuiltinSource,...(kind==='abi'?{abi:'future-runtime'}:kind==='bundle'?{sha256:'b'.repeat(64)}:{catalogSha256:'c'.repeat(64)})};
-    const rejection=kind==='missing'?'E_HASH':'E_BUILTIN_VERSION_UNAVAILABLE';
-    // Tampered candidate identity fails integrity before the Builtin ABI gate.
-    await fails(f.service.verifyPageCandidate({programId:'script',revision:1,target:f.target},{}),rejection);
+    else f.builtinSource={...fakeBuiltinSource,...(kind==='abi'?{abi:'future-runtime'}:kind==='tampered-bundle'?{sha256:'b'.repeat(64)}:{catalogSha256:'not-hex'})};
+    const rejection=kind==='missing'?'E_HASH':kind==='tampered-bundle'?'E_BUILTIN_HASH':'E_BUILTIN_VERSION_UNAVAILABLE';
+    // Tampered candidate identity fails integrity before the Builtin ABI gate;
+    // unmatching compiled builtin bytes fail E_BUILTIN_HASH at compileLockedPageSource.
+    if(kind!=='tampered-bundle'){
+      await fails(f.service.verifyPageCandidate({programId:'script',revision:1,target:f.target},{}),rejection);
+    }
     await fails(f.service.handleBoot(f.message(),f.sender),rejection);
     assert.equal(f.executeCalls,0);assert.equal(f.registerCalls,registrations);
     assert.equal(f.rows().find(row=>row.tag==='page-verification-v1').status,'Available');
@@ -3446,4 +3466,84 @@ test('early FULL rejection is immediately handled during a held marker and retai
   try{await reaches(()=>entered);await new Promise(setImmediate);assert.equal(observed,true);assert.equal(settled,false);assert.equal(f.sourceCalls,0);}
   finally{gate.resolve();await outcome;f.api.storage.session.get=get;}
   assert.equal((await outcome)[0].reason.code,'E_PERMISSION');assert.equal((await outcome)[0].reason.message,'marker priority');
+});
+
+test('blocked active Page survives userScripts toggle off and self-heals on reconcile, navigation and checkInstalledPage',async()=>{
+  // 1) blocked (e.g. E_BUILTIN_VERSION_UNAVAILABLE) + userScripts toggle off preserves active grant,
+  //    then checkInstalledPage self-heals after userScripts toggle returns on.
+  const f=fixture();await f.install();
+  f.api.runtime.getManifest=()=>({permissions:['userScripts']});
+  const installKey='page-installed:'+canonical(['tool:test','script']);
+  const before=structuredClone(f.installation()),beforeCalls=f.registerCalls;
+  await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    const row=await tx.get('frameworkKV',installKey);
+    row.nativeState='blocked';
+    row.error={code:'E_BUILTIN_VERSION_UNAVAILABLE',message:'prior bundle mismatch'};
+    await tx.put('frameworkKV',row,installKey);
+  });
+  f.native.clear();
+  f.access=false;
+  await f.service.reconcile();
+  const paused=f.installation();
+  assert.equal(paused.authorization.status,'active');
+  assert.equal(paused.authorization.generation,before.authorization.generation);
+  assert.equal(paused.nativeState,'blocked');
+  assert.equal(paused.error?.code,'E_USER_SCRIPTS_UNAVAILABLE');
+  assert.equal(f.native.size,0);
+
+  // Passive navigation while Chrome userScripts switch is still off makes zero native writes.
+  f.tabActive=true;
+  await f.service.hintPreparation(committed(f));
+  assert.equal(f.installation().authorization.generation,before.authorization.generation);
+  assert.equal(f.registerCalls,beforeCalls);
+
+  // Turning userScripts back on lets checkInstalledPage self-heal blocked -> registered.
+  f.access=true;
+  const checked=await f.service.checkInstalledPage({
+    programId:'script',manifestHash:paused.manifestHash,
+    installationId:paused.authorization.installationId,
+    expectedGeneration:paused.authorization.generation
+  },{});
+  assert.equal(checked.nativeState,'registered');
+  assert.equal(checked.ready,true);
+  assert.equal(checked.error,null);
+  assert.equal((await f.service.handleBoot(f.message(),f.sender)).state,'completed');
+
+  // 2) Navigating to an approved URL after userScripts returns on self-heals blocked -> registered.
+  const fNav=fixture();await fNav.install();
+  fNav.api.runtime.getManifest=()=>({permissions:['userScripts']});
+  const navBefore=structuredClone(fNav.installation());
+  await fNav.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    const row=await tx.get('frameworkKV',installKey);
+    row.nativeState='blocked';
+    row.error={code:'E_USER_SCRIPTS_UNAVAILABLE',message:'switch was off'};
+    await tx.put('frameworkKV',row,installKey);
+  });
+  fNav.native.clear();
+  fNav.tabActive=true;
+  await fNav.service.hintPreparation(committed(fNav));
+  const healed=fNav.installation();
+  assert.equal(healed.nativeState,'registered');
+  assert.equal(healed.error,null);
+  assert.equal(healed.token,navBefore.token);
+  assert.deepEqual(healed.authorization,navBefore.authorization);
+  assert.equal((await fNav.service.handleBoot(fNav.message(),fNav.sender)).state,'completed');
+
+  // 3) Security fence: lost site grant while userScripts toggle is off still revokes into suspended.
+  const fRevoked=fixture();await fRevoked.install();
+  fRevoked.api.runtime.getManifest=()=>({permissions:['userScripts']});
+  await fRevoked.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    const row=await tx.get('frameworkKV',installKey);
+    row.nativeState='blocked';
+    row.error={code:'E_BUILTIN_VERSION_UNAVAILABLE',message:'prior bundle mismatch'};
+    await tx.put('frameworkKV',row,installKey);
+  });
+  fRevoked.native.clear();
+  fRevoked.access=false;
+  fRevoked.granted=false;
+  await fRevoked.service.reconcile();
+  const suspended=fRevoked.installation();
+  assert.equal(suspended.authorization.status,'suspended');
+  assert.equal(suspended.authorization.generation,2);
+  assert.equal(suspended.error?.code,'E_PERMISSION');
 });

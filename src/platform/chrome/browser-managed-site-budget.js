@@ -556,24 +556,7 @@ export function createManagedSiteBudgetService({
     return sender.documentId;
   }
   async function probeDocument(sender){
-    try{return await senderDocument(sender);}catch{}
-    // Original extension-owned Marketplace TAB may inspect compatibility
-    // before committing an installation; it never gains mutation authority.
-    let url,market;
-    try{url=new URL(sender?.url);market=new URL(api.runtime.getURL('ui/marketplace.html'));}
-    catch{fail('E_TOOL_SENDER','无效的安装审阅来源');}
-    if(sender?.id!==api.runtime.id||!sender.tab||
-       !Number.isInteger(sender.tab.id)||sender.tab.incognito||sender.frameId!==0||
-       !sender.documentId||sender.documentLifecycle&&sender.documentLifecycle!=='active'||
-       url.origin!==market.origin||![market.pathname,'/ui/market-install.html'].includes(url.pathname))
-      fail('E_TOOL_SENDER','后台兼容检查仅限可信应用商店');
-    const context=await api.runtime.getContexts({contextTypes:['TAB'],
-      documentUrls:[sender.url],tabIds:[sender.tab.id]});
-    if(context.length!==1||context[0].documentId!==sender.documentId||
-       context[0].documentUrl!==sender.url||context[0].tabId!==sender.tab.id||
-       context[0].frameId!==0||context[0].incognito)
-      fail('E_TOOL_SENDER','兼容检查文档已失效');
-    return sender.documentId;
+    return senderDocument(sender);
   }
   async function dispatch(message,sender){
     if(!idPattern.test(message?.toolId)||!['probe','getStatus','setPolicy'].includes(message.operation))

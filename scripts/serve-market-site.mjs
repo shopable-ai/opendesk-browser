@@ -12,7 +12,7 @@ const indexResponse=createMarketIndexResponder({publicKeys:updatePublicKeys,
   readSnapshot:()=>{if(!output)throw Error('Market is building');return readMarketSnapshotFile(resolve(output,MARKET_INDEX_FILE));},
   allowOrigins:JSON.parse(process.env.OPENDESK_MARKET_INDEX_CORS_ORIGINS||'[]')});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
-  '.json':'application/json; charset=utf-8','.png':'image/png','.xml':'application/xml','.txt':'text/plain; charset=utf-8'};
+  '.json':'application/json; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.xml':'application/xml','.txt':'text/plain; charset=utf-8'};
 const server=createServer(async(req,res)=>{
   try{
     const headers=new Headers();for(const [name,value] of Object.entries(req.headers))if(value!==undefined)headers.set(name,Array.isArray(value)?value.join(', '):value);

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {access,readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
-import {builtinIdentity,assertBuiltinIdentity,assertPageBuiltinIdentity} from '../../src/libs/identity.js';
+import {builtinIdentity,assertBuiltinIdentity,assertPageBuiltinIdentity,assertControllerBuiltinIdentity} from '../../src/libs/identity.js';
 import {BUILTIN_ABI} from '../../src/libs/runtime-contract.js';
 import {BUILTIN_CATALOG} from '../../src/libs/catalog.js';
 import {pageCoreCatalogSource} from '../../scripts/build-contract.mjs';
@@ -67,15 +67,30 @@ test('Page CORE input depends only on the default Page libraries and their calla
   assert.notEqual(pageCoreCatalogSource(revised),source);
 });
 
-test('reviewed production rebuilds are compatible only for Page runtimes',()=>{
+test('Page and Controller cross-version admission gate on BUILTIN_ABI while assertBuiltinIdentity stays exact',()=>{
   const catalogSha256='fbfe268a29787fe25480d3e788ad001ad1515880ac0dee1dbf984561336155dd';
-  const identity=bundleSha256=>({abi:BUILTIN_ABI,catalogSha256,bundleSha256});
+  const identity=(bundleSha256,cat=catalogSha256)=>({abi:BUILTIN_ABI,catalogSha256:cat,bundleSha256});
   const rebuilt=identity('c77805a9926bcaf70c9bbebead6e4913c4b95bca00db4698f415c80a39a46063');
-  for(const sha of ['cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad',
-    'b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246']){
-    assert.doesNotThrow(()=>assertPageBuiltinIdentity(identity(sha),rebuilt));
+  const arbitraryFuture=identity('f'.repeat(64),'a'.repeat(64));
+  for(const sha of [
+    'cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad',
+    'b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246',
+    '0d9546d5137529ea6b53fb59bbb264379126754c3316390fb3e5a11708c530ae',
+    'f75e6d9796575b46d2e88a78d20c29bfe462f35fb962db6d5bb35ee8dd64197e',
+    'e'.repeat(64)]){
+    for(const check of [assertPageBuiltinIdentity,assertControllerBuiltinIdentity]){
+      assert.doesNotThrow(()=>check(identity(sha),rebuilt));
+      assert.doesNotThrow(()=>check(identity(sha),arbitraryFuture));
+    }
+    // Intra-snapshot and same-session bindings continue enforcing exact equality.
     assert.throws(()=>assertBuiltinIdentity(identity(sha),rebuilt),{code:'E_BUILTIN_VERSION_UNAVAILABLE'});
   }
-  assert.throws(()=>assertPageBuiltinIdentity(identity('302fde4fb0c3a7cf07352e00452bb15ebf5caa8d30274ebe0a30bf33d01e2860'),rebuilt),
-    {code:'E_BUILTIN_VERSION_UNAVAILABLE'});
+  for(const check of [assertPageBuiltinIdentity,assertControllerBuiltinIdentity]){
+    assert.throws(()=>check({...identity('cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad'),abi:'opendesk-builtins.v99'},rebuilt),
+      {code:'E_BUILTIN_VERSION_UNAVAILABLE'});
+    assert.throws(()=>check({abi:BUILTIN_ABI,catalogSha256:'not-hex',bundleSha256:'cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad'},rebuilt),
+      {code:'E_BUILTIN_VERSION_UNAVAILABLE'});
+    assert.throws(()=>check({abi:BUILTIN_ABI,catalogSha256,bundleSha256:undefined},rebuilt),
+      {code:'E_BUILTIN_VERSION_UNAVAILABLE'});
+  }
 });

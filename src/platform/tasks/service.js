@@ -2,7 +2,7 @@ const TASK_STORE="frameworkKV";
 import {BUILTIN_TASK_RELEASES,OPTIONAL_TASK_RELEASES,loadPackagedTask,assertPackagedTask,builtinTaskStateKey,taskRemovalKey} from './builtin-releases.js';
 import {canonical, digest, invariant} from '../protocol.js';
 import {loadBuiltinWorkerSource} from '../../libs/loader.js';
-import {builtinIdentity,assertBuiltinIdentity} from '../../libs/identity.js';
+import {builtinIdentity,assertBuiltinIdentity,assertControllerBuiltinIdentity} from '../../libs/identity.js';
 import {BUILTIN_ABI} from '../../libs/runtime-contract.js';
 import {installedKey, taskKey, taskScriptId, scriptStorageKey,
   validateManifestTaskParams, verifyTaskPackage} from './contract.js';
@@ -24,7 +24,7 @@ function requireCurrentLibraries(candidate){
     'E_BUILTIN_VERSION_UNAVAILABLE','任务所验证的内置库版本已更改；请对同一固定任务包重新验证');
 }
 function identityCurrent(identity,current) {
-  try { assertBuiltinIdentity(identity,current); return true; }
+  try { assertControllerBuiltinIdentity(identity,current); return true; }
   catch(error) { if(error.code==='E_BUILTIN_VERSION_UNAVAILABLE')return false; throw error; }
 }
 function runtimeCurrent(row,current) {
@@ -77,9 +77,9 @@ export async function assertInstalledTask(tx,namespace,{scriptId,contentHash,ori
   requireVerificationEvidence(candidate);
   if(!metadataOnly){
     requireCurrentLibraries(candidate);
-    assertBuiltinIdentity(candidate.builtinIdentity,environment);
-    assertBuiltinIdentity(candidate.verification?.builtinIdentity,environment);
-    assertBuiltinIdentity(install.builtinIdentity,environment);
+    assertControllerBuiltinIdentity(candidate.builtinIdentity,environment);
+    assertControllerBuiltinIdentity(candidate.verification?.builtinIdentity,environment);
+    assertControllerBuiltinIdentity(install.builtinIdentity,environment);
   }
   invariant(candidate.stage==='available' && candidate.verification?.sourceHash===contentHash &&
     candidate.verification?.manifestHash===candidate.package.manifestHash &&
@@ -132,8 +132,8 @@ async function installInTransaction(tx,ns,request,current,clock) {
   // New installations/restores still require exact fixed release bytes.
   if(candidate.verification?.kind==='builtin-release'&&!retainingInstalled)await assertPackagedTask(pkg);
   requireCurrentLibraries(candidate);
-  assertBuiltinIdentity(candidate.builtinIdentity,current);
-  assertBuiltinIdentity(candidate.verification.builtinIdentity,current);
+  assertControllerBuiltinIdentity(candidate.builtinIdentity,current);
+  assertControllerBuiltinIdentity(candidate.verification.builtinIdentity,current);
   invariant((old?.version ?? null)===request.expectedInstalledVersion&&
     (!old?(request.expectedGeneration??null)===null&&(request.expectedInstallationId??null)===null:
       request.expectedGeneration===(old.authorization?.generation??null)&&
@@ -459,8 +459,8 @@ export function taskMethods({storage,api,assertHost,currentHost,clock={now:()=>D
         row.verification?.manifestHash===row.package.manifestHash &&
         ['verified','available'].includes(row.stage),'E_VERIFICATION','Task lacks trusted local verification');
       requireCurrentLibraries(row);
-      assertBuiltinIdentity(row.builtinIdentity,current);
-      assertBuiltinIdentity(row.verification.builtinIdentity,current);
+      assertControllerBuiltinIdentity(row.builtinIdentity,current);
+      assertControllerBuiltinIdentity(row.verification.builtinIdentity,current);
       row.stage='available';row.availableAt??=clock.now();
       await tx.put(TASK_STORE,row,key);return detail(row,current);
     });
@@ -487,9 +487,9 @@ export function taskMethods({storage,api,assertHost,currentHost,clock={now:()=>D
         request.expectedInstallationId===(row.authorization?.installationId??null),'E_REVISION','Installed task authorization changed');
       const candidate=validCandidate(await tx.get(TASK_STORE,taskKey(ns,row.taskId,row.version)),ns);
       await verifyTaskPackage(candidate.package);
-      assertBuiltinIdentity(row.builtinIdentity,current);
-      assertBuiltinIdentity(candidate.builtinIdentity,current);
-      assertBuiltinIdentity(candidate.verification?.builtinIdentity,current);
+      assertControllerBuiltinIdentity(row.builtinIdentity,current);
+      assertControllerBuiltinIdentity(candidate.builtinIdentity,current);
+      assertControllerBuiltinIdentity(candidate.verification?.builtinIdentity,current);
       invariant(candidate.stage==='available'&&candidate.package.manifestHash===row.manifestHash&&
         candidate.verification?.manifestHash===row.manifestHash,'E_PERMISSION','任务安装缺少固定版本验证');
       requireCurrentLibraries(candidate);

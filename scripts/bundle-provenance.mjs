@@ -489,7 +489,7 @@ const compiledCookieAccountInputs=Object.freeze({
 });
 const cookieAccountContractTargets=new Set([
   'sw.js','ui/tool-shell.js','ui/stay-focus-controls.js',
-  'ui/sidebar-tool-host.js','ui/marketplace.js','marketplace/market-host.js',
+  'ui/sidebar-tool-host.js','marketplace/market-host.js',
   'knowledge/knowledge-host.js','platform/context-menus.js','sidebar-tools/preinstall-intent.js'
 ]);
 function reviewedCompiledCookieAccounts(target,path,root){
@@ -642,10 +642,10 @@ const compiledPromptShortcutInputs=Object.freeze({
   'projects/prompt-shortcuts/trusted/rail-open.js':'e7a606d835e8d785f61b5e3b4eb9a97c46111e35'
 });
 const promptFixedTargets=new Set(['agents/page-relay.js','ui/sidebar-tool-host.js']);
-// The original installer is shared by Marketplace and the fixed tool shell.
-// Both consume only this byte-pinned, effect-free asset identity contract for
-// owner-scoped uninstall cleanup, never the asset Host or packaged tool UI.
-const promptAssetContractTargets=new Set([...promptFixedTargets,'ui/marketplace.js','ui/tool-shell.js']);
+// The original installer in the fixed tool shell consumes only this
+// byte-pinned, effect-free asset identity contract for owner-scoped
+// uninstall cleanup, never the asset Host or packaged tool UI.
+const promptAssetContractTargets=new Set([...promptFixedTargets,'ui/tool-shell.js']);
 const promptRailTargets=new Set(['sw.js','agents/page-relay.js']);
 function reviewedCompiledPromptShortcuts(target,path,root){
   const targets=path==='projects/prompt-shortcuts/trusted/asset-contract.js'?promptAssetContractTargets:

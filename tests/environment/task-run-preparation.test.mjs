@@ -1176,8 +1176,9 @@ test('serve acceptance revalidates the exact installation and runs on the isolat
   assert.ok(before.storage.committedTransactions>before.storage.baseline.committedTransactions);
   assert.ok(before.storage.committedWrites>before.storage.baseline.committedWrites);
   assert.deepEqual((await scope.inspect()).storage,before.storage,'inspection must not count as a committed write');
+  const staleIdentity={...builtinIdentity,abi:'opendesk-builtins.v9',bundleSha256:'0'.repeat(64)};
   assert.deepEqual(before.candidate,{taskId,version,stage:'available',
-    builtinIdentity:{...builtinIdentity,bundleSha256:'0'.repeat(64)},verification:candidate.verification});
+    builtinIdentity:staleIdentity,verification:{...candidate.verification,builtinAbi:'opendesk-builtins.v9',builtinIdentity:staleIdentity}});
   await assert.rejects(scope.request('resolveInstalledTask',{taskId}),{code:'E_BUILTIN_VERSION_UNAVAILABLE'});
   const input={query:'界面验收 B',limit:3,showExecutionTab:false};
   const page=target.selectQuery(input.query);

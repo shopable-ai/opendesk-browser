@@ -17,7 +17,7 @@ const source=(await readFile(entry,'utf8'))
   .replace("import {loadMarketTool} from './distribution.js';",
     'const loadMarketTool=(...args)=>globalThis.__marketTrustedTestLoad(...args);')
   .replace(/from '([^']+)'/g,(_match,path)=>'from '+JSON.stringify(new URL(path,entry).href));
-const {createMarketInstallReview,initMarketInstall}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {createMarketInstallReview}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const tool={format:'opendesk.sidebar-tool.v1',id:'trusted-review-test',version:'1.0.0',title:'应用示例',
   description:'独立应用',capabilities:['storage.local'],html:'<main>Example</main>',css:'',js:'void 0;'};
 
@@ -310,20 +310,6 @@ test('owner lost after confirmation preflight is rejected at commit before consu
   assert.deepEqual(h.writes,[]);assert.equal(h.values[MARKET_OPERATIONS_STORE],undefined);
   assert.equal(h.values[SIDEBAR_TOOL_STORE],undefined);assert.equal(h.values[MARKET_PROVENANCE_STORE],undefined);
   assert.ok(!h.buttons().includes('打开使用'));assert.equal(h.closes,0);
-});
-
-test('legacy initMarketInstall only renders guidance and cannot approve or cancel installation',async t=>{
-  const h=await harness(t),root=new Element('main'),before=structuredClone(h.row());
-  const ui=initMarketInstall({root,api:h.api,lockManager:h.lockManager});await ui.ready;
-  assert.match(root.textContent,/在侧边栏继续安装/);
-  assert.match(root.textContent,/点击 OpenDesk 工具栏图标/);
-  assert.match(root.textContent,/打开侧边栏不会批准安装/);
-  assert.deepEqual(root.children.map(child=>child.tag),['h1','p']);
-  assert.equal(root.children[1].attributes.role,'status');
-  assert.ok(root.children.every(child=>Object.keys(child.listeners).length===0));
-  assert.equal(ui.act,undefined);assert.equal(ui.dismiss,undefined);ui.dispose();
-  assert.equal(h.downloads,0);assert.deepEqual(h.writes,[]);assert.deepEqual(h.row(),before);
-  assert.deepEqual(h.opened,[]);assert.equal(h.closes,0);
 });
 
 async function companionHarness(t){

@@ -538,9 +538,11 @@ test('exact document, nonce, world and session fence bridge and fixed Sidebar di
   assert.deepEqual(await f.service.requestAppPage({...f.owner,target:f.target,operation:'read',payload:{x:1}},{}),{operation:'read',payload:{x:1}});
   for(const change of [{receiptNonce:'forged'},{worldId:'MAIN'},{executionKey:'missing'}])
     await fails(()=>f.bridge('authorize',{},change),'E_PAGE_AUTHORIZATION');
-  await fails(()=>f.service.requestAppPage({...f.owner,target:{...f.target,documentId:'other'},operation:'read',payload:{}},{}),'E_PAGE_AUTHORIZATION');
+  await fails(()=>f.service.requestAppPage({...f.owner,target:{...f.target,documentId:'other'},operation:'read',payload:{}},{}),'E_DOCUMENT_STALE');
   f.sender.url='https://evil.example/';await fails(()=>f.bridge('authorize'),'E_DOCUMENT_STALE');f.sender.url=f.target.expectedUrl;
-  f.navigate('new-doc');await fails(()=>f.bridge('authorize'),'E_PAGE_AUTHORIZATION');
+  f.navigate('new-doc');
+  await fails(()=>f.service.requestAppPage({...f.owner,target:f.target,operation:'read',payload:{}},{}),'E_APP_PAGE_NOT_READY');
+  await fails(()=>f.bridge('authorize'),'E_PAGE_AUTHORIZATION');
 });
 test('companion authorization uses one fresh filtered native read and rejects changed registration',async()=>{
   const f=await appFixture();await f.installApp();await f.bootApp();

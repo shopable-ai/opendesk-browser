@@ -7,6 +7,7 @@ import {SDK_FILES} from '../src/framework/sdk/registry.js';
 import {SDK_RESOURCE_PATHS, SDK_RESOURCE_ALIASES, SDK_RESOURCE_MANIFEST} from '../src/framework/sdk/resource-contract.js';
 import {createHash} from 'node:crypto';
 import {verifyReadingTocTrustedLocales} from './generate-reading-toc-locales.mjs';
+import {verifyBuiltinSourceUpgradeContract} from './verify-builtin-upgrade.mjs';
 await verifyReadingTocTrustedLocales();
 await verifyExtensionLocales('src');
 const files = [];
@@ -84,4 +85,5 @@ const registered=Object.values(BUILTIN_CATALOG.libraries).filter(row=>row.origin
 if(JSON.stringify(vendorFiles.sort())!==JSON.stringify(registered))
   throw Error('Unregistered or missing library vendor source; register every file explicitly');
 for (const file of files.filter(path => path.startsWith('src/'))) if (/\/(?:compat|legacy)\/src-bex\//.test(file)) throw new Error(`Forbidden legacy runtime tree: ${file}`);
-console.log(`Syntax checked ${files.length} source/test/build files; ${BUILD_CONTRACT_SOURCE} entries, fixed SDK/control entries, strict CSP and original MIT checked`);
+const builtinUpgrade = await verifyBuiltinSourceUpgradeContract();
+console.log(`Syntax checked ${files.length} source/test/build files; ${BUILD_CONTRACT_SOURCE} entries, fixed SDK/control entries, strict CSP, original MIT, and ${builtinUpgrade.checkedBaselines.length} historical Page runtime upgrades checked`);

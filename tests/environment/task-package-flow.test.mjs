@@ -247,15 +247,23 @@ test('Task enable refuses stale installation, candidate or proof without changin
   }
 });
 
-test('Task exact import reports stale runtime read-only for missing identity, changed ABI and fixed bytes',async()=>{
-  for(const kind of ['missing','abi','bundle','catalog']){
+test('Task exact import reports stale runtime read-only for missing identity, changed ABI and malformed digests',async()=>{
+  for(const kind of ['missing','abi','malformed-bundle','malformed-catalog']){
     const f=fixture(),pkg=await example();await f.send('importTaskPackage',{package:pkg});
     await catalogForTask(f); // Initialize unrelated built-ins before the read-only snapshot.
     const revisionsBefore=await f.tx.all('scriptRevisions');
     const candidate=await f.tx.get('frameworkKV',taskKey(f.namespace,pkg.manifest.taskId,pkg.manifest.version));
     if(kind==='missing'){
       delete candidate.builtinIdentity;await f.tx.put('frameworkKV',candidate,taskKey(f.namespace,pkg.manifest.taskId,pkg.manifest.version));
-    }else f.setBuiltin({...fakeBuiltinSource,...(kind==='abi'?{abi:'future-runtime'}:kind==='bundle'?{sha256:'b'.repeat(64)}:{catalogSha256:'c'.repeat(64)})});
+    }else if(kind==='abi'){
+      f.setBuiltin({...fakeBuiltinSource,abi:'future-runtime'});
+    }else if(kind==='malformed-bundle'){
+      candidate.builtinIdentity={...candidate.builtinIdentity,bundleSha256:'not-hex'};
+      await f.tx.put('frameworkKV',candidate,taskKey(f.namespace,pkg.manifest.taskId,pkg.manifest.version));
+    }else{
+      candidate.builtinIdentity={...candidate.builtinIdentity,catalogSha256:'not-hex'};
+      await f.tx.put('frameworkKV',candidate,taskKey(f.namespace,pkg.manifest.taskId,pkg.manifest.version));
+    }
     const before=await f.tx.all('frameworkKV');
     assert.equal((await f.send('importTaskPackage',{package:pkg})).runtimeCurrent,false);
     assert.equal((await f.send('getTaskCandidate',{taskId:pkg.manifest.taskId,version:pkg.manifest.version})).runtimeCurrent,false);
@@ -488,6 +496,14 @@ async function installedRecoveryFixture({disabled=false}={}) {
   const oldCandidate=await f.tx.get('frameworkKV',candidateKey),oldInstall=await f.tx.get('frameworkKV',installKey);
   const revisionKey=scriptStorageKey(f.namespace,oldInstall.scriptId,1);
   const oldRevision=await f.tx.get('scriptRevisions',revisionKey);
+  const priorIdentity={...oldCandidate.builtinIdentity,abi:'opendesk-builtins.v9'};
+  oldCandidate.builtinIdentity=priorIdentity;
+  oldCandidate.verification={...oldCandidate.verification,builtinAbi:'opendesk-builtins.v9',builtinIdentity:priorIdentity};
+  oldInstall.builtinIdentity=priorIdentity;
+  oldRevision.builtinIdentity=priorIdentity;
+  await f.tx.put('frameworkKV',oldCandidate,candidateKey);
+  await f.tx.put('frameworkKV',oldInstall,installKey);
+  await f.tx.put('scriptRevisions',oldRevision,revisionKey);
   const freshAsset={...fakeBuiltinSource,sha256:'b'.repeat(64),catalogSha256:'c'.repeat(64)};
   f.setBuiltin(freshAsset);
   const current=builtinIdentity(freshAsset);

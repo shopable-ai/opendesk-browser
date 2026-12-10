@@ -656,12 +656,12 @@ test('original installers share only the byte-pinned Prompt Shortcuts asset iden
   const pin='86e95bff786e52efb9089f97126542430f39a716';
   const make=(target,root=process.cwd(),file=path)=>describeBundle({chunk:{fileName:target,
     modules:{[resolve(root,file)]:{renderedLength:1,originalLength:1}}},root,lock:{packages:{}}});
-  for(const target of ['ui/marketplace.js','ui/tool-shell.js','ui/sidebar-tool-host.js','agents/page-relay.js'])
+  for(const target of ['ui/tool-shell.js','ui/sidebar-tool-host.js','agents/page-relay.js'])
     assert.equal(make(target).modules[0].reviewedFirstPartyBlob,pin);
-  for(const target of ['sw.js','native-agent/settings.js','native-agent/transport.js',
+  for(const target of ['sw.js','ui/marketplace.js','native-agent/settings.js','native-agent/transport.js',
     'agents/web-task-content.js','marketplace/market-host.js','scripting/sandbox/sandbox.js'])
     assert.throws(()=>make(target),/cannot enter a privileged fixed bundle/);
-  for(const target of ['ui/marketplace.js','ui/tool-shell.js'])
+  for(const target of ['ui/tool-shell.js'])
     for(const source of ['asset-host.js','model.js','page.js','unaudited.js'])
       assert.throws(()=>make(target,process.cwd(),'projects/prompt-shortcuts/trusted/'+source),
         /cannot enter a privileged fixed bundle/);
@@ -669,7 +669,7 @@ test('original installers share only the byte-pinned Prompt Shortcuts asset iden
   ctx.after(()=>rm(root,{recursive:true,force:true}));
   await mkdir(join(root,'projects/prompt-shortcuts/trusted'),{recursive:true});
   await writeFile(join(root,path),(await readFile(resolve(path),'utf8'))+'\n// unsigned change\n');
-  for(const target of ['ui/marketplace.js','ui/tool-shell.js'])
+  for(const target of ['ui/tool-shell.js'])
     assert.throws(()=>make(target,root),/Trusted Prompt Shortcuts source changed/);
   await rm(join(root,path));await symlink(resolve(path),join(root,path));
   assert.throws(()=>make('ui/tool-shell.js',root),/Trusted Prompt Shortcuts source must not be a symlink/);
@@ -702,10 +702,9 @@ test('reviewed Scroll settings keep exact blobs and shell-only admission',async 
     /cannot enter a privileged fixed bundle/);
 });
 
-test('fixed Clipper relay and marketplace admit their reviewed capture dependency graphs',async()=>{
+test('fixed Clipper relay admits its reviewed capture dependency graph',async()=>{
   for(const [entry,target,required] of [
-    ['src/entrypoints/page-relay.js','agents/page-relay.js',['page.js','policy.js','region-picker.js']],
-    ['src/entrypoints/marketplace.js','ui/marketplace.js',['policy.js']]
+    ['src/entrypoints/page-relay.js','agents/page-relay.js',['page.js','policy.js','region-picker.js']]
   ]){
     const {metafile}=await build({entryPoints:[entry],bundle:true,write:false,metafile:true,
       format:'iife',platform:'browser',logLevel:'silent'});

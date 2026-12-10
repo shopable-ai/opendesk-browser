@@ -76,7 +76,7 @@ function fixture(offMode='namespace absent',{
   },unregister:async({ids})=>{calls.push('unregister');for(const id of ids)scripts.delete(id);},
   execute:async()=>{calls.push('execute');throw Error('test must not execute a page script');}};
   const api={runtime:{id:'test',getManifest:()=>({permissions:['userScripts']})},
-    tabs:{get:async()=>({id:7,windowId:8,url:f.url,incognito:false}),sendMessage:async(...args)=>f.pageStatus(...args)},
+    tabs:{get:async()=>({id:7,windowId:8,url:f.url,incognito:false,...(f.tabActive!==undefined?{active:f.tabActive}:{})}),sendMessage:async(...args)=>f.pageStatus(...args)},
     webNavigation:{getAllFrames:async()=>[{frameId:0,documentId:f.documentId,url:f.url,documentLifecycle:'active'}]},
     scripting:{executeScript:async({target:probe,world,func})=>{
       assert.deepEqual(probe,{tabId:target.tabId,documentIds:[f.documentId]});
@@ -760,4 +760,124 @@ test('a lost register reply is settled by readback without replay: '+readback,as
     assert.deepEqual(f.row(),{...before,nativeState:'activation-unconfirmed'});
   }
   assert.deepEqual(f.calls,['configureWorld','register']);
+});
+
+test('navigating to an approved site activates a deferred companion after enabling user scripts',async()=>{
+  const f=fixture('guarded namespace',{pathname:'/demo/fixture'});
+  f.tabActive=true;
+  const owner=await f.install(await makeTool()),before=f.row();
+  assert.equal(before.nativeState,'waiting-user-scripts');
+  f.enabled=true;
+  await f.service.hintPreparation({tabId:7,frameId:0,documentId:f.documentId,url:f.url});
+  assert.equal((await f.verify(owner)).ready,true);
+  assert.deepEqual(f.row(),{...before,nativeState:'registered'});
+  assert.deepEqual(f.calls,['configureWorld','register']);
+  // Per-document companions do not claim a site-wide grant on passive navigation.
+  const perDoc=fixture('guarded namespace',{pathname:'/demo/fixture',grantedOrigins:[]});
+  perDoc.tabActive=true;
+  const perDocTool=await makeTool();
+  perDocTool.pageModule.siteAccess='per-document';
+  perDocTool.pageModule={...perDocTool.pageModule,packageHash:await (async()=>{
+    const copy={...perDocTool.pageModule};delete copy.packageHash;return digest(copy);
+  })()};
+  const perDocOwner=await perDoc.install(perDocTool),perDocBefore=perDoc.row();
+  perDoc.enabled=true;
+  await perDoc.service.hintPreparation({tabId:7,frameId:0,documentId:perDoc.documentId,url:perDoc.url});
+  assert.deepEqual(perDoc.row(),perDocBefore);
+  assert.deepEqual(perDoc.calls,[]);
+});
+
+test('blocked active companion survives userScripts off and recovers on navigation, checkAppPage and requestAppPage',async()=>{
+  // 1) Site-wide companion: blocked -> userScripts off preserves active -> navigation / check heals.
+  const f=fixture('guarded namespace',{pathname:'/demo/fixture'});
+  f.tabActive=true;
+  const owner=await f.install(await makeTool());
+  f.enabled=true;
+  assert.equal((await f.check(owner)).ready,true);
+  f.scripts.clear();
+  f.patchInstalled({nativeState:'blocked',error:{code:'E_PAGE_INSTALLATION',message:'transient error'}});
+  f.calls.length=0;
+  f.enabled=false;
+  await f.service.reconcile();
+  assert.equal(f.row().authorization.status,'active');
+  assert.equal(f.row().authorization.generation,1);
+  assert.equal(f.row().nativeState,'blocked');
+  assert.equal(f.row().error?.code,'E_USER_SCRIPTS_UNAVAILABLE');
+  await f.service.hintPreparation({tabId:7,frameId:0,documentId:f.documentId,url:f.url});
+  assert.equal(f.calls.length,0);
+  f.enabled=true;
+  await f.service.hintPreparation({tabId:7,frameId:0,documentId:f.documentId,url:f.url});
+  assert.equal((await f.verify(owner)).ready,true);
+  assert.equal(f.row().nativeState,'registered');
+  assert.equal(f.row().error,null);
+
+  // Disabled parent app companion cannot re-register during reconcile or checkAppPage.
+  f.scripts.clear();
+  f.patchInstalled({nativeState:'blocked',error:{code:'E_USER_SCRIPTS_UNAVAILABLE',message:'off'}});
+  f.disable();
+  await f.service.reconcile();
+  assert.equal(f.scripts.size,0);
+  assert.equal(f.row().nativeState,'blocked');
+  assert.equal(f.row().error?.code,'E_APP_PAGE_OWNER');
+
+  // 2) Per-document companion: passive navigation leaves blocked untouched; requestAppPage requires site grant and self-heals when granted.
+  const perDoc=fixture('guarded namespace',{pathname:'/demo/fixture',grantedOrigins:[hostOrigin]});
+  perDoc.tabActive=true;
+  const tool=await makeTool();
+  tool.pageModule.siteAccess='per-document';
+  tool.pageModule={...tool.pageModule,packageHash:await (async()=>{
+    const copy={...tool.pageModule};delete copy.packageHash;return digest(copy);
+  })()};
+  const perDocOwner=await perDoc.install(tool);
+  perDoc.patchInstalled({nativeState:'blocked',error:{code:'E_USER_SCRIPTS_UNAVAILABLE',message:'switch off'}});
+  perDoc.enabled=true;
+  await perDoc.service.hintPreparation({tabId:7,frameId:0,documentId:perDoc.documentId,url:perDoc.url});
+  assert.equal(perDoc.row().nativeState,'blocked');
+  assert.deepEqual(perDoc.calls,[]);
+
+  perDoc.siteGranted=false;
+  await assert.rejects(perDoc.request(perDocOwner,'toc.read'),{code:'E_PERMISSION'});
+  assert.equal(perDoc.scripts.size,0);
+  assert.equal(perDoc.row().nativeState,'blocked');
+
+  perDoc.siteGranted=true;
+  await assert.rejects(perDoc.request(perDocOwner,'toc.read'),{code:'E_APP_PAGE_NOT_READY'});
+  assert.equal(perDoc.row().nativeState,'registered');
+  assert.equal(perDoc.row().error,null);
+  assert.equal((await perDoc.verify(perDocOwner)).ready,true);
+});
+
+test('attested companions dropped while userScripts switch is off heal on navigation after switch returns on',async()=>{
+  // Simulate Chrome dropping native registrations on extension reload while switch is off:
+  // both site-wide and granted per-document attested companions preserve active state during
+  // startup reconcile(), then self-heal once Chrome's userScripts switch returns on.
+  for(const perDocument of [false,true]){
+    const f=fixture('guarded namespace',{pathname:'/demo/fixture',grantedOrigins:[hostOrigin]});
+    f.tabActive=true;
+    const tool=await makeTool();
+    if(perDocument){
+      tool.pageModule.siteAccess='per-document';
+      tool.pageModule={...tool.pageModule,packageHash:await (async()=>{
+        const copy={...tool.pageModule};delete copy.packageHash;return digest(copy);
+      })()};
+    }
+    const owner=await f.install(tool);
+    f.enabled=true;
+    assert.equal((await f.check(owner)).ready,true);
+    const before=f.row();
+    assert.equal(f.scripts.size,1);
+
+    // Reload while userScripts switch is off and Chrome cleared scripts.
+    f.enabled=false;
+    f.scripts.clear();
+    f.restart();
+    await f.service.reconcile();
+    assert.deepEqual(f.row(),before);
+
+    // Turning switch back on and navigating recovers missing native registrations.
+    f.enabled=true;
+    await f.service.hintPreparation({tabId:7,frameId:0,documentId:f.documentId,url:f.url});
+    assert.equal(f.scripts.size,1);
+    assert.equal((await f.verify(owner)).ready,true);
+  }
 });

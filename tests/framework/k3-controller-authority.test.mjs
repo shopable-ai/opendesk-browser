@@ -1903,14 +1903,18 @@ test('HTTP timeout, transport, forged error and malformed JSON without a receipt
   }finally{globalThis.fetch=original;}
 });
 
-test('Controller saved revision freezes runtime; old bytes cannot allocate a run or revision pin',async()=>{
-  for(const kind of ['abi','bundle','catalog']){
+test('Controller saved revision gates on breaking ABI and malformed runtime digests while admitting compatible rebuilds',async()=>{
+  for(const kind of ['abi','malformed-bundle','malformed-catalog']){
     const f=await fixture(),saved=await f.commit();
-    f.setBuiltin({...fakeBuiltinSource,...(kind==='abi'?{abi:'future-runtime'}:kind==='bundle'?{sha256:'b'.repeat(64)}:{catalogSha256:'c'.repeat(64)})});
+    f.setBuiltin({...fakeBuiltinSource,...(kind==='abi'?{abi:'future-runtime'}:kind==='malformed-bundle'?{sha256:'not-hex'}:{catalogSha256:'not-hex'})});
     await assert.rejects(f.start(saved),code('E_BUILTIN_VERSION_UNAVAILABLE'));
     assert.equal((await f.rows('runs')).filter(row=>row.tag==='controller-run').length,0);
     assert.equal((await f.rows('commandJournal')).filter(row=>row.tag==='script-revision-pin').length,0);
   }
+  const f=await fixture(),saved=await f.commit();
+  f.setBuiltin({...fakeBuiltinSource,sha256:'b'.repeat(64),catalogSha256:'c'.repeat(64)});
+  const admitted=await f.start(saved);
+  assert.equal(admitted.revision.builtinIdentity.bundleSha256,'b'.repeat(64));
 });
 
 test('Controller admission fence wins over an in-flight ordinary start and survives recovery',async()=>{

@@ -78,15 +78,14 @@ for(const mutation of [c=>c.contextType='TAB',c=>c.windowId=11,c=>c.frameId=1,c=
     const h=fixture(),context={...h.context};mutation(context);h.contexts.push(context);
     assert.equal((await h.host.handle(h.request,h.sender)).status,'REVIEW_PENDING');
   });
-test('closing panel never cancels app; collections still create and track their review tab',async()=>{
+test('closing panel never cancels app; retired collection review is rejected without opening a tab',async()=>{
   const h=fixture();await h.host.handle(h.request,h.sender);h.row().tabId=99;
   const status=await h.host.handle({...h.request,action:'GET_INSTALL_STATUS'},h.sender);
   assert.equal(status.installation,'review');
   const request={...h.request,intentId:randomUUID(),subject:{kind:'collection',collectionId:'starter-kit',revision:1}};
-  assert.equal((await h.host.handle(request,h.sender)).status,'REVIEW_OPENED');
-  assert.equal(h.created.length,1);assert.match(h.created[0].url,/ui\/marketplace.html\?intent=/);
-  const collection=h.values[MARKET_INTENTS_STORE].intents[1];assert.equal(collection.panelTarget,undefined);
-  assert.equal((await h.host.handle({...request,action:'GET_INSTALL_STATUS'},h.sender)).installation,'cancelled');
+  await assert.rejects(h.host.handle(request,h.sender),{code:'E_INTENT_FIELDS'});
+  assert.equal(h.created.length,0);
+  assert.equal(h.values[MARKET_INTENTS_STORE].intents.length,1);
 });
 for(const changes of [{id:'b'.repeat(32)},{frameId:1},{url:'https://foreign.invalid/'},{documentId:'3'.repeat(32)},{documentLifecycle:'prerender'}])
   test('panel LIST/CLAIM rejects forged sender '+JSON.stringify(changes),async()=>{

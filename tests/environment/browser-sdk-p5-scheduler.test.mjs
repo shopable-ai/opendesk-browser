@@ -299,14 +299,14 @@ test('P5 scheduler reconciles and cleans uninstalled schedules with more than th
   const {TOOL_CLEANUP_STORE}=await import('../../src/ui/sidebar-tools/installation.js');
   f.setToolLocal(SIDEBAR_TOOL_STORE,tools);
   f.setToolLocal(TOOL_CLEANUP_STORE,{[toolPackage.id]:{version:toolPackage.version,createdAt:f.now()}});
-  const url='chrome-extension://scheduler-ext/ui/marketplace.html',documentId='installer-document';
+  const url='chrome-extension://scheduler-ext/sidepanel.html?hostInstanceId=12345678-1234-4123-8123-123456789abc',documentId='installer-document';
   f.api.runtime.getURL=path=>'chrome-extension://scheduler-ext/'+path;
-  f.api.runtime.getContexts=async()=>[{documentId,documentUrl:url,frameId:0,incognito:false,contextType:'TAB',tabId:7}];
+  f.api.runtime.getContexts=async()=>[{documentId,documentUrl:url,frameId:0,incognito:false,contextType:'SIDE_PANEL'}];
   assert.deepEqual(await service.cleanupUninstalledToolSchedules({toolId:toolPackage.id},
-    {id:'scheduler-ext',url,documentId,frameId:0,tab:{id:7,incognito:false}}),
+    {id:'scheduler-ext',url,documentId,frameId:0}),
     {toolId:toolPackage.id,schedulesRetired:true,alarmsCleared:true});
   assert.equal(f.alarms.has(alarm),false);
   f.setToolLocal(SIDEBAR_TOOL_STORE,[...tools,tools[0]]);
   await assert.rejects(service.cleanupUninstalledToolSchedules({toolId:toolPackage.id},
-    {id:'scheduler-ext',url,documentId,frameId:0,tab:{id:7,incognito:false}}),{code:'E_STORAGE_CORRUPT'});
+    {id:'scheduler-ext',url,documentId,frameId:0}),{code:'E_STORAGE_CORRUPT'});
 });

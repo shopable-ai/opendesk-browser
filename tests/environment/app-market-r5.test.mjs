@@ -137,35 +137,39 @@ test('R5 app OPEN resumes the same real Side Panel review without popup or appro
     assert.equal(h.values[SIDEBAR_TOOL_STORE],undefined);assert.equal(h.values[MARKET_OPERATIONS_STORE],undefined);
   }
 });
-test('R5 probe exposes no installed information; collection intent resumes exact review after worker replacement',async()=>{
+function seedHistoricalCollection(h,subject=collection){
+  const request=message(subject),row={intentId:request.intentId,subject,reviewId:randomUUID(),operationId:randomUUID(),
+    origin:channel.origin,createdAt:h.now(),expiresAt:h.now()+MARKET_INTENT_TTL,phase:'opened',tabId:99,
+    consumedAt:null,settledAt:null,closureReason:null};
+  h.values[MARKET_INTENTS_STORE]={schema:MARKET_INTENTS_STORE,intents:[row],requests:[]};
+  readMarketIntentStore(h.values[MARKET_INTENTS_STORE]);
+  return {request,row:structuredClone(row)};
+}
+test('R5 probe exposes no installed information; retired collection OPEN is rejected without creating a tab',async()=>{
   const h=harness(),host=h.host();h.values[SIDEBAR_TOOL_STORE]=[{id:'private-not-for-website'}];
   assert.deepEqual(await host.handle(probe,h.sender),{ok:true,protocol,status:'CONNECTED'});
-  const request=message(collection);const result=await host.handle(request,h.sender);
-  assert.deepEqual(result,{ok:true,protocol,status:'REVIEW_OPENED',intentId:request.intentId});
-  const row=structuredClone(h.values[MARKET_INTENTS_STORE].intents[0]);
-  await h.host().handle(request,h.sender);
-  assert.equal(h.tabs.size,2);assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].reviewId,row.reviewId);
-  assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].operationId,row.operationId);
-  assert(!h.updates.some(update=>Object.hasOwn(update,'url')),'resuming a tab must never replace its candidate URL');
-  await assert.rejects(host.handle({...request,subject:{...collection,revision:3}},h.sender),{code:'E_INTENT_CONFLICT'});
-  await host.handle(message({...collection,revision:1}),h.sender);
-  assert.equal(h.tabs.size,3);assert.equal(h.tabs.get(row.tabId).url,h.api.runtime.getURL('ui/marketplace.html')+'?intent='+row.reviewId);
+  await assert.rejects(host.handle(message(collection),h.sender),{code:'E_INTENT_FIELDS'});
+  assert.equal(h.tabs.size,1);
+  assert.equal(h.values[MARKET_INTENTS_STORE].intents.length,0);
+  const appRequest=message(app);
+  const result=await host.handle(appRequest,h.sender);
+  assert.deepEqual(result,{ok:true,protocol,status:'REVIEW_OPENED',intentId:appRequest.intentId});
+  await assert.rejects(host.handle({...appRequest,subject:{...app,version:'1.0.2'}},h.sender),{code:'E_INTENT_CONFLICT'});
   assert(h.writes.every(keys=>keys.length===1&&keys[0]===MARKET_INTENTS_STORE));
 });
-test('R5 prepared/opened persistence and committed-tab acknowledgement faults reconcile without duplicate pages',async()=>{
-  for(const point of ['prepare-before','prepare-after','create-after','opened-after']){
-    const h=harness(),set=h.api.storage.local.set,create=h.api.tabs.create;let count=0,fired=false;
+test('R5 prepared/opened persistence acknowledgement faults reconcile without duplicate intents',async()=>{
+  for(const point of ['prepare-before','prepare-after','opened-after']){
+    const h=harness(),set=h.api.storage.local.set;let count=0,fired=false;
     h.api.storage.local.set=async rows=>{
       count++;
       if(!fired&&point==='prepare-before'&&count===1){fired=true;throw Error('component write refused');}
       await set(rows);
       if(!fired&&((point==='prepare-after'&&count===1)||(point==='opened-after'&&count===2))){fired=true;throw Error('component acknowledgement lost');}
     };
-    h.api.tabs.create=async row=>{const tab=await create(row);if(!fired&&point==='create-after'){fired=true;throw Error('component create acknowledgement lost');}return tab;};
-    const request=message(collection);await assert.rejects(h.host().handle(request,h.sender),{code:'E_HANDOFF_UNKNOWN'});
+    const request=message(app);await assert.rejects(h.host().handle(request,h.sender),{code:'E_HANDOFF_UNKNOWN'});
     const previous=h.values[MARKET_INTENTS_STORE]?.intents[0];
     await h.host().handle(request,h.sender);
-    assert.equal(h.tabs.size,2,point);assert.equal(h.values[MARKET_INTENTS_STORE].intents.length,1);
+    assert.equal(h.tabs.size,1,point);assert.equal(h.values[MARKET_INTENTS_STORE].intents.length,1);
     if(previous)assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].operationId,previous.operationId);
   }
 });
@@ -182,9 +186,9 @@ test('R5 queue, global/origin rate and capacity are bounded across tabs and work
   await assert.rejects(g.host().handle(probe,g.sender),{code:'E_RATE_LIMIT'});
   const c=harness();const {row}=seedHistoricalApp(c);
   c.values[MARKET_INTENTS_STORE].intents=Array.from({length:64},()=>({...row,intentId:randomUUID(),reviewId:randomUUID(),operationId:randomUUID()}));
-  await assert.rejects(c.host().handle(message(collection),c.sender),{code:'E_INTENT_CAPACITY'});
-  const n=harness();for(let i=0;i<6;i++)await n.host().handle(message({...collection,revision:i+1}),n.sender);
-  await assert.rejects(n.host().handle(message({...collection,revision:7}),n.sender),{code:'E_RATE_LIMIT'});
+  await assert.rejects(c.host().handle(message({...app,version:'1.0.2'}),c.sender),{code:'E_INTENT_CAPACITY'});
+  const n=harness();for(let i=0;i<6;i++)await n.host().handle(message({...app,version:'1.0.'+(i+1)}),n.sender);
+  await assert.rejects(n.host().handle(message({...app,version:'1.0.7'}),n.sender),{code:'E_RATE_LIMIT'});
 });
 test('R5 expiry protects only the original unresolved operation/batch, without deleting installer journals',async()=>{
   const h=harness(),{row}=seedHistoricalApp(h);h.time(h.now()+MARKET_INTENT_TTL+1);
@@ -201,15 +205,17 @@ test('R5 expiry protects only the original unresolved operation/batch, without d
 });
 test('R5 consumed handoff cannot replay when terminal installer or batch history is gone',async()=>{
   for(const subject of [app,{kind:'collection',collectionId:'reading-kit',revision:2}]){
-    const h=harness(),request=subject.kind==='app'?seedHistoricalApp(h).request:message(subject);
-    if(subject.kind==='collection')await h.host().handle(request,h.sender);
+    const h=harness(),request=subject.kind==='app'?seedHistoricalApp(h).request:seedHistoricalCollection(h,subject).request;
     const row=h.values[MARKET_INTENTS_STORE].intents[0];
     const claim=()=>consumeReviewIntent({api:h.api,lockManager:h.lockManager,reviewId:row.reviewId,operationId:row.operationId,subject,now:h.now()});
     await claim();delete h.values[MARKET_OPERATIONS_STORE];delete h.values[MARKET_BATCH_STORE];
     await assert.rejects(claim(),{code:'E_INTENT_CONSUMED'});
-    await h.host().handle(request,h.sender);
+    if(subject.kind==='app'){
+      await h.host().handle(request,h.sender);
+      assert.equal(h.tabs.size,2);
+    }else await assert.rejects(h.host().handle(request,h.sender),{code:'E_INTENT_FIELDS'});
     assert.equal((await loadReviewIntent(h.api,row.reviewId,h.now())).consumedAt,h.now());
-    assert.equal(h.tabs.size,2);assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].operationId,row.operationId);
+    assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].operationId,row.operationId);
   }
 });
 test('R5 shared consumption and external requests do not overwrite each other; expired approval is refused',async()=>{
@@ -239,14 +245,16 @@ test('R5 existing installer checks baseline and hash before consuming a handoff;
 test('R5 consumed-without-journal survives TTL, and explicit locked recovery ends only the handoff',async()=>{
   for(const subject of [app,{kind:'collection',collectionId:'reading-kit',revision:2}]){
     const h=harness();
-    if(subject.kind==='app')seedHistoricalApp(h);else await h.host().handle(message(subject),h.sender);
+    if(subject.kind==='app')seedHistoricalApp(h);else seedHistoricalCollection(h,subject);
     const row=h.values[MARKET_INTENTS_STORE].intents[0];
     const opts={api:h.api,lockManager:h.lockManager,reviewId:row.reviewId,operationId:row.operationId,subject};
     await consumeReviewIntent({...opts,now:h.now()});h.time(h.now()+MARKET_INTENT_TTL+1);
     await h.host().handle(probe,h.sender);
     assert.equal((await loadReviewIntent(h.api,row.reviewId,h.now())).recoveryOnly,true);
-    const resumed=await h.host().handle(message(subject),h.sender);
-    assert.equal(resumed.intentId,row.intentId);assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].operationId,row.operationId);
+    if(subject.kind==='app'){
+      const resumed=await h.host().handle(message(subject),h.sender);
+      assert.equal(resumed.intentId,row.intentId);assert.equal(h.values[MARKET_INTENTS_STORE].intents[0].operationId,row.operationId);
+    }
     await assert.rejects(closeUnjournaledReview(opts),{code:'E_REVIEW_REQUIRED'});
     const closed=await closeUnjournaledReview({...opts,approved:true});
     assert.equal(closed.outcome,'UNKNOWN_WITHOUT_JOURNAL');assert.deepEqual(closed.observed,[]);
@@ -258,10 +266,10 @@ test('R5 consumed-without-journal survives TTL, and explicit locked recovery end
     if(subject.kind==='app'){
       assert.equal((await loadReviewIntent(h.api,row.reviewId,h.now())).recoveryOnly,true);
       await assert.rejects(consumeReviewIntent({...opts,now:row.createdAt}),{code:'E_INTENT_CONSUMED'});
+      await h.host().handle(message(subject),h.sender);
+      assert.equal(h.values[MARKET_INTENTS_STORE].intents.length,2,'new review has a new identity after explicit closure');
+      assert.notEqual(h.values[MARKET_INTENTS_STORE].intents.at(-1).operationId,row.operationId);
     }
-    await h.host().handle(message(subject),h.sender);
-    assert.equal(h.values[MARKET_INTENTS_STORE].intents.length,subject.kind==='app'?2:1,'new review has a new identity after explicit closure');
-    assert.notEqual(h.values[MARKET_INTENTS_STORE].intents.at(-1).operationId,row.operationId);
   }
 });
 test('R5 a lost consumption acknowledgement stops before installer writes, and two consumers never both succeed',async()=>{

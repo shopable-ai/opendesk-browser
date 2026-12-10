@@ -18,7 +18,7 @@ import {BUILTIN_ABI} from '../../libs/runtime-contract.js';
 import {normalizeControllerNetworkOrigins,assertControllerNetworkTarget} from './controller-network-scope.js';
 import {permissionPattern} from '../../environment.js';
 import {loadBuiltinWorkerSource} from '../../libs/loader.js';
-import {builtinIdentity,assertBuiltinIdentity} from '../../libs/identity.js';
+import {builtinIdentity,assertBuiltinIdentity,assertControllerBuiltinIdentity} from '../../libs/identity.js';
 import {readAppServiceInstallation,assertAppServiceBinding,APP_SERVICE_OPERATIONS} from '../tasks/app-service-installation.js';
 import {requireCloudRunnerSender} from './cloud-observer.js';
 import {normalizeBrowserOperation} from '../../framework/sdk/browser-contract.js';
@@ -672,10 +672,10 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
             typeof installationId!=='string'||!Number.isSafeInteger(generation)||generation<1)continue;
           let runtimeCurrent=true;
           try{
-            assertBuiltinIdentity(row.builtinIdentity,environment);
-            assertBuiltinIdentity(cand.builtinIdentity,environment);
+            assertControllerBuiltinIdentity(row.builtinIdentity,environment);
+            assertControllerBuiltinIdentity(cand.builtinIdentity,environment);
             if(cand.verification?.builtinAbi!==BUILTIN_ABI)runtimeCurrent=false;
-            if(cand.verification?.builtinIdentity)assertBuiltinIdentity(cand.verification.builtinIdentity,environment);
+            if(cand.verification?.builtinIdentity)assertControllerBuiltinIdentity(cand.verification.builtinIdentity,environment);
           }catch{runtimeCurrent=false;}
           const pin={taskId:row.taskId,version:row.version,manifestHash:cand.package.manifestHash,contentHash,installationId,generation};
           const staticPin=current.tasks.find(item=>sameTaskPin(item,pin));
@@ -1718,7 +1718,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       const binding=request.taskDelegation;
       invariant(['appId','packageHash','generation'].every(key=>variant[key]===binding[key]),'E_OWNER');
       appController=(await assertAppControllerBinding(api,binding)).tool.controller;
-      assertBuiltinIdentity(appController.builtinIdentity,environment);
+      assertControllerBuiltinIdentity(appController.builtinIdentity,environment);
       executionParamsWire=encodeValue(validateTaskParams(appController.paramsSchema,runParams));
       invariant(request.deadlineAt<=admissionStartedAt+appController.deadlineMs,CONTROLLER_TIMEOUT_ERROR);
     }
@@ -1977,7 +1977,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         run.revision = {kind: isAppController?'app-controller':'draft', scriptId: run.scriptId, revision: 1, sourceHash,builtinIdentity:environment};
       } else {
         pinned = await storage.pinScriptRevision(scriptContext(host, sender, run), saved, transaction);
-        assertBuiltinIdentity(pinned.revision.builtinIdentity,environment);
+        assertControllerBuiltinIdentity(pinned.revision.builtinIdentity,environment);
         run.revision = {scriptId: run.scriptId, revision: pinned.revision.revision,builtinIdentity:environment,
           sourceHash: pinned.revision.contentHash, pinKey: pinned.pinKey};
       }

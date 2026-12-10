@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyMarketplaceToolRuntime} from '../../src/marketplace/page.js';
+import {verifyMarketplaceToolRuntime} from '../../src/marketplace/install.js';
 import {FOCUS_PROTOCOL,FOCUS_PROBE_OPERATION,FOCUS_SERVICE_VERSION}
   from '../../projects/stay-focus/trusted/policy.js';
 

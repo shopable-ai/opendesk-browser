@@ -6,7 +6,6 @@ on:
       - 'src/marketplace/**'
       - 'src/market-site/**'
       - 'src/entrypoints/market-host.js'
-      - 'src/entrypoints/marketplace.js'
       - 'src/ui/sidebar-tools/**'
       - 'src/ui/sidebar-tools.js'
       - 'src/ui/tool.html'

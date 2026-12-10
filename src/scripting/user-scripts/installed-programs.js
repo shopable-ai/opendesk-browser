@@ -17,7 +17,7 @@ import {loadPackagedPageFramework} from '../../libs/page-frameworks/loader.js';
 import {PAGE_FRAMEWORK_RUNTIMES} from '../../libs/page-frameworks/contract.js';
 import {JQUERY_371,loadPackagedJquery} from './packaged-dependencies.js';
 import {loadBuiltinPageSource,loadPackagedOptionalPageLibraries} from '../../libs/loader.js';
-import {builtinIdentity,assertBuiltinIdentity,assertPageBuiltinIdentity,samePageBuiltinCatalog} from '../../libs/identity.js';
+import {builtinIdentity,assertBuiltinIdentity,assertPageBuiltinIdentity} from '../../libs/identity.js';
 import {pageInstallScope,pageInstallScopeDelta,pageHostPermissionOrigins,assertPageInstallAuthorization,pageInstallAffectedByRemoval} from './page-install-authorization.js';
 import {buildScrollSiteUpgradePackage,scrollSiteRevision} from './scroll-site-upgrade.js';
 import {SCROLL_CONFIG_PROGRAM_ID,SCROLL_CONFIG_MIN_REVISION,SCROLL_CONFIG_EMPTY,normalizeScrollConfig,scrollSiteInstallMatches,scrollProgramUrlMatches,scrollPathMatches} from './scroll-config-contract.js';
@@ -157,10 +157,11 @@ function identity(candidate){
     approvedPageRules:m.pageRules};
 }
 async function verifiedEnvironment(candidate,receipt){
-  // Page verification receipts remain bound to the original ABI, catalog
-  // contents and executable library bytes.
+  // Cross-version verification receipts gate on the breaking ABI contract and
+  // retain valid 64-hex catalog/bundle audit digests; current package byte
+  // integrity is enforced independently by loader.js + compileLockedPageSource.
   invariant(receipt?.builtinAbi===BUILTIN_ABI &&
-    samePageBuiltinCatalog(receipt.builtinCatalogSha256,await digestUtf8(JSON.stringify(BUILTIN_RUNTIME_CATALOG))) &&
+    /^[a-f0-9]{64}$/.test(receipt.builtinCatalogSha256) &&
     /^[a-f0-9]{64}$/.test(receipt.builtinBundleSha256),
     'E_PAGE_ENVIRONMENT','内置库已更新，请保存新版本并重新验证');
   assertPageBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(receipt));
@@ -473,6 +474,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
   }
   const removals=[];
   const pendingSiteRemovals=new Set();
+  const switchUnverified=new Set();
   const usesDocumentGrant=row=>row.appOwner&&row.siteAccess==='per-document';
   // Chrome's settings can retain an explicit port in a site grant.
   const documentGrant=url=>httpUrl(url).origin+'/*';
@@ -565,9 +567,9 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     const optionalSources=ids.length?await loadPackagedOptionalPageLibraries(ids,{runtime:api.runtime}):[];
     for(let i=0;proof&&i<optionalSources.length;i++){
       const asset=optionalSources[i],record=proof.receipt.packagedOptionals?.[i];
-      invariant(record?record.id===asset.id&&record.sha256===asset.sha256:
+      invariant(record?record.id===asset.id&&/^[a-f0-9]{64}$/.test(record.sha256):
         optionalSources.length===1&&proof.receipt.packagedOptionalId===asset.id&&
-          proof.receipt.packagedOptionalSha256===asset.sha256,'E_PAGE_ENVIRONMENT');
+          /^[a-f0-9]{64}$/.test(proof.receipt.packagedOptionalSha256),'E_PAGE_ENVIRONMENT');
     }
     // material() has freshly checked source/manifest and locked dependency
     // bytes. The loaders above freshly check each packaged asset, and proofFor
@@ -795,11 +797,13 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       // An offline package already passed the explicit site review. A fresh
       // install can persist that grant before Chrome exposes USER_SCRIPT.
       // Upgrades must still preserve the previous working version on failure.
-      if(appOwner){
+      if(appOwner&&(row.enabled||isFixedQueue(row))){
         invariant(!previous,'E_PAGE_INSTALL_PENDING','旧网页功能的撤销尚未核实');
         // Even with the switch on, persist the never-dispatched receipt first.
         // One path owns the final readiness check and registration fence.
         row.nativeState='waiting-user-scripts';
+      }else if(appOwner){
+        invariant(!previous,'E_PAGE_INSTALL_PENDING','旧网页功能的撤销尚未核实');
       }else if(row.enabled){
         if(validatedPackage&&!previous){
           await assertNativeSlotFree(row.nativeId);
@@ -907,11 +911,15 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         row.authorization?.generation===request.expectedGeneration;
       const row=await scoped(sender,'readonly',tx=>tx.get(PAGE_STORE,installKey));
       invariant(match(row),PAGE_REVISION_ERROR,'网页增强安装已改变');
-      invariant(active(row)&&!row.error,PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
+      invariant(active(row)&&(!row.error||row.nativeState==='blocked'),PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
       const epoch=permissionEpoch(row);
       await requireSiteGrant(row);
       if(deferredRegistration(row))await reconcileDeferredPage(row,sender);
+      else if(row.nativeState==='blocked')await reconcileOne(row);
+      else await reconcileSwitchUnverified(row);
       const current=await scoped(sender,'readonly',tx=>tx.get(PAGE_STORE,installKey));
+      if(current?.authorization?.status==='suspended'&&current.error?.code)
+        throw new FoundationError(current.error.code,current.error.message||ACCESS_CHANGED);
       invariant(match(current)&&current.token===row.token,PAGE_REVISION_ERROR,'网页增强安装已改变');
       if(current.nativeState==='registered'){
         const {script}=await descriptor(current);
@@ -1008,7 +1016,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     if(deferredRegistration(row)){
       await reconcileDeferredPage(row);return;
     }
-    let state='blocked',error=null,managedCleanup;
+    let state='blocked',error=null,managedCleanup,preserveActiveOnSwitchOff=false;
     const attestedRegistration=row.nativeState==='registered'&&!row.error&&active(row);
     try{
       const existing=await readNativeUserScripts(api,{ids:[row.nativeId]});
@@ -1019,6 +1027,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       else{
         const epoch=permissionEpoch(row);
         const desired=await descriptor(row);
+        if(row.appOwner)await assertAppParent(row);
         await requireSiteGrant(row);
         await native.configureWorld({worldId:PAGE_BOOT_WORLD,csp:PAGE_WORLD_CSP,messaging:true});
         invariant(permissionEpoch(row)===epoch,PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
@@ -1029,14 +1038,23 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         const actual=await readNativeUserScripts(api,{ids:[row.nativeId]});
         invariant(permissionEpoch(row)===epoch,PAGE_PERMISSION_ERROR,ACCESS_CHANGED);
         invariant(actual.length===1&&nativeEqual(actual[0],desired.script),PAGE_UNKNOWN_ERROR,'原生注册内容尚未确认');state='registered';
+        switchUnverified.delete(row.programId);
       }
     }catch(e){
-      if(attestedRegistration&&userScriptsSwitchOff(api,e))try{
-        // Chrome hides an attested registration while the switch is off.
-        // Keep its grant only when the exact parent and site are still valid.
-        if(row.appOwner)await assertAppParent(row);
-        await requireSiteGrant(row);return;
-      }catch(cause){e=cause;}
+      if(userScriptsSwitchOff(api,e)){
+        if(row.enabled===false&&row.nativeState==='disabled'&&!row.error&&row.authorization?.status==='disabled')return;
+        try{
+          // Chrome hides or blocks native registrations while the switch is off.
+          // Keep active status only when the exact grant, parent and site are still valid.
+          if(active(row)){
+            if(row.appOwner)await assertAppParent(row);
+            await requireSiteGrant(row);
+            switchUnverified.add(row.programId);
+            if(attestedRegistration)return;
+            preserveActiveOnSwitchOff=true;
+          }
+        }catch(cause){e=cause;}
+      }
       error={code:e.code||PAGE_UNKNOWN_ERROR,message:String(e.message||e)};
       // Revoke a stale native bootstrap where possible. The message admission
       // independently checks the persistent grant and frozen proof each time.
@@ -1052,7 +1070,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     await storage.transaction([PAGE_STORE],PAGE_WRITE,async tx=>{
       const installKey=key(INSTALL_KEY_KIND,namespace,row.programId),current=await tx.get(PAGE_STORE,installKey);
       if(current?.token===row.token&&current.enabled===row.enabled){
-        const suspend=current.authorization?.status==='active'&&
+        const suspend=!preserveActiveOnSwitchOff&&current.authorization?.status==='active'&&
           [PAGE_PERMISSION_ERROR,'E_USER_SCRIPTS_UNAVAILABLE','E_PAGE_AUTHORIZATION','E_PAGE_ENVIRONMENT'].includes(error?.code);
         await tx.put(PAGE_STORE,{...current,nativeState:state,error,...(managedCleanup?{managedCleanup}:{}),...(suspend?{
           token:crypto.randomUUID().replaceAll('-',''),authorization:{...current.authorization,
@@ -1131,16 +1149,36 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     await authorize();
     await saveState('activation-unconfirmed','registered');
   }
+  async function reconcileSwitchUnverified(row){
+    if(row.nativeState!=='registered'||!switchUnverified.has(row.programId))return;
+    const native=await deferrableNativeAPI();
+    if(!native)return;
+    const existing=await readNativeUserScripts(api,{ids:[row.nativeId]});
+    if(existing.length===1){
+      const desired=await descriptor(row);
+      if(nativeEqual(existing[0],desired.script)){switchUnverified.delete(row.programId);return;}
+    }
+    await reconcileOne(row);
+  }
   async function reconcileDeferredPagesForURL(url,snapshot){
-    const matches=row=>row.namespace===namespace&&!row.appOwner&&active(row)&&
-      deferredRegistration(row)&&installedURLMatches(row,url);
+    const matches=row=>row.namespace===namespace&&active(row)&&installedURLMatches(row,url)&&
+      (usesDocumentGrant(row)
+        ?(row.nativeState==='registered'&&switchUnverified.has(row.programId))
+        :((!row.appOwner||!isFixedQueue(row))&&(deferredRegistration(row)||row.nativeState==='blocked'||
+          switchUnverified.has(row.programId))));
     if(!snapshot.some(matches))return;
+    if(!await deferrableNativeAPI())return;
     await ordered(async()=>{
       const rows=await read(tx=>readPageRecords(tx,'installed'));
       for(const row of rows.filter(matches)){
         // The current document keeps Chrome's native injection timing. A
         // registration that completes too late applies to the next load.
-        try{await reconcileDeferredPage(row);}catch{/* Never replay an unconfirmed registration. */}
+        try{
+          if(usesDocumentGrant(row))try{await requireSiteGrant(row,url);}catch{continue;}
+          if(deferredRegistration(row))await reconcileDeferredPage(row);
+          else if(row.nativeState==='blocked')await reconcileOne(row);
+          else await reconcileSwitchUnverified(row);
+        }catch{/* Never replay an unconfirmed registration. */}
       }
     });
   }
@@ -2451,7 +2489,8 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       if(row.enabled){
         invariant(active(row)&&row.nativeState==='registered'&&!row.error&&scripts.length===1&&nativeEqual(scripts[0],desired.script),
           'E_PAGE_INSTALLATION','Companion native registration unverified');await requireSiteGrant(row);
-      }else invariant(row.authorization?.status==='disabled'&&row.nativeState==='disabled'&&!scripts.length,
+      }else invariant(row.authorization?.status==='disabled'&&!scripts.length&&(row.nativeState==='disabled'||
+        row.nativeState==='blocked'&&['E_USER_SCRIPTS_UNAVAILABLE','E_USER_SCRIPTS_NATIVE','E_BUILTIN_VERSION_UNAVAILABLE'].includes(row.error?.code)),
         'E_PAGE_INSTALLATION','Companion disable not confirmed');
     }
     await readAppPageParent(api,owner,{requireEnabled:row.enabled});
@@ -2471,8 +2510,22 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       const owner=appOwnerOf(request),tool=await readAppPageParent(api,owner);
       const row=await read(tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,tool.pageModule.programId)));
       invariant(row?.tag===PAGE_INSTALL_TAG&&equal(row.appOwner,owner),'E_APP_PAGE_OWNER','Companion installation missing or changed');
-      if(!fixedQueueReady(row)&&['waiting-user-scripts','activation-unconfirmed'].includes(row.nativeState))
-        await reconcileDeferredPage(row,sender,target);
+      if(!fixedQueueReady(row)&&active(row)){
+        if(deferredRegistration(row))await reconcileDeferredPage(row,sender,target);
+        else if(row.nativeState==='blocked'){
+          if(target){
+            await assertAppPageDocument(row,target);
+            if(usesDocumentGrant(row))await requireSiteGrant(row,target.expectedUrl);
+          }
+          await reconcileOne(row);
+        }else if(switchUnverified.has(row.programId)){
+          if(target){
+            await assertAppPageDocument(row,target);
+            if(usesDocumentGrant(row))await requireSiteGrant(row,target.expectedUrl);
+          }
+          await reconcileSwitchUnverified(row);
+        }
+      }
       return verifyAppPage(request,sender);
     });
   }
@@ -2506,14 +2559,27 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
           });
           retired.push(previous.programId);continue;
         }
-        try{
-          await assertAppParent(previous,{requireEnabled:previous.enabled!==false});
+        let parentMismatch=false;
+        try{await assertAppParent(previous,{requireEnabled:previous.enabled!==false});}
+        catch(error){
+          if(error?.code==='E_APP_PAGE_OWNER')parentMismatch=true;
+          else throw error;
+        }
+        if(!parentMismatch){
           if(previous.enabled!==false)continue;
           // A queued wake after a disabled parent update must retain its inert
           // companion. Disabled flags alone cannot prove native/resource cleanup.
-          assertPageInstallAuthorization(previous);
-          if(previous.authorization.status==='disabled'&&previous.nativeState==='disabled'&&!previous.error){
-            const scripts=await (await nativeAPI()).getScripts({ids:[previous.nativeId]});
+          let validDisabled=false;
+          try{
+            assertPageInstallAuthorization(previous);
+            validDisabled=previous.authorization.status==='disabled'&&(!previous.error||
+              ['E_USER_SCRIPTS_UNAVAILABLE','E_USER_SCRIPTS_NATIVE','E_BUILTIN_VERSION_UNAVAILABLE'].includes(previous.error?.code))&&
+              (previous.nativeState==='disabled'||Boolean(previous.error)&&previous.nativeState==='blocked');
+          }catch{}
+          if(validDisabled){
+            let scripts=null;
+            try{scripts=await (await nativeAPI()).getScripts({ids:[previous.nativeId]});}
+            catch{revocationPending.push(previous.programId);cleanupPending.push(previous.programId);continue;}
             if(!scripts.length){
               try{
                 const cleanup=preview.retireInstalled
@@ -2528,7 +2594,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
               continue;
             }
           }
-        }catch{/* Only revoke; never infer retirement from an unknown read. */}
+        }
         const row={...previous,enabled:false,token:crypto.randomUUID().replaceAll('-',''),nativeState:'pending',
           authorization:{...previous.authorization,generation:previous.authorization.generation+1,status:'disabled'}};
         await storage.transaction([PAGE_STORE],PAGE_WRITE,async tx=>{
@@ -2737,7 +2803,15 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     invariant(request.target.frameId===0&&typeof request.operation==='string'&&
       /^[a-zA-Z][a-zA-Z0-9._-]{0,79}$/.test(request.operation),'E_SCHEMA','Invalid companion request');
     invariant(new TextEncoder().encode(canonical(request.payload)).byteLength<=32768,'E_LIMIT','Companion request too large');
-    let receipt=await verifyAppPage(owner,sender);
+    let receipt;
+    try{receipt=await verifyAppPage(owner,sender);}
+    catch(error){
+      const tool=await readAppPageParent(api,owner,{requireEnabled:false});
+      const row=await read(tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,tool.pageModule.programId)));
+      if(!(row?.tag===PAGE_INSTALL_TAG&&equal(row.appOwner,owner)&&!isFixedQueue(row)&&active(row)&&
+        (row.nativeState==='blocked'||switchUnverified.has(row.programId))))throw error;
+      receipt=await checkAppPage(owner,sender,request.target);
+    }
     if(receipt.nativeState==='waiting-user-scripts')
       receipt=await checkAppPage(owner,sender,request.target);
     await readAppPageParent(api,owner);

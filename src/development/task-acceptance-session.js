@@ -28,10 +28,18 @@ export async function createTaskAcceptanceSession({source,sender,hostInstanceId,
   let closed=false,registration;
   try{
     if(startWithRuntimeGate){
-      // Only the copied runtime provenance is made stale; deployment bytes,
-      // installed identity, scope, actual runtime and evidence stay intact.
+      // Only the copied runtime provenance is made stale (prior breaking ABI);
+      // deployment bytes, installed identity, scope, actual runtime and
+      // evidence stay intact.
       for(const i of [0,1,3])snapshot.records[i][2].builtinIdentity={
-        ...snapshot.records[i][2].builtinIdentity,bundleSha256:'0'.repeat(64)};
+        ...snapshot.records[i][2].builtinIdentity,abi:'opendesk-builtins.v9',bundleSha256:'0'.repeat(64)};
+      if(snapshot.records[1][2].verification){
+        snapshot.records[1][2].verification={
+          ...snapshot.records[1][2].verification,
+          builtinAbi:'opendesk-builtins.v9',
+          builtinIdentity:{...snapshot.records[1][2].verification.builtinIdentity,abi:'opendesk-builtins.v9',bundleSha256:'0'.repeat(64)},
+        };
+      }
     }
     await seedTaskAcceptanceStorage(storage,snapshot);
     const baseline=storage.diagnostics();

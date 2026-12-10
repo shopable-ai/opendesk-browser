@@ -287,7 +287,8 @@ async function buildCandidate(options) {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('OPENDESK_')));
     Object.assign(env, {OPENDESK_BROWSER_EDITION: 'standard', OPENDESK_BUILD_EVIDENCE_DIR: staged,
       OPENDESK_PACKAGE_OUTPUT_DIR: staged, OPENDESK_PACKAGE_EVIDENCE_DIR: staged,
-      OPENDESK_OUTPUT_GUARD_PORT: process.env.OPENDESK_OUTPUT_GUARD_PORT ?? '43130'});
+      OPENDESK_OUTPUT_GUARD_PORT: process.env.OPENDESK_OUTPUT_GUARD_PORT ?? '43130',
+      ...(options.baseline ? {OPENDESK_UPGRADE_BASELINE_ZIP: resolve(options.baseline)} : {})});
     const npm = (...args) => execFileSync('npm', args, {cwd: source, env, stdio: 'inherit'});
     npm('run', 'check:brand');
     npm('ci', '--ignore-scripts', '--include=dev', '--no-audit', '--no-fund');

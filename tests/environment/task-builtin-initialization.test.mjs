@@ -78,11 +78,11 @@ test('first list installs each reviewed builtin release with revisions and autho
 test('a stale shipped task can update the same version with explicit review and no invented run',async()=>{
   const f=fixture();await f.ensure();
   const key=taskKey(namespace,google.taskId,google.version),installKey=installedKey(namespace,google.taskId);
-  const oldIdentity={...environment,bundleSha256:'c'.repeat(64)};
+  const oldIdentity={...environment,abi:'opendesk-builtins.v9',bundleSha256:'c'.repeat(64)};
   const row=await f.installed(google.taskId),candidate=await f.candidate(google);
   const revKey=scriptStorageKey(namespace,row.scriptId,1),revision=await f.tx.get('scriptRevisions',revKey);
   const old={...row,builtinIdentity:oldIdentity};
-  const stale={...candidate,builtinIdentity:oldIdentity,verification:{...candidate.verification,builtinIdentity:oldIdentity}};
+  const stale={...candidate,builtinIdentity:oldIdentity,verification:{...candidate.verification,builtinAbi:'opendesk-builtins.v9',builtinIdentity:oldIdentity}};
   await f.tx.put('frameworkKV',stale,key);
   await f.tx.put('frameworkKV',old,installKey);
   await f.tx.put('scriptRevisions',{...revision,builtinIdentity:oldIdentity},revKey);
@@ -110,13 +110,28 @@ test('a stale shipped task can update the same version with explicit review and 
 
 test('catalog refresh preserves stale local verification for the same shipped bytes',async()=>{
   const f=fixture();await f.ensure();
-  const row=await f.candidate(google),oldIdentity={...environment,bundleSha256:'c'.repeat(64)};
+  const row=await f.candidate(google),oldIdentity={...environment,abi:'opendesk-builtins.v9',bundleSha256:'c'.repeat(64)};
   const {kind,source,...evidence}=row.verification;
   row.builtinIdentity=oldIdentity;
-  row.verification={...evidence,builtinIdentity:oldIdentity,runId:'old-native-run'};
+  row.verification={...evidence,builtinAbi:'opendesk-builtins.v9',builtinIdentity:oldIdentity,runId:'old-native-run'};
   await f.tx.put('frameworkKV',row,taskKey(namespace,google.taskId,google.version));
   assert.equal((await catalog(f)).catalog.find(entry=>entry.taskId===google.taskId).runtimeCurrent,false);
   assert.deepEqual(await f.candidate(google),row);
+});
+
+test('installed built-in tasks stay current and executable across worker bundle and optional catalog rebuilds under the same ABI',async()=>{
+  const f=fixture();await f.ensure();
+  const prior208={abi:environment.abi,catalogSha256:'085e98aaa50e60a734671ec3e99b16cd909bc5336dd6f7585a8be9ae0e394c0f',
+    bundleSha256:'0d9546d5137529ea6b53fb59bbb264379126754c3316390fb3e5a11708c530ae'};
+  const next209={abi:environment.abi,catalogSha256:'fbfe268a29787fe25480d3e788ad001ad1515880ac0dee1dbf984561336155dd',
+    bundleSha256:'f75e6d9796575b46d2e88a78d20c29bfe462f35fb962db6d5bb35ee8dd64197e'};
+  const row=await f.installed(google.taskId),candidate=await f.candidate(google);
+  await f.tx.put('frameworkKV',{...candidate,builtinIdentity:prior208,
+    verification:{...candidate.verification,builtinIdentity:prior208}},taskKey(namespace,google.taskId,google.version));
+  await f.tx.put('frameworkKV',{...row,builtinIdentity:prior208},installedKey(namespace,google.taskId));
+  await assertInstalledTask(f.tx,namespace,{scriptId:row.scriptId,contentHash:google.sourceHash,
+    origin:candidate.package.manifest.siteOrigins[0],builtinIdentity:next209});
+  assert.equal((await catalog(f)).installed.find(entry=>entry.taskId===google.taskId).runtimeCurrent,true);
 });
 
 test('direct resolve and background export initialize without first visiting catalog',async()=>{
@@ -202,6 +217,11 @@ test('a staged immutable ChatGPT update remains reviewable after a runtime upgra
   const previous={tag:'task-installed-v1',namespace,taskId:old.taskId,version:old.version,
     manifestHash:old.manifestHash,enabled:true,authorization:{installationId:'previous-install',generation:5}};
   await f.tx.put('frameworkKV',previous,key);
+  const staged=await f.candidate(next);
+  const priorIdentity={...environment,abi:'opendesk-builtins.v9'};
+  await f.tx.put('frameworkKV',{...staged,builtinIdentity:priorIdentity,
+    verification:{...staged.verification,builtinAbi:'opendesk-builtins.v9',builtinIdentity:priorIdentity}},
+    taskKey(namespace,next.taskId,next.version));
   const current={...environment,bundleSha256:'c'.repeat(64)};
   await ensureBuiltinTasks({storage:f.storage,namespace,environment:current,loadBuiltinTask:loadPackagedTask});
   const candidate=await f.candidate(next);
@@ -261,7 +281,7 @@ test('resolve distinguishes unknown and removal; runtime admission retains origi
   const row=await f.installed(baidu.taskId),candidate=await f.candidate(baidu);
   const args={scriptId:row.scriptId,contentHash:baidu.sourceHash,origin:candidate.package.manifest.siteOrigins[0],builtinIdentity:environment};
   await assert.rejects(assertInstalledTask(f.tx,namespace,{...args,origin:'https://evil.example'}),{code:'E_PERMISSION'});
-  await assert.rejects(assertInstalledTask(f.tx,namespace,{...args,builtinIdentity:{...environment,bundleSha256:'f'.repeat(64)}}),{code:'E_BUILTIN_VERSION_UNAVAILABLE'});
+  await assert.rejects(assertInstalledTask(f.tx,namespace,{...args,builtinIdentity:{...environment,abi:'opendesk-builtins.v9'}}),{code:'E_BUILTIN_VERSION_UNAVAILABLE'});
   const run={scriptId:row.scriptId,namespace,builtinAbi:environment.abi,installedTaskAuthorization:{taskId:row.taskId,
     version:row.version,manifestHash:row.manifestHash,authorization:row.authorization}};
   await assertRunTaskAuthorization(f.tx,run);await mutation(f,baidu,'setInstalledTaskEnabled',{enabled:false});

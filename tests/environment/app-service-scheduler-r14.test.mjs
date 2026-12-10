@@ -73,9 +73,9 @@ test('uninstall retirement is confirmed before same-ID reinstall and is idempote
   assert.equal((await f.repo.definitions()).length,1);
 });
 
-test('Marketplace recovery rejects missing intent, corrupt state and stale or forged native senders',async()=>{
+test('Installer recovery rejects missing intent, corrupt state and stale, retired or forged native senders',async()=>{
   const f=await fixture();await f.start();await pendingUninstall(f);
-  const sender=installerSender(f,{market:true}),request={toolId:f.tool.id},before=await f.repo.definitions();
+  const sender=installerSender(f),request={toolId:f.tool.id},before=await f.repo.definitions();
   for(const forged of [
     {...sender,id:'another-extension'},{...sender,frameId:1},{...sender,documentId:'stale-document'},
     {...sender,tab:{id:8}},{...sender,tab:{id:7,incognito:true}},
@@ -83,32 +83,25 @@ test('Marketplace recovery rejects missing intent, corrupt state and stale or fo
     {...sender,url:f.api.runtime.getURL('ui/marketplace.html.evil')},
     {...sender,documentLifecycle:'cached'}
   ])await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,forged),error('E_OWNER'));
-  await assert.rejects(f.service.cleanupUninstalledToolSchedules({...request,owner:f.owner},sender),error('E_SCHEMA'));
+  for(const retired of [true,'install']){
+    const marketSender=installerSender(f,{market:retired});
+    await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,marketSender),error('E_OWNER'));
+  }
+  const activeSender=installerSender(f);
+  await assert.rejects(f.service.cleanupUninstalledToolSchedules({...request,owner:f.owner},activeSender),error('E_SCHEMA'));
   for(const raw of [undefined,{},null,{[f.tool.id]:{version:'broken'}}]){
     f.local[TOOL_CLEANUP_STORE]=raw;
-    await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,sender),
+    await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,activeSender),
       failure=>['E_OWNER','E_STORAGE_CORRUPT'].includes(failure.code));
   }
   await pendingUninstall(f);
   for(const raw of [undefined,null,[f.tool,f.tool],[{}]]){
     f.local[SIDEBAR_TOOL_STORE]=raw;
-    await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,sender),error('E_STORAGE_CORRUPT'));
+    await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,activeSender),error('E_STORAGE_CORRUPT'));
   }
   assert.deepEqual(await f.repo.definitions(),before);
   await pendingUninstall(f);
-  assert.equal((await f.service.cleanupUninstalledToolSchedules(request,sender)).alarmsCleared,true);
-});
-
-test('minimal market confirmation reuses cleanup admission without accepting a lookalike or stale document',async()=>{
-  const f=await fixture();await f.start();await pendingUninstall(f);
-  const sender=installerSender(f,{market:'install'}),request={toolId:f.tool.id};
-  for(const forged of [
-    {...sender,url:sender.url.replace('market-install.html','market-install.html.evil')},
-    {...sender,documentId:'retired-document'},
-    {...sender,frameId:1},
-    {...sender,id:'another-extension'}
-  ])await assert.rejects(f.service.cleanupUninstalledToolSchedules(request,forged),error('E_OWNER'));
-  assert.equal((await f.service.cleanupUninstalledToolSchedules(request,sender)).schedulesRetired,true);
+  assert.equal((await f.service.cleanupUninstalledToolSchedules(request,activeSender)).alarmsCleared,true);
 });
 
 test('failed native alarm removal retains an unknown cleanup outcome and retry verifies old tombstones',async()=>{

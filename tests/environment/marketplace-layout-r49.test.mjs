@@ -27,28 +27,3 @@ test('R4.9 tool header groups storefront and import as accessible icon-only acti
   assert.match(design,/\.od-icon-button\{[^}]*width:var\(--od-icon-size\);height:var\(--od-icon-size\);/);
   assert.doesNotMatch(css,/\.sidebar-tools-actions \.od-icon-button\{/);
 });
-
-test('R4.9 market full-tab CSS owns scrolling, breakpoints and only a local scrollable table',async()=>{
-  const [html,css,verify,page]=await Promise.all([
-    read('src/marketplace/marketplace.html'),
-    read('src/marketplace/marketplace.css'),
-    read('scripts/verify-package.mjs'),
-    read('src/marketplace/page.js')
-  ]);
-  assert.match(html,/href="design-tokens\.css"/);
-  assert.match(html,/href="marketplace\.css"/);
-  assert.doesNotMatch(html,/href="design-system\.css"/,'Side Panel overflow:hidden must not affect marketplace');
-  assert.match(verify,/'ui\/marketplace.html': \['design-tokens\.css', 'marketplace\.css', 'marketplace\.js'\]/);
-  assert.match(css,/\.market-shell\{[^}]*max-width:1280px;[^}]*min-height:100vh;/);
-  assert.match(css,/#market-root\{[^}]*min-width:0;flex:1;/);
-  assert.match(css,/\.market-grid\{[^}]*grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,252px\),1fr\)\)/);
-  assert.match(css,/@media\(max-width:900px\)/);
-  assert.match(css,/@media\(max-width:520px\)/);
-  assert.match(css,/@media\(prefers-color-scheme:dark\)/);
-  assert.match(css,/\.market-table-scroll\{[^}]*overflow-x:auto;/);
-  assert.doesNotMatch(css,/html\s*,\s*body\s*\{[^}]*overflow\s*:\s*hidden/);
-  assert.match(page,/section\.append\(add\(elem\('div','market-table-scroll'\),table\)\)/);
-  assert.match(page,/search\.className='market-search'/);
-  assert.match(page,/control\.setAttribute\('aria-current','page'\)/);
-  assert.match(page,/root\.focus\?\.\(\{preventScroll:true\}\);window\.scrollTo\?\.\(0,0\)/);
-});

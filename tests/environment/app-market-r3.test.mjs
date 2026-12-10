@@ -8,7 +8,7 @@ import {installReviewedSidebarTool,reconcileMarketOperation,recoverMarketOperati
   cleanupUninstalledToolLocked,retryUninstalledToolCleanup,TOOL_CLEANUP_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../src/ui/sidebar-tools/installation.js';
 
 import {createMarketBatch,readMarketBatch} from '../../src/marketplace/batch.js';
-import {strictTransfer,verifyMarketplaceToolRuntime} from '../../src/marketplace/page.js';
+import {verifyMarketplaceToolRuntime} from '../../src/marketplace/install.js';
 import {OFFICIAL_COLLECTIONS,getOfficialCollection,officialMarketApps} from '../../src/marketplace/catalog.js';
 import {officialFixtures} from '../helpers/official-tools.mjs';
 const official=await officialFixtures();
@@ -265,29 +265,14 @@ test('recovery rejects a changed transaction identity before writing any provena
   assert.equal(values[MARKET_PROVENANCE_STORE],undefined);assert.deepEqual(operations,[]);
   assert.deepEqual(values[SIDEBAR_TOOL_STORE],[replacement]);
 });
-test('data-only transfer rejects script, site grants, tokens, duplicates and unknown versions',()=>{
-  const safe={format:'opendesk.market.transfer.v1',apps:[{marketId:'opendesk/reading-toc',version:OFFICIAL_APPS.find(app=>app.toolId==='reading-toc').version}]};
-  assert.deepEqual(strictTransfer(safe,OFFICIAL_APPS),safe);
-  for(const altered of [
-    {...safe,cookie:'secret'}, {...safe,apps:[{...safe.apps[0],siteGrants:['https://example.com']}]},
-    {...safe,apps:[{...safe.apps[0],js:'alert(1)'}]},
-    {...safe,apps:[safe.apps[0],safe.apps[0]]},
-    {...safe,apps:[{marketId:'opendesk/reading-toc',version:'0.0.0'}]},
-    {...safe,apps:[{marketId:'external/arbitrary',version:'1.0.0'}]}
-  ])assert.throws(()=>strictTransfer(altered,OFFICIAL_APPS),e=>e.code==='E_TRANSFER');
-});
-
-test('transfer and batch records accept more than thirteen fixed releases without relaxing validation',()=>{
+test('batch records accept more than thirteen fixed releases without relaxing validation',()=>{
   const candidates=Array.from({length:MANY_TOOLS_FIXTURE_COUNT},(_,index)=>tool('batch-tool-'+index));
   const releases=candidates.map(candidate=>({id:'opendesk/'+candidate.id,version:candidate.version}));
-  const transfer={format:'opendesk.market.transfer.v1',apps:releases.map(app=>({marketId:app.id,version:app.version}))};
-  assert.deepEqual(strictTransfer(transfer,releases),transfer);
   const collection={id:'my-selection',revision:1,members:releases};
   const rows=releases.map(app=>({app,status:'ready'}));
   const batch=createMarketBatch(collection,rows,{releases,idFactory:randomUUID});
   assert.equal(batch.items.length,MANY_TOOLS_FIXTURE_COUNT);
   assert.deepEqual(readMarketBatch(structuredClone(batch)),batch);
-  assert.throws(()=>strictTransfer({...transfer,apps:[...transfer.apps,transfer.apps[0]]},releases),{code:'E_TRANSFER'});
   assert.throws(()=>readMarketBatch({...batch,items:[...batch.items,batch.items[0]]}),{code:'E_BATCH_SCHEMA'});
   assert.throws(()=>createMarketBatch(collection,rows,{releases:releases.slice(1),idFactory:randomUUID}),{code:'E_BATCH_PLAN'});
   assert.throws(()=>createMarketBatch(collection,rows.slice(1),{releases,idFactory:randomUUID}),{code:'E_BATCH_PLAN'});

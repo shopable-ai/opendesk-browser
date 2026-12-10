@@ -20,6 +20,7 @@ import {resolveMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH} from
 import {PACKAGED_TASK_RESOURCES,verifyPackagedTaskResources} from './packaged-task-resources.mjs';
 import {assertFingerprintJsResources} from './pack-archive.mjs';
 import {verifyReleaseHostCapabilities, hostCapabilityArguments} from './verify-release-host-capabilities.mjs';
+import {verifyPackageBuiltinUpgrade} from './verify-builtin-upgrade.mjs';
 const require = createRequire(import.meta.url);
 const {parse} = require('acorn');
 // Only React/ReactDOM 19.2.0's npm-locked implementation can inherit the
@@ -101,8 +102,6 @@ const HTML_REFERENCES = Object.freeze({
   [APP_DOCUMENT_PATH]: ['ui/design-tokens.css', 'ui/design-system.css', 'ui/tool-shell.css', 'ui/time-review.css', 'ui/cloud-hosting.css', 'ui/extension-center.css', 'ui/sidebar-tool-host.js', 'ui/stay-focus-controls.js', 'ui/trusted-cookie-ui.js', 'ui/tool-shell.js'],
   'ui/cloud-control.html': ['design-tokens.css', 'design-system.css', 'cloud-control-console.css', 'cloud-console.js'],
   'cloud-control/runner.html': ['cloud-runner.js'],
-  'ui/marketplace.html': ['design-tokens.css', 'marketplace.css', 'marketplace.js'],
-  'ui/market-install.html': ['design-tokens.css', 'marketplace.css', 'marketplace.js'],
   'native-agent/settings.html': ['../ui/design-tokens.css', 'settings.css', 'settings.js'],
   'native-agent/workspace.html': ['workspace.css','settings.js'],
   'ui/target-bootstrap.html': ['../agents/bootstrap.js'],
@@ -137,7 +136,7 @@ const required=['manifest.json',BROWSER_EDITION_RECORD,MARKET_CHANNEL_PATH,SDK_R
     'licenses/shared-ui-third-party-notices.txt',
     ...BUILTIN_RESOURCE_PATHS,...frameworkLicenses,...browserCompilerESM.map(row=>row.output),
     PAGE_BROWSER_COMPILER.licensePath,
-    ...Object.keys(HTML_REFERENCES),'stay-focus/blocked.css','managed-site/blocked.css','ui/design-tokens.css','ui/design-system.css','ui/tool-shell.css',TRUSTED_AI_PROXY_STYLE,'ui/time-review.css','ui/cloud-hosting.css','ui/extension-center.css','ui/cloud-control-console.css','native-agent/settings.css','native-agent/workspace.css','ui/marketplace.css',...officialPaths,...officialPagePaths,...expectedJS,...Object.keys(FIXED_ASSETS)].sort();
+    ...Object.keys(HTML_REFERENCES),'stay-focus/blocked.css','managed-site/blocked.css','ui/design-tokens.css','ui/design-system.css','ui/tool-shell.css',TRUSTED_AI_PROXY_STYLE,'ui/time-review.css','ui/cloud-hosting.css','ui/extension-center.css','ui/cloud-control-console.css','native-agent/settings.css','native-agent/workspace.css',...officialPaths,...officialPagePaths,...expectedJS,...Object.keys(FIXED_ASSETS)].sort();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export async function verifyExtensionLocales(directory) {
@@ -674,7 +673,7 @@ export async function inspectHTML(root, file) {
   if (file === SIDEPANEL_DOCUMENT_PATH || file === APP_DOCUMENT_PATH) inspectReactMountHTML(text, file, 'opendesk-react-app');
   if (file === 'native-agent/workspace.html') inspectReactMountHTML(text, file, 'workspace-root');
 }
-export async function verifyPackage(directory, {mode: requestedMode} = {}) {
+export async function verifyPackage(directory, {mode: requestedMode, baselineArchive} = {}) {
   const root = resolve(directory);
   const expectedMode=requestedMode??(['production','development'].includes(basename(root))?basename(root):undefined);
   if(expectedMode!==undefined&&!['production','development'].includes(expectedMode))throw new Error('Invalid package mode');
@@ -809,11 +808,6 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
     const actual=await readFile(join(root,path));
     if(!actual.equals(expected))throw new Error('Official Page release differs from reviewed source: '+path);
   }
-  for(const cssPath of ['ui/marketplace.css']) {
-    const css=await readFile(join(root,cssPath),'utf8');
-    if(/@(?:import|source|apply|tailwind|config|plugin)\b|url\s*\(|expression\s*\(/i.test(css))
-      throw new Error('Unsafe CSS resources in '+cssPath);
-  }
   for (const [file, expected] of Object.entries(FIXED_ASSETS)) {
     const bytes = await readFile(join(root, file));
     if (bytes.length !== expected.bytes || digest(bytes) !== expected.sha256) throw new Error(`Asset integrity mismatch in ${file}`);
@@ -824,18 +818,30 @@ export async function verifyPackage(directory, {mode: requestedMode} = {}) {
   }
   const sdkResources = await verifySdkResourceManifest(root);
   const builtinResources = await verifyBuiltinResourceManifest(root);
-  return {status: 'passed', mode, edition, manifestVersion: 3, classicEntries: js, htmlChecked: Object.keys(HTML_REFERENCES), assetsChecked: [...Object.keys(FIXED_ASSETS), SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST], sdkResources,builtinResources,officialTools,
+  const builtinUpgrade = await verifyPackageBuiltinUpgrade(root, {
+    baselineArchive: baselineArchive ?? (process.env.OPENDESK_UPGRADE_BASELINE_ZIP || undefined),
+  });
+  return {status: 'passed', mode, edition, manifestVersion: 3, classicEntries: js, htmlChecked: Object.keys(HTML_REFERENCES), assetsChecked: [...Object.keys(FIXED_ASSETS), SDK_RESOURCE_MANIFEST,BUILTIN_RESOURCE_MANIFEST], sdkResources,builtinResources,builtinUpgrade,officialTools,
     sdkEntries: {MAIN: 'framework/sdk-main.js', ISOLATED: 'agents/page-relay.js'}, privilegedDynamicExecutionFound: false,
     approvedDynamicExecution: boundaries, sandbox: {pages: [SANDBOX_HTML, TOOL_SANDBOX_HTML], csp: SANDBOX_CSP}, ...await packageFingerprint(root)};
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [target, mode] = process.argv.slice(2);
-  if (target === '--host-capabilities') {
-    console.log(JSON.stringify(await verifyReleaseHostCapabilities(hostCapabilityArguments(process.argv.slice(2)))));
-  } else if (target === '--cws-readability') {
-    if (!mode) throw Error('Usage: npm run cws:readability -- <extension.zip>');
-    console.log(JSON.stringify(verifyCwsArchiveReadability(mode)));
+  const args = process.argv.slice(2);
+  if (args[0] === '--host-capabilities') {
+    console.log(JSON.stringify(await verifyReleaseHostCapabilities(hostCapabilityArguments(args))));
+  } else if (args[0] === '--cws-readability') {
+    if (!args[1]) throw Error('Usage: npm run cws:readability -- <extension.zip>');
+    console.log(JSON.stringify(verifyCwsArchiveReadability(args[1])));
   } else {
-    console.log(JSON.stringify(await verifyPackage(target || 'dist/production', {mode})));
+    let target, mode, baselineArchive;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--baseline') {
+        baselineArchive = args[++i];
+        if (!baselineArchive) throw new Error('Usage: node scripts/verify-package.mjs <dir> [mode] [--baseline <archive.zip>]');
+      } else if (!target) target = args[i];
+      else if (!mode) mode = args[i];
+      else throw new Error(`Unexpected verify-package argument: ${args[i]}`);
+    }
+    console.log(JSON.stringify(await verifyPackage(target || 'dist/production', {mode, baselineArchive})));
   }
 }

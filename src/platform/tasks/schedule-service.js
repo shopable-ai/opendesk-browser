@@ -161,17 +161,11 @@ export function createScheduleService({storage,api,clock,session,assertHost,emit
   async function cleanupUninstalledToolSchedules(request,sender){
     invariant(request&&Object.keys(request).length===1&&/^[a-z][a-z0-9-]{1,39}$/.test(request.toolId),
       'E_SCHEMA','Only an uninstalled tool ID is accepted');
-    // This one internal Installer operation also serves Marketplace recovery.
-    // Neither Marketplace nor Offscreen gains a general Host registration.
-    let source;
-    try{source=new URL(sender?.url);}catch{invariant(false,'E_OWNER','Installer URL is invalid');}
-    const market=new URL(api.runtime.getURL('ui/marketplace.html'));
-    const marketplace=source?.protocol===market.protocol&&source.host===market.host&&[market.pathname,'/ui/market-install.html'].includes(source.pathname);
-    if(!marketplace){
-      sender=await resolveToolSender(api,sender);
-      invariant(isToolSender(api,sender)&&sender.url!==api.runtime.getURL(CLOUD_RUNNER_DOCUMENT_PATH),
-        'E_OWNER','Schedule cleanup requires an actual Installer document');
-    }
+    // Only an actual Installer document (Side Panel or App tab) may trigger
+    // schedule cleanup; Offscreen and retired pages never gain registration.
+    sender=await resolveToolSender(api,sender);
+    invariant(isToolSender(api,sender)&&sender.url!==api.runtime.getURL(CLOUD_RUNNER_DOCUMENT_PATH),
+      'E_OWNER','Schedule cleanup requires an actual Installer document');
     invariant(sender?.id===api.runtime.id&&typeof sender.documentId==='string'&&sender.documentId.length>0&&
       (sender.frameId===undefined||sender.frameId===0)&&!sender.tab?.incognito&&
       (!sender.documentLifecycle||sender.documentLifecycle==='active'),
@@ -181,7 +175,7 @@ export function createScheduleService({storage,api,clock,session,assertHost,emit
       contexts[0].documentUrl===sender.url&&contexts[0].frameId===0&&!contexts[0].incognito&&
       (sender.tab?contexts[0].contextType==='TAB'&&sender.frameId===0&&
         Number.isSafeInteger(sender.tab.id)&&sender.tab.id>=0&&contexts[0].tabId===sender.tab.id:
-        !marketplace&&contexts[0].contextType==='SIDE_PANEL'),
+        contexts[0].contextType==='SIDE_PANEL'),
       'E_OWNER','Installer native document is missing or changed');
     invariant(api.alarms?.getAll&&api.alarms?.clear&&api.alarms?.create,
       'E_SERVICE_UNSUPPORTED','Native scheduler cleanup is unavailable');

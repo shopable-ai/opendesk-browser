@@ -10,6 +10,13 @@ import {probeStayFocusService} from '../../projects/stay-focus/trusted/tool-host
 import {createChromePermissionConsent} from '../platform/chrome/permission-gate.js';
 import {pageHostPermissionOrigins} from '../scripting/user-scripts/page-install-authorization.js';
 
+// A fixed privileged service is a release prerequisite, not a sandbox right.
+export async function verifyMarketplaceToolRuntime({api,tool}){
+  if(!tool?.capabilities?.includes(FOCUS_CAPABILITY))return null;
+  if(tool.id!==FOCUS_ID)throw marketError('E_TOOL_RUNTIME_UNAVAILABLE','此应用未获可信专注后台能力。');
+  return probeStayFocusService({api,tool});
+}
+
 // Transaction owner for the existing ImportSheet. Presentation receives text
 // and bounded actions only; dynamic package JS remains in the original sandbox.
 export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockManager=globalThis.navigator?.locks,
@@ -105,10 +112,7 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
     if(closed)return;
     if(latest.release.sha256!==candidate.release.sha256||!sameSidebarToolPackage(latest.tool,candidate.tool))
       throw marketError('E_PACKAGE_IDENTITY','发行内容在审阅后变化，未提交安装。请重新选择版本。');
-    if(candidate.tool.capabilities.includes(FOCUS_CAPABILITY)){
-      if(candidate.tool.id!==FOCUS_ID)throw marketError('E_TOOL_RUNTIME_UNAVAILABLE','此应用未获可信专注后台能力。');
-      await probeStayFocusService({api,tool:candidate.tool});
-    }
+    await verifyMarketplaceToolRuntime({api,tool:candidate.tool});
     if(closed)return;
     const result=await installReviewedSidebarTool({api,lockManager,candidate:candidate.tool,baseline,reviewApproved:true,pageClient,
       market:{marketId:handoff.subject.marketId,sha256:candidate.release.sha256,operationId:handoff.operationId},
@@ -205,14 +209,4 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
     // are recovered from the existing intent/journal, never resubmitted.
     dispose(){closed=true;pageConsent?.dispose();}
   };
-}
-
-// Historical popup URLs are guidance only. Only the real Side Panel Sheet can
-// approve; this document cannot become a second installation authority.
-export function initMarketInstall({root=document.getElementById('market-root')}={}){
-  root.replaceChildren();
-  const heading=document.createElement('h1');heading.textContent='在侧边栏继续安装';
-  const message=document.createElement('p');message.setAttribute('role','status');
-  message.textContent='请回到市场所在的 Chrome 窗口，点击 OpenDesk 工具栏图标。同一安装请求会在侧边栏内呈现；打开侧边栏不会批准安装。';
-  root.append(heading,message);return {ready:Promise.resolve(),dispose(){}};
 }

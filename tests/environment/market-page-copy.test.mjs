@@ -31,8 +31,7 @@ test('every site page uses external scripts and has no in-page review container 
     assert.doesNotMatch(html,/<iframe\b/);
     assert.match(html,/仅发起安装审阅；应用请在 OpenDesk 侧边栏安装面板 中确认安装/);
     assert.match(html,/请在 OpenDesk 侧边栏打开使用；敏感权限仍遵守原有检查/);
-    assert.doesNotMatch(html,/connection-state|connect-button|已连接 OpenDesk|正在连接|重新连接/);
-    assert.match(html,/套装仍使用原扩展审阅页/);
+    assert.doesNotMatch(html,/connection-state|connect-button|已连接 OpenDesk|正在连接|重新连接|套装仍使用原扩展审阅页/);
   }
 });
 
@@ -65,7 +64,7 @@ test('help distinguishes app review from collection handoff and preserves distri
   assert.match(html,/网页仅发起审阅；在 OpenDesk 侧边栏安装面板 中核对/);
   assert.match(html,/点击 OpenDesk Browser 浏览器扩展的工具栏图标继续安装；打开面板不表示已批准/);
   assert.match(html,/版本、来源（Origin）与能力后确认或取消/);
-  assert.match(html,/套装仍通过原扩展审阅页逐项确认/);
+  assert.doesNotMatch(html,/套装仍通过原扩展审阅页逐项确认/);
   assert.match(html,/无需重新编译或安装主扩展/);
   assert.match(html,/结果未知时仅核对原事务回执/);
   assert.match(html,/网页成功回执仅说明本次事务完成/);
@@ -75,19 +74,13 @@ test('help distinguishes app review from collection handoff and preserves distri
   assert.match(html,/敏感权限与网站访问仍遵守原有检查/);
 });
 
-test('collection bodies retain their existing review buttons, identity and extension entry',()=>{
-  for(const body of [collectionList([col]),collectionDetail(col,{releases:[app],current:[app]}),installPage(collectionSubject,col.title)]){
-    const html=render(body,{section:'collections'});
-    assert.ok(main(html).startsWith(body),'collection presentation is unchanged');
-    assert.doesNotMatch(main(html),/在本页审阅安装|侧边栏安装面板|点击 OpenDesk 工具栏/);
-  }
-  const html=render(installPage(collectionSubject,col.title),{section:'collections'});
-  assert.match(html,/在 OpenDesk 中确认安装/);
-  assert.match(html,/&quot;kind&quot;:&quot;collection&quot;/);
-  assert.match(html,/>打开 OpenDesk 安装审阅<\/button>/);
+test('collection detail installs each fixed member through the single-app Side Panel review',()=>{
   const detail=render(collectionDetail(col,{releases:[app],current:[app]}),{section:'collections'});
-  assert.match(detail,/>在 OpenDesk 中审阅套装<\/button>/);
-  assert.match(detail,/在扩展中审阅并确认；安装后由你打开。/);
+  assert.doesNotMatch(detail,/>在 OpenDesk 中审阅套装<\/button>/);
+  assert.doesNotMatch(detail,/&quot;kind&quot;:&quot;collection&quot;/);
+  assert.match(detail,/>安装到浏览器<\/button>/);
+  assert.match(detail,/&quot;kind&quot;:&quot;app&quot;,&quot;marketId&quot;:&quot;opendesk\/copy-test&quot;,&quot;version&quot;:&quot;1\.2\.3&quot;/);
+  assert.match(detail,/OpenDesk 侧边栏安装面板/);
 });
 
 test('rendered application content is escaped and never rewritten as installation copy',()=>{
