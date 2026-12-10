@@ -31,19 +31,142 @@ import {installUpdateNoticeService} from './platform/chrome/update-notice-servic
 import {handleSidebarToolRuntimeQuery} from './sidebar-tools/runtime-compatibility.js';
 import {createWebTaskIngress} from './page-events/web-task-ingress.js';
 import {createIssueWorkflowAuthorizationHost} from '../projects/webflow/trusted/issue-workflow-auth-host.js';
+import {createWebFlowCoordinator} from '../projects/webflow/trusted/workflow-coordinator.js';
+import {createChatGPTTriggerObservations,createWebFlowDiagnosticsHost} from '../projects/webflow/trusted/chatgpt-trigger-diagnostics.js';
 import {createSiteContentRegistration} from './page-events/content-script-registration.js';
 import {loadSiteProfiles,SITE_ADAPTER_VERSIONS} from './page-events/site-catalog.js';
 import {WEB_TASK_PROTOCOL,WEB_TASK_INTENT_PROTOCOL,SITE_PROFILES_KEY} from './page-events/web-task-contract.js';
 
 
 export function initServiceWorker({development=null,attachAcceptance=null}={}) {
-let pendingFoundation=0;
+let pendingFoundation=0,readyFoundation,webTaskIngress,foundation,cloudRunnerLifecycle,reconcileSiteContent;
+// Pre-allocate synchronous in-memory fence epochs and register lifecycle/revocation
+// listeners before createFoundationBroker/foundation.then so startup events never bypass guards.
+const swFenceEpochs=Object.freeze({
+  permissionEpoch:0,storageEpoch:0,windowEpoch:0,toolCleanupEpoch:0,
+  tabEpochs:new Map(),windowEpochs:new Map(),invalidatedWindows:new Set(),invalidatedTabs:new Set(),
+  bumpPermission(){this.permissionEpoch++;},
+  bumpStorage(cleanupChanged=false){this.storageEpoch++;if(cleanupChanged)this.toolCleanupEpoch++;},
+  bumpTab(tabId){
+    if(!Number.isSafeInteger(tabId))return;
+    this.tabEpochs.set(tabId,(this.tabEpochs.get(tabId)??0)+1);
+    this.invalidatedTabs.add(tabId);
+  },
+  bumpWindow(windowId){
+    if(!Number.isSafeInteger(windowId))return;
+    this.windowEpoch++;
+    this.windowEpochs.set(windowId,(this.windowEpochs.get(windowId)??0)+1);
+    this.invalidatedWindows.add(windowId);
+  }
+});
+function invalidateSdk(reason, selector) {
+  foundation.then(broker => Promise.all([
+    broker.authority.revokeSdkGrants(reason === 'navigation' && selector.frameId === 0
+      ? {tabId:selector.tabId,reason}
+      : {...selector,documentId:reason === 'navigation' ? undefined : selector.documentId,reason}),
+    broker.authority.invalidateControllerTarget(reason === 'permission-removed'
+      ? {permissionRemoved:true,origins:selector.origins || []}
+      : reason === 'tab-removed' ? {tabId:selector.tabId,removed:true}
+      : {tabId:selector.tabId,frameId:selector.frameId || 0,documentId:selector.documentId})
+  ]))
+    .catch(error => console.error('SDK lifecycle',error));
+}
+chrome.webNavigation?.onCommitted?.addListener(details => {
+  if(details.frameId===0)swFenceEpochs.bumpTab(details.tabId);
+  // A top-frame navigation also disposes every child document grant.
+  // SDK grants are document-bound; controller navigation additionally retains
+  // the native document fact for its separately journalled controlled handoff.
+  invalidateSdk('navigation',{tabId:details.tabId,frameId:details.frameId,documentId:details.documentId});
+  if (details.frameId === 0) foundation.then(broker => Promise.all([
+    broker.cleanupPagePreviewWorlds(details),
+    broker.hintInstalledPagePreparation(details)
+  ]))
+    .catch(error => console.error(`[page preview cleanup ${error.code || 'E_WORLD_ISOLATION'}] ${error.message}`));
+});
+// Same-document URL changes retire Page-origin approvals as well. Returning to
+// the old URL may recover a read-only request, but never revives its approval.
+for(const navigationEvent of [chrome.webNavigation?.onHistoryStateUpdated,
+  chrome.webNavigation?.onReferenceFragmentUpdated])
+  navigationEvent?.addListener(details=>{
+    if(details.frameId===0){
+      swFenceEpochs.bumpTab(details.tabId);
+      foundation.then(broker=>{
+        broker.invalidateInstalledPageHistoryRoute(details);
+        return broker.authority.invalidatePageTaskSource(details);
+      })
+        .catch(error=>console.error('Page Task source lifecycle',error?.code||error?.message));
+    }
+  });
+chrome.tabs?.onRemoved?.addListener(tabId => {
+  swFenceEpochs.bumpTab(tabId);
+  invalidateSdk('tab-removed',{tabId});
+  foundation.then(broker => broker.recoverHostTab(tabId))
+    .catch(error => reportBrowserCleanupError(error,{phase:'foundation-tab-removed',
+      label:`[foundation host tab ${error.code || 'E_OWNER'}] ${error.message}`}));
+  foundation.then(broker => broker.cleanupPagePreviewWorlds({tabId,removed:true}))
+    .catch(error => reportBrowserCleanupError(error,{phase:'page-preview-tab-removed',
+      label:`[page preview cleanup ${error.code || 'E_WORLD_ISOLATION'}] ${error.message}`}));
+});
+chrome.tabs?.onUpdated?.addListener((tabId,changeInfo)=>{
+  if(!changeInfo||!(changeInfo.status==='loading'||changeInfo.status==='unloaded'||
+    changeInfo.pendingUrl||changeInfo.url!==undefined))return;
+  swFenceEpochs.bumpTab(tabId);
+  foundation.then(broker=>broker.authority.invalidatePageTaskSource({tabId,frameId:0}))
+    .catch(error=>console.error('Page Task tab update lifecycle',error?.code||error?.message));
+});
+chrome.tabs?.onReplaced?.addListener((addedTabId,removedTabId)=>{
+  swFenceEpochs.bumpTab(removedTabId);swFenceEpochs.bumpTab(addedTabId);
+  invalidateSdk('tab-removed',{tabId:removedTabId});
+});
+chrome.tabs?.onDetached?.addListener(tabId=>{
+  swFenceEpochs.bumpTab(tabId);
+  foundation.then(broker=>broker.authority.invalidatePageTaskSource({tabId,frameId:0}))
+    .catch(error=>console.error('Page Task tab detach lifecycle',error?.code||error?.message));
+});
+chrome.tabs?.onAttached?.addListener(tabId=>{
+  swFenceEpochs.bumpTab(tabId);
+  foundation.then(broker=>broker.authority.invalidatePageTaskSource({tabId,frameId:0}))
+    .catch(error=>console.error('Page Task tab attach lifecycle',error?.code||error?.message));
+});
+chrome.windows?.onRemoved?.addListener(windowId=>{
+  swFenceEpochs.bumpWindow(windowId);
+  foundation.then(broker=>broker.authority.invalidateControllerTarget({windowRemoved:true,windowId}))
+    .catch(error=>console.error('Window target lifecycle',error?.code||error?.message));
+});
+chrome.permissions?.onRemoved?.addListener(removed => {
+  swFenceEpochs.bumpPermission();
+  readyFoundation?.authority.cloud?.invalidate();
+  invalidateSdk('permission-removed',{origins:removed.origins,permissions:removed.permissions});
+  // Once initialized, revoke synchronously fences installed dispatch before
+  // the durable suspension waits on storage. Startup events remain ordered.
+  const revoked=readyFoundation?readyFoundation.revokeInstalledPagePermissions(removed):
+    foundation.then(broker=>broker.revokeInstalledPagePermissions(removed));
+  revoked.catch(error=>console.error('Page permission revocation',error));
+});
+chrome.storage?.onChanged?.addListener((changes,area)=>{
+  if(area!=='local')return;
+  if(changes[SITE_PROFILES_KEY])reconcileSiteContent?.();
+  const cleanupChanged=Object.hasOwn(changes,'opendesk.sidebar-tools.uninstall-cleanup.v1');
+  if(!['opendesk.sidebar-tools.installed.v1','opendesk.sidebar-tools.enabled.v1',
+    'opendesk.sidebar-tools.revocation-epochs.v1','opendesk.market.provenance.v1',
+    'opendesk.sidebar-tools.uninstall-cleanup.v1'].some(key=>Object.hasOwn(changes,key)))return;
+  swFenceEpochs.bumpStorage(cleanupChanged);
+  void foundation.then(async broker=>{
+    await broker.authority.invalidateAppServices();
+    await broker.synchronizeAppPages({});
+    await broker.authority.schedules.reconcile();
+    await ensureCloudRunner(broker);
+  }).catch(error=>console.warn('[app service revoke]',error?.code||error?.message));
+});
 configureSidePanel(chrome).catch(error => console.error(`[side-panel ${error.code || 'E_TARGET'}] ${error.message}`));
 // One-use bridge trigger fence only. Foundation Authority/RunHost remain the sole executors.
-let webTaskIngress;
 const bridgeTriggerGate=installChatGPTBridgeTriggerGate({api:chrome,
+  getIdbStorage:()=>foundation.then(b=>b.storage),
   originalAProofPolicy:Object.freeze({requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}),
   verifyWebTask:(row,sender)=>webTaskIngress.verifySubmission(row,sender)});
+cloudRunnerLifecycle=createCloudRunnerLifecycle({api:chrome,
+  hasPendingWebTasks:bridgeTriggerGate.hasPendingWebTasks});
+const ensureCloudRunner=broker=>cloudRunnerLifecycle.reconcile(broker);
 installGlobalVideoSpeedService({api:chrome});
 // Existing MV3 Worker coordinates update notices; no independent Installer or Runner.
 try{installUpdateNoticeService({api:chrome,development:Boolean(development)});}
@@ -79,11 +202,18 @@ chrome.runtime.onInstalled?.addListener(recoverManagedProxy);
 chrome.alarms?.onAlarm?.addListener(alarm=>{if(alarm?.name===MANAGED_PROXY_ALARM)recoverManagedProxy();});
 recoverManagedProxy();
 try{importScripts('cloud-control/cloud-host.js');}catch(e){console.warn('E_CLOUD_LOAD',e);}
-const foundation = createFoundationBroker({api:chrome, ports:hostPorts,downloadEventsAttached:true,
+foundation = createFoundationBroker({api:chrome, ports:hostPorts,downloadEventsAttached:true,
   projectPageTaskResult:projectSubagentPageTaskResult,
   withTaskRunRecovery:(work,options)=>withWebflowTaskRunRecovery(chrome,work,options),
   withControllerAdmission:bridgeTriggerGate.withControllerAdmission,
   verifyOffscreenAdmissionFence:(request,sender)=>webTaskIngress.verifyOffscreenAdmissionFence(request,sender),
+  forceCloseStalledDocument:async expectedDocumentId=>cloudRunnerLifecycle.forceCloseStalledDocument({
+    broker:readyFoundation??await foundation,expectedDocumentId}),
+  cloudRunnerReconcile:async()=>ensureCloudRunner(readyFoundation??await foundation),
+  readAutoSettingsEpoch:async()=>{
+    const settings=await bridgeTriggerGate.readAutoSettings();
+    return settings?.enabled?settings.epoch:-1;
+  },
   // The existing extension SW is the only trusted reader. Controller and page
   // sandboxes receive only the exact file they are authorized to upload.
   readMediaAsset: assetId => createWebflowMediaVault({extensionId:chrome.runtime.id,
@@ -196,25 +326,38 @@ installAnalyticsHost({api:chrome,loadAuthority:async({since}={})=>
   }});
 // Lifecycle only: this adapter never claims Tasks or runs a second Controller.
 // Keep the original RunHost alive while any durable @slot retirement is pending.
-const cloudRunnerLifecycle=createCloudRunnerLifecycle({api:chrome,
-  hasPendingWebTasks:bridgeTriggerGate.hasPendingWebTasks});
-const ensureCloudRunner=broker=>cloudRunnerLifecycle.reconcile(broker);
+const developerDiagnostics=typeof __OPENDESK_BROWSER_EDITION__!=='undefined'&&__OPENDESK_BROWSER_EDITION__==='developer';
+const webflowDiagnostics=developerDiagnostics?createChatGPTTriggerObservations({
+  loadFoundation:()=>foundation,
+  extensionVersion:chrome.runtime?.getManifest?.().version
+}):null;
 webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,
   loadFoundation:()=>foundation,ensureRunner:async()=>ensureCloudRunner(await foundation),
-  developerDiagnostics:typeof __OPENDESK_BROWSER_EDITION__!=='undefined'&&__OPENDESK_BROWSER_EDITION__==='developer'});
+  diagnostics:webflowDiagnostics});
 // Compile-time first-party business registration. No sandbox or AI-provided
 // registry entry can acquire the SW's privileged approval boundary.
 const reviewedWebTaskBusinessHandlers=Object.freeze([
   createWebFlowRuntimeHealth({api:chrome,foundation,
     requireSettingsSender:sender=>webTaskIngress.verifySettingsSender(sender)}),
   createIssueWorkflowAuthorizationHost({api:chrome,loadFoundation:()=>foundation,
-    requireSettingsSender:sender=>webTaskIngress.verifySettingsSender(sender)})
+    requireSettingsSender:sender=>webTaskIngress.verifySettingsSender(sender)}),
+  createWebFlowDiagnosticsHost({
+    api:chrome,ledger:bridgeTriggerGate,loadFoundation:()=>foundation,diagnostics:webflowDiagnostics,
+    settingsSender:sender=>webTaskIngress.verifySettingsSender(sender),
+    assertSource:source=>webTaskIngress.verifyDiagnosticSource(source),
+    captureScope:source=>webTaskIngress.captureDiagnosticScope(source),
+    simulateChatGPT:input=>webTaskIngress.simulateChatGPT(input),
+    developerDiagnostics
+  })
 ]);
+const workflowCoordinator=createWebFlowCoordinator({
+  loadFoundation:()=>foundation,
+  api:chrome
+});
 const siteContentRegistration=createSiteContentRegistration({api:chrome,
   profiles:()=>loadSiteProfiles(chrome),adapterIds:Object.keys(SITE_ADAPTER_VERSIONS),protocolIds:[WEB_TASK_INTENT_PROTOCOL]});
-const reconcileSiteContent=()=>void siteContentRegistration.reconcile().catch(error=>
+reconcileSiteContent=()=>void siteContentRegistration.reconcile().catch(error=>
   console.warn('[web task registration]',error?.code||error?.message));
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[SITE_PROFILES_KEY])reconcileSiteContent();});
 chrome.permissions.onAdded?.addListener(reconcileSiteContent);
 chrome.permissions.onRemoved.addListener(reconcileSiteContent);
 reconcileSiteContent();
@@ -241,16 +384,21 @@ globalThis.__opendeskBrowserSchedule=async(operation,args,owner,intent)=>{
   return schedules[method](args,owner,intent);
 };
 registerDownloadEvents(chrome,foundation);
-let readyFoundation;
 foundation.then(async broker=>{
   readyFoundation=broker;
   if(broker.authority.cloud)globalThis.__opendeskCloudConnection({service:broker.authority.cloud,api:chrome});
+  await broker.authority.reconcileStalledRetirements();
+  await workflowCoordinator.onStartup();
   await ensureCloudRunner(broker);
 }).catch(error=>console.warn('[cloud runner recovery]',error?.code||error?.message));
 // Reuse the existing MV3 cloud wake alarm, not a second transport or scheduler.
 chrome.alarms?.onAlarm?.addListener(alarm=>{
   if(alarm.name==='opendesk.cloud.recover.v1')
     foundation.then(ensureCloudRunner).catch(error=>console.warn('[cloud runner wake]',error?.code||error?.message));
+  else if(alarm.name?.startsWith('opendesk.retirement.v1:'))
+    foundation.then(broker=>broker.authority.reconcileStalledRetirements({
+      runId:alarm.name.slice('opendesk.retirement.v1:'.length)}))
+      .catch(error=>console.warn('[retirement reconcile]',error?.code||error?.message));
 });
 foundation.catch(error => console.error('foundation startup',error));
 development?.start(async()=>{
@@ -259,49 +407,6 @@ development?.start(async()=>{
   const native=await chrome.storage.local.get('opendesk.native-agent.ledger.v1');
   if(Object.values(native['opendesk.native-agent.ledger.v1']||{}).some(row=>row.state==='OUTCOME_UNKNOWN'))return false;
   return development.runHostIdle(broker.storage);
-});
-function invalidateSdk(reason, selector) {
-  foundation.then(broker => Promise.all([
-    broker.authority.revokeSdkGrants(reason === 'navigation' && selector.frameId === 0
-      ? {tabId:selector.tabId,reason}
-      : {...selector,documentId:reason === 'navigation' ? undefined : selector.documentId,reason}),
-    broker.authority.invalidateControllerTarget(reason === 'permission-removed'
-      ? {permissionRemoved:true,origins:selector.origins || []}
-      : reason === 'tab-removed' ? {tabId:selector.tabId,removed:true}
-      : {tabId:selector.tabId,frameId:selector.frameId || 0,documentId:selector.documentId})
-  ]))
-    .catch(error => console.error('SDK lifecycle',error));
-}
-chrome.webNavigation.onCommitted.addListener(details => {
-  // A top-frame navigation also disposes every child document grant.
-  // SDK grants are document-bound; controller navigation additionally retains
-  // the native document fact for its separately journalled controlled handoff.
-  invalidateSdk('navigation',{tabId:details.tabId,frameId:details.frameId,documentId:details.documentId});
-  if (details.frameId === 0) foundation.then(broker => Promise.all([
-    broker.cleanupPagePreviewWorlds(details),
-    broker.hintInstalledPagePreparation(details)
-  ]))
-    .catch(error => console.error(`[page preview cleanup ${error.code || 'E_WORLD_ISOLATION'}] ${error.message}`));
-});
-// Same-document URL changes retire Page-origin approvals as well. Returning to
-// the old URL may recover a read-only request, but never revives its approval.
-for(const navigationEvent of [chrome.webNavigation.onHistoryStateUpdated,
-  chrome.webNavigation.onReferenceFragmentUpdated])
-  navigationEvent?.addListener(details=>{
-    if(details.frameId===0)foundation.then(broker=>{
-      broker.invalidateInstalledPageHistoryRoute(details);
-      return broker.authority.invalidatePageTaskSource(details);
-    })
-      .catch(error=>console.error('Page Task source lifecycle',error?.code||error?.message));
-  });
-chrome.permissions.onRemoved.addListener(removed => {
-  readyFoundation?.authority.cloud?.invalidate();
-  invalidateSdk('permission-removed',{origins:removed.origins,permissions:removed.permissions});
-  // Once initialized, revoke synchronously fences installed dispatch before
-  // the durable suspension waits on storage. Startup events remain ordered.
-  const revoked=readyFoundation?readyFoundation.revokeInstalledPagePermissions(removed):
-    foundation.then(broker=>broker.revokeInstalledPagePermissions(removed));
-  revoked.catch(error=>console.error('Page permission revocation',error));
 });
 chrome.permissions.onAdded?.addListener(()=>{
   foundation.then(broker=>broker.reconcileInstalledPages()).catch(error=>console.error('Page registration reconciliation',error));
@@ -334,18 +439,12 @@ chrome.alarms.onAlarm.addListener(alarm=>{
   foundation.then(async broker=>{await broker.authority.schedules.onAlarm(alarm);await ensureCloudRunner(broker);})
     .catch(error=>console.error('[scheduled alarm]',error));
 });
-chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area!=='local'||!['opendesk.sidebar-tools.installed.v1','opendesk.sidebar-tools.enabled.v1','opendesk.sidebar-tools.revocation-epochs.v1','opendesk.market.provenance.v1'].some(key=>Object.hasOwn(changes,key)))return;
-  void foundation.then(async broker=>{
-    await broker.authority.invalidateAppServices();
-    await broker.synchronizeAppPages({});
+chrome.runtime.onStartup?.addListener(()=>{
+  foundation.then(async broker=>{
+    await broker.authority.reconcileStalledRetirements();
     await broker.authority.schedules.reconcile();
     await ensureCloudRunner(broker);
-  }).catch(error=>console.warn('[app service revoke]',error?.code||error?.message));
-});
-chrome.runtime.onStartup?.addListener(()=>{
-  foundation.then(async broker=>{await broker.authority.schedules.reconcile();await ensureCloudRunner(broker);})
-    .catch(error=>console.error('[scheduled startup]',error));
+  }).catch(error=>console.error('[scheduled startup]',error));
 });
 chrome.action.onClicked.addListener(tab => {
   const source = tab && !tab.incognito && tab.url && /^https?:/.test(tab.url) ? {tabId: tab.id, origin: httpUrl(tab.url).origin} : null;
@@ -355,15 +454,6 @@ chrome.action.onClicked.addListener(tab => {
       catch (error) { console.error('foundation action',error); }
     }
   }).catch(error => console.error(error.message));
-});
-chrome.tabs.onRemoved.addListener(tabId => {
-  invalidateSdk('tab-removed',{tabId});
-  foundation.then(broker => broker.recoverHostTab(tabId))
-    .catch(error => reportBrowserCleanupError(error,{phase:'foundation-tab-removed',
-      label:`[foundation host tab ${error.code || 'E_OWNER'}] ${error.message}`}));
-  foundation.then(broker => broker.cleanupPagePreviewWorlds({tabId,removed:true}))
-    .catch(error => reportBrowserCleanupError(error,{phase:'page-preview-tab-removed',
-      label:`[page preview cleanup ${error.code || 'E_WORLD_ISOLATION'}] ${error.message}`}));
 });
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if(handleMarkdownViewerRead({api:chrome,message,sender,respond:sendResponse}))return true;

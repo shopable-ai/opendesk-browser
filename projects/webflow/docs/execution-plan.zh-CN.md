@@ -1011,6 +1011,13 @@ Ego 本机仍为 0.6.4.28，公开接口仍缺原生侧栏绑定入口。`fa0240
 
 整体验收未完成。原 Ego Space 85 的设置证据仍适用。本次 Space 86 的目录页报侧栏已打开，但任务窗口自己的侧栏文档为隐藏、宽度 0。Ego 允许创建临时 CDP Context，拒绝在其中创建测试目标，空间与 Context 均已释放。仍需任务专属 Ego 环境运行原离线 HTTPS 夹具并阻断外网，再补同状态双宽原生证据、含数据的设置保持、原 Request 回焦、原生复制与下载。三位评审在证据齐备后按原量表独立评分，每位须严格大于 95/100，当前候选无新分。官网发送、历史请求补跑、正式发布和 production 矩阵继续延期。 [入口和证据判定](../../../artifacts/webflow-acceptance-20261205-01a245e9/acceptance-index.md#入口夹具与判定) · [原量表](../preview/runtime-review-rubric.md#原主预览与-developer-事件诊断--2026-12-03)
 
+##### WF-20261203-R4 解耦重构与安全闭环对齐记录（Phase 0 · 2026-12-10）
+
+- **执行卡对齐（`WF-20261203-R4`）**：保留单向四层事件驱动架构（固定网页协议监听 → 框架验真与注册表路由 → WebFlow SW 协调器 → 单一 Authority 隔离执行）；保持 `R12.1` 逐候选 `OneShotRequestPermit` 默认模式（`PORTABLE-WORKFLOW-DECISIONS.zh-CN.md §7.6` 无人值守常驻授权标记 `GATED_BY_R12_1_PRODUCT_DECISION`），复用 `webflow.task.intent.v2` 与 `opendesk.workflow.handoff.v2`（遵守第 391 行禁擅自新造 `handoff.v3`）；保留共享可信 `TaskRunSheet`、`browser.events.read/close` 边界、R2 Toast 三态独立提示与 `REVIEWED_BUILTIN_TASK_RELEASES` 密码学 pin（同时按 2026-11-04 规则解除单版本/官方 Catalog 运行时阻塞）。Phase 0 已修正 `projects/webflow/trusted/{serial-two-step-run,issue-workflow-authorization}.js` 的 `tx.put('frameworkKV', value, key)` 参数倒置缺陷，并补充接入真实 `src/platform/storage/idb.js` `transact()` 的 `webflow-idb-wrapper.test.mjs`。
+- **`SDK_GAP_NOT_PROVEN`（Phase 0 缺口登记，供后续平台 owner 阶段按证闭环）**：
+  - **G1（`FR-03` 动态任务委派：`tasks.list` + Lock B）**：既有运行时仅面向固定 `tool.config.json` 委托与受限读取，`delegation-contract.js` 尚未暴露沙箱只读 `tasks.list`，且 IDB `frameworkKV` 缺少绑定 epoch/hash/generation 的 `task-delegation-scope:${canonical([namespace, appId])}` 双锁校验（Lock B），`tasks.configure` 与 `openTaskRunSheet` 的 `owned` target 传参及受校验 `params v2` 仍待打通。
+  - **G2（R1.1 IDB v3 隔离 `diagnostics` Store）**：`src/platform/storage/{idb.js,index.js}` 当前上限为 DB v2；因多处（如 `authority-projection.js`）对 `frameworkKV` 执行 `tx.all('frameworkKV')` 全表扫描，R1.1 观测/诊断条目不能写入 `frameworkKV`，亟需 IDB v3 独立有界 `diagnostics` Store（保留 `V2_STORE_SCHEMA` 兼容及 `v1->v3` / `v2->v3` 无损备份升级）与 F1–F5 受控导出链。
+
 ## 本机 Codex 入口调整（2026-11-30）
 
 - Web Flow 主界面移除临时按钮。侧栏和独立应用页通过右上角「工具设置 → 本机 Codex 设置」打开原本机连接页面。改动归固定 Web Flow 控件、React 宿主设置区与对应源码锁。

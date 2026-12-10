@@ -16,7 +16,9 @@ export async function attestReviewedBPrepare({row,requestId,snapshot,durable,api
   if(!isReviewedBPrepare(row)||!snapshot?.run||!api?.webNavigation?.getFrame||
     !api?.tabs?.get||!api?.permissions?.contains)fail('Not a reviewed 0.3 PREPARE');
   const run=snapshot.run,retained=run.retainedTarget,installed=row.scope.installation;
-  if(row.status!=='consumed'||row.controllerSubmitted!==true||
+  if(row.status!=='consumed'||
+    !(row.controllerAdmitted===true||row.controllerSubmitted===true||
+      (row.claimAttempted===true&&row.diagnosticSubmission?.submitted!==false&&row.admissionFenceOutcome!=='not-admitted'))||
     !token(requestId)||run.requestId!==requestId||run.runId!==durable?.runId||
     run.resultId!==durable.resultId||run.state!=='completed'||
     run.retirementState!=='released'||run.targetDisposition!=='retain-on-success'||

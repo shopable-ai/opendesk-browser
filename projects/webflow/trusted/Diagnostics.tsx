@@ -34,15 +34,9 @@ const statuses = {
  'preparing': '正在准备执行', 'stopping': '正在停止',
 };
 const reasons = {
- 'E_CHAT_FORMAT': '任务协议格式未通过，具体原因未知',
- 'E_DIAG_ORDINARY_REPLY': '普通回复，未发现任务协议',
- 'E_DIAG_QUOTED_PROTOCOL': '协议仅出现在引用中，已忽略',
- 'E_DIAG_UNMARKED_PROTOCOL': '代码块缺少独立的任务协议标记，已忽略',
- 'E_DIAG_MULTIPLE_CANDIDATES': '发现多个独立任务候选',
  'E_DIAG_INVALID_JSON': '任务代码块的 JSON 无效',
  'E_DIAG_INVALID_FIELDS': '任务协议字段无效',
  'E_DIAG_INVALID_PARAMETERS': '任务参数未通过校验',
- 'E_DIAG_COVERAGE_GAP': '采集覆盖中断，本轮观测未知',
  'E_DIAG_UNATTRIBUTABLE': '本次候选未准入，无法核对原记录',
  'E_BRIDGE_TIMEOUT': '监听探针未在时限内响应',
  'E_BRIDGE_PROBE_UNCONFIRMED': '未取得与当前文档匹配的监听回执',
@@ -73,6 +67,7 @@ const reasons = {
  'E_WEBFLOW_RETURN_MODE_UNSUPPORTED': '回填模式无效',
  'E_WEBFLOW_DEVELOPER_REQUIRED': '请使用 Developer 版',
  'E_WEB_TASK_SENDER': '无法核验当前侧栏身份',
+ 'E_HOST_RETIRE_TIMEOUT': '后台宿主退休超时，原运行已中断，结果未知',
  'E_WEB_TASK_RUNNER_UNAVAILABLE': '原执行宿主暂不可用',
  'E_BRIDGE_DIAGNOSTIC_STALE': '当前活动文档或读取授权已变化',
  'E_WEBFLOW_NOT_REGISTERED': 'Web Flow 尚未有效注册',
@@ -89,15 +84,23 @@ const reasons = {
  'E_CHAT_DIAG_FORMAT': '任务协议格式未通过，具体原因未知',
  'E_CHAT_DIAG_COVERAGE_GAP': '采集覆盖中断，本轮观测未知',
  'E_CHAT_DIAG_NO_WITNESS': '未见证本轮发送',
- 'no-task-protocol': '普通回复，未发现任务协议',
- 'quoted-task-protocol': '协议仅出现在引用中，已忽略',
- 'missing-task-marker': '代码块缺少独立的任务协议标记，已忽略',
- 'multiple-task-blocks': '发现多个独立任务候选',
  'invalid-task-json': '任务代码块的 JSON 无效',
  'invalid-task-fields': '任务协议字段无效',
  'invalid-task-protocol': '任务协议版本无效',
  'collector-unavailable': '采集不可用，本轮观测未知',
  'collector-discontinuity': '采集不连续，本轮观测未知',
+};
+const reasonAlias: Record<string, string> = {
+ 'no-task-protocol': 'E_CHAT_DIAG_NO_PROTOCOL',
+ 'E_DIAG_ORDINARY_REPLY': 'E_CHAT_DIAG_NO_PROTOCOL',
+ 'quoted-task-protocol': 'E_CHAT_DIAG_QUOTED',
+ 'E_DIAG_QUOTED_PROTOCOL': 'E_CHAT_DIAG_QUOTED',
+ 'missing-task-marker': 'E_CHAT_DIAG_UNMARKED',
+ 'E_DIAG_UNMARKED_PROTOCOL': 'E_CHAT_DIAG_UNMARKED',
+ 'multiple-task-blocks': 'E_CHAT_DIAG_MULTIPLE',
+ 'E_DIAG_MULTIPLE_CANDIDATES': 'E_CHAT_DIAG_MULTIPLE',
+ 'E_CHAT_FORMAT': 'E_CHAT_DIAG_FORMAT',
+ 'E_DIAG_COVERAGE_GAP': 'E_CHAT_DIAG_COVERAGE_GAP',
 };
 const layers = {
  'host': '可信 Host', 'probe': '文档探针', 'collector': '固定监听', 'bridge': '固定页桥接',
@@ -144,9 +147,17 @@ const statusWithEvidence = (stage: string, status: string) => {
  return uncertain(status) ? 'UNKNOWN · '+label : label;
 };
 
+const reasonText=(value:unknown,fallback:string)=>copy(reasons,reasonAlias[String(value)]??value,fallback);
+const Note=({cls='od-note',children,...props}:{cls?:string;children?:React.ReactNode;[key:string]:any})=><p className={cls||undefined} style={note} {...props}>{children}</p>;
+const Quiet=({children,...props}:any)=><Button variant="quiet" {...props}>{children}</Button>;
+const Flat=({s,children,...p}:any)=><details className="od-disclosure od-disclosure--flat" {...p}><summary>{s}</summary>{children}</details>;
+const Tb=({children,...p}:any)=><div className="od-toolbar" style={toolbar} {...p}>{children}</div>;
+const col1={gap:'var(--space-1)'} as const;
+const fullW={width:'100%',minWidth:0} as const;
+
 function Reason({value,showCode=true}: {value?: string; showCode?: boolean}) {
  const safe = code(value);
- return safe ? <> · {copy(reasons,safe,'具体原因未知')}{showCode&&<> <code>{safe}</code></>}</> : null;
+ return safe ? <> · {reasonText(safe,'具体原因未知')}{showCode&&<> <code>{safe}</code></>}</> : null;
 }
 
 function TaskIdentity({taskId,taskVersion}: {taskId?: string; taskVersion?: string}) {
@@ -160,26 +171,26 @@ function RequestFacts({row}: {row: DiagnosticRequest}) {
  const runId = conflict ? undefined : id(row.runId);
  const resultId = runId && !resultConflict ? id(row.resultId) : undefined;
  return <div className="od-stack" style={{...wrap,gap:'var(--space-1)'}}>
-  <p style={note}>{copy(statuses,pending?'pending-approval':row.state,'请求状态未知')}<Reason value={row.code}/></p>
-  <p className="od-note" style={note}>{row.historical?'历史 ':''}Request <code>{id(row.requestId)}</code></p>
-  {id(row.roundAlias)&&<p className="od-note" style={note}>轮次 <code>{id(row.roundAlias)}</code></p>}
-  {id(row.candidateAlias)&&<p className="od-note" style={note}>候选 <code>{id(row.candidateAlias)}</code></p>}
-  {row.taskId&&<p className="od-note" style={note}>匹配脚本<TaskIdentity {...row}/></p>}
-  {row.blockedAt!==undefined&&<p className="od-note" style={note}>最终提交前阻断 · {time(row.blockedAt)}</p>}
-  {row.approvedAt&&<p className="od-note" style={note}>批准 {time(row.approvedAt)}
+  <Note cls="">{copy(statuses,pending?'pending-approval':row.state,'请求状态未知')}<Reason value={row.code}/></Note>
+  <Note>{row.historical?'历史 ':''}Request <code>{id(row.requestId)}</code></Note>
+  {id(row.roundAlias)&&<Note>轮次 <code>{id(row.roundAlias)}</code></Note>}
+  {id(row.candidateAlias)&&<Note>候选 <code>{id(row.candidateAlias)}</code></Note>}
+  {row.taskId&&<Note>匹配脚本<TaskIdentity {...row}/></Note>}
+  {row.blockedAt!==undefined&&<Note>最终提交前阻断 · {time(row.blockedAt)}</Note>}
+  {row.approvedAt&&<Note>批准 {time(row.approvedAt)}
    {row.approvalMode&&<> · {copy({'once':'本次批准','one-time':'本次批准','standing':'原有效精确授权'},row.approvalMode,'批准类型未知')}</>}
    {row.claimedAt?<> · 已领用 {time(row.claimedAt)}</>:row.webReady===true?' · 后台就绪，等待领用':
-    row.webReady===false?' · 等待后台交接':' · 后台就绪未知'}</p>}
-  {(runId||row.runState&&(!pending||row.runState!=='not-started'))&&<p style={note}>{runId?<>已创建 Run <code>{runId}</code></>:
+    row.webReady===false?' · 等待后台交接':' · 后台就绪未知'}</Note>}
+  {(runId||row.runState&&(!pending||row.runState!=='not-started'))&&<Note cls="">{runId?<>已创建 Run <code>{runId}</code></>:
    conflict?'派发证据冲突':row.runState==='blocked'||row.state==='dispatch-blocked'?'派发已阻止':
     row.runState==='not-started'?'尚未执行':'派发未知'}
    {row.runCheckedAt&&<> · 核对 {time(row.runCheckedAt)}</>}
-   {row.runState==='timeout'&&' · 本次查询超时'}</p>}
-  {(runId||row.resultState)&&<p style={note}>{resultConflict?'结果证据冲突':row.resultState==='unavailable'?'结果暂不可读取':resultId?
+   {row.runState==='timeout'&&' · 本次查询超时'}</Note>}
+  {(runId||row.resultState)&&<Note cls="">{resultConflict?'结果证据冲突':row.resultState==='unavailable'?'结果暂不可读取':resultId?
    <>已持久化 Result <code>{resultId}</code></>:'结果尚未确认'}
    {row.resultCheckedAt&&<> · 核对 {time(row.resultCheckedAt)}</>}
-   {row.resultState==='timeout'&&' · 本次查询超时'}</p>}
-  {row.queryState==='unknown'&&<p className="od-note" style={note}>本次 Controller 查询未确认</p>}
+   {row.resultState==='timeout'&&' · 本次查询超时'}</Note>}
+  {row.queryState==='unknown'&&<Note>本次 Controller 查询未确认</Note>}
  </div>;
 }
 
@@ -251,31 +262,48 @@ async function copyDiagnosticReceipt(payload: object, canUse: () => boolean, onF
  }
 }
 
-function ReceiptActions({payload,canUse,logFeedback}: {payload: object; canUse: () => boolean; logFeedback?: (message: string) => void}) {
+function ReceiptActions({payload,canUse,logFeedback,onClear}: {payload: object; canUse: () => boolean; logFeedback?: (message: string) => void; onClear?: () => Promise<any>}) {
  const [feedback,setFeedback] = React.useState('');
+ const [clearing,setClearing] = React.useState(false);
  const report = logFeedback ?? setFeedback;
  const copyReceipt = () => copyDiagnosticReceipt(payload,canUse,report);
  const download = () => {
   if (!canUse()) return;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json'}));
+  const exportPayload = {
+   exportSchema:'webflow.diagnostics.export.v1',
+   includedFields:['exportSchema','includedFields','source','checkedAt','producerEpoch','diagnosticsState','completeness','events','requests'],
+   ...payload
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(exportPayload,null,2)+'\n'],{type:'application/json'}));
   const link = document.createElement('a');
   link.href=url;
   link.download='webflow-diagnostics.json';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),0);
-  report('已请求下载诊断回执');
+  report('已请求下载脱敏诊断 JSON（已含完整性与字段声明）');
+ };
+ const clearLogs = async () => {
+  if (!onClear || clearing) return;
+  setClearing(true);
+  try {
+   const res = await onClear();
+   if (res?.ok && res?.data?.cleared) report('已通过确认清空本地诊断事件（业务授权与结果未受影响）');
+   else if (res?.ok) report('已取消清空诊断');
+   else report('清空诊断未完成：'+(res?.error?.message || '操作失败'));
+  } finally { setClearing(false); }
  };
  const disabled=!canUse();
  if(logFeedback)return <div className="webflow-diagnostic-log-actions">
-   <Button variant="quiet" size="sm" onClick={copyReceipt} disabled={disabled}>复制当前日志</Button>
-   <Button variant="quiet" size="sm" onClick={download} disabled={disabled}>导出 JSON</Button>
+   <Quiet size="sm" onClick={copyReceipt} disabled={disabled}>复制当前日志</Quiet>
+   <Quiet size="sm" onClick={download} disabled={disabled}>导出 JSON</Quiet>
+   {onClear && <Quiet size="sm" onClick={clearLogs} disabled={clearing}>清空诊断</Quiet>}
  </div>;
  return <div>
-  <div className="od-toolbar" style={toolbar}>
-   <Button variant="quiet" style={action} onClick={copyReceipt}>复制回执</Button>
-   <Button variant="quiet" style={action} onClick={download}>下载回执</Button>
-  </div>
-  <p className="od-note" role="status" style={note}>{feedback}</p>
+  <Tb>
+   <Quiet style={action} onClick={copyReceipt}>复制回执</Quiet>
+   <Quiet style={action} onClick={download}>下载回执</Quiet>
+  </Tb>
+  <Note role="status">{feedback}</Note>
  </div>;
 }
 
@@ -292,10 +320,11 @@ function focusDiagnosticControl(event: React.MouseEvent<HTMLButtonElement>, sele
  target?.scrollIntoView({block:'nearest'});
 }
 
-function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,wheels,selected,onWheel}: {
+function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,wheels,selected,onWheel,onClear,meta}: {
  timeline: DiagnosticEvent[]; source?: string; checkedAt?:number;
  canRead: () => boolean; current: DiagnosticRequest[]; onRequest?: (request: DiagnosticRequest) => void;
  wheels: string[]; selected?: string; onWheel: (wheel?: string) => void;
+ onClear?: () => Promise<any>; meta?: {producerEpoch?:number;diagnosticsState?:string;completeness?:string;droppedCount?:number};
 }) {
  const [query,setQuery]=React.useState('');
  const [level,setLevel]=React.useState('');
@@ -308,7 +337,7 @@ function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,whee
  const filtered=rows.filter(row=>{
   if(level&&diagnosticTone(row.status)!==level||stage&&row.stage!==stage)return false;
   return !needle||[copy(stages,row.stage,'其他阶段'),statusWithEvidence(row.stage,row.status),row.code,
-   copy(reasons,row.code,''),row.taskId,row.taskVersion,source,
+   reasonText(row.code,''),row.taskId,row.taskVersion,source,
    copy(layers,row.evidence,''),row.roundAlias,row.candidateAlias,row.requestId]
    .some(value=>value?.toLowerCase().includes(needle));
  });
@@ -318,7 +347,8 @@ function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,whee
   <div className="webflow-diagnostic-log-head">
    <h5 id="webflow-diagnostic-log-heading" tabIndex={-1}>事件日志</h5>
    <ReceiptActions logFeedback={setFeedback} canUse={()=>!!filtered.length&&canRead()}
-    payload={{source:'observed',checkedAt,events:filtered,requests}}/>
+    onClear={onClear}
+    payload={{source:'observed',checkedAt,...(meta??{}),events:filtered,requests}}/>
   </div>
   <label className="webflow-diagnostic-search">
    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
@@ -354,17 +384,17 @@ function DiagnosticLog({timeline,source,checkedAt,canRead,current,onRequest,whee
        <time>{time(row.time)}</time></span>
      </summary>
      <div className="webflow-diagnostic-event-body">
-      {row.code&&<p>{copy(reasons,row.code,'具体原因未知')} <code>{row.code}</code></p>}
+      {row.code&&<p>{reasonText(row.code,'具体原因未知')} <code>{row.code}</code></p>}
       <p>证据 · {copy(layers,row.evidence,'证据来源未知')}
        {Number.isSafeInteger(row.sequence)&&<> · #{row.sequence}</>}</p>
       {eventIdentityFields.map(([key,label])=>row[key]&&<p key={key}>{label} <code>{row[key]}</code></p>)}
       {row.taskId&&<p>脚本<TaskIdentity {...row}/></p>}
-      <div className="od-toolbar" style={toolbar}>
-       <Button variant="quiet" onClick={event=>focusDiagnosticControl(event,'#webflow-diagnostic-filters > summary')}>返回筛选</Button>
+      <Tb>
+       <Quiet onClick={event=>focusDiagnosticControl(event,'#webflow-diagnostic-filters > summary')}>返回筛选</Quiet>
        <Button disabled={!canRead()} onClick={()=>copyDiagnosticReceipt(row,canRead,
         message=>setDetailFeedback({event:eventKey,message}))}>复制详情</Button>
        {original&&onRequest&&<Button onClick={()=>onRequest(original)}>查询原请求</Button>}
-      </div>
+      </Tb>
       {detailFeedback?.event===eventKey&&<p role="status" className="od-note">{detailFeedback.message}</p>}
      </div>
     </details>;
@@ -429,14 +459,14 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
   if(row.historical===false&&probe?.documentAlias)onRequest(row.requestId,selected||undefined);
  }:undefined;
  const stateDetails=probe&&<>
-  <p style={note}>{sourceState}<Reason value={probe.reason}/></p>
-  <p className="od-note" style={note}>来源 {id(probe.sourceAlias)??'未知'} · 文档 {id(probe.documentAlias)??'未知'}<br/>
-   探针 {time(probe.checkedAt)} · 最近查询 {time(snapshot.checkedAt)}</p>
-  {probe.runtimeCurrent===false&&<p className="od-note" style={note}>开发服务版本待应用</p>}
-  {probe.state==='ready'&&<p className="od-note" style={note}>{covered?
+  <Note cls="">{sourceState}<Reason value={probe.reason}/></Note>
+  <Note>来源 {id(probe.sourceAlias)??'未知'} · 文档 {id(probe.documentAlias)??'未知'}<br/>
+   探针 {time(probe.checkedAt)} · 最近查询 {time(snapshot.checkedAt)}</Note>
+  {probe.runtimeCurrent===false&&<Note>开发服务版本待应用</Note>}
+  {probe.state==='ready'&&<Note>{covered?
    <>观测覆盖截至 {time(probe.coverageThrough)}</>:
-   <>{probe.coverage==='interrupted'?'本轮观测未知 · 采集覆盖中断':'本轮观测未知'}</>}</p>}
-  {probe.recoveryAllowed===false&&<p className="od-note" style={note}>当前不能刷新对话<Reason value={probe.recoveryReason}/></p>}
+   <>{probe.coverage==='interrupted'?'本轮观测未知 · 采集覆盖中断':'本轮观测未知'}</>}</Note>}
+  {probe.recoveryAllowed===false&&<Note>当前不能刷新对话<Reason value={probe.recoveryReason}/></Note>}
  </>;
  if(mainPage){
   const eventsByStage=Object.fromEntries(facts.map(fact=>[fact.stage,fact.event]));
@@ -479,6 +509,13 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
       {matchRejected&&<>任务批准 · 未观测 / </>}实际派发 · {dispatch?.receipt?.label??(dispatchStatus?statusWithEvidence('dispatch',dispatchStatus):'未观测')}
      </>:!selected&&covered?'正常使用 ChatGPT 即可。':selected&&!witnessed?'显示最近可核对的轮次，尚未确认是否对应当前回复。':
      probe?.state==='not-applicable'?'切换到受支持的对话页面，再返回诊断查看事件。':null}</p>
+    {(snapshot?.completeness==='PARTIAL'||snapshot?.diagnosticsState==='DEGRADED'||snapshot?.producerEpoch)&&
+     <p className="od-note" role="status" data-webflow-diagnostic-sensitive>
+      {snapshot?.diagnosticsState==='DEGRADED'&&'诊断存储降级（DIAGNOSTICS_DEGRADED，不影响业务执行） · '}
+      {snapshot?.completeness==='PARTIAL'&&'链路完整度：PARTIAL（存在淘汰、降级或收集器中断，不能视为完整成功） · '}
+      {snapshot?.producerEpoch&&<>代次 Epoch #{snapshot.producerEpoch}</>}
+      {typeof snapshot?.droppedCount==='number'&&snapshot.droppedCount>0&&<> · 已淘汰 {snapshot.droppedCount} 条</>}
+     </p>}
     {primaryAction&&<div className="od-toolbar" data-webflow-diagnostic-sensitive>{primaryAction}</div>}
    </section>
    {reconciliation}
@@ -487,14 +524,14 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
     <div className="od-stack" data-webflow-diagnostic-sensitive>
      <StageSummary facts={facts} knownScope={inScope}/>
      {current.map(row=><section key={row.requestId} aria-label="原请求摘要"><RequestFacts row={row}/></section>)}
-     <details className="od-disclosure od-disclosure--flat"><summary>来源与监听</summary>
+     <Flat s="来源与监听">
       <div className="od-stack">{stateDetails}
-       <div className="od-toolbar" style={toolbar}>
-        <Button variant="quiet" onClick={diagnostic.refresh}>刷新诊断</Button>
-        <Button variant="quiet" onClick={onBack}>{backLabel}</Button>
-       </div>
+       <Tb>
+        <Quiet onClick={diagnostic.refresh}>刷新诊断</Quiet>
+        <Quiet onClick={onBack}>{backLabel}</Quiet>
+       </Tb>
       </div>
-     </details>
+     </Flat>
     </div>
    </details>
    <details className="od-disclosure" id="webflow-diagnostic-rules"><summary>待评审的运行规则</summary>
@@ -504,6 +541,8 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
    <div data-webflow-diagnostic-sensitive>
     <DiagnosticLog key={probe?.documentAlias} timeline={logEvents}
      current={current} checkedAt={snapshot?.checkedAt} source={probe?.sourceAlias}
+     onClear={diagnostic.clear}
+     meta={{producerEpoch:snapshot?.producerEpoch,diagnosticsState:snapshot?.diagnosticsState,completeness:snapshot?.completeness,droppedCount:snapshot?.droppedCount}}
      canRead={()=>!!snapshot&&diagnostic.canUseSnapshot(snapshot)} wheels={wheels} selected={selected||undefined} onWheel={onWheel}
      onRequest={connectOriginal}/>
    </div>
@@ -511,54 +550,53 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
  }
  return <div className="od-stack" style={wrap}>
   <h4 id="webflow-diagnostics-heading" style={focusedHeading} tabIndex={0}>本次诊断</h4>
-  <div className="od-toolbar" style={toolbar}>
-   <Button variant="quiet" style={action} onClick={diagnostic.refresh}>刷新诊断</Button>
-   <Button variant="quiet" style={action} onClick={onBack}>{backLabel}</Button>
-  </div>
+  <Tb>
+   <Quiet style={action} onClick={diagnostic.refresh}>刷新诊断</Quiet>
+   <Quiet style={action} onClick={onBack}>{backLabel}</Quiet>
+  </Tb>
   <section aria-label="当前状态与下一步" className="od-stack" data-webflow-diagnostic-sensitive>
-   <p role="status" style={note}><strong>{status}</strong>{issue&&issue!==status&&<> · {issue}</>}
-    <Reason value={diagnostic.issueCode} showCode={false}/></p>
-   {matched?.taskId&&<p className="od-note" style={note}>匹配脚本<TaskIdentity {...matched}/></p>}
-   {stop&&<p style={note}>首个{uncertain(stop.status)?'未确认的':'停止'}阶段 · {copy(stages,stop.stage,'其他阶段')}
-    {' · '}{statusWithEvidence(stop.stage,stop.status)}<Reason value={stop.code} showCode={false}/></p>}
-   {(pending||matchRejected)&&<p className="od-note" style={note}>
+   <Note cls="" role="status"><strong>{status}</strong>{issue&&issue!==status&&<> · {issue}</>}
+    <Reason value={diagnostic.issueCode} showCode={false}/></Note>
+   {matched?.taskId&&<Note>匹配脚本<TaskIdentity {...matched}/></Note>}
+   {stop&&<Note cls="">首个{uncertain(stop.status)?'未确认的':'停止'}阶段 · {copy(stages,stop.stage,'其他阶段')}
+    {' · '}{statusWithEvidence(stop.stage,stop.status)}<Reason value={stop.code} showCode={false}/></Note>}
+   {(pending||matchRejected)&&<Note>
     任务批准 · {approval ? statusWithEvidence('approval',approval.status) : pending ? '待批准' : '未观测'}
     {' / 实际派发 · '}{dispatch?.receipt?.label ?? (dispatchStatus ? statusWithEvidence('dispatch',dispatchStatus) : '未观测')}
-   </p>}
+   </Note>}
    {query&&<Button variant="primary" style={action}
     onClick={()=>onRequest?.(query.requestId,selected||undefined)} aria-label={'查询原请求 '+query.requestId}>查询原请求</Button>}
-   {matchRejected&&<p className="od-note" style={note}>在「脚本」核对已安装脚本及其版本。</p>}
+   {matchRejected&&<Note>在「脚本」核对已安装脚本及其版本。</Note>}
    {!selected&&!unavailable&&probe?.state==='not-applicable'&&
-    <p className="od-note" style={note}>切换到受支持的对话页面，再返回诊断查看事件。</p>}
+    <Note>切换到受支持的对话页面，再返回诊断查看事件。</Note>}
    {!query&&probe?.recoveryAllowed===true&&!probeExpired&&<Button variant="secondary" style={action}
     onClick={onRecovery}>查看连接恢复操作</Button>}
   </section>
   {probe&&<details className="od-note" data-webflow-diagnostic-sensitive>
    <summary>来源与监听</summary>
-   <section className="od-stack" style={{gap:'var(--space-1)'}} aria-label="当前来源与监听">
+   <section className="od-stack" style={col1} aria-label="当前来源与监听">
    {stateDetails}
   </section></details>}
   <div data-webflow-diagnostic-sensitive className="od-stack">
-   {!requestId&&!unavailable&&wheels.length>1&&<label className="od-stack" style={{gap:'var(--space-1)'}}>
+   {!requestId&&!unavailable&&wheels.length>1&&<label className="od-stack" style={col1}>
     <span className="od-field-label">近期轮次</span>
-    <select className="od-input" style={{width:'100%',minWidth:0}} value={selected} onChange={event=>{
+    <select className="od-input" style={fullW} value={selected} onChange={event=>{
      setStageFilter('');onWheel(event.currentTarget.value);
     }}>
      {wheels.map((alias,index)=><option key={alias} value={alias}>{index===0?'最近可核对轮次':'轮次'} · {alias}</option>)}
     </select>
    </label>}
-   {!requestId&&selected&&<p className="od-note" style={note}>
+   {!requestId&&selected&&<Note>
     当前活动文档 · {selected===wheels[0]?'最近可核对轮次':'已选轮次'}。本轮未知，尚未确认是否对应刚看到的回复。
-   </p>}
-   {requestId&&!unavailable&&timeline.length>0&&!witnessed&&<p className="od-note" style={note}>本轮未知 · 缺本轮发送见证</p>}
-   {requestId&&!unavailable&&snapshot&&!requestedWheel&&<p className="od-note" style={note}>原请求的同轮关联未知</p>}
-   {(timeline.length>0 || current.length>0)&&<details className="od-disclosure od-disclosure--flat">
-    <summary>阶段、时间线与回执</summary>
+   </Note>}
+   {requestId&&!unavailable&&timeline.length>0&&!witnessed&&<Note>本轮未知 · 缺本轮发送见证</Note>}
+   {requestId&&!unavailable&&snapshot&&!requestedWheel&&<Note>原请求的同轮关联未知</Note>}
+   {(timeline.length>0 || current.length>0)&&<Flat s="阶段、时间线与回执">
     <div className="od-stack">
      {current.map(row=><section key={row.requestId} aria-label="原请求摘要"><RequestFacts row={row}/></section>)}
-     {timeline.length>0&&<label className="od-stack" style={{gap:'var(--space-1)'}}>
+     {timeline.length>0&&<label className="od-stack" style={col1}>
       <span className="od-field-label">筛选阶段</span>
-      <select className="od-input" style={{width:'100%',minWidth:0}} value={stageFilter}
+      <select className="od-input" style={fullW} value={stageFilter}
        onChange={event=>setStageFilter(event.currentTarget.value)}>
        <option value="">全部阶段</option>
        {[...new Set([...observedStages,...(stageFilter?[stageFilter]:[])])].map(stage=><option key={stage} value={stage}>
@@ -568,26 +606,26 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
      {snapshot&&<ReceiptActions key={probe?.documentAlias+'|'+selected} canUse={()=>diagnostic.canUseSnapshot(snapshot)}
       payload={{source:'observed',checkedAt:snapshot.checkedAt,events:filtered,requests:current}}/>}
      <StageSummary facts={facts} knownScope={Boolean(selected||covered)&&!unavailable}/>
-     {filtered.length>0&&sharedIdentity.length>0&&<p className="od-note" style={note}>
+     {filtered.length>0&&sharedIdentity.length>0&&<Note>
       {sharedIdentity.map(({key,label,value},index)=><React.Fragment key={key}>
        {index>0&&' · '}{label} <code>{value}</code>
       </React.Fragment>)}
-     </p>}
-     {filtered.length===0&&<p role="status" style={note}>当前筛选没有事件</p>}
+     </Note>}
+     {filtered.length===0&&<Note cls="" role="status">当前筛选没有事件</Note>}
      {filtered.length>0&&<ol aria-label="本次事件时间线" className="od-stack" style={{paddingInlineStart:'var(--space-4)',margin:0}}>
     {filtered.map((event,index)=><li key={index}>
-     <p style={note}>{copy(stages,event.stage,'其他阶段')} · {statusWithEvidence(event.stage,event.status)}
-      <TaskIdentity {...event}/><Reason value={event.code}/></p>
-     <p className="od-note" style={note}>{time(event.time)}{Number.isSafeInteger(event.sequence)&&<> · #{event.sequence}</>}
+     <Note cls="">{copy(stages,event.stage,'其他阶段')} · {statusWithEvidence(event.stage,event.status)}
+      <TaskIdentity {...event}/><Reason value={event.code}/></Note>
+     <Note>{time(event.time)}{Number.isSafeInteger(event.sequence)&&<> · #{event.sequence}</>}
       {' · '}{copy(layers,event.evidence,'证据来源未知')}
       {eventIdentityFields.map(([key,label])=>{
        const value=id(event[key]);
        return value&&!sharedIdentity.some(field=>field.key===key)&&<React.Fragment key={key}> · {label} <code>{value}</code></React.Fragment>;
-      })}</p>
+      })}</Note>
     </li>)}
      </ol>}
     </div>
-   </details>}
+   </Flat>}
   </div>
  </div>;
 }
@@ -604,25 +642,25 @@ export function WebflowDiagnosticReconciliation({diagnostic,onBack,onExit,exitLa
    heading.current?.focus();
   }
  }, [onApprove]);
- const controls=<div className="od-toolbar" style={toolbar}>
-  <Button variant="quiet" onClick={diagnostic.refresh}>刷新诊断</Button>
-  <Button variant="quiet" onClick={onBack}>返回事件时间线</Button>
-  {!inline&&<Button variant="quiet" style={action} onClick={onExit}>{exitLabel}</Button>}
- </div>;
+ const controls=<Tb>
+  <Quiet onClick={diagnostic.refresh}>刷新诊断</Quiet>
+  <Quiet onClick={onBack}>返回事件时间线</Quiet>
+  {!inline&&<Quiet style={action} onClick={onExit}>{exitLabel}</Quiet>}
+ </Tb>;
  return <section id={inline?'webflow-diagnostic-lookup':undefined}
   className={inline?'od-stack od-surface od-surface--padded webflow-diagnostic-reconciliation':'od-stack'}
   aria-labelledby="webflow-diagnostic-reconciliation" style={wrap}>
   <h4 ref={heading} id="webflow-diagnostic-reconciliation" tabIndex={-1} style={focusedHeading}>{inline?'查询回执':'后台原请求与对账'}</h4>
   {!inline&&controls}
-  <p className="od-note webflow-diagnostic-feedback" role="status" style={note}>
+  <Note cls="od-note webflow-diagnostic-feedback" role="status">
    {issueText(diagnostic)||(!row?(diagnostic.busy?'正在查询原请求':'指定原请求不可用'):'')}
-   <Reason value={diagnostic.issueCode}/></p>
+   <Reason value={diagnostic.issueCode}/></Note>
   {row&&<section id="webflow-diagnostic-reconciliation-summary" aria-label="原请求对账摘要"
    data-webflow-diagnostic-sensitive className="od-stack" style={focusedHeading}>
    <RequestFacts row={row}/>
    {onApprove?<Button variant="primary" style={action} onClick={onApprove}
     onFocus={()=>{approvalFocused.current=true;}} onBlur={()=>{approvalFocused.current=false;}}>前往原审批</Button>:
-    <p role="status" className="od-note" style={note}>原审批当前不可用</p>}
+    <Note role="status">原审批当前不可用</Note>}
    {diagnostic.snapshot&&<ReceiptActions key={row.requestId}
     canUse={()=>!!diagnostic.snapshot&&diagnostic.canUseSnapshot(diagnostic.snapshot)}
     payload={{source:'observed',checkedAt:diagnostic.snapshot.checkedAt,requests:[row]}}/>}

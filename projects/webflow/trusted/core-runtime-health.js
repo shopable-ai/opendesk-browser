@@ -13,7 +13,6 @@ import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
 const appId='webflow';
 const origin='https://chatgpt.com';
 const taskId='chatgpt.conversation.create';
-const release=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version==='0.2.2');
 const failed=(error,fallback)=>({state:'failed',code:error?.code||fallback});
 
 export const WEBFLOW_REGISTRATION_KEYS=Object.freeze([SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_ENABLE_STORE,
@@ -50,19 +49,26 @@ async function readTask(storage,namespace,environment,catalog){
       if(!task){
         if(await tx.get('frameworkKV',taskRemovalKey(namespace,taskId)))
           return {state:'removed',code:'E_TASK_REMOVED'};
-        const candidate=await tx.get('frameworkKV',taskKey(namespace,taskId,release.version));
-        if(candidate?.tag==='task-candidate-v1'&&candidate.stage==='available'&&
-          candidate.package?.manifestHash===release.manifestHash&&candidate.verification?.sourceHash===release.sourceHash)
-          return {state:'review-required',version:release.version,code:'E_TASK_NOT_INSTALLED'};
+        for(const candidateRelease of OPTIONAL_TASK_RELEASES.filter(row=>row.taskId===taskId)){
+          const candidate=await tx.get('frameworkKV',taskKey(namespace,taskId,candidateRelease.version));
+          if(candidate?.tag==='task-candidate-v1'&&candidate.stage==='available'&&
+            candidate.package?.manifestHash===candidateRelease.manifestHash&&candidate.verification?.sourceHash===candidateRelease.sourceHash)
+            return {state:'review-required',version:candidateRelease.version,code:'E_TASK_NOT_INSTALLED'};
+        }
         return catalog.state==='failed'?catalog:{state:catalog.state==='starting'?'starting':'missing',code:'E_TASK_NOT_AVAILABLE'};
       }
       if(task.enabled===false)return {state:'disabled',version:task.version,code:'E_TASK_DISABLED'};
-      const installedRelease=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===task.version);
-      if(!installedRelease)return {state:'version-mismatch',version:task.version,code:'E_WEBFLOW_RETURN_MODE_SCOPE'};
+      // 2026-11-04: Never lock installed tasks against a single hardcoded official version.
+      // Verify against the stored installed package in IDB first, falling back to official hints only if absent.
+      const stored=await tx.get('frameworkKV',taskKey(namespace,taskId,task.version));
+      const hintRelease=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===task.version);
+      const sourceHash=stored?.package?.manifest?.program?.sourceHash??stored?.verification?.sourceHash??hintRelease?.sourceHash;
+      const manifestHash=stored?.package?.manifestHash??hintRelease?.manifestHash;
+      if(!sourceHash||!manifestHash)return {state:'version-mismatch',version:task.version,code:'E_WEBFLOW_RETURN_MODE_SCOPE'};
       if(!environment)return catalog;
       const {installation}=await assertInstalledTask(tx,namespace,{scriptId:task.scriptId,
-        contentHash:installedRelease.sourceHash,origin,builtinIdentity:environment});
-      if(installation.manifestHash!==installedRelease.manifestHash||!installation.authorization)
+        contentHash:sourceHash,origin,builtinIdentity:environment});
+      if(installation.manifestHash!==manifestHash||!installation.authorization)
         return {state:'review-required',version:task.version,code:'E_TASK_AUTHORIZATION'};
       return {state:'ready',version:task.version};
     });
@@ -74,7 +80,8 @@ async function readTask(storage,namespace,environment,catalog){
 export function createWebFlowRuntimeHealth({api,foundation,requireSettingsSender}){
   const bootId=crypto.randomUUID();
   let baseRuntime={state:'starting'},catalog={state:'starting'},storage,environment;
-  void foundation.then(async broker=>{
+  // Single-flight boot coordinator shared across concurrent health snapshots.
+  const startupInit=Promise.resolve(foundation).then(async broker=>{
     storage=broker.storage;
     baseRuntime={state:'ready'};
     try{
@@ -83,20 +90,27 @@ export function createWebFlowRuntimeHealth({api,foundation,requireSettingsSender
       catalog=status.status==='ready'?{state:'ready'}:failed({code:status.causeCode},'E_TASK_INITIALIZATION');
     }catch(error){catalog=failed(error,'E_TASK_INITIALIZATION');}
     if(catalog.state==='failed')console.warn('[packaged task catalog]',catalog.code);
-  },error=>{baseRuntime=failed(error,'E_FOUNDATION_INIT');});
+    return true;
+  },error=>{
+    baseRuntime=failed(error,'E_FOUNDATION_INIT');
+    return false;
+  });
   const accepts=message=>message?.protocol===WEB_TASK_PROTOCOL&&message.kind==='diagnostics.snapshot';
   async function handle(message,sender){
     await requireSettingsSender(sender);
     if(message.scope!==appId||Object.keys(message).sort().join(',')!=='kind,protocol,scope')
       throw Object.assign(new Error('无效的 Web Flow 健康读取范围'),{code:'E_WEB_TASK_SCHEMA'});
+    await Promise.race([startupInit,Promise.resolve()]);
     const base=baseRuntime;
     const [app,taskCapability]=await Promise.all([readWebFlowApplication(api),storage?
       readTask(storage,'tool:'+api.runtime.id,environment,catalog):Promise.resolve({state:'unconfirmed'})]);
     await requireSettingsSender(sender);
     const blockers=[['application',app,'registered'],['baseRuntime',base,'ready'],['taskCapability',taskCapability,'ready']];
     const first=blockers.find(([,part,ready])=>part.state!==ready);
-    return {bootId,checkedAt:Date.now(),state:first?'not-ready':'ready',application:app,baseRuntime:base,taskCapability,
+    const healthState=first?'DEGRADED':'READY';
+    return {bootId,checkedAt:Date.now(),state:first?'not-ready':'ready',healthState,singleFlight:true,
+      application:app,baseRuntime:base,taskCapability,
       failureReason:first?{stage:first[0],code:first[1].code??null}:null};
   }
-  return Object.freeze({accepts,handle});
+  return Object.freeze({accepts,handle,ready:startupInit});
 }

@@ -17,7 +17,7 @@ import {loadPackagedPageFramework} from '../../libs/page-frameworks/loader.js';
 import {PAGE_FRAMEWORK_RUNTIMES} from '../../libs/page-frameworks/contract.js';
 import {JQUERY_371,loadPackagedJquery} from './packaged-dependencies.js';
 import {loadBuiltinPageSource,loadPackagedOptionalPageLibraries} from '../../libs/loader.js';
-import {builtinIdentity,assertBuiltinIdentity,sameBuiltinCatalog} from '../../libs/identity.js';
+import {builtinIdentity,assertBuiltinIdentity,assertPageBuiltinIdentity,samePageBuiltinCatalog} from '../../libs/identity.js';
 import {pageInstallScope,pageInstallScopeDelta,pageHostPermissionOrigins,assertPageInstallAuthorization,pageInstallAffectedByRemoval} from './page-install-authorization.js';
 import {buildScrollSiteUpgradePackage,scrollSiteRevision} from './scroll-site-upgrade.js';
 import {SCROLL_CONFIG_PROGRAM_ID,SCROLL_CONFIG_MIN_REVISION,SCROLL_CONFIG_EMPTY,normalizeScrollConfig,scrollSiteInstallMatches,scrollProgramUrlMatches,scrollPathMatches} from './scroll-config-contract.js';
@@ -160,10 +160,10 @@ async function verifiedEnvironment(candidate,receipt){
   // Page verification receipts remain bound to the original ABI, catalog
   // contents and executable library bytes.
   invariant(receipt?.builtinAbi===BUILTIN_ABI &&
-    sameBuiltinCatalog(receipt.builtinCatalogSha256,await digestUtf8(JSON.stringify(BUILTIN_RUNTIME_CATALOG))) &&
+    samePageBuiltinCatalog(receipt.builtinCatalogSha256,await digestUtf8(JSON.stringify(BUILTIN_RUNTIME_CATALOG))) &&
     /^[a-f0-9]{64}$/.test(receipt.builtinBundleSha256),
     'E_PAGE_ENVIRONMENT','内置库已更新，请保存新版本并重新验证');
-  assertBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(receipt));
+  assertPageBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(receipt));
   // Older versions treated this opt-in as a comment. Their immutable receipt
   // cannot approve a newly loaded library, even when user source is unchanged.
   invariant(!pageWantsJquery(candidate.sourceUtf8)||receipt.packagedJquerySha256===JQUERY_371.sha256,
@@ -534,7 +534,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     if(stored.status==='rejected')throw stored.reason;
     if(loaded.status==='rejected')throw loaded.reason;
     const material=stored.value,builtin=loaded.value;
-    assertBuiltinIdentity(material.candidate.builtinIdentity,builtinIdentity(builtin));
+    assertPageBuiltinIdentity(material.candidate.builtinIdentity,builtinIdentity(builtin));
     return material;
   }
   async function revalidateCompilation(candidate){
@@ -653,7 +653,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
     const existing=await read(tx=>tx.get(PAGE_STORE,proofKey));
     if(!existing){
       const builtin=await loadBuiltin({runtime:api.runtime});
-      assertBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(builtin));
+      assertPageBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(builtin));
       const {optionalSources,frameworkSource,jqueryCode}=await registration(candidate,resolution);
       const receipt={state:'package-validated',world:'USER_SCRIPT',sourceHash:pkg.sourceHash,
         manifestHash:candidate.manifestHash,packageHash:pkg.packageHash,packageVersion:pkg.version,
@@ -2327,7 +2327,7 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
         equal(manifest.pageRules,pkg.pageRules)&&manifest.sourceProfile.importSourceUrl===null&&
         manifest.dependencyLockId===null&&!manifest.dependencyScope&&!manifest.compilation&&!candidate.authoring,
         'E_REQUEST_CONFLICT','网页模块的固定 Revision 已用于其他源码或规则；请使用新 Revision 重新打包，原安装与数据未改变');
-      assertBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(await loadBuiltin({runtime:api.runtime})));
+      assertPageBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(await loadBuiltin({runtime:api.runtime})));
     });
     const previous=await read(tx=>tx.get(PAGE_STORE,key(INSTALL_KEY_KIND,namespace,pkg.programId)));
     // An older bootstrap which may have run must still pass native revocation

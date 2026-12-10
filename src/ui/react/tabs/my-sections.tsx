@@ -4,14 +4,14 @@ import {Button,IconButton} from '../components/ui/button.tsx';
 import {presentSchedulePlan,formatScheduleTime,scheduleFireLabel} from '../../schedule-plan-presentation.js';
 import {scheduleStatusGuidance} from '../../scheduled-task-workbench.js';
 
-export function MyTaskParams({view,disabled=false,clarifyExecutionTab=false,compact=false}){
+export function MyTaskParams({view,disabled=false,compactExecutionLayout=false,compact=false}){
   return (view.data.taskParams||[]).map(({name,rule,required})=>{
     const id='task-param-'+name;
     const executionTab=name==='showExecutionTab'&&rule.type==='boolean'&&!rule.enum&&rule.title==='显示执行标签页';
     const fixed=Array.isArray(rule.enum)&&rule.enum.length===1;
     const topThree=name==='limit'&&rule.type==='integer'&&rule.title==='结果数量'&&fixed&&rule.enum[0]===3&&rule.default===3;
     const checkbox=compact&&executionTab;
-    const fullTitle=executionTab?(compact?rule.title:clarifyExecutionTab?'运行时切到执行标签页':'切到执行标签页'):topThree?'结果上限':rule.title||name;
+    const fullTitle=executionTab?(compact?rule.title:compactExecutionLayout?'运行时切到执行标签页':'切到执行标签页'):topThree?'结果上限':rule.title||name;
     const help=rule.description||executionTab?id+'-help':undefined;
     const field=view.field(id),toggle=rule.type==='boolean'&&!rule.enum;
     const isFixedValue=fixed&&(required||Object.hasOwn(rule,'default'))&&!field.error&&!field.omitted&&
@@ -68,7 +68,7 @@ export function MyTaskParams({view,disabled=false,clarifyExecutionTab=false,comp
         step={rule.type==='integer'?'1':'any'} minLength={rule.minLength} maxLength={rule.maxLength}
         min={rule.minimum} max={rule.maximum} required={required}/>}
       </div>
-      {help&&<p id={help} className={executionTab&&!compact?'od-field-help':'visually-hidden'}>{executionTab&&(clarifyExecutionTab?'关闭仍会搜索，只是不主动切换标签页。':'关闭开关仍会运行。')}{rule.description&&<span className={executionTab&&!compact?'visually-hidden':undefined}>{rule.description}</span>}</p>}
+      {help&&<p id={help} className={executionTab&&!compact?'od-field-help':'visually-hidden'}>{executionTab&&(compactExecutionLayout?'关闭仍会搜索，只是不主动切换标签页。':'关闭开关仍会运行。')}{rule.description&&<span className={executionTab&&!compact?'visually-hidden':undefined}>{rule.description}</span>}</p>}
       {error&&<p id={id+'-error'} className="od-field-help task-param-error" role="alert">{error}</p>}
     </div>;
   });

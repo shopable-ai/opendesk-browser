@@ -9,7 +9,7 @@ import {FIXED_OUTPUTS} from '../../scripts/build-contract.mjs';
 
 // Reviewed WebFlow formatter delegates strict result validation to the exact shared Task contract.
 const source='projects/webflow/src/chatgpt-conversation-result.js';
-const pin='edbf68264b5aaa17d0c2f323baf88f4d99a79b71';
+const pin='73c2776924b00ac3888d940141ed00f96e05ebd1';
 const allowed=['sw.js','ui/tool-shell.js'];
 const blob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 const describe=(root,paths,target)=>describeBundle({root,lock:{packages:{}},chunk:{

@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import * as React from 'react';
-import {readReviewedSearchTask} from './fixtures/reviewed-search-tasks.mjs';
+import {REVIEWED_SEARCH_TASK_PINS,readReviewedSearchTask} from './fixtures/reviewed-search-tasks.mjs';
 
 // Real React and delegated DOM events, with ONLY the SDK transport substituted.
 // These checks do not establish Chrome user activation, IDB or installation.
@@ -14,12 +14,11 @@ Object.assign(globalThis,{window:bootstrap.window,document:bootstrap.document});
 bootstrap.document.oninput=null;
 const {createRoot}=await import('react-dom/client');
 const source=name=>readFileSync(new URL('../src/ui/'+name,import.meta.url),'utf8');
-const config=JSON.parse(readFileSync(new URL('../tool.config.json',import.meta.url),'utf8'));
-const manifests=new Map(config.delegatedTasks.map(pin=>[pin.taskId,readReviewedSearchTask(pin).manifest]));
+const manifests=new Map(REVIEWED_SEARCH_TASK_PINS.map(pin=>[pin.taskId,readReviewedSearchTask(pin).manifest]));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 const problem=code=>Object.assign(Error(code),{code});
 function sdk(){
-  const store=new Map(),calls=[],pins=config.delegatedTasks.map(p=>({...p,installationId:'install-'+p.taskId,generation:1}));
+  const store=new Map(),calls=[],pins=REVIEWED_SEARCH_TASK_PINS.map(p=>({...p,installationId:'install-'+p.taskId,generation:1}));
   const etag=key=>createHash('sha256').update(JSON.stringify(store.get(key)??null)).digest('hex');
   const api={store,calls,pins,page:{status:'available',url:'https://www.baidu.com/'},read:async id=>({clientRequestId:id,state:'unknown',semantic:'UNKNOWN'}),
     configure:()=>({opened:true}),stop:async id=>({clientRequestId:id,state:'stopping'}),
@@ -36,6 +35,7 @@ function sdk(){
         store.set(args.key,structuredClone(args.value));await api.afterSet?.(args);return {};
       }
       if(name==='currentPage.info')return api.pageRead?api.pageRead():{...api.page};
+      if(name==='tasks.list')return {scope:{state:'active'},tasks:api.pins.map(p=>({task:p,manifest:manifests.get(p.taskId),enabled:true,delegated:true,sitePermissionsGranted:true}))};
       if(name==='tasks.read')return args.taskId?
         (api.taskRead?api.taskRead(args.taskId):{task:api.pins.find(p=>p.taskId===args.taskId),manifest:manifests.get(args.taskId),runtimeCurrent:true}):api.read(args.clientRequestId);
       if(name==='tasks.configure')return api.configure(args);
@@ -226,7 +226,7 @@ for(const state of ['missing','removed','disabled','initialization','changed'])t
 test('opening Web Flow recognizes the verified Baidu reinstall by its exact package identity',async t=>{
   const host=sdk();
   // A moving v1 alias is not an approved installed identity; use the reviewed immutable release.
-  const pkg=readReviewedSearchTask(config.delegatedTasks.find(pin=>pin.taskId==='baidu.search.top3'));
+  const pkg=readReviewedSearchTask(REVIEWED_SEARCH_TASK_PINS.find(pin=>pin.taskId==='baidu.search.top3'));
   host.pins[0]={taskId:pkg.manifest.taskId,version:pkg.manifest.version,
     manifestHash:pkg.manifestHash,contentHash:pkg.manifest.program.sourceHash,
     installationId:'install-'+pkg.manifest.taskId,generation:2};
@@ -244,19 +244,19 @@ test('opening Web Flow recognizes the verified Baidu reinstall by its exact pack
   assert.deepEqual(host.calls.find(c=>c.name==='tasks.configure').args,{task:host.pins[0]});
 });
 
-test('opening Web Flow rejects a newer Baidu alias unless its package identity is reviewed',async t=>{
+test('opening Web Flow rejects a newer Baidu alias unless its package identity matches the listed release',async t=>{
   const pkg=JSON.parse(readFileSync(new URL('../../../task-packs/baidu.search/releases/baidu.search.top3.v1.opendesk-task.json',import.meta.url),'utf8'));
   const host=sdk();
   assert.notEqual(pkg.manifestHash,host.pins[0].manifestHash,'fixture must represent an unreviewed identity');
-  host.pins[0]={taskId:pkg.manifest.taskId,version:pkg.manifest.version,
+  const driftedTask={taskId:pkg.manifest.taskId,version:pkg.manifest.version,
     manifestHash:pkg.manifestHash,contentHash:pkg.manifest.program.sourceHash,
     installationId:'install-'+pkg.manifest.taskId,generation:2};
   host.taskRead=taskId=>taskId===pkg.manifest.taskId?
-    {task:host.pins[0],manifest:pkg.manifest,runtimeCurrent:true}:
+    {task:driftedTask,manifest:pkg.manifest,runtimeCurrent:true}:
     {task:host.pins.find(p=>p.taskId===taskId),manifest:manifests.get(taskId),runtimeCurrent:true};
   const f=await mount(t,host);await f.click('脚本');
   const card=taskCard(f);
-  assert.match(card.textContent,/固定版本不匹配/);
+  assert.match(card.textContent,/版本或范围已变化/);
   assert.equal(f.find('运行',card).disabled,true);
   assert.equal(host.calls.some(c=>['tasks.configure','tasks.start','tasks.prepare'].includes(c.name)),false);
 });
@@ -281,7 +281,7 @@ const complete=(id,retirementState='released')=>({clientRequestId:id,runId:'run-
 test('overview shows normal state and verified counts without development actions',async t=>{
   const host=sdk(),f=await mount(t,host);
   assert.match(f.text(),/当前没有待处理异常/);
-  assert.match(f.text(),/固定脚本共 2 个/);
+  assert.match(f.text(),/动态可发现任务共 2 个/);
   assert.deepEqual([...f.document.querySelectorAll('.wf-metrics>span')].map(n=>n.textContent),
     ['已安装 2','可运行 2','需检查 0']);
   assert.doesNotMatch(f.text(),/Markdown 两任务|自动执行接线|打开 MD 任务队列/);
@@ -367,7 +367,7 @@ test('overview keeps original request evidence on records only without querying,
   assert.match(f.text(),new RegExp(id));
   assert.ok(f.find('查询原请求'));assert.ok(f.find('停止原请求'));
   await f.click('概览');
-  await f.click('查看记录：百度搜索 · 前三条自然结果');
+  await f.click('查看记录：'+manifests.get('baidu.search.top3').title);
   assert.equal(f.document.querySelector('main').getAttribute('aria-label'),'记录');
   await f.tick();
   assert.deepEqual([...host.store],before);
@@ -383,7 +383,7 @@ test('home activity navigates to complete record details while preserving settle
   const before=structuredClone([...host.store]);
   const f=await mount(t,host);
   assert.match(f.text(),/当前没有待处理异常/);assert.doesNotMatch(f.text(),/webflow:|historical-run|historical-result/);
-  await f.click('查看记录：百度搜索 · 前三条自然结果');
+  await f.click('查看记录：'+manifests.get('baidu.search.top3').title);
   assert.equal(f.document.querySelectorAll('.wf-record-details').length,1);
   assert.match(f.document.querySelector('.wf-record-expanded').textContent,/historical-run/);
   assert.match(f.document.querySelector('.wf-record-expanded').textContent,/historical-result/);
@@ -409,7 +409,8 @@ test('trusted page-change notifications recheck eligibility without executing a 
   assert.ok(host.calls.filter(call=>call.name==='currentPage.info').length>=3);
 });
 test('missing fixed task is unavailable rather than a changed hash',async t=>{
-  const host=sdk();host.pins=host.pins.filter(pin=>pin.taskId!=='baidu.search.top3');
+  const host=sdk();
+  host.taskRead=id=>id==='baidu.search.top3'?{task:null}:{task:host.pins[1],manifest:manifests.get(id),runtimeCurrent:true};
   const f=await mount(t,host);await f.click('脚本');
   assert.match(taskCard(f).textContent,/任务不可用/);
   await f.click(taskCard(f).querySelector('.wf-task-name').textContent,taskCard(f));
@@ -424,16 +425,16 @@ test('uninstalled or disabled task has a readable recovery path, manifest detail
     return {task:host.pins[1]};
   };
   const f=await mount(t,host);await f.click('脚本');
-  await f.click('百度搜索 · 前三条自然结果',taskCard(f));
+  await f.click(manifests.get('baidu.search.top3').title,taskCard(f));
   assert.match(taskCard(f).querySelector('.wf-task-detail').textContent,/此任务尚未安装或已停用/);
   assert.match(taskCard(f).textContent,/“我的”.*安装或恢复.*刷新/);
   assert.ok(!taskCard(f).textContent.includes('Task is disabled or not installed'));
   assert.equal(f.find('运行',taskCard(f)).disabled,true);
-  await f.click('更多操作：百度搜索 · 前三条自然结果',taskCard(f));
+  await f.click('更多操作：'+manifests.get('baidu.search.top3').title,taskCard(f));
   assert.ok(f.find('宿主管理',taskCard(f)),'unavailable metadata still offers on-demand host management');
   await f.click('查看详情',taskCard(f));
   assert.doesNotMatch(taskCard(f).textContent,/Task is disabled or not installed/);
-  assert.match(taskCard(f).textContent,/任务说明待核对/);
+  assert.ok(taskCard(f).textContent.includes(manifests.get('baidu.search.top3').description));
   const pending=deferred();host.taskRead=id=>id==='baidu.search.top3'?pending.promise:{task:host.pins[1]};
   await f.refreshScripts();
   assert.ok(!taskCard(f).textContent.includes('此任务尚未安装或已停用'),'refresh clears the previous failure');
@@ -443,7 +444,7 @@ test('uninstalled or disabled task has a readable recovery path, manifest detail
   assert.equal(f.find('运行',taskCard(f)).disabled,false);
   assert.ok(!taskCard(f).textContent.includes('E_PERMISSION'));
   assert.equal(starts(host).length,0,'metadata recovery never dispatches or replays a task');
-  assert.ok(host.calls.every(call=>['storage.get','currentPage.info','tasks.read'].includes(call.name)));
+  assert.ok(host.calls.every(call=>['storage.get','currentPage.info','tasks.list','tasks.read'].includes(call.name)));
 });
 test('permission denial and unreadable metadata are not misreported as a missing task',async t=>{
   for(const code of ['E_PERMISSION','E_OWNER','E_TOOL_DISABLED','E_NETWORK']){
@@ -452,9 +453,9 @@ test('permission denial and unreadable metadata are not misreported as a missing
     assert.equal(f.find('运行',taskCard(f)).disabled,true);
     assert.ok(!taskCard(f).textContent.includes('尚未安装或已停用'));
     assert.ok(!taskCard(f).textContent.includes('internal transport failure'));
-    await f.click('百度搜索 · 前三条自然结果',taskCard(f));
+    await f.click(manifests.get('baidu.search.top3').title,taskCard(f));
     assert.doesNotMatch(taskCard(f).textContent,/internal transport failure/);
-    assert.match(taskCard(f).textContent,/任务说明待核对/);
+    assert.ok(taskCard(f).textContent.includes(manifests.get('baidu.search.top3').description));
     assert.equal(starts(host).length,0);await f.close();
   }
 });
@@ -490,13 +491,13 @@ test('runtime mismatch explains recovery, stays in attention and only becomes ru
     return {task:host.pins.find(pin=>pin.taskId===id)};
   };
   const f=await mount(t,host);await f.click('脚本');
-  await f.click('百度搜索 · 前三条自然结果',taskCard(f));
+  await f.click(manifests.get('baidu.search.top3').title,taskCard(f));
   assert.match(taskCard(f).querySelector('.wf-task-detail').textContent,/运行时已更新.*同一固定任务包重新验证并确认安装/);
   assert.doesNotMatch(taskCard(f).textContent,/读取失败|任务状态读取失败/);
   assert.equal(f.find('运行',taskCard(f)).disabled,true);
   await f.click('筛选脚本');await f.click('需处理');
   assert.equal(f.document.querySelectorAll('article').length,1);
-  await f.click('更多操作：百度搜索 · 前三条自然结果',taskCard(f));
+  await f.click('更多操作：'+manifests.get('baidu.search.top3').title,taskCard(f));
   await f.click('宿主管理',taskCard(f));
   assert.deepEqual(host.calls.filter(c=>c.name==='tasks.open').map(c=>c.args),[{taskId:'baidu.search.top3'}]);
   await f.refreshScripts();assert.match(taskCard(f).textContent,/待重新验证/);
@@ -515,7 +516,7 @@ test('retrying failed initialization re-reads Authority and never submits a task
   };
   const f=await mount(t,host);await f.click('脚本');
   assert.equal(f.find('运行',taskCard(f)).disabled,true);
-  await f.click('更多操作：百度搜索 · 前三条自然结果',taskCard(f));
+  await f.click('更多操作：'+manifests.get('baidu.search.top3').title,taskCard(f));
   await f.click('查看详情',taskCard(f));
   unavailable=false;await f.click('重试初始化',taskCard(f));
   assert.match(taskCard(f).textContent,/可手动运行/);
@@ -562,8 +563,8 @@ test('configuration requires a complete fixed installation and refresh invalidat
   await f.flush(()=>pending.resolve({task:{...host.pins[0],installationId:''}}));
   assert.equal(f.find('运行',taskCard(f)).disabled,true);
   assert.match(taskCard(f).textContent,/任务不可用/);
-  host.taskRead=null;host.pins[0]={...host.pins[0],version:'99.0.0'};
-  await f.refreshScripts();assert.match(taskCard(f).textContent,/固定版本不匹配/);
+  host.taskRead=id=>id===host.pins[0].taskId?{task:{...host.pins[0],version:'99.0.0'}}:{task:host.pins[1]};
+  await f.refreshScripts();assert.match(taskCard(f).textContent,/版本或范围已变化/);
   assert.equal(host.calls.some(c=>c.name==='tasks.configure'),false);
 });
 
@@ -626,7 +627,7 @@ test('changed values, fields, types and array order still fail preference readba
     value=>({favorites:value.favorites}),value=>({...value,theme:1}),
     value=>({...value,favorites:[...value.favorites].reverse()})]){
     const host=sdk();host.store.set('webflow.settings.v1',{theme:'system',favorites:[
-      ['taskId','version','manifestHash','contentHash'].map(key=>config.delegatedTasks[1][key]).join('|')]});
+      ['taskId','version','manifestHash','contentHash'].map(key=>REVIEWED_SEARCH_TASK_PINS[1][key]).join('|')]});
     host.afterSet=({key,value})=>{if(key==='webflow.settings.v1')host.store.set(key,mutate(value));};
     const f=await mount(t,host);await f.click('脚本');
     await f.click('收藏 '+manifests.get(host.pins[0].taskId).title,taskCard(f));
@@ -655,7 +656,7 @@ test('compact overview retains three tabs, on-demand help and no duplicate navig
   assert.equal(f.document.querySelector('[data-page="overview"]').getAttribute('aria-selected'),'true');
   assert.equal(starts(host).length,0);
   assert.equal(host.store.has('webflow.pending.v1'),false);
-  assert.deepEqual([...new Set(host.calls.map(c=>c.name))].sort(),['currentPage.info','storage.get','tasks.read']);
+  assert.deepEqual([...new Set(host.calls.map(c=>c.name))].sort(),['currentPage.info','storage.get','tasks.list','tasks.read']);
 });
 
 test('compact filter and icon actions preserve real task scope and favorites',async t=>{
@@ -1207,9 +1208,10 @@ test('revoked UI opening reports an error without submitting a task',async t=>{
 
 
 test('an exact installed hash drift disables the UI-only entrypoint',async t=>{
-  const host=sdk();host.pins[0].manifestHash='f'.repeat(64);
+  const host=sdk();
+  host.taskRead=id=>id===host.pins[0].taskId?{task:{...host.pins[0],manifestHash:'f'.repeat(64)}}:{task:host.pins[1]};
   const f=await mount(t,host);await f.click('脚本');
   assert.equal(f.find('运行',taskCard(f)).disabled,true);
-  assert.match(taskCard(f).textContent,/固定版本不匹配/);
+  assert.match(taskCard(f).textContent,/版本或范围已变化/);
   assert.equal(host.calls.filter(c=>c.name==='tasks.configure').length,0);
 });

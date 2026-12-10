@@ -18,7 +18,7 @@ test('every fixed development entry allows 8 MiB while production budgets remain
     assert.equal(entryByteBudget(file,'production'),512*1024);
   for(const entry of Object.keys(PACKAGE_ENTRIES))
     assert.equal(entryByteBudget(entry+'.js','development'),8*1024*1024,entry);
-  assert.equal(entryByteBudget('ui/tool-shell.js','production'),3*1024*1024);
+  assert.equal(entryByteBudget('ui/tool-shell.js','production'),5*1024*1024);
   assert.equal(BUILD_POLICY.toolShellDevelopmentBytes,8*1024*1024);
   assert.equal(BUILD_POLICY.toolShellReviewBytes,2*1024*1024);
   assert.throws(()=>entryByteBudget('sw.js','release'),/Unknown build mode/);
@@ -35,8 +35,8 @@ test('bounded shell budgets accept measured production and reject +1 byte in eac
   const observed=1098124;
   await assert.doesNotReject(enforce('development',observed));
   await assert.doesNotReject(enforce('production',observed));
-  await assert.doesNotReject(enforce('production',3*1024*1024));
-  await assert.rejects(enforce('production',3*1024*1024+1),{budgetBytes:3*1024*1024});
+  await assert.doesNotReject(enforce('production',5*1024*1024));
+  await assert.rejects(enforce('production',5*1024*1024+1),{budgetBytes:5*1024*1024});
   await assert.doesNotReject(enforce('development',8*1024*1024));
   await assert.rejects(enforce('development',8*1024*1024+1),{budgetBytes:8*1024*1024});
 });

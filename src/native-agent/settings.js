@@ -88,7 +88,7 @@ export function initNativeAgentSettings({api=globalThis.chrome,document:doc=glob
       const instruction=task.value.trim();
       const command={protocol:LOCAL_AGENT_PROTOCOL,requestId:crypto.randomUUID(),taskId:crypto.randomUUID(),
         action:'create',agent:'codex',workspaceId:workspace.value,returnMode:'none',
-        title:'Web Flow 本机 Codex',prompt:instruction};
+        title:'本机 Codex',prompt:instruction};
       const json=JSON.stringify(command);
       if(!parseLocalAgentCommand(json)){
         note.textContent='工作区或任务说明无效。请检查后重新生成提示词。';return;

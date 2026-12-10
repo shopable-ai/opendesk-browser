@@ -158,17 +158,18 @@ test('serialized ChatGPT reader and original submission fence accept exactly the
   await assert.rejects(h.read(options),{code:'E_BRIDGE_FORMAT'});
 });
 
-test('answer edited during durable controllerSubmitted save never reaches original submission',async()=>{
+test('answer edited during durable claimAttempted save never reaches original submission',async()=>{
   const h=harness(),admitted=await h.admit();let changed=false,starts=0;
   h.afterWrite(value=>{
-    if(value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.controllerSubmitted){
+    if(value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.claimAttempted){
       changed=true;h.$('code').text(JSON.stringify({...intent,args:{query:'changed after approval',limit:3}}));
     }
   });
   await assert.rejects(h.gate.withControllerAdmission(h.request(admitted),panel,async()=>{starts++;}),
     {code:'E_BRIDGE_CONTEXT'});
   assert.equal(changed,true);assert.equal(starts,0);
-  assert.equal(h.data[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].controllerSubmitted,true);
+  assert.equal(h.data[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].claimAttempted,true);
+  assert.equal(h.data[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].controllerSubmitted,undefined);
 });
 
 test('unchanged complete candidate submits once through the original guard and cannot replay',async()=>{
@@ -244,6 +245,7 @@ test('readable and escaped replies preserve approved argument values through con
     const decodedTwice={...request,paramsWire:encodeValue({...args,query:args.query.replace(String.raw`\u002f`,'/')})};
     await assert.rejects(h.gate.withControllerAdmission(decodedTwice,panel,submit),{code:'E_BRIDGE_CONTEXT'});
     assert.equal(starts,0,'changed literal escape text cannot spend the existing approval');
+    assert.notEqual(h.data[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].claimAttempted,true);
     assert.notEqual(h.data[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].controllerSubmitted,true);
     assert.deepEqual(await h.gate.withControllerAdmission(request,panel,submit),{runId:'fixture-authority-run'});
     await assert.rejects(h.gate.withControllerAdmission(request,panel,submit),{code:'E_BRIDGE_REPLAY'});
@@ -273,7 +275,7 @@ test('regenerated, streaming and conflicting answers during the saved fence cann
   for(const [change,code] of [['regenerated','E_BRIDGE_CONTEXT'],['streaming','E_CHAT_STREAMING'],['conflict','E_EDIT_AMBIGUOUS']]){
     const h=harness(),admitted=await h.admit();let starts=0,changed=false;
     h.afterWrite(value=>{
-      if(changed||!value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.controllerSubmitted)return;
+      if(changed||!value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.claimAttempted)return;
       changed=true;
       if(change==='regenerated')h.$('[data-message-author-role="assistant"]').replaceWith(h.$('[data-message-author-role="assistant"]').clone());
       if(change==='streaming')h.$('[data-message-author-role="assistant"]').attr('data-is-streaming','true');
@@ -288,7 +290,7 @@ test('revocation inside the final authoritative reply read prevents the original
   for(const [change,code] of [['permission','E_WEBFLOW_AUTO_DENIED'],['source','E_BRIDGE_REVOKED'],
     ['request','E_BRIDGE_REVOKED'],['grant','E_WEBFLOW_AUTO_DENIED'],['off','E_WEBFLOW_AUTO_DENIED']])await t.test(change,async()=>{
     const h=harness(),admitted=await h.admit();let saved=false,fired=false,starts=0;
-    h.afterWrite(value=>{if(value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.controllerSubmitted)saved=true;});
+    h.afterWrite(value=>{if(value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.claimAttempted)saved=true;});
     h.afterRead(()=>{
       if(!saved||fired)return;fired=true;
       // Denial becomes synchronous, while its durable write queues behind the

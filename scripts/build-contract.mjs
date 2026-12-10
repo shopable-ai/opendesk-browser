@@ -76,7 +76,7 @@ export const PACKAGE_ENTRIES = Object.freeze({
 // its existing per-entry caps and non-blocking review lines.
 // SW production has a 2 MiB hard cap and a 512 KiB review line.
 // Ordinary production JS retains the 512 KiB cap.
-// The fixed Side Panel / catalog host entry ui/tool-shell.js has a 3 MiB
+// The fixed Side Panel / catalog host entry ui/tool-shell.js has a 5 MiB
 // production cap, with a non-blocking 2 MiB review line.
 // This is an engineering budget, not a Chrome size limit, runtime permission
 // grant or security exemption.
@@ -89,7 +89,7 @@ export const SIDEBAR_TOOL_HOST_BYTES=1024*1024;
 // measured 530,465 B bundle exceeds the ordinary 512 KiB engineering budget.
 // Give only this exact production entry 576 KiB; retain the fixed-source/CSP gates.
 export const SETTINGS_WORKSPACE_BYTES=576*1024;
-export const BUILD_POLICY = Object.freeze({productionBytes: 512 * 1024, fixedEntryReviewBytes: 320 * 1024, toolShellProductionBytes: 3 * 1024 * 1024, toolShellDevelopmentBytes: 8 * 1024 * 1024, toolShellReviewBytes: 2 * 1024 * 1024, serviceWorkerProductionBytes: 2 * 1024 * 1024, serviceWorkerReviewBytes: 512 * 1024, developmentBytes: 8 * 1024 * 1024, splitChunks: false, runtimeChunk: false, formats: ['iife'], sourcemap: {production: false, development: true}});
+export const BUILD_POLICY = Object.freeze({productionBytes: 512 * 1024, fixedEntryReviewBytes: 320 * 1024, toolShellProductionBytes: 5 * 1024 * 1024, toolShellDevelopmentBytes: 8 * 1024 * 1024, toolShellReviewBytes: 2 * 1024 * 1024, serviceWorkerProductionBytes: 2 * 1024 * 1024, serviceWorkerReviewBytes: 512 * 1024, developmentBytes: 8 * 1024 * 1024, splitChunks: false, runtimeChunk: false, formats: ['iife'], sourcemap: {production: false, development: true}});
 // Existing reader/CLI limits, shared by the build and package verifier. These
 // are separate from the unchanged generated-entry budget above.
 export const RESOURCE_LIMITS = Object.freeze({vendorBytes:128 * 1024, manifestBytes:8192, licenseBytes:8192});

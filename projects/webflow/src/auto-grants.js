@@ -46,14 +46,18 @@ export function prepareAutoParameterPolicy(value,scope,paramsSchema){
  return normalizeAutoParameterPolicy({...value,paramsSchema},scope);
 }
 export const emptyAutoSettings=()=>({version:1,enabled:false,epoch:0,grants:{}});
-export function normalizeAutoScope(value){
+export function normalizeAutoScope(value,options={}){
   const sourceOrigin=Object.hasOwn(value??{},'sourceOrigin')?value.sourceOrigin:LEGACY_AUTO_SOURCE_ORIGIN;
   if(sourceOriginOf(sourceOrigin)!==sourceOrigin)throw fail();
   const checked=validateChatGPTTaskRequest(JSON.stringify({protocol:CHATGPT_TASK_REQUEST_PROTOCOL,
     kind:'opendesk.task.request',version:1,requestId:'00000000-0000-4000-8000-000000000000',
     taskId:value?.taskId,args:value?.args,targetUrl:value?.targetUrl,installation:value?.installation}));
   if(!checked.installation)throw fail();
-  const returnMode=assertWebFlowV2ReturnMode(value,{installed:true});
+  const allowedReturnModes=options?.allowedReturnModes??
+    (checked.taskId==='chatgpt.conversation.create'&&
+      ['0.2.0','0.2.1','0.2.2'].includes(checked.installation.version)&&checked.args?.send===true
+      ?['none','draft','send']:null);
+  const returnMode=assertWebFlowV2ReturnMode(value,{installed:true,manifest:options?.manifest??null,allowedReturnModes});
   if(returnMode!==undefined&&sourceOrigin!==LEGACY_AUTO_SOURCE_ORIGIN)throw fail();
   return {taskId:checked.taskId,args:{...checked.args},targetUrl:checked.targetUrl,installation:{...checked.installation},sourceOrigin,
     ...(returnMode!==undefined?{returnMode}:{})};

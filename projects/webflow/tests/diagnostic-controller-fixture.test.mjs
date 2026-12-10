@@ -16,6 +16,7 @@ import {CHATGPT_BRIDGE_PROTOCOL, installChatGPTBridgeTriggerGate}
 import {inspectChatGPTEditsOnPage, readChatGPTEdit} from '../../../src/native-agent/workspace-chatgpt.js';
 import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {createWebTaskIngress} from '../../../src/page-events/web-task-ingress.js';
+import {createChatGPTTriggerObservations,createWebFlowDiagnosticsHost} from '../trusted/chatgpt-trigger-diagnostics.js';
 import {createRunAuthority} from '../../../src/platform/host/authority.js';
 import {decodeValue} from '../../../src/platform/page-port/codec.js';
 import {CONTRACT_HASH, CONTRACT_VERSION} from '../../../src/platform/protocol.js';
@@ -188,7 +189,9 @@ test('one reviewed V2 fixture reaches the original offline Controller and exact 
     const ledger = installChatGPTBridgeTriggerGate({api,
       originalAProofPolicy: {requiresChatGPTOriginalAProof, assertOriginalADispatchIntent, assertOriginalAReceipt},
       verifyWebTask: (row, sender) => ingress.verifySubmission(row, sender)});
+    const observations = createChatGPTTriggerObservations({loadFoundation: async () => broker});
     ingress = createWebTaskIngress({api, ledger, loadFoundation: async () => broker,
+      diagnostics: observations,
       ensureRunner: async () => { runnerRequests++; },
       // Adapt the ingress's private resource loading to the offline builtin
       // identity. The original Authority still verifies the installed Task.
@@ -199,7 +202,18 @@ test('one reviewed V2 fixture reaches the original offline Controller and exact 
           throw Object.assign(Error('Installed fixture Task changed'), {code: 'E_BRIDGE_REVISION'});
         return {...manifest, installation: current};
       }});
-    const request = (kind, payload, sender = owner) => ingress.handle({protocol: WEB_TASK_PROTOCOL, kind, ...payload}, sender);
+    const diagnosticsHost = createWebFlowDiagnosticsHost({
+      api, ledger, loadFoundation: async () => broker, diagnostics: observations,
+      settingsSender: sender => ingress.verifySettingsSender(sender),
+      assertSource: src => ingress.verifyDiagnosticSource(src),
+      captureScope: src => ingress.captureDiagnosticScope(src),
+      simulateChatGPT: input => ingress.simulateChatGPT(input),
+      developerDiagnostics: true
+    });
+    const request = (kind, payload, sender = owner) => {
+      const msg = {protocol: WEB_TASK_PROTOCOL, kind, ...payload};
+      return diagnosticsHost.accepts(msg) ? diagnosticsHost.handle(msg, sender) : ingress.handle(msg, sender);
+    };
     const callChat = (kind, payload) => ingress.handleChatGPT({protocol: CHATGPT_BRIDGE_PROTOCOL, kind, ...payload}, page);
     const runs = () => storage.transaction(['runs'], 'readonly', async tx =>
       (await tx.all('runs')).filter(row => row.tag === 'controller-run'));

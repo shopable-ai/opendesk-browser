@@ -2,15 +2,15 @@ import {invariant} from '../protocol.js';
 import {captureBackup, isUnstartedClosedTransaction, openConnection, reopenConnection, STORE_NAMES, transact} from './idb.js';
 import {createStorageMethods} from './repository.js';
 
-export {STORE_NAMES, STORE_SCHEMA, V1_STORE_NAMES, V1_STORE_SCHEMA, decodeRawBackup} from './idb.js';
+export {STORE_NAMES, STORE_SCHEMA, V1_STORE_NAMES, V1_STORE_SCHEMA, V2_STORE_NAMES, V2_STORE_SCHEMA, decodeRawBackup} from './idb.js';
 export {STORAGE_KEYS} from './repository.js';
 
 const connections = new WeakMap();
 
-export async function createStorage({indexedDB = globalThis.indexedDB, name = 'opendesk-browser', version = 2, readOnly = false,
+export async function createStorage({indexedDB = globalThis.indexedDB, name = 'opendesk-browser', version = 3, readOnly = false,
   clock = {now: () => Date.now()}, admission, admitTemplate, sessionTyped} = {}) {
   invariant(indexedDB && typeof indexedDB.open === 'function', 'E_SCHEMA', 'IndexedDB unavailable');
-  invariant(typeof name === 'string' && name.length > 0 && [1, 2].includes(version) && typeof readOnly === 'boolean', 'E_VERSION', 'Invalid database identity');
+  invariant(typeof name === 'string' && name.length > 0 && [1, 2, 3].includes(version) && typeof readOnly === 'boolean', 'E_VERSION', 'Invalid database identity');
   invariant(typeof clock.now === 'function', 'E_SCHEMA', 'clock.now required');
   let registry = connections.get(indexedDB);
   if (!registry) { registry = new Map(); connections.set(indexedDB, registry); }
@@ -58,7 +58,7 @@ export async function createStorage({indexedDB = globalThis.indexedDB, name = 'o
       name, version: databaseVersion, readOnly: effectiveReadOnly, migrationError, migrationBackup,
       // Version 2 keeps its existing stores; cursor access is an additive
       // transaction API, not a new Run/Result database or schema migration.
-      nativeCursorPaging: databaseVersion === 2,
+      nativeCursorPaging: databaseVersion >= 2,
       close,
       transaction(stores, mode, work) {
         invariant(!closed, 'E_VERSION', 'Storage connection closed');

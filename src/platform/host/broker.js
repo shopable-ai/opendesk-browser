@@ -123,7 +123,7 @@ export async function recoverHostTab({api, storage, session, authority, consumer
 
 export async function createFoundationBroker({api = chrome, ports = new Map(), clock = {now:()=>Date.now()}, indexedDB = globalThis.indexedDB,
   templateConsumer,downloadEventsAttached=false,onToolUninstalled,withControllerAdmission,verifyOffscreenAdmissionFence,
-  readMediaAsset,withTaskRunRecovery,projectPageTaskResult} = {}) {
+  readMediaAsset,withTaskRunRecovery,projectPageTaskResult,forceCloseStalledDocument,cloudRunnerReconcile,readAutoSettingsEpoch} = {}) {
   // The fixed SW package must never opt back into the legacy Template consumer
   // after its storage methods were eliminated at build time.
   if (!INCLUDE_DORMANT_TEMPLATE_RUNTIME && templateConsumer !== undefined)
@@ -148,7 +148,7 @@ export async function createFoundationBroker({api = chrome, ports = new Map(), c
   const pageTaskSource={authorize:source=>installedPages.assertPageTaskSource(source),
     inTransaction:(transaction,source)=>installedPages.assertPageTaskSourceInTransaction(transaction,source)};
   const authority = createRunAuthority({storage,api,session,entitlement,validatePlan,clock,emitToHost,readMediaAsset,withTaskRunRecovery,
-    pageTaskSource,projectPageTaskResult});
+    pageTaskSource,projectPageTaskResult,forceCloseStalledDocument,cloudRunnerReconcile,readAutoSettingsEpoch});
   const downloads = createDownloadService({storage,api,clock,assertHost:authority.assertHost});
   const sdk = createSdkBroker({authority,storage,api,clock});
   const pageDependencies = createDependencyManager({api,storage,assertHost:authority.assertHost,clock});
@@ -172,7 +172,7 @@ export async function createFoundationBroker({api = chrome, ports = new Map(), c
   const routes = {
     ...createMethodRoutes(authority,['listPageTaskRequests','readPageTaskRequest','repreparePageTaskRequest']),
     ...createMethodRoutes(authority,['fenceControllerAdmission']),
-    ...createMethodRoutes(authority,['cloudStatus','cloudPair','cloudApprove','cloudRevokeResults','cloudCancelRequest','cloudStop','cloudUnpair','cloudClients','cloudClientGrant','cloudClientRevoke','cloudProgramInbox','cloudProgramFetch','cloudProgramReceived','cloudNext','cloudResolve','commitControllerScript','getControllerScript','listControllerScripts','prepareDelegatedStep','inspectDelegatedStep','cancelDelegatedStep','prepareTaskRun','inspectTaskRun','cancelTaskRun','listTaskRunPreparations','startControllerRun','controllerOperation','stopControllerRun','finishControllerRun','snapshotControllerRun','retireControllerTarget','tombstoneControllerScript','garbageCollectControllerScript','importTaskPackage','listTaskCatalog','getTaskCandidate','verifyTaskCandidate','makeTaskAvailable','installTask','setInstalledTaskEnabled','uninstallTask','resolveInstalledTask','saveSchedule','changeSchedule','listSchedules','listScheduleHistory','listDueSchedules','setScheduleFireState','grantSdk','inspectSdkGrant','revokeSdkGrant','registerHost']),
+    ...createMethodRoutes(authority,['cloudStatus','cloudPair','cloudApprove','cloudRevokeResults','cloudCancelRequest','cloudStop','cloudUnpair','cloudClients','cloudClientGrant','cloudClientRevoke','cloudProgramInbox','cloudProgramFetch','cloudProgramReceived','cloudNext','cloudResolve','commitControllerScript','getControllerScript','listControllerScripts','listDelegatedTasks','readTaskDelegationScope','grantTaskDelegationScope','revokeTaskDelegationScope','prepareDelegatedStep','inspectDelegatedStep','cancelDelegatedStep','prepareTaskRun','inspectTaskRun','cancelTaskRun','listTaskRunPreparations','startControllerRun','controllerOperation','stopControllerRun','finishControllerRun','snapshotControllerRun','retireControllerTarget','tombstoneControllerScript','garbageCollectControllerScript','importTaskPackage','listTaskCatalog','getTaskCandidate','verifyTaskCandidate','makeTaskAvailable','installTask','setInstalledTaskEnabled','uninstallTask','resolveInstalledTask','saveSchedule','changeSchedule','listSchedules','listScheduleHistory','listDueSchedules','setScheduleFireState','grantSdk','inspectSdkGrant','revokeSdkGrant','registerHost']),
     ...createMethodRoutes(pageDependencies,['importPageCandidate','getPageCandidate']),
     ...createMethodRoutes(installedPages,['prepareAppPage','importAppPage','verifyAppPage','checkAppPage','synchronizeAppPages','requestAppPage','importPageInstallPackage','prepareScrollSitePackage','readScrollSiteConfig','pickScrollSiteElement','observeScrollSitePage','saveScrollSiteRule','saveScrollNavigationSettings','listPagePrograms','checkInstalledPage','verifyPageCandidate','makePageAvailable','installPageProgram','runInstalledPageProgram','sendQueueOperation','setInstalledPageEnabled','uninstallPageProgram']),
     ...createMethodRoutes(downloads,['prepareArtifact','prepareAttempt','retirePreparedArtifact','dispatchDownload','reconcileDownload','recordResourceRelease']),

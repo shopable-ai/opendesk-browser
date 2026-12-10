@@ -185,7 +185,7 @@ export function TaskRunSheet({view}){
   const stopFocus=React.useRef(false),closeButton=React.useRef(null);
   const tool=['tool','page'].includes(request?.source),phase=request?.phase||'editing';
   const my=request?.source==='my';
-  const v2=my&&request.v2Params;
+  const v2=Boolean(request?.v2Params)&&(my||request?.source==='tool');
   const control=my?view.data.taskSheetRunControl:null;
   const review=my?view.data.taskSheetOutcomeReview:null;
   const reconcile=my?view.data.taskSheetReconcile:null;
@@ -322,7 +322,7 @@ export function TaskRunSheet({view}){
 {request?.pageBinding&&<p className="hint">来源网页：{request.pageBinding.url}<br/>网页程序：{request.pageBinding.programId} · 任务版本：{request.identity.version}</p>}
 {!my&&request?.target&&<p className="hint">{owned?'将新建独立网页：':'已核对网页：'}{owned?request.target.url:request.target.expectedUrl}</p>}
 {my&&request.description&&<ScriptDescription key={'intro:'+JSON.stringify(request.identity)}
-  text={request.description} compact={Boolean(v2||request.legacyBaiduParams)}/>}
+  text={request.description} compact={Boolean(v2||request.compactParamsLayout)}/>}
 <p id="task-parameters-description" className={my?'visually-hidden':'hint'}>{description}</p>
 {request?.recoveryOnly&&<pre aria-label="原准备参数" className="task-run-result">{JSON.stringify(request.originalParams,null,2)}</pre>}
 <fieldset className="task-params-editor-fields" hidden={request?.recoveryOnly||!hasParams} disabled={fieldsDisabled}>
@@ -352,7 +352,7 @@ export function TaskRunSheet({view}){
 <MyControl view={view} as="form" id="task-params-form" onInput={event=>view.actions.taskParamsFormInput?.(event.nativeEvent)} onChange={event=>view.actions.taskParamsFormChange?.(event.nativeEvent)} onSubmit={event=>view.actions.taskParamsFormSubmit?.(event.nativeEvent)} autoComplete="off" aria-label="任务参数">
 <div className="task-param-fields" hidden={view.data.taskParamsMode==='json'}>
 {v2?(stale?null:fields.filter(model=>model!==inlineConstant).map(model=><TaskV2Param key={model.name} view={view} model={model} disabled={fieldsDisabled}/>)):
-  <MyTaskParams view={view} disabled={fieldsDisabled} clarifyExecutionTab={request?.legacyBaiduParams} compact={my}/>}
+  <MyTaskParams view={view} disabled={fieldsDisabled} compactExecutionLayout={request?.compactParamsLayout} compact={my}/>}
 </div>
 <div className="task-param-json" hidden={view.data.taskParamsMode!=='json'}>
 <label htmlFor="task-params-json" className={my?'visually-hidden':'od-field-label'}>参数 JSON</label>

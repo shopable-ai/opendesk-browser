@@ -5,9 +5,30 @@ import {validateChatGPTCreateResult}
 export {validateChatGPTCreateResult}
   from '../../../task-packs/chatgpt.conversation.create/contracts/result-v2.js';
 
-const fail=(message)=>{throw Object.assign(new Error(message),{code:'E_CHAT_CREATE_RESULT'});};
+const fail=(message,code='E_CHAT_CREATE_RESULT')=>{throw Object.assign(new Error(message),{code});};
 const RECEIPT=/^[A-Za-z0-9._:-]{8,128}$/u;
 const utf8=value=>new TextEncoder().encode(value).byteLength;
+
+// Enforces the 8192 UTF-8 byte boundary fail-closed across both ChatGPT and generic delivery routes.
+export function enforceChatPayloadByteLimit(outgoing,{structuredCitation=false,requestId=null,runId=null,resultId=null}={}){
+  if(outgoing===null||outgoing===undefined)fail('交付负载无效','E_BRIDGE_LIMIT');
+  const serialized=typeof outgoing==='string'?outgoing:JSON.stringify(outgoing);
+  if(utf8(serialized)<=8192)return outgoing;
+  const data=typeof outgoing==='object'&&outgoing!==null?
+    (typeof outgoing.result?.data==='object'?outgoing.result.data:outgoing.data):null;
+  if(structuredCitation&&data&&typeof data.replyText==='string'&&
+    typeof requestId==='string'&&RECEIPT.test(requestId)&&
+    typeof runId==='string'&&RECEIPT.test(runId)&&
+    typeof resultId==='string'&&RECEIPT.test(resultId)){
+    const next=structuredClone(outgoing);
+    const target=typeof next.result?.data==='object'?next.result.data:next.data;
+    delete target.replyText;
+    target.replyTextOmitted=true;
+    target.resultReference={requestId,runId,resultId,access:'webflow-trusted-history'};
+    if(utf8(JSON.stringify(next))<=8192)return next;
+  }
+  fail('完整结果超过 8192 UTF-8 字节回传上限；原持久 Result 保留全文，严禁静默截断，已拒绝交付','E_BRIDGE_LIMIT');
+}
 
 // A user-visible link is included OUTSIDE escaped JSON for Markdown rendering.
 // Deliver the full reply within A's existing 8192-byte message budget. The

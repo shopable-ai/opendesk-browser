@@ -6,8 +6,8 @@ import {isWebFlowV2DraftOnceScope} from './webflow-v2-entry.js';
 import {CHATGPT_TASK_PROFILE} from '../page-events/web-task-contract.js';
 import {formatChatGPTInstalledResult} from './chatgpt-fixed-bridge-host.js';
 import {assertInstalledTask,initializeWorkerTaskCatalog} from '../platform/tasks/service.js';
-import {BUILTIN_TASK_RELEASES,OPTIONAL_TASK_RELEASES,taskRemovalKey} from '../platform/tasks/builtin-releases.js';
-import {installedKey,requireLegacyTaskParams,taskKey,taskScriptId,validateTaskParams} from '../platform/tasks/contract.js';
+import {taskRemovalKey} from '../platform/tasks/builtin-releases.js';
+import {installedKey,requireLegacyTaskParams,taskKey,taskScriptId,validateManifestTaskParams,validateTaskParams} from '../platform/tasks/contract.js';
 import {loadBuiltinWorkerSource} from '../libs/loader.js';
 import {builtinIdentity} from '../libs/identity.js';
 import {FoundationError} from '../platform/protocol.js';
@@ -36,23 +36,20 @@ const deniedAdmission=new Set([...invalidCandidateCodes,'E_BRIDGE_ANSWER','E_BRI
 // creates no execution approval, Host or Run and preserves removal decisions.
 export async function verifyChatGPTBackgroundTask({api,broker,scope,initializeCatalog=true}){
   const namespace='tool:'+api.runtime.id,current=builtinIdentity(await loadBuiltinWorkerSource({runtime:api.runtime}));
-  const builtin=[...BUILTIN_TASK_RELEASES,...OPTIONAL_TASK_RELEASES].some(row=>row.taskId===scope.taskId);
-  const initialization=builtin&&initializeCatalog?await initializeWorkerTaskCatalog({api,storage:broker.storage,current}):null;
+  const initialization=initializeCatalog?await initializeWorkerTaskCatalog({api,storage:broker.storage,current}):null;
   return broker.storage.transaction(['frameworkKV','scriptRevisions'],'readonly',async tx=>{
     const installed=await tx.get('frameworkKV',installedKey(namespace,scope.taskId));
     if(!installed){
       if(await tx.get('frameworkKV',taskRemovalKey(namespace,scope.taskId)))
-        throw fail('E_TASK_REMOVED','此脚本已卸载，不会自动装回。请在 Web Flow 脚本列表打开安装审阅。');
+        throw fail('E_TASK_REMOVED','此脚本已卸载，不会自动装回。请在任务目录或脚本列表打开安装审阅。');
       if(initialization?.status==='failed'&&!initialization.tasks?.some(row=>row.taskId===scope.taskId&&row.status==='available'))throw fail('E_TASK_INITIALIZATION',
         '内置脚本初始化失败：'+initialization.message+'。请在脚本列表重试初始化。');
-      throw fail('E_TASK_NOT_INSTALLED','此任务尚未安装。请在 Web Flow 脚本列表打开安装审阅。');
+      throw fail('E_TASK_NOT_INSTALLED','此任务尚未安装。请在任务目录或脚本列表打开安装审阅。');
     }
     if(installed.tag!=='task-installed-v1'||installed.namespace!==namespace||installed.taskId!==scope.taskId||
       typeof installed.version!=='string'||installed.scriptId!==taskScriptId(scope.taskId,installed.version))
       throw fail('E_WEBFLOW_TARGET_BINDING','已安装任务与请求的 taskId 或版本身份冲突');
-    if(scope.taskId==='chatgpt.conversation.create'&&installed.version==='0.2.3'&&scope.returnMode!=='none')
-      throw fail('E_WEBFLOW_RETURN_MODE_SCOPE','ChatGPT 0.2.3 当前仅审阅接入 B 独立执行、不回填 A 的模式。');
-    if(!installed.enabled)throw fail('E_TASK_DISABLED','此脚本已停用。请从 Web Flow 脚本列表打开任务管理恢复。');
+    if(!installed.enabled)throw fail('E_TASK_DISABLED','此脚本已停用。请从任务管理恢复。');
     const stored=await tx.get('frameworkKV',taskKey(namespace,scope.taskId,installed.version));
     if(!stored||stored.stage!=='available')throw fail('E_TASK_NOT_AVAILABLE','已安装版本缺少 Available 审核记录');
     const installedManifest=stored.package?.manifest;
@@ -60,11 +57,13 @@ export async function verifyChatGPTBackgroundTask({api,broker,scope,initializeCa
       stored.version!==installed.version||installedManifest?.taskId!==scope.taskId||
       installedManifest.version!==installed.version||stored.package.manifestHash!==installed.manifestHash)
       throw fail('E_WEBFLOW_TARGET_BINDING','Available 记录与请求的已安装任务身份冲突');
+    if(!Array.isArray(installedManifest.siteOrigins)||installedManifest.siteOrigins.length!==1)
+      throw fail('E_BRIDGE_UNSUPPORTED_SCOPE','此入口仅允许单站点任务');
+    const expectedTargetOrigin=scope.preResolveTarget?installedManifest.siteOrigins[0]:new URL(scope.targetUrl).origin;
     const contentHash=installedManifest.program?.sourceHash;
     const checked=await assertInstalledTask(tx,namespace,{scriptId:installed.scriptId,contentHash,
-      origin:new URL(scope.targetUrl).origin,params:scope.args,builtinIdentity:current});
+      origin:expectedTargetOrigin,...(scope.preResolveTarget?{}:{params:scope.args}),builtinIdentity:current});
     const manifest=checked.candidate.package.manifest;
-    requireLegacyTaskParams(manifest);
     if(manifest.siteOrigins.length!==1)throw fail('E_BRIDGE_UNSUPPORTED_SCOPE','此入口仅允许单站点任务');
     const {installation:verified}=checked;
     const installation={version:verified.version,manifestHash:verified.manifestHash,contentHash,
@@ -72,23 +71,30 @@ export async function verifyChatGPTBackgroundTask({api,broker,scope,initializeCa
       installationId:verified.authorization?.installationId,generation:verified.authorization?.generation};
     if(scope.installation&&pinKeys.some(key=>scope.installation[key]!==installation[key]))
       throw fail('E_BRIDGE_REVISION','任务版本或安装授权已改变，请重新审阅');
-    validateTaskParams(manifest.paramsSchema,scope.args);
-    if(manifest.paramsSchema.required.some(key=>!Object.hasOwn(scope.args,key)))
-      throw fail('E_BRIDGE_CONTEXT','自动候选必须包含完整参数');
+    if(!scope.preResolveTarget){
+      if(manifest?.params?.format===2)validateManifestTaskParams(manifest,scope.args);
+      else{
+        requireLegacyTaskParams(manifest);
+        validateTaskParams(manifest.paramsSchema,scope.args);
+        if(manifest.paramsSchema.required.some(key=>!Object.hasOwn(scope.args,key)))
+          throw fail('E_BRIDGE_CONTEXT','自动候选必须包含完整参数');
+      }
+    }
     return {...manifest,installation};
   });
 }
 
 export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
-  captureApplication,verifyDraftOnceReady,verifyCandidate=assertWebFlowReplyCandidate,verifyTaskScope,diagnostics}={}){
+  captureApplication,verifyDraftOnceReady,verifyCandidate=assertWebFlowReplyCandidate,verifyTaskScope,
+  resolveReturnModes=null,diagnostics}={}){
   const task=async (scope,initializeCatalog)=>verifyTaskScope?verifyTaskScope(scope):
     verifyChatGPTBackgroundTask({api,broker:await loadFoundation(),scope,initializeCatalog});
   const observe=(...args)=>diagnostics?.receipt(...args).catch(()=>{});
   async function matchV2(intent,{installation,initializeCatalog}={}){
-    const targetUrl=webFlowV2ReviewedEntry(intent.taskId);
-    const args=webFlowV2ReviewedArgs(intent);
-    const manifest=await task({...intent,args,targetUrl,installation},initializeCatalog);
-    return {manifest,bound:resolveWebFlowV2FixedTarget({intent,manifest,installation:manifest.installation})};
+    const manifest=await task({...intent,args:intent.args,installation,preResolveTarget:true},initializeCatalog);
+    const allowedReturnModes=resolveReturnModes?.(manifest,manifest.installation)??null;
+    const bound=resolveWebFlowV2FixedTarget({intent,manifest,installation:manifest.installation,allowedReturnModes});
+    return {manifest,bound,allowedReturnModes};
   }
   async function simulate(input){
     const stages=[];
@@ -179,7 +185,8 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
         throw fail('E_CHAT_DELIVERY_PROOF','新自动任务缺少原用户消息的官方身份');
       applicationFinal?.();
       const diagnosticLink=v2?diagnostics?.link(message):undefined;
-      const admitted=await ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,candidate,allowPending:true,
+      const admitted=await ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,candidate,allowPending:true,manifest,
+        ...(manifestAndBinding.allowedReturnModes?{allowedReturnModes:manifestAndBinding.allowedReturnModes}:{}),
         ...bound,sourceOrigin:CHATGPT_TASK_PROFILE.origin,
         ...(diagnosticLink?{diagnosticLink}:{}),
         ...(checked?.officialUserMessageId?{originalAAnchorMessageId:checked.officialUserMessageId}:{})});
@@ -191,7 +198,7 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       if(!sameSource(source,await sourceFor(sender)))
         throw fail('E_BRIDGE_SOURCE','准入后原对话文档已改变');
       applicationFinal?.();
-      if(v2&&admitted.pendingApproval&&isWebFlowV2DraftOnceScope(bound)){
+      if(v2&&admitted.pendingApproval&&isWebFlowV2DraftOnceScope(bound)&&typeof verifyDraftOnceReady==='function'){
         try{
           const row=await ledger.inspectWebTask(admitted.requestId);
           const assertCurrent=await verifyDraftOnceReady(row);

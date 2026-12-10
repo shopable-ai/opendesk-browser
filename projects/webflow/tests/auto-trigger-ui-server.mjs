@@ -7,6 +7,7 @@ import {resolve,relative,extname} from 'node:path';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
+import {REVIEWED_SEARCH_TASK_PINS} from './fixtures/reviewed-search-tasks.mjs';
 
 const root=new URL('../../../',import.meta.url).pathname;
 export async function createWebflowUIFixture({selfContained=false,appRevision=null,sourceRevision=null,sourcePatches=[],diagnostics=false}={}){
@@ -28,7 +29,7 @@ const appSources=new Map(await Promise.all(['main.js','model.js','style.css'].ma
 const appRuntime=await build({stdin:{contents:`import * as React from 'react';
  import {createRoot} from 'react-dom/client';window.OpenDeskPageReact={...React,createRoot};`,resolveDir:root},
  bundle:true,write:false,minify:selfContained,format:'iife',platform:'browser',logLevel:'silent'});
-const sdk=`const pins=${JSON.stringify(config.delegatedTasks)},store=new Map(${selfContained?JSON.stringify([['webflow.settings.v1',{theme:'light',favorites:[]}]]):'[]'});
+const sdk=`const pins=${JSON.stringify(REVIEWED_SEARCH_TASK_PINS)},store=new Map(${selfContained?JSON.stringify([['webflow.settings.v1',{theme:'light',favorites:[]}]]):'[]'});
  window.addEventListener('message',event=>{
   if(event.source!==parent||event.data?.protocol!=='webflow.application-preview.v1'||!['light','dark'].includes(event.data.theme))return;
   const app=document.querySelector('.wf-app');if(app)app.dataset.theme=event.data.theme;
@@ -43,6 +44,7 @@ const sdk=`const pins=${JSON.stringify(config.delegatedTasks)},store=new Map(${s
   if(name==='storage.get')return {value:store.get(args.key)??null,etag:'fixture'};
   if(name==='storage.set'){store.set(args.key,args.value);return {};}
   if(name==='currentPage.info')return {status:'available',url:'https://www.baidu.com/'};
+  if(name==='tasks.list')return {scope:{state:'active'},tasks:pins.map(pin=>({task:pin,manifest:{taskId:pin.taskId,version:pin.version,siteOrigins:[pin.taskId.startsWith('baidu')?'https://www.baidu.com':'https://www.google.com']},enabled:true,delegated:true,sitePermissionsGranted:true}))};
   if(name==='tasks.read'&&args.taskId){if(${selfContained}&&args.taskId!=='baidu.search.top3')throw Error('模拟：Google 尚未安装');
    return {task:{...pins.find(pin=>pin.taskId===args.taskId),installationId:'fixture-only',generation:1}};}
   throw Error('Fixture forbids real execution');}};`;
@@ -52,6 +54,8 @@ const {outputFiles,metafile}=await build({stdin:{contents:`
 import * as React from 'react';
 import {createRoot} from 'react-dom/client';
 import {SidebarAppShell} from './src/ui/react/app-shell.tsx';
+import {createWebflowHostControls} from './projects/webflow/trusted/AutoSettings.tsx';
+import webflowHostCSS from './projects/webflow/trusted/host.css?raw';
 import {createDeveloperView} from './src/ui/develop-view.js';
 import {createMyWorkbenchView} from './src/ui/my-workbench-view.js';
 import sharedUiCSS from './src/ui/react/components/ui/sidebar-shared.css?raw';
@@ -60,7 +64,7 @@ import {normalizeToolNavigation} from './src/sidebar-tools/navigation-state.js';
 import {createChatGPTFixedBridgeHost} from './src/native-agent/chatgpt-fixed-bridge-host.js';
 import {createChatGPTBridgeTriggerLedger} from './src/native-agent/chatgpt-bridge-trigger-gate.js';
 ${diagnostics?" import {addDiagnosticFixture} from './projects/webflow/tests/fixtures/diagnostic-ui.mjs';":""}
-const pin=${JSON.stringify(config.delegatedTasks[0])};
+const pin=${JSON.stringify(REVIEWED_SEARCH_TASK_PINS[0])};
 const installation={...pin,scriptId:'task:'+pin.taskId+':'+pin.version,revision:1,
  installationId:'fixture-only-install',generation:1};
 const manifest={taskId:pin.taskId,version:pin.version,title:'百度搜索（模拟安装）',siteOrigins:['https://www.baidu.com'],
@@ -168,8 +172,8 @@ function ApplicationFrame(){
  return null;
 }
 const app=createRoot(document.getElementById('opendesk-react-app'));
-app.render(React.createElement(React.Fragment,null,React.createElement('style',null,sharedUiCSS),
- React.createElement(SidebarAppShell,{activeTab:'tools',toolView:view,webflowAuto,
+app.render(React.createElement(React.Fragment,null,React.createElement('style',null,sharedUiCSS+'\\n'+webflowHostCSS),
+ React.createElement(SidebarAppShell,{activeTab:'tools',toolView:view,extensionHostControls:createWebflowHostControls(webflowAuto),
   developerView:createDeveloperView(),myView:createMyWorkbenchView()}),React.createElement(ApplicationFrame)));
 document.getElementById('fixture-close').onclick=()=>view.patch('sidebar-tool-display',{hidden:true});
 document.getElementById('fixture-open').onclick=()=>view.patch('sidebar-tool-display',display);

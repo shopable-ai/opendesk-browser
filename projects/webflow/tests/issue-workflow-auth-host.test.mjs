@@ -21,7 +21,7 @@ function harness(){
   const storage={transaction(stores,mode,fn){
     assert.deepEqual(stores,['frameworkKV']);
     const tx={get:async(_store,key)=>structuredClone(rows.get(key)),
-      put:async(_store,key,value)=>{rows.set(key,structuredClone(value));}};
+      put:async(_store,value,key)=>{rows.set(key,structuredClone(value));}};
     if(mode==='readonly')return fn(tx);
     const queued=writeQueue.then(()=>fn(tx));writeQueue=queued.catch(()=>{});return queued;
   }};

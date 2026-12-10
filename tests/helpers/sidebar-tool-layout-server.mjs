@@ -66,7 +66,7 @@ async function browserFixture(){
     storage:{local,session:{async get(){return {};},async set(){},async remove(){}},onChanged:{addListener:fn=>listeners.add(fn),removeListener:fn=>listeners.delete(fn)}}};
   const runHost={start:payload=>fail('tasks.start',payload),stop:payload=>fail('tasks.stop',payload)};
   const taskWorkbench={setToolActive(){},focusInstalledTask:id=>fail('tasks.open',{id})};
-  const webflowAuto={
+  const bridgeController={
     async readAutoSettings(){return {enabled:false,epoch:1,tasks:[],grants:[]};},
     async readBridgeState(){return {source:{documentId:page.documentId,url:page.url},
       listener:{state:'ready',reason:'Layout fixture only'},work:{state:'idle'},session:null,receipt:null};},
@@ -80,7 +80,7 @@ async function browserFixture(){
     onOpenRow:row=>f.open(typeof row==='string'?row.replace(/^app:/,''):row.key.replace(/^app:/,'')),
     onMore:row=>f.open(typeof row==='string'?row.replace(/^app:/,''):row.key.replace(/^app:/,''))});}
   async function mount(){
-    view=createSidebarToolsView();app=mountSidebarApp(document,{toolView:view,webflowAuto,onNavigate:tab=>app.renderNavigation(tab)});
+    view=createSidebarToolsView();app=mountSidebarApp(document,{toolView:view,extensionHostControls:createWebflowHostControls(bridgeController),onNavigate:tab=>app.renderNavigation(tab)});
     host=createSidebarTools({api,doc:document,view,taskWorkbench,currentPageTarget,runHost,
       foundationClient:{request:(operation,payload)=>fail(operation,payload)},fetcher:fetch,displaySurface:surface});
     await host.ready;host.setVisible(true);rows();
@@ -176,6 +176,7 @@ export async function startSidebarToolLayoutServer({baseline=false,port=0}={}){
     builder.onResolve({filter:/\?raw$/},args=>({path:path.resolve(args.resolveDir,args.path)}));
   }};
   const app=await build({stdin:{contents:`import {mountSidebarApp} from './src/ui/react/main.tsx';
+    import {createWebflowHostControls} from './projects/webflow/trusted/AutoSettings.tsx';
     import {createSidebarToolsView} from './src/ui/sidebar-tools-view.js';
     import {createSidebarTools} from './src/ui/sidebar-tools.js';
     import {SIDEBAR_TOOL_STORE} from './src/ui/sidebar-tools/package.js';

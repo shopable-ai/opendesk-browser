@@ -10,8 +10,29 @@ import {WEBFLOW_AUTO_GRANTS_KEY,validateAutoSettings,normalizeAutoScope,normaliz
 import {decodeValue} from '../platform/page-port/codec.js';
 import {validWebTaskSource,CHATGPT_TASK_PROFILE} from '../page-events/web-task-contract.js';
 import {createSiteProfileRegistry} from '../page-events/site-profiles.js';
-import {OPTIONAL_TASK_RELEASES} from '../platform/tasks/builtin-releases.js';
-import {FoundationError,digestUtf8} from '../platform/protocol.js';
+import {FoundationError,canonical,digestUtf8} from '../platform/protocol.js';
+
+const ONE_SHOT_TUPLE_KEYS=Object.freeze([
+  'consumerId','protocol','requestId','permitId','sourceOrigin','sourceUrl','sourceTabId',
+  'sourceDocumentId','originalAAnchorMessageId','candidateId','turnKey','answerKey',
+  'candidateTextSha256','taskId','taskVersion','manifestHash','contentHash',
+  'installationId','generation','targetUrl','returnMode','argsSha256'
+]);
+
+const DEFAULT_CONSUMER_ID='webflow';
+const WEB_TASK_REQUEST_PREFIX='web-task-request:';
+const WEB_TASK_CANDIDATE_PREFIX='web-task-candidate:';
+const ONE_SHOT_PERMIT_PREFIX='one-shot-permit:';
+const sourceOriginOf=url=>{try{return new URL(url).origin;}catch{return '';}};
+const webTaskRequestKey=requestId=>`${WEB_TASK_REQUEST_PREFIX}${requestId}`;
+const webTaskCandidateKey=(consumerId,sourceOrigin,candidateId)=>
+  `${WEB_TASK_CANDIDATE_PREFIX}${canonical([consumerId||DEFAULT_CONSUMER_ID,sourceOrigin||'',candidateId])}`;
+const oneShotPermitKey=(consumerId,sourceOrigin,requestId)=>
+  `${ONE_SHOT_PERMIT_PREFIX}${canonical([consumerId||DEFAULT_CONSUMER_ID,sourceOrigin||'',requestId])}`;
+const isLegacySubmitted=(row,idbEnabled)=>idbEnabled
+  ?(row?.controllerAdmitted===true||row?.controllerSubmitted===true)
+  :((row?.controllerAdmitted===true||row?.controllerSubmitted===true||row?.claimAttempted===true)&&
+    row?.diagnosticSubmission?.submitted!==false&&row?.admissionFenceOutcome!=='not-admitted');
 
 // This is a one-use *trigger fence*, not a Task permission issuer or a second
 // execution Authority. The installed Task, site grants and immutable revision
@@ -95,9 +116,15 @@ const officialURL=value=>{
 // Serial admission belongs to the one MV3 service worker; persist BEFORE ACK.
 // Worker restart loses no admitted/consumed decisions. An ACK lost after a
 // durable write intentionally fails closed rather than replaying an effect.
-export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,originalAProofPolicy,clock=()=>Date.now(),
+export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,idbStorage=null,getIdbStorage=null,originalAProofPolicy,clock=()=>Date.now(),
   generateId=()=>crypto.randomUUID()}={}){
-  if(!storage?.get||!storage?.set)throw fail('E_BRIDGE_STORAGE','缺少受信持久存储');
+  if(!idbStorage&&!getIdbStorage&&(!storage?.get||!storage?.set))throw fail('E_BRIDGE_STORAGE','缺少受信持久存储');
+  let idbEnabled=Boolean(idbStorage);
+  const resolveIdb=async()=>{
+    const idb=idbStorage??(typeof getIdbStorage==='function'?await getIdbStorage():null);
+    if(idb)idbEnabled=true;
+    return idb;
+  };
   // Only the SW composition supplies business validators. Content imports this
   // module for constants; missing/partial policy cannot authorize a delivery.
   const proofPolicy=originalAProofPolicy&&Object.isFrozen(originalAProofPolicy)&&
@@ -110,13 +137,19 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
   let pending=Promise.resolve(),revokeAll=false,revocationRevision=0,diagnosticDenialRevision=0;
   const revokedTabs=new Set(),closedTabs=new Set(),revokedRequests=[];
   const admissionFences=new Map();
+  let pendingCandidateTombstones=null,pendingOneShotPermits=null;
   const revokeRow=row=>{
     if(row.site)diagnosticDenialRevision++;
     row.status='revoked';
   };
+  const validRootEntryUrl=raw=>{
+    if(typeof raw!=='string'||!raw)return false;
+    try{const url=new URL(raw);return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&url.href===url.origin+'/';}
+    catch{return false;}
+  };
   const independentSubmitted=row=>row?.site?.adapter==='chatgpt'&&
     row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL&&row.scope?.returnMode==='none'&&
-    ['0.2.2','0.2.3'].includes(row.scope.installation?.version)&&row.controllerSubmitted===true&&
+    isLegacySubmitted(row,idbEnabled)&&
     typeof row.webHostDocumentId==='string'&&!!row.webHostDocumentId;
   const closedNoReturnHistory=row=>independentSubmitted(row)&&row.status==='revoked'&&
     row.webSourceClosed===true&&row.webDelivery==='not-required';
@@ -124,6 +157,95 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     const next=pending.then(task);
     pending=next.catch(()=>{});
     return next;
+  };
+  const readIdbLedger=async()=>{
+    const idb=await resolveIdb();
+    if(!idb)return null;
+    return idb.transaction(['commandJournal'],'readonly',async tx=>{
+      const entries=await tx.all('commandJournal');
+      const rows={},candidates=new Map(),permits=new Map();
+      for(const entry of entries){
+        if(!plain(entry))continue;
+        if(entry.tag==='web-task-request'&&typeof entry.requestId==='string'){
+          const copy=structuredClone(entry);delete copy.tag;delete copy.requestId;
+          rows[entry.requestId]=copy;
+        }else if(entry.tag==='web-task-candidate'&&typeof entry.candidateId==='string'){
+          candidates.set(webTaskCandidateKey(entry.consumerId,entry.sourceOrigin,entry.candidateId),structuredClone(entry));
+        }else if(entry.tag==='one-shot-permit'&&typeof entry.requestId==='string'){
+          const copy=structuredClone(entry);delete copy.tag;
+          permits.set(entry.requestId,copy);
+        }
+      }
+      return {idb,rows,candidates,permits};
+    });
+  };
+  const readRowsSnapshot=async({diagnostic=false}={})=>{
+    const idbState=await readIdbLedger();
+    if(idbState)return {rows:idbState.rows,candidates:idbState.candidates,permits:idbState.permits,fromIdb:true};
+    const value=diagnostic
+      ?await readDiagnosticStorage(storage,CHATGPT_BRIDGE_LEDGER_KEY)
+      :(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
+    if(diagnostic&&value!==undefined&&!plain(value))
+      throw fail('E_BRIDGE_DIAGNOSTIC_STORAGE','网页诊断账本无法核验');
+    return {rows:plain(value)?structuredClone(value):{},candidates:new Map(),permits:new Map(),fromIdb:false};
+  };
+  const writeRows=async(rows,{permits=pendingOneShotPermits}={})=>{
+    const idb=await resolveIdb();
+    if(!idb)return storage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:rows});
+    const candidateRecords=[];
+    for(const [requestId,row] of Object.entries(rows)){
+      if(row?.candidate?.candidateId){
+        const consumerId=row.consumerId||DEFAULT_CONSUMER_ID;
+        const origin=sourceOriginOf(row.source?.url);
+        candidateRecords.push({
+          key:webTaskCandidateKey(consumerId,origin,row.candidate.candidateId),
+          value:{tag:'web-task-candidate',consumerId,sourceOrigin:origin,
+            candidateId:row.candidate.candidateId,requestId,sourceUrl:row.source?.url||null,
+            createdAt:row.createdAt}
+        });
+      }
+    }
+    await idb.transaction(['commandJournal'],'readwrite',async tx=>{
+      const entries=await tx.all('commandJournal');
+      const existingRequests=new Map();
+      for(const entry of entries){
+        if(entry?.tag==='web-task-request'&&typeof entry.requestId==='string')
+          existingRequests.set(entry.requestId,entry);
+      }
+      for(const requestId of existingRequests.keys()){
+        if(!Object.hasOwn(rows,requestId))await tx.delete('commandJournal',webTaskRequestKey(requestId));
+      }
+      for(const [requestId,row] of Object.entries(rows)){
+        const key=webTaskRequestKey(requestId);
+        const existing=existingRequests.get(requestId);
+        const next=structuredClone(row);
+        if(existing){
+          if(existing.controllerAdmitted&&!next.controllerAdmitted){
+            next.controllerAdmitted=existing.controllerAdmitted;
+            if(existing.controllerSubmitted!==undefined)next.controllerSubmitted=existing.controllerSubmitted;
+            if(existing.runId!==undefined)next.runId=existing.runId;
+            if(existing.admittedAt!==undefined)next.admittedAt=existing.admittedAt;
+          }
+          if(existing.admissionSettledAt!==undefined&&next.admissionSettledAt===undefined){
+            next.controllerAdmitted=existing.controllerAdmitted;
+            next.admissionSettledAt=existing.admissionSettledAt;
+            next.admissionFenceOutcome=existing.admissionFenceOutcome;
+          }
+        }
+        await tx.put('commandJournal',{...next,tag:'web-task-request',requestId},key);
+      }
+      for(const {key,value} of candidateRecords){
+        if(!await tx.get('commandJournal',key))await tx.put('commandJournal',value,key);
+      }
+      if(permits){
+        for(const [requestId,permit] of permits.entries()){
+          const consumerId=permit.consumerId||DEFAULT_CONSUMER_ID;
+          const origin=permit.sourceOrigin||sourceOriginOf(permit.sourceUrl);
+          await tx.put('commandJournal',{...structuredClone(permit),tag:'one-shot-permit'},
+            oneShotPermitKey(consumerId,origin,requestId));
+        }
+      }
+    });
   };
   const load=async()=>{
     // Same key, separate existing Chrome session area: denial recovery only,
@@ -164,8 +286,10 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         // the revocation across restart; simultaneous failure cannot be proven.
       }
     }
-    const value=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
-    const rows=plain(value)?structuredClone(value):{};
+    const snapshot=await readRowsSnapshot();
+    const rows=snapshot.rows;
+    pendingCandidateTombstones=snapshot.candidates;
+    pendingOneShotPermits=snapshot.permits;
     if(needsRevocation){
       for(const [requestId,row] of Object.entries(rows)){
         const tabId=row?.source?.tabId;
@@ -187,7 +311,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       // Persist denial before clearing the recovery marker. Any failed write
       // keeps the in-worker fence; a successful session marker also fences a
       // new worker. Never ACK a revocation that is only held in memory.
-      await storage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:rows});
+      await writeRows(rows);
       if(revision===revocationRevision){
         if(revocationStorage)await revocationStorage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:null});
         if(revision===revocationRevision){revokeAll=false;revokedTabs.clear();closedTabs.clear();revokedRequests.length=0;}
@@ -195,7 +319,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     }
     return rows;
   };
-  const save=rows=>storage.set({[CHATGPT_BRIDGE_LEDGER_KEY]:rows});
+  const save=rows=>writeRows(rows);
   let autoDenialRevision=0,autoPolicyRevision=0,autoDenied=false;
   const readAutoFence=async()=>{
     const fence=revocationStorage?(await revocationStorage.get(WEBFLOW_AUTO_GRANTS_KEY))?.[WEBFLOW_AUTO_GRANTS_KEY]:null;
@@ -221,12 +345,72 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       now>=Math.min(row.approvalExpiresAt,row.expiresAt))
       throw new FoundationError('E_BRIDGE_TIMEOUT','V2 原请求或批准的准入期限已到，未启动任务');
   };
-  const checkAuto=async (row,{closedHistory=false,readSettings=loadAuto,allowExpiredApproval=false}={})=>{
+  const buildOneShotPermitTuple=async({requestId,permitId,row,candidate,scope,source})=>{
+    const inst=scope.installation;
+    return {
+      consumerId:row.consumerId||DEFAULT_CONSUMER_ID,
+      protocol:WEBFLOW_TASK_INTENT_V2_PROTOCOL,
+      requestId,
+      permitId,
+      sourceOrigin:sourceOriginOf(source.url),
+      sourceUrl:source.url,
+      sourceTabId:source.tabId,
+      sourceDocumentId:source.documentId,
+      originalAAnchorMessageId:row.originalAAnchorMessageId??null,
+      candidateId:candidate.candidateId,
+      turnKey:candidate.turnKey,
+      answerKey:candidate.answerKey,
+      candidateTextSha256:await digestUtf8(candidate.text),
+      taskId:scope.taskId,
+      taskVersion:inst.version,
+      manifestHash:inst.manifestHash,
+      contentHash:inst.contentHash,
+      installationId:inst.installationId,
+      generation:inst.generation,
+      targetUrl:scope.targetUrl,
+      returnMode:scope.returnMode,
+      argsSha256:await digestUtf8(stableJSON(scope.args))
+    };
+  };
+  const verifyOneShotPermitTuple=async(permit,row,{requestId,source,scope,originalAAnchorMessageId}={})=>{
+    if(!plain(permit)||!plain(row)||!plain(row.candidate)||!plain(scope)||!plain(scope.installation))
+      throw denyDraftOnce();
+    const actual=await buildOneShotPermitTuple({
+      requestId:requestId??permit.requestId,
+      permitId:permit.permitId,
+      row,
+      candidate:row.candidate,
+      scope,
+      source:source??row.source
+    });
+    const tuple={};
+    for(const key of ONE_SHOT_TUPLE_KEYS)tuple[key]=permit[key];
+    if(permit.status!=='approved'||stableJSON(tuple)!==stableJSON(actual))throw denyDraftOnce();
+    if(originalAAnchorMessageId!==undefined&&
+      (!permit.originalAAnchorMessageId||originalAAnchorMessageId!==permit.originalAAnchorMessageId))
+      throw denyDraftOnce();
+  };
+  const checkAuto=async (row,{closedHistory=false,readSettings=loadAuto,allowExpiredApproval=false,permits=pendingOneShotPermits,requestId,source,originalAAnchorMessageId}={})=>{
     if(!row.autoGrantId)return;
     const ticket=autoDenialRevision;
     if(row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL){
       const grant=row.v2Authorization;
-      const settings=grant?.kind===V2_DRAFT_ONCE?await readDraftOncePolicy():await readSettings();
+      if(grant?.kind===V2_DRAFT_ONCE){
+        await assertOneShotPermitFence();
+        const reqId=requestId??row.requestId;
+        const src=source??row.source;
+        if((!['approved','consumed'].includes(row.status)&&!(closedHistory&&closedNoReturnHistory(row)))||
+          row.mode!=='auto'||!Number.isSafeInteger(row.approvalExpiresAt)||
+          (!allowExpiredApproval&&row.status==='approved'&&clock()>=row.approvalExpiresAt))
+          throw fail('E_WEBFLOW_V2_DENIED','V2 原候选状态或授权已失效');
+        const permit=row.oneShotPermit??(reqId?permits?.get(reqId):null);
+        await verifyOneShotPermitTuple(permit,row,{requestId:reqId,source:src,scope:row.scope,originalAAnchorMessageId});
+        if(grant.grantId!==row.autoGrantId||grant.grantId!==permit.permitId||grant.epoch!==row.autoEpoch||
+          grant.epoch!==0||!Number.isSafeInteger(grant.approvedAt)||grant.approvedAt>clock())
+          throw fail('E_WEBFLOW_V2_DENIED','V2 原候选的单次批准不匹配');
+        return;
+      }
+      const settings=await readSettings();
       if((!['approved','consumed'].includes(row.status)&&!(closedHistory&&closedNoReturnHistory(row)))||row.mode!=='auto'||
         !Number.isSafeInteger(row.approvalExpiresAt)||
         (!allowExpiredApproval&&row.status==='approved'&&clock()>=row.approvalExpiresAt)||
@@ -256,10 +440,21 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
   };
   const diagnosticUnknown=code=>({status:'unknown',code});
   const diagnosticUnavailable=()=>({status:'unavailable',code:'E_BRIDGE_DIAGNOSTIC_UNAVAILABLE'});
-  const diagnosticDenialPending=()=>Boolean(revokeAll||revokedTabs.size||revokedRequests.length||autoDenied);
+  const oneShotDenialPending=()=>Boolean(revokeAll||revokedTabs.size||revokedRequests.length);
+  const diagnosticDenialPending=()=>Boolean(oneShotDenialPending()||autoDenied);
+  const hasBridgeRecovery=async()=>{
+    const bridge=revocationStorage?await readDiagnosticStorage(revocationStorage,CHATGPT_BRIDGE_LEDGER_KEY):null;
+    if(bridge!=null&&!validRevocationFence(bridge))
+      throw fail('E_BRIDGE_DIAGNOSTIC_STORAGE','诊断撤权围栏无法核验');
+    return bridge!=null||oneShotDenialPending();
+  };
+  const assertOneShotPermitFence=async()=>{
+    try{if(await hasBridgeRecovery())throw denyDraftOnce();}
+    catch{throw denyDraftOnce();}
+  };
   const hasDiagnosticRecovery=async()=>{
-    const bridge=await readDiagnosticStorage(revocationStorage,CHATGPT_BRIDGE_LEDGER_KEY);
-    const auto=await readDiagnosticStorage(revocationStorage,WEBFLOW_AUTO_GRANTS_KEY);
+    const bridge=revocationStorage?await readDiagnosticStorage(revocationStorage,CHATGPT_BRIDGE_LEDGER_KEY):null;
+    const auto=revocationStorage?await readDiagnosticStorage(revocationStorage,WEBFLOW_AUTO_GRANTS_KEY):null;
     if((bridge!=null&&!validRevocationFence(bridge))||(auto!=null&&!validAutoFence(auto)))
       throw fail('E_BRIDGE_DIAGNOSTIC_STORAGE','诊断撤权围栏无法核验');
     return bridge!=null||auto!=null||diagnosticDenialPending();
@@ -291,21 +486,11 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
   const stableJSON=value=>JSON.stringify(value,(_key,item)=>plain(item)?
     Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
   const denyDraftOnce=()=>fail('E_WEBFLOW_V2_DENIED','V2 本次拟稿候选、安装或授权已失效');
-  const readDraftOncePolicy=async()=>{
-    if(await hasDiagnosticRecovery())throw denyDraftOnce();
-    const settings=await readDiagnosticAutoSettings();
-    // A cleared recovery marker cannot turn a persisted pause (including an
-    // old disabled policy of unknown provenance) into the initial policy.
-    const initial=settings.epoch===0&&Object.keys(settings.grants).length===0;
-    if(await hasDiagnosticRecovery()||(!settings.enabled&&!initial)||
-      settings.grants['chatgpt.conversation.create']?.state==='revoked')throw denyDraftOnce();
-    return settings;
-  };
   // Positive receipts are local to this Worker. Durable rows survive restart
   // for reconciliation, without recreating a review, approval, dispatch or arm ACK.
   const draftOnceReceipts=new Map();
-  const currentDraftOnceRevision=({expectedPolicyRevision,requestRevision})=>
-    expectedPolicyRevision===autoPolicyRevision&&requestRevision===revocationRevision&&!diagnosticDenialPending();
+  const currentDraftOnceRevision=({requestRevision})=>
+    requestRevision===revocationRevision&&!oneShotDenialPending();
   const activeDraftOnceCard=(requestId,row)=>{
     const receipt=draftOnceReceipts.get(requestId);
     return receipt?.phase==='reviewable'&&currentDraftOnceRevision(receipt)&&
@@ -322,27 +507,26 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     if(!Number.isSafeInteger(row.expiresAt)||now>=row.expiresAt)throw denyDraftOnce();
     return now;
   };
-  const draftOnceScope=(candidate,scope)=>{
+  const draftOnceScope=(candidate,scope,manifest=null,allowedReturnModes=null)=>{
     const intent=validateWebFlowTaskIntentV2(candidate.text),review=normalizeAutoScope(scope);
     const {taskId,installation}=review;
-    const pins=OPTIONAL_TASK_RELEASES.filter(pin=>pin.taskId===taskId&&pin.version==='0.2.3');
-    const [pin]=pins;
-    if(taskId!=='chatgpt.conversation.create'||intent.taskId!==taskId||review.returnMode!=='none'||
-      intent.returnMode!=='none'||review.args.send!==false||review.targetUrl!==webFlowV2ReviewedEntry(taskId)||
-      stableJSON(review.args)!==stableJSON(webFlowV2ReviewedArgs(intent))||pins.length!==1||
-      installation.version!==pin.version||installation.manifestHash!==pin.manifestHash||
-      installation.contentHash!==pin.sourceHash||installation.scriptId!==`task:${pin.taskId}:${pin.version}`)throw denyDraftOnce();
+    const validTarget=manifest?review.targetUrl===webFlowV2ReviewedEntry(taskId,manifest):validRootEntryUrl(review.targetUrl);
+    if(intent.taskId!==taskId||review.returnMode!=='none'||
+      intent.returnMode!=='none'||review.args.send!==false||!validTarget||
+      stableJSON(review.args)!==stableJSON(webFlowV2ReviewedArgs(intent,manifest,{allowedReturnModes}))||!installation?.version||
+      installation.scriptId!==`task:${taskId}:${installation.version}`)throw denyDraftOnce();
     return review;
   };
   const readPendingDraftOnce=async(source,requestId,candidate,review)=>{
-    const rows=await readDiagnosticStorage(storage,CHATGPT_BRIDGE_LEDGER_KEY),row=plain(rows)&&rows[requestId];
+    const {rows,candidates,permits}=await readRowsSnapshot({diagnostic:true});
+    const row=plain(rows)&&rows[requestId];
     if(!row||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||row.site?.adapter!=='chatgpt'||
       row.status!=='prepared'||row.pendingAuto!==true||row.webReady!==false||row.v2Authorization||
-      row.autoGrantId||row.controllerSubmitted||row.webHostDocumentId||
+      row.autoGrantId||row.claimAttempted||row.controllerAdmitted||row.controllerSubmitted||row.webHostDocumentId||
       !sameSource(row.source,source)||!sameCandidate(row,candidate)||stableJSON(row.scope)!==stableJSON(review)||
       Object.values(rows).filter(item=>item?.candidate?.candidateId===candidate.candidateId).length!==1)
       throw denyDraftOnce();
-    return {rows,row};
+    return {rows,row,candidates,permits};
   };
   const assertDraftOnceFence=(receipt,row,assertCurrent)=>{
     if(assertCurrent()!==undefined||!currentDraftOnceRevision(receipt))throw denyDraftOnce();
@@ -350,15 +534,18 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
   };
   const readDraftOnceReceipt=async(requestId,source,phase)=>{
     const receipt=draftOnceReceipts.get(requestId);
-    const rows=await readDiagnosticStorage(storage,CHATGPT_BRIDGE_LEDGER_KEY),row=plain(rows)&&rows[requestId];
+    const {rows,permits}=await readRowsSnapshot({diagnostic:true});
+    const row=plain(rows)&&rows[requestId];
     if(receipt?.phase!==phase||!sameSource(row?.source,source)||stableJSON(row)!==receipt.snapshot)
       throw fail('E_BRIDGE_REPLAY','本次拟稿缺少原始回执、已处理或状态不明');
-    return {rows,row,receipt};
+    return {rows,row,receipt,permits};
   };
-  const confirmDraftOnceRow=async(requestId,snapshot)=>{
-    const confirmed=await readDiagnosticStorage(storage,CHATGPT_BRIDGE_LEDGER_KEY);
-    if(!plain(confirmed)||stableJSON(confirmed[requestId])!==snapshot)
+  const confirmDraftOnceRow=async(requestId,snapshot,expectedPermitSnapshot=null)=>{
+    const {rows,permits,fromIdb}=await readRowsSnapshot({diagnostic:true});
+    if(!plain(rows)||stableJSON(rows[requestId])!==snapshot)
       throw fail('E_WEBFLOW_AUTO_UNKNOWN','本次拟稿原记录写入回执不明，禁止重试');
+    if(expectedPermitSnapshot&&fromIdb&&stableJSON(permits?.get(requestId))!==expectedPermitSnapshot)
+      throw fail('E_WEBFLOW_AUTO_UNKNOWN','本次拟稿单次许可写入回执不明，禁止重试');
   };
   const hasDraftOnceArm=(requestId,row)=>{
     const receipt=draftOnceReceipts.get(requestId);
@@ -449,7 +636,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     row.status='approved';row.mode='auto';row.approvedAt=now;row.conversationGrantId=grantId;
     row.approvalExpiresAt=Math.min(row.expiresAt,grant.expiresAt,now+300000);
   };
-  const admitPersistentAuto=({source,candidate,allowPending=false,originalAAnchorMessageId,diagnosticLink,...value},site)=>{
+  const admitPersistentAuto=({source,candidate,allowPending=false,originalAAnchorMessageId,diagnosticLink,manifest=null,allowedReturnModes=null,...value},site)=>{
     if(originalAAnchorMessageId!==undefined&&(site?.adapter!=='chatgpt'||
       typeof originalAAnchorMessageId!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/u.test(originalAAnchorMessageId)))
       throw fail('E_BRIDGE_CONTEXT','原用户消息锚点必须来自可信官方读取');
@@ -466,10 +653,10 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     const intent=(v2?validateWebFlowTaskIntentV2:validateWebFlowTaskIntent)(candidate.text);
     const scope=normalizeAutoScope(value);
     if(v2&&(!site||site.adapter!=='chatgpt'||allowPending!==true||
-      scope.targetUrl!==webFlowV2ReviewedEntry(intent.taskId)))
+      (manifest?scope.targetUrl!==webFlowV2ReviewedEntry(intent.taskId,manifest):!validRootEntryUrl(scope.targetUrl))))
       throw fail('E_WEBFLOW_V2_DENIED','V2 只接受已有 ChatGPT 文档中固定可信目标的待审批候选');
     if(intent.taskId!==scope.taskId||intent.returnMode!==scope.returnMode||!v2&&intent.targetUrl!==scope.targetUrl||
-      stableJSON(v2?webFlowV2ReviewedArgs(intent):intent.args)!==stableJSON(scope.args))
+      stableJSON(v2?webFlowV2ReviewedArgs(intent,manifest,{allowedReturnModes:allowedReturnModes??(scope.returnMode?[scope.returnMode]:null)}):intent.args)!==stableJSON(scope.args))
       throw fail('E_BRIDGE_CONTEXT','候选与批准范围不同');
     return sequence(async()=>{
       const ticket=autoDenialRevision,requestRevision=revocationRevision,
@@ -487,20 +674,22 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       // V2 may only reuse a trusted, reviewed V2 scope; missing scopes remain
       // pending and must never inherit a historical V1 standing grant.
       const rows=await load(),now=clock();prune(rows,now);
+      const tombstoneKey=webTaskCandidateKey(DEFAULT_CONSUMER_ID,sourceOriginOf(source.url),candidate.candidateId);
+      const hasTombstone=pendingCandidateTombstones?.has(tombstoneKey);
       const duplicates=Object.entries(rows).filter(([,row])=>row.candidate?.candidateId===candidate.candidateId);
-      if(duplicates.length){
+      if(duplicates.length||hasTombstone){
         const error=fail('E_BRIDGE_REPLAY','候选已准入或结果未知，禁止重放');
-        const [originalRequestId,original]=duplicates[0];
-        const candidateAlias=original.diagnosticLink?.candidateAlias;
-        if(diagnosticLink&&duplicates.length===1&&original.site?.adapter==='chatgpt'&&
+        const [originalRequestId,original]=duplicates[0]||[];
+        const candidateAlias=original?.diagnosticLink?.candidateAlias;
+        if(original&&diagnosticLink&&duplicates.length===1&&original.site?.adapter==='chatgpt'&&
           sameSource(original.source,source)&&TOKEN.test(originalRequestId)&&
           typeof candidateAlias==='string'&&/^[a-f0-9]{32}$/u.test(candidateAlias)&&
           (original.status==='prepared'?original.pendingAuto===true:
             ['approved','consumed'].includes(original.status)&&original.autoGrantId)){
           try{
             if(!await hasDiagnosticRecovery()){
-              const originalSettings=await readDiagnosticAutoSettings();
-              await checkAuto(original,{allowExpiredApproval:true,readSettings:()=>originalSettings});
+              await checkAuto(original,{allowExpiredApproval:true,readSettings:readDiagnosticAutoSettings,
+                permits:pendingOneShotPermits,requestId:originalRequestId,source:original.source});
               if(original.conversationGrantId!==undefined)
                 requireConversationGrant(rows,original.conversationGrantId,source,original.scope,clock(),false);
               if(!await hasDiagnosticRecovery()&&ticket===autoDenialRevision&&requestRevision===revocationRevision&&
@@ -511,11 +700,12 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         }
         throw error;
       }
-      if(Object.values(rows).filter(row=>row.candidate).length>=MAX_CANDIDATE_RECORDS)
+      const candidateCount=Math.max(Object.values(rows).filter(row=>row.candidate).length,pendingCandidateTombstones?.size??0);
+      if(candidateCount>=MAX_CANDIDATE_RECORDS)
         throw fail('E_BRIDGE_LIMIT','候选防重放记录已满');
       const requestId=generateId();requireRequestId(requestId);
       if(rows[requestId]||requestId===candidate.candidateId)throw fail('E_BRIDGE_REPLAY','请求身份冲突');
-      const row=rows[requestId]={source:structuredClone(source),scope,candidate,createdAt:now,
+      const row=rows[requestId]={consumerId:DEFAULT_CONSUMER_ID,source:structuredClone(source),scope,candidate,createdAt:now,
         ...(originalAAnchorMessageId?{originalAAnchorMessageId}:{}),
         ...(diagnosticLink?{diagnosticLink}:{}),
         ...(v2?{intentProtocol:WEBFLOW_TASK_INTENT_V2_PROTOCOL}:{}),
@@ -523,7 +713,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         ...(site?.adapter==='chatgpt'?{webReady:false}:{}),
         expiresAt:now+600000,...(grant?{approvalExpiresAt:now+600000,approvedAt:now,status:'approved',mode:'auto',
         autoGrantId:grant.grantId,autoEpoch:settings.epoch}:{status:'prepared',pendingAuto:true})};
-      await checkAuto(row);await save(rows);
+      await checkAuto(row,{requestId});await save(rows);
       if(ticket!==autoDenialRevision)throw fail('E_WEBFLOW_AUTO_DENIED','准入期间批准已撤销');
       return {requestId,source:structuredClone(source),...structuredClone(scope),candidate:structuredClone(candidate),
         persistentAuto:true,pendingApproval:!grant,expiresAt:row.expiresAt};
@@ -535,18 +725,29 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     async withControllerAdmission(request,submit,verify=async()=>{}){
       // Classify by the durable row before consulting Bridge-only session
       // recovery. A broken Bridge fence must not block known unrelated runs.
-      const existing=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
-      if(existing!==undefined&&!plain(existing))throw fail('E_BRIDGE_STORAGE','无法核实提交请求归属');
-      if(!existing||!Object.hasOwn(existing,request?.requestId))return submit();
-      if(!plain(existing[request.requestId]))throw fail('E_BRIDGE_STORAGE','提交请求记录无法核实');
-      if(existing[request.requestId].pendingAuto&&!existing[request.requestId].autoGrantId)
+      const idb=await resolveIdb();
+      let existingRow;
+      if(idb){
+        const entry=await idb.transaction(['commandJournal'],'readonly',
+          tx=>tx.get('commandJournal',webTaskRequestKey(request?.requestId)));
+        if(entry!==undefined&&!plain(entry))throw fail('E_BRIDGE_STORAGE','提交请求记录无法核实');
+        existingRow=entry?.tag==='web-task-request'?entry:null;
+      }else{
+        const existing=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
+        if(existing!==undefined&&!plain(existing))throw fail('E_BRIDGE_STORAGE','无法核实提交请求归属');
+        if(!existing||!Object.hasOwn(existing,request?.requestId))return submit();
+        if(!plain(existing[request.requestId]))throw fail('E_BRIDGE_STORAGE','提交请求记录无法核实');
+        existingRow=existing[request.requestId];
+      }
+      if(!existingRow)return submit();
+      if(existingRow.pendingAuto&&!existingRow.autoGrantId)
         throw fail('E_BRIDGE_APPROVAL','本次候选尚待精确批准，未执行');
-      if(!existing[request.requestId].autoGrantId)return submit();
+      if(!existingRow.autoGrantId)return submit();
       const {submission}=await sequence(async()=>{
         const rows=await load(),row=rows[request?.requestId];
         if(!row?.autoGrantId)throw fail('E_BRIDGE_STORAGE','自动提交记录消失，禁止运行');
         await verify(row);
-        if(row.status!=='consumed'||row.controllerSubmitted)
+        if(row.status!=='consumed'||row.claimAttempted||row.controllerAdmitted||row.controllerSubmitted)
           throw fail('E_BRIDGE_REPLAY','本次自动请求已撤销、已提交或结果未知');
         const scope=row.scope,pin=request.source||request;
         const args=decodeValue(request.paramsWire);
@@ -557,19 +758,23 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           request.expectedTaskInstallationId!==scope.installation.installationId||
           JSON.stringify(canonical)!==JSON.stringify(requestScope(request.requestId,scope.taskId,scope.args,scope.targetUrl,scope.installation)))
           throw fail('E_BRIDGE_CONTEXT','实际 Controller 提交与持续批准范围不同');
-        await checkAuto(row);
-        row.controllerSubmitted=true;await save(rows);
+        await checkAuto(row,{requestId:request.requestId});
+        row.claimAttempted=true;row.claimAttemptedAt=clock();
+        row.admissionMode=row.v2Authorization?.kind===V2_DRAFT_ONCE?'one-shot-permit':'auto';
+        if(row.admissionMode==='auto'&&row.autoEpoch!==undefined)row.autoPolicyRevision=row.autoEpoch;
+        await save(rows);
         const v2=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
         const admissionFence={revoked:false};
         let assertFinalAdmission;
         try{
           assertV2AdmissionDeadline(row);
           const policyRevision=autoPolicyRevision;
-          await checkAuto(row);
+          await checkAuto(row,{requestId:request.requestId});
           const finalAutoEpoch=autoDenialRevision;
           const finalCheck=await verify(row);
           assertFinalAdmission=(phase)=>{
-            if(autoDenied||finalAutoEpoch!==autoDenialRevision||(v2&&policyRevision!==autoPolicyRevision))
+            if(row.v2Authorization?.kind!==V2_DRAFT_ONCE&&
+              (autoDenied||finalAutoEpoch!==autoDenialRevision||(v2&&policyRevision!==autoPolicyRevision)))
               throw new FoundationError('E_WEBFLOW_AUTO_DENIED','准入提交前原批准已改变');
             if(admissionFence.revoked||revokeAll||revokedTabs.has(row.source.tabId)||
               revokedRequests.some(item=>item.requestId===request.requestId&&sameSource(row.source,item.source)))
@@ -589,18 +794,18 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
             if(!diagnosticDenialPending()){
               row.diagnosticSubmission=receipt;
               try{await save(rows);}catch{/* Keep the original rejection if the diagnostic write is uncertain. */}
-            }else if(autoDenied){
+            }else if(autoDenied&&row.v2Authorization?.kind!==V2_DRAFT_ONCE){
               // Let the already queued revocation persist before taking an
               // optional diagnostic write. Readers still enforce that revocation.
               void sequence(async()=>{
                 if(autoDenied)return; // A failed or still-pending denial is not durable evidence.
-                const latest=await readDiagnosticStorage(storage,CHATGPT_BRIDGE_LEDGER_KEY);
+                const {rows:latest}=await readRowsSnapshot({diagnostic:true});
                 const original=plain(latest)&&latest[request.requestId];
-                if(original?.status!=='consumed'||original.controllerSubmitted!==true||original.diagnosticSubmission||
+                if(original?.status!=='consumed'||original.claimAttempted!==true||original.diagnosticSubmission||
                   original.autoGrantId!==row.autoGrantId||original.autoEpoch!==row.autoEpoch||
                   original.webHostDocumentId!==row.webHostDocumentId||!sameSource(original.source,row.source))return;
                 original.diagnosticSubmission=receipt;
-                await save(latest);
+                await writeRows(latest);
               });
             }
           }
@@ -631,15 +836,17 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     readAutoSettings(){return sequence(loadAuto);},
     // Internal only. The Worker supplies the final synchronous fence for the
     // original round, source and verified installation after its async checks.
-    markV2DraftOnceReviewable({source,requestId,candidate,scope,assertCurrent}={}){
+    markV2DraftOnceReviewable({source,requestId,candidate,scope,originalAAnchorMessageId,assertCurrent}={}){
       requireSource(source);requireRequestId(requestId);
       source=structuredClone(source);candidate=candidateSnapshot(candidate);
       const review=draftOnceScope(candidate,scope);
       if(typeof assertCurrent!=='function')throw denyDraftOnce();
-      const revision={expectedPolicyRevision:autoPolicyRevision,requestRevision:revocationRevision};
+      const revision={requestRevision:revocationRevision};
       return sequence(async()=>{
-        const settings=await readDraftOncePolicy();
-        const {rows,row}=await readPendingDraftOnce(source,requestId,candidate,review);
+        await assertOneShotPermitFence();
+        const {rows,row,candidates,permits}=await readPendingDraftOnce(source,requestId,candidate,review);
+        if(originalAAnchorMessageId!==undefined&&row.originalAAnchorMessageId!==originalAAnchorMessageId)
+          throw denyDraftOnce();
         if(Object.hasOwn(row,'cardRevision')||draftOnceReceipts.has(requestId))throw denyDraftOnce();
         const cardRevision=crypto.randomUUID();
         assertDraftOnceReview(revision,row,assertCurrent);
@@ -647,9 +854,9 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const snapshot=stableJSON(row);
         draftOnceReceipts.set(requestId,{phase:'review-write-attempted'});
         try{
-          await save(rows);
+          await writeRows(rows,{permits});
           await confirmDraftOnceRow(requestId,snapshot);
-          if(stableJSON(await readDraftOncePolicy())!==stableJSON(settings))throw denyDraftOnce();
+          await assertOneShotPermitFence();
         }catch{
           throw fail('E_WEBFLOW_AUTO_UNKNOWN','本次拟稿可审阅写入回执不明，禁止重试');
         }
@@ -658,42 +865,54 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         return {requestId,cardRevision};
       });
     },
-    approveV2DraftOnce({source,requestId,candidate,scope,cardRevision,expectedPolicyRevision,assertCurrent}={}){
+    approveV2DraftOnce({source,requestId,candidate,scope,cardRevision,expectedOneShotRevision,expectedPolicyRevision,originalAAnchorMessageId,assertCurrent}={}){
       requireSource(source);requireRequestId(requestId);
       source=structuredClone(source);candidate=candidateSnapshot(candidate);
       const review=draftOnceScope(candidate,scope);
       if(typeof cardRevision!=='string'||!UUID_V4.test(cardRevision)||
-        !Number.isSafeInteger(expectedPolicyRevision)||typeof assertCurrent!=='function')throw denyDraftOnce();
-      const revision={expectedPolicyRevision,requestRevision:revocationRevision};
+        (expectedOneShotRevision!==undefined&&!Number.isSafeInteger(expectedOneShotRevision))||
+        (expectedPolicyRevision!==undefined&&!Number.isSafeInteger(expectedPolicyRevision))||
+        typeof assertCurrent!=='function')throw denyDraftOnce();
+      const revision={requestRevision:expectedOneShotRevision??revocationRevision};
       return sequence(async()=>{
-        const settings=await readDraftOncePolicy();
-        const {rows,row}=await readPendingDraftOnce(source,requestId,candidate,review);
+        await assertOneShotPermitFence();
+        const {rows,row,permits}=await readPendingDraftOnce(source,requestId,candidate,review);
+        if(originalAAnchorMessageId!==undefined&&row.originalAAnchorMessageId!==originalAAnchorMessageId)
+          throw denyDraftOnce();
         if(row.cardRevision!==cardRevision||!activeDraftOnceCard(requestId,row))throw denyDraftOnce();
         const grantId=generateId();requireRequestId(grantId);
         const now=assertDraftOnceReview(revision,row,assertCurrent);
         const expiresAt=Math.min(row.expiresAt,now+120000);
-        Object.assign(row,{v2Authorization:{kind:V2_DRAFT_ONCE,grantId,epoch:settings.epoch,approvedAt:now},
-          autoGrantId:grantId,autoEpoch:settings.epoch,status:'approved',pendingAuto:false,
+        const permitTuple=await buildOneShotPermitTuple({requestId,permitId:grantId,row,candidate,scope:review,source});
+        const oneShotPermit={...permitTuple,status:'approved',approvedAt:now,expiresAt};
+        const nextPermits=permits?new Map(permits):new Map();
+        nextPermits.set(requestId,oneShotPermit);
+        Object.assign(row,{v2Authorization:{kind:V2_DRAFT_ONCE,grantId,permitId:grantId,epoch:0,approvedAt:now},
+          ...(await resolveIdb()?{}:{oneShotPermit}),
+          autoGrantId:grantId,autoEpoch:0,status:'approved',pendingAuto:false,
           mode:'auto',approvedAt:now,approvalExpiresAt:expiresAt});
         const expected=stableJSON(row);
         draftOnceReceipts.set(requestId,{phase:'approval-write-attempted'});
-        await save(rows);
-        await confirmDraftOnceRow(requestId,expected);
-        if(stableJSON(await readDraftOncePolicy())!==stableJSON(settings))
-          throw fail('E_WEBFLOW_AUTO_UNKNOWN','本次拟稿许可回执不明，禁止重试');
+        await writeRows(rows,{permits:nextPermits});
+        pendingOneShotPermits=nextPermits;
+        await confirmDraftOnceRow(requestId,expected,stableJSON(oneShotPermit));
+        await assertOneShotPermitFence();
         assertDraftOnceFence(revision,row,assertCurrent);
         draftOnceReceipts.set(requestId,{...revision,phase:'approved',snapshot:expected});
-        return {requestId,approved:true,protocol:WEBFLOW_TASK_INTENT_V2_PROTOCOL,grantId,epoch:settings.epoch,expiresAt};
+        return {requestId,approved:true,protocol:WEBFLOW_TASK_INTENT_V2_PROTOCOL,grantId,permitId:grantId,epoch:0,expiresAt};
       });
     },
-    async dispatchV2DraftOnceHandoff({source,requestId,grantId,expectedPolicyRevision,assertCurrent,dispatch}={}){
+    async dispatchV2DraftOnceHandoff({source,requestId,grantId,expectedOneShotRevision,expectedPolicyRevision,originalAAnchorMessageId,assertCurrent,dispatch}={}){
       requireSource(source);requireRequestId(requestId);requireRequestId(grantId);source=structuredClone(source);
       if(typeof assertCurrent!=='function'||typeof dispatch!=='function')throw denyDraftOnce();
       const {acknowledgement}=await sequence(async()=>{
-        const {rows,row,receipt}=await readDraftOnceReceipt(requestId,source,'approved');
-        if(row.autoGrantId!==grantId||expectedPolicyRevision!==receipt.expectedPolicyRevision)throw denyDraftOnce();
+        await assertOneShotPermitFence();
+        const {rows,row,receipt,permits}=await readDraftOnceReceipt(requestId,source,'approved');
+        const permit=row.oneShotPermit??permits?.get(requestId);
+        await verifyOneShotPermitTuple(permit,row,{requestId,source,scope:row.scope,originalAAnchorMessageId});
+        if(row.autoGrantId!==grantId||permit.permitId!==grantId||
+          (expectedOneShotRevision!==undefined&&expectedOneShotRevision!==revocationRevision))throw denyDraftOnce();
         const handoffKey=crypto.randomUUID(),keyHash=await digestUtf8(handoffKey);
-        if((await readDraftOncePolicy()).epoch!==row.autoEpoch)throw denyDraftOnce();
         assertDraftOnceFence(receipt,row,assertCurrent);
         row.webDraftOnceHandoff={state:'reserved',keyHash,reservedAt:clock()};
         const snapshot=stableJSON(row);
@@ -701,9 +920,9 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         // Once the write is attempted, even a lost write or read ACK cannot
         // cause another dispatch. Plaintext only leaves in the directed call.
         receipt.phase='reserving';
-        await save(rows);
+        await writeRows(rows,{permits});
         await confirmDraftOnceRow(requestId,snapshot);
-        if((await readDraftOncePolicy()).epoch!==row.autoEpoch)throw denyDraftOnce();
+        await assertOneShotPermitFence();
         let acknowledgement;
         assertDraftOnceFence(receipt,row,assertCurrent);
         try{
@@ -718,21 +937,23 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       if(!outcome.ok)throw fail('E_WEBFLOW_HANDOFF_UNKNOWN','本次拟稿交接回执不明，禁止重派');
       return {requestId,dispatched:true,ack:outcome.ack};
     },
-    armV2DraftOnce({requestId,source,handoffKey,assertCurrent}={}){
+    armV2DraftOnce({requestId,source,handoffKey,originalAAnchorMessageId,assertCurrent}={}){
       requireSource(source);requireRequestId(requestId);source=structuredClone(source);
       if(typeof handoffKey!=='string'||!UUID_V4.test(handoffKey)||typeof assertCurrent!=='function')throw denyDraftOnce();
       return sequence(async()=>{
-        const {rows,row,receipt}=await readDraftOnceReceipt(requestId,source,'invoked');
-        if(await digestUtf8(handoffKey)!==row.webDraftOnceHandoff.keyHash||
-          (await readDraftOncePolicy()).epoch!==row.autoEpoch)throw denyDraftOnce();
+        await assertOneShotPermitFence();
+        const {rows,row,receipt,permits}=await readDraftOnceReceipt(requestId,source,'invoked');
+        const permit=row.oneShotPermit??permits?.get(requestId);
+        await verifyOneShotPermitTuple(permit,row,{requestId,source,scope:row.scope,originalAAnchorMessageId});
+        if(await digestUtf8(handoffKey)!==row.webDraftOnceHandoff.keyHash)throw denyDraftOnce();
         assertDraftOnceFence(receipt,row,assertCurrent);
         row.webReady=true;
         row.webDraftOnceHandoff={...row.webDraftOnceHandoff,state:'received',receivedAt:clock()};
         const snapshot=stableJSON(row);
         receipt.phase='consuming';
-        await save(rows);
+        await writeRows(rows,{permits});
         await confirmDraftOnceRow(requestId,snapshot);
-        if((await readDraftOncePolicy()).epoch!==row.autoEpoch)throw denyDraftOnce();
+        await assertOneShotPermitFence();
         assertDraftOnceFence(receipt,row,assertCurrent);
         Object.assign(receipt,{phase:'armed',snapshot});
         return {requestId,delivered:true,ready:true};
@@ -740,12 +961,13 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     },
     // A trusted native click stores an exact, protocol-specific V2 scope.
     // Each later A document gets a NEW one-use request, never a reused candidate.
-    approveV2Pending({source,requestId,candidate,scope}={}){
+    approveV2Pending({source,requestId,candidate,scope,manifest=null,allowedReturnModes=null}={}){
       if(!validWebTaskSource(source))throw fail('E_BRIDGE_SOURCE','V2 原聊天身份不合法');
       requireRequestId(requestId);candidate=candidateSnapshot(candidate);
       const intent=validateWebFlowTaskIntentV2(candidate.text),review=normalizeAutoScope(scope);
-      if(review.taskId!==intent.taskId||review.returnMode!==intent.returnMode||review.targetUrl!==webFlowV2ReviewedEntry(intent.taskId)||
-        stableJSON(review.args)!==stableJSON(webFlowV2ReviewedArgs(intent)))
+      const validTarget=manifest?review.targetUrl===webFlowV2ReviewedEntry(intent.taskId,manifest):validRootEntryUrl(review.targetUrl);
+      if(review.taskId!==intent.taskId||review.returnMode!==intent.returnMode||!validTarget||
+        stableJSON(review.args)!==stableJSON(webFlowV2ReviewedArgs(intent,manifest,{allowedReturnModes:allowedReturnModes??(review.returnMode?[review.returnMode]:null)})))
         throw fail('E_WEBFLOW_V2_DENIED','V2 可信审批目标、参数或安装审核内容不一致');
       return (async()=>{
         let expiresAt;
@@ -753,7 +975,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           const rows=await load(),row=rows[requestId],now=clock();
           if(!row||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
             row.site?.adapter!=='chatgpt'||!row.pendingAuto||row.status!=='prepared'||
-            row.v2Authorization||row.autoGrantId||row.controllerSubmitted||
+            row.v2Authorization||row.autoGrantId||row.claimAttempted||row.controllerAdmitted||row.controllerSubmitted||
             !sameSource(row.source,source)||!sameCandidate(row,candidate)||
             stableJSON(row.scope)!==stableJSON(review)||
             now>=row.expiresAt||autoDenied||revokeAll||revokedTabs.has(source.tabId)||
@@ -791,7 +1013,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           stableJSON(row.scope)!==stableJSON(scope)||revokeAll||revokedTabs.has(source.tabId)||
           revokedRequests.some(item=>item.requestId===requestId&&sameSource(item.source,source)))
           throw fail('E_WEBFLOW_V2_DENIED','V2 原候选的审批与来源不匹配');
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         return {allowed:true};
       });
     },
@@ -808,7 +1030,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           stableJSON(row.scope)!==stableJSON(scope)||revokeAll||revokedTabs.has(source.tabId)||
           revokedRequests.some(item=>item.requestId===requestId&&sameSource(item.source,source)))
           throw fail('E_BRIDGE_REVOKED','原独立任务的历史读取权限已撤销或不匹配');
-        await checkAuto(row,{closedHistory:true});
+        await checkAuto(row,{closedHistory:true,requestId,source});
         return {allowed:true};
       });
     },
@@ -816,6 +1038,8 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
     // Outside-queue read/delivery verification must notice replacement grants
     // as well as synchronous denials while its browser observations await.
     captureAutoPolicyEpoch(){return autoPolicyRevision;},
+    captureOneShotPermitEpoch(){return revocationRevision;},
+    isRowSubmitted(row){return isLegacySubmitted(row,idbEnabled);},
     captureWebTaskReadFence(requestId,source){
       requireRequestId(requestId);
       if(!validWebTaskSource(source))throw fail('E_BRIDGE_SOURCE','网页来源身份不合法');
@@ -834,12 +1058,12 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const ticket=revocationRevision,rows=await load(),row=rows[requestId];
         const final=()=>{
-          if(!row?.site||!sameSource(row.source,source)||row.status!=='consumed'||!row.controllerSubmitted||
+          if(!row?.site||!sameSource(row.source,source)||row.status!=='consumed'||!isLegacySubmitted(row,idbEnabled)||
             (row.scope?.returnMode!==undefined&&!['draft','send'].includes(row.scope.returnMode))||row.webDelivery!=='dispatching'||ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId)||
             revokedRequests.some(item=>item.requestId===requestId&&sameSource(source,item.source)))
             throw fail('E_BRIDGE_REVOKED','原网页请求已撤销或不再允许交付');
         };
-        final();await checkAuto(row);final();return final;
+        final();await checkAuto(row,{requestId,source});final();return final;
       });
     },
     setAutoEnabled(enabled,{expectedDenialRevision}={}){
@@ -898,8 +1122,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       // Lifecycle reads this while holding the original run-admission lock.
       // Never acquire our queue here: submission holds this queue while waiting
       // for that lock. A stale positive read only conservatively retains Host.
-      const rows=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
-      if(rows!==undefined&&!plain(rows))throw fail('E_BRIDGE_STORAGE','无法核验网页宿主保留状态');
+      const {rows}=await readRowsSnapshot();
       return Object.entries(rows??{}).some(([requestId,row])=>row?.site&&
         (row.v2Authorization?.kind!==V2_DRAFT_ONCE||row.status!=='approved'||hasDraftOnceArm(requestId,row))&&
         (['approved','consumed'].includes(row.status)||
@@ -915,16 +1138,16 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const ticket=revocationRevision,rows=await load(),row=rows[requestId];
         if(!row?.site||row.site.adapter!=='chatgpt'||!sameSource(row.source,source)||
-          row.status!=='consumed'||row.controllerSubmitted!==true||!row.webHostDocumentId)
+          row.status!=='consumed'||!isLegacySubmitted(row,idbEnabled)||!row.webHostDocumentId)
           throw fail('E_WEB_TASK_VIEW','原请求不再具备查看资格');
         if(row.webActivation)
           throw fail('E_BRIDGE_REPLAY','已请求过显示此执行页面，包含回执未知；不会重复激活');
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         if(ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId)||
           revokedRequests.some(item=>item.requestId===requestId&&sameSource(item.source,source)))
           throw fail('E_BRIDGE_REVOKED','查看前原请求已撤销');
         row.webActivation={runId,at:clock(),state:'dispatched-unknown'};
-        await save(rows);await checkAuto(row);
+        await save(rows);await checkAuto(row,{requestId,source});
         if(ticket!==revocationRevision||revokeAll||revokedTabs.has(source.tabId))
           throw fail('E_BRIDGE_REVOKED','写入期间撤销；不执行任何标签激活');
         return {requestId,runId,reserved:true};
@@ -952,8 +1175,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         throw fail('E_BRIDGE_SOURCE','网页诊断读取范围不合法');
       source=structuredClone(source);
       return diagnosticRead(async()=>{
-        const rows=await readDiagnosticStorage(storage,CHATGPT_BRIDGE_LEDGER_KEY);
-        if(rows!==undefined&&!plain(rows))throw fail('E_BRIDGE_DIAGNOSTIC_STORAGE','网页诊断账本无法核验');
+        const {rows,permits}=await readRowsSnapshot({diagnostic:true});
         const row=rows?.[requestId];
         if(!row?.site||(history?row.source?.url!==source.url:!sameSource(row.source,source)))
           return diagnosticUnavailable();
@@ -961,16 +1183,15 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           throw fail('E_BRIDGE_DIAGNOSTIC_STORAGE','原网页请求身份无法核验');
         const closedHistory=history&&closedNoReturnHistory(row);
         if(history){
-          const submitted=row.status==='consumed'&&row.controllerSubmitted===true&&
+          const submitted=row.status==='consumed'&&isLegacySubmitted(row,idbEnabled)&&
             typeof row.webHostDocumentId==='string'&&!!row.webHostDocumentId;
           if(!closedHistory&&!submitted)return diagnosticUnavailable();
         }else if(!['prepared','approved','consumed'].includes(row.status))return diagnosticUnavailable();
         if(row.status==='prepared'?row.pendingAuto!==true:!row.autoGrantId)return diagnosticUnavailable();
         // Preserve the original grant check while allowing the matching
         // request's expired approval to be observed as a historical fact.
-        const settings=await readDiagnosticAutoSettings();
         try{
-          await checkAuto(row,{closedHistory,allowExpiredApproval:true,readSettings:()=>settings});
+          await checkAuto(row,{closedHistory,allowExpiredApproval:true,readSettings:readDiagnosticAutoSettings,permits,requestId,source:row.source});
           if(row.conversationGrantId!==undefined)
             requireConversationGrant(rows,row.conversationGrantId,row.source,row.scope,clock(),false);
         }catch(error){
@@ -986,8 +1207,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         // Reconciliation is read-only, including when a revocation fence is pending.
         // Callers must still verify current authority before any action.
-        const rows=(await storage.get(CHATGPT_BRIDGE_LEDGER_KEY))?.[CHATGPT_BRIDGE_LEDGER_KEY];
-        if(rows!==undefined&&!plain(rows))throw fail('E_BRIDGE_STORAGE','无法读取网页请求记录');
+        const {rows}=await readRowsSnapshot();
         return Object.entries(rows??{}).filter(([requestId,row])=>{
           if(source!==undefined&&!sameSource(row?.source,source))return false;
           if(row?.site)return true;
@@ -1026,10 +1246,8 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
         if(row?.site?.adapter!=='chatgpt'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
-          row.scope?.taskId!=='chatgpt.conversation.create'||
-          row.scope?.installation?.version!=='0.3.0'||
           row.scope?.args?.phase!=='prepare'||row.status!=='consumed'||
-          row.controllerSubmitted!==true||!row.webHostDocumentId||
+          !isLegacySubmitted(row,idbEnabled)||!row.webHostDocumentId||
           proof.installationId!==row.scope.installation.installationId||
           proof.generation!==row.scope.installation.generation||
           proof.manifestHash!==row.scope.installation.manifestHash||
@@ -1040,7 +1258,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
             throw fail('E_BRIDGE_REPLAY','原 B 的准备证据已固定，不得覆盖');
           return {requestId,stage:'prepared-account-unverified'};
         }
-        await checkAuto(row);
+        await checkAuto(row,{requestId});
         row.webBPrepared=structuredClone(proof);
         row.webObservation={...row.webObservation,execution:'prepared-account-unverified',
           persistence:'verified',release:'released',
@@ -1095,8 +1313,8 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
         if(row?.site?.adapter!=='chatgpt'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
-          row.scope?.returnMode!=='none'||!['0.2.2','0.2.3'].includes(row.scope.installation?.version)||
-          !['consumed','revoked'].includes(row.status)||row.controllerSubmitted!==true||
+          row.scope?.returnMode!=='none'||
+          !['consumed','revoked'].includes(row.status)||!isLegacySubmitted(row,idbEnabled)||
           row.webHostDocumentId!==hostDocumentId||row.webDispatchIntent||
           (row.webDelivery!==undefined&&row.webDelivery!=='not-required')||
           (row.webObservation?.runId&&row.webObservation.runId!==runId)||
@@ -1128,7 +1346,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const rows=await load(),row=rows[requestId],observation=row?.webObservation;
         const ticket=revocationRevision;
         if(row?.site?.adapter!=='chatgpt'||row.status!=='consumed'||
-          !row.controllerSubmitted||(row.scope?.returnMode!==undefined&&row.scope.returnMode!=='send')||row.webDelivery!=='dispatching'||
+          !isLegacySubmitted(row,idbEnabled)||(row.scope?.returnMode!==undefined&&row.scope.returnMode!=='send')||row.webDelivery!=='dispatching'||
           !sameSource(row.source,source)||observation?.execution!=='completed'||
           observation.persistence!=='verified'||observation.release!=='released'||
           observation.runId!==runId||observation.resultId!==resultId||
@@ -1136,7 +1354,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           throw fail('E_BRIDGE_REPLAY','原交付意图、Run/Result 或来源身份无法确认');
         const strictProof=requiresProof(row.scope);
         if(strictProof)proofPolicy.assertOriginalAReceipt(row,requestId,{runId,resultId,messageId,contentSha256});
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         if(strictProof){
           if(ticket!==revocationRevision)throw fail('E_BRIDGE_REVOKED','确认期间原请求已撤销');
           assertCurrent?.();
@@ -1159,14 +1377,14 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       return sequence(async()=>{
         const ticket=revocationRevision,rows=await load(),row=rows[requestId],obs=row?.webObservation,intent=row?.webDispatchIntent;
         if(row?.site?.adapter!=='chatgpt'||row.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||
-          row.scope?.returnMode!=='draft'||row.scope.installation?.version!=='0.2.2'||row.status!=='consumed'||
-          !row.controllerSubmitted||row.webDelivery!=='dispatching'||!sameSource(row.source,source)||
+          row.scope?.returnMode!=='draft'||row.status!=='consumed'||
+          !isLegacySubmitted(row,idbEnabled)||row.webDelivery!=='dispatching'||!sameSource(row.source,source)||
           obs?.execution!=='completed'||obs.persistence!=='verified'||obs.release!=='released'||
           obs.runId!==runId||obs.resultId!==resultId||intent?.runId!==runId||intent.resultId!==resultId||
           intent.contentSha256!==draftSha256||!row.originalAAnchorMessageId||!requiresProof(row.scope))
           throw fail('E_CHAT_DELIVERY_PROOF','草稿与冻结交付、来源或 Run/Result 不匹配');
         proofPolicy.assertOriginalADispatchIntent(row,requestId,'dispatching',intent);
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         if(ticket!==revocationRevision)throw fail('E_BRIDGE_REVOKED','草稿确认期间原请求已撤销');
         assertCurrent();
         row.webDelivery='drafted';
@@ -1190,14 +1408,14 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
       requireRequestId(requestId);
       return sequence(async()=>{
         const rows=await load(),row=rows[requestId];
-        if(!row?.site||row.status!=='consumed'||!row.controllerSubmitted||(row.scope?.returnMode!==undefined&&!['draft','send'].includes(row.scope.returnMode))||
+        if(!row?.site||row.status!=='consumed'||!isLegacySubmitted(row,idbEnabled)||(row.scope?.returnMode!==undefined&&!['draft','send'].includes(row.scope.returnMode))||
           !(state==='dispatching'&&!row.webDelivery||state==='delivered'&&row.webDelivery==='dispatching'))
           throw fail('E_BRIDGE_REPLAY','交付已经开始或身份未知，禁止重复发送');
         if(row.site.adapter==='chatgpt'&&requiresProof(row.scope)){
           proofPolicy.assertOriginalADispatchIntent(row,requestId,state,intent);
           row.webDispatchIntent=structuredClone(intent);
         }
-        await checkAuto(row);row.webDelivery=state;await save(rows);
+        await checkAuto(row,{requestId});row.webDelivery=state;await save(rows);
         return {requestId,delivery:state};
       });
     },
@@ -1211,7 +1429,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         for(const [requestId,row] of candidates){
           const draftOnce=row.v2Authorization?.kind===V2_DRAFT_ONCE;
           if(draftOnce&&!hasDraftOnceArm(requestId,row))continue;
-          try{await verify(row);await checkAuto(row);}catch(error){
+          try{await verify(row);await checkAuto(row,{requestId});}catch(error){
             if(!error.webTaskInvalid&&!['E_WEB_TASK_SOURCE','E_WEB_TASK_PROFILE','E_WEB_TASK_REVOKED'].includes(error.code))throw error;
             // Confirmed invalid work cannot block later compatible requests.
             // Keep its candidate as the original durable replay tombstone.
@@ -1220,7 +1438,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           if(draftOnce&&(!hasDraftOnceArm(requestId,row)||clock()>=row.approvalExpiresAt))continue;
           row.status='consumed';row.consumedAt=clock();row.webHostDocumentId=documentId;
           await save(rows);
-          await verify(row);await checkAuto(row);
+          await verify(row);await checkAuto(row,{requestId});
           return {requestId,...projectDraftOnceRow(requestId,row)};
         }
         return null;
@@ -1295,11 +1513,11 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           !sameScope(row,requestId,taskId,args,targetUrl,installation)||
           intent.taskId!==row.scope.taskId||intent.targetUrl!==row.scope.targetUrl)
           throw fail('E_BRIDGE_CONTEXT','候选不是新轮次或与精确预批准范围不同');
-        if(candidate.candidateId===requestId||Object.values(rows).some(other=>
+        if(candidate.candidateId===requestId||pendingCandidateTombstones?.has(webTaskCandidateKey(DEFAULT_CONSUMER_ID,sourceOriginOf(source.url),candidate.candidateId))||Object.values(rows).some(other=>
           other.candidate?.candidateId===candidate.candidateId&&
           chatGPTConversationId(other.source?.url)===chatGPTConversationId(source.url)))
           throw fail('E_BRIDGE_REPLAY','同一对话候选已绑定，禁止重放');
-        if(Object.values(rows).filter(other=>other.candidate).length>=MAX_CANDIDATE_RECORDS)
+        if(Math.max(Object.values(rows).filter(other=>other.candidate).length,pendingCandidateTombstones?.size??0)>=MAX_CANDIDATE_RECORDS)
           throw fail('E_BRIDGE_LIMIT','候选防重放记录已满');
         row.candidate=candidate;await save(rows);
         return {requestId,source:structuredClone(source),...structuredClone(row.scope),
@@ -1312,11 +1530,12 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
         const rows=await load(),now=clock();
         prune(rows,now);
         candidate=candidate?candidateSnapshot(candidate):undefined;
-        if(candidate&&Object.values(rows).some(row=>row.candidate?.candidateId===candidate.candidateId&&
-          chatGPTConversationId(row.source?.url)===chatGPTConversationId(source.url)))
+        if(candidate&&(pendingCandidateTombstones?.has(webTaskCandidateKey(DEFAULT_CONSUMER_ID,sourceOriginOf(source.url),candidate.candidateId))||
+          Object.values(rows).some(row=>row.candidate?.candidateId===candidate.candidateId&&
+          chatGPTConversationId(row.source?.url)===chatGPTConversationId(source.url))))
           throw fail('E_BRIDGE_REPLAY','该对话候选已采用，结果未知或已消费时禁止生成新请求');
         // Candidate tombstones have their own quota; ordinary requests keep bounded eviction.
-        if(candidate&&Object.values(rows).filter(row=>row.candidate).length>=MAX_CANDIDATE_RECORDS)
+        if(candidate&&Math.max(Object.values(rows).filter(row=>row.candidate).length,pendingCandidateTombstones?.size??0)>=MAX_CANDIDATE_RECORDS)
           throw fail('E_BRIDGE_LIMIT','候选防重放记录已满，不能采用新候选；普通请求仍可建立');
         const requestId=generateId();
         requireRequestId(requestId);
@@ -1368,12 +1587,12 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           throw fail('E_BRIDGE_REPLAY','没有当前轮次的一次性批准，或批准已消费／失效');
         if(row.baseline&&!row.candidate||!sameCandidate(row,candidate)||row.candidate&&(row.candidate.turnKey!==turnKey||row.candidate.answerKey!==answerKey)||!sameScope(row,requestId,taskId,args,targetUrl,installation))
           throw fail('E_BRIDGE_CONTEXT','模型请求与用户建立的任务、参数、目标或安装快照不一致');
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         if(row.conversationGrantId!==undefined)
           requireConversationGrant(rows,row.conversationGrantId,source,row.scope,now,false);
         row.status='consumed';row.consumedAt=now;row.turnKey=turnKey;row.answerKey=answerKey;
         await save(rows);
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         return {requestId,consumed:true,mode};
       });
     },
@@ -1385,7 +1604,7 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
           row.turnKey!==turnKey||row.answerKey!==answerKey||!sameCandidate(row,candidate)||
           !sameScope(row,requestId,taskId,args,targetUrl,installation))
           throw fail('E_BRIDGE_REVOKED','本次已消费请求的来源批准已撤销或不匹配');
-        await checkAuto(row);
+        await checkAuto(row,{requestId,source});
         if(row.conversationGrantId!==undefined)
           requireConversationGrant(rows,row.conversationGrantId,source,row.scope,clock(),false);
         return {allowed:true};
@@ -1437,9 +1656,9 @@ export function createChatGPTBridgeTriggerLedger({storage,revocationStorage,orig
   });
 }
 
-export function installChatGPTBridgeTriggerGate({api=chrome,clock,verifyWebTask,originalAProofPolicy}={}){
+export function installChatGPTBridgeTriggerGate({api=chrome,clock,verifyWebTask,originalAProofPolicy,idbStorage=null,getIdbStorage=null}={}){
   const ledger=createChatGPTBridgeTriggerLedger({storage:api.storage.local,
-    revocationStorage:api.storage.session,clock,originalAProofPolicy});
+    revocationStorage:api.storage.session,idbStorage,getIdbStorage,clock,originalAProofPolicy});
   const pageSource=async sender=>{
     if(sender?.id!==api.runtime.id||sender?.frameId!==0||
       !Number.isSafeInteger(sender?.tab?.id)||sender.tab.incognito||

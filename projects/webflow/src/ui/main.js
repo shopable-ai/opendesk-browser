@@ -11,16 +11,6 @@
     return;
   }
   const h=(name,props,...children)=>R.createElement(name,props,...children);
-  const PINNED=Object.freeze([
-    Object.freeze({taskId:'baidu.search.top3',version:'1.1.5',
-      manifestHash:'f49e274aadfeed12540aff028ff267b3772ebe35a2f16c154008542b76a5bf38',
-      contentHash:'2b0f31c0d485355576cac11968170bb9eb41c9076df5bb6659f93d0173286181',
-      title:'百度搜索 · 前三条自然结果',site:'https://www.baidu.com',icon:'百'}),
-    Object.freeze({taskId:'google.search.top3',version:'1.0.7',
-      manifestHash:'16f2dc3e1349d232d3a7ff2b51f3155d636d8f0550741cd52ac44bc686041f06',
-      contentHash:'3a4b7a55e459e675e7cd3b741af2bf35da27a3054598aedd6ff168e1c19df356',
-      title:'Google 搜索 · 前三条自然结果',site:'https://www.google.com',icon:'G'})
-  ]);
   // Local presentation glyphs; neither these icons nor the preview grant abilities.
   const Icon=(name,filled=false)=>{
     const paths={
@@ -43,8 +33,9 @@
         h('path',{d:paths[name]||paths.chevron}));
   };
   const labels={checking:'正在核验',available:'可手动运行',unavailable:'任务不可用',
+    permission:'缺站点权限',undelegated:'未授动态委派',
     missing:'尚未安装',removed:'已卸载',disabled:'已停用',initialization:'初始化失败',
-    changed:'固定版本不匹配',runtime:'待重新验证',error:'读取失败',unknown:'结果未知',running:'执行中'};
+    changed:'版本或范围已变化',runtime:'待重新验证',error:'读取失败',unknown:'结果未知',running:'执行中'};
   const operation=tool.request.bind(tool);
   const Btn=(label,click,opts={})=>h('button',{
     key:opts.key||label,type:'button',className:'wf-btn'+(opts.primary?' wf-primary':'')+(opts.quiet?' wf-quiet':'')+
@@ -84,7 +75,8 @@
       tool.surface==='page'&&tool.initialPage?.view==='scripts'&&
       !Object.hasOwn(tool.initialPage,'section')?'scripts':'overview');
     const [settings,setSettings]=R.useState(defaultPrefs);
-    const [tasks,setTasks]=R.useState(PINNED.map(pin=>({...pin,state:'checking',binding:null})));
+    const [tasks,setTasks]=R.useState([]);
+    const [scopeInfo,setScopeInfo]=R.useState(null);
     const [history,setHistory]=R.useState([]);
     const [loading,setLoading]=R.useState(true);
     const [pageInfo,setPageInfo]=R.useState({status:'unavailable'});
@@ -201,21 +193,47 @@
       taskReadPending.current=true;
       setLoading(true);
       setTasks(old=>old.map(pin=>({...pin,state:'checking',binding:null,preparations:[],error:'',diagnostic:''})));
-      const rows=await Promise.all(PINNED.map(async pin=>{
-        try{
-          const reply=await request('tasks.read',{taskId:pin.taskId});
-          if(!reply?.task)return {...pin,state:'unavailable',binding:null,error:M.taskReadMessage()};
-          if(!M.pinsEqual(pin,reply.task))
-            return {...pin,state:'changed',binding:null,error:M.taskReadMessage({code:'E_REVISION'})};
-          if(typeof reply.task.installationId!=='string'||!reply.task.installationId.trim()||
-            !Number.isSafeInteger(reply.task.generation)||reply.task.generation<1)
-            return {...pin,state:'unavailable',binding:null,error:M.taskReadMessage()};
-          return {...pin,...M.taskMetadata(reply.manifest),state:reply.runtimeCurrent===false?'runtime':'available',binding:reply.task,
-            preparations:M.taskPreparations(reply.preparations,reply.task)};
-        }catch(e){return {...pin,state:M.errorState(e),binding:null,
-          error:M.taskReadMessage(e),diagnostic:safeError(e)};}
-      }));
-      if(alive.current&&epoch===seq.current){taskReadPending.current=false;setTasks(rows);setLoading(false);}
+      let rows=[],listedScope=null;
+      try{
+        const listed=await request('tasks.list',{});
+        listedScope=listed?.scope||null;
+        const catalogRows=Array.isArray(listed?.tasks)?listed.tasks:[];
+        rows=await Promise.all(catalogRows.map(async entry=>{
+          const pin=entry?.task,manifest=entry?.manifest||{};
+          if(!pin?.taskId)return null;
+          const site=Array.isArray(manifest.siteOrigins)&&manifest.siteOrigins[0]?manifest.siteOrigins[0]:'';
+          const base={...M.taskMetadata(manifest),taskId:pin.taskId,version:pin.version,
+            manifestHash:pin.manifestHash,contentHash:pin.contentHash,
+            siteOrigins:Array.isArray(manifest.siteOrigins)?manifest.siteOrigins:[site].filter(Boolean),
+            site,delegated:entry.delegated===true,
+            sitePermissionsGranted:entry.sitePermissionsGranted!==false};
+          if(entry.enabled===false)
+            return {...base,state:'disabled',binding:null,error:'脚本已在宿主中停用'};
+          if(entry.delegated!==true)
+            return {...base,state:'undelegated',binding:null,error:'需要在可信宿主开启动态任务委派范围 (Lock B)'};
+          try{
+            const reply=await request('tasks.read',{taskId:pin.taskId});
+            if(!reply?.task)return {...base,state:'unavailable',binding:null,error:M.taskReadMessage()};
+            if(!M.pinsEqual(reply.task,pin))
+              return {...base,state:'changed',binding:null,error:M.taskReadMessage({code:'E_REVISION'})};
+            if(typeof reply.task.installationId!=='string'||!reply.task.installationId.trim()||
+              !Number.isSafeInteger(reply.task.generation)||reply.task.generation<1)
+              return {...base,state:'unavailable',binding:null,error:M.taskReadMessage()};
+            if(entry.sitePermissionsGranted===false){
+              return {...base,...M.taskMetadata(reply.manifest),state:'permission',binding:reply.task,
+                preparations:M.taskPreparations(reply.preparations,reply.task),
+                error:'缺少目标网站 Chrome 站点权限，请点击前往可信运行配置或宿主授予权限'};
+            }
+            return {...base,...M.taskMetadata(reply.manifest),state:reply.runtimeCurrent===false?'runtime':'available',
+              binding:reply.task,preparations:M.taskPreparations(reply.preparations,reply.task)};
+          }catch(e){return {...base,state:M.errorState(e),binding:null,
+            error:M.taskReadMessage(e),diagnostic:safeError(e)};}
+        }));
+        rows=rows.filter(Boolean);
+      }catch(e){
+        if(alive.current&&epoch===seq.current)setError('读取动态任务列表失败：'+safeError(e));
+      }
+      if(alive.current&&epoch===seq.current){taskReadPending.current=false;setScopeInfo(listedScope);setTasks(rows);setLoading(false);}
     },[request]);
 
     // Host notifications are hints only. Never trust event details as task scope.
@@ -270,7 +288,7 @@
           }
           if(saved!=null){
             const item=M.pendingRecord(saved);
-            if(!item||!PINNED.some(pin=>pin.taskId===item.taskId)){
+            if(!item){
               setError('原步骤恢复记录损坏；保留记录并在宿主核对，不能新建请求补跑。');return;
             }
             pendingRef.current=item;activeRef.current=item.clientRequestId;setActive(item);
@@ -280,7 +298,7 @@
             const legacy=historyRef.current.find(item=>item.retirementState!=='released'&&!item.notSubmittedFenced);
             if(legacy){
               const item=M.pendingRecord(legacy);
-              if(!item||!PINNED.some(pin=>pin.taskId===item.taskId)){
+              if(!item){
                 setError('历史原步骤无法恢复；保留记录并在宿主核对。');return;
               }
               activeRef.current=item.clientRequestId;setActive(item);
@@ -522,7 +540,7 @@
       }catch(e){configuring.current=false;failed(e);}
     };
     const readOriginal=(entry)=>{
-      const pin=PINNED.find(p=>p.taskId===entry?.taskId),id=entry?.clientRequestId;
+      const pin=tasks.find(p=>p.taskId===entry?.taskId)||(entry?.taskId?{taskId:entry.taskId,version:entry.version||''}:null),id=entry?.clientRequestId;
       if(!id||!pin)return;
       if(activeRef.current&&activeRef.current!==id){setError('请先核对当前未释放的原请求。');return;}
       if(timer.current)clearTimeout(timer.current);
@@ -601,7 +619,7 @@ Controller 使用受控 page/Locator，不在 Worker 访问网页 document；Pag
 复用原 Task Schema、TaskWorkbench、RunHost、Authority、Installer、原持久化结果，不创建新引擎。
 定义最小网站范围、输入参数 Schema、权限、唯一 ID、固定源码 Hash、可核对的完成条件。
 只在明确授权的安全测试页面试运行；区分草稿、候选、验证、安装、Web Flow 委托和业务成功。
-Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自行关联或通过 sandbox 执行任意 taskId。
+Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未安装的 taskId 不得自行执行。
 失败/UNKNOWN 只读查询或停止原请求，不自动重放。最终列出实改文件、证据、阻塞与下一条操作。`;
     const copyCodexPrompt=async()=>{
       const value=codexText||codexPrompt();
@@ -636,8 +654,8 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
     const gotoScripts=()=>setTab('scripts');
     // Opening trusted configuration is not admission. Recovery errors and old
     // UNKNOWNs remain visible; the Authority fences preparation/execution.
-    const runReason=pin=>!['available','runtime'].includes(pin.state)?labels[pin.state]||'任务不可用':
-      !pin.binding?'固定安装身份未取得':'';
+    const runReason=pin=>!['available','runtime','permission'].includes(pin.state)?labels[pin.state]||'任务不可用':
+      !pin.binding?'动态安装或委派身份未取得':'';
     const inspect=pin=>{
       const fromMenu=more===pin.taskId;
       setDetail(!fromMenu&&detail===pin.taskId?null:pin.taskId);setMore(null);
@@ -713,15 +731,15 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
     const historyCard=(entry,index,compact=false)=>h('li',{key:entry.clientRequestId+'-'+index,className:'wf-record-row'},
       compact===true?h('div',{className:'wf-record-summary'},
         h('div',{className:'wf-record-info'},
-          h('strong',null,PINNED.find(p=>p.taskId===entry.taskId)?.title||entry.taskId),
+          h('strong',null,tasks.find(p=>p.taskId===entry.taskId)?.title||entry.taskId),
           h('span',{className:'wf-sub'},time(entry.at)+' · 手动运行')),
         h(Status,{state:entry.state,text:runStateLabel(entry.state)}),
         Btn(Icon('chevron'),()=>setTab('history'),{quiet:true,icon:true,
-          ariaLabel:'查看记录：'+(PINNED.find(p=>p.taskId===entry.taskId)?.title||entry.taskId),title:'查看记录'})):
+          ariaLabel:'查看记录：'+(tasks.find(p=>p.taskId===entry.taskId)?.title||entry.taskId),title:'查看记录'})):
       h('details',{className:'wf-record-details'},
         h('summary',{className:'wf-record-summary',title:'展开查看原请求证据'},
           h('div',{className:'wf-record-info'},
-            h('strong',null,PINNED.find(p=>p.taskId===entry.taskId)?.title||entry.taskId),
+            h('strong',null,tasks.find(p=>p.taskId===entry.taskId)?.title||entry.taskId),
             h('span',{className:'wf-sub'},time(entry.at)+' · 手动运行')),
           h(Status,{state:entry.state,text:runStateLabel(entry.state)}),
           h('span',{className:'wf-chevron','aria-hidden':'true'},Icon('chevron'))),
@@ -744,7 +762,7 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
     const activeCard=()=>{
       if(!active)return null;
       const snapshot=snapshots[active.clientRequestId];
-      const pin=PINNED.find(p=>p.taskId===active.taskId);
+      const pin=tasks.find(p=>p.taskId===active.taskId)||{taskId:active.taskId,version:active.version||''};
       const projection=snapshot&&pin?M.projectRun(snapshot,pin):null;
       return h(Card,{children:h('div',{className:'wf-stack'},
         h('div',{className:'wf-line wf-between'},h('h3',null,'原步骤'),
@@ -780,7 +798,7 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
                 '已审阅脚本可按批准范围使用。')),
             (reviewRecords||!loading&&summary.attention>0)&&Btn(reviewRecords?'查看记录':'查看脚本',
               ()=>setTab(reviewRecords?'history':'scripts'),{quiet:true})),
-          h('p',{className:'wf-sub'},'固定脚本共 '+summary.fixed+' 个'),
+          h('p',{className:'wf-sub'},'动态可发现任务共 '+tasks.length+' 个'+(scopeInfo?.state?' · 委派范围：'+scopeInfo.state:'')),
           h('div',{className:'wf-metrics','aria-label':'脚本概况'},
             ...[['已安装',loading?'…':summary.installed??'待核对'],['可运行',loading?'…':summary.available],
               ['需检查',loading?'…':summary.attention]]
@@ -969,17 +987,15 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
           ]}),
         h(Card,{extra:'wf-dependency-card',children:h('div',{className:'wf-stack'},
           h('div',{className:'wf-line wf-between'},
-            h('strong',null,'工作流依赖（非可直接运行脚本）'),
-            h('span',{className:'wf-badge'},'内部依赖')),
-          h('strong',null,'ChatGPT 新建对话'),
-          h('p',{className:'wf-sub'},'chatgpt.conversation.create · R12.1 固定兼容版本 0.2.2（可选发行，需显式安装）'),
+            h('strong',null,'工作流协调依赖（由 SW Coordinator 与 Authority 核验）'),
+            h('span',{className:'wf-badge'},'动态能力声明')),
+          h('strong',null,'ChatGPT 跨会话能力（0.2.x / 0.3.0）'),
+          h('p',{className:'wf-sub'},'按已安装脚本实际清单与审查签名动态声明能力（0.2.0–0.2.2 支持 v1/v2 回传；0.2.3 支持 v2 none；0.3.0 支持两阶段 PREPARE/SUBMIT），不由本地 UI 写死版本锁。'),
           detailList([
-            ['安装状态','本页不读取此 Task 的安装身份；当前未核验（不代表未安装）。'],
-            ['授权状态','逐候选由原 Task Authority 审阅；不存在可据此显示的全局“已批准”状态。'],
-            ['创建 B 条件','必须精确安装并启用 0.2.2、通过 ChatGPT 站点权限及本次可信审阅；本页不判定当前是否就绪。'],
-            ['依赖工作流','R12.1：ChatGPT A → 创建 B → 完整结果 → none / draft / send 交付。']
-          ]),
-          h('p',{className:'wf-sub'},'GitHub Issue 与 Markdown 历史配方仍固定依赖 0.2.0，尚未完成真实执行接线；与 0.2.2 不可静默互换。0.3.0 是独立 PREPARE / SUBMIT 合同，不属于 R12.1。')
+            ['安装与权限','已审阅安装后立即可用；若缺站点权限，可通过可信配置弹窗同步用户手势授予 chrome.permissions.request。'],
+            ['授权状态','逐候选 OneShotRequestPermit 为默认模式；无人值守多步授权受 R12.1 门控。'],
+            ['超限保护','超过 8192 UTF-8 字节仅在受支持结构化引文模式下省略正文并附 resultReference，其余直接 Fail-Closed。']
+          ])
         )}),
         h('p',{className:'wf-sub'},'任务安装、更新与停用仍由宿主可信任务目录负责。'));
     }
@@ -1047,7 +1063,7 @@ Web Flow 当前仅有安装包中已审阅的固定 delegatedTasks；不得自�
         h(Card,{children:h('div',{className:'wf-stack'},
           h('h3',null,'开发与安装'),
           h('p',{className:'wf-sub'},'创建、导入、升级和卸载请使用宿主的「开发」或「我的 → 任务目录」；不会从沙箱打开私有宿主页面。'),
-          h('p',{className:'wf-sub'},'当前绑定：'+PINNED.length+' 个固定版本 Task；版本变化需重新审阅并更新应用包。'))}),
+          h('p',{className:'wf-sub'},'当前已读取动态任务：'+tasks.length+' 个；新安装或更新任务后点击刷新即可发现，缺站点权限会在可信配置或宿主管理中引导同步授权。'))}),
         h(Card,{children:h('div',{className:'wf-stack wf-help'},
           h('h3',null,'未来的多步骤流程'),
           h('p',null,'流程需要逐站授权、步骤依赖、原持久 Run/Result、恢复和 UNKNOWN 对账。项目现有队列只是离线状态模块；尚未接入真实派发，不显示流程启动按钮。'))}));

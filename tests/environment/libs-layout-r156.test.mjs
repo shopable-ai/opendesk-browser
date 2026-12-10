@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {access,readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
-import {builtinIdentity,assertBuiltinIdentity} from '../../src/libs/identity.js';
+import {builtinIdentity,assertBuiltinIdentity,assertPageBuiltinIdentity} from '../../src/libs/identity.js';
 import {BUILTIN_ABI} from '../../src/libs/runtime-contract.js';
 import {BUILTIN_CATALOG} from '../../src/libs/catalog.js';
 import {pageCoreCatalogSource} from '../../scripts/build-contract.mjs';
@@ -67,12 +67,15 @@ test('Page CORE input depends only on the default Page libraries and their calla
   assert.notEqual(pageCoreCatalogSource(revised),source);
 });
 
-test('equivalent production Page rebuilds keep their approvals without accepting development bundles',()=>{
+test('reviewed production rebuilds are compatible only for Page runtimes',()=>{
   const catalogSha256='fbfe268a29787fe25480d3e788ad001ad1515880ac0dee1dbf984561336155dd';
   const identity=bundleSha256=>({abi:BUILTIN_ABI,catalogSha256,bundleSha256});
   const rebuilt=identity('c77805a9926bcaf70c9bbebead6e4913c4b95bca00db4698f415c80a39a46063');
-  assert.doesNotThrow(()=>assertBuiltinIdentity(identity('cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad'),rebuilt));
-  assert.doesNotThrow(()=>assertBuiltinIdentity(identity('b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246'),rebuilt));
-  assert.throws(()=>assertBuiltinIdentity(identity('302fde4fb0c3a7cf07352e00452bb15ebf5caa8d30274ebe0a30bf33d01e2860'),rebuilt),
+  for(const sha of ['cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad',
+    'b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246']){
+    assert.doesNotThrow(()=>assertPageBuiltinIdentity(identity(sha),rebuilt));
+    assert.throws(()=>assertBuiltinIdentity(identity(sha),rebuilt),{code:'E_BUILTIN_VERSION_UNAVAILABLE'});
+  }
+  assert.throws(()=>assertPageBuiltinIdentity(identity('302fde4fb0c3a7cf07352e00452bb15ebf5caa8d30274ebe0a30bf33d01e2860'),rebuilt),
     {code:'E_BUILTIN_VERSION_UNAVAILABLE'});
 });

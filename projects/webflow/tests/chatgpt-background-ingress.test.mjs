@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createWebTaskIngress} from '../../../src/page-events/web-task-ingress.js';
 import {createIssueWorkflowAuthorizationHost} from '../trusted/issue-workflow-auth-host.js';
+import {createChatGPTTriggerObservations,createWebFlowDiagnosticsHost} from '../trusted/chatgpt-trigger-diagnostics.js';
 import {createChatGPTBridgeTriggerLedger,CHATGPT_BRIDGE_LEDGER_KEY,CHATGPT_BRIDGE_PROTOCOL}
   from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
@@ -229,13 +230,16 @@ if(version==='0.2.2')test('V2 Worker admits with no Side Panel, then submits its
   assert.equal(claimed.requestId,pending.requestId);
   assert.equal(claimed.reconcileAdmission,true);
   assert.deepEqual(claimed.target,{mode:'owned',url:'https://chatgpt.com/'});
-  await h.ingress.verifyOffscreenAdmissionFence(claimed,h.owner);
-  await assert.rejects(h.ingress.verifyOffscreenAdmissionFence(claimed,h.panel),{code:'E_WEB_TASK_OWNER'});
+  // S3c: Offscreen cannot invoke admission fence before start() has recorded claimAttempted.
+  await assert.rejects(h.ingress.verifyOffscreenAdmissionFence(claimed,h.owner),{code:'E_WEB_TASK_OWNER'});
   let controllerCalls=0;
   const start=()=>h.ledger.withControllerAdmission({...claimed,paramsWire:encodeValue(claimed.params)},()=>{
     controllerCalls++;throw Error('start ACK lost');
   },row=>h.ingress.verifySubmission(row,h.owner));
   await assert.rejects(start(),/start ACK lost/);
+  // S4: Only the original Offscreen document can reconcile after start() was attempted.
+  await h.ingress.verifyOffscreenAdmissionFence(claimed,h.owner);
+  await assert.rejects(h.ingress.verifyOffscreenAdmissionFence(claimed,h.panel),{code:'E_WEB_TASK_OWNER'});
   h.restart();
   assert.equal((await h.handle('query',{requestId:pending.requestId},h.page)).state,'UNKNOWN');
   assert.equal(await h.handle('claim'),null);
@@ -364,8 +368,8 @@ if(version==='0.2.2')test('Developer simulation shares V2 parsing and exact matc
   assert.deepEqual(await preview(fence+'opendesk-task\n'+JSON.stringify(raw)+'\n'+fence),await preview(raw));
   for(const [input,code,stage] of [
     ['{bad JSON','E_BRIDGE_FORMAT','parse'],
-    [{...raw,taskId:'unknown.script'},'E_WEBFLOW_TARGET_UNBOUND','match'],
-    [{...raw,args:{...raw.args,strictField:'wrong'}},'E_WEBFLOW_RETURN_MODE_SCOPE','match']
+    [{...raw,taskId:'unknown.script'},'E_WEBFLOW_TARGET_BINDING','match'],
+    [{...raw,args:{...raw.args,strictField:'wrong'}},'E_WEBFLOW_V2_SCHEMA','match']
   ])assert.deepEqual((await preview(input)).stages.at(-1),{stage,status:'rejected',code});
   h.state.taskError=Object.assign(Error('contains private data'),{code:'E_TASK_NOT_INSTALLED'});
   assert.deepEqual((await preview(raw)).stages.at(-1),{stage:'match',status:'rejected',code:'E_TASK_NOT_INSTALLED'});
@@ -775,7 +779,7 @@ function fixture({taskScope=scope}={}){
   let ledger=newLedger();
   const broker={storage:{transaction:async(stores,mode,read)=>read({
     get:async(_store,key)=>stores.includes('frameworkKV')?structuredClone(framework.get(key)):null,
-    put:async(_store,key,value)=>{if(!stores.includes('frameworkKV'))throw Error('incorrect store');framework.set(key,structuredClone(value));},
+    put:async(_store,value,key)=>{if(!stores.includes('frameworkKV'))throw Error('incorrect store');framework.set(key,structuredClone(value));},
     all:async name=>structuredClone(name==='runs'?runs:results)})},authority:{captureInstalledTaskFence:()=>{
       const ticket=state.taskEpoch;
       return ()=>{if(ticket!==state.taskEpoch)throw Object.assign(Error('installation changed'),{code:'E_REVISION'});};
@@ -785,20 +789,29 @@ function fixture({taskScope=scope}={}){
       return {run:structuredClone(runs.find(row=>row.runId===runId)),results:state.resultDenied?[]:structuredClone(results),
         resultDeliveryDenied:state.resultDenied?[runId]:[]};}}};
   const newIngress=()=>createWebTaskIngress({api,ledger,loadFoundation:async()=>broker,ensureRunner:async()=>{state.ensures++;},
-    developerDiagnostics:!state.standard,clock,
+    clock,
     verifyChatGPTCandidate:async()=>{replyChecks++;if(!state.replyValid)throw Object.assign(Error('reply changed'),{code:'E_BRIDGE_CONTEXT'});
       return state.officialUserMessageId?{officialUserMessageId:state.officialUserMessageId}:{};},
     verifyTaskScope:async()=>{taskChecks++;state.onTaskVerified?.();if(state.taskError)throw state.taskError;
       return {...(state.manifest??{title:'百度搜索',deadlineMs:30000}),installation:scope.installation};}});
   let ingress=newIngress();
   // Mirror the static first-party business routing in src/sw.js; the generic
-  // ingress intentionally does not own Issue workflow authorization.
+  // ingress intentionally does not own Issue workflow authorization or R1.1 diagnostics.
   const newIssueHost=()=>createIssueWorkflowAuthorizationHost({api,loadFoundation:async()=>broker,
     requireSettingsSender:sender=>ingress.verifySettingsSender(sender)});
-  let issueHost=newIssueHost();
+  const newDiagnosticsHost=()=>createWebFlowDiagnosticsHost({api,ledger,loadFoundation:async()=>broker,
+    diagnostics:createChatGPTTriggerObservations(),
+    settingsSender:sender=>ingress.verifySettingsSender(sender),
+    assertSource:src=>ingress.verifyDiagnosticSource(src),
+    captureScope:src=>ingress.captureDiagnosticScope(src),
+    simulateChatGPT:input=>ingress.simulateChatGPT(input),
+    developerDiagnostics:!state.standard});
+  let issueHost=newIssueHost(),diagnosticsHost=newDiagnosticsHost();
   const handle=(kind,body={},sender=owner)=>{
     const message={protocol:WEB_TASK_PROTOCOL,kind,...body};
-    return issueHost.accepts(message)?issueHost.handle(message,sender):ingress.handle(message,sender);
+    return issueHost.accepts(message)?issueHost.handle(message,sender):
+      diagnosticsHost.accepts(message)?diagnosticsHost.handle(message,sender):
+      ingress.handle(message,sender);
   };
   const admit=(candidateId='fresh-candidate',sender=page)=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'auto-task',persistentAuto:true,
     candidateText:JSON.stringify({protocol:state.v2?'webflow.task.intent.v2':'webflow.task.intent.v1',candidateId,
@@ -830,7 +843,7 @@ function fixture({taskScope=scope}={}){
   };
   return {state,values,sent,page,owner,panel,runs,results,handle,admit,ready,completed,
     get ledger(){return ledger;},get ingress(){return ingress;},
-    restart:({newOwner=false}={})=>{if(newOwner)owner.documentId='replacement-offscreen';ledger=newLedger();ingress=newIngress();issueHost=newIssueHost();},
+    restart:({newOwner=false}={})=>{if(newOwner)owner.documentId='replacement-offscreen';ledger=newLedger();ingress=newIngress();issueHost=newIssueHost();diagnosticsHost=newDiagnosticsHost();},
     get replyChecks(){return replyChecks;},get taskChecks(){return taskChecks;},
     approve:async()=>{await ledger.approveAuto(scope);await ledger.setAutoEnabled(true);}};
 }
@@ -1058,8 +1071,8 @@ test('trusted restarted history reads original legacy ledger without inventing e
   for(const [index,row] of history.entries()){
     const [status,consumed]=cases[index],unknown=consumed||status==='consumed';
     assert.equal(row.requestId,Object.keys(rows)[index]);assert.equal(row.status,status);
-    assert.deepEqual(row.source,source);assert.deepEqual(row.scope,scope);
-    assert.deepEqual(row.candidate,index===0?candidate:undefined);
+    assert.deepEqual(row.source,source);assert.deepEqual(row.scope,{taskId:scope.taskId});
+    assert.equal(row.candidate,undefined);
     assert.deepEqual(row.receipt,{execution:unknown?'unknown':'not-started',release:unknown?'unknown':'not-started',
       delivery:unknown?'unknown':'not-sent',persistence:'not-confirmed',runId:null,resultId:null});
   }

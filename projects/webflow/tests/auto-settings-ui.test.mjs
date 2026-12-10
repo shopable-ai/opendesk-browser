@@ -66,7 +66,8 @@ async function fixture(t,{sheet=false,entry=false,navigation=null,localCodexSett
  let display={hidden:false,data:{toolId:'webflow',enabled:true,preview:false,settingsOpen:false}};
  const providerSettings={settingsSnapshot:()=>settings,updateSettings(){saves++;}};
  const render=()=>React.act(async()=>root.render(sheet
-  ?React.createElement(SharedProviderSettingsSheet,{doc:document,open,providerSettings,webflowAuto:host.api,onClose(){closed++;}})
+  ?React.createElement(SharedProviderSettingsSheet,{doc:document,open,providerSettings,
+    trustedProviderSections:React.createElement(WebflowAutoSettings,{webflowAuto:host.api}),onClose(){closed++;}})
   :entry?React.createElement(React.Fragment,null,
    React.createElement(WebflowAutoControls,{webflowAuto:host.api,display,visible:open,navigation}),
    localCodexSettings&&React.createElement(WebflowLocalCodexSettings,{webflowAuto:host.api,display,
@@ -596,9 +597,9 @@ test('installed Web Flow exposes one real slider; other tools, previews and disa
  await f.setOpen(true);assert.equal(slider().checked,true,'reopening reads the saved Host value');
  const display={hidden:false,data:{toolId:'webflow',enabled:true,preview:false,settingsOpen:false}};
  for(const change of [{toolId:'other'},{enabled:false},{preview:true},{settingsOpen:true}]){
-  await f.setDisplay({...display,data:{...display.data,...change}});assert.equal(slider(),null);
+  await f.setDisplay({...display,data:{...display.data,...change}});assert.equal(slider()?.tagName??null,null);
  }
- await f.setDisplay({...display,hidden:true});assert.equal(slider(),null);
+ await f.setDisplay({...display,hidden:true});assert.equal(slider()?.tagName??null,null);
  await f.setDisplay(display);assert.equal(slider().checked,true);
 });
 
@@ -610,7 +611,7 @@ test('Local Codex opens only from the enabled installed Web Flow settings and a 
  const settings={hidden:false,data:{toolId:'webflow',enabled:true,preview:false,settingsOpen:true}};
  await f.setDisplay(settings);
  assert.equal(f.find(button).textContent,'本机 Codex 设置');
- assert.equal(f.find('webflow-runtime-open'),null);
+ assert.equal(f.find('webflow-runtime-open')?.tagName??null,null);
  await f.click(button);
  assert.deepEqual(opened,[]);
  await f.click(button,true);
@@ -655,7 +656,7 @@ test('runtime details occupy a separate panel; navigation preserves scope drafts
  assert.ok(panel().closest('[hidden]'),'ordinary Escape dismisses the panel');
  const display={hidden:false,data:{toolId:'webflow',enabled:true,preview:false,settingsOpen:false}};
  await f.setDisplay({...display,data:{...display.data,settingsOpen:true}});
- assert.equal(f.find('webflow-runtime-open'),null,'tool settings hide runtime controls');
+ assert.equal(f.find('webflow-runtime-open')?.tagName??null,null,'tool settings hide runtime controls');
  await f.setDisplay(display);
  await f.click('webflow-runtime-open');
  assert.equal(f.find('webflow-auto-args').value,'{"query":"保留草稿","limit":3}',

@@ -11,7 +11,7 @@ import {loadPackagedPageFramework} from '../../libs/page-frameworks/loader.js';
 import {loadBuiltinPageSource,loadPackagedOptionalPageLibraries} from '../../libs/loader.js';
 import {BUILTIN_ABI} from '../../libs/runtime-contract.js';
 import {PAGE_BROWSER_COMPILER} from '../../libs/page-frameworks/contract.js';
-import {builtinIdentity,assertBuiltinIdentity} from '../../libs/identity.js';
+import {builtinIdentity,assertPageBuiltinIdentity} from '../../libs/identity.js';
 import {createDependencyManager} from './dependency-manager.js';
 import {compileLockedPageSource, builtinReadinessSource, pageWantsJquery, pageSelectedPackagedLibraries, pageOptionalLibraryId, pageConsumerSource, PAGE_PREVIEW_RECEIPT_FORMAT, PAGE_ENTRY_FORMATS} from './execution-source.js';
 import {inspectPageSource} from './page-bundle.js';
@@ -534,7 +534,7 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
       ids.length?loadPackagedOptionalPageLibraries(ids,{runtime:api.runtime,fetchImpl}):[],
       readPageFrameResources(candidate.sourceUtf8)
     ]);
-    assertBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(builtinSource));
+    assertPageBuiltinIdentity(candidate.builtinIdentity,builtinIdentity(builtinSource));
     const script=await compileLockedPageSource({sourceUtf8:candidate.sourceUtf8,
       entryFormat:candidate.manifest.entryFormat,entries:resolution.entries,
       importSourceUrl:candidate.manifest.sourceProfile.importSourceUrl,receiptNonce,builtinSource,

@@ -46,6 +46,7 @@ import {createToolDevelopmentControls} from './sidebar-tools/development-control
 import {createNativeAgentHostAdapter} from '../native-agent/host-adapter.js';
 import {AGENT_CONFIG_PROTOCOL} from '../native-agent/protocol.js';
 import {createChatGPTFixedBridgeHost,routeChatGPTBridgeMessage} from '../native-agent/chatgpt-fixed-bridge-host.js';
+import {createWebflowHostControls} from '../../projects/webflow/trusted/AutoSettings.tsx';
 import {CHATGPT_BRIDGE_PROTOCOL} from '../native-agent/chatgpt-bridge-trigger-gate.js';
 import {SIDEPANEL_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATHNAME,APP_DOCUMENT_PATHNAME} from '../tool-document-url.js';
 import {isToolSender} from '../environment.js';
@@ -113,12 +114,12 @@ export function initToolShell(installDevelopment=null,{debugEnabled=false,openAc
     return;
   }
   const foundationClient = createHostClient(chrome, {hostInstanceId});
-  let webflowRefreshHeld=false;
-  const beforeWebflowEffect=()=>{
-    if(webflowRefreshHeld)throw Object.assign(new Error('正在刷新当前对话，请稍候再发起新操作'),{code:'E_BRIDGE_REFRESH_PENDING'});
+  let hostRefreshHeld=false;
+  const beforeHostEffect=()=>{
+    if(hostRefreshHeld)throw Object.assign(new Error('正在刷新当前对话，请稍候再发起新操作'),{code:'E_BRIDGE_REFRESH_PENDING'});
   };
   // The trusted Host shell, not any business View, owns Provider resources.
-  const providerRuntime=createSharedAIProviderRuntime({client:foundationClient,hostInstanceId,beforeRequest:beforeWebflowEffect});
+  const providerRuntime=createSharedAIProviderRuntime({client:foundationClient,hostInstanceId,beforeRequest:beforeHostEffect});
   // React receives only the public settings surface, never configuration() or Provider Lease authority.
   const providerSettings=Object.freeze({
     settingsSnapshot:providerRuntime.settingsSnapshot,
@@ -215,7 +216,7 @@ const nativeConnection=Object.freeze({
   }
 });
 // Create the complete interface before controllers attach their real hosts.
-const webflowAuto=Object.freeze({
+const bridgeController=Object.freeze({
   get diagnosticsAvailable(){
     return hostUrl.pathname===SIDEPANEL_DOCUMENT_PATHNAME&&typeof __OPENDESK_BROWSER_EDITION__!=='undefined'&&
       __OPENDESK_BROWSER_EDITION__==='developer'&&verifiedSidePanel===true&&everydayPresentation();
@@ -223,6 +224,8 @@ const webflowAuto=Object.freeze({
   readBridgeState:()=>fixedPageChatBridge.readBridgeState(),
   readDiagnostics:options=>fixedPageChatBridge.readDiagnostics(options),
   verifyDiagnostics:fence=>fixedPageChatBridge.verifyDiagnostics(fence),
+  exportDiagnostics:()=>fixedPageChatBridge.exportDiagnostics(),
+  clearDiagnostics:()=>fixedPageChatBridge.clearDiagnostics({confirm:options=>sidebarTools.confirmAction(options)}),
   subscribeDiagnostics:listener=>fixedPageChatBridge.subscribeDiagnostics(listener),
   refreshBridge:(value,event)=>fixedPageChatBridge.refreshBridge(value,event),
   subscribeBridgeContext:listener=>fixedPageChatBridge.subscribeBridgeContext(listener),
@@ -237,6 +240,8 @@ const webflowAuto=Object.freeze({
   approveIssueWorkflow:(review,event)=>fixedPageChatBridge.approveIssueWorkflow(review,event),
   revokeIssueWorkflow:event=>fixedPageChatBridge.revokeIssueWorkflow(event)
 });
+const extensionHostControls=createWebflowHostControls(bridgeController);
+const extensionHosts=[extensionHostControls].filter(Boolean);
 // One shared source-pinned path for list actions, detail and historical review.
 const openTrustedUpdateReview=row=>{
     if(shellClosed||!row||row.kind!=='sidebar-tool'||
@@ -281,7 +286,7 @@ const startupMount=hostUrl.pathname===`/${SIDEPANEL_DOCUMENT_PATH}`&&!hasToolLoc
 // default Tasks page out of sight and out of the tab order until then.
 if(startupMount)startupMount.hidden=true;
 extensionList=mountSidebarApp(document,{debugEnabled,developerView,myView,toolView,providerSettings,
-  nativeConnection,localeController,webflowAuto,
+  nativeConnection,localeController,extensionHostControls,
   openNativeSettings:section=>chrome.tabs.create({url:chrome.runtime.getURL('native-agent/settings.html')+
     (section==='local-agent'?'#local-agent':'')}),
   onNavigate:view=>reactNavigationRequest?.(view)??false,
@@ -305,9 +310,9 @@ const fixedPageChatBridge=createChatGPTFixedBridgeHost({api:chrome,client:founda
   host:scriptEditor.host,currentPageTarget,bridgeHostId:hostInstanceId,
   diagnosticRuntimeCurrent:()=>typeof developmentStatus?.runtimeCurrent==='boolean'?developmentStatus.runtimeCurrent:undefined,
   acquireRefresh:()=>{
-    if(webflowRefreshHeld||!providerRuntime.developmentIdle()||!nativeAgentHost.developmentIdle())return null;
-    webflowRefreshHeld=true;
-    return ()=>{webflowRefreshHeld=false;};
+    if(hostRefreshHeld||!providerRuntime.developmentIdle()||!nativeAgentHost.developmentIdle())return null;
+    hostRefreshHeld=true;
+    return ()=>{hostRefreshHeld=false;};
   },
   refreshIdle:()=>providerRuntime.developmentIdle()&&nativeAgentHost.developmentIdle(),
   canRefresh:async()=>{
@@ -349,8 +354,7 @@ chrome.runtime.onMessage.addListener(fixedPageChatBridgeListener);
 let workflowView=null,promptConversation=null,bookmarkDisplayCache=null;
 let currentToolSurface=initialToolSurface(hostUrl.pathname,hasToolLocator);
 const sidebarTools=createSidebarTools({displaySurface:()=>currentToolSurface,
-  workspaceSections:id=>id==='webflow'&&currentToolSurface==='sidebar'&&webflowAuto.diagnosticsAvailable?
-    ['overview','scripts','history']:null,
+  workspaceSections:(id,tool)=>extensionHosts.find(host=>host.toolId===id)?.getWorkspaceSections?.({toolId:id,surface:currentToolSurface,tool})??null,
   onReturnToExtensionList:id=>extensionCenter?.exitAppUse(id),
   validateOwnPageTarget:(id,target)=>resolveAppPageTarget(id,target)!==null,providerRuntime,openAIProviderSettings:()=>extensionList?.openProviderSettings?.(),api:chrome,currentPageTarget,taskWorkbench,foundationClient,runHost:sharedRunHost,localeController,toolLocaleService,view:toolView,
   trustedAIProxyPilot:{enabled:true,version:TRUSTED_AI_PROXY_VERSION,mount:args=>extensionList.mountAIProxyPilot(args)},
@@ -477,7 +481,7 @@ taskWorkbench.connectToolsView((visible,destination)=>{
   return accepted;
 });
 const nativeAgentHost=createNativeAgentHostAdapter({client:foundationClient,host:scriptEditor.host,currentPageTarget,
-  beforeMutation:beforeWebflowEffect});
+  beforeMutation:beforeHostEffect});
 scriptEditor.connectLocalProjects(nativeAgentHost,{onInstalled:({kind,id})=>{
   if(shellClosed)return;
   if(kind==='controller'){
@@ -702,7 +706,7 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
         hasOtherReview:()=>sidebarTools.hasInstallReview()||Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')),
         // The Sheet overlays the existing workspace without disposing editors.
         // A blurred search field or the Developer tab is not an editing lock.
-        canAutoOpen:()=>sidebarTools.canPresentMarketReview(),
+        canAutoOpen:()=>sidebarTools.canPresentMarketReview({allowDraftOverlay:true}),
         openInstalledApp:async identity=>{
           if(shellClosed||!verifiedSidePanel||!sidebarTools.canPresentMarketReview())return false;
           extensionCenter.cancelDetailRestore();

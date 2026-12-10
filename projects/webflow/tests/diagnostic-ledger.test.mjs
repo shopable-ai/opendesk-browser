@@ -124,6 +124,7 @@ test('original approval, readiness, claim and submission evidence stay distinct'
   assert.ok(approved.approvedAt);
   assert.equal(approved.webReady,false);
   assert.equal(approved.consumedAt,undefined);
+  assert.equal(approved.claimAttempted,undefined);
   assert.equal(approved.controllerSubmitted,undefined);
   h.advance(approved.approvalExpiresAt-approved.approvedAt);
   assert.equal((await h.onlyReads(()=>h.read())).row.approvalExpiresAt,approved.approvalExpiresAt);
@@ -136,11 +137,13 @@ test('original approval, readiness, claim and submission evidence stay distinct'
   const {row:claimed}=await h.onlyReads(()=>h.read());
   assert.equal(claimed.status,'consumed');
   assert.ok(claimed.consumedAt);
+  assert.equal(claimed.claimAttempted,undefined);
   assert.equal(claimed.controllerSubmitted,undefined);
   let submitCalls=0;
   await h.ledger.withControllerAdmission(controllerRequest,()=>{submitCalls++;});
   const {row:submitted}=await h.onlyReads(()=>h.read());
-  assert.equal(submitted.controllerSubmitted,true);
+  assert.equal(submitted.claimAttempted,true);
+  assert.equal(submitted.controllerSubmitted,undefined);
   assert.equal(submitted.diagnosticSubmission,undefined);
   assert.equal(submitted.webObservation,undefined);
   assert.equal(submitCalls,1);
@@ -165,7 +168,8 @@ test('the original final guard persists a definite pre-submit rejection and keep
   h.restart();
   const after=await h.onlyReads(()=>h.read());
   assert.equal(after.status,'ok');
-  assert.equal(after.row.controllerSubmitted,true);
+  assert.equal(after.row.claimAttempted,true);
+  assert.equal(after.row.controllerSubmitted,undefined);
   assert.deepEqual(after.row.diagnosticSubmission,{submitted:false,code:'E_WEB_TASK_SOURCE',at:before.verifiedAt});
   assert.equal(after.row.webObservation,undefined);
   assert.equal(submitCalls,0);
@@ -251,7 +255,8 @@ test('a submit callback error is not recorded as a guard rejection',async()=>{
   }),actual=>actual===error);
   const {row}=await h.onlyReads(()=>h.read());
   assert.equal(submitCalls,1);
-  assert.equal(row.controllerSubmitted,true);
+  assert.equal(row.claimAttempted,true);
+  assert.equal(row.controllerSubmitted,undefined);
   assert.equal(row.diagnosticSubmission,undefined);
 });
 
@@ -284,7 +289,8 @@ test('task revocation commits before the original final guard rejection receipt 
   assert.throws(proof.assertCurrent,{code:'E_BRIDGE_DIAGNOSTIC_STALE'});
   assert.equal(submitCalls,0);
   const row=h.local[ledgerKey][requestId];
-  assert.equal(row.controllerSubmitted,true);
+  assert.equal(row.claimAttempted,true);
+  assert.equal(row.controllerSubmitted,undefined);
   assert.deepEqual(row.diagnosticSubmission,{submitted:false,code:'E_WEBFLOW_AUTO_DENIED',at:proof.verifiedAt});
   assert.deepEqual(h.writes.slice(writeStart),[
     {name:'local',keys:[ledgerKey]},
@@ -315,7 +321,8 @@ test('a failed task revocation write leaves the recovery fence and skips the def
   assert.deepEqual(await h.onlyReads(()=>h.read()),pending);
   assert.throws(proof.assertCurrent,{code:'E_BRIDGE_DIAGNOSTIC_STALE'});
   assert.equal(submitCalls,0);
-  assert.equal(h.local[ledgerKey][requestId].controllerSubmitted,true);
+  assert.equal(h.local[ledgerKey][requestId].claimAttempted,true);
+  assert.equal(h.local[ledgerKey][requestId].controllerSubmitted,undefined);
   assert.equal(h.local[ledgerKey][requestId].diagnosticSubmission,undefined);
   assert.deepEqual(h.session[grantsKey],{denied:true,revokedTaskIds:[scope.taskId]});
   h.restart();

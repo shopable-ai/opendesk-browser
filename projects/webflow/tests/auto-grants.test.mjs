@@ -150,7 +150,7 @@ test('source navigation or precise request cancellation during the final save fo
     await h.ledger.reserve({...admitted,mode:'auto',turnKey:admitted.candidate.turnKey,answerKey:admitted.candidate.answerKey});
     let fired=false,starts=0;
     h.onWrite(value=>{
-      if(!fired&&value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.controllerSubmitted){fired=true;
+      if(!fired&&value[CHATGPT_BRIDGE_LEDGER_KEY]?.[admitted.requestId]?.claimAttempted){fired=true;
         void (cancel==='source'?h.ledger.revokeSource(source.tabId):h.ledger.revokeRequest({source,requestId:admitted.requestId}));}
     });
     await assert.rejects(h.ledger.withControllerAdmission(submission(admitted),async()=>{starts++;}),{code:'E_BRIDGE_REVOKED'});

@@ -16,9 +16,11 @@ export const V1_STORE_SCHEMA = Object.freeze({
   entitlements: {subject: ['subject', true]}
 });
 export const V1_STORE_NAMES = Object.freeze(Object.keys(V1_STORE_SCHEMA));
-export const STORE_SCHEMA = Object.freeze({...V1_STORE_SCHEMA,
+export const V2_STORE_SCHEMA = Object.freeze({...V1_STORE_SCHEMA,
   commandJournal: {...V1_STORE_SCHEMA.commandJournal, commandId: [['identity.runId', 'commandId'], true]},
   scriptHeads: {}, scriptRevisions: {}, results: {}, frameworkKV: {}});
+export const V2_STORE_NAMES = Object.freeze(Object.keys(V2_STORE_SCHEMA));
+export const STORE_SCHEMA = Object.freeze({...V2_STORE_SCHEMA, diagnostics: {}});
 export const STORE_NAMES = Object.freeze(Object.keys(STORE_SCHEMA));
 const unopenedTransactions = new WeakSet();
 
@@ -35,10 +37,17 @@ export function storageError(error) {
   return failure;
 }
 
+function schemaForVersion(version) {
+  if (version === 1) return V1_STORE_SCHEMA;
+  if (version === 2) return V2_STORE_SCHEMA;
+  if (version === 3) return STORE_SCHEMA;
+  invariant(false, 'E_VERSION', 'No reviewed migration exists for this database version');
+}
+
 function installSchema(db, upgrade, oldVersion) {
-  invariant(db.version === 1 || db.version === 2, 'E_VERSION', 'No reviewed migration exists for this database version');
-  const schema = db.version === 1 ? V1_STORE_SCHEMA : STORE_SCHEMA;
-  if (oldVersion === 1 && db.version === 2) {
+  invariant(db.version >= 1 && db.version <= 3, 'E_VERSION', 'No reviewed migration exists for this database version');
+  const schema = schemaForVersion(db.version);
+  if (oldVersion === 1 && (db.version === 2 || db.version === 3)) {
     const journal = upgrade.objectStore('commandJournal');
     invariant(journal.indexNames.contains('commandId'), 'E_VERSION', 'Missing legacy command index');
     const index = journal.index('commandId');
@@ -59,7 +68,7 @@ function installSchema(db, upgrade, oldVersion) {
 }
 
 async function validateOpenedSchema(db) {
-  const schema = db.version === 1 ? V1_STORE_SCHEMA : STORE_SCHEMA;
+  const schema = schemaForVersion(db.version);
   const tx = db.transaction(Object.keys(schema), 'readonly');
   const finished = new Promise((resolve, reject) => {tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);});
   let failure;
@@ -191,7 +200,7 @@ function openRequest(factory, name, version, install, backup) {
       try {
         invariant(install, 'E_STORAGE_MISSING', 'The existing installation database is unavailable');
         const apply = () => installSchema(request.result, request.transaction, previousVersion);
-        if (previousVersion === 1 && request.result.version === 2) checkUpgradeBackup(request.result, request.transaction, previousVersion, backup, apply, abort);
+        if (previousVersion >= 1 && previousVersion < request.result.version && request.result.version <= 3) checkUpgradeBackup(request.result, request.transaction, previousVersion, backup, apply, abort);
         else apply();
       } catch (error) { abort(error); }
     };
@@ -221,16 +230,17 @@ export async function openConnection(factory, name, version, {readOnly = false} 
   let migrationBackup, existing;
   try {
     if (readOnly) return {db: await openRequest(factory, name, undefined, false), readOnly: true, migrationError: null, migrationBackup: null};
-    if (version === 2) {
+    if (version >= 2 && version <= 3) {
       try {existing = await openRequest(factory, name, undefined, false);}
       catch (error) {
         // Only the native creation event proves this was a new database.
         // Chrome can fail the probe before delivering any version event.
         if (error.code !== 'E_STORAGE_MISSING') throw error;
       }
-      if (existing?.version === 1) {
+      if (existing && existing.version < version) {
+        const previousVersion = existing.version;
         try {migrationBackup = await captureBackup(existing, {readOnly: true});}
-        catch (error) {existing.close(); error.previousVersion = 1; throw error;}
+        catch (error) {existing.close(); error.previousVersion = previousVersion; throw error;}
         existing.close();
       } else if (existing) existing.close();
     }

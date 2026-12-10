@@ -2,6 +2,7 @@ import * as React from 'react';
 import {flushSync} from 'react-dom';
 
 export type DiagnosticEvent = {
+ eventId?: string; correlationId?: string; producerEpoch?: number; severity?: string;
  time: number; sequence: number; stage: string; status: string; code?: string; evidence: string;
  roundAlias?: string; candidateAlias?: string; requestId?: string; taskId?: string; taskVersion?: string;
 };
@@ -14,6 +15,8 @@ export type DiagnosticRequest = {
 };
 export type DiagnosticSnapshot = {
  fence: string; checkedAt: number;
+ producerEpoch?: number; diagnosticsState?: string; droppedCount?: number;
+ completeness?: string; partial?: boolean;
  probe: {
   state: 'ready' | 'disconnected' | 'not-applicable' | 'unknown'; checkedAt: number;
   sourceAlias?: string; documentAlias?: string; reason?: string; recoveryAllowed?: boolean; recoveryReason?: string;
@@ -26,6 +29,8 @@ type ReadResult<T> = {ok: boolean; data?: T; error?: unknown};
 export type DiagnosticsController = {
  readDiagnostics?: () => Promise<ReadResult<DiagnosticSnapshot>>;
  verifyDiagnostics?: (fence: string) => ReadResult<{validUntil: number}> | Promise<ReadResult<{validUntil: number}>>;
+ clearDiagnostics?: () => Promise<ReadResult<{cleared: boolean}>>;
+ exportDiagnostics?: () => Promise<ReadResult<unknown>>;
  subscribeDiagnostics?: (listener: () => void) => () => void;
  subscribeBridgeContext?: (listener: () => void) => (() => void) | void;
  diagnosticsAvailable?: boolean;
@@ -55,10 +60,15 @@ const receiptState = (value: unknown) => typeof value === 'string' ? token(value
 const timestamp = (value: number | undefined) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const flag = (value: boolean | undefined) => typeof value === 'boolean' ? value : undefined;
 
-function project({checkedAt, probe, events, requests, targetUnavailable}: DiagnosticSnapshot) {
+function project({checkedAt, producerEpoch, diagnosticsState, droppedCount, completeness, partial, probe, events, requests, targetUnavailable}: DiagnosticSnapshot) {
  // Keep the opaque fence and any extra Host response properties out of React state.
  return {
   checkedAt: timestamp(checkedAt)??NaN, targetUnavailable: flag(targetUnavailable),
+  producerEpoch: typeof producerEpoch==='number'&&Number.isSafeInteger(producerEpoch)?producerEpoch:undefined,
+  diagnosticsState: typeof diagnosticsState==='string'?diagnosticsState:undefined,
+  droppedCount: typeof droppedCount==='number'&&Number.isSafeInteger(droppedCount)?droppedCount:undefined,
+  completeness: typeof completeness==='string'?completeness:undefined,
+  partial: flag(partial),
   probe: {
    state: token(probe.state), checkedAt: timestamp(probe.checkedAt)??NaN,
    sourceAlias: diagnosticId(probe.sourceAlias), documentAlias: diagnosticId(probe.documentAlias),
@@ -67,6 +77,9 @@ function project({checkedAt, probe, events, requests, targetUnavailable}: Diagno
    coverageThrough: timestamp(probe.coverageThrough), runtimeCurrent: flag(probe.runtimeCurrent),
   },
   events: events.filter(Boolean).map(event => ({
+   eventId: diagnosticId(event.eventId), correlationId: diagnosticId(event.correlationId),
+   producerEpoch: typeof event.producerEpoch==='number'&&Number.isSafeInteger(event.producerEpoch)?event.producerEpoch:undefined,
+   severity: typeof event.severity==='string'?token(event.severity):undefined,
    time: timestamp(event.time)??NaN, sequence: Number.isSafeInteger(event.sequence)?event.sequence:NaN,
    stage: token(event.stage), status: token(event.status), code: diagnosticCode(event.code), evidence: token(event.evidence),
    roundAlias: diagnosticId(event.roundAlias), candidateAlias: diagnosticId(event.candidateAlias), requestId: diagnosticId(event.requestId),
@@ -276,6 +289,8 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
  const current = intent && view.intent === intent && view.controller === controller ? view : {};
  const display = current.validUntil && Date.now() >= current.validUntil ? {issue: 'range' as const} : current;
  return {...display, refresh: () => life.current?.refresh(),
+  clear: controller?.clearDiagnostics ? () => controller.clearDiagnostics!() : undefined,
+  exportFull: controller?.exportDiagnostics ? () => controller.exportDiagnostics!() : undefined,
   canQueryOriginal: (id: string) => life.current?.canQuery(id) === true,
   canUseSnapshot: (snapshot: NonNullable<View['snapshot']>) => life.current?.canUseSnapshot(snapshot) === true};
 }

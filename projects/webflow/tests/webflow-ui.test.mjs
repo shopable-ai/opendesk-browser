@@ -16,25 +16,23 @@ const config=JSON.parse(readFileSync(resolve(project,'tool.config.json'),'utf8')
 const sandbox={};
 vm.runInNewContext(modelCode,sandbox,{filename:'model.js',timeout:3000});
 const M=sandbox.OpenDeskWebFlowModel;
-const base=(id='baidu.search.top3')=>({...config.delegatedTasks.find(p=>p.taskId===id),
+const base=(id='baidu.search.top3')=>({
+  taskId:id,version:id.startsWith('baidu')?'1.1.5':'1.0.7',
+  manifestHash:(id.startsWith('baidu')?'f4':'16').padEnd(64,'a'),
+  contentHash:(id.startsWith('baidu')?'2b':'3a').padEnd(64,'b'),
   title:id,site:id.startsWith('baidu')?'https://www.baidu.com':'https://www.google.com',
   state:'available'});
 
-test('app declares one isolated v2 package, reviewed pins and original SDK only',()=>{
+test('app declares one isolated v2 package with tasks.list dynamic capability and original SDK only',()=>{
   assert.equal(config.format,'opendesk.sidebar-tool.v2');
   assert.equal(config.id,'webflow');
+  assert.equal(config.version,'1.1.6');
   assert.equal(config.uiRuntime,'opendesk.react-ui.v1');
-  assert.deepEqual(config.capabilities,['storage.local','currentPage.read','tasks.open','tasks.run','network']);
+  assert.deepEqual(config.capabilities,['storage.local','currentPage.read','tasks.open','tasks.list','tasks.run','network']);
+  assert.equal(config.delegatedTasks,undefined);
   assert.ok(uiCode.includes("request('browser.network.request'"));
-  assert.equal(config.delegatedTasks.length,2);
-  assert.equal(new Set(config.delegatedTasks.map(x=>x.taskId)).size,2);
-  for(const item of config.delegatedTasks){
-    assert.match(item.contentHash,/^[a-f0-9]{64}$/);
-    assert.match(item.manifestHash,/^[a-f0-9]{64}$/);
-    assert.ok(uiCode.includes(item.taskId));
-    assert.ok(uiCode.includes(item.version));
-    assert.ok(uiCode.includes(item.contentHash));
-  }
+  assert.ok(uiCode.includes("request('tasks.list'"));
+  assert.ok(!uiCode.includes('const PINNED='));
   assert.ok(!uiCode.includes('chrome.storage'));
   assert.ok(!uiCode.includes('browser.runtime'));
   assert.ok(!uiCode.includes('document.querySelector('));
@@ -112,7 +110,8 @@ test('v2 package preserves reviewed scripts and pins without a sandbox runner',(
   assert.equal(tool.js,uiCode,'packaged JavaScript must be the exact reviewed UI source');
   assert.equal(tool.uiRuntime,'opendesk.react-ui.v1');
   assert.deepEqual(tool.scripts.map(asset=>asset.name),config.files.dependencies);
-  assert.deepEqual(tool.delegatedTasks,config.delegatedTasks);
+  assert.equal(tool.delegatedTasks,undefined);
+  assert.ok(tool.capabilities.includes('tasks.list'));
   assert.ok(tool.js.includes('tasks.configure'));
   assert.ok(!tool.js.includes('tasks.start'));
   assert.ok(tool.css.includes('.wf-app'));
@@ -126,18 +125,27 @@ test('consumer keeps reviewed dependencies and delegates new runs to trusted con
   assert.ok(!uiCode.includes('wf-query'));
 });
 
-test('current delegated consumers match verified search packages and their strict optional visibility Schema',async()=>{
- for(const pin of config.delegatedTasks){
-  const pkg=await verifyTaskPackage(readReviewedSearchTask(pin));
-  assert.equal(pin.version,pkg.manifest.version);
-  assert.equal(pin.manifestHash,pkg.manifestHash);
-  assert.equal(pin.contentHash,pkg.manifest.program.sourceHash);
-  assert.ok(uiCode.includes(pin.manifestHash));
-  const args={query:'OpenDesk',limit:3},schema=pkg.manifest.paramsSchema;
-  assert.equal(validateTaskParams(schema,args).showExecutionTab,true);
-  for(const visibility of [true,false])assert.deepEqual(validateTaskParams(schema,{...args,showExecutionTab:visibility}),{...args,showExecutionTab:visibility});
-  for(const visibility of ['false',0,1,null])assert.throws(()=>validateTaskParams(schema,{...args,showExecutionTab:visibility}),{code:'E_PARAMS'});
-  assert.throws(()=>validateTaskParams(schema,{...args,unknown:true}),{code:'E_SCHEMA'});
+test('builtin search packages stay Schema-verified and sandbox UI delegates dynamically without hardcoded pins',async()=>{
+ assert.equal(config.delegatedTasks,undefined);
+ assert.ok(!uiCode.includes('const PINNED='));
+ const searchFixtures=[
+  REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId==='baidu.search.top3'&&row.version==='1.1.5'),
+  BUILTIN_TASK_RELEASES.find(row=>row.taskId==='google.search.top3')
+ ];
+ for(const release of searchFixtures){
+  assert.ok(release);
+  const pkg=await verifyTaskPackage(readReviewedSearchTask({...release,contentHash:release.sourceHash}));
+  assert.equal(release.version,pkg.manifest.version);
+  assert.equal(release.manifestHash,pkg.manifestHash);
+  assert.equal(release.sourceHash,pkg.manifest.program.sourceHash);
+  const schema=pkg.manifest.paramsSchema;
+  if(schema.properties?.query&&schema.properties?.showExecutionTab){
+   const args={query:'OpenDesk',limit:3};
+   assert.equal(validateTaskParams(schema,args).showExecutionTab,true);
+   for(const visibility of [true,false])assert.deepEqual(validateTaskParams(schema,{...args,showExecutionTab:visibility}),{...args,showExecutionTab:visibility});
+   for(const visibility of ['false',0,1,null])assert.throws(()=>validateTaskParams(schema,{...args,showExecutionTab:visibility}),{code:'E_PARAMS'});
+   assert.throws(()=>validateTaskParams(schema,{...args,unknown:true}),{code:'E_SCHEMA'});
+  }
  }
 });
 
@@ -162,32 +170,20 @@ test('manifest metadata supplies arbitrary parameter counts without manufacturin
 });
 
 
-test('fixed script pins follow the explicit compatibility policy and exact reviewed releases',()=>{
-  const baidu=config.delegatedTasks.find(row=>row.taskId==='baidu.search.top3');
-  const google=config.delegatedTasks.find(row=>row.taskId==='google.search.top3');
-  assert.deepEqual(config.delegatedTasks.map(row=>row.taskId).sort(),['baidu.search.top3','google.search.top3']);
-  assert.equal(config.delegatedTasks.some(row=>row.taskId==='chatgpt.conversation.create'),false,
-    'ChatGPT create is an internal workflow dependency, not a directly delegated script');
-  const googleDefault=BUILTIN_TASK_RELEASES.find(row=>row.taskId==='google.search.top3');
-  assert.ok(googleDefault);
-  assert.deepEqual({taskId:google.taskId,version:google.version,manifestHash:google.manifestHash,contentHash:google.contentHash},
-    {taskId:googleDefault.taskId,version:googleDefault.version,manifestHash:googleDefault.manifestHash,contentHash:googleDefault.sourceHash});
-  // Keep Baidu 1.1.5 until the live installed generation is re-read; do not silently advance it to default 1.1.6.
-  const baiduLegacy=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId==='baidu.search.top3'&&row.version==='1.1.5');
-  const baiduDefault=BUILTIN_TASK_RELEASES.find(row=>row.taskId==='baidu.search.top3');
-  assert.ok(baiduLegacy&&baiduDefault);
-  assert.equal(baidu.version,'1.1.5');
-  assert.equal(baidu.manifestHash,baiduLegacy.manifestHash);
-  assert.equal(baidu.contentHash,baiduLegacy.sourceHash);
-  assert.equal(baiduDefault.version,'1.1.6');
+test('dynamic catalog releases decouple hardcoded script versions from webflow UI',()=>{
+  assert.equal(config.delegatedTasks,undefined);
+  assert.ok(config.capabilities.includes('tasks.list'));
+  assert.ok(config.capabilities.includes('tasks.run'));
+  assert.ok(config.capabilities.includes('tasks.open'));
+  assert.ok(BUILTIN_TASK_RELEASES.some(row=>row.taskId==='google.search.top3'));
+  assert.ok(BUILTIN_TASK_RELEASES.some(row=>row.taskId==='baidu.search.top3'&&row.version==='1.1.6'));
 });
 
-test('scripts page explains the internal ChatGPT dependency without granting direct execution or inventing install state',()=>{
-  assert.ok(uiCode.includes('工作流依赖（非可直接运行脚本）'));
-  assert.ok(uiCode.includes('chatgpt.conversation.create'));
-  assert.ok(uiCode.includes('R12.1 固定兼容版本 0.2.2'));
-  assert.ok(uiCode.includes('本页不读取此 Task 的安装身份'));
-  assert.ok(uiCode.includes('逐候选由原 Task Authority 审阅'));
-  assert.ok(uiCode.includes('尚未完成真实执行接线'));
-  assert.equal(config.delegatedTasks.some(row=>row.taskId==='chatgpt.conversation.create'),false);
+test('scripts page explains dynamic ChatGPT capability declaration without hardcoded version lock',()=>{
+  assert.ok(uiCode.includes('工作流协调依赖（由 SW Coordinator 与 Authority 核验）'));
+  assert.ok(uiCode.includes('ChatGPT 跨会话能力（0.2.x / 0.3.0）'));
+  assert.ok(uiCode.includes('OneShotRequestPermit'));
+  assert.ok(uiCode.includes('8192 UTF-8'));
+  assert.ok(!uiCode.includes('R12.1 固定兼容版本 0.2.2'));
+  assert.equal(config.delegatedTasks,undefined);
 });

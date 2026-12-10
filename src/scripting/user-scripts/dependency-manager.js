@@ -2,7 +2,7 @@ const DEPENDENCY_STORE="frameworkKV";
 import {parseUserScriptDependencies, assessUserScriptExecution, assertUserScriptExecutable} from './dependency-metadata.js';
 import {loadPackagedJquery,JQUERY_371} from './packaged-dependencies.js';
 import {loadBuiltinPageSource} from '../../libs/loader.js';
-import {builtinIdentity,assertBuiltinIdentity} from '../../libs/identity.js';
+import {builtinIdentity,assertPageBuiltinIdentity} from '../../libs/identity.js';
 import {resolvePageProgramRules} from './page-program-rules.js';
 import {createPageComponentDependencyMethods} from './page-component-dependencies.js';
 import {parseControllerClassicDependencies} from './controller-classic.js';
@@ -655,7 +655,7 @@ export function createDependencyManager({api,storage,assertHost,fetchImpl=global
         await pageRow(old,host.namespace);
         ensure(old.manifestHash===manifestHash && old.sourceUtf8===request.sourceUtf8&&
           same(old.authoring,authoring),'E_REQUEST_CONFLICT');
-        assertBuiltinIdentity(old.builtinIdentity,environment);
+        assertPageBuiltinIdentity(old.builtinIdentity,environment);
         checkPermissionEpoch();
         return pageView(old);
       }

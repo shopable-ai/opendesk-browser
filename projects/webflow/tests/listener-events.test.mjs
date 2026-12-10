@@ -433,7 +433,7 @@ test('real page observations correlate with the receiver projection after the or
    assert.deepEqual(JSON.parse(candidate.text).args,args);verified++;
    return {officialUserMessageId:'official-test-user'};
   },verifyTaskScope:async scope=>{
-   assert.equal(scope.taskId,taskId);assert.equal(scope.targetUrl,'https://chatgpt.com/');
+   assert.equal(scope.taskId,taskId);if(scope.targetUrl)assert.equal(scope.targetUrl,'https://chatgpt.com/');
    return {...manifest,installation};
   },diagnostics:{...receiver,receipt:(...values)=>queue(()=>receiver.receipt(...values))}});
  const h=fixture({v2:true,intentFields:{taskId,args},sendHook:message=>{

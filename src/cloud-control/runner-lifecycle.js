@@ -59,10 +59,31 @@ export function createCloudRunnerLifecycle({api=globalThis.chrome,locks=globalTh
       return {state:'closed'};
     },{locks});
   }
+  async function forceCloseNow({broker,expectedDocumentId}={}){
+    if(typeof broker?.storage?.transaction!=='function')throw Error('E_CLOUD_RUNNER_CONTRACT');
+    if(typeof expectedDocumentId!=='string'||!expectedDocumentId)return {state:'invalid-document-id',closed:false};
+    return withRunAdmissionLock(async()=>{
+      const documentUrl=api.runtime.getURL(CLOUD_RUNNER_DOCUMENT_PATH);
+      const contexts=await api.runtime.getContexts({});
+      if(!Array.isArray(contexts))throw Error('E_CLOUD_RUNNER_CONTEXT');
+      const match=contexts.find(context=>context?.documentId===expectedDocumentId);
+      if(!match)return {state:'absent',closed:false};
+      // Never close SIDE_PANEL, TAB, or non-cloud-runner hosts via offscreen.closeDocument().
+      if(match.contextType!=='OFFSCREEN_DOCUMENT'||match.documentUrl!==documentUrl)
+        return {state:'non-offscreen',closed:false,contextType:match.contextType??null};
+      await api.offscreen.closeDocument();
+      return {state:'closed',closed:true};
+    },{locks});
+  }
+  function forceCloseStalledDocument(options){
+    const operation=queue.catch(()=>{}).then(()=>forceCloseNow(options));
+    queue=operation;
+    return operation;
+  }
   function reconcile(broker){
     const operation=queue.catch(()=>{}).then(()=>reconcileNow(broker));
     queue=operation;
     return operation;
   }
-  return Object.freeze({reconcile});
+  return Object.freeze({reconcile,forceCloseStalledDocument});
 }

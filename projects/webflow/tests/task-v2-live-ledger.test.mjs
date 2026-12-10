@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createChatGPTBridgeTriggerLedger,CHATGPT_BRIDGE_LEDGER_KEY} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {CHATGPT_TASK_PROFILE} from '../../../src/page-events/web-task-contract.js';
 import {BUILTIN_TASK_RELEASES,REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
+import release020 from '../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.0.opendesk-task.json' with {type:'json'};
 import {encodeValue} from '../../../src/platform/page-port/codec.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
 import {WEBFLOW_AUTO_GRANTS_KEY} from '../src/auto-grants.js';
@@ -174,7 +175,8 @@ test('one V2 approval enters the original Controller exactly once; UNKNOWN and r
   await assert.rejects(h.ledger.withControllerAdmission(admission(request),async()=>{starts++;},verify),
     {code:'E_BRIDGE_REPLAY'});
   assert.equal(starts,1);
-  assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][request.requestId].controllerSubmitted,true);
+  assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][request.requestId].claimAttempted,true);
+  assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][request.requestId].controllerSubmitted,undefined);
   await h.ledger.revokeRequest({source,requestId:request.requestId});
   await assert.rejects(h.ledger.assertV2WebTaskGrant({requestId:request.requestId,source,scope,
     grantId:claimed.autoGrantId,epoch:claimed.autoEpoch}),{code:'E_WEBFLOW_V2_DENIED'});
@@ -182,20 +184,18 @@ test('one V2 approval enters the original Controller exactly once; UNKNOWN and r
 
 test('V2 refuses a changed approved target, stale page identity, and unsupported dynamic task',async()=>{
   const h=harness(),candidate=candidateFor(5),request=await h.admit(candidate);
-  assert.throws(()=>h.ledger.approveV2Pending({source,requestId:request.requestId,candidate,
+  await assert.rejects(h.ledger.approveV2Pending({source,requestId:request.requestId,candidate,
     scope:{...scope,targetUrl:'https://www.google.com/'}}),{code:'E_WEBFLOW_V2_DENIED'});
   await assert.rejects(h.ledger.approveV2Pending({source:{...source,documentId:'different'},requestId:request.requestId,candidate,
     scope}),{code:'E_WEBFLOW_V2_DENIED'});
-  // The pinned ChatGPT draft Task is now a reviewed fixed target. An
-  // unrelated dynamic Gemini Task must still be rejected before Controller.
   const dynamic={candidateId:'wf-v2-test-dynamic-1',turnKey:'turn-dynamic',answerKey:'answer-dynamic',
     text:JSON.stringify({protocol:'webflow.task.intent.v2',candidateId:'wf-v2-test-dynamic-1',
       taskId:'gemini.conversation.create',args:{send:false}})};
   assert.throws(()=>h.ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,
-    ...scope,taskId:'gemini.conversation.create',
+    ...scope,taskId:'gemini.conversation.create',targetUrl:'https://dynamic.example/subpath',
     installation:{...scope.installation,scriptId:`task:gemini.conversation.create:${pin.version}`},
     candidate:dynamic,allowPending:true}),{
-    code:'E_WEBFLOW_TARGET_UNBOUND'});
+    code:'E_WEBFLOW_V2_DENIED'});
 });
 
 test('ChatGPT omitted send is persistently bound as false before one-use V2 approval',async()=>{
@@ -212,15 +212,15 @@ test('ChatGPT omitted send is persistently bound as false before one-use V2 appr
       taskId:'chatgpt.conversation.create',args:{prompt:'Prepare this B draft'}})};
   const h=harness();
   const admitted=await h.ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,
-    ...draftScope,candidate,allowPending:true});
+    ...draftScope,manifest:release020.manifest,candidate,allowPending:true});
   assert.equal(admitted.pendingApproval,true);
   assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].scope.args.send,false);
   const reviewed=await h.ledger.approveV2Pending({source,requestId:admitted.requestId,candidate,
-    scope:draftScope});
+    scope:draftScope,manifest:release020.manifest});
   assert.equal(reviewed.approved,true);
   h.restart();
   await assert.rejects(h.ledger.approveV2Pending({source,requestId:admitted.requestId,candidate,
-    scope:draftScope}),{code:'E_WEBFLOW_V2_DENIED'});
+    scope:draftScope,manifest:release020.manifest}),{code:'E_WEBFLOW_V2_DENIED'});
 });
 
 test('E15 approval requires the live revision from the same pending card',async()=>{
@@ -303,8 +303,8 @@ test('E15 writes only the exact original request and cannot arm it, including af
     const approved=await approveOnce(h,request,candidate,{cardRevision});
     const rows=h.state[CHATGPT_BRIDGE_LEDGER_KEY],row=rows[request.requestId];
     assert.deepEqual(approved,{requestId:request.requestId,approved:true,protocol:'webflow.task.intent.v2',
-      grantId:row.autoGrantId,epoch:settings?.epoch??0,expiresAt:h.now+120000});
-    assert.deepEqual(row.v2Authorization,{kind:'draft-once',grantId:approved.grantId,epoch:approved.epoch,approvedAt:h.now});
+      grantId:row.autoGrantId,permitId:row.autoGrantId,epoch:0,expiresAt:h.now+120000});
+    assert.deepEqual(row.v2Authorization,{kind:'draft-once',grantId:approved.grantId,permitId:approved.grantId,epoch:approved.epoch,approvedAt:h.now});
     assert.deepEqual(row.scope,onceScope);
     assert.equal(row.status,'approved');
     assert.equal(row.webReady,false);
@@ -355,15 +355,25 @@ test('E15 rejects stale, prearmed, expired, ambiguous and mismatched pending req
   await assert.rejects(markOnce(h,prearmedRequest,prearmed),deny);
 });
 
-test('E15 a permit cannot survive a later pause and restart or revive on re-enable',async()=>{
-  const h=harness(),candidate=onceCandidate(111),request=await h.admit(candidate,onceScope);
+test('E15 OneShotRequestPermit stays independent of AutoSettings pause/restart and rejects source/anchor/revocation drift',async()=>{
+  const h=harness(),candidate=onceCandidate(111);
+  const request=await h.ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,...structuredClone(onceScope),
+    candidate,originalAAnchorMessageId:'official-anchor-a-111',allowPending:true});
   const {grantId,epoch}=await approveMarkedOnce(h,request,candidate);
   const permit={requestId:request.requestId,source,scope:onceScope,grantId,epoch};
   await h.ledger.setAutoEnabled(false);
   h.restart();
-  await assert.rejects(h.ledger.assertV2WebTaskGrant(permit),{code:'E_WEBFLOW_V2_DENIED'});
+  assert.deepEqual(await h.ledger.assertV2WebTaskGrant(permit),{allowed:true});
   await h.ledger.setAutoEnabled(true);
   h.restart();
+  assert.deepEqual(await h.ledger.assertV2WebTaskGrant(permit),{allowed:true});
+  // SPA /c/ route change (sourceUrl drift) or anchor drift rejects.
+  await assert.rejects(h.ledger.assertV2WebTaskGrant({...permit,
+    source:{...source,url:'https://chatgpt.com/c/another-conversation-route'}}),{code:'E_WEBFLOW_V2_DENIED'});
+  h.state[CHATGPT_BRIDGE_LEDGER_KEY][request.requestId].originalAAnchorMessageId='tampered-anchor-000';
+  await assert.rejects(h.ledger.assertV2WebTaskGrant(permit),{code:'E_WEBFLOW_V2_DENIED'});
+  h.state[CHATGPT_BRIDGE_LEDGER_KEY][request.requestId].originalAAnchorMessageId='official-anchor-a-111';
+  await h.ledger.revokeRequest({source,requestId:request.requestId});
   await assert.rejects(h.ledger.assertV2WebTaskGrant(permit),{code:'E_WEBFLOW_V2_DENIED'});
 });
 
@@ -388,25 +398,24 @@ test('E15 respects the original deadline, policy changes and recovery markers ac
     grantId:approved.grantId,epoch:approved.epoch}),{code:'E_WEBFLOW_V2_DENIED'});
 
   const fresh=onceCandidate(109),freshRequest=await h.admit(fresh,onceScope);
-  const oldRevision=h.ledger.captureAutoPolicyEpoch();
+  const deny={code:'E_WEBFLOW_V2_DENIED'};
+  // Pausing or changing AutoSettings must not touch or block OneShotRequestPermit.
   await h.ledger.setAutoEnabled(false);
   assert.equal(h.session[WEBFLOW_AUTO_GRANTS_KEY],null);
   h.restart();
-  const writes=structuredClone(h.writes),deny={code:'E_WEBFLOW_V2_DENIED'};
-  await assert.rejects(markOnce(h,freshRequest,fresh),deny);
-  assert.deepEqual(h.writes,writes);
-  await h.ledger.setAutoEnabled(true);
-  await assert.rejects(approveMarkedOnce(h,freshRequest,fresh,{expectedPolicyRevision:oldRevision}),deny);
   h.session[WEBFLOW_AUTO_GRANTS_KEY]={denied:true,revokedTaskIds:[]};
   h.restart();
+  const autoIndependentWrites=structuredClone(h.writes);
+  assert.deepEqual(Object.keys(await markOnce(h,freshRequest,fresh)).sort(),['cardRevision','requestId']);
+  assert.deepEqual(h.writes,{local:[...autoIndependentWrites.local,CHATGPT_BRIDGE_LEDGER_KEY],session:autoIndependentWrites.session});
+  // Pending Bridge revocation fence blocks markOnce without new writes.
+  const second=onceCandidate(199),secondRequest=await h.admit(second,onceScope,{...source,documentId:'doc-199'});
   const recoveryWrites=structuredClone(h.writes);
-  await assert.rejects(markOnce(h,freshRequest,fresh),deny);
-  delete h.session[WEBFLOW_AUTO_GRANTS_KEY];
   h.session[CHATGPT_BRIDGE_LEDGER_KEY]={revocationFence:1,all:false,tabIds:[],
-    requests:[{requestId:freshRequest.requestId,source}]};
-  await assert.rejects(markOnce(h,freshRequest,fresh),deny);
+    requests:[{requestId:secondRequest.requestId,source:{...source,documentId:'doc-199'}}]};
+  await assert.rejects(markOnce(h,secondRequest,second,{source:{...source,documentId:'doc-199'}}),deny);
   assert.deepEqual(h.writes,recoveryWrites);
-  assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][freshRequest.requestId].status,'prepared');
+  assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][secondRequest.requestId].status,'prepared');
 });
 
 test('E15 ambiguous readback and loss of the live fence leave a durable but unarmed permit',async()=>{
@@ -510,7 +519,7 @@ test('E15 expired, restarted or ambiguously armed handoffs yield no runnable cla
     await dispatchOnce(h,permit,message=>{directed=message;});
     if(stop==='expiry')h.advance(permit.expiresAt-h.now);
     if(stop==='restart')h.restart();
-    if(stop==='policy')await h.ledger.setAutoEnabled(false);
+    if(stop==='policy')await h.ledger.revokeRequest({source,requestId:request.requestId});
     const row=()=>h.state[CHATGPT_BRIDGE_LEDGER_KEY][request.requestId];
     h.readLocal=(value,key)=>{
       if(key!==CHATGPT_BRIDGE_LEDGER_KEY||!row().webReady)return value;
@@ -519,7 +528,7 @@ test('E15 expired, restarted or ambiguously armed handoffs yield no runnable cla
       return value;
     };
     const codes={expiry:'E_BRIDGE_TIMEOUT',restart:'E_BRIDGE_REPLAY',readback:'E_WEBFLOW_AUTO_UNKNOWN',
-      'deadline-during-write':'E_BRIDGE_TIMEOUT',policy:'E_WEBFLOW_V2_DENIED'};
+      'deadline-during-write':'E_BRIDGE_TIMEOUT',policy:'E_BRIDGE_REPLAY'};
     await assert.rejects(armOnce(h,directed),{code:codes[stop]});
     h.readLocal=value=>value;
     assert.equal(row().webReady,['readback','deadline-during-write'].includes(stop));

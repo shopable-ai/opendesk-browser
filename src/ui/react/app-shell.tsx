@@ -14,7 +14,6 @@ import {SharedProviderSettingsSheet} from './components/provider-settings.tsx';
 import {ToolHost} from './tabs/tool-host.tsx';
 import {NotificationViewport} from './components/notifications.tsx';
 import {useUpdateNoticeController} from './components/update-notice.tsx';
-import {WebflowAutoControls,WebflowLocalCodexSettings} from '../../../projects/webflow/trusted/AutoSettings.tsx';
 import {DebugPage} from './tabs/debug.tsx';
 
 const emptyToolSnapshot={fields:{}};
@@ -26,7 +25,7 @@ export function SidebarAppShell({
   activeTab='tasks',pageSurface='sidebar',debugEnabled=false,appDebugEnabled=false,onNavigate=()=>{},
   onStopAppDebug=()=>{},onOpenUpdateReview=()=>false,
   extensionProps={},cloudModel={},cloudRequestsModel={},cloudSetupModel={},cloudPageModel={},
-  developerView,myView,myAgent=null,toolView=null,workflowController=null,providerSettings=null,webflowAuto=null,
+  developerView,myView,myAgent=null,toolView=null,workflowController=null,providerSettings=null,extensionHostControls=null,
   providerSettingsOpen=false,onOpenProviderSettings=()=>{},onCloseProviderSettings=()=>{},
   onOpenNativeSettings=null,nativeConnection=null,
   debugModel={},debugActions={},development=null,
@@ -92,15 +91,16 @@ export function SidebarAppShell({
   const isPanelPreview=appDebugEnabled&&toolSnapshot.fields['sidebar-tool-readonly-banner']?.hidden===false;
   const localeOpen=Boolean(extensionProps.toolbarModel?.localeManager);
   const toolDisplay=toolSnapshot.fields['sidebar-tool-display'];
-  const webflowControlsVisible=activeTab==='tools'&&!isPanelPreview&&!localeOpen&&!providerSettingsOpen;
+  const hostControlsVisible=activeTab==='tools'&&!isPanelPreview&&!localeOpen&&!providerSettingsOpen;
   const section=toolSnapshot.fields['sidebar-tool-header-actions']?.data;
-  const sectionOwner=webflowControlsVisible&&toolDisplay?.data?.toolId==='webflow'&&section?.sectionOwner||null;
+  const sectionOwner=hostControlsVisible&&(!extensionHostControls?.toolId||toolDisplay?.data?.toolId===extensionHostControls.toolId)&&section?.sectionOwner||null;
   const [diagnosticOwner,setDiagnosticOwner]=React.useState(null);
   React.useEffect(()=>{
     if(diagnosticOwner!==sectionOwner)setDiagnosticOwner(null);
   },[sectionOwner,diagnosticOwner]);
   const diagnosticsSelected=Boolean(sectionOwner&&diagnosticOwner===sectionOwner);
-  const webflowNavigation=sectionOwner&&(section.section||diagnosticsSelected)&&webflowAuto?.diagnosticsAvailable?{
+  const diagnosticsController=extensionHostControls?.diagnostics??null;
+  const hostNavigation=sectionOwner&&(section.section||diagnosticsSelected)&&diagnosticsController?.diagnosticsAvailable?{
     selected:diagnosticsSelected?'diagnostics':section.section,
     blocked:section.sectionBlocked,
     select(key:string){
@@ -110,8 +110,9 @@ export function SidebarAppShell({
       if(key!==section.section)toolView.dispatch('sidebar-tool-header-actions','activate',{actionId:key,scope:section.scope});
     }
   }:null;
-  const webflowSettings=<WebflowLocalCodexSettings webflowAuto={webflowAuto} display={toolDisplay}
-    visible={pageSurface==='app'||webflowControlsVisible} onOpenNativeSettings={onOpenNativeSettings}/>;
+  const hostSettings=extensionHostControls?.renderSettingsControls?.({display:toolDisplay,
+    visible:pageSurface==='app'||hostControlsVisible,onOpenNativeSettings})??null;
+  const tabPrefix=extensionHostControls?.navigationTabIdPrefix??'workspace-tab-';
   const siteAccess=developerSnapshot.fields['site-access-status'];
   const siteGrant=developerSnapshot.fields['site-access-grant'];
   // Page/React/Vue previews retain Stop authority outside Controller RunHost.
@@ -127,7 +128,7 @@ export function SidebarAppShell({
     <div id="workbench-tools" className="od-page" data-workbench-page="tools">
       <section id="sidebar-tools" className="sidebar-tools" aria-label="当前已安装应用">
         {toolView&&<ToolHost view={toolView} active showListBack={false}
-          trustedSettingsControls={webflowSettings}/>}
+          trustedSettingsControls={hostSettings}/>}
       </section>
     </div>
   </main></>;
@@ -170,11 +171,11 @@ export function SidebarAppShell({
             </section>
           </div>
           {toolView&&<ToolHost view={toolView} renderNotifications={false} concealed={activeTab==='tools'&&(isPanelPreview||localeOpen)}
-            workspaceTab={webflowNavigation&&toolDisplay?.data?.settingsOpen!==true?{
-              hidden:diagnosticsSelected,labelledBy:section.section?'webflow-tab-'+section.section:null}:null}
-            trustedControls={<WebflowAutoControls webflowAuto={webflowAuto} noticeView={toolView}
-              display={toolDisplay} visible={webflowControlsVisible} navigation={webflowNavigation}/>}
-            trustedSettingsControls={webflowSettings}
+            workspaceTab={hostNavigation&&toolDisplay?.data?.settingsOpen!==true?{
+              hidden:diagnosticsSelected,labelledBy:section.section?tabPrefix+section.section:null}:null}
+            trustedControls={extensionHostControls?.renderControls?.({noticeView:toolView,
+              display:toolDisplay,visible:hostControlsVisible,navigation:hostNavigation})??null}
+            trustedSettingsControls={hostSettings}
             debugPreview={activeTab==='app-debug'&&isPanelPreview} onStopDebug={onStopAppDebug} locale={uiLocale}
             active={activeTab==='tools'||activeTab==='app-debug'}/>}
         </section>
@@ -193,7 +194,8 @@ export function SidebarAppShell({
         hidden={activeTab!=='debug'}/>}
     </main>
     <MyAgentDock agent={myAgent} active={activeTab==='tasks'} onOpenSettings={onOpenProviderSettings}/>
-    {providerSettings&&<SharedProviderSettingsSheet providerSettings={providerSettings} webflowAuto={webflowAuto}
+    {providerSettings&&<SharedProviderSettingsSheet providerSettings={providerSettings}
+      trustedProviderSections={extensionHostControls?.renderProviderSections?.()??null}
       onOpenNativeSettings={onOpenNativeSettings} nativeConnection={nativeConnection}
       open={providerSettingsOpen} onClose={onCloseProviderSettings}/>}
     <footer id="workspace-dock" className="workspace-dock" hidden={runDock.hidden&&!developerCanStop} data-stop-only={String(runDock.stopOnly||developerCanStop&&activeTab!=='develop')}>

@@ -4,10 +4,9 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {build} from 'esbuild';
 import {createHash} from 'node:crypto';
-import {readReviewedSearchTask} from './fixtures/reviewed-search-tasks.mjs';
+import {REVIEWED_SEARCH_TASK_PINS,readReviewedSearchTask} from './fixtures/reviewed-search-tasks.mjs';
 const project=new URL('../',import.meta.url);
-const config=JSON.parse(await readFile(new URL('tool.config.json',project),'utf8'));
-const taskPackages=new Map(config.delegatedTasks.map(pin=>[pin.taskId,readReviewedSearchTask(pin)]));
+const taskPackages=new Map(REVIEWED_SEARCH_TASK_PINS.map(pin=>[pin.taskId,readReviewedSearchTask(pin)]));
 const files={'/model.js':'model.js','/md-workflow.js':'md-workflow.js','/main.js':'main.js','/style.css':'style.css'};
 const sources=new Map(await Promise.all(Object.entries(files).map(async([route,file])=>
  [route,await readFile(new URL('src/ui/'+file,project))])));
@@ -64,7 +63,7 @@ const server=createServer(async(req,res)=>{
   if(req.url==='/control/configure-busy'&&req.method==='POST'){configureBusy=true;json({});return;}
   if(req.url==='/control/runtime-stale'&&req.method==='POST'){runtimeCurrent=false;json({});return;}
   if(req.url==='/control/pending-unknown'&&req.method==='POST'){
-   const pin=config.delegatedTasks[0];
+   const pin=REVIEWED_SEARCH_TASK_PINS[0];
    store.set('webflow.pending.v1',{clientRequestId:'webflow:fixture-original-never-replay',
     taskId:pin.taskId,version:pin.version,task:{...pin,installationId:'fixture-installation',generation:1},
     params:{query:'fixture original query',limit:3,showExecutionTab:false},at:100});
@@ -80,7 +79,8 @@ const server=createServer(async(req,res)=>{
    }
    if(name==='currentPage.info'){json({status:'available',url:'https://www.baidu.com/'});return;}
    if(revoked){json({code:'E_PERMISSION'},403);return;}
-   if(name==='tasks.read'&&args.taskId){const pin=config.delegatedTasks.find(p=>p.taskId===args.taskId);
+   if(name==='tasks.list'){json({scope:{state:'active'},tasks:REVIEWED_SEARCH_TASK_PINS.map(p=>({task:p,manifest:taskPackages.get(p.taskId)?.manifest,enabled:true,delegated:true,sitePermissionsGranted:true}))});return;}
+   if(name==='tasks.read'&&args.taskId){const pin=REVIEWED_SEARCH_TASK_PINS.find(p=>p.taskId===args.taskId);
     if(taskUnavailable&&args.taskId==='baidu.search.top3'){
      json({code:'E_PERMISSION',message:'Task is disabled or not installed'},403);return;
     }
@@ -88,7 +88,7 @@ const server=createServer(async(req,res)=>{
      manifest:taskPackages.get(args.taskId)?.manifest,runtimeCurrent});return;}
    // Transport receipt only: this fixture does not render or implement Host UI.
    if(name==='tasks.configure'){
-    const task=args?.task,pin=config.delegatedTasks.find(p=>p.taskId===task?.taskId);
+    const task=args?.task,pin=REVIEWED_SEARCH_TASK_PINS.find(p=>p.taskId===task?.taskId);
     if(!args||Object.keys(args).length!==1||!pin||!task||
       Object.keys(task).length!==6||
       !['taskId','version','manifestHash','contentHash'].every(key=>task[key]===pin[key])||

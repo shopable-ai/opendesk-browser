@@ -49,17 +49,41 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
         resolved={manifest:installed.tool.controller};
       }else{
         const app=await readApp();live();
-        invariant(app.tasks.some(pin=>sameTaskPin(pin,payload.task)),'E_PERMISSION');
-        row.binding={...app,instanceId,task:payload.task};
+        const staticPin=app.tasks.some(pin=>sameTaskPin(pin,payload.task));
+        let delegationEpoch;
+        if(!staticPin){
+          const scope=await client.request('readTaskDelegationScope',{
+            appId,packageHash:app.packageHash,generation:app.generation,taskId:payload.task.taskId});
+          invariant(scope?.state==='active'&&scope.authorized===true&&
+            Number.isSafeInteger(scope.epoch)&&scope.epoch>=1,'E_PERMISSION');
+          delegationEpoch=scope.epoch;
+        }
+        row.binding={...app,instanceId,task:payload.task,...(delegationEpoch!==undefined?{delegationEpoch}:{})};
         resolved=await client.request('resolveInstalledTask',{taskId:payload.task.taskId});
         invariant(sameTaskPin(resolved,payload.task)&&resolved.installationId===payload.task.installationId&&
           resolved.generation===payload.task.generation,'E_REVISION');
       }
-      const target=currentPageTarget.capture();
-      await currentPageTarget.revalidate(target);await authorize(row);
-      invariant(!row.cancelled,'E_CANCELLED');
-      const runTarget={mode:'borrowed',tabId:target.tabId,frameId:target.frameId,documentId:target.documentId,
-        expectedUrl:target.url,expectedWindowId:target.windowId};
+      let runTarget;
+      if(payload.target){
+        invariant(!controller&&payload.target.mode==='owned','E_PERMISSION');
+        if(resolved.manifest.execution?.targetModes!==undefined){
+          invariant(resolved.manifest.execution.targetModes.includes('owned'),'E_PERMISSION');
+        }
+        const targetOrigin=new URL(payload.target.url).origin;
+        invariant(Array.isArray(resolved.manifest.siteOrigins)&&resolved.manifest.siteOrigins.includes(targetOrigin),'E_PERMISSION');
+        await authorize(row);
+        invariant(!row.cancelled,'E_CANCELLED');
+        runTarget={mode:'owned',url:payload.target.url,...(payload.target.windowId!==undefined?{windowId:payload.target.windowId}:{})};
+      }else{
+        if(!controller&&resolved.manifest.execution?.targetModes!==undefined){
+          invariant(resolved.manifest.execution.targetModes.includes('borrowed'),'E_PERMISSION');
+        }
+        const target=currentPageTarget.capture();
+        await currentPageTarget.revalidate(target);await authorize(row);
+        invariant(!row.cancelled,'E_CANCELLED');
+        runTarget={mode:'borrowed',tabId:target.tabId,frameId:target.frameId,documentId:target.documentId,
+          expectedUrl:target.url,expectedWindowId:target.windowId};
+      }
       // PREPARE is durable and side-effect free. A transport timeout or Host
       // reconstruction must inspect the old operation, never allocate another
       // controller run for the same App-scoped logical request.
@@ -104,15 +128,30 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
       await assertApp({...installed.binding,instanceId});live();
       return {controller:{sourceHash:installed.tool.controller.sourceHash}};
     }
+    if(operation==='tasks.list'){
+      live();const app=await readApp();live();
+      const listed=await client.request('listDelegatedTasks',{appId,packageHash:app.packageHash,generation:app.generation});
+      live();
+      return listed;
+    }
     if(operation==='tasks.read'&&payload.taskId){
       live();const app=await readApp();live();
-      const pin=app.tasks.find(row=>row.taskId===payload.taskId);invariant(pin,'E_PERMISSION');
+      const pin=app.tasks.find(row=>row.taskId===payload.taskId);
+      let delegationEpoch;
+      if(!pin){
+        const scope=await client.request('readTaskDelegationScope',{
+          appId,packageHash:app.packageHash,generation:app.generation,taskId:payload.taskId});
+        invariant(scope?.state==='active'&&scope.authorized===true&&
+          Number.isSafeInteger(scope.epoch)&&scope.epoch>=1,'E_PERMISSION');
+        delegationEpoch=scope.epoch;
+      }
       const resolved=await client.request('resolveInstalledTask',{taskId:payload.taskId,purpose:'configure'});
-      invariant(sameTaskPin(pin,resolved),'E_REVISION');
-      await assertApp({...app,instanceId,task:resolved});live();
+      if(pin)invariant(sameTaskPin(pin,resolved),'E_REVISION');
       const task=normalizeInstalledPin(resolved);
-      const {preparations}=await client.request('listTaskRunPreparations',{binding:{...app,instanceId,task}});
-      await assertApp({...app,instanceId,task});live();
+      const binding={...app,instanceId,task,...(delegationEpoch!==undefined?{delegationEpoch}:{})};
+      await assertApp(binding);live();
+      const {preparations}=await client.request('listTaskRunPreparations',{binding});
+      await assertApp(binding);live();
       return {task,manifest:structuredClone(resolved.manifest),runtimeCurrent:resolved.runtimeCurrent!==false,preparations};
     }
     if(operation==='tasks.start'||operation==='controllers.start'){
@@ -127,7 +166,8 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
     // snapshot API must not be impersonated to obtain its Run/Result.
     if(stop||row.operationRef||!row.runId){
       const app=controller?(await readControllerApp()).binding:await readApp();live();
-      const binding=row.binding??(controller?{...app,instanceId}:{...app,instanceId,task:app.tasks[0]});
+      const binding=row.binding??(controller?{...app,instanceId}:app.tasks[0]?{...app,instanceId,task:app.tasks[0]}:null);
+      invariant(binding,'E_PERMISSION');
       await assertApp(binding);live();
       row.binding=binding;
       if(stop){

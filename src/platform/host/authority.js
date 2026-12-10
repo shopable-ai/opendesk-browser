@@ -13,7 +13,7 @@ const COMMAND_JOURNAL="commandJournal",PAGE_SNAPSHOTS="pageSnapshots";
 
 
 // IDB commit order, rather than a worker-local mutex, orders stop/dispatch/seal.
-export function createRunAuthority({storage, api, session, entitlement, validatePlan, clock = {now: () => Date.now()},loadBuiltin=loadBuiltinWorkerSource,emitToHost=async()=>{},cloudFactory=globalThis.__opendeskCloudFactory,readMediaAsset,withTaskRunRecovery,pageTaskSource,projectPageTaskResult,taskReleases}) {
+export function createRunAuthority({storage, api, session, entitlement, validatePlan, clock = {now: () => Date.now()},loadBuiltin=loadBuiltinWorkerSource,emitToHost=async()=>{},cloudFactory=globalThis.__opendeskCloudFactory,readMediaAsset,withTaskRunRecovery,pageTaskSource,projectPageTaskResult,taskReleases,forceCloseStalledDocument,cloudRunnerReconcile,readAutoSettingsEpoch}) {
   const now = () => iso(clock);
   function tool(sender) { invariant(isToolSender(api, sender), 'E_OWNER', 'Only an actual packaged tool document may own a run'); }
   const toolIdentity = () => ({namespace:`tool:${api.runtime.id}`,principal:`extension-tool:${api.runtime.id}`});
@@ -259,7 +259,7 @@ export function createRunAuthority({storage, api, session, entitlement, validate
       return fenceInTransaction(tx, run, run.state);
     });
   }
-  async function loseHost(registrationId, {documentGone = false} = {}) {
+  async function loseHost(registrationId, {documentGone = false, retireGraceMs} = {}) {
     await storage.transaction(['runs',COMMAND_JOURNAL,PAGE_SNAPSHOTS], 'readwrite', async tx => {
       const host = await tx.get(COMMAND_JOURNAL, `host:${registrationId}`); if (!host) return;
       host.active = !documentGone; host.revoked = documentGone; await tx.put(COMMAND_JOURNAL, host, `host:${registrationId}`);
@@ -272,7 +272,7 @@ export function createRunAuthority({storage, api, session, entitlement, validate
         else await tx.put('runs', run, run.runId);
       }
     });
-    await controller.loseControllerHost(registrationId, {documentGone});
+    await controller.loseControllerHost(registrationId, {documentGone, ...(retireGraceMs !== undefined ? {retireGraceMs} : {})});
   }
   async function recover() {
     // Worker restart never creates a run or replays an authorized external effect.
@@ -299,7 +299,7 @@ export function createRunAuthority({storage, api, session, entitlement, validate
     defaultReleases:taskReleases?.defaults,optionalReleases:taskReleases?.optional});
   const cloud = cloudFactory?.({storage,api,clock,assertHost,currentHost,resolveTask:tasks.resolveInstalledTask,emitToHost});
   const schedules=createScheduleService({storage,api,clock,session,assertHost,emitToHost});
-  const controller = controllerMethods({storage,api,session,clock,assertHost,currentHost,loadBuiltin,emitToHost,cloud,scheduled:schedules,readMediaAsset,withTaskRunRecovery,pageTaskSource,projectPageTaskResult});
+  const controller = controllerMethods({storage,api,session,clock,assertHost,currentHost,loadBuiltin,emitToHost,cloud,scheduled:schedules,readMediaAsset,withTaskRunRecovery,pageTaskSource,projectPageTaskResult,forceCloseStalledDocument,cloudRunnerReconcile,readAutoSettingsEpoch});
   const unknownTaskChange={epoch:0,pending:0},installedTaskChanges=new Map();
   // Internal final-check fence over the ORIGINAL installation mutations. It
   // grants nothing and is never exposed as a page or SDK method.

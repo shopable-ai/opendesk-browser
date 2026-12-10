@@ -70,7 +70,7 @@ npm run dev
 
 若已安装工具打开后显示“该文件可能已被移至别处、修改或删除”，先检查加载目录里的 `manifest.json`、`sidepanel.html` 和 `sidebar-tools/sandbox.html`。旧版开发服务曾在全量构建开始时清空浏览器加载目录。新版在内部目录编译，构建和校验通过后才发布到 `dist/development`；失败时继续使用上一份产物。更新开发服务后仍使用原加载目录，无需卸载扩展或工具。
 
-**开发体积预算（2026-11-11）：** `development` 模式每个固定生成 JS 入口统一允许 **8 MiB（8,388,608 UTF-8 字节）**，包括 SW、可信工作台、Sidebar Tool Host 和设置页；适用于持续开发与静态开发包，独立于 Standard/Developer edition。此值是单文件上限，不是整包总量，也不包含 sourcemap。`production` 保留现有预算：普通入口 512 KiB、SW 2 MiB、可信工作台 3 MiB、Sidebar Tool Host 1 MiB、设置页 576 KiB；原非阻断审阅线保留。这些是项目工程预算，不是 Chrome 体积限制。构建、包验证和体积审计共用 `scripts/build-contract.mjs`，模块来源、固定资源哈希、CSP、自包含检查、沙箱及运行时读取限制继续生效；开发预算不改变 Babel/Vue 编译器等固定资源的身份或专用读取合同。
+**开发体积预算（2026-11-11，可信工作台 `production` 于 2026-12-10 调整为 5 MiB）：** `development` 模式每个固定生成 JS 入口统一允许 **8 MiB（8,388,608 UTF-8 字节）**，包括 SW、可信工作台、Sidebar Tool Host 和设置页；适用于持续开发与静态开发包，独立于 Standard/Developer edition。此值是单文件上限，不是整包总量，也不包含 sourcemap。`production` 保留现有预算：普通入口 512 KiB、SW 2 MiB、可信工作台 5 MiB、Sidebar Tool Host 1 MiB、设置页 576 KiB；原非阻断审阅线保留。这些是项目工程预算，不是 Chrome 体积限制。构建、包验证和体积审计共用 `scripts/build-contract.mjs`，模块来源、固定资源哈希、CSP、自包含检查、沙箱及运行时读取限制继续生效；开发预算不改变 Babel/Vue 编译器等固定资源的身份或专用读取合同。
 
 日常源码开发始终使用上述 `dist/development`。`~/.opendesk-browser/extensions/local-dev-<会话标识>` 是历史会话手工复制的静态安装包，`npm run dev` 不会更新它。隔离验收包只加载到验收专属 CFT/Profile，不替换日常 Chrome 的开发扩展；不要为日常修复再复制到一个新目录。
 

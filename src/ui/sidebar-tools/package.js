@@ -19,7 +19,7 @@ export const SIDEBAR_TOOL_BACKGROUND_KIND='opendesk.app-service.v1';
 export const SIDEBAR_TOOL_DATA_LIMITS=Object.freeze({itemBytes:8192,totalBytes:32768,maxKeys:32});
 const LIMITS = Object.freeze({title:80,description:300});
 const CAPABILITIES = Object.freeze(['ai.generate','storage.local','currentPage.read','tasks.open','page.toc','page.clip','page.videoSpeed','page.videoContext','page.mediaDownload','user.export','page.capture','knowledge.store','time.review','focus.control','ai.access','adblock.control','tabs.shelf']);
-const V2_CAPABILITIES = Object.freeze([...new Set([...CAPABILITIES,'page.module','localTasks','browser.page.environment.read','browser.fingerprint.control','tasks.run','controllers.run','page.prompts','browser.contextMenu','browser.tabs','browser.sidePanel','network',
+const V2_CAPABILITIES = Object.freeze([...new Set([...CAPABILITIES,'page.module','localTasks','browser.page.environment.read','browser.fingerprint.control','tasks.list','tasks.run','controllers.run','page.prompts','browser.contextMenu','browser.tabs','browser.sidePanel','network',
   'browser.network.observe','browser.events','browser.operations','browser.screenshot','browser.bookmarks','browser.bookmarks.full','browser.scheduler',
   'browser.cookies.read','browser.cookies.values','browser.cookies.write','browser.cookies.observe','browser.cookies.clear','browser.storage','browser.proxy.managed',MANAGED_SITE_BUDGET_CAPABILITY,
   ...APPROVED_BROWSER_DIRECT_BINDINGS.flatMap(row=>row.requiredCapabilities)])]);
@@ -124,7 +124,7 @@ export function validateSidebarToolPackage(value) {
       fail('Page 模块与 v2 page.module 能力必须同时声明','E_TOOL_PAGE_MODULE');
     normalizePageModule(value.pageModule,value);
   }
-  if(value.capabilities.includes('tasks.run')||value.delegatedTasks!==undefined){
+  if((value.capabilities.includes('tasks.run')&&!value.capabilities.includes('tasks.list'))||value.delegatedTasks!==undefined){
     if(!v2||!value.capabilities.includes('tasks.run'))fail('固定任务委托必须在 v2 包中审阅 tasks.run');
     normalizeTaskDelegations(value.delegatedTasks);
   }

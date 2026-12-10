@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {BUDGETS, canonical, digest} from '../../src/platform/protocol.js';
-import {STORE_NAMES, STORE_SCHEMA, V1_STORE_NAMES, storageError} from '../../src/platform/storage/idb.js';
+import {STORE_NAMES, STORE_SCHEMA, V1_STORE_NAMES, V2_STORE_NAMES, storageError} from '../../src/platform/storage/idb.js';
 import {commandKey} from '../../src/platform/journal.js';
 import {createStorage} from '../../src/platform/storage/index.js';
 import {createStorageMethods} from '../../src/platform/storage/repository.js';
@@ -58,7 +58,8 @@ async function mutateRun(storage, fixture, mutation) {
 test('schema uses exactly frozen ten stores, explicit-key paths and sparse tagged indexes', async () => {
   const contract = JSON.parse(await readFile(new URL('../../docs/contracts/contract.json', import.meta.url)));
   assert.deepEqual(V1_STORE_NAMES, contract.db.stores);
-  assert.deepEqual(STORE_NAMES, [...V1_STORE_NAMES, 'scriptHeads', 'scriptRevisions', 'results', 'frameworkKV']);
+  assert.deepEqual(V2_STORE_NAMES, [...V1_STORE_NAMES, 'scriptHeads', 'scriptRevisions', 'results', 'frameworkKV']);
+  assert.deepEqual(STORE_NAMES, [...V2_STORE_NAMES, 'diagnostics']);
   assert.deepEqual(STORE_SCHEMA.commandJournal.commandId, [['identity.runId', 'commandId'], true]);
   assert.deepEqual(STORE_SCHEMA.templates.templateRevision, [['template.templateId', 'template.revision'], true]);
   assert.deepEqual(STORE_SCHEMA.pageSnapshots.runPageSequence, [['runId', 'pageSequence'], true]);

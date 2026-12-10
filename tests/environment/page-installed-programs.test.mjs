@@ -1971,6 +1971,44 @@ test('Page startup recovers the same installation after equivalent default runti
   assert.equal(f.executeCalls,0);
 });
 
+const grayDove208Bundle='cd21c8594c918b695f4211fc3c1610c9327f89291b13a5938159f5e798c867ad';
+const grayDove209Bundle='b646b9a27ffa427f0083d6a0ed2a81cae7e76ac03e5c3799142c069ae7778246';
+
+test('GrayDove startup restores a blocked 2.0.8 Page grant on the reviewed 2.0.9 runtime',async()=>{
+  for(const scenario of ['active','revoked','installation mismatch']){
+    const f=fixture();f.builtinSource={...fakeBuiltinSource,sha256:grayDove208Bundle};
+    const installed=await f.install(),boot=f.message(),installKey='page-installed:'+canonical(['tool:test','script']);
+    const candidateBefore=structuredClone(f.rows().find(row=>row.tag==='page-candidate-v1'));
+    const proofBefore=structuredClone(f.rows().find(row=>row.tag==='page-verification-v1'));
+    // On the shipping 2.0.9 worker the unequal runtime hashes blocked the
+    // existing row and removed its bootstrap without revoking the approval.
+    await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+      const row=await tx.get('frameworkKV',installKey);
+      row.nativeState='blocked';row.error={code:'E_BUILTIN_VERSION_UNAVAILABLE'};
+      if(scenario==='installation mismatch')row.builtinIdentity.bundleSha256=grayDove209Bundle;
+      await tx.put('frameworkKV',row,installKey);
+    });
+    f.native.clear();
+    if(scenario==='revoked')await f.service.revokePermissions({origins:['https://example.com/*']});
+
+    f.builtinSource={...fakeBuiltinSource,sha256:grayDove209Bundle};f.restart();await f.service.reconcile();
+    const current=f.installation();
+    assert.equal(current.nativeState,scenario==='active'?'registered':'blocked',scenario);
+    assert.equal(f.native.size,scenario==='active'?1:0,scenario);
+    assert.deepEqual(current.pageRules,installed.pageRules);
+    assert.deepEqual(f.rows().find(row=>row.tag==='page-candidate-v1'),candidateBefore);
+    assert.deepEqual(f.rows().find(row=>row.tag==='page-verification-v1'),proofBefore);
+    assert.equal(f.permissionRequests.length,0);
+    if(scenario==='active'){
+      assert.equal(current.error,null);
+      assert.equal(current.token,boot.token);
+      assert.deepEqual(current.authorization,installed.authorization);
+      assert.deepEqual(f.native.get(current.nativeId).matches,installed.pageRules.matches);
+    }else await fails(()=>f.service.handleBoot(boot,f.sender),'E_PERMISSION');
+    assert.equal(f.executeCalls,0);
+  }
+});
+
 test('installed Page rejects missing legacy identity and CORE byte/catalog/ABI upgrades before native dispatch',async()=>{
   for(const kind of ['missing','abi','bundle','catalog']){
     const f=fixture();await f.install();const registrations=f.registerCalls;
@@ -2382,8 +2420,9 @@ test('R1.12 manual Page refuses an invalid document or installation grant withou
 
 
 // R1.3.2: Program-specific trusted selector storage on the ORIGINAL Page broker.
-async function scrollConfigFixture(options={}){
+async function scrollConfigFixture(options={},builtinSource=fakeBuiltinSource){
   const f=fixture(),programId='opendesk.ai-scroll-navigation',revision=3;
+  f.builtinSource=builtinSource;
   const candidate=await f.prepare('document-idle',{programId,revision,...options});
   const installed=await f.service.installPageProgram({programId,revision,
     manifestHash:candidate.manifestHash,expectedInstalledManifestHash:null},{});
@@ -2406,6 +2445,27 @@ async function scrollConfigFixture(options={}){
 const navigationFlags={regionTop:true,regionBottom:false,conversationTop:true,conversationBottom:false,floatingTop:true,turnPaging:true};
 const scrollHostRequest=installed=>({programId:installed.programId,manifestHash:installed.manifestHash,
   installationId:installed.authorization.installationId,expectedGeneration:installed.authorization.generation});
+test('GrayDove Page runtime recovery preserves AI Scroll site rules and navigation settings',async()=>{
+  const oldRuntime={...fakeBuiltinSource,sha256:grayDove208Bundle};
+  const {f,installed,message,site}=await scrollConfigFixture({},oldRuntime);
+  const request=scrollHostRequest(installed);
+  const siteSaved=await f.service.handleBoot({...message,operation:'write',etag:'0',
+    value:{version:1,sites:[site]}},f.sender);
+  const before=await f.service.saveScrollNavigationSettings({...request,etag:siteSaved.etag,
+    navigation:{...navigationFlags,floatingTop:false}},{});
+  const installKey='page-installed:'+canonical(['tool:test',installed.programId]);
+  await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    const row=await tx.get('frameworkKV',installKey);
+    await tx.put('frameworkKV',{...row,nativeState:'blocked',
+      error:{code:'E_BUILTIN_VERSION_UNAVAILABLE'}},installKey);
+  });
+  f.native.clear();
+  await fails(()=>f.service.readScrollSiteConfig(request,{}),'E_PAGE_AUTHORIZATION');
+  f.builtinSource={...fakeBuiltinSource,sha256:grayDove209Bundle};
+  f.restart();await f.service.reconcile();
+  assert.deepEqual(await f.service.readScrollSiteConfig(request,{}),before);
+});
+
 async function savedScrollHostFixture(){
   const result=await scrollConfigFixture(),{f,message,site,installed}=result;
   const saved=await f.service.handleBoot({...message,operation:'write',etag:'0',

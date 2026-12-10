@@ -8,7 +8,7 @@ function harness(){
  const data=new Map();let queue=Promise.resolve(),n=0;
  const storage={transaction(_stores,mode,fn){
   const tx={get:async(_store,key)=>structuredClone(data.get(key)),
-    put:async(_store,key,value)=>{data.set(key,structuredClone(value));}};
+    put:async(_store,value,key)=>{data.set(key,structuredClone(value));}};
   if(mode==='readonly')return fn(tx);
   const next=queue.then(()=>fn(tx));queue=next.catch(()=>{});return next;
  }};

@@ -32,6 +32,7 @@ function fixture(overrides={}){
       if(!step){step={operationRef:'operation-'+input.clientRequestId};ledger.set(input.clientRequestId,step);}
       step.cancelled=true;step.state=step.runId?'stopping':'cancelled';return structuredClone(step);
     }
+    if(method==='readTaskDelegationScope')return {state:'missing',authorized:false};
     if(method==='inspectDelegatedStep'){
       if(!step?.runId)return {semantic:'UNKNOWN',state:'unknown',runId:null,resultId:null,result:null};
       const snapshot=await host.controller.snapshotControllerRun({runId:step.runId});

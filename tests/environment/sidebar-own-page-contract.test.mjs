@@ -5,7 +5,8 @@ import {APP_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATH,toolDocumentIdentity} from '..
 import {isToolSender,resolveToolSender} from '../../src/environment.js';
 import {toolPageHref,normalizeOwnPageTarget,requestedOwnPageTarget,
   requestedAppPageLocator,canonicalToolHostUrl,requestedToolId} from '../../src/ui/sidebar-tools/navigation.js';
-import {resolveAppPageTarget} from '../../src/ui/app-page-routes.js';
+import {resolveAppPageTarget,registerAppPageRoute} from '../../src/ui/app-page-routes.js';
+import {acceptAppPage as webflowAppPage} from '../../projects/webflow/src/ui/app-page-routes.js';
 import {initialToolSurface,verifiedToolSurface} from '../../src/ui/tool-surface.js';
 const runtime={getURL:path=>'chrome-extension://abcdefghijklmnopabcdefghijklmnop/'+path};
 const appBase=runtime.getURL(APP_DOCUMENT_PATH),sideBase=runtime.getURL(SIDEPANEL_DOCUMENT_PATH);
@@ -26,6 +27,8 @@ test('one fixed app.html, with no pre-bootstrap sender authority',()=>{
 test('app-defined views and closed sections; unregistered Bookmark settings refused',async()=>{
   assert.deepEqual(normalizeOwnPageTarget(scripts),scripts);
   assert.deepEqual(requestedOwnPageTarget(toolPageHref(runtime,'webflow',scripts)),scripts);
+  assert.equal(resolveAppPageTarget('webflow',scripts),null);
+  registerAppPageRoute('webflow',webflowAppPage);
   assert.deepEqual(resolveAppPageTarget('webflow',scripts),scripts);
   assert.deepEqual(resolveAppPageTarget('ai-proxy',proxy),proxy);
   assert.equal(resolveAppPageTarget('bookmark-manager',{view:'settings'}),null);

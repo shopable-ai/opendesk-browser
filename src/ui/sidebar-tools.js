@@ -542,6 +542,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     'storage.local':'保存此工具的数据',
     'currentPage.read':'读取当前网页标题和地址',
     'browser.page.environment.read':'只读检测已授权当前网页的 UA、语言、时区、视口、屏幕及像素比',
+    'tasks.list':'读取已安装任务清单（支持动态任务委托列表，只读元数据）',
     'tasks.open':'打开任务管理、安装审阅或已授权固定任务的可信参数抽屉（仅 UI）',
     'tasks.run':'运行已审阅的固定任务、读取结果及停止原实例',
     'controllers.run':'运行应用包内已审阅的网页自动化、读取结果及停止原实例',
@@ -1912,7 +1913,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       String(Boolean(secondary&&navigation?.secondaryExpanded)));
     const optionalActions=headerActionsEnabled&&!tocSettingsOpen&&!toolParked&&visible?
       navigation?.headerActions??[]:[];
-    const sectionIds=frame&&!readOnlyPreview&&headerActionsEnabled?workspaceSections(active?.id):null;
+    const sectionIds=frame&&!readOnlyPreview&&headerActionsEnabled?workspaceSections(active?.id,active):null;
     const section=sectionIds?.includes(navigation?.page)&&sectionIds.every(id=>optionalActions.some(action=>action.id===id))?
       navigation.page:null;
     // The app acknowledges its settings page asynchronously on both sides of Back.
@@ -2401,7 +2402,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         protocol:SIDEBAR_TOOL_PROTOCOL,kind:'load',instance:token,tool,
         navigationAllowed:approvedNavigation,
         headerActionsAllowed:approvedNavigation&&headerActionsEnabled===true,
-        workspaceSectionsAllowed:!readOnly&&approvedNavigation&&headerActionsEnabled===true&&Boolean(workspaceSections(tool.id)),
+        workspaceSectionsAllowed:!readOnly&&approvedNavigation&&headerActionsEnabled===true&&Boolean(workspaceSections(tool.id,tool)),
         settingsPageAllowed:approvedNavigation,
         ...(!readOnly&&transferred.length?{uiConfirm:{version:1}}:{}),
         displaySurface:getDisplaySurface()==='page'?'page':'sidebar',
@@ -2746,15 +2747,37 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       if(!verifiedGesture||!directExportPort||!tool.capabilities.includes('tasks.open')||
          !tool.capabilities.includes('tasks.run')||!frame||source!==frame.contentWindow)
         throw Object.assign(new Error('请实际点击脚本的运行按钮'),{code:'E_USER_GESTURE_REQUIRED'});
-      if(!payload||!Object.hasOwn(payload,'task')||Object.keys(payload).some(key=>!['task','preparationId'].includes(key))||
+      if(!payload||!Object.hasOwn(payload,'task')||Object.keys(payload).some(key=>!['task','preparationId','target'].includes(key))||
          (payload.preparationId!==undefined&&(typeof payload.preparationId!=='string'||!/^[A-Za-z0-9._:-]{1,80}$/.test(payload.preparationId))))
         throw Object.assign(new Error('任务配置参数无效'),{code:'E_SCHEMA'});
+      let target;
+      if(payload.target!==undefined){
+        const rawTarget=payload.target;
+        if(!rawTarget||typeof rawTarget!=='object'||Array.isArray(rawTarget)||
+           Object.keys(rawTarget).some(key=>!['mode','url','windowId'].includes(key))||
+           rawTarget.mode!=='owned'||typeof rawTarget.url!=='string'||!rawTarget.url||rawTarget.url.length>2048||
+           /[\s\u0000-\u001f\u007f\\]/u.test(rawTarget.url)||
+           (rawTarget.windowId!==undefined&&(!Number.isSafeInteger(rawTarget.windowId)||rawTarget.windowId<0)))
+          throw Object.assign(new Error('独立网页目标参数无效'),{code:'E_SCHEMA'});
+        let url;
+        try{url=new URL(rawTarget.url);}catch{throw Object.assign(new Error('独立网页目标地址无效'),{code:'E_SCHEMA'});}
+        if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!url.hostname||url.hostname.includes('*'))
+          throw Object.assign(new Error('独立网页目标协议或主机无效'),{code:'E_SCHEMA'});
+        target={mode:'owned',url:rawTarget.url,...(rawTarget.windowId!==undefined?{windowId:rawTarget.windowId}:{})};
+      }
       const task=normalizeDelegatedTask(payload.task,true);
       await assertInstalledTool(tool,revocationEpoch,'任务配置期间安装或授权已变更');
-      const app=await readTaskDelegationApp(api,tool.id);
-      if(!app.tasks.some(pin=>sameTaskPin(pin,task)))
-        throw Object.assign(new Error('未批准此固定任务'),{code:'E_PERMISSION'});
-      const binding={...app,instanceId:token,task};
+      const app=await readTaskDelegationApp(api,tool.id,{allowWithoutPins:true});
+      const staticPin=app.tasks.some(pin=>sameTaskPin(pin,task));
+      let delegationEpoch;
+      if(!staticPin){
+        const scope=await foundationClient.request('readTaskDelegationScope',{
+          appId:tool.id,packageHash:app.packageHash,generation:app.generation,taskId:task.taskId});
+        if(scope?.state!=='active'||scope.authorized!==true||!Number.isSafeInteger(scope.epoch)||scope.epoch<1)
+          throw Object.assign(new Error('未批准此固定或动态任务'),{code:'E_PERMISSION'});
+        delegationEpoch=scope.epoch;
+      }
+      const binding={...app,instanceId:token,task,...(delegationEpoch!==undefined?{delegationEpoch}:{})};
       const assertAuthorized=async()=>{
         await assertInstalledTool(tool,revocationEpoch,'任务配置期间安装或授权已变更');
         await assertSidebarToolEnabled(api,tool.id);
@@ -2768,14 +2791,19 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           throw Object.assign(new Error('原准备记录不属于此工具与任务'),{code:'E_PERMISSION'});
       }
       const opened=await taskWorkbench.openTaskRunSheet({task,binding,assertAuthorized,trigger:frame,
+        ...(target?{target}:{}),
         ...(payload.preparationId!==undefined?{preparationId:payload.preparationId}:{})});
       // UI only: keep the original iframe mounted and never create a Run here.
       if(!opened)throw Object.assign(new Error('任务运行抽屉未打开'),{code:'E_TASK_BUSY'});
       return {opened:true};
     }
     if(TASK_DELEGATION_OPERATIONS.includes(operation)||APP_CONTROLLER_OPERATIONS.includes(operation)){
-      const capability=APP_CONTROLLER_OPERATIONS.includes(operation)?'controllers.run':'tasks.run';
-      if(!frame||source!==frame.contentWindow||!runHost||!tool.capabilities.includes(capability))
+      const allowed=APP_CONTROLLER_OPERATIONS.includes(operation)
+        ?tool.capabilities.includes('controllers.run')
+        :operation==='tasks.list'
+          ?(tool.capabilities.includes('tasks.list')||tool.capabilities.includes('tasks.run'))
+          :tool.capabilities.includes('tasks.run');
+      if(!frame||source!==frame.contentWindow||!runHost||!allowed)
         throw Object.assign(new Error('固定任务委托不可用'),{code:'E_CAPABILITY'});
       await assertInstalledTool(tool,revocationEpoch,'安装或授权已变更');
       assertSession(source,token);
@@ -6959,7 +6987,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   }
   render();
   return Object.freeze({ready,
-    canPresentMarketReview:()=>!disposed&&!busy&&!toolSaving&&!toolDirty&&!isDirty()&&
+    canPresentMarketReview:({allowDraftOverlay=false}={})=>!disposed&&!busy&&!toolSaving&&
+      (allowDraftOverlay||(!toolDirty&&!isDirty()))&&
       importPanel.hidden!==false&&actionReview.hidden!==false&&removeReview.hidden!==false&&!pendingAction&&!pendingUninstallId,
     assertCanInstallMarketTool:id=>{
       if(disposed)throw new Error('当前工具工作台已关闭，请重新打开审阅。');
@@ -6967,6 +6996,18 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         throw new Error('当前应用有未保存内容或正在保存。请关闭安装浮层，先保存或取消编辑，再继续更新；草稿已保留。');
     },
     hasInstallReview:()=>importPanel.hidden===false,
+    confirmAction({title='确认操作',message,confirmLabel='继续',cancelLabel='取消',tone='neutral',toolId='webflow'}={}){
+      if(disposed||busy)return Promise.resolve({action:'cancel',reason:'unavailable'});
+      if(pendingAction)return Promise.reject(Object.assign(new Error('已有待处理确认'),{code:'E_UI_CONFIRM_BUSY'}));
+      if(typeof message!=='string'||!message.trim())return Promise.reject(Object.assign(new Error('确认内容无效'),{code:'E_UI_CONFIRM_INPUT'}));
+      return new Promise(resolve=>{
+        let settled=false;
+        const done=(action,reason)=>{if(!settled){settled=true;resolve({action,...(reason?{reason}:{})});}};
+        const started=requestActionReview({title,message,button:confirmLabel,cancelLabel,tone,toolId,kind:'review',
+          cancel:reason=>done('cancel',reason),run:()=>{done('confirm');}});
+        if(!started)done('cancel','busy');
+      });
+    },
     openTool,openSettings,toggleEnabled,uninstallFromList,retryUninstallCleanup,openOfficialReview,openOfficialPageReview,openPagePackageReview,openSendQueueProductReview,openImport,openImportFiles,openReadOnlyPreview,
     stopReadOnlyPreview(){if(!readOnlyPreview)return false;suspendTool();return true;},
     isDirty,isPreviewActive:()=>readOnlyPreview&&!!frame&&!!active,isPreviewDirty:()=>readOnlyPreview&&previewDirty,isPreviewEditing:()=>readOnlyPreview&&(toolDirty||toolSaving),openInTab,closeTool,setVisible,dispose(){

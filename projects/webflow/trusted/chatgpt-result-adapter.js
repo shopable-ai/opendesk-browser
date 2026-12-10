@@ -1,7 +1,8 @@
 // OD-AI-WORKFLOW-BRIDGE: fixed-compiled, version-pinned business result adapter.
 // This never executes a website script, grants authority or interprets an
 // imported package's JavaScript as a validator. Controller owns Run/Result.
-import {reviewedChatGPTCreateBusinessAdapter}
+import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
+import {reviewedChatGPTCreateBusinessAdapter,verifyInstalledChatGPTDurableResult}
   from '../../../task-packs/chatgpt.conversation.create/contracts/installed-result.js';
 import {reviewedChatGPTV3Adapter} from './chatgpt-result-adapter-v0.3.js';
 import {formatChatGPTCreateDelivery}
@@ -104,6 +105,25 @@ export async function prepareOriginalARecovery(row,durable,outgoing){
       return proof;
     }};
 }
+export function reviewedTaskReturnModes(manifest,installation){
+  if(manifest?.taskId!==TASK_ID)return null;
+  const version=installation?.version??manifest?.version;
+  if(['0.2.0','0.2.1','0.2.2'].includes(version)){
+    const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===TASK_ID&&row.version===version);
+    const hash=installation?.manifestHash,content=installation?.contentHash??manifest?.program?.sourceHash;
+    if(release&&(!hash||hash===release.manifestHash)&&(!content||content===release.sourceHash))
+      return ['none','draft','send'];
+    return ['none'];
+  }
+  if(['0.1.0','0.2.3','0.3.0'].includes(version))return ['none'];
+  return null;
+}
+
+export function verifyInstalledChatGPTResultIfSupported(snapshot,runId,resolved,request){
+  if(request?.taskId!==TASK_ID||!VERSIONS.includes(request?.installation?.version))return null;
+  return verifyInstalledChatGPTDurableResult(snapshot,runId,resolved,request);
+}
+
 // WebFlow owns original A delivery, not shared Task result validation.
 export function reviewedChatGPTResultAdapter(request){
   if(request?.taskId!==TASK_ID)return null;

@@ -158,7 +158,7 @@ test('observations merge only allowed fields and never restore claims, approvals
   h.restart();const row=await h.ledger.inspectWebTask(admitted.requestId);
   assert.deepEqual(row.webObservation,{execution:'complete',persistence:'saved',release:'released',
     delivery:'unknown',aiReplyObserved:true,runId:'run-one',resultId:'result-one',error:null});
-  assert.equal(row.status,'consumed');assert.equal(row.webDelivery,'dispatching');assert.equal(row.controllerSubmitted,true);
+  assert.equal(row.status,'consumed');assert.equal(row.webDelivery,'dispatching');assert.equal(row.claimAttempted,true);assert.equal(row.controllerSubmitted,undefined);
   assert.equal(row.webReady,true);
   assert.equal(await claim(h.ledger),null);
   await assert.rejects(h.ledger.markWebTaskDelivery(admitted.requestId,'dispatching'),{code:'E_BRIDGE_REPLAY'});

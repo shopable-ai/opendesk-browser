@@ -86,7 +86,7 @@ export function createIssueWorkflowAuthority({storage,namespace,clock=Date.now,
       if(old)validateRow(old);
       const row={version:1,epoch:(old?.epoch??0)+1,grantId,state:'active',
         approvedAt:now,scope:frozen};
-      await tx.put('frameworkKV',k,row);
+      await tx.put('frameworkKV',row,k);
       return clone(row);
     });
   }
@@ -96,7 +96,7 @@ export function createIssueWorkflowAuthority({storage,namespace,clock=Date.now,
       if(!row)return null;
       validateRow(row);
       const next={...row,state:'revoked',epoch:row.epoch+1};
-      await tx.put('frameworkKV',k,next);
+      await tx.put('frameworkKV',next,k);
       return clone(next);
     });
   }

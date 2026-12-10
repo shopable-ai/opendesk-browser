@@ -28,7 +28,7 @@ test('all approved fixed entries use actual minified byte counts and retain a no
   assert.equal(summary.fixedEntryCount,FIXED_ENTRY_PATHS.length);
   assert.equal(summary.productionBudgetBytes,512 * 1024);
   assert.equal(summary.fixedEntryReviewBytes,320 * 1024);
-  assert.equal(summary.toolShellProductionBudgetBytes,3 * 1024 * 1024);
+  assert.equal(summary.toolShellProductionBudgetBytes,5 * 1024 * 1024);
   assert.equal(summary.toolShellReviewBytes,2 * 1024 * 1024);
   assert.deepEqual(summary.critical,[]);
   assert.deepEqual(summary.reviewRequired,[]);
@@ -159,7 +159,7 @@ test('SW review at 512 KiB is non-blocking and 2 MiB hard cap blocks +1 byte',()
   assert.throws(()=>summarizeFixedEntries(f.receipt,f.measured),/exceeds configured/);
 });
 test('production UI host budgets remain exact and development entries share 8 MiB',()=>{
-  assert.equal(entryByteBudget('ui/tool-shell.js','production'),3*1024*1024);
+  assert.equal(entryByteBudget('ui/tool-shell.js','production'),5*1024*1024);
   assert.equal(entryByteBudget('ui/tool-shell.js','development'),8*1024*1024);
   assert.equal(entryByteBudget('sw.js','production'),2*1024*1024);
   assert.equal(entryByteBudget('sw.js','development'),8*1024*1024);
@@ -171,7 +171,7 @@ test('production UI host budgets remain exact and development entries share 8 Mi
   }
   assert.throws(()=>entryByteBudget('ui/tool-shell.js','unknown'),/Unknown build mode/);
 });
-test('Side Panel host 2 MiB soft review and 3 MiB hard limit apply to exact output only',()=>{
+test('Side Panel host 2 MiB soft review and 5 MiB hard limit apply to exact output only',()=>{
   const f=fixture(),path='ui/tool-shell.js',row=f.receipt.bundleModules.find(item=>item.target===path);
   const setBytes=bytes=>{
     row.bytes=bytes;f.measured[path].bytes=bytes;

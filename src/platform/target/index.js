@@ -34,13 +34,51 @@ export async function requireGrant(api, origin) {
   invariant(await api.permissions.contains({origins: [`${url.protocol}//${url.hostname}/*`]}), 'E_PERMISSION', 'Formal execution requires an optional origin grant');
 }
 
+export async function validateNormalWindow(api,windowId,{code='E_WINDOW_UNAVAILABLE'}={}){
+  invariant(Number.isSafeInteger(windowId)&&windowId>=0,code,'Valid non-incognito windowId required');
+  if(typeof api?.windows?.get==='function'){
+    const win=await api.windows.get(windowId).catch(()=>null);
+    invariant(win&&(win.type===undefined||win.type==='normal')&&win.incognito===false&&win.state!=='minimized',
+      code,'Target window is closed, minimized, incognito, or non-normal');
+  }
+  return windowId;
+}
+
+export async function resolveHostWindowId({api,host,selection,pageTaskSource}={}){
+  const explicit=selection?.windowId;
+  if(explicit!==undefined)return validateNormalWindow(api,explicit);
+  if(typeof api?.runtime?.getContexts==='function'&&host?.hostDocumentId){
+    const contexts=await api.runtime.getContexts({documentIds:[host.hostDocumentId]}).catch(()=>null);
+    const context=Array.isArray(contexts)?contexts.find(item=>item?.documentId===host.hostDocumentId):null;
+    if(context){
+      if(['SIDE_PANEL','TAB'].includes(context.contextType)){
+        invariant(Number.isSafeInteger(context.windowId)&&context.windowId>=0,
+          'E_WINDOW_UNAVAILABLE','Host context has no bound windowId');
+        return validateNormalWindow(api,context.windowId);
+      }
+      if(context.contextType==='OFFSCREEN_DOCUMENT'){
+        const inherited=pageTaskSource?.windowId;
+        invariant(Number.isSafeInteger(inherited)&&inherited>=0,
+          'E_WINDOW_UNAVAILABLE','Offscreen owned target requires explicit source windowId');
+        return validateNormalWindow(api,inherited);
+      }
+    }
+  }
+  if(typeof api?.windows?.get==='function'){
+    invariant(false,'E_WINDOW_UNAVAILABLE','Window-aware environment requires explicit windowId');
+  }
+  return undefined;
+}
+
 // Shared native observation for generic controllers. Selection is explicit;
 // neither this helper nor its callers resolve the active tab.
 export async function observeControllerTarget({api, tabId, frameId = 0, documentId, allowExtensionUrl = null, expectedUrl, expectedWindowId}) {
   invariant(Number.isSafeInteger(tabId) && tabId >= 0 && Number.isSafeInteger(frameId) && frameId >= 0, TARGET_CODE);
+  if (expectedWindowId !== undefined) await validateNormalWindow(api, expectedWindowId);
   const tab = await api.tabs.get(tabId);
   const verifyCandidate = async () => {
     if (expectedWindowId === undefined) return;
+    await validateNormalWindow(api, expectedWindowId);
     const selected = await api.tabs.query({active:true,windowId:expectedWindowId});
     invariant(selected.length === 1 && selected[0].id === tabId && selected[0].windowId === expectedWindowId &&
       selected[0].active && !selected[0].incognito && !selected[0].pendingUrl &&
@@ -176,9 +214,18 @@ export function createTargetService({storage, api, session, assertHost}) {
       return value;
     });
     // Only this invocation receives the dispatch authorization. Reconciliation never replays it.
+    let targetWindowId;
+    const removedListener=windowId=>{if(windowId===targetWindowId)void freeze(intent.creationId,'window-removed');};
     try {
-      const tab = await api.tabs.create({url: intent.bootstrapUrl, active: false});
+      targetWindowId=await resolveHostWindowId({api,host,selection:prepared.run.selection,pageTaskSource:prepared.run.pageTaskSource});
+      if(targetWindowId!==undefined)api.windows?.onRemoved?.addListener(removedListener);
+      const tab = await api.tabs.create({url: intent.bootstrapUrl, active: false,
+        ...(targetWindowId!==undefined?{windowId:targetWindowId}:{})});
       invariant(Number.isSafeInteger(tab?.id), TARGET_CODE);
+      if(targetWindowId!==undefined){
+        invariant(tab.windowId===targetWindowId,'E_WINDOW_UNAVAILABLE','Created tab opened in an unexpected window');
+        await validateNormalWindow(api,targetWindowId);
+      }
       await transaction('readwrite', async tx => {
         const value = await tx.get(COMMAND_JOURNAL, key(intent.creationId));
         invariant(!value.callbackTabId || value.callbackTabId === tab.id, TARGET_CODE);
@@ -188,6 +235,7 @@ export function createTargetService({storage, api, session, assertHost}) {
         await tx.put(COMMAND_JOURNAL, value, key(value.creationId));
       });
     } catch (error) { await freeze(intent.creationId, `create:${error.code || error.message}`); }
+    finally { api.windows?.onRemoved?.removeListener(removedListener); }
     return transaction('readonly', async tx => creationResponse(await tx.get(COMMAND_JOURNAL, key(intent.creationId)), await tx.get('runs', intent.runId)));
   }
 

@@ -135,19 +135,89 @@ export function checkTaskIntent(intent, schema) {
     const all=new Set();
     for(const value of intent.resultTexts){
       label(value,160);
-      invariant(!/[\r\n]/u.test(value),'E_SCHEMA','Task readback must be one line');
+      invariant(!/[\r\n\u0000-\u001f\u007f]/u.test(value),'E_SCHEMA','Task readback must be a single JSON-safe line');
+      invariant(!/[<>]/u.test(value)&&!/\$\{/u.test(value),'E_SCHEMA','Task readback must be pure JSON text');
       for(const name of namesOf(value))all.add(name);
     }
+    invariant(Array.isArray(intent.resultTexts)&&Reflect.ownKeys(intent.resultTexts).length===intent.resultTexts.length+1,
+      'E_SCHEMA','Task readback must be a dense JSON array');
     invariant(schema.required.length===0||schema.required.some(name=>all.has(name)),
       'E_SCHEMA','Task readback must include a user-bound parameter');
   }
   return intent;
 }
 
+const TARGET_MODES=new Set(['owned','borrowed']);
+const TRIGGER_PROTOCOLS=new Set(['webflow.task.intent.v1','webflow.task.intent.v2']);
+const TRIGGER_RETURN_MODES=new Set(['none','draft','send']);
+const PHASE_ID=/^[a-zA-Z0-9._-]{1,32}$/;
+
+function validEntryUrl(value){
+  if(typeof value!=='string'||!value||value.length>2048||/[\s\u0000-\u001f\u007f\\]/u.test(value))return null;
+  try{
+    const u=new URL(value);
+    return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&u.hostname&&!u.hostname.includes('*')?u:null;
+  }catch{return null;}
+}
+function checkUniqueList(v,max,checkItem,msg,min=1){
+  invariant(Array.isArray(v)&&v.length>=min&&v.length<=max&&new Set(v).size===v.length&&v.every(checkItem),'E_SCHEMA',msg);
+}
+function checkBooleans(obj,keys,scope){
+  for(const k of keys)invariant(obj[k]===undefined||typeof obj[k]==='boolean','E_SCHEMA',`Bad ${scope}.${k}`);
+}
+function checkDeclarativeExecution(execution,manifest){
+  invariant(execution&&typeof execution==='object'&&!Array.isArray(execution)&&!Object.hasOwn(execution,'targetDisposition')&&
+    execution.targetMode!=='active-tab'&&execution.defaultTargetMode!=='active-tab'&&
+    !(Array.isArray(execution.targetModes)&&execution.targetModes.includes('active-tab')),'E_SCHEMA','Invalid execution');
+  object(execution,['targetModes','defaultTargetMode','fixedEntryUrl','readOnly'],[]);
+  invariant(Object.keys(execution).length>=1,'E_SCHEMA','Empty execution');
+  if(execution.targetModes!==undefined)checkUniqueList(execution.targetModes,2,m=>TARGET_MODES.has(m),'Invalid targetModes');
+  if(execution.defaultTargetMode!==undefined){
+    invariant(TARGET_MODES.has(execution.defaultTargetMode),'E_SCHEMA','Invalid defaultTargetMode');
+    if(execution.targetModes!==undefined)invariant(execution.targetModes.includes(execution.defaultTargetMode),'E_SCHEMA','Mismatched defaultTargetMode');
+  }
+  if(execution.fixedEntryUrl!==undefined){
+    const url=validEntryUrl(execution.fixedEntryUrl);
+    invariant(url&&manifest.siteOrigins.includes(url.origin),'E_PERMISSION','fixedEntryUrl origin mismatch');
+  }
+  checkBooleans(execution,['readOnly'],'execution');
+}
+function checkPageTriggerPolicy(policy){
+  object(policy,['protocols','returnModes','allowedPhases','requireExplicitParams','allowAutoGrant','requireOneShotPermit'],[]);
+  invariant(Object.keys(policy).length>=1,'E_SCHEMA','Empty pageTriggerPolicy');
+  if(policy.protocols!==undefined)checkUniqueList(policy.protocols,2,p=>TRIGGER_PROTOCOLS.has(p),'Invalid protocols');
+  if(policy.returnModes!==undefined)checkUniqueList(policy.returnModes,3,m=>TRIGGER_RETURN_MODES.has(m),'Invalid returnModes');
+  if(policy.allowedPhases!==undefined)checkUniqueList(policy.allowedPhases,8,p=>typeof p==='string'&&PHASE_ID.test(p),'Invalid allowedPhases');
+  checkBooleans(policy,['requireExplicitParams','allowAutoGrant','requireOneShotPermit'],'pageTriggerPolicy');
+}
+function checkVariableParamPolicy(policy,manifest){
+  object(policy,['variableKeys','fixedValues','allowDefaults','requireDeclaredRequired'],[]);
+  invariant(Object.keys(policy).length>=1,'E_SCHEMA','Empty variableParamPolicy');
+  const props=Object.keys(manifest.paramsSchema.properties),variableSet=new Set();
+  if(policy.variableKeys!==undefined){
+    checkUniqueList(policy.variableKeys,16,key=>typeof key==='string'&&props.includes(key),'Invalid variableKeys');
+    for(const key of policy.variableKeys)variableSet.add(key);
+  }
+  if(policy.fixedValues!==undefined){
+    invariant(policy.fixedValues&&typeof policy.fixedValues==='object'&&!Array.isArray(policy.fixedValues)&&
+      [Object.prototype,null].includes(Object.getPrototypeOf(policy.fixedValues)),'E_SCHEMA','Invalid fixedValues');
+    invariant(Object.keys(policy.fixedValues).every(key=>props.includes(key)&&!variableSet.has(key)),'E_SCHEMA','Invalid fixedValues keys');
+    for(const [key,val] of Object.entries(policy.fixedValues)){
+      try{
+        if(manifest.paramsSchemaVersion===2)
+          validateTaskParamsV2({type:'object',additionalProperties:false,required:[key],properties:{[key]:manifest.paramsSchema.properties[key]}},{[key]:val});
+        else validValue(manifest.paramsSchema.properties[key],val);
+      }catch{invariant(false,'E_SCHEMA',`Invalid fixedValues.${key}`);}
+    }
+  }
+  checkBooleans(policy,['allowDefaults','requireDeclaredRequired'],'variableParamPolicy');
+}
+
 export function validateTaskManifest(manifest) {
   const required=['format','taskId','version','title','description','author','source','siteOrigins',
     'permissions','entryFormat','program','paramsSchema'];
-  object(manifest,[...required,'intent','deadlineMs','targetDisposition','paramsSchemaVersion','paramsUi'],required);
+  object(manifest,[...required,'intent','deadlineMs','targetDisposition','paramsSchemaVersion','paramsUi',
+    'execution','pageTriggerPolicy','variableParamPolicy'],required);
   // Target retention must be explicitly reviewed in the immutable manifest.
   // Legacy packages omit the field and continue closing owned tabs.
   invariant(manifest.targetDisposition===undefined ||
@@ -172,6 +242,9 @@ export function validateTaskManifest(manifest) {
     SHA256.test(manifest.program.sourceHash),'E_SCHEMA','Invalid immutable program reference');
   checkParamsSchema(manifest.paramsSchema,manifest.paramsSchemaVersion,manifest.paramsUi);
   if(manifest.intent!==undefined)checkTaskIntent(manifest.intent,manifest.paramsSchema);
+  if(manifest.execution!==undefined)checkDeclarativeExecution(manifest.execution,manifest);
+  if(manifest.pageTriggerPolicy!==undefined)checkPageTriggerPolicy(manifest.pageTriggerPolicy);
+  if(manifest.variableParamPolicy!==undefined)checkVariableParamPolicy(manifest.variableParamPolicy,manifest);
   canonical(manifest);
   return manifest;
 }

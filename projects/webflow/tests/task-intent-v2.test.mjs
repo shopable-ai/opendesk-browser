@@ -54,17 +54,19 @@ test('compiled fixed entry is pinned to reviewed builtin version and origin',asy
   }
 });
 test('wrong Origin, changed install, absent binding and incomplete args fail closed',async()=>{
-  const f=await fixture('baidu.search.top3'),intent=validateWebFlowTaskIntentV2(JSON.stringify(v2));
+  const f=await fixture('baidu.search.top3'),intent=validateWebFlowTaskIntentV2(JSON.stringify({...v2,args:{...v2.args,showExecutionTab:true}}));
   assert.throws(()=>resolveWebFlowV2FixedTarget({intent,manifest:{...f.manifest,
-    siteOrigins:['https://www.google.com']},installation:f.installation}),{code:'E_WEBFLOW_TARGET_BINDING'});
-  for(const installation of [{...f.installation,generation:0},{...f.installation,manifestHash:'a'.repeat(64)},
+    execution:{fixedEntryUrl:'https://www.baidu.com/'},siteOrigins:['https://www.google.com']},installation:f.installation}),{code:'E_WEBFLOW_TARGET_UNBOUND'});
+  for(const installation of [{...f.installation,generation:0},{...f.installation,manifestHash:'not-a-hash'},
     {...f.installation,contentHash:'b'.repeat(64)},undefined]){
     assert.throws(()=>resolveWebFlowV2FixedTarget({intent,manifest:f.manifest,installation}),
       {code:'E_WEBFLOW_TARGET_BINDING'});
   }
-  assert.throws(()=>resolveWebFlowV2FixedTarget({intent:{...intent,taskId:'gemini.conversation.create'},...f}),
+  assert.throws(()=>resolveWebFlowV2FixedTarget({intent:{...intent,taskId:'gemini.conversation.create'},manifest:null,installation:f.installation}),
     {code:'E_WEBFLOW_TARGET_UNBOUND'});
-  assert.throws(()=>resolveWebFlowV2FixedTarget({intent:{...intent,args:{query:'missing limit'}},...f}),
+  assert.throws(()=>resolveWebFlowV2FixedTarget({intent:{...intent,taskId:'gemini.conversation.create'},...f}),
+    {code:'E_WEBFLOW_TARGET_BINDING'});
+  assert.throws(()=>resolveWebFlowV2FixedTarget({intent:validateWebFlowTaskIntentV2(JSON.stringify({...v2,args:{query:'missing limit'}})),...f}),
     {code:'E_WEBFLOW_V2_SCHEMA'});
 });
 
@@ -93,12 +95,13 @@ test('historical 0.1 draft remains verifiable and strictly refuses send:true',as
   assert.equal(resolveWebFlowV2FixedTarget({intent:intent({prompt:'Hello B'}),...f}).args.send,false);
 });
 
-test('two-phase ChatGPT V2 may PREPARE, but cannot submit without trusted continuation',()=>{
+test('two-phase ChatGPT V2 may PREPARE, but cannot submit without trusted continuation',async()=>{
+  const f=await fixture('chatgpt.conversation.create');
   const chatgpt=(args)=>({protocol:'webflow.task.intent.v2',candidateId:id,
     taskId:'chatgpt.conversation.create',args});
-  assert.deepEqual(webFlowV2ReviewedArgs(chatgpt({prompt:'Hello B',phase:'prepare'})),
+  assert.deepEqual(webFlowV2ReviewedArgs(chatgpt({prompt:'Hello B',phase:'prepare'}),f.manifest),
     {prompt:'Hello B',phase:'prepare'});
-  assert.deepEqual(webFlowV2ReviewedArgs(chatgpt({prompt:'Legacy B'})),
+  assert.deepEqual(webFlowV2ReviewedArgs(chatgpt({prompt:'Legacy B'}),f.manifest),
     {send:false,prompt:'Legacy B'});
   for(const args of [
     {prompt:'Hello B',phase:'submit'},

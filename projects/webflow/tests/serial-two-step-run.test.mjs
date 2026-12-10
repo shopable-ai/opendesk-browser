@@ -11,7 +11,7 @@ const input=()=>({workflowId:'wf-workflow-0001',operationKey:'wf-task-0001',deli
 function storage(){
   const map=new Map();let queue=Promise.resolve();
   return {map,transaction(_stores,mode,fn){
-    const tx={get:async(_store,key)=>structuredClone(map.get(key)),put:async(_store,key,value)=>{map.set(key,structuredClone(value));}};
+    const tx={get:async(_store,key)=>structuredClone(map.get(key)),put:async(_store,value,key)=>{map.set(key,structuredClone(value));}};
     if(mode==='readonly')return fn(tx);
     const done=queue.then(()=>fn(tx));queue=done.catch(()=>{});return done;
   }};

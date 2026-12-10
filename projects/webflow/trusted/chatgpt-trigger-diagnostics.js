@@ -1,10 +1,15 @@
 import {installedKey,taskScriptId} from '../../../src/platform/tasks/contract.js';
 import {validChatGPTBridgeSource} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
+import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 
 // Compiled first-party observation only. This store owns no execution state.
 export const DIAGNOSTIC_PROOF_MS=10000;
 export const DIAGNOSTIC_EVENT_MS=24*60*60*1000;
+export const DIAGNOSTIC_MAX_ENTRIES=5000;
+export const DIAGNOSTIC_MAX_BYTES=4*1024*1024;
+export const DIAGNOSTIC_MAX_AGE_MS=7*24*60*60*1000;
+export const DIAGNOSTICS_META_KEY='webflow:diagnostics:meta:v1';
 const DOCUMENT_LIMIT=50;
 const id=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu;
 export const diagnosticId=value=>typeof value==='string'&&id.test(value);
@@ -34,7 +39,7 @@ const safeCodes=new Set([
   'E_BRIDGE_FORMAT','E_BRIDGE_ARGS','E_CHAT_LIMIT','native-stop-witnessed','witness-retired',
   'collector-unavailable','collector-discontinuity','connector-unavailable',
   'E_BRIDGE_OUTCOME_UNKNOWN','E_WEB_TASK_UNKNOWN','no-send-witness','generation-coverage-unknown',
-  'E_DIAG_UNATTRIBUTABLE','E_BRIDGE_SUBMISSION_BLOCKED'
+  'E_DIAG_UNATTRIBUTABLE','E_BRIDGE_SUBMISSION_BLOCKED','E_HOST_RETIRE_TIMEOUT'
 ]);
 const protocolReason={
   'no-task-protocol':'E_DIAG_ORDINARY_REPLY','quoted-task-protocol':'E_DIAG_QUOTED_PROTOCOL',
@@ -71,11 +76,109 @@ const scopeFingerprint=source=>digestUtf8(source.url);
 const uiStage={collector:'coverage'};
 const uiStatus={baseline:'ready',interrupted:'unknown',pending:'pending-approval',blocked:'not-delivered',
   unwitnessed:'not-witnessed'};
+const EXPORT_SCHEMA='webflow.diagnostics.export.v1';
+export const DIAGNOSTIC_EXPORT_FIELDS=Object.freeze([
+  'exportSchema','includedFields','checkedAt','producerEpoch','diagnosticsState','droppedCount',
+  'completeness','partial','probe','coverage','events','requests'
+]);
+const safeHostAlias=url=>{
+  try{return new URL(url).hostname||'unknown-host';}catch{return 'unknown-host';}
+};
+const eventSeverity=(status,code)=>{
+  if(['rejected','not-delivered','unknown','delivery-unknown','admission-unknown','unconfirmed','blocked','conflict'].includes(status)||
+    String(code||'').includes('UNKNOWN')||String(code||'').includes('FAILED'))return 'error';
+  if(['interrupted','pending','pending-approval','duplicate','ignored','waiting','waiting-reply'].includes(status))return 'warn';
+  return 'info';
+};
+const utf8Length=value=>new TextEncoder().encode(typeof value==='string'?value:JSON.stringify(value)).byteLength;
 
-export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>crypto.randomUUID()}={}){
+export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>crypto.randomUUID(),
+  storage=null,loadFoundation=null,bootId=null,extensionVersion=null,
+  maxEntries=DIAGNOSTIC_MAX_ENTRIES,maxBytes=DIAGNOSTIC_MAX_BYTES,maxAgeMs=DIAGNOSTIC_MAX_AGE_MS}={}){
   const documents=new Map();
+  const producerId='webflow-diagnostics';
+  const sessionBootId=typeof bootId==='string'&&bootId?bootId:generateId();
+  let producerEpoch=storage||loadFoundation?0:1;
+  let epochSequence=0,droppedCount=0,sequenceGaps=0,diagnosticsState='READY';
+  let epochInitPromise=null;
+  let writeQueue=Promise.resolve();
+
+  const resolveStorage=async()=>{
+    if(storage)return storage;
+    if(typeof loadFoundation==='function')return (await loadFoundation())?.storage??null;
+    return null;
+  };
+  const ensureEpoch=async()=>{
+    if(epochInitPromise)return epochInitPromise;
+    epochInitPromise=(async()=>{
+      const db=await resolveStorage();
+      if(!db){
+        if(!producerEpoch)producerEpoch=1;
+        return producerEpoch;
+      }
+      try{
+        await db.transaction(['diagnostics'],'readwrite',async tx=>{
+          const meta=await tx.get('diagnostics',DIAGNOSTICS_META_KEY);
+          producerEpoch=(Number.isSafeInteger(meta?.producerEpoch)&&meta.producerEpoch>=0?meta.producerEpoch:0)+1;
+          droppedCount=Number.isSafeInteger(meta?.droppedCount)&&meta.droppedCount>=0?meta.droppedCount:0;
+          await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch,droppedCount,updatedAt:clock()},DIAGNOSTICS_META_KEY);
+        });
+      }catch{
+        if(!producerEpoch)producerEpoch=1;
+        diagnosticsState='DEGRADED';
+        droppedCount++;
+      }
+      return producerEpoch;
+    })();
+    return epochInitPromise;
+  };
+
+  const persistEvent=async record=>{
+    if(!storage&&typeof loadFoundation!=='function')return;
+    const op=writeQueue.then(async()=>{
+      const epoch=await ensureEpoch();
+      const db=await resolveStorage();
+      if(!db)return;
+      const now=clock();
+      const stamped={...record,producerEpoch:epoch,sequence:++epochSequence,key:`evt:${String(epoch).padStart(8,'0')}:${String(epochSequence).padStart(8,'0')}`};
+      try{
+        await db.transaction(['diagnostics'],'readwrite',async tx=>{
+          await tx.put('diagnostics',stamped,stamped.key);
+          const all=await tx.all('diagnostics');
+          const events=all.filter(row=>row&&typeof row.key==='string'&&row.key.startsWith('evt:'));
+          const expired=events.filter(row=>!Number.isSafeInteger(row.timestamp)||now-row.timestamp>maxAgeMs);
+          for(const row of expired){
+            await tx.delete('diagnostics',row.key);
+            droppedCount++;
+          }
+          const remaining=events.filter(row=>!expired.includes(row));
+          let totalBytes=remaining.reduce((sum,row)=>sum+utf8Length(row),0);
+          if(remaining.length>maxEntries||totalBytes>maxBytes){
+            // Priority eviction: drop lower-severity 'info' then 'warn' oldest events before 'error' / UNKNOWN.
+            const rank=row=>row.severity==='error'?2:row.severity==='warn'?1:0;
+            remaining.sort((a,b)=>rank(a)-rank(b)||a.timestamp-b.timestamp||a.sequence-b.sequence);
+            let liveCount=remaining.length;
+            for(const victim of remaining){
+              if(liveCount<=maxEntries&&totalBytes<=maxBytes)break;
+              await tx.delete('diagnostics',victim.key);
+              liveCount--;
+              totalBytes-=utf8Length(victim);
+              droppedCount++;
+            }
+          }
+          await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch:epoch,droppedCount,updatedAt:now},DIAGNOSTICS_META_KEY);
+        });
+      }catch{
+        diagnosticsState='DEGRADED';
+        droppedCount++;
+      }
+    });
+    writeQueue=op.catch(()=>{});
+    return op;
+  };
+
   const currentEvents=(document,now)=>document.events.filter(event=>event.time>now-DIAGNOSTIC_EVENT_MS);
-  function append(document,scope,input,evidence){
+  function append(document,scope,input,evidence,source){
     if(!Object.hasOwn(stageStatus,input.stage)||!stageStatus[input.stage].has(input.status))return;
     const now=clock();
     const code=diagnosticCode(input.code);
@@ -87,18 +190,47 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
       Object.hasOwn(uiStatus,input.status)?uiStatus[input.status]:input.status;
     const negativeWitness=stage==='reply'&&status==='not-witnessed';
     const coverageCheck=negativeWitness?{key:input.collectorKey,from:timestamp(input.coveredFrom),through:timestamp(input.observedAt)}:undefined;
-    const event={time:now,sequence:++document.sequence,stage,status,evidence,scope,coverageCheck,
+    const seq=++document.sequence;
+    if(document.lastSeq&&seq!==document.lastSeq+1)sequenceGaps++;
+    document.lastSeq=seq;
+    const severity=eventSeverity(status,code);
+    const event={time:now,sequence:seq,stage,status,evidence,scope,coverageCheck,
+      eventId:generateId(),
+      correlationId:roundAlias||attemptKey||document.documentAlias,
+      producerEpoch:producerEpoch||1,
+      severity,
       duplicate:status==='duplicate'?input.duplicate:undefined,
       ...(code?{code}:{}),...(roundAlias?{roundAlias}:{}),...(attemptKey?{attemptKey}:{}),
       ...(stage==='match'&&status==='confirmed'?taskIdentity(input.match?.taskId,input.match?.taskVersion):{})};
     document.events=[...currentEvents(document,now),event].slice(-DOCUMENT_LIMIT);
+    if(storage||typeof loadFoundation==='function'){
+      void persistEvent({
+        tag:'diagnostic-event-v1',
+        eventId:event.eventId,
+        correlationId:event.correlationId,
+        workflowRunId:validId(input.workflowRunId)?input.workflowRunId:null,
+        bootId:sessionBootId,
+        producerId,
+        timestamp:now,
+        stage,
+        status,
+        severity,
+        sourceOrigin:source?.url?safeHostAlias(source.url):'unknown',
+        errorCode:code??null,
+        errorMessage:code??null,
+        payloadSummary:{stage,status,evidence,hasTask:Boolean(event.taskId),
+          ...(event.taskId?{taskId:event.taskId,taskVersion:event.taskVersion}:{})},
+        extensionVersion:typeof extensionVersion==='string'?extensionVersion:null,
+        protocolVersion:1
+      });
+    }
   }
   async function writable(source){
     const now=clock(),key=documentKey(source),scope=await scopeFingerprint(source);
     for(const [oldKey,document] of documents){
       if(document.at<=now-DIAGNOSTIC_EVENT_MS)documents.delete(oldKey);
     }
-    const document=documents.get(key)??{events:[],sequence:0,documentAlias:generateId(),scope};
+    const document=documents.get(key)??{events:[],sequence:0,lastSeq:0,documentAlias:generateId(),scope};
     if(document.scope!==scope){document.scope=scope;delete document.coverage;}
     document.at=now;
     documents.set(key,document);
@@ -117,27 +249,27 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
         observedAt>=previous.observedAt&&observedAt-previous.observedAt<DIAGNOSTIC_PROOF_MS&&
         now-previous.observedAt<DIAGNOSTIC_PROOF_MS;
       if(message.status==='baseline'&&sequence===0){
-        append(document,scope,message,'collector');
+        append(document,scope,message,'collector',source);
         document.coverage={...next,since:observedAt};
       }else if(contiguous&&message.status==='heartbeat'){
         document.coverage={...next,since:previous.since};
       }else if(previous?.collectorKey===next.collectorKey){
         delete document.coverage;
-        append(document,scope,{...message,status:'interrupted'},'collector');
+        append(document,scope,{...message,status:'interrupted'},'collector',source);
       }
       return {observed:true};
     }
     const mapping={blocked:['send','not-delivered'],attempted:['send','attempted'],
       acknowledged:['ack','confirmed'],'ack-rejected':['ack','rejected'],'ack-unknown':['ack','unknown']};
     const action=message.stage==='delivery'?mapping[message.status]:null;
-    append(document,scope,action?{...message,stage:action[0],status:action[1]}:message,action?'bridge':'collector');
+    append(document,scope,action?{...message,stage:action[0],status:action[1]}:message,action?'bridge':'collector',source);
     return {observed:true};
   }
-  async function receipt(source,message,stage,status,code,{duplicate,match}={}){
+  async function receipt(source,message,stage,status,code,{duplicate,match,workflowRunId}={}){
     if(!randomKey(message.roundKey)||!randomKey(message.attemptKey))return;
     const {document,scope}=await writable(source);
-    append(document,scope,{roundKey:message.roundKey,attemptKey:message.attemptKey,stage,status,code,duplicate,match},
-      stage==='admission'?'ledger':'ingress');
+    append(document,scope,{roundKey:message.roundKey,attemptKey:message.attemptKey,stage,status,code,duplicate,match,workflowRunId},
+      stage==='admission'?'ledger':'ingress',source);
   }
   function link(message){
     if(!randomKey(message.roundKey)||!randomKey(message.attemptKey))return undefined;
@@ -152,8 +284,7 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
     for(const event of events)if(event.stage==='admission'&&['pending-approval','approved'].includes(event.status)&&
       !links.some(row=>row.diagnosticLink.attemptKey===event.attemptKey&&row.diagnosticLink.roundKey===event.roundAlias))
       hiddenRounds.add(event.roundAlias);
-    return {documentAlias:document?.documentAlias,coverage:document?.scope===expectedScope?document.coverage:undefined,
-      events:events.flatMap(({attemptKey,scope,coverageCheck,duplicate,...event})=>{
+    const outEvents=events.flatMap(({attemptKey,scope,coverageCheck,duplicate,...event})=>{
       if(hiddenAttempts.has(attemptKey)||hiddenRounds.has(event.roundAlias))return [];
       if(coverageCheck){
         const proof=document.coverage;
@@ -171,12 +302,98 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
       const linked=event.roundAlias&&links.find(row=>row.diagnosticLink.roundKey===event.roundAlias&&
         (!attemptKey||row.diagnosticLink.attemptKey===attemptKey));
       return [{...event,...(linked?{requestId:linked.requestId,candidateAlias:linked.diagnosticLink.candidateAlias}:{})}];
-    })};
+    });
+    const coverage=document?.scope===expectedScope?document.coverage:undefined;
+    const partial=droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED'||
+      outEvents.some(e=>e.stage==='coverage'&&e.status==='unknown');
+    return {documentAlias:document?.documentAlias,coverage,
+      producerEpoch:producerEpoch||1,diagnosticsState,droppedCount,
+      partial,completeness:partial?'PARTIAL':'COMPLETE',
+      events:outEvents};
+  }
+  async function readPersisted(){
+    await writeQueue;
+    const db=await resolveStorage();
+    if(!db)return {meta:{producerEpoch:producerEpoch||1,droppedCount,diagnosticsState},events:[]};
+    return db.transaction(['diagnostics'],'readonly',async tx=>{
+      const all=await tx.all('diagnostics');
+      const meta=all.find(row=>row?.tag==='diagnostics-meta-v1')??{producerEpoch:producerEpoch||1,droppedCount};
+      const events=all.filter(row=>row?.tag==='diagnostic-event-v1')
+        .sort((a,b)=>a.producerEpoch-b.producerEpoch||a.sequence-b.sequence);
+      return {meta:{...meta,diagnosticsState},events};
+    });
+  }
+  async function clear(){
+    await writeQueue;
+    documents.clear();
+    sequenceGaps=0;
+    const db=await resolveStorage();
+    let clearedEvents=0;
+    if(db){
+      await db.transaction(['diagnostics'],'readwrite',async tx=>{
+        const all=await tx.all('diagnostics');
+        for(const row of all){
+          if(row?.key&&row.key.startsWith('evt:')){
+            await tx.delete('diagnostics',row.key);
+            clearedEvents++;
+          }
+        }
+        droppedCount=0;
+        diagnosticsState='READY';
+        await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch:producerEpoch||1,droppedCount:0,updatedAt:clock()},DIAGNOSTICS_META_KEY);
+      });
+    }else{
+      droppedCount=0;
+      diagnosticsState='READY';
+    }
+    return {cleared:true,clearedEvents,producerEpoch:producerEpoch||1};
   }
   function dropTab(tabId){
     for(const key of documents.keys())if(JSON.parse(key)[0]===tabId)documents.delete(key);
   }
-  return Object.freeze({page,receipt,link,read,dropTab});
+  return Object.freeze({page,receipt,link,read,dropTab,readPersisted,clear,
+    flush:async()=>{await writeQueue;},
+    status:()=>({producerEpoch:producerEpoch||1,diagnosticsState,droppedCount,
+      partial:droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED',
+      completeness:(droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED')?'PARTIAL':'COMPLETE'})});
+}
+function validId(value){return typeof value==='string'&&value.length>=8&&value.length<=160;}
+
+export function exportRedactedDiagnostics({snapshot=null,events=[],requests=[],checkedAt=Date.now()}={}){
+  const safeEvents=(snapshot?.events??events).map(event=>({
+    eventId:event.eventId??null,correlationId:event.correlationId??null,
+    producerEpoch:event.producerEpoch??snapshot?.producerEpoch??1,
+    time:event.time,sequence:event.sequence,stage:event.stage,status:event.status,
+    severity:event.severity??eventSeverity(event.status,event.code),evidence:event.evidence,
+    code:diagnosticCode(event.code)??null,roundAlias:event.roundAlias??null,
+    candidateAlias:event.candidateAlias??null,requestId:diagnosticId(event.requestId)?event.requestId:null,
+    taskId:event.taskId??null,taskVersion:event.taskVersion??null
+  }));
+  const safeRequests=(snapshot?.requests??requests).map(row=>({
+    requestId:row.requestId,state:row.state,taskId:row.taskId??null,taskVersion:row.taskVersion??null,
+    runId:row.runId??null,resultId:row.resultId??null,runState:row.runState??null,
+    resultState:row.resultState??null,executionState:row.executionState??null,
+    deliveryState:row.deliveryState??null,releaseState:row.releaseState??null,
+    code:diagnosticCode(row.code)??null,historical:Boolean(row.historical)
+  }));
+  const completeness=snapshot?.completeness??(snapshot?.partial?'PARTIAL':'COMPLETE');
+  return Object.freeze({
+    exportSchema:EXPORT_SCHEMA,
+    includedFields:DIAGNOSTIC_EXPORT_FIELDS,
+    checkedAt,
+    producerEpoch:snapshot?.producerEpoch??1,
+    diagnosticsState:snapshot?.diagnosticsState??'READY',
+    droppedCount:snapshot?.droppedCount??0,
+    completeness,
+    partial:completeness==='PARTIAL',
+    probe:snapshot?.probe?{state:snapshot.probe.state,checkedAt:snapshot.probe.checkedAt,
+      sourceAlias:snapshot.probe.sourceAlias??'unknown',documentAlias:snapshot.probe.documentAlias??null,
+      reason:diagnosticCode(snapshot.probe.reason)??null,coverage:snapshot.probe.coverage??'unknown',
+      coverageThrough:snapshot.probe.coverageThrough??null,runtimeCurrent:snapshot.probe.runtimeCurrent}:null,
+    coverage:snapshot?.coverage??null,
+    events:safeEvents,
+    requests:safeRequests
+  });
 }
 
 export function projectDiagnosticRequest(row,authority){
@@ -385,7 +602,64 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
         resultId:requests[index].resultId,resultCheckedAt:requests[index].resultCheckedAt}))});
     const coverage=visible.coverage;
     return {fence,validUntil,checkedAt:started,documentAlias:visible.documentAlias,
+      producerEpoch:visible.producerEpoch,diagnosticsState:visible.diagnosticsState,
+      droppedCount:visible.droppedCount,completeness:visible.completeness,partial:visible.partial,
       coverage:coverage&&{observedAt:coverage.observedAt,collectorKey:coverage.collectorKey,sequence:coverage.sequence},
       events:visible.events,requests,targetUnavailable:!!selected&&!allowed.has(selected)};
   };
+}
+
+// Detached R1.1 Diagnostics Host: runs in trusted SW outside web-task-ingress.js,
+// enforcing __OPENDESK_BROWSER_EDITION__ ('developer') & ui.confirm before clearing.
+export function createWebFlowDiagnosticsHost({api,ledger,loadFoundation,diagnostics,
+  settingsSender,assertSource,captureScope=()=>()=>{},simulateChatGPT=null,
+  developerDiagnostics=false,uiConfirm=null,clock=Date.now}={}){
+  const reader=createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,diagnostics,
+    settingsSender,assertSource,captureScope,clock});
+  const KINDS=new Set(['diagnostic-read','diagnostic-verify','diagnostic-simulate','diagnostics.export','diagnostics.clear']);
+  const fail=(code,message)=>Object.assign(new Error(message),{code});
+  return Object.freeze({
+    accepts:message=>message?.protocol===WEB_TASK_PROTOCOL&&KINDS.has(message?.kind),
+    async handle(message,sender){
+      if(!message||message.protocol!==WEB_TASK_PROTOCOL||!KINDS.has(message.kind))
+        throw fail('E_WEB_TASK_PROTOCOL','未知诊断操作');
+      await settingsSender(sender);
+      if(!developerDiagnostics)
+        throw fail('E_WEBFLOW_DEVELOPER_REQUIRED','诊断功能仅在 Developer 版本可用');
+      if(message.kind==='diagnostic-read'||message.kind==='diagnostic-verify')
+        return reader(message,sender);
+      if(message.kind==='diagnostic-simulate'){
+        if(typeof message.input!=='string'||Object.keys(message).sort().join(',')!=='input,kind,protocol')
+          throw fail('E_WEB_TASK_SCHEMA','模拟只接受一段 V2 输入文本');
+        if(typeof simulateChatGPT!=='function')throw fail('E_WEB_TASK_UNKNOWN','诊断模拟适配器不可用');
+        const preview=await simulateChatGPT(message.input);
+        await settingsSender(sender);
+        return preview;
+      }
+      if(message.kind==='diagnostics.export'){
+        const persisted=await diagnostics.readPersisted?.();
+        return exportRedactedDiagnostics({
+          snapshot:{events:persisted?.events??[],producerEpoch:persisted?.meta?.producerEpoch,
+            droppedCount:persisted?.meta?.droppedCount,diagnosticsState:persisted?.meta?.diagnosticsState,
+            partial:(persisted?.meta?.droppedCount??0)>0||persisted?.meta?.diagnosticsState==='DEGRADED'},
+          checkedAt:clock()
+        });
+      }
+      if(message.kind==='diagnostics.clear'){
+        if(!diagnostics)throw fail('E_WEB_TASK_UNKNOWN','诊断存储未初始化');
+        if(typeof uiConfirm==='function'){
+          const answer=await uiConfirm({
+            title:'清空诊断日志？',
+            message:'仅删除本地 R1.1 诊断事件缓冲与缓存（diagnostics store），不会修改任务授权、运行记录或持久结果。',
+            confirmLabel:'确认清空诊断',cancelLabel:'取消',tone:'danger'
+          });
+          if(answer?.action!=='confirm')return {cleared:false,reason:answer?.reason||'cancelled'};
+        }else if(message.confirmedByUser!==true){
+          throw fail('E_UI_CONFIRM_UNAVAILABLE','清空诊断需要可信 ui.confirm 用户确认');
+        }
+        return diagnostics.clear();
+      }
+      throw fail('E_WEB_TASK_PROTOCOL','未知诊断操作');
+    }
+  });
 }

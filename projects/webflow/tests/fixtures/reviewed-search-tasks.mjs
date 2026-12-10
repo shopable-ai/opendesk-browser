@@ -5,6 +5,16 @@ const releases=new Map([
   ['google.search.top3','google.search/releases/google.search.top3.v1.opendesk-task.json'],
 ]);
 
+export const REVIEWED_SEARCH_TASK_PINS=Object.freeze([...releases.values()].map(rel=>{
+  const pkg=JSON.parse(readFileSync(new URL('../../../../task-packs/'+rel,import.meta.url),'utf8'));
+  return Object.freeze({
+    taskId:pkg.manifest.taskId,
+    version:pkg.manifest.version,
+    manifestHash:pkg.manifestHash,
+    contentHash:pkg.manifest.program.sourceHash
+  });
+}));
+
 export function readReviewedSearchTask(pin){
   const release=releases.get(pin.taskId);
   if(!release)throw Error('Missing reviewed Task fixture: '+pin.taskId);

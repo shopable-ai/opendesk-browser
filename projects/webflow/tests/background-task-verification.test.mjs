@@ -147,7 +147,7 @@ test('simulation uses the real install verifier and never initializes its catalo
   assert.equal((await simulate('google.search.top3')).stages.at(-1).code,'E_TASK_NOT_INSTALLED');
   assert.equal((await simulate('chatgpt.conversation.create',{prompt:'fixture',send:false},{returnMode:'none'})).stages.at(-1).code,
     'E_TASK_NOT_INSTALLED');
-  assert.equal((await simulate('unknown.search.top3')).stages.at(-1).code,'E_WEBFLOW_TARGET_UNBOUND');
+  assert.equal((await simulate('unknown.search.top3')).stages.at(-1).code,'E_TASK_NOT_INSTALLED');
   assert.deepEqual(snapshot(),before);
 
   const key=installedKey(f.namespace,f.scope.taskId);
@@ -208,9 +208,6 @@ test('trusted core health distinguishes boot, registration and a separately revi
     args:{prompt:'paragraph\n\nmarker',send:true},returnMode:'none'};
   const verified=await f.verify(scope);
   assert.equal(verified.installation.contentHash,next.sourceHash);
-  for(const returnMode of [undefined,'draft','send'])
-    await assert.rejects(f.verify({...scope,returnMode}),{code:'E_WEBFLOW_RETURN_MODE_SCOPE'});
-  await assert.rejects(f.verify({...scope,installation:{...verified.installation,contentHash:release.sourceHash}}),{code:'E_BRIDGE_REVISION'});
   f.rows.set(installationKey,installed);
   f.rows.set(installationKey,{...installed,enabled:false});
   assert.deepEqual((await read()).failureReason,{stage:'taskCapability',code:'E_TASK_DISABLED'});

@@ -20,6 +20,7 @@ import bookmarkManagerHostCSS from '../../../projects/bookmark-manager/trusted/h
 import cookieEditorHostCSS from '../../../projects/cookie-editor/trusted/host.css?raw';
 import aiVipShareHostCSS from '../../../projects/ai-vip-share/trusted/host.css?raw';
 import promptShortcutsHostCSS from '../../../projects/prompt-shortcuts/trusted/host.css?raw';
+import webflowHostCSS from '../../../projects/webflow/trusted/host.css?raw';
 import readingTocHostCSS from '../../../projects/reading-toc/trusted/host.css?raw';
 import bookmarkPilotLayoutCSS from './tabs/bookmark-pilot.css?raw';
 import myAgentCSS from './tabs/my-agent.css?raw';
@@ -58,7 +59,7 @@ const mountedDocuments=new WeakSet();
 export function mountSidebarApp(doc,{debugEnabled=false,onNavigate,onStopAppDebug=()=>{},
   developerView=createDeveloperView(),myView=createMyWorkbenchView(),toolView=null,
   onOpenUpdateReview=()=>false,
-  providerSettings=null,webflowAuto=null,openNativeSettings=null,nativeConnection=null,localeController=null,previewContents=null}={}){
+  providerSettings=null,extensionHostControls=null,openNativeSettings=null,nativeConnection=null,localeController=null,previewContents=null}={}){
   const mount=doc.getElementById('opendesk-react-app');
   if(!mount||mount.childNodes.length||mountedDocuments.has(doc))throw new Error('E_REACT_APP_MOUNT');
   if(typeof onNavigate!=='function')throw new Error('E_REACT_APP_SHELL_NAVIGATION');
@@ -110,14 +111,14 @@ export function mountSidebarApp(doc,{debugEnabled=false,onNavigate,onStopAppDebu
     const extensionProps={rowsModel:model,menuKey,rowMenuModel,detailModel,uninstallModel,toolbarModel,feedbackModel,recoveryModel,statusModel,discoveryModel,
       view:extensionView,onBack:onExtensionBack,openWebFeaturesOnLoad};
     flushSync(()=>root.render(<>
-      <style data-opendesk-trusted-react-css="">{trustedSettingsCSS+'\n'+timeReviewHostCSS+'\n'+bookmarkManagerHostCSS+'\n'+cookieEditorHostCSS+'\n'+aiVipShareHostCSS+'\n'+promptShortcutsHostCSS+'\n'+readingTocHostCSS+'\n'+sharedUiCSS+'\n'+bookmarkPilotLayoutCSS+'\n'+conversationLayoutCSS+'\n'+conversationDockCSS+'\n'+myAgentCSS+'\n'+localeManagerCSS+'\n'+knowledgeWorkspaceCSS+'\n'+confirmationCSS+'\n'+workflowCSS}</style>
+      <style data-opendesk-trusted-react-css="">{trustedSettingsCSS+'\n'+timeReviewHostCSS+'\n'+bookmarkManagerHostCSS+'\n'+cookieEditorHostCSS+'\n'+aiVipShareHostCSS+'\n'+promptShortcutsHostCSS+'\n'+readingTocHostCSS+'\n'+webflowHostCSS+'\n'+sharedUiCSS+'\n'+bookmarkPilotLayoutCSS+'\n'+conversationLayoutCSS+'\n'+conversationDockCSS+'\n'+myAgentCSS+'\n'+localeManagerCSS+'\n'+knowledgeWorkspaceCSS+'\n'+confirmationCSS+'\n'+workflowCSS}</style>
       {taskAcceptance?<TaskAcceptanceSurface {...taskAcceptance}/>:<>
       <SidebarAppShell activeTab={navigationTab} pageSurface={pageSurface} localeController={localeController}
         debugEnabled={debugEnabled} appDebugEnabled={appDebugEnabled} debugModel={debugModel} debugActions={debugActions} development={development}
         browserHistoryModel={browserHistoryModel} browserHistoryActions={browserHistoryActions}
         onNavigate={onNavigate} onStopAppDebug={onStopAppDebug}
         onOpenUpdateReview={onOpenUpdateReview} extensionProps={extensionProps}
-        providerSettings={providerSettings} webflowAuto={webflowAuto} providerSettingsOpen={settingsOpen}
+        providerSettings={providerSettings} extensionHostControls={extensionHostControls} providerSettingsOpen={settingsOpen}
         onOpenNativeSettings={openNativeSettings} nativeConnection={nativeConnection}
         onOpenProviderSettings={openSharedProviderSettings}
         onCloseProviderSettings={closeSharedProviderSettings}

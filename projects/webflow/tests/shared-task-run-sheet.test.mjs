@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import * as React from 'react';
+import {REVIEWED_SEARCH_TASK_PINS} from './fixtures/reviewed-search-tasks.mjs';
 
 // Real consumer, React and delegated click handlers; only the public transport
 // is substituted. This proves ordering, not Chrome activation or Host execution.
@@ -12,8 +13,7 @@ Object.assign(globalThis,{window:bootstrap.window,document:bootstrap.document});
 bootstrap.document.oninput=null;
 const {createRoot}=await import('react-dom/client');
 const source=name=>readFileSync(new URL('../src/ui/'+name,import.meta.url),'utf8');
-const config=JSON.parse(readFileSync(new URL('../tool.config.json',import.meta.url),'utf8'));
-const pin=config.delegatedTasks[0];
+const pin=REVIEWED_SEARCH_TASK_PINS[0];
 const task={...pin,installationId:'existing-install',generation:7};
 const manifest={title:'真实任务标题',description:'来自已安装任务的说明',
   siteOrigins:['https://example.test'],paramsSchema:{type:'object',properties:{
@@ -42,10 +42,14 @@ async function mount(t,{saved,history,configure,metadata=manifest,readError=fals
     }
     // UI-only configuration must not require a current website or document.
     if(name==='currentPage.info')return Promise.resolve({status:'unavailable'});
+    if(name==='tasks.list')return Promise.resolve({scope:{state:'active'},tasks:[
+      {task,manifest:metadata,enabled:true,delegated:true,sitePermissionsGranted:true},
+      {task:{...REVIEWED_SEARCH_TASK_PINS[1],installationId:'other-install',generation:1},manifest:metadata,enabled:true,delegated:true,sitePermissionsGranted:true}
+    ]});
     if(name==='tasks.read'&&args.taskId){
       if(readError)return Promise.reject(Object.assign(Error('removed'),{code:'E_TASK_REMOVED'}));
       return Promise.resolve({task:args.taskId===task.taskId?task:
-        {...config.delegatedTasks[1],installationId:'other-install',generation:1},manifest:metadata,runtimeCurrent,
+        {...REVIEWED_SEARCH_TASK_PINS[1],installationId:'other-install',generation:1},manifest:metadata,runtimeCurrent,
         preparations:args.taskId===task.taskId?preparations:[]});
     }
     if(name==='tasks.configure')return configure?configure(args):Promise.resolve({opened:true});

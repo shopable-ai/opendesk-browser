@@ -77,3 +77,14 @@ test('all state branches retain restore fences across languages and preserve inp
   }
 });
 
+test('an unknown builtin runtime directs an enabled Page to install review',()=>{
+  for(const programId of ['reader','opendesk.ai-scroll-navigation']){
+    const page={programId,enabled:true,nativeState:'blocked',authorization:{status:'active'},
+      error:{code:'E_BUILTIN_VERSION_UNAVAILABLE'}};
+    const control=describeInstalledPageControl(page,[],'en');
+    assert.equal(control.needsInstallReview,true);
+    assert.equal(control.canRestore,false);
+    assert.match(control.note,/Review an update or import a newly verified version/);
+  }
+});
+

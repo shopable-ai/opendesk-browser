@@ -1222,10 +1222,11 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     // evidence for independent WebFlow readA. Text observation alone is not
     // a durable receipt. Never turn a missing ID into a guessed message ID.
     const observedId=resultUser?.getAttribute?.('data-message-id')||resultUser?.getAttribute?.('data-chatgpt-search-message-ids');
-    const observedReadback=typeof observedId==='string'?
+    const observedReadback=typeof observedId==='string'&&observedId.length>0?
       site.readUserMessageById?.(observedId):null;
-    const observedMessageProof=observedReadback?.messageId===observedId&&
-      observedReadback.route===snap.route&&observedReadback.text===message.text?
+    const observedMessageProof=typeof observedId==='string'&&observedId.length>0&&
+      observedReadback?.messageId===observedId&&
+      observedReadback?.route===snap.route&&observedReadback?.text===message.text?
       {messageId:observedId,contentSha256:await digestUtf8(observedReadback.text)}:null;
     deliveryClaim.confirmed(); // only exact user confirmation AND an empty native draft
     note('已在原对话确认新增用户消息。等待官方 AI 继续回复…');

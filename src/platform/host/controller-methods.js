@@ -1,9 +1,9 @@
 import {CONTROLLER_SOURCE_LIMIT,TASK_PACKAGE_LIMIT} from '../source-budgets.js';
 import {CONTROLLER_DRAFT_MAX_DEADLINE_MS} from '../controller-deadlines.js';
-import {assertTaskDelegationApp,readTaskDelegationApp} from '../tasks/delegation-installation.js';
+import {assertTaskDelegationApp,isTaskDelegationPinAuthorized,readTaskDelegationApp,readTaskDelegationScopeInTransaction} from '../tasks/delegation-installation.js';
 import {assertAppControllerBinding} from '../tasks/app-controller-installation.js';
-import {requireLegacyTaskParams,validateTaskParams} from '../tasks/contract.js';
-import {sameTaskPin,normalizeDelegatedTask} from '../tasks/delegation-contract.js';
+import {validateManifestTaskParams,validateTaskParams} from '../tasks/contract.js';
+import {sameTaskPin,normalizeDelegatedTask,normalizeTaskDelegationScope,taskDelegationScopeKey} from '../tasks/delegation-contract.js';
 import {createNetworkService} from '../chrome/network.js';
 import {createIsolatedHttpTransport} from '../chrome/network-transport.js';
 import {createNativeHttpTransport} from '../chrome/native-http-transport.js';
@@ -11,7 +11,7 @@ import {normalizeMethod, SDK_METHODS} from '../../framework/sdk/registry.js';
 import {FoundationError, BUDGETS, invariant, newId, canonical, digest, digestUtf8} from '../protocol.js';
 import {encodeValue, decodeValue} from '../page-port/codec.js';
 import {decodeValue as decodeControlValue, encodeValue as encodeControlValue} from '../../framework/control/value.js';
-import {observeControllerTarget, verifyControllerTarget, httpUrl, requireGrant} from '../target/index.js';
+import {observeControllerTarget, verifyControllerTarget, httpUrl, requireGrant, resolveHostWindowId, validateNormalWindow} from '../target/index.js';
 import {createControllerDriver,COOKIE_PREFLIGHT_METHODS,COOKIE_PREFLIGHT_CODES} from '../../framework/control/native-driver.js';
 import {assertInstalledTask,assertRunTaskAuthorization} from '../tasks/service.js';
 import {BUILTIN_ABI} from '../../libs/runtime-contract.js';
@@ -89,14 +89,14 @@ function unsettledControllerEffect(operation) {
 // injected storage transaction; the maps below only correlate live promises.
 export function controllerMethods({storage, api, session, clock, assertHost, currentHost,
   loadBuiltin=loadBuiltinWorkerSource,emitToHost=async()=>{},cloud,scheduled,readMediaAsset,withTaskRunRecovery=work=>work(),
-  pageTaskSource,projectPageTaskResult}) {
+  pageTaskSource,projectPageTaskResult,forceCloseStalledDocument=null,cloudRunnerReconcile=null,readAutoSettingsEpoch=null}) {
   // DOM-only controllers do not need browser or Native HTTP resources.
   // Each factory retains its existing per-API instance and security checks.
   const isolatedTransport={request:(...args)=>createIsolatedHttpTransport({api}).request(...args)};
   const nativeTransport={request:(...args)=>createNativeHttpTransport({api}).request(...args)};
   const pending = new Map(), cancellations = new Map(), navigating = new Map(), boundTargets = new Map(), creatingTabs = new Map();
   const locatorWriters = new Set();
-  const tabEpochs = new Map(), frameEpochs = new Map(), permissionRemovals = [];
+  const tabEpochs = new Map(), frameEpochs = new Map(), windowEpochs = new Map(), permissionRemovals = [];
   const pageSourceEpochs=new Map();
   const tx = (mode, work, names = stores) => storage.transaction([...new Set(names)], mode, work);
   const now = () => clock.now();
@@ -120,22 +120,27 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       CONTROLLER_OWNER_ERROR, 'Tool namespace or principal missing');
     return host.namespace;
   }
-  function nativeFence(tabId, origin, frameId = 0) {
+  function nativeFence(tabId, origin, frameId = 0, windowId = undefined) {
     return {tabEpoch: tabEpochs.get(tabId) || 0,
       frameEpoch: frameEpochs.get(canonical([tabId ?? null, frameId])) || 0,
       rootFrameEpoch: frameId > 0 ? frameEpochs.get(canonical([tabId ?? null, 0])) || 0 : 0,
+      ...(windowId !== undefined ? {windowEpoch: windowEpochs.get(windowId) || 0} : {}),
       permissionEpoch: permissionRemovals.filter(patterns => patterns.some(pattern => originMatches(pattern, origin))).length};
   }
   function checkFence(run) {
     if(run.pageTaskSource)checkFence({target:{...run.pageTaskSource,allowedOrigin:httpUrl(run.pageTaskSource.url).origin},
-      selection:{frameId:0},nativeFence:run.pageTaskSourceFence});
+      selection:{frameId:0,windowId:run.pageTaskSource.windowId},nativeFence:run.pageTaskSourceFence});
     const origin = run.target?.allowedOrigin || run.startUrl && httpUrl(run.startUrl).origin;
     if (!origin || !run.nativeFence) return;
-    const current = nativeFence(run.target?.tabId ?? run.nativeTabId, origin, run.target?.frameId ?? run.selection.frameId ?? 0);
+    const fenceWindowId = run.target?.windowId ?? run.nativeWindowId ?? run.selection?.expectedWindowId ?? run.selection?.windowId;
+    const current = nativeFence(run.target?.tabId ?? run.nativeTabId, origin, run.target?.frameId ?? run.selection.frameId ?? 0, fenceWindowId);
     invariant(current.permissionEpoch === run.nativeFence.permissionEpoch, CONTROLLER_PERMISSION_ERROR, REVOKED_MESSAGE);
     for (const row of run.nativeNetworkFences || [])
       invariant(nativeFence(run.target?.tabId ?? run.nativeTabId, row.origin).permissionEpoch === row.permissionEpoch,
         CONTROLLER_PERMISSION_ERROR, REVOKED_MESSAGE);
+    if (run.nativeFence.windowEpoch !== undefined && fenceWindowId !== undefined)
+      invariant((windowEpochs.get(fenceWindowId) || 0) === run.nativeFence.windowEpoch,
+        'E_WINDOW_UNAVAILABLE', 'Target window closed or invalidated');
     invariant(current.tabEpoch === run.nativeFence.tabEpoch && current.frameEpoch === run.nativeFence.frameEpoch &&
       current.rootFrameEpoch === run.nativeFence.rootFrameEpoch,
       DOC_REPLACED, 'Run document changed');
@@ -322,15 +327,31 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       // historical document/Worker epochs or hiding results after navigation.
       for (const run of deliveryRuns)
         if (permissionRemovals.slice(permissionEpoch).some(patterns => removedRunGrant(run, patterns))) denied.add(run.runId);
+      const redactDeniedRun=projected=>{
+        if(!projected||!denied.has(projected.runId))return projected;
+        const copy=structuredClone(projected);
+        if(copy.target)copy.target={mode:copy.target.mode??copy.selection?.mode??null};
+        if(copy.identity?.target)copy.identity={...copy.identity,target:{mode:copy.identity.target.mode??null}};
+        if(copy.terminalReason&&typeof copy.terminalReason==='object'){
+          copy.terminalReason={code:copy.terminalReason.code??'E_PERMISSION'};
+        }
+        copy.redacted=true;
+        return copy;
+      };
       // Both lookup keys select the same scope, including the auxiliary Runs.
-      return {...snapshot,run:project(snapshot.run),runs:deliveryRuns.map(project),
+      return {...snapshot,run:redactDeniedRun(project(snapshot.run)),
+        runs:deliveryRuns.map(row=>redactDeniedRun(project(row))),
         results:snapshot.results.filter(row=>!denied.has(row.runId)),resultDeliveryDenied:[...denied]};
     });
   }
   function selection(target) {
-    fields(target, target?.mode === 'owned' ? ['mode', 'url'] : ['mode', 'tabId', 'frameId', 'documentId', 'expectedUrl', 'expectedWindowId']);
+    fields(target, target?.mode === 'owned' ? ['mode', 'url', 'windowId'] : ['mode', 'tabId', 'frameId', 'documentId', 'expectedUrl', 'expectedWindowId']);
     invariant(['owned', 'borrowed'].includes(target.mode), 'E_TARGET', 'Explicit target ownership is required');
-    if (target.mode === 'owned') httpUrl(target.url);
+    if (target.mode === 'owned') {
+      httpUrl(target.url);
+      if (target.windowId !== undefined)
+        invariant(Number.isSafeInteger(target.windowId) && target.windowId >= 0, 'E_WINDOW_UNAVAILABLE', 'Target windowId is invalid');
+    }
     else invariant(Number.isSafeInteger(target.tabId) && target.tabId >= 0 && Number.isSafeInteger(target.frameId) && target.frameId >= 0 &&
       typeof target.documentId === 'string' && target.documentId, 'E_TARGET', 'Exact borrowed document required');
     if (target.expectedUrl !== undefined) httpUrl(target.expectedUrl);
@@ -371,10 +392,17 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       return value;
     });
     await requireGrant(api, httpUrl(run.startUrl).origin);
+    let ownedWindowId, ownedWindowClosed = false;
+    const onOwnedWindowRemoved = windowId => { if (windowId === ownedWindowId) ownedWindowClosed = true; };
+    ownedWindowId = await resolveHostWindowId({api, host, selection: run.selection, pageTaskSource: run.pageTaskSource});
+    if (ownedWindowId !== undefined) api.windows?.onRemoved?.addListener(onOwnedWindowRemoved);
+    try{
     const createEffect={requestId:run.requestId,requestDigest:run.requestDigest,effectId:`${intent.creationId}:create`,kind:'owned-create'};
     const createProof=run.cloudRequestId?await cloud.controlFence(run,createEffect):null;
     const createReady=await tx(RUN_WRITE,async transaction=>{
       const current=await owner(transaction,await transaction.get(RUN_STORE,run.runId),host,sender,{active:true});
+      invariant(!ownedWindowClosed,'E_WINDOW_UNAVAILABLE','Target window closed before owned creation');
+      if(ownedWindowId!==undefined)await validateNormalWindow(api,ownedWindowId);
       const journal=await transaction.get(COMMAND_JOURNAL,creationKey);
       invariant(journal?.state==='prepared'&&journal.submissionCount===0,EFFECT_UNKNOWN);
       const ready=await consumeCloudFence(transaction,current,journal,createProof,createEffect);
@@ -382,7 +410,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       await transaction.put(COMMAND_JOURNAL,journal,creationKey);
       return ready;
     });
-    try{createReady?.();assertStartup?.();}catch(error){
+    try{createReady?.();assertStartup?.();invariant(!ownedWindowClosed,'E_WINDOW_UNAVAILABLE','Target window closed before tabs.create');}catch(error){
       // A consumed proof is never refreshed/replayed. Record definite absence
       // because tabs.create has not been invoked, preserving the consumed proof.
       await tx(RUN_WRITE,async transaction=>{
@@ -393,21 +421,33 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       });
       throw error;
     }
-    const created = await api.tabs.create({url: intent.bootstrapUrl, active: false});
+    const created = await api.tabs.create({url: intent.bootstrapUrl, active: false,
+      ...(ownedWindowId!==undefined?{windowId:ownedWindowId}:{})});
     invariant(Number.isSafeInteger(created?.id), EFFECT_UNKNOWN, 'No native owned tab receipt');
+    if(ownedWindowId!==undefined){
+      invariant(!ownedWindowClosed && (created.windowId===undefined || created.windowId===ownedWindowId),
+        'E_WINDOW_UNAVAILABLE','Owned tab did not open in the target window');
+      await validateNormalWindow(api,ownedWindowId);
+    }
     creatingTabs.set(run.runId, created.id);
     await tx(RUN_WRITE, async transaction => {
       const value = await transaction.get(COMMAND_JOURNAL, creationKey);
       invariant(value.submissionCount === 1 && value.tabId === null, EFFECT_UNKNOWN);
       value.tabId = created.id; value.receiptAt = now(); value.state = 'created';
+      if(ownedWindowId!==undefined)value.windowId=ownedWindowId;
       await transaction.put(COMMAND_JOURNAL, value, creationKey);
       const current = await transaction.get(RUN_STORE, run.runId);
       current.nativeTabId = created.id; current.nativeFence.tabEpoch = tabEpochs.get(created.id) || 0;
       current.nativeFence.frameEpoch = frameEpochs.get(canonical([created.id, 0])) || 0;
+      if(ownedWindowId!==undefined)current.nativeWindowId = ownedWindowId;
       await transaction.put(RUN_STORE, current, current.runId);
     });
     const bootstrap = await waitDocument(run, created.id, {bootstrapUrl: intent.bootstrapUrl});
     await requireGrant(api, httpUrl(run.startUrl).origin);
+    if(ownedWindowId!==undefined){
+      invariant(!ownedWindowClosed,'E_WINDOW_UNAVAILABLE','Target window closed before navigation');
+      await validateNormalWindow(api,ownedWindowId);
+    }
     const navigateEffect={requestId:run.requestId,requestDigest:run.requestDigest,effectId:`${intent.creationId}:navigate`,kind:'owned-navigate'};
     const navigateProof=run.cloudRequestId?await cloud.controlFence(run,navigateEffect):null;
     const navigateReady=await tx(RUN_WRITE, async transaction => {
@@ -421,7 +461,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     });
     navigateReady?.();
     if(assertStartup){
-      try{assertStartup();}catch(error){
+      try{assertStartup();invariant(!ownedWindowClosed,'E_WINDOW_UNAVAILABLE','Target window closed before navigation');}catch(error){
         await tx(RUN_WRITE,async transaction=>{
           const journal=await transaction.get(COMMAND_JOURNAL,creationKey);
           invariant(journal?.state==='created'&&journal.tabId===created.id&&
@@ -434,7 +474,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     }
     await api.tabs.update(created.id, {url: run.startUrl});
     const observed = await waitDocument(run, created.id, {changedFrom: bootstrap.documentId});
-    return {...observed, creationId: intent.creationId};
+    return {...observed, creationId: intent.creationId, ...(ownedWindowId!==undefined?{windowId:ownedWindowId}:{})};
+    }finally{api.windows?.onRemoved?.removeListener(onOwnedWindowRemoved);}
   }
   async function consumeCloudFence(transaction,run,journal,proof,expected){
     if(!run.cloudRequestId)return;
@@ -494,6 +535,9 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       :['binding','clientRequestId']);
     delegationId(request.clientRequestId);
     invariant(request.binding&&typeof request.binding.appId==='string','E_SCHEMA');
+    if(Object.hasOwn(request.binding,'delegationEpoch')){
+      invariant(Number.isSafeInteger(request.binding.delegationEpoch)&&request.binding.delegationEpoch>=1,'E_SCHEMA');
+    }
     const taskPin=request.binding.task;
     // In the originating iframe the live Task pin has six fields; after a
     // reload the App review supplies four immutable package fields. Both may
@@ -507,11 +551,182 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     if(mode==='prepare'){
       delegationHash(request.paramsDigest);
       selection(request.target);
-      invariant(request.target.mode==='borrowed','E_PERMISSION',
-        'Delegated J06 operation requires a previously captured exact page');
+      invariant(request.binding.controller?request.target.mode==='borrowed':['borrowed','owned'].includes(request.target.mode),
+        'E_PERMISSION',request.binding.controller?'Delegated J06 operation requires a previously captured exact page':
+          'Delegated Task step requires borrowed or owned target');
       invariant(Number.isSafeInteger(request.deadlineAt)&&request.deadlineAt>now()&&
         request.deadlineAt<=now()+3600000,CONTROLLER_TIMEOUT_ERROR);
     }
+  }
+  async function readTaskDelegationScope(request,sender){
+    fields(request,['appId','packageHash','generation','taskId'],['appId']);
+    invariant(typeof request.appId==='string'&&request.appId.length>0&&request.appId.length<=128,'E_SCHEMA');
+    if(request.packageHash!==undefined)delegationHash(request.packageHash);
+    if(request.generation!==undefined)invariant(typeof request.generation==='string'&&request.generation.length>0,'E_SCHEMA');
+    if(request.taskId!==undefined)invariant(typeof request.taskId==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,59}$/.test(request.taskId),'E_SCHEMA');
+    const host=await assertHost(sender);
+    return withAppLifecycleLock(request.appId,async()=>{
+      const current=await readTaskDelegationApp(api,request.appId,{allowWithoutPins:true});
+      invariant(!request.packageHash||current.packageHash===request.packageHash,'E_REVISION');
+      invariant(!request.generation||current.generation===request.generation,'E_REVISION');
+      return tx(RUN_READ,async transaction=>{
+        await currentHost(transaction,host,sender);
+        const scope=await readTaskDelegationScopeInTransaction(transaction,namespace(host),current);
+        const state=!scope?'missing':scope.valid?'active':scope.state==='revoked'?'revoked':'stale';
+        const staticAuthorized=Boolean(request.taskId)&&current.tasks.some(pin=>pin.taskId===request.taskId);
+        const lockBAuthorized=Boolean(request.taskId&&scope?.valid&&(scope.mode==='all-installed'||
+          scope.taskIds?.includes(request.taskId)||scope.tasks?.some(pin=>pin.taskId===request.taskId)));
+        return {appId:current.appId,packageHash:current.packageHash,generation:current.generation,
+          state,mode:scope?.mode??null,epoch:scope?.valid?scope.epoch:null,
+          authorized:Boolean(request.taskId?(staticAuthorized||lockBAuthorized):scope?.valid)};
+      });
+    });
+  }
+  async function grantTaskDelegationScope(request,sender){
+    fields(request,['appId','mode','taskIds','tasks'],['appId']);
+    const mode=request.mode??'all-installed';
+    invariant(['all-installed','explicit'].includes(mode),'E_SCHEMA');
+    const host=await assertHost(sender);
+    return withAppLifecycleLock(request.appId,async()=>{
+      const current=await readTaskDelegationApp(api,request.appId,{allowWithoutPins:true});
+      return tx(RUN_WRITE,async transaction=>{
+        await currentHost(transaction,host,sender);
+        const key=taskDelegationScopeKey(namespace(host),current.appId);
+        const old=await transaction.get('frameworkKV',key);
+        const epoch=(Number.isSafeInteger(old?.epoch)&&old.epoch>=0?old.epoch:0)+1;
+        const row=normalizeTaskDelegationScope({
+          tag:'task-delegation-scope-v1',
+          namespace:namespace(host),
+          appId:current.appId,
+          packageHash:current.packageHash,
+          generation:current.generation,
+          epoch,
+          mode,
+          ...(request.taskIds!==undefined?{taskIds:request.taskIds}:{}),
+          ...(request.tasks!==undefined?{tasks:request.tasks}:{}),
+          state:'active',
+          updatedAt:now()
+        });
+        await transaction.put('frameworkKV',row,key);
+        return {appId:row.appId,packageHash:row.packageHash,generation:row.generation,epoch:row.epoch,
+          mode:row.mode,state:row.state,...(row.taskIds?{taskIds:structuredClone(row.taskIds)}:{}),
+          ...(row.tasks?{tasks:structuredClone(row.tasks)}:{})};
+      });
+    });
+  }
+  async function revokeTaskDelegationScope(request,sender){
+    fields(request,['appId'],['appId']);
+    invariant(typeof request.appId==='string'&&request.appId.length>0&&request.appId.length<=128,'E_SCHEMA');
+    const host=await assertHost(sender);
+    return withAppLifecycleLock(request.appId,async()=>tx(RUN_WRITE,async transaction=>{
+      await currentHost(transaction,host,sender);
+      const key=taskDelegationScopeKey(namespace(host),request.appId);
+      const old=await transaction.get('frameworkKV',key);
+      const epoch=(Number.isSafeInteger(old?.epoch)&&old.epoch>=0?old.epoch:0)+1;
+      const at=now();
+      const row=normalizeTaskDelegationScope({
+        tag:'task-delegation-scope-v1',
+        namespace:namespace(host),
+        appId:request.appId,
+        packageHash:old?.packageHash??'0'.repeat(64),
+        generation:old?.generation??'revoked',
+        epoch,
+        mode:old?.mode??'explicit',
+        taskIds:Array.isArray(old?.taskIds)?old.taskIds:[],
+        state:'revoked',
+        updatedAt:at,
+        revokedAt:at
+      });
+      await transaction.put('frameworkKV',row,key);
+      return {appId:row.appId,state:'revoked',epoch:row.epoch};
+    }));
+  }
+  async function listDelegatedTasks(request,sender){
+    fields(request,['appId','packageHash','generation'],['appId']);
+    invariant(typeof request.appId==='string'&&request.appId.length>0&&request.appId.length<=128,'E_SCHEMA');
+    if(request.packageHash!==undefined)delegationHash(request.packageHash);
+    if(request.generation!==undefined)invariant(typeof request.generation==='string'&&request.generation.length>0,'E_SCHEMA');
+    const host=await assertHost(sender),environment=builtinIdentity(await loadBuiltin({runtime:api.runtime}));
+    const listed=await withAppLifecycleLock(request.appId,async()=>{
+      const current=await readTaskDelegationApp(api,request.appId,{allowWithoutPins:true});
+      invariant(!request.packageHash||current.packageHash===request.packageHash,'E_REVISION');
+      invariant(!request.generation||current.generation===request.generation,'E_REVISION');
+      return tx(RUN_READ,async transaction=>{
+        await currentHost(transaction,host,sender);
+        const ns=namespace(host);
+        const scope=await readTaskDelegationScopeInTransaction(transaction,ns,current);
+        const kv=await transaction.all('frameworkKV');
+        const candidates=new Map();
+        for(const row of kv)if(row?.tag==='task-candidate-v1'&&row.namespace===ns){
+          candidates.set(`${row.taskId}:${row.version}`,row);
+        }
+        const rows=[];
+        for(const row of kv){
+          if(row?.tag!=='task-installed-v1'||row.namespace!==ns)continue;
+          const cand=candidates.get(`${row.taskId}:${row.version}`);
+          const manifest=cand?.package?.manifest;
+          if(!cand||cand.stage!=='available'||manifest?.taskId!==row.taskId||manifest.version!==row.version)continue;
+          const contentHash=manifest.program?.sourceHash;
+          const installationId=row.authorization?.installationId,generation=row.authorization?.generation;
+          if(!/^[a-f0-9]{64}$/.test(contentHash)||typeof cand.package.manifestHash!=='string'||
+            typeof installationId!=='string'||!Number.isSafeInteger(generation)||generation<1)continue;
+          let runtimeCurrent=true;
+          try{
+            assertBuiltinIdentity(row.builtinIdentity,environment);
+            assertBuiltinIdentity(cand.builtinIdentity,environment);
+            if(cand.verification?.builtinAbi!==BUILTIN_ABI)runtimeCurrent=false;
+            if(cand.verification?.builtinIdentity)assertBuiltinIdentity(cand.verification.builtinIdentity,environment);
+          }catch{runtimeCurrent=false;}
+          const pin={taskId:row.taskId,version:row.version,manifestHash:cand.package.manifestHash,contentHash,installationId,generation};
+          const staticPin=current.tasks.find(item=>sameTaskPin(item,pin));
+          const lockBAuthorized=Boolean(scope?.valid&&isTaskDelegationPinAuthorized(current,scope,pin));
+          rows.push({
+            task:pin,
+            enabled:row.enabled!==false,
+            runtimeCurrent,
+            delegated:Boolean(staticPin||lockBAuthorized),
+            delegationSource:staticPin?'pin':lockBAuthorized?'lock-b':'none',
+            manifest:{
+              taskId:manifest.taskId,
+              version:manifest.version,
+              title:manifest.title,
+              description:manifest.description,
+              siteOrigins:structuredClone(manifest.siteOrigins),
+              permissions:structuredClone(manifest.permissions),
+              targetDisposition:manifest.targetDisposition??null,
+              execution:manifest.execution?structuredClone(manifest.execution):null,
+              pageTriggerPolicy:manifest.pageTriggerPolicy?structuredClone(manifest.pageTriggerPolicy):null,
+              variableParamPolicy:manifest.variableParamPolicy?structuredClone(manifest.variableParamPolicy):null,
+              paramsSchemaVersion:manifest.paramsSchemaVersion??1,
+              paramsSchema:structuredClone(manifest.paramsSchema),
+              ...(manifest.paramsUi?{paramsUi:structuredClone(manifest.paramsUi)}:{}),
+              ...(manifest.intent?{intent:structuredClone(manifest.intent)}:{}),
+              deadlineMs:manifest.deadlineMs??30000
+            }
+          });
+        }
+        rows.sort((a,b)=>a.task.taskId.localeCompare(b.task.taskId));
+        return {
+          appId:current.appId,
+          packageHash:current.packageHash,
+          generation:current.generation,
+          scope:{
+            state:!scope?'missing':scope.valid?'active':scope.state==='revoked'?'revoked':'stale',
+            mode:scope?.mode??null,
+            epoch:scope?.valid?scope.epoch:null
+          },
+          tasks:rows
+        };
+      });
+    });
+    if(typeof api.permissions?.contains==='function'){
+      await Promise.all(listed.tasks.map(async item=>{
+        const flags=await Promise.all(item.manifest.siteOrigins.map(origin=>
+          api.permissions.contains({origins:[permissionPattern(origin)]}).catch(()=>false)));
+        item.sitePermissionsGranted=flags.every(Boolean);
+      }));
+    }
+    return listed;
   }
   async function prepareDelegatedStep(request,sender){
     delegatedRequest(request,'prepare');
@@ -519,6 +734,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       const host=await assertHost(sender),binding=request.binding;
       return tx(RUN_WRITE,async transaction=>{
         await currentHost(transaction,host,sender);
+        await assertTaskDelegationApp(api,binding,{transaction,namespace:namespace(host)});
         const key=delegationKey(binding,request.clientRequestId);
         const previous=await transaction.get(COMMAND_JOURNAL,key);
         const fingerprint=delegationFingerprint(binding,request.paramsDigest,request.target);
@@ -552,7 +768,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
             hostInstanceId:host.hostInstanceId,iframeInstanceId:binding.instanceId,
             namespace:namespace(host),browserSessionIncarnation:session},
           ...(binding.controller?{controller:structuredClone(binding.controller)}:{task:structuredClone(binding.task)}),paramsDigest:request.paramsDigest,
-          target:structuredClone(request.target),targetPolicy:'borrowed-exact-document',
+          target:structuredClone(request.target),targetPolicy:request.target.mode==='owned'?'owned-new-tab':'borrowed-exact-document',
           deadlineAt:request.deadlineAt,fingerprint,maxAdmissions:1,admissionCount:0,
           prepared:true,cancelled:false,state:'prepared',runId:null,resultId:null,
           ownerEpoch:0,createdAt:now()};
@@ -568,6 +784,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       const observedPermissionEpoch=permissionRemovals.length;
       const snapshot=await tx(RUN_READ,async transaction=>{
         await currentHost(transaction,host,sender);
+        await assertTaskDelegationApp(api,binding,{transaction,namespace:namespace(host)});
         const step=await transaction.get(COMMAND_JOURNAL,key);
         if(!step)return {step:null};
         invariant(step.tag==='task-delegation-step'&&step.appId===binding.appId&&
@@ -598,6 +815,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       await requireRunGrants(run);
       const checked=await tx(RUN_READ,async transaction=>{
         await currentHost(transaction,host,sender);
+        await assertTaskDelegationApp(api,binding,{transaction,namespace:namespace(host)});
         const currentStep=await transaction.get(COMMAND_JOURNAL,key);
         const current=await transaction.get(RUN_STORE,run.runId);
         invariant(currentStep?.operationRef===step.operationRef&&currentStep.runId===run.runId&&
@@ -621,11 +839,16 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         // Validate the result actually being delivered (it may have settled
         // since the first read). Retirement does not relax delegated delivery's
         // original-document scope, and a new iframe supplies no target identity.
-        const target=checked.run.target;
-        invariant(target?.tabId===step.target.tabId&&target.frameId===step.target.frameId&&
-          target.documentId===step.target.documentId,DOC_REPLACED);
-        await verifyControllerTarget({api,target,expectedUrl:step.target.expectedUrl,
-          expectedWindowId:step.target.expectedWindowId});
+        if(step.target.mode==='owned'){
+          invariant(checked.run.selection?.mode==='owned'&&checked.run.target?.tabId>0&&
+            httpUrl(checked.run.startUrl).origin===httpUrl(step.target.url).origin,DOC_REPLACED);
+        }else{
+          const target=checked.run.target;
+          invariant(target?.tabId===step.target.tabId&&target.frameId===step.target.frameId&&
+            target.documentId===step.target.documentId,DOC_REPLACED);
+          await verifyControllerTarget({api,target,expectedUrl:step.target.expectedUrl,
+            expectedWindowId:step.target.expectedWindowId});
+        }
       }
       invariant(!permissionRemovals.slice(observedPermissionEpoch).some(patterns=>
         removedRunGrant(checked.run,patterns)),CONTROLLER_PERMISSION_ERROR);
@@ -664,6 +887,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       const host=await assertHost(sender),binding=request.binding,key=delegationKey(binding,request.clientRequestId);
       const answer=await tx(RUN_WRITE,async transaction=>{
         await currentHost(transaction,host,sender);
+        await assertTaskDelegationApp(api,binding,{transaction,namespace:namespace(host)});
         let step=await transaction.get(COMMAND_JOURNAL,key);
         if(!step){
           // A pre-prepare stop fences future J06 submissions but cannot prove
@@ -734,20 +958,25 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     sourceFence:row.approval.sourceFence,sourceEpoch:row.approval.sourceEpoch,
     browserSessionIncarnation:row.approval.browserSessionIncarnation,
     sourceInvalidated:row.approval.invalidated===true}:row;
-  function pageRequestView(row,preparation=null,approvalAllowed=false){
+  function pageRequestView(row,preparation=null,approvalAllowed=false,authorized=true){
     row=pageApproval(row);
+    const revoked=row.authorizationRevoked===true||authorized===false;
+    const state=revoked?'revoked':row.sourceInvalidated?'source-stale':preparation?.state??'pending-approval';
     return {requestId:row.requestId,preparationId:row.preparationId,task:structuredClone(row.task),
-      params:structuredClone(row.params),target:structuredClone(row.target),
-      pageBinding:Object.fromEntries(['programId','revision','manifestHash','sourceHash','installationId','generation',
-        'tabId','frameId','documentId','url','windowId'].map(key=>[key,row.pageSource[key]])),
-      state:row.authorizationRevoked?'revoked':row.sourceInvalidated?'source-stale':preparation?.state??'pending-approval',
-      approvalAllowed};
+      ...(revoked?{params:{},paramsRedacted:true}:{params:structuredClone(row.params)}),
+      target:revoked?{mode:row.target.mode}:structuredClone(row.target),
+      pageBinding:revoked
+        ?Object.fromEntries(['programId','revision','manifestHash','sourceHash'].map(key=>[key,row.pageSource[key]]))
+        :Object.fromEntries(['programId','revision','manifestHash','sourceHash','installationId','generation',
+          'tabId','frameId','documentId','url','windowId'].map(key=>[key,row.pageSource[key]])),
+      state,
+      approvalAllowed:revoked?false:approvalAllowed};
   }
   async function resolvePageTask(transaction,ns,pin,params,environment){
     const {candidate,installation}=await assertInstalledTask(transaction,ns,{
       scriptId:`task:${pin.taskId}:${pin.version}`,contentHash:pin.contentHash,
       origin:httpUrl(pin.targetUrl).origin,params,builtinIdentity:environment});
-    requireLegacyTaskParams(candidate.package.manifest);
+    validateManifestTaskParams(candidate.package.manifest,params);
     invariant(installation.manifestHash===pin.manifestHash,'E_REVISION');
     const task={taskId:installation.taskId,version:installation.version,manifestHash:installation.manifestHash,
       contentHash:pin.contentHash,installationId:installation.authorization?.installationId,generation:installation.authorization?.generation};
@@ -825,19 +1054,42 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     }
     await authorize();
     const settled=preparation?await tx(RUN_READ,async transaction=>!await preparationUnresolved(transaction,preparation)):false;
-    return {request:{...pageRequestView(row,preparation,approvalAllowed),reprepareAllowed},preparation:preparation?preparationView(preparation):null,
+    const view=pageRequestView(row,preparation,approvalAllowed,!row.authorizationRevoked);
+    return {request:{...view,reprepareAllowed},preparation:preparation?preparationView(preparation,row.authorizationRevoked===true||snapshot?.resultDeliveryDenied?.includes(preparation.runId)):null,
       snapshot,resolvedInstallation,settled,authorize};
   }
   async function listPageTaskRequests(request={},sender){
     fields(request,[]);const host=await assertHost(sender);
-    return tx(RUN_READ,async transaction=>{
+    const entries=await tx(RUN_READ,async transaction=>{
       await currentHost(transaction,host,sender);
       const requests=(await readPageTaskRequests(transaction)).filter(row=>row.tag==='page-task-request'&&row.namespace===namespace(host))
         .sort((a,b)=>b.createdAt-a.createdAt).slice(0,64);
-      const result=[];
-      for(const row of requests)result.push(pageRequestView(row,await transaction.get(COMMAND_JOURNAL,preparationKey(row.namespace,row.preparationId))));
-      return {requests:result};
+      const out=[];
+      for(const row of requests){
+        const approval=pageApproval(row);
+        let authorized=!row.authorizationRevoked;
+        if(authorized&&pageTaskSource){
+          try{await pageTaskSource.inTransaction(transaction,approval.pageSource);}
+          catch{authorized=false;}
+        }
+        const preparation=await transaction.get(COMMAND_JOURNAL,preparationKey(row.namespace,row.preparationId));
+        out.push({row,preparation,authorized});
+      }
+      return out;
     });
+    const result=[];
+    for(const item of entries){
+      let authorized=item.authorized;
+      if(authorized&&typeof api?.permissions?.contains==='function'){
+        try{
+          const approval=pageApproval(item.row);
+          const origins=[approval.pageSource?.url,item.row.target?.url].filter(Boolean).map(url=>permissionPattern(httpUrl(url).origin));
+          if(origins.length&&!await api.permissions.contains({origins}))authorized=false;
+        }catch{authorized=false;}
+      }
+      result.push(pageRequestView(item.row,item.preparation,false,authorized));
+    }
+    return {requests:result};
   }
   async function readPageTaskRequest(request,sender){
     fields(request,['requestId'],['requestId']);id(request.requestId);const host=await assertHost(sender);
@@ -929,9 +1181,16 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
   // Shared preparation is a commandJournal fence, never a second Run/runner.
   const preparationKey = (ns, preparationId) => `task-preparation:${canonical([ns,preparationId])}`;
   const preparationStartKey = (ns, preparationId) => `task-preparation-start:${canonical([ns,preparationId])}`;
-  function preparationView(row) {
-    return structuredClone(Object.fromEntries(['preparationId','task','params','target','binding','source','pageRequestId',
+  function preparationView(row,redacted=false) {
+    const projected=structuredClone(Object.fromEntries(['preparationId','task','params','target','binding','source','pageRequestId',
       'deadlineAt','executionDeadlineMs','expiresAt','state','runId','resultId','operationRef','generation','supersededBy'].filter(key=>row[key]!==undefined).map(key=>[key,row[key]])));
+    if(redacted){
+      delete projected.params;
+      projected.paramsRedacted=true;
+      if(projected.target)projected.target={mode:projected.target.mode};
+      projected.redacted=true;
+    }
+    return projected;
   }
   async function assertPageRepreparation(transaction,row,host){
     invariant(row?.tag==='page-task-request'&&!row.authorizationRevoked,'E_PERMISSION');
@@ -978,6 +1237,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       await requireGrant(api,httpUrl(row.target.url).origin);
       await tx(RUN_WRITE,async transaction=>{
         await currentHost(transaction,host,sender);
+        if(request.binding)await assertTaskDelegationApp(api,request.binding,{transaction,namespace:namespace(host)});
         const current=await transaction.get(COMMAND_JOURNAL,pageRequestKey(namespace(host),request.requestId));
         invariant(current?.preparationId===request.expectedPreparationId&&same(current.recoveryCandidate,candidate),'E_REVISION');
         const old=await assertPageRepreparation(transaction,current,host);
@@ -1062,7 +1322,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     invariant(!binding.controller,CONTROLLER_SCHEMA_ERROR);
     // The public binding may omit the redundant installed App tasks list.
     return withAppLifecycleLock(binding.appId,async()=>{
-      const app=await readTaskDelegationApp(api,binding.appId);
+      const app=await readTaskDelegationApp(api,binding.appId,{allowWithoutPins:binding.delegationEpoch!==undefined});
       const checked={...app,...binding};
       await assertTaskDelegationApp(api,checked);
       return work(checked);
@@ -1088,13 +1348,28 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       }
       // An owned preparation pins only the destination. Native tab creation
       // belongs to the original one-shot Run admission after approval.
+      const hostContextForFence=pageRequest?.pageSource??(request.target.windowId!==undefined?{tabId:undefined,url:request.target.url,windowId:request.target.windowId}:null);
+      await withPageSourceFence(hostContextForFence,async assertSource=>{
+      const ownedWindowId=request.target.mode==='owned'?await resolveHostWindowId({api,host,selection:request.target,pageTaskSource:pageRequest?.pageSource}):undefined;
+      let prepWindowClosed=false;
+      const onPrepWindowRemoved=winId=>{if(winId===ownedWindowId)prepWindowClosed=true;};
+      if(ownedWindowId!==undefined)api.windows?.onRemoved?.addListener(onPrepWindowRemoved);
+      try{
       const observed=request.target.mode==='borrowed'?await observeControllerTarget({api,...request.target}):null;
       const origin=observed?.allowedOrigin??httpUrl(request.target.url).origin;
       if(request.target.mode==='owned')await requireGrant(api,origin);
-      const fence=nativeFence(request.target.tabId,origin,request.target.frameId??0);
+      const fence=nativeFence(request.target.tabId,origin,request.target.frameId??0,ownedWindowId??request.target.expectedWindowId);
       const key=preparationKey(namespace(host),request.preparationId);
       await tx(RUN_WRITE,async transaction=>{
         await currentHost(transaction,host,sender);
+        invariant(!prepWindowClosed,'E_WINDOW_UNAVAILABLE','Target window closed during preparation');
+        assertSource();
+        if(request.binding){
+          const fullBinding=request.binding.tasks===undefined
+            ?{...await readTaskDelegationApp(api,request.binding.appId,{allowWithoutPins:request.binding.delegationEpoch!==undefined}),...request.binding}
+            :request.binding;
+          await assertTaskDelegationApp(api,fullBinding,{transaction,namespace:namespace(host)});
+        }
         if(pageRequest)await assertPageRequestInTransaction(transaction,request.pageRequestId,namespace(host),{submission:true});
         const old=await transaction.get(COMMAND_JOURNAL,key);
         if(old){
@@ -1109,13 +1384,16 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         const installed=await assertInstalledTask(transaction,namespace(host),{...source,origin,
           params:request.params,migrate:true,builtinIdentity:environment,
           expectedGeneration:request.task.generation,expectedInstallationId:request.task.installationId});
-        if(request.binding||pageRequest)requireLegacyTaskParams(installed.candidate.package.manifest);
+        validateManifestTaskParams(installed.candidate.package.manifest,request.params);
         invariant(installed.installation.manifestHash===request.task.manifestHash,'E_REVISION');
         const at=now(),executionDeadlineMs=installed.candidate.package.manifest.deadlineMs??30000;
         const row={tag:'task-run-preparation',namespace:namespace(host),principal:host.principal,...request,source,
           builtinIdentity:environment,browserSessionIncarnation:session,nativeFence:fence,observedTarget:observed,
+          ...(ownedWindowId!==undefined?{resolvedWindowId:ownedWindowId}:{}),
           createdAt:at,deadlineAt:null,executionDeadlineMs,expiresAt:at+600000,state:'prepared',runId:null,resultId:null,operationRef:newId()};
         await transaction.put(COMMAND_JOURNAL,row,key);
+      });
+      }finally{api.windows?.onRemoved?.removeListener(onPrepWindowRemoved);}
       });
       // Read the committed identity back; a lost reply is recovered by inspection.
     },{allowWithoutLocks:api!==globalThis.chrome}),lockedAppIds));
@@ -1125,23 +1403,42 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     fields(request,['preparationId']);
     if(request.preparationId!==undefined)id(request.preparationId);
     const host=await assertHost(sender);
-    const row=await tx(RUN_READ,async transaction=>{
+    const {row,pageRevoked,bindingAuthorized}=await tx(RUN_READ,async transaction=>{
       await currentHost(transaction,host,sender);
+      let row;
       if(request.preparationId!==undefined){
-        const row=await transaction.get(COMMAND_JOURNAL,preparationKey(namespace(host),request.preparationId));
-        if(!row)return null;
+        row=await transaction.get(COMMAND_JOURNAL,preparationKey(namespace(host),request.preparationId));
+        if(!row)return {row:null,pageRevoked:false,bindingAuthorized:true};
         invariant(row.tag==='task-run-preparation'&&same(row.principal,host.principal),CONTROLLER_OWNER_ERROR);
-        return row;
+      }else{
+        const rows=[];
+        for(const item of await transaction.all(COMMAND_JOURNAL))
+          if(item.tag==='task-run-preparation'&&item.namespace===namespace(host)&&
+            await preparationUnresolved(transaction,item))rows.push(item);
+        invariant(rows.length<=1,CONTROLLER_OWNER_ERROR,'Multiple unresolved Task preparations');
+        row=rows[0]??null;
       }
-      const rows=[];
-      for(const row of await transaction.all(COMMAND_JOURNAL))
-        if(row.tag==='task-run-preparation'&&row.namespace===namespace(host)&&
-          await preparationUnresolved(transaction,row))rows.push(row);
-      invariant(rows.length<=1,CONTROLLER_OWNER_ERROR,'Multiple unresolved Task preparations');
-      return rows[0]??null;
+      if(!row)return {row:null,pageRevoked:false,bindingAuthorized:true};
+      const pageRow=row.pageRequestId?await transaction.get(COMMAND_JOURNAL,pageRequestKey(namespace(host),row.pageRequestId)):null;
+      let bindingOk=true;
+      if(row.binding?.delegationEpoch!==undefined){
+        const scope=await transaction.get('frameworkKV',taskDelegationScopeKey(namespace(host),row.binding.appId));
+        bindingOk=Boolean(scope?.tag==='task-delegation-scope-v1'&&scope.state==='active'&&
+          scope.packageHash===row.binding.packageHash&&scope.generation===row.binding.generation&&
+          scope.epoch===row.binding.delegationEpoch);
+      }
+      return {row,pageRevoked:pageRow?.authorizationRevoked===true,bindingAuthorized:bindingOk};
     });
     if(!row)return {preparation:null,settled:false};
-    const preparation=preparationView(row);
+    let bindingStillValid=bindingAuthorized;
+    if(bindingStillValid&&row.binding&&typeof api?.storage?.local?.get==='function'){
+      try{
+        const app=await readTaskDelegationApp(api,row.binding.appId,{allowWithoutPins:row.binding.delegationEpoch!==undefined});
+        if(app.packageHash!==row.binding.packageHash||app.generation!==row.binding.generation)bindingStillValid=false;
+      }catch{bindingStillValid=false;}
+    }
+    const redact=pageRevoked||!bindingStillValid;
+    const preparation=preparationView(row,redact);
     if(!row.runId){
       if(row.state==='prepared'&&row.browserSessionIncarnation!==session)preparation.state='unknown';
       return {preparation,settled:row.state==='cancelled'};
@@ -1153,12 +1450,14 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     // Reuse original snapshot result-disclosure guards; never transfer Run ownership.
     let snapshot;
     try { snapshot=await snapshotControllerRun({runId:row.runId},sender); }
-    catch { return {preparation:{...preparation,state:'unknown'},settled}; }
+    catch { return {preparation:{...preparationView(row,true),state:'unknown'},settled}; }
     if(snapshot.run?.taskPreparationId!==row.preparationId||snapshot.run?.resultId!==row.resultId)
-      return {preparation:{...preparation,state:'unknown'},settled:false};
+      return {preparation:{...preparationView(row,true),state:'unknown'},settled:false};
+    const denied=Boolean(redact||snapshot.resultDeliveryDenied?.includes(row.runId));
+    const finalPrep=denied?preparationView(row,true):preparation;
     // A durable running row is not a live Worker proof after transport loss.
-    if(!snapshot.results.length)preparation.state='unknown';
-    return {preparation,settled,
+    if(!snapshot.results.length)finalPrep.state='unknown';
+    return {preparation:finalPrep,settled,
       snapshot:{...snapshot,runs:snapshot.runs.filter(run=>run.runId===row.runId)}};
   }
   // Locators only, scoped to the caller's current reviewed App and exact Task.
@@ -1166,14 +1465,17 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
   async function listTaskRunPreparations(request,sender){
     fields(request,['binding'],['binding']);
     normalizeDelegatedTask(request.binding?.task,true);
-    return withPreparationBinding(request.binding,async()=>{
-      const host=await assertHost(sender),binding=request.binding;
+    return withPreparationBinding(request.binding,async checkedBinding=>{
+      const host=await assertHost(sender),binding=checkedBinding??request.binding;
       return tx(RUN_READ,async transaction=>{
         await currentHost(transaction,host,sender);
+        await assertTaskDelegationApp(api,binding,{transaction,namespace:namespace(host)});
         const rows=(await transaction.all(COMMAND_JOURNAL)).filter(row=>row.tag==='task-run-preparation'&&
           row.namespace===namespace(host)&&same(row.principal,host.principal)&&
           row.binding?.appId===binding.appId&&row.binding.packageHash===binding.packageHash&&
-          row.binding.generation===binding.generation&&same(row.task,binding.task))
+          row.binding.generation===binding.generation&&
+          (row.binding?.delegationEpoch??null)===(binding.delegationEpoch??null)&&
+          same(row.task,binding.task))
           .sort((a,b)=>b.createdAt-a.createdAt).slice(0,100);
         const preparations=[];
         for(const row of rows)preparations.push({...Object.fromEntries(
@@ -1202,21 +1504,59 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
   }
 
   async function fenceControllerAdmission(request, sender) {
-    fields(request, ['requestId'], ['requestId']);
+    fields(request, ['requestId','taskPreparationId','operationRef','scheduledFireId','cloudRequestId'], ['requestId']);
     const {requestId} = request;
     id(requestId);
     const host = await assertHost(sender);
     const key = controllerStartKey(host.registrationId, requestId);
     return tx(RUN_WRITE, async transaction => {
       await currentHost(transaction, host, sender);
+      const ns = namespace(host);
       const entry = await transaction.get(COMMAND_JOURNAL, key);
+      let existingRun = null;
+      if (entry?.tag === 'controller-start') {
+        existingRun = await transaction.get(RUN_STORE, entry.runId);
+      } else {
+        const altKeys = [
+          request.taskPreparationId ? preparationStartKey(ns, request.taskPreparationId) : null,
+          request.operationRef ? 'delegated-start:' + request.operationRef : null,
+          request.scheduledFireId ? `scheduled-start:${request.scheduledFireId}` : null,
+          request.cloudRequestId ? `cloud-start:${request.cloudRequestId}` : null
+        ].filter(Boolean);
+        for (const altKey of altKeys) {
+          const altEntry = await transaction.get(COMMAND_JOURNAL, altKey);
+          if (altEntry?.tag === 'controller-start' && altEntry.runId) {
+            existingRun = await transaction.get(RUN_STORE, altEntry.runId);
+            if (existingRun) break;
+          }
+        }
+        if (!existingRun) {
+          existingRun = (await transaction.all(RUN_STORE)).find(
+            row => row?.tag === CONTROLLER_RUN_TAG && !row.tombstoned && row.namespace === ns && row.requestId === requestId
+          ) ?? null;
+        }
+      }
+      // S4: Only the original Host registration may observe or settle its Run.
+      if (existingRun && existingRun.registrationId === host.registrationId) {
+        const run = await owner(transaction, existingRun, host, sender);
+        invariant(run.requestId === requestId, CONTROLLER_OWNER_ERROR);
+        return {requestId, state:'admitted', run:project(run)};
+      }
       if (!entry) await transaction.put(COMMAND_JOURNAL,
-        {tag:ADMISSION_FENCE_TAG, registrationId:host.registrationId, requestId}, key);
-      if (!entry || entry.tag === ADMISSION_FENCE_TAG) return {requestId, state:'not-admitted'};
-      invariant(entry.tag === 'controller-start', CONTROLLER_OWNER_ERROR);
-      const run = await owner(transaction, await transaction.get(RUN_STORE, entry.runId), host, sender);
-      invariant(run.requestId === requestId, CONTROLLER_OWNER_ERROR);
-      return {requestId, state:'admitted', run:project(run)};
+        {tag:ADMISSION_FENCE_TAG, registrationId:host.registrationId, hostDocumentId:host.hostDocumentId, requestId}, key);
+      const webRequestKey = 'web-task-request:' + requestId;
+      const webRequest = await transaction.get(COMMAND_JOURNAL, webRequestKey);
+      if (webRequest?.tag === 'web-task-request' && webRequest.webHostDocumentId === host.hostDocumentId &&
+          webRequest.claimAttempted === true && !webRequest.controllerAdmitted && !webRequest.runId) {
+        await transaction.put(COMMAND_JOURNAL, {
+          ...webRequest,
+          controllerAdmitted: false,
+          admissionSettledAt: now(),
+          admissionFenceOutcome: 'not-admitted',
+          status: 'revoked'
+        }, webRequestKey);
+      }
+      return {requestId, state:'not-admitted'};
     }, [RUN_STORE, COMMAND_JOURNAL]);
   }
   async function startControllerRun(request, sender, assertAdmission) {
@@ -1230,26 +1570,39 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       cloud.withStartupFailure(request,sender,'admission',operation):operation();
   }
   async function startControllerRunDelegated(request, sender, assertAdmission) {
-    return withRunAdmissionLock(()=>startControllerRunLocked(request,sender,assertAdmission),{allowWithoutLocks:api!==globalThis.chrome});
+    return withRunAdmissionLock(async()=>{
+      const liveAutoEpoch=typeof readAutoSettingsEpoch==='function'?await readAutoSettingsEpoch().catch(()=>undefined):undefined;
+      return startControllerRunLocked(request,sender,assertAdmission,liveAutoEpoch);
+    },{allowWithoutLocks:api!==globalThis.chrome});
   }
   async function withPageSourceFence(source,work){
     if(!source)return work(()=>{});
-    let changed=false;
-    const moved=tabId=>{if(tabId===source.tabId)changed=true;};
-    const updated=(tabId,change)=>{if(tabId===source.tabId&&
+    let changed=false,permissionRevoked=false;
+    const moved=tabId=>{if(source.tabId!==undefined&&tabId===source.tabId)changed=true;};
+    const updated=(tabId,change)=>{if(source.tabId!==undefined&&tabId===source.tabId&&
       (change.pendingUrl||['loading','unloaded'].includes(change.status)||change.url!==undefined&&change.url!==source.url))changed=true;};
-    const navigated=details=>{if(details.tabId===source.tabId&&details.frameId===0)changed=true;};
-    const removed=windowId=>{if(windowId===source.windowId)changed=true;};
-    const events=[[api.tabs.onDetached,moved],[api.tabs.onAttached,moved],[api.tabs.onRemoved,moved],
-      [api.tabs.onUpdated,updated],[api.windows?.onRemoved,removed],[api.webNavigation.onBeforeNavigate,navigated],
-      [api.webNavigation.onHistoryStateUpdated,navigated],[api.webNavigation.onReferenceFragmentUpdated,navigated]];
+    const navigated=details=>{if(source.tabId!==undefined&&details.tabId===source.tabId&&details.frameId===0)changed=true;};
+    const removed=windowId=>{if(source.windowId!==undefined&&windowId===source.windowId)changed=true;};
+    const permissionRemovedListener=removedPerms=>{
+      const origins=removedPerms?.origins;
+      if(!Array.isArray(origins)||!source.url)return;
+      try{
+        const sourceOrigin=httpUrl(source.url).origin;
+        if(origins.some(pattern=>originMatches(pattern,sourceOrigin))){changed=true;permissionRevoked=true;}
+      }catch{changed=true;}
+    };
+    const events=[[api.tabs?.onDetached,moved],[api.tabs?.onAttached,moved],[api.tabs?.onRemoved,moved],
+      [api.tabs?.onUpdated,updated],[api.windows?.onRemoved,removed],[api.webNavigation?.onBeforeNavigate,navigated],
+      [api.webNavigation?.onHistoryStateUpdated,navigated],[api.webNavigation?.onReferenceFragmentUpdated,navigated],
+      [api.permissions?.onRemoved,permissionRemovedListener]];
     for(const [event,listener]of events)event?.addListener(listener);
-    try{return await work(()=>invariant(!changed,'E_DOCUMENT_STALE','Page approval source changed during admission'));}
+    try{return await work(()=>invariant(!changed,permissionRevoked?'E_PERMISSION':'E_DOCUMENT_STALE',
+      permissionRevoked?'Page approval permission was removed':'Page approval source changed during admission'));}
     finally{for(const [event,listener]of events)event?.removeListener(listener);}
   }
-  async function startControllerRunLocked(request, sender, assertAdmission) {
+  async function startControllerRunLocked(request, sender, assertAdmission, liveAutoEpoch) {
     selection(request.target);
-    let changed = false;
+    let changed = false, ownedWindowClosed = false;
     const target = request.target;
     const activated = info => {if (info.windowId === target.expectedWindowId && info.tabId !== target.tabId) changed = true;};
     const updated = (tabId, change, tab) => {
@@ -1267,21 +1620,32 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     const fences = [[api.tabs.onActivated, activated], [api.tabs.onUpdated, updated], [api.tabs.onRemoved, removed],
       [api.webNavigation.onBeforeNavigate, navigating], [api.webNavigation.onCommitted, navigated], [api.webNavigation.onHistoryStateUpdated, navigated],
       [api.webNavigation.onReferenceFragmentUpdated, navigated], [api.windows?.onRemoved, windowRemoved]];
-    const assertCandidate = () => invariant(!changed, 'E_DOCUMENT_STALE', 'Captured Current Page changed during admission');
+    let source, ownedWindowId;
+    const onOwnedWindowRemoved = windowId => {if (windowId === ownedWindowId) ownedWindowClosed = true;};
+    const assertCandidate = () => {
+      invariant(!changed, 'E_DOCUMENT_STALE', 'Captured Current Page changed during admission');
+      invariant(!ownedWindowClosed, 'E_WINDOW_UNAVAILABLE', 'Target window closed during admission');
+    };
     if (target.expectedWindowId !== undefined) for (const [event, listener] of fences) event?.addListener(listener);
     try {
-      let source;
+      const host=await assertHost(sender);
       if(request.taskPreparationId){
-        const host=await assertHost(sender);
         source=await tx(RUN_READ,async transaction=>{
           const preparation=await transaction.get(COMMAND_JOURNAL,preparationKey(namespace(host),request.taskPreparationId));
           const row=preparation?.pageRequestId&&await transaction.get(COMMAND_JOURNAL,pageRequestKey(namespace(host),preparation.pageRequestId));
           return row?pageApproval(row).pageSource:null;
         });
       }
-      return await withPageSourceFence(source,assertSource=>prepareControllerRun(request,sender,()=>{assertCandidate();assertSource();},assertAdmission));
+      if(target.mode==='owned'){
+        ownedWindowId=await resolveHostWindowId({api,host,selection:target,pageTaskSource:source});
+        if(ownedWindowId!==undefined)api.windows?.onRemoved?.addListener(onOwnedWindowRemoved);
+      }
+      return await withPageSourceFence(source,assertSource=>prepareControllerRun(request,sender,()=>{assertCandidate();assertSource();},assertAdmission,{ownedWindowId,liveAutoEpoch}));
     }
-    finally { if (target.expectedWindowId !== undefined) for (const [event, listener] of fences) event?.removeListener(listener); }
+    finally {
+      if (target.expectedWindowId !== undefined) for (const [event, listener] of fences) event?.removeListener(listener);
+      api.windows?.onRemoved?.removeListener(onOwnedWindowRemoved);
+    }
   }
   async function prepareAppServiceRun(request,sender){
     fields(request,['profile','appId','scheduledFireId','expectedScheduleOwner','requestId','deadlineAt'],
@@ -1330,7 +1694,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       });
     },{allowWithoutLocks:api!==globalThis.chrome})),lockedAppIds));
   }
-  async function prepareControllerRun(request, sender, assertCandidate, assertAdmission) {
+  async function prepareControllerRun(request, sender, assertCandidate, assertAdmission, {ownedWindowId, liveAutoEpoch} = {}) {
     const admissionStartedAt=now();
     // A single admission API supports exact saved revisions and immutable draft
     // snapshots. The original top-level saved request remains compatible.
@@ -1379,7 +1743,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     }
     if(request.taskDelegationStep){
       invariant(request.taskDelegation&&!request.cloudRequestId&&!request.scheduledFireId&&
-        request.target.mode==='borrowed','E_PERMISSION');
+        (isAppController?request.target.mode==='borrowed':['borrowed','owned'].includes(request.target.mode)),'E_PERMISSION');
       fields(request.taskDelegationStep,['clientRequestId','operationRef'],
         ['clientRequestId','operationRef']);
       delegationId(request.taskDelegationStep.clientRequestId);
@@ -1440,7 +1804,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     for (const origin of networkOrigins) await requireGrant(api, origin);
     const nativeNetworkFences = networkOrigins.map(origin => ({origin,
       permissionEpoch:nativeFence(request.target.tabId,origin).permissionEpoch}));
-    const capturedFence = nativeFence(request.target.tabId, selectedOrigin || observed.allowedOrigin, request.target.frameId ?? 0);
+    const capturedFence = nativeFence(request.target.tabId, selectedOrigin || observed.allowedOrigin, request.target.frameId ?? 0,
+      ownedWindowId ?? request.target.windowId ?? request.target.expectedWindowId);
     const expectedScheduleOwner=request.scheduledFireId?
       await scheduled.prepareAdmission(request.scheduledFireId,request.expectedScheduleOwner):undefined;
     const admissionKey = request.taskPreparationId ? preparationStartKey(namespace(host),request.taskPreparationId) : request.taskDelegationStep ? 'delegated-start:'+request.taskDelegationStep.operationRef :
@@ -1448,12 +1813,15 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       request.cloudRequestId ? `cloud-start:${request.cloudRequestId}` : controllerStartKey(host.registrationId, request.requestId);
     invariant(!request.cloudRequestId || isInstalledTask && request.requestId===request.cloudRequestId && request.target.mode==='owned','E_TASK');
     const runDelegation=request.taskDelegation&&request.taskPreparationId?
-      {...await readTaskDelegationApp(api,request.taskDelegation.appId),...request.taskDelegation}:request.taskDelegation;
+      {...await readTaskDelegationApp(api,request.taskDelegation.appId,{allowWithoutPins:request.taskDelegation.delegationEpoch!==undefined}),...request.taskDelegation}:request.taskDelegation;
     const admitted = await tx(RUN_WRITE, async transaction => {
       await currentHost(transaction, host, sender);
+      if(runDelegation)await assertTaskDelegationApp(api,runDelegation,{transaction,namespace:namespace(host)});
       // Read the same journal key used by Stop before writing a Run or pin.
       const old = await transaction.get(COMMAND_JOURNAL, admissionKey);
-      invariant(old?.tag !== ADMISSION_FENCE_TAG, CANCELLED_CODE, 'Controller admission was cancelled');
+      const hostFenceKey = controllerStartKey(host.registrationId, request.requestId);
+      const hostFence = admissionKey === hostFenceKey ? old : await transaction.get(COMMAND_JOURNAL, hostFenceKey);
+      invariant(old?.tag !== ADMISSION_FENCE_TAG && hostFence?.tag !== ADMISSION_FENCE_TAG, CANCELLED_CODE, 'Controller admission was cancelled');
       assertCandidate();
       const installedTask=isInstalledTask?await assertInstalledTask(transaction,namespace(host),{
         scriptId:saved.scriptId,contentHash:saved.contentHash,
@@ -1462,7 +1830,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       // Keep request/preparation/delegation fingerprints bound to the original
       // submitted params; only the durable Worker input uses reviewed defaults.
       if(installedTask){
-        if(request.taskDelegation||request.cloudRequestId)requireLegacyTaskParams(installedTask.candidate.package.manifest);
+        validateManifestTaskParams(installedTask.candidate.package.manifest,runParams);
         executionParamsWire=encodeValue(installedTask.normalizedParams);
       }
       if(request.taskDelegation&&!isAppController){
@@ -1547,10 +1915,10 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
             request.requestId===preparation.preparationId,'E_OWNER');
         }
       }
-      await assertPreparationSlot(transaction,namespace(host),request.taskPreparationId);
       if(delegationStepKey)invariant(step.state==='prepared'&&!step.cancelled&&
         step.admissionCount===0&&step.maxAdmissions===1,CANCELLED_CODE,
         'Step is cancelled or already committed');
+      await assertPreparationSlot(transaction,namespace(host),request.taskPreparationId);
       // A retained target is usable by at most one new Run. The original
       // immutable owned/document identity is checked and consumed atomically
       // with admission; lost acknowledgements cannot create a second sender.
@@ -1595,6 +1963,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         paramsWire: structuredClone(executionParamsWire), selection: structuredClone(request.target),
         startUrl: request.target.mode === 'owned' ? httpUrl(request.target.url).href : null,
         nativeFence: capturedFence, nativeNetworkFences, networkOrigins, nativeTabId: request.target.tabId ?? null,
+        ...(ownedWindowId !== undefined ? {nativeWindowId: ownedWindowId} : {}),
         state: 'preparing', ownerEpoch: 1, runRevision: 1, eventSeq: 0, cancelSeq: 0, workerRetired: false,
         retirementState: 'not-started', target: null, identity: null, revision: null, createdAt: now()};
       if(request.cloudRequestId) await cloud.bind(transaction,run,request,host);
@@ -1633,6 +2002,24 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       if(preparation)invariant(now()<preparation.expiresAt,CONTROLLER_TIMEOUT_ERROR);
       assertCandidate();
       assertAdmission?.();
+      const webRequestKey = 'web-task-request:' + request.requestId;
+      const webRequest = await transaction.get(COMMAND_JOURNAL, webRequestKey);
+      if (webRequest?.tag === 'web-task-request') {
+        invariant(!webRequest.controllerAdmitted && !webRequest.controllerSubmitted && !webRequest.runId,
+          EFFECT_UNKNOWN, 'Web task request already admitted');
+        invariant(webRequest.status === 'consumed' && webRequest.claimAttempted === true,
+          CONTROLLER_PERMISSION_ERROR, 'Web task request claim missing before Controller admission');
+        if (webRequest.admissionMode === 'auto' && webRequest.autoPolicyRevision !== undefined && liveAutoEpoch !== undefined) {
+          invariant(webRequest.autoPolicyRevision === liveAutoEpoch, 'E_REVISION', 'Auto policy revision changed before admission');
+        }
+        await transaction.put(COMMAND_JOURNAL, {
+          ...webRequest,
+          controllerAdmitted: true,
+          controllerSubmitted: true,
+          admittedAt: now(),
+          runId
+        }, webRequestKey);
+      }
       return {run, pinned, duplicate: false};
     }, frozenSource ? stores : [...stores, 'scriptHeads', 'scriptRevisions', ...(isInstalledTask?['frameworkKV']:[])]);
     const run = admitted.run;
@@ -1646,7 +2033,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       const pinned = admitted.pinned;
       if(run.cloudRequestId){await cloud.permit(run);await cloud.start(run);}
       if (!observed) observed = await createOwned(run, host, sender, assertStartup);
-      await verifyControllerTarget({api, target: observed, expectedUrl: request.target.expectedUrl, expectedWindowId:request.target.expectedWindowId});
+      await verifyControllerTarget({api, target: observed, expectedUrl: request.target.expectedUrl,
+        ...(request.target.mode === 'borrowed' ? {expectedWindowId: request.target.expectedWindowId} : {})});
       const ready=await tx(RUN_WRITE, async transaction => {
         const current = await owner(transaction, await transaction.get(RUN_STORE, run.runId), host, sender, {active: true});
         assertCandidate();
@@ -1910,7 +2298,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       };
       async function executeService() {
         const context = {lifecycle:'controller',namespace:run.namespace,principal:run.principal,grantIncarnation:run.registrationId,
-          taskId:run.installedTaskAuthorization?.taskId??run.scriptId,
+          ...(run.installedTaskAuthorization?.taskId!==undefined?{taskId:run.installedTaskAuthorization.taskId}:{}),
           revision:run.revision.revision,sourceHash:run.revision.sourceHash,
           installation:run.installedTaskAuthorization?{version:run.installedTaskAuthorization.version,
             manifestHash:run.installedTaskAuthorization.manifestHash,
@@ -2091,10 +2479,11 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         if (workerRetired && !run.workerRetired) { run.workerRetired = true; await transaction.put(RUN_STORE, run, runId); await lease(transaction, run); }
         return {run: project(run), result: old};
       }
-      const terminal = run.cancelSeq ? (run.terminalReason === 'E_HOST_CLOSED' ? 'interrupted' : 'stopped') : status;
+      const terminal = run.cancelSeq ? (['E_HOST_CLOSED', 'E_HOST_RETIRE_TIMEOUT'].includes(run.terminalReason) ? 'interrupted' : 'stopped') : status;
       invariant(terminals.has(terminal), CONTROLLER_SCHEMA_ERROR);
       const expired = now() >= run.deadlineAt;
       let state = expired && terminal === 'completed' ? 'stopped' : terminal;
+      if (terminal === 'interrupted' && run.terminalReason === 'E_HOST_RETIRE_TIMEOUT') run.outcomeUncertain = true;
       if (!run.outcomeUncertain && (await transaction.all(COMMAND_JOURNAL)).some(value =>
         value.runId === runId && unsettledControllerEffect(value))) run.outcomeUncertain = true;
       // Uncertainty rules out success without replacing a Stop or interruption.
@@ -2183,7 +2572,7 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
           tabId: intent.tabId ?? null, documentId: run.target?.documentId ?? null,
           hostDocumentId: run.hostDocumentId, observedSession: session, observedAt: now()};
         absence = 'previous-session-execution-retired';
-      } else if (intent && controllerMayRetainOwnedTarget(run)) {
+      } else if (intent && controllerMayRetainOwnedTarget(run) && !(!host && run.workerRetired && run.state === 'interrupted')) {
         // Immutable installed Task manifest opts into transfer. No page action
         // occurs here: the worker is retired and the verified tab becomes a
         // user's ordinary browser tab. It must not be removed at settlement.
@@ -2221,9 +2610,15 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         absence='owned-transferred-to-user';
         transferEvidence={tabId:transfer.tabId,documentId:transfer.documentId,
           url:transfer.url,origin:transfer.origin,observedAt:transfer.observedAt};
-      } else if (intent && !Number.isSafeInteger(intent.tabId))
-        return {state: 'pending', releaseCount: 0, reason: 'creation-unknown'};
-      else if (intent) {
+      } else if (intent && !Number.isSafeInteger(intent.tabId)) {
+        if (!host && run.workerRetired && run.state === 'interrupted') {
+          targetQuarantine = {state: 'quarantined', reason: 'host-gone-creation-unverified',
+            browserSessionIncarnation: run.browserSessionIncarnation, creationId: intent.creationId,
+            tabId: null, documentId: run.target?.documentId ?? null,
+            hostDocumentId: run.hostDocumentId, observedSession: session, observedAt: now()};
+          absence = 'host-gone-creation-unverified';
+        } else return {state: 'pending', releaseCount: 0, reason: 'creation-unknown'};
+      } else if (intent) {
         // The durable creation callback, same browser incarnation and committed
         // run fence establish ownership; borrowed selections never enter here.
         const call = await tx(RUN_WRITE, async transaction => {
@@ -2253,7 +2648,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       if (transferEvidence) current.retainedTarget=structuredClone(transferEvidence);
       if (targetQuarantine) {
         invariant(current.cancelSeq > 0 && current.browserSessionIncarnation === targetQuarantine.browserSessionIncarnation &&
-          current.browserSessionIncarnation !== session && current.hostDocumentId === targetQuarantine.hostDocumentId,
+          (targetQuarantine.reason === 'host-gone-creation-unverified' || current.browserSessionIncarnation !== session) &&
+          current.hostDocumentId === targetQuarantine.hostDocumentId,
           CONTROLLER_OWNER_ERROR);
         current.targetQuarantine = targetQuarantine;
       }
@@ -2278,8 +2674,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       return {state: 'released', releaseCount: 1, retirementId: run.retirementId};
     });
   }
-  async function loseControllerHost(registrationId, {documentGone = false} = {}) {
-      const runs = await tx(RUN_READ, async transaction => (await transaction.all(RUN_STORE)).filter(run => run.tag === CONTROLLER_RUN_TAG &&
+  async function loseControllerHost(registrationId, {documentGone = false, retireGraceMs = 5000} = {}) {
+    const runs = await tx(RUN_READ, async transaction => (await transaction.all(RUN_STORE)).filter(run => run.tag === CONTROLLER_RUN_TAG &&
       run.registrationId === registrationId && run.retirementState !== 'released'), [RUN_STORE]);
     for (const run of runs) {
       abortOperations(run.runId, 'E_HOST_CLOSED');
@@ -2300,22 +2696,100 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         if (run.browserSessionIncarnation === session)
           await createControllerDriver({api, clock, authorize: async () => true}).cancel(run).catch(() => {});
         await retire({...run, ...answer.run}, null, null);
-      } else await tx(RUN_WRITE, async transaction => {
-        const current = await transaction.get(RUN_STORE, run.runId);
-        if (!terminals.has(current.state)) { current.state = 'paused_unknown'; current.runRevision++; await transaction.put(RUN_STORE, current, current.runId); await lease(transaction, current); }
-      }, [RUN_STORE, COMMAND_JOURNAL]);
+      } else {
+        const deadline = await tx(RUN_WRITE, async transaction => {
+          const current = await transaction.get(RUN_STORE, run.runId);
+          let scheduledAt = current?.retirementDeadlineAt ?? null;
+          if (current && !terminals.has(current.state)) {
+            current.state = 'paused_unknown';
+            current.runRevision++;
+            if (!Number.isSafeInteger(current.retirementDeadlineAt)) {
+              scheduledAt = now() + retireGraceMs;
+              current.retirementDeadlineAt = scheduledAt;
+            }
+            await transaction.put(RUN_STORE, current, current.runId);
+            await lease(transaction, current);
+          }
+          return scheduledAt;
+        }, [RUN_STORE, COMMAND_JOURNAL]);
+        if (Number.isSafeInteger(deadline) && typeof api?.alarms?.create === 'function') {
+          void Promise.resolve(api.alarms.create(`opendesk.retirement.v1:${run.runId}`, {when: deadline})).catch(() => {});
+        }
+      }
     }
   }
-  async function invalidatePageTaskSource({tabId,frameId=0,permissionRemoved=false,origins=[]}={}){
-    if(!permissionRemoved&&(!Number.isSafeInteger(tabId)||frameId!==0))return [];
+  async function reconcileStalledRetirements({runId = null} = {}) {
+    const runs = await tx(RUN_READ, async transaction => (await transaction.all(RUN_STORE)).filter(run =>
+      run?.tag === CONTROLLER_RUN_TAG && run.retirementState !== 'released' &&
+      Number.isSafeInteger(run.retirementDeadlineAt) && now() >= run.retirementDeadlineAt &&
+      (runId === null || run.runId === runId)), [RUN_STORE]);
+    if (!runs.length) return [];
+    const results = [];
+    let releasedAny = false;
+    for (const run of runs) {
+      let contexts = await Promise.resolve(api.runtime?.getContexts?.({})).catch(() => null);
+      if (!Array.isArray(contexts)) continue;
+      const hostContext = contexts.find(item => item?.documentId === run.hostDocumentId);
+      if (hostContext) {
+        if (hostContext.contextType !== 'OFFSCREEN_DOCUMENT') {
+          results.push({runId: run.runId, state: 'skipped-non-offscreen', contextType: hostContext.contextType ?? null});
+          continue;
+        }
+        if (typeof forceCloseStalledDocument === 'function') {
+          await forceCloseStalledDocument(run.hostDocumentId).catch(() => {});
+        }
+        contexts = await Promise.resolve(api.runtime?.getContexts?.({})).catch(() => null);
+        if (!Array.isArray(contexts) || contexts.some(item => item?.documentId === run.hostDocumentId)) {
+          results.push({runId: run.runId, state: 'pending-host-close'});
+          continue;
+        }
+      }
+      abortOperations(run.runId, 'E_HOST_RETIRE_TIMEOUT');
+      await tx(RUN_WRITE, async transaction => {
+        const hostRow = await transaction.get(COMMAND_JOURNAL, `host:${run.registrationId}`);
+        if (hostRow) {
+          hostRow.active = false; hostRow.revoked = true;
+          await transaction.put(COMMAND_JOURNAL, hostRow, `host:${run.registrationId}`);
+        }
+        const current = await transaction.get(RUN_STORE, run.runId);
+        if (!current || current.retirementState === 'released') return;
+        current.outcomeUncertain = true;
+        if (!terminals.has(current.state)) {
+          current.cancelSeq++; current.ownerEpoch++;
+          current.terminalReason = 'E_HOST_RETIRE_TIMEOUT';
+          await transaction.put(RUN_STORE, current, current.runId);
+          await lease(transaction, current);
+        }
+      }, [RUN_STORE, COMMAND_JOURNAL]);
+      const answer = await settleInternal(run.runId, 'interrupted',
+        {error: typed(new FoundationError('E_HOST_RETIRE_TIMEOUT', 'Host retirement timed out'))}, {workerRetired: true});
+      if (run.browserSessionIncarnation === session)
+        await createControllerDriver({api, clock, authorize: async () => true}).cancel(run).catch(() => {});
+      const retired = await retire({...run, ...answer.run}, null, null);
+      if (retired?.state === 'released') {
+        releasedAny = true;
+        void Promise.resolve(api?.alarms?.clear?.(`opendesk.retirement.v1:${run.runId}`)).catch(() => {});
+      }
+      results.push({runId: run.runId, state: retired?.state ?? 'pending'});
+    }
+    if (releasedAny && typeof cloudRunnerReconcile === 'function') {
+      await cloudRunnerReconcile().catch(() => {});
+    }
+    return results;
+  }
+  async function invalidatePageTaskSource({tabId,frameId=0,windowId,windowRemoved=false,permissionRemoved=false,origins=[]}={}){
+    if(!permissionRemoved&&!windowRemoved&&(!Number.isSafeInteger(tabId)||frameId!==0))return [];
     // Same-document SPA events never touch unrelated Controller target epochs.
-    if(!permissionRemoved)pageSourceEpochs.set(tabId,(pageSourceEpochs.get(tabId)||0)+1);
+    if(!permissionRemoved&&!windowRemoved)pageSourceEpochs.set(tabId,(pageSourceEpochs.get(tabId)||0)+1);
     const fenced=await tx(RUN_WRITE,async transaction=>{
       const affected=new Set();
       for(const row of await readPageTaskRequests(transaction)){
         if(row.tag!=='page-task-request')continue;
-        const matches=permissionRemoved?[row.pageSource.url,row.target.url].some(url=>
-          origins.some(pattern=>originMatches(pattern,httpUrl(url).origin))):row.pageSource.tabId===tabId;
+        const matches=permissionRemoved
+          ?[row.pageSource.url,row.target.url].some(url=>origins.some(pattern=>originMatches(pattern,httpUrl(url).origin)))
+          :windowRemoved
+            ?(row.pageSource?.windowId===windowId||row.target?.windowId===windowId)
+            :row.pageSource.tabId===tabId;
         if(!matches)continue;
         if(permissionRemoved)row.authorizationRevoked=true;else{
           row.sourceInvalidated=true;
@@ -2329,7 +2803,8 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         if(permissionRemoved)run.resultDeliveryRevoked=true;
         if(live.has(run.state)){
           run.cancelSeq++;run.ownerEpoch++;run.runRevision++;run.state='stopping';
-          run.terminalReason=permissionRemoved?'E_PERMISSION':'E_DOCUMENT_STALE';runs.push(run);await lease(transaction,run);
+          run.terminalReason=permissionRemoved?'E_PERMISSION':windowRemoved?'E_WINDOW_UNAVAILABLE':'E_DOCUMENT_STALE';
+          runs.push(run);await lease(transaction,run);
         }
         await transaction.put(RUN_STORE,run,run.runId);
       }
@@ -2341,13 +2816,15 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     }
     return fenced.map(project);
   }
-  async function invalidateControllerTarget({tabId, frameId = 0, documentId, removed = false, permissionRemoved = false, origins = []} = {}) {
+  async function invalidateControllerTarget({tabId, frameId = 0, documentId, windowId, windowRemoved = false, removed = false, permissionRemoved = false, origins = []} = {}) {
     // Synchronous event fences precede the first IDB await. Re-granting a site
     // cannot revive an operation waiting for that transaction to acquire a lock.
     if (permissionRemoved) {
       invariant(Array.isArray(origins) && origins.every(pattern => typeof pattern === 'string'), CONTROLLER_SCHEMA_ERROR);
       if (!origins.length) return [];
       permissionRemovals.push([...origins]);
+    } else if (windowRemoved && Number.isSafeInteger(windowId)) {
+      windowEpochs.set(windowId, (windowEpochs.get(windowId) || 0) + 1);
     } else if (Number.isSafeInteger(tabId)) {
       const targets = [...boundTargets].filter(([, target]) => target.tabId === tabId && target.frameId === frameId);
       if (removed)
@@ -2356,22 +2833,26 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
         const key = canonical([tabId, frameId]); frameEpochs.set(key, (frameEpochs.get(key) || 0) + 1);
       }
     }
-    await invalidatePageTaskSource({tabId,frameId,permissionRemoved,origins});
+    await invalidatePageTaskSource({tabId,frameId,windowId,windowRemoved,permissionRemoved,origins});
     const runs = await tx(RUN_WRITE, async transaction => {
       const invalidated = [];
       for (const run of await transaction.all(RUN_STORE)) {
         if (run.tag !== CONTROLLER_RUN_TAG) continue;
         if (permissionRemoved) {
           if (!removedRunGrant(run, origins)) continue;
+        } else if (windowRemoved) {
+          const matchesWindow = [run.target?.windowId, run.nativeWindowId, run.selection?.windowId,
+            run.selection?.expectedWindowId, run.pageTaskSource?.windowId].includes(windowId);
+          if (!matchesWindow) continue;
         } else if ((run.target?.tabId !== tabId && run.nativeTabId !== tabId) || !removed && frameId !== 0 &&
           (run.target?.frameId ?? run.selection.frameId ?? 0) !== frameId) continue;
         if (permissionRemoved) {run.resultDeliveryRevoked=true; await transaction.put(RUN_STORE,run,run.runId);}
         if (!live.has(run.state)) continue;
-        if (!removed && !permissionRemoved && (run.navigationRequestId || creatingTabs.get(run.runId) === tabId)) continue;
-        if (!removed && !permissionRemoved && documentId === run.target?.documentId) continue;
-        if (!removed && !permissionRemoved && frameId === 0 && documentId === run.target?.rootDocumentId) continue;
+        if (!removed && !permissionRemoved && !windowRemoved && (run.navigationRequestId || creatingTabs.get(run.runId) === tabId)) continue;
+        if (!removed && !permissionRemoved && !windowRemoved && documentId === run.target?.documentId) continue;
+        if (!removed && !permissionRemoved && !windowRemoved && frameId === 0 && documentId === run.target?.rootDocumentId) continue;
         run.cancelSeq++; run.ownerEpoch++; run.runRevision++; run.state = 'stopping';
-        run.terminalReason = permissionRemoved ? CONTROLLER_PERMISSION_ERROR : DOC_REPLACED;
+        run.terminalReason = permissionRemoved ? CONTROLLER_PERMISSION_ERROR : windowRemoved ? 'E_WINDOW_UNAVAILABLE' : DOC_REPLACED;
         await transaction.put(RUN_STORE, run, run.runId); invalidated.push(run);
         await lease(transaction, run);
       }
@@ -2401,11 +2882,11 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
     const result=await tx(RUN_WRITE, async transaction => {
       const uncertainRuns = new Set();
       const journal = await transaction.all(COMMAND_JOURNAL);
-      const activeHosts = new Set(journal.filter(row=>row.tag === 'host' && row.active && !row.revoked &&
-        row.browserSessionIncarnation === session).map(row=>row.registrationId));
+      const revokedHosts = new Set(journal.filter(row => row.tag === 'host' && row.revoked === true)
+        .map(row => row.registrationId));
       for (const operation of journal) {
-        // Same-session reconnects keep the fence; a dead registration cannot admit again.
-        if (operation.tag === ADMISSION_FENCE_TAG && !activeHosts.has(operation.registrationId))
+        // S4: keep fences for temporary disconnects/restarts; prune only once host is permanently revoked.
+        if (operation.tag === ADMISSION_FENCE_TAG && revokedHosts.has(operation.registrationId))
           await transaction.delete(COMMAND_JOURNAL, controllerStartKey(operation.registrationId, operation.requestId));
         if (unsettledControllerEffect(operation)) uncertainRuns.add(operation.runId);
         if (['controller-operation', 'controller-navigation', 'controller-target-create'].includes(operation.tag) && operation.state === 'dispatched') {
@@ -2437,11 +2918,13 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
       for(const run of runs)if(!contexts.some(context=>context.documentId===run.hostDocumentId))
         await loseControllerHost(run.registrationId,{documentGone:true});
     }
+    await reconcileStalledRetirements().catch(()=>{});
     return result;
   }
   return Object.freeze({commitControllerScript, getControllerScript, listControllerScripts, tombstoneControllerScript, garbageCollectControllerScript,
     handlePageTaskRequest,listPageTaskRequests,readPageTaskRequest,repreparePageTaskRequest,invalidatePageTaskSource,
+    listDelegatedTasks, readTaskDelegationScope, grantTaskDelegationScope, revokeTaskDelegationScope,
     prepareDelegatedStep, inspectDelegatedStep, cancelDelegatedStep,prepareTaskRun,inspectTaskRun,cancelTaskRun,listTaskRunPreparations,
     startControllerRun, fenceControllerAdmission, controllerOperation, stopControllerRun,
-    finishControllerRun, snapshotControllerRun, retireControllerTarget, loseControllerHost, invalidateControllerTarget, invalidateAppServices, recoverControllers});
+    finishControllerRun, snapshotControllerRun, retireControllerTarget, loseControllerHost, reconcileStalledRetirements, invalidateControllerTarget, invalidateAppServices, recoverControllers});
 }

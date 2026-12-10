@@ -95,13 +95,13 @@ export function createSerialTwoStepRun({storage,namespace,assertOwner,authorize,
         (previous&&previous.inputFrozen!==frozen))fail('E_SERIAL_WORKFLOW_CONFLICT');
       // Both uniqueness claims use the original atomic frameworkKV transaction.
       if(operationOwner!==value.workflowId)
-        await tx.put('frameworkKV',operationIndex,value.workflowId);
+        await tx.put('frameworkKV',value.workflowId,operationIndex);
       if(deliveryOwner!==value.workflowId)
-        await tx.put('frameworkKV',deliveryIndex,value.workflowId);
+        await tx.put('frameworkKV',value.workflowId,deliveryIndex);
       if(previous)return copy(previous);
       const record={version:1,workflowId:value.workflowId,input:value,inputFrozen:frozen,
         phase:'PREPARED',revision:1,bRunId:null,bProof:null,aIntent:null,aProof:null,createdAt:clock()};
-      await tx.put('frameworkKV',k,record);return copy(record);
+      await tx.put('frameworkKV',record,k);return copy(record);
     });
   }
   async function move(record,expectedPhase,phase,change={}){
@@ -110,7 +110,7 @@ export function createSerialTwoStepRun({storage,namespace,assertOwner,authorize,
       if(latest?.revision!==record.revision||latest.phase!==expectedPhase||
         latest.inputFrozen!==record.inputFrozen)fail('E_SERIAL_WORKFLOW_STALE');
       const next={...latest,...change,phase,revision:latest.revision+1};
-      await tx.put('frameworkKV',k,next);return copy(next);
+      await tx.put('frameworkKV',next,k);return copy(next);
     });
   }
   const hold=(phase,reason,record)=>({phase,reason,workflowId:record.workflowId,revision:record.revision});

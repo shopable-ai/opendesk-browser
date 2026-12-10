@@ -757,7 +757,7 @@ export function createStorageMethods(service, {clock = {now: () => Date.now()}, 
     },
     async deleteRun({runId, explicitUserAction}) {
       checkId(runId); invariant(explicitUserAction === true, 'E_SCHEMA', 'Explicit delete required');
-      return service.transaction(STORE_NAMES.filter(name => name !== 'templates' && name !== 'entitlements'), 'readwrite', async tx => {
+      return service.transaction(STORE_NAMES.filter(name => name !== 'templates' && name !== 'entitlements' && name !== 'diagnostics'), 'readwrite', async tx => {
         await gate('deleteRun', {runId, explicitUserAction}, tx);
         const existing = await tx.get(COMMAND_JOURNAL, STORAGE_KEYS.tombstone(runId));
         if (existing) return {deleted: true, tombstoneId: existing.tombstoneId};

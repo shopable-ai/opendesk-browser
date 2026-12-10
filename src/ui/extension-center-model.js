@@ -138,12 +138,12 @@ function deferredPagePresentation(page,t){
 }
 
 export function pageRequiresInstallReview(page){
-  return ['E_PAGE_ENVIRONMENT','E_PAGE_AUTHORIZATION'].includes(page?.error?.code);
+  return ['E_BUILTIN_VERSION_UNAVAILABLE','E_PAGE_ENVIRONMENT','E_PAGE_AUTHORIZATION'].includes(page?.error?.code);
 }
 
 function pageBlockPresentation(page,t){
   if(pageRequiresInstallReview(page))return {
-    status:t('pageReviewRequired'),note:t(page.error.code==='E_PAGE_ENVIRONMENT'?'pageEnvironmentRecovery':'pageAuthorizationRecovery'),
+    status:t('pageReviewRequired'),note:t(page.error.code==='E_PAGE_AUTHORIZATION'?'pageAuthorizationRecovery':'pageEnvironmentRecovery'),
     needsInstallReview:true};
   if(page?.error?.code==='E_USER_SCRIPTS_UNAVAILABLE')return {
     status:t('pageUserScriptsUnavailable'),note:t('pageUserScriptsRecovery')};
