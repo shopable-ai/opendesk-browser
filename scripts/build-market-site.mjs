@@ -211,10 +211,11 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
     const target=resolve(stage,path);if(!target.startsWith(stage+'/'))throw Error('Output traversal');
     await mkdir(dirname(target),{recursive:true});await writeFile(target,bytes);outputFiles.push({path,bytes:Buffer.byteLength(bytes),sha256:hash(bytes)});
   };
+  const navCounts={apps:current.length,collections:new Set(archived.collections.map(c=>c.id)).size};
   const routes=[],page=async(path,title,description,body,section='apps',installSubject=null)=>{
     if(path!=='/'&&!/^\/[a-z0-9/.-]+\/$/.test(path))throw Error('Invalid market route');
     if(routes.includes(path))throw Error('Duplicate market route '+path);
-    routes.push(path);await write(path.slice(1)+'index.html',layout({title,description,body,path,channel,origin,section,installSubject,clientRevision}));
+    routes.push(path);await write(path.slice(1)+'index.html',layout({title,description,body,path,channel,origin,section,installSubject,clientRevision,navCounts}));
   };
   try{
     for(const [input,path] of [['src/market-site/market.css','market.css'],['src/market-site/client.js','client.js'],['src/market-site/vip-continuation.js','vip-continuation.js'],['src/ui/design-tokens.css','design-tokens.css']])await write(path,await readFile(input));
@@ -258,7 +259,7 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
         '<section class="hero"><p class="eyebrow">历史套装引用 · 固定版本</p><h1>'+escapeHTML(title)+' v'+escapeHTML(member.version)+'</h1><p class="lead">此版本记录在官方固定套装中，但当前归档缺少可核验的完整发行快照。</p><p>不会用当前版本代替，也不会编造摘要或发行说明。OpenDesk 会核对该固定版本的实际可用性。</p><div class="actions"><a class="button primary" href="'+installPath(subject)+'">查看此版本安装说明</a><a href="/collections/">查看套装记录</a></div></section>');
       await page(installPath(subject),'核对 '+title+' v'+member.version,'核对历史套装引用中的固定版本；不保证当前扩展包含该包。',installPage(subject,title));
     }
-    await page('/collections/','官方套装','固定应用组合与不可变 revision。',collectionList(archived.collections),'collections');
+    await page('/collections/','官方套装','固定应用组合与不可变 revision。',collectionList(archived.collections,{apps:current}),'collections');
     for(const col of archived.collections){
       await page(collectionPath(col),col.title+' · revision '+col.revision,col.description,collectionDetail(col,{releases:archived.releases,current:official.catalog.apps}),'collections');
       const subject={kind:'collection',collectionId:col.id,revision:col.revision};

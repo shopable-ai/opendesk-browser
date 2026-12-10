@@ -73,9 +73,10 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
   function retryControls(){controls([['reload','重新加载审阅',loadCandidate],['cancel','取消安装',cancel]]);}
   async function failed(error){
     let message=(error.code||'E_INSTALL')+'：'+error.message;
-    if(handoff){try{await localState();if(readOnly())recoveryControls();else retryControls();}
+    const terminalSource=['E_DOCUMENT','E_PANEL_TARGET','E_INTENT_EXPIRED'].includes(error?.code);
+    if(handoff){try{await localState();if(readOnly())recoveryControls();else if(terminalSource)controls([['done','关闭',close]]);else retryControls();}
       catch(localError){controls([['recover','核对原安装结果',recover]]);message+=' 本机记录读取失败：'+localError.message;}}
-    else controls([['reload','重新加载审阅',loadCandidate]]);
+    else controls(terminalSource?[['done','关闭',close]]:[['reload','重新加载审阅',loadCandidate]]);
     publish({phase:'error',message});
   }
   async function cancel(){

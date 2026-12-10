@@ -272,15 +272,99 @@ globalThis.addEventListener?.('visibilitychange',()=>{if(!document.hidden){void 
 // Passive receipt reads never start new installs or redemptions. At most one
 // checked receipt per 15 seconds, capped by the shared budget.
 globalThis.setInterval?.(()=>{if(entries.some(entry=>unresolved(entry)))void refreshStatuses();},3000);
-const search=$('#app-search'),cards=[...document.querySelectorAll('.app-card')];let selected='全部';
-function filter(){
-  const query=search.value.trim().toLocaleLowerCase('zh-CN');let count=0;
-  for(const card of cards){card.hidden=!(selected==='全部'||card.dataset.category===selected)||!card.dataset.search.includes(query);if(!card.hidden)count++;}
-  $('#search-results').textContent=count+' 个应用';$('#no-results').hidden=count!==0;
+const search=$('#app-search'),clearSearch=$('#search-clear'),searchKbd=$('#search-kbd');
+const sortSelect=$('#app-sort'),cardsGrid=$('.cards'),cards=[...document.querySelectorAll('.app-card')];
+let selected='全部',composing=false;
+function syncSearchChrome(){
+  const hasValue=Boolean(search?.value);
+  if(clearSearch)clearSearch.hidden=!hasValue;
+  if(searchKbd)searchKbd.hidden=hasValue;
 }
-search?.addEventListener('input',filter);
+function sortCards(){
+  if(!sortSelect||!cardsGrid||typeof cardsGrid.append!=='function')return;
+  const mode=sortSelect.value;
+  const sorted=[...cards].sort((a,b)=>{
+    if(mode==='name')return String(a.dataset?.title||'').localeCompare(String(b.dataset?.title||''),'zh-CN');
+    if(mode==='caps')return (Number(b.dataset?.caps)||0)-(Number(a.dataset?.caps)||0)||(Number(a.dataset?.order)||0)-(Number(b.dataset?.order)||0);
+    if(mode==='bytes')return (Number(a.dataset?.bytes)||0)-(Number(b.dataset?.bytes)||0)||(Number(a.dataset?.order)||0)-(Number(b.dataset?.order)||0);
+    return (Number(a.dataset?.order)||0)-(Number(b.dataset?.order)||0);
+  });
+  cardsGrid.append(...sorted);
+}
+function filter(){
+  const query=(search?.value||'').trim().toLocaleLowerCase('zh-CN');let count=0;
+  syncSearchChrome();
+  for(const card of cards){card.hidden=!(selected==='全部'||card.dataset.category===selected)||!card.dataset.search.includes(query);if(!card.hidden)count++;}
+  const summary=$('#search-results'),empty=$('#no-results');
+  if(summary)summary.textContent=count+' 个应用';
+  if(empty)empty.hidden=count!==0;
+}
+if(cards.length&&search&&typeof URLSearchParams==='function'&&location?.search){
+  const initialQuery=new URLSearchParams(location.search).get('q');
+  if(initialQuery){search.value=initialQuery;filter();}
+}
+syncSearchChrome();
+search?.addEventListener('compositionstart',()=>{composing=true;});
+search?.addEventListener('compositionend',()=>{composing=false;if(cards.length)filter();else syncSearchChrome();});
+search?.addEventListener('input',()=>{if(!composing){if(cards.length)filter();else syncSearchChrome();}});
+search?.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!cards.length){
+    const q=(search.value||'').trim();
+    location?.assign?.(q?'/?q='+encodeURIComponent(q):'/');
+  }
+});
+clearSearch?.addEventListener('click',()=>{
+  if(search){search.value='';search.focus?.();}
+  if(cards.length)filter();else syncSearchChrome();
+});
+sortSelect?.addEventListener('change',sortCards);
 for(const button of document.querySelectorAll('[data-filter]'))button.addEventListener('click',()=>{
-  selected=button.dataset.filter;for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute('aria-pressed',String(peer===button));filter();
+  selected=button.dataset.filter;for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer===button));filter();
+});
+$('[data-reset-filters]')?.addEventListener('click',()=>{
+  if(search)search.value='';
+  selected='全部';
+  for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer.dataset?.filter==='全部'));
+  if(sortSelect){sortSelect.value='recommended';sortCards();}
+  filter();search?.focus?.();
+});
+document.addEventListener?.('keydown',event=>{
+  const tag=document.activeElement?.tagName;
+  if(event.key==='/'&&!event.metaKey&&!event.ctrlKey&&!event.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(tag)&&search){
+    event.preventDefault();search.focus?.();search.select?.();
+  }else if(event.key==='Escape'&&document.activeElement===search&&search?.value){
+    search.value='';if(cards.length)filter();else syncSearchChrome();
+  }
+});
+$('#version-select')?.addEventListener('change',event=>{
+  const target=event.target?.value;if(target)location?.assign?.(target);
+});
+const stageTabs=[...document.querySelectorAll('[data-stage-tab]')];
+const stagePanels=[...document.querySelectorAll('[data-stage-panel]')];
+if(stageTabs.length&&stagePanels.length){
+  let activeStage=0;
+  const setStage=index=>{
+    activeStage=((index%stagePanels.length)+stagePanels.length)%stagePanels.length;
+    for(const panel of stagePanels)panel.hidden=Number(panel.dataset.stagePanel)!==activeStage;
+    for(const tab of stageTabs)tab.setAttribute('aria-pressed',String(Number(tab.dataset.stageTab)===activeStage));
+  };
+  for(const tab of stageTabs)tab.addEventListener('click',()=>setStage(Number(tab.dataset.stageTab)||0));
+  $('[data-stage-prev]')?.addEventListener('click',()=>setStage(activeStage-1));
+  $('[data-stage-next]')?.addEventListener('click',()=>setStage(activeStage+1));
+}
+const tocButtons=[...document.querySelectorAll('[data-toc-jump]')];
+const tocSlides=[...document.querySelectorAll('[data-toc-slide]')];
+for(const button of tocButtons)button.addEventListener('click',()=>{
+  const idx=Number(button.dataset.tocJump)||0;
+  for(const slide of tocSlides)slide.hidden=Number(slide.dataset.tocSlide)!==idx;
+  for(const peer of tocButtons)peer.setAttribute('aria-pressed',String(peer===button));
+});
+const copyShaButton=$('[data-copy-sha]');
+copyShaButton?.addEventListener('click',async()=>{
+  const sha=copyShaButton.dataset?.sha;if(!sha)return;
+  try{await globalThis.navigator?.clipboard?.writeText?.(sha);copyShaButton.textContent='已复制 ✓';}
+  catch{copyShaButton.textContent='请手动复制';}
+  globalThis.setTimeout?.(()=>{copyShaButton.textContent='复制';},1800);
 });
 void refreshStatuses();
 void refreshCurrentVipState();

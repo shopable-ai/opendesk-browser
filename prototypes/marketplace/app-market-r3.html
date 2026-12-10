@@ -1,0 +1,1477 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenDesk 应用市场 · 独立交互模板预览 R3</title>
+  <meta name="description" content="OpenDesk 独立网页应用市场交互预览模板（离线模拟安装状态），完整展示 18 款官方浏览器扩展、权限透明说明与安装审阅流。">
+  <style>
+/* Part 1: Canonical OpenDesk Design Tokens + Theme + Top Chrome */
+:root {
+  --od-ink: #1b2c49;
+  --od-sub: #5b6e86;
+  --od-line: #dfe6ef;
+  --od-brand: #365eda;
+  --od-paper: #ffffff;
+  --od-bg: #f5f7fb;
+  --od-input-border: #7f8da1;
+  --od-accent-ink: var(--od-brand);
+  --od-focus: var(--od-brand);
+  --od-warning: #80510d;
+  --od-warning-bg: #fff9ec;
+  --od-warning-border: #dcc58a;
+  --od-warning-ink: #76501b;
+  --od-muted: #eef2f8;
+  --od-positive: #117a5d;
+  --od-positive-bg: #eaf7f2;
+  --od-positive-border: #a8decb;
+  --od-negative: #ae3d4b;
+  --od-negative-bg: #fff0f1;
+  --od-on-brand: #ffffff;
+  --od-soft: #eef2ff;
+  --od-glass: rgba(255, 255, 255, 0.88);
+  --od-shadow-sm: 0 1px 2px rgba(27, 44, 73, 0.05), 0 4px 12px rgba(27, 44, 73, 0.04);
+  --od-shadow-md: 0 8px 24px rgba(27, 44, 73, 0.09);
+  --od-shadow-lg: 0 18px 44px rgba(27, 44, 73, 0.16);
+  --radius-control: 8px;
+  --radius-surface: 14px;
+  --radius-pill: 999px;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --od-ink: #e9eef7;
+  --od-sub: #b3c1d3;
+  --od-line: #2f3b4d;
+  --od-brand: #4b7df3;
+  --od-paper: #151c28;
+  --od-bg: #0e141f;
+  --od-input-border: #55667f;
+  --od-accent-ink: #9dc1ff;
+  --od-focus: #9dc1ff;
+  --od-warning: #ffd08a;
+  --od-warning-bg: #312518;
+  --od-warning-border: #765734;
+  --od-warning-ink: #f6dca8;
+  --od-muted: #1e2838;
+  --od-positive: #74e0b1;
+  --od-positive-bg: #112d24;
+  --od-positive-border: #255b48;
+  --od-negative: #ff9ea6;
+  --od-negative-bg: #3b1e28;
+  --od-on-brand: #ffffff;
+  --od-soft: #1f2b44;
+  --od-glass: rgba(21, 28, 40, 0.88);
+  --od-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.2);
+  --od-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.36);
+  --od-shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.52);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --od-ink: #e9eef7;
+    --od-sub: #b3c1d3;
+    --od-line: #2f3b4d;
+    --od-brand: #4b7df3;
+    --od-paper: #151c28;
+    --od-bg: #0e141f;
+    --od-input-border: #55667f;
+    --od-accent-ink: #9dc1ff;
+    --od-focus: #9dc1ff;
+    --od-warning: #ffd08a;
+    --od-warning-bg: #312518;
+    --od-warning-border: #765734;
+    --od-warning-ink: #f6dca8;
+    --od-muted: #1e2838;
+    --od-positive: #74e0b1;
+    --od-positive-bg: #112d24;
+    --od-positive-border: #255b48;
+    --od-negative: #ff9ea6;
+    --od-negative-bg: #3b1e28;
+    --od-on-brand: #ffffff;
+    --od-soft: #1f2b44;
+    --od-glass: rgba(21, 28, 40, 0.88);
+    --od-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.2);
+    --od-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.36);
+    --od-shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.52);
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: clip; }
+body {
+  background: var(--od-bg);
+  color: var(--od-ink);
+  font: 400 14px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+a { color: var(--od-accent-ink); text-underline-offset: 3px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+:focus-visible {
+  outline: 2.5px solid var(--od-focus);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.skip-link {
+  position: fixed; left: -9999px; top: 8px; z-index: 100;
+  padding: 8px 14px; border-radius: 8px; background: var(--od-brand); color: var(--od-on-brand); text-decoration: none;
+}
+.skip-link:focus { left: 12px; }
+
+.container { width: 100%; max-width: 1240px; margin: 0 auto; padding-inline: 24px; min-width: 0; }
+
+/* Preview Banner */
+.preview-banner {
+  background: var(--od-warning-bg);
+  border-bottom: 1px solid var(--od-warning-border);
+  color: var(--od-warning-ink);
+  font-size: 12px;
+}
+.preview-banner-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px 16px; padding-block: 7px; flex-wrap: wrap;
+}
+.preview-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+.preview-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--od-warning);
+  flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--od-warning) 20%, transparent);
+}
+.preview-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.preview-pill {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 28px;
+  padding: 3px 10px; border-radius: var(--radius-pill);
+  border: 1px solid var(--od-warning-border); background: var(--od-paper);
+  color: var(--od-ink); font-size: 11.5px; font-weight: 500;
+}
+.preview-pill:hover { border-color: var(--od-brand); color: var(--od-accent-ink); }
+.preview-pill[aria-pressed="true"] {
+  background: var(--od-brand); border-color: var(--od-brand); color: var(--od-on-brand);
+}
+
+/* Sticky Navigation Header */
+.site-header {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--od-glass);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--od-line);
+}
+.header-inner {
+  display: flex; align-items: center; gap: 16px; padding-block: 11px; flex-wrap: wrap;
+}
+.brand-link {
+  display: inline-flex; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--od-ink); font-weight: 700; font-size: 15.5px;
+  letter-spacing: -0.02em; white-space: nowrap; flex: none;
+}
+.brand-link svg { width: 28px; height: 28px; flex: none; }
+.brand-sub {
+  font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+  background: var(--od-soft); color: var(--od-accent-ink);
+}
+.main-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.nav-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px;
+  padding: 6px 12px; border-radius: var(--radius-control);
+  color: var(--od-sub); text-decoration: none; font-weight: 500; font-size: 13.5px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.nav-link:hover { background: var(--od-muted); color: var(--od-ink); }
+.nav-link[aria-current="page"] {
+  background: var(--od-soft); color: var(--od-accent-ink); font-weight: 600;
+}
+.nav-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 5px;
+  border-radius: 6px; background: var(--od-paper); border: 1px solid var(--od-line);
+  font-size: 11px; font-variant-numeric: tabular-nums; color: var(--od-sub);
+}
+.header-tools {
+  display: flex; align-items: center; gap: 10px; margin-left: auto; flex: 1 1 280px;
+  justify-content: flex-end; min-width: 0;
+}
+.search-box {
+  position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 360px; min-width: 0;
+}
+.search-icon {
+  position: absolute; left: 11px; width: 15px; height: 15px; color: var(--od-sub); pointer-events: none;
+}
+.search-input {
+  width: 100%; min-height: 36px; padding: 6px 38px 6px 34px;
+  border: 1px solid var(--od-line); border-radius: var(--radius-control);
+  background: var(--od-paper); color: var(--od-ink); font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.search-input::placeholder { color: var(--od-sub); opacity: 0.85; }
+.search-input:focus {
+  border-color: var(--od-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--od-brand) 16%, transparent);
+  outline: none;
+}
+.search-kbd {
+  position: absolute; right: 10px; padding: 1px 6px; border-radius: 5px;
+  border: 1px solid var(--od-line); background: var(--od-muted);
+  color: var(--od-sub); font-size: 11px; font-family: inherit; pointer-events: none;
+}
+.search-clear {
+  position: absolute; right: 6px; min-width: 26px; height: 26px; padding: 0 6px;
+  border: 0; border-radius: 6px; background: var(--od-muted); color: var(--od-sub);
+  font-size: 14px; line-height: 1; display: grid; place-items: center;
+}
+.search-clear:hover { color: var(--od-ink); background: var(--od-line); }
+.installed-pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px;
+  padding: 5px 11px; border-radius: var(--radius-control);
+  background: var(--od-paper); border: 1px solid var(--od-line);
+  font-size: 12.5px; color: var(--od-sub); white-space: nowrap; flex: none;
+}
+.installed-pill strong { color: var(--od-positive); font-variant-numeric: tabular-nums; }
+
+/* Part 2: Main Content, Spotlight Hero, Filter Bar, Cards, Empty & Footer */
+.main-content { padding-block: 22px 48px; min-height: calc(100vh - 180px); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 7px 14px; border-radius: var(--radius-control);
+  border: 1px solid var(--od-line); background: var(--od-paper); color: var(--od-ink);
+  font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.btn:hover { border-color: var(--od-input-border); background: var(--od-muted); }
+.btn-primary {
+  background: var(--od-brand); border-color: var(--od-brand); color: var(--od-on-brand);
+}
+.btn-primary:hover {
+  background: color-mix(in srgb, var(--od-brand) 88%, black);
+  border-color: color-mix(in srgb, var(--od-brand) 88%, black);
+}
+.btn-soft {
+  background: var(--od-soft); border-color: transparent; color: var(--od-accent-ink);
+}
+.btn-soft:hover {
+  background: color-mix(in srgb, var(--od-brand) 16%, var(--od-paper));
+}
+.btn-positive {
+  background: var(--od-positive-bg); border-color: var(--od-positive-border); color: var(--od-positive);
+}
+.btn-sm { min-height: 32px; padding: 5px 11px; font-size: 12.5px; }
+.btn-block { width: 100%; }
+
+/* Spotlight Hero */
+.spotlight {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px;
+  padding: 22px 24px; margin-bottom: 20px; border-radius: var(--radius-surface);
+  border: 1px solid var(--od-line);
+  background:
+    radial-gradient(600px circle at 0% 0%, color-mix(in srgb, var(--od-brand) 11%, transparent), transparent 65%),
+    radial-gradient(500px circle at 100% 100%, color-mix(in srgb, var(--od-positive) 9%, transparent), transparent 65%),
+    var(--od-paper);
+  box-shadow: var(--od-shadow-sm);
+}
+.spotlight-copy { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  padding: 3px 9px; border-radius: var(--radius-pill);
+  background: var(--od-soft); color: var(--od-accent-ink);
+  font-size: 11.5px; font-weight: 600;
+}
+.spotlight h1 {
+  font-size: 24px; font-weight: 700; line-height: 1.28; letter-spacing: -0.025em;
+}
+.spotlight-desc { color: var(--od-sub); font-size: 13.5px; max-width: 540px; }
+.spotlight-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.spotlight-picks { display: grid; gap: 8px; min-width: 0; }
+.pick-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border-radius: 11px; border: 1px solid var(--od-line); background: var(--od-bg);
+  text-decoration: none; color: var(--od-ink); min-width: 0;
+  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+.pick-item:hover { border-color: var(--od-brand); background: var(--od-paper); transform: translateX(2px); }
+.pick-meta { flex: 1; min-width: 0; }
+.pick-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pick-title { font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.pick-tag { font-size: 11px; color: var(--od-sub); padding: 1px 6px; border-radius: 5px; background: var(--od-muted); white-space: nowrap; flex: none; }
+.pick-sub { font-size: 12px; color: var(--od-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-arrow { color: var(--od-sub); font-size: 13px; flex: none; }
+
+/* Toolbar: Category Filter Pills + Sort */
+.catalog-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px 16px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.category-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.filter-pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
+  padding: 5px 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--od-line); background: var(--od-paper); color: var(--od-sub);
+  font-size: 13px; font-weight: 500; transition: all 0.15s ease;
+}
+.filter-pill:hover { border-color: var(--od-input-border); color: var(--od-ink); }
+.filter-pill[aria-pressed="true"] {
+  background: var(--od-ink); border-color: var(--od-ink); color: var(--od-paper);
+}
+.filter-pill span { font-size: 11.5px; opacity: 0.78; font-variant-numeric: tabular-nums; }
+.toolbar-right { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.result-summary { font-size: 12.5px; color: var(--od-sub); font-variant-numeric: tabular-nums; }
+.sort-select {
+  min-height: 34px; padding: 5px 10px; border-radius: var(--radius-control);
+  border: 1px solid var(--od-line); background: var(--od-paper); color: var(--od-ink);
+  font-size: 13px;
+}
+
+/* App Icon Tile */
+.app-icon-tile {
+  --tile-accent: #365eda;
+  width: 46px; height: 46px; border-radius: 12px; flex: none;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--tile-accent) 13%, var(--od-paper));
+  border: 1px solid color-mix(in srgb, var(--tile-accent) 24%, var(--od-line));
+  color: var(--tile-accent);
+}
+html[data-theme="dark"] .app-icon-tile {
+  background: color-mix(in srgb, var(--tile-accent) 22%, var(--od-paper));
+  border-color: color-mix(in srgb, var(--tile-accent) 36%, var(--od-line));
+  color: color-mix(in srgb, var(--tile-accent) 55%, #ffffff);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .app-icon-tile {
+    background: color-mix(in srgb, var(--tile-accent) 22%, var(--od-paper));
+    border-color: color-mix(in srgb, var(--tile-accent) 36%, var(--od-line));
+    color: color-mix(in srgb, var(--tile-accent) 55%, #ffffff);
+  }
+}
+.app-icon-tile svg { width: 25px; height: 25px; }
+.app-icon-tile.sm { width: 36px; height: 36px; border-radius: 9px; }
+.app-icon-tile.sm svg { width: 20px; height: 20px; }
+.app-icon-tile.lg { width: 64px; height: 64px; border-radius: 16px; }
+.app-icon-tile.lg svg { width: 34px; height: 34px; }
+
+/* 18-Card Grid */
+.app-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
+}
+.app-card {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 18px; border-radius: var(--radius-surface);
+  border: 1px solid var(--od-line); background: var(--od-paper);
+  box-shadow: var(--od-shadow-sm); min-width: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.app-card:hover {
+  transform: translateY(-2px); box-shadow: var(--od-shadow-md);
+  border-color: color-mix(in srgb, var(--od-brand) 45%, var(--od-line));
+}
+.card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.card-title-wrap { flex: 1; min-width: 0; }
+.card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-title {
+  font-size: 15.5px; font-weight: 600; color: var(--od-ink);
+  text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.card-title:hover { color: var(--od-accent-ink); }
+.card-version {
+  font-size: 11.5px; font-variant-numeric: tabular-nums;
+  padding: 2px 7px; border-radius: 6px; background: var(--od-muted); color: var(--od-sub); flex: none;
+}
+.card-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border-radius: 6px; font-size: 11.5px; font-weight: 500;
+  background: var(--od-muted); color: var(--od-sub);
+}
+.badge-cat { background: var(--od-soft); color: var(--od-accent-ink); }
+.badge-good { background: var(--od-positive-bg); color: var(--od-positive); border: 1px solid var(--od-positive-border); }
+.badge-warn { background: var(--od-warning-bg); color: var(--od-warning-ink); }
+.card-tagline { font-size: 13px; font-weight: 500; color: var(--od-ink); line-height: 1.45; }
+.card-desc {
+  font-size: 12.5px; color: var(--od-sub); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-caps { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.cap-chip {
+  font-size: 11px; padding: 2px 7px; border-radius: 5px;
+  border: 1px solid var(--od-line); background: var(--od-bg); color: var(--od-sub);
+}
+.card-actions {
+  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--od-line);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+
+/* Empty State & Footer */
+.empty-state {
+  text-align: center; padding: 48px 20px; border-radius: var(--radius-surface);
+  border: 1px dashed var(--od-line); background: var(--od-paper);
+}
+.empty-state h2 { font-size: 18px; margin-bottom: 8px; }
+.empty-state p { color: var(--od-sub); margin-bottom: 18px; }
+.site-footer {
+  border-top: 1px solid var(--od-line); background: var(--od-paper);
+  padding-block: 20px 28px; color: var(--od-sub); font-size: 12.5px;
+}
+.footer-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+}
+.footer-links { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.footer-links a { color: var(--od-sub); text-decoration: none; }
+.footer-links a:hover { color: var(--od-accent-ink); text-decoration: underline; }
+
+/* Part 3: Detail 2-Column Layout, Interactive Stage, Collections, Help & Responsive */
+.breadcrumb {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 18px; flex-wrap: wrap;
+}
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-radius: var(--radius-control); border: 1px solid var(--od-line);
+  background: var(--od-paper); color: var(--od-ink); font-size: 13px; font-weight: 500;
+}
+.back-btn:hover { border-color: var(--od-brand); color: var(--od-accent-ink); }
+.crumb-trail { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--od-sub); }
+.crumb-trail a { color: var(--od-sub); text-decoration: none; }
+.crumb-trail a:hover { color: var(--od-accent-ink); text-decoration: underline; }
+
+.detail-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start;
+}
+.detail-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.detail-rail {
+  position: sticky; top: 74px; max-height: calc(100vh - 90px); overflow-y: auto; scrollbar-width: thin;
+  display: flex; flex-direction: column; gap: 16px; min-width: 0;
+}
+
+.panel {
+  background: var(--od-paper); border: 1px solid var(--od-line);
+  border-radius: var(--radius-surface); padding: 20px; box-shadow: var(--od-shadow-sm); min-width: 0;
+}
+.panel h2 { font-size: 16.5px; font-weight: 650; margin-bottom: 12px; }
+.app-hero-card { display: flex; align-items: flex-start; gap: 16px; }
+.app-hero-info { flex: 1; min-width: 0; }
+.app-hero-info h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.app-hero-tagline { margin-top: 6px; font-size: 14.5px; font-weight: 500; color: var(--od-ink); }
+.app-hero-desc { margin-top: 6px; font-size: 13px; color: var(--od-sub); }
+
+/* Interactive Preview Stage */
+.stage-card {
+  background: var(--od-paper); border: 1px solid var(--od-line);
+  border-radius: var(--radius-surface); overflow: hidden; box-shadow: var(--od-shadow-sm);
+}
+.stage-tabs {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px; border-bottom: 1px solid var(--od-line); flex-wrap: wrap;
+}
+.stage-tab-list { display: flex; gap: 6px; flex-wrap: wrap; }
+.stage-tab {
+  min-height: 30px; padding: 4px 11px; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--od-sub); font-size: 12.5px; font-weight: 500;
+}
+.stage-tab[aria-pressed="true"] {
+  background: var(--od-soft); color: var(--od-accent-ink); border-color: color-mix(in srgb, var(--od-brand) 25%, transparent);
+}
+.stage-body { padding: 20px; background: var(--od-bg); }
+.mock-browser {
+  background: var(--od-paper); border: 1px solid var(--od-line);
+  border-radius: 11px; overflow: hidden; box-shadow: var(--od-shadow-sm);
+}
+.mock-chrome {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 14px; border-bottom: 1px solid var(--od-line); font-size: 11.5px; color: var(--od-sub);
+}
+.mock-dots { display: inline-flex; gap: 5px; }
+.mock-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--od-line); display: block; }
+.mock-workspace {
+  display: grid; grid-template-columns: minmax(0, 1fr) 230px; min-height: 196px;
+}
+.mock-page { padding: 16px; border-right: 1px solid var(--od-line); min-width: 0; }
+.mock-page h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.mock-page p { font-size: 12px; color: var(--od-sub); }
+.mock-skeleton { display: grid; gap: 7px; margin-top: 12px; }
+.mock-skeleton span { height: 7px; border-radius: 4px; background: var(--od-muted); display: block; }
+.mock-sidebar { padding: 14px; background: var(--od-bg); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mock-sidebar-title { font-size: 11.5px; font-weight: 600; color: var(--od-accent-ink); }
+.mock-chip {
+  padding: 6px 9px; border-radius: 7px; border: 1px solid var(--od-line);
+  background: var(--od-paper); font-size: 11.5px; color: var(--od-ink);
+}
+.stage-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px; border-top: 1px solid var(--od-line); font-size: 12px; color: var(--od-sub);
+}
+
+/* Features & Permissions & Steps */
+.feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.feature-box {
+  padding: 14px; border-radius: 10px; border: 1px solid var(--od-line); background: var(--od-bg);
+}
+.feature-box h3 { font-size: 13.5px; font-weight: 600; margin-bottom: 4px; }
+.feature-box p { font-size: 12.5px; color: var(--od-sub); }
+
+.perm-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.perm-item {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 11px 13px; border-radius: 9px; border: 1px solid var(--od-line); background: var(--od-bg);
+}
+.perm-item strong { font-size: 13px; display: block; }
+.perm-item p { font-size: 12px; color: var(--od-sub); margin-top: 2px; }
+.step-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.step-card { padding: 14px; border-radius: 10px; border: 1px solid var(--od-line); background: var(--od-bg); }
+.step-num {
+  width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+  background: var(--od-soft); color: var(--od-accent-ink); font-size: 12px; font-weight: 700; margin-bottom: 8px;
+}
+.step-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.step-card p { font-size: 12px; color: var(--od-sub); }
+
+/* Right Rail: Action Card & State Machine & Tech Details */
+.install-card { display: flex; flex-direction: column; gap: 14px; }
+.install-state-box {
+  padding: 12px; border-radius: 10px; border: 1px solid var(--od-line); background: var(--od-bg);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.install-state-box.good { background: var(--od-positive-bg); border-color: var(--od-positive-border); }
+.install-state-box.warn { background: var(--od-warning-bg); border-color: var(--od-warning-border); }
+.state-steps { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--od-sub); flex-wrap: wrap; }
+.state-steps span[data-active="true"] { color: var(--od-accent-ink); font-weight: 600; }
+.sim-btn-group { display: grid; gap: 7px; }
+.meta-kv { display: grid; gap: 10px; font-size: 12.5px; }
+.meta-kv dt { font-size: 11px; color: var(--od-sub); }
+.meta-kv dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.tech-details summary {
+  font-size: 13px; font-weight: 600; color: var(--od-ink); cursor: pointer;
+  list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 28px;
+}
+.tech-details[open] summary { margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--od-line); }
+.copy-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.copy-row code { flex: 1; font-size: 11px; padding: 5px 7px; border-radius: 6px; background: var(--od-bg); border: 1px solid var(--od-line); }
+
+/* Collections & Help */
+.page-hero { margin-bottom: 20px; }
+.page-hero h1 { font-size: 24px; font-weight: 700; margin-top: 8px; }
+.page-hero p { color: var(--od-sub); margin-top: 6px; max-width: 680px; }
+.collection-stack { display: grid; gap: 18px; }
+.collection-card {
+  background: var(--od-paper); border: 1px solid var(--od-line);
+  border-radius: var(--radius-surface); padding: 20px; box-shadow: var(--od-shadow-sm);
+}
+.collection-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.member-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.member-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--od-line); background: var(--od-bg); text-decoration: none; color: var(--od-ink);
+}
+.member-card:hover { border-color: var(--od-brand); }
+.help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dialog-modal {
+  width: min(500px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto;
+  margin: auto; padding: 0; border: 1px solid var(--od-line);
+  border-radius: var(--radius-surface); background: var(--od-paper); color: var(--od-ink);
+  box-shadow: var(--od-shadow-lg);
+}
+.dialog-modal::backdrop { background: rgba(10, 16, 28, 0.55); backdrop-filter: blur(3px); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--od-line); }
+.dialog-body { padding: 18px 20px; display: grid; gap: 12px; }
+
+/* Responsive Breakpoints */
+@media (max-width: 1040px) {
+  .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spotlight { grid-template-columns: 1fr; }
+  .detail-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 820px) {
+  .detail-layout { grid-template-columns: 1fr; gap: 16px; }
+  .detail-main, .detail-rail { display: contents; }
+  .app-hero-card { order: 1; }
+  .install-action-panel { order: 2; }
+  .stage-card { order: 3; }
+  .features-panel { order: 4; }
+  .perms-panel { order: 5; }
+  .steps-panel { order: 6; }
+  .version-panel { order: 7; }
+  .tech-details { order: 8; }
+  .help-grid, .feature-grid, .step-grid { grid-template-columns: 1fr; }
+  .mock-workspace { grid-template-columns: 1fr; }
+  .mock-page { border-right: 0; border-bottom: 1px solid var(--od-line); }
+}
+@media (max-width: 640px) {
+  .container { padding-inline: 14px; }
+  .app-grid { grid-template-columns: 1fr; }
+  .header-inner { gap: 10px; }
+  .header-tools { flex: 1 1 100%; margin-left: 0; justify-content: space-between; }
+  .search-box { flex: 1 1 160px; max-width: none; }
+  .search-kbd { display: none; }
+  .search-input { padding-right: 34px; }
+  .toolbar-right { width: 100%; margin-left: 0; justify-content: space-between; }
+  .spotlight { padding: 16px; }
+  .spotlight h1 { font-size: 20px; }
+  .app-hero-card { gap: 12px; padding: 16px; }
+  .app-icon-tile.lg { width: 48px; height: 48px; border-radius: 12px; }
+  .app-icon-tile.lg svg { width: 26px; height: 26px; }
+  .app-hero-info h1 { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+  <div class="preview-banner" role="region" aria-label="预览模式说明与环境控制">
+    <div class="container preview-banner-inner">
+      <div class="preview-label">
+        <span class="preview-dot" aria-hidden="true"></span>
+        <span>离线交互模板预览（模拟安装状态 · 不改动真实 Chrome 扩展）</span>
+      </div>
+      <div class="preview-controls">
+        <button type="button" class="preview-pill" id="toggle-theme-btn" aria-pressed="false">主题：浅色 ☾</button>
+        <button type="button" class="preview-pill" id="toggle-env-btn" aria-pressed="false">模拟环境：扩展已就绪</button>
+        <button type="button" class="preview-pill" id="reset-demo-btn" hidden>重置演示状态</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="#/">
+        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="24" height="24" rx="7" fill="url(#od-brand-g)"/>
+  <path d="M9.5 10.5C9.5 9.4 10.4 8.5 11.5 8.5H16.5C17.6 8.5 18.5 9.4 18.5 10.5V17.5C18.5 18.6 17.6 19.5 16.5 19.5H11.5C10.4 19.5 9.5 18.6 9.5 17.5V10.5Z" stroke="#fff" stroke-width="1.8"/>
+  <path d="M14 8.5V19.5M14 13.5H18.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+  <defs><linearGradient id="od-brand-g" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse"><stop stop-color="#365eda"/><stop offset="1" stop-color="#5b7ef0"/></linearGradient></defs>
+</svg>
+        <span>OpenDesk 应用市场</span>
+        <span class="brand-sub">R3 模板</span>
+      </a>
+      <nav class="main-nav" aria-label="主导航">
+        <a class="nav-link" href="#/" data-nav="home">探索应用 <span class="nav-count">18</span></a>
+        <a class="nav-link" href="#/collections/" data-nav="collections">精选套装 <span class="nav-count">3</span></a>
+        <a class="nav-link" href="#/how-to-install/" data-nav="help">安装帮助</a>
+      </nav>
+      <div class="header-tools">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="8.8" cy="8.8" r="5.5"/><path d="M13 13l4 4" stroke-linecap="round"/>
+          </svg>
+          <input id="global-search" class="search-input" type="search" placeholder="搜索扩展、能力或站点…" aria-label="搜索应用">
+          <kbd id="search-kbd" class="search-kbd" aria-hidden="true">/</kbd>
+          <button id="search-clear" class="search-clear" type="button" aria-label="清空搜索" hidden>×</button>
+        </div>
+        <div class="installed-pill" aria-live="polite">
+          <span>已模拟安装</span>
+          <strong id="installed-count">0</strong>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-content" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>OpenDesk 应用市场 R3 · 独立离线交互预览模板 · 所有版本、能力与 SHA-256 摘要均提取自官方目录基线。</div>
+      <div class="footer-links">
+        <a href="#/">探索全部 18 款扩展</a>
+        <a href="#/collections/">精选套装</a>
+        <a href="#/how-to-install/">安装帮助</a>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="quick-modal" class="dialog-modal" aria-labelledby="quick-modal-title">
+    <div class="dialog-head">
+      <h2 id="quick-modal-title" style="font-size:16px;font-weight:650"></h2>
+      <button type="button" class="btn btn-sm" data-action="close-modal" aria-label="关闭弹窗">关闭</button>
+    </div>
+    <div id="quick-modal-body" class="dialog-body"></div>
+  </dialog>
+
+  <script>
+window.__OPENDESK_MARKET_DATA__ = {"brandIcon":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\">\n  <rect x=\"2\" y=\"2\" width=\"24\" height=\"24\" rx=\"7\" fill=\"url(#od-brand-g)\"/>\n  <path d=\"M9.5 10.5C9.5 9.4 10.4 8.5 11.5 8.5H16.5C17.6 8.5 18.5 9.4 18.5 10.5V17.5C18.5 18.6 17.6 19.5 16.5 19.5H11.5C10.4 19.5 9.5 18.6 9.5 17.5V10.5Z\" stroke=\"#fff\" stroke-width=\"1.8\"/>\n  <path d=\"M14 8.5V19.5M14 13.5H18.5\" stroke=\"#fff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>\n  <defs><linearGradient id=\"od-brand-g\" x1=\"2\" y1=\"2\" x2=\"26\" y2=\"26\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#365eda\"/><stop offset=\"1\" stop-color=\"#5b7ef0\"/></linearGradient></defs>\n</svg>","categories":["全部","效率","阅读","笔记与写作","AI 工具","开发与媒体"],"capabilityLabels":{"page.toc":{"label":"章节提取","scope":"需站点授权","desc":"读取已授权网页标题层级，生成可跳转章节目录。"},"page.module":{"label":"网页模块化注入","scope":"需站点授权","desc":"在已授权页面按规则挂载受控侧边辅助或悬浮控件。"},"page.clip":{"label":"正文剪藏","scope":"需站点授权","desc":"按用户点击提取授权网页的文章正文、选区与引用链接。"},"page.capture":{"label":"按需捕获对话","scope":"需站点授权","desc":"仅在用户点击保存时获取当前授权 AI 对话页面内容。"},"page.prompts":{"label":"输入框插入","scope":"需站点授权","desc":"向已适配 AI 对话输入框插入提示词草稿，不自动发送。"},"page.videoSpeed":{"label":"视频倍速控制","scope":"需站点授权","desc":"调节已授权页面 HTML5 视频播放倍速并读回实际速率。"},"page.mediaDownload":{"label":"媒体资源保存","scope":"需站点授权","desc":"识别当前或队列网页视频清晰度并在本机触发下载。"},"currentPage.read":{"label":"当前页元信息","scope":"需站点授权","desc":"在侧边栏使用或主动关联时读取当前页标题与链接。"},"storage.local":{"label":"本机存储","scope":"仅本地","desc":"工具配置与离线数据保存在当前浏览器本机存储中。"},"knowledge.store":{"label":"知识库存储","scope":"仅本地","desc":"在本机收件箱分类保存条目、标签与草稿，默认不上传。"},"user.export":{"label":"用户主动导出","scope":"主动导出","desc":"仅在用户显式触发时导出 Markdown、JSON 或 CSV 文件。"},"tasks.open":{"label":"关联任务跳转","scope":"本地联动","desc":"在扩展内部打开或关联对应工作流与任务面板。"},"tasks.list":{"label":"任务列表读取","scope":"本地联动","desc":"读取当前可信任务列表以供工作流编排与状态核对。"},"tasks.run":{"label":"受控任务执行","scope":"用户确认","desc":"在已有批准与可信确认边界内触发动态任务执行。"},"time.review":{"label":"前台时长统计","scope":"需站点授权","desc":"在获得网站与空闲检测授权后本机统计前台非空闲时间。"},"focus.control":{"label":"专注访问拦截","scope":"需站点授权","desc":"按用户设置的娱乐限额与工作时段限制目标站点访问。"},"adblock.control":{"label":"规则过滤控制","scope":"需站点授权","desc":"离线阻断广告与跟踪请求，支持白名单与元素屏蔽。"},"network":{"label":"受控网络请求","scope":"声明外联","desc":"按工具声明范围发起必要网络请求或权益校验。"},"browser.tabs":{"label":"标签页协调","scope":"按需授权","desc":"读取或切换授权范围所需的标签页上下文与批量队列。"},"browser.storage":{"label":"扩展存储空间","scope":"仅本地","desc":"保存工具自身的快照、设置与工作区偏好数据。"},"browser.contextMenu":{"label":"右键菜单入口","scope":"用户触发","desc":"在浏览器右键菜单添加快捷动作，由用户手动点击触发。"},"browser.bookmarks.full":{"label":"全部书签管理","scope":"敏感权限","desc":"请求完整书签读取权限；修改和删除经可信界面确认。"},"browser.proxy.managed":{"label":"受管网络代理","scope":"敏感权限","desc":"仅在权益确认与必要授权场景下应用受控网络通道。"},"browser.cookies.read":{"label":"Cookie 分区读取","scope":"敏感权限","desc":"读取目标站点的 Cookie 条目或分区状态，按站点授权。"},"browser.cookies.values":{"label":"Cookie 值读取","scope":"敏感权限","desc":"在Cookie Editor查看与复制编辑场景读取完整 Cookie 值。"},"browser.cookies.write":{"label":"Cookie 写入更新","scope":"敏感权限","desc":"在已授权站点的显式操作下修改、新增或切换 Cookie。"},"browser.cookies.observe":{"label":"Cookie 变更监听","scope":"敏感权限","desc":"观察已授权站点的 Cookie 状态变化以同步工作区显示。"},"browser.cookies.clear":{"label":"Cookie 清理","scope":"敏感权限","desc":"在用户明确确认后清理指定站点的会话 Cookie。"}},"apps":[{"order":0,"id":"opendesk/ai-knowledge-answers","toolId":"ai-knowledge-answers","title":"AI 知识问答","version":"0.1.7","kind":"sidebar-tool","policy":"optional","description":"本地知识编辑、固定回答与来源检索；官方发行通过共享 AI 生成需人工审阅的知识答案。","capabilities":["storage.local","user.export"],"bytes":57624,"sha256":"516675b817b0618a491695338b452521aab4c87c6a6b746062e01c8fce4122c6","packagePath":"official-tools/ai-knowledge-answers/ai-knowledge-answers.opendesk-tool.json","category":"AI 工具","accent":"#4f46e5","tagline":"本地知识编辑与来源检索，AI 答案经人工审阅后入库","surfaces":["侧边栏","独立标签页"],"sites":"离线本地工作区；无需网页读取权限，共享 AI 生成需显式审阅","features":[{"title":"本地知识条目编辑","detail":"离线维护结构化问答、固定答案与来源引用。"},{"title":"共享 AI 辅助起草","detail":"调用受控共享 AI 生成候选答案，审阅后才会保留。"},{"title":"关键词与来源检索","detail":"按主题、引用来源快速定位历史知识条目。"},{"title":"Markdown / JSON 导出","detail":"支持将已整理的问答随时导出为便携文件备份。"}],"previews":[{"label":"问答检索","surface":"侧边栏","caption":"按来源检索本地问答，快速定位已审阅答案","variant":"ai"},{"label":"AI 审阅起草","surface":"共享 AI","caption":"生成候选回答并对比来源，人工确认后保存","variant":"ai-draft"},{"label":"备份导出","surface":"本机导出","caption":"一键导出整理好的知识库快照","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M7 9.5A3.5 3.5 0 0 1 10.5 6h11A3.5 3.5 0 0 1 25 9.5v8A3.5 3.5 0 0 1 21.5 21H14l-4.5 4v-4H10.5A3.5 3.5 0 0 1 7 17.5v-8Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M16 10.2l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1 1-2.2Z\" fill=\"currentColor\"/>\n  </svg>","versions":[{"version":"0.1.7","bytes":57624,"sha256":"516675b817b0618a491695338b452521aab4c87c6a6b746062e01c8fce4122c6","packagePath":"official-tools/ai-knowledge-answers/ai-knowledge-answers.opendesk-tool.json","capabilities":["storage.local","user.export"],"isCurrent":true},{"version":"0.1.5","bytes":57380,"sha256":"19b07522517e69ff275ecc86addeaee6fd57f729f9486f73ac96d67b82bb3e05","packagePath":"official-tools/ai-knowledge-answers/ai-knowledge-answers.opendesk-tool.json","capabilities":["storage.local","user.export"],"isCurrent":false}]},{"order":1,"id":"opendesk/reading-toc","toolId":"reading-toc","title":"阅读目录","version":"1.1.22","kind":"sidebar-tool","policy":"preinstalled","description":"在侧边栏或授权网页中查看章节并精准跳转。","capabilities":["page.module","storage.local","currentPage.read"],"bytes":152812,"sha256":"0f4ae6e87865ec390fd26eb88aac2adefee93fa3125645d60b14fa7468bc4859","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","category":"阅读","accent":"#2563eb","tagline":"精准提取网页多级标题，侧栏与悬浮双模式章节跳转","surfaces":["侧边栏","网页悬浮目录"],"sites":"普通 HTTP(S) 文档与长文章网页；支持按站点启用或停用","features":[{"title":"多级标题自动解析","detail":"实时识别 H1–H4 章节结构并高亮当前阅读位置。"},{"title":"网页悬浮与侧栏联动","detail":"支持切换左侧/右侧悬浮目录或纯侧边栏视图。"},{"title":"站点例外清单","detail":"按域名保存停用或偏好的目录展示模式。"},{"title":"键盘快速定位","detail":"点击章节平滑滚动到对应段落并保持焦点清晰。"}],"previews":[{"label":"侧栏章节视图","surface":"侧边栏","caption":"长文自动提取层级目录，点击即达对应标题","variant":"toc"},{"label":"网页悬浮目录","surface":"页面浮层","caption":"可在左/右侧停靠半透明目录卡片，不遮挡正文","variant":"toc-float"},{"label":"站点偏好设置","surface":"规则管理","caption":"按网站保存停用规则与目录折叠层级","variant":"settings"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <rect x=\"6\" y=\"6\" width=\"20\" height=\"20\" rx=\"4\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M10 11h12M13 16h9M13 21h7\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n    <circle cx=\"10.2\" cy=\"16\" r=\"1.3\" fill=\"currentColor\"/>\n    <circle cx=\"10.2\" cy=\"21\" r=\"1.3\" fill=\"currentColor\"/>\n  </svg>","versions":[{"version":"1.1.22","bytes":152812,"sha256":"0f4ae6e87865ec390fd26eb88aac2adefee93fa3125645d60b14fa7468bc4859","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.module","storage.local","currentPage.read"],"isCurrent":true},{"version":"1.0.11","bytes":42146,"sha256":"dcf2bafe89556b4ab4c39733519037e5f7437669a869d0f0c7d6cf60daba2ed4","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.toc"],"isCurrent":false},{"version":"1.0.10","bytes":35044,"sha256":"8d6bf170c92f3093de34f1401f49897d9734f740a0deef87076666a548cc39f0","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.toc"],"isCurrent":false},{"version":"1.0.7","bytes":17574,"sha256":"3d5ac0b4ca7bace06c4d4c013e5366b6e21ccc71c6ce92558a191ccd1f7a4573","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.toc"],"isCurrent":false},{"version":"1.0.4","bytes":9388,"sha256":"85f3f48557d7b4970507066a5389fe830b23bec3ec2d6f145c1535b48ba4df52","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.toc"],"isCurrent":false},{"version":"1.0.3","bytes":9391,"sha256":"fe0014228befd1b4ab0c99b771f966d0f304ed55bf2de874855501250a5288eb","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.toc"],"isCurrent":false},{"version":"1.0.2","bytes":9374,"sha256":"ba7329fb33ea8da2d125e9152998730eaab6f8e9261b2597fa5191e9c2996dd9","packagePath":"official-tools/reading-toc/reading-toc.opendesk-tool.json","capabilities":["page.toc"],"isCurrent":false}]},{"order":2,"id":"opendesk/web-markdown-clipper","toolId":"web-markdown-clipper","title":"网页剪藏","version":"1.2.21","kind":"sidebar-tool","policy":"preinstalled","description":"网页全文剪藏与选区摘录；我的摘录支持长期本地保存、搜索、全文阅读和 Markdown 备份。","capabilities":["page.clip","user.export","storage.local","currentPage.read","browser.contextMenu"],"bytes":98534,"sha256":"de275fa8385769ce6a97ab40ea982343224d197521e74080da98c69c515567ac","packagePath":"official-tools/web-markdown-clipper/web-markdown-clipper.opendesk-tool.json","category":"阅读","accent":"#0d9488","tagline":"全文剪藏与选区摘录，纯净 Markdown 长期本地归档","surfaces":["侧边栏","右键菜单"],"sites":"授权 HTTP(S) 文章网页；正文读取与右键剪藏按需触发","features":[{"title":"正文与选区双模式","detail":"智能提纯文章正文或仅剪藏当前划选段落与代码块。"},{"title":"我的摘录长期库","detail":"本地保存历史剪藏，支持全文搜索与沉浸回看。"},{"title":"右键快捷摘录","detail":"选中网页内容即可右键直达剪藏，保留来源链接。"},{"title":"一键复制与导出","detail":"输出整洁 Markdown 文本或打包导出本地备份。"}],"previews":[{"label":"正文提纯预览","surface":"侧边栏","caption":"过滤导航与干扰元素，实时渲染纯净 Markdown","variant":"clip"},{"label":"我的摘录库","surface":"本机归档","caption":"按关键词搜索已剪藏文章，随时回溯原文地址","variant":"list"},{"label":"备份导出","surface":"文件导出","caption":"将单篇或全部摘录导出为标准 .md 文件","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M9 6h10l5 5v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M19 6v5h5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M11 21v-5l2.8 3.2L16.6 16v5M19.8 16v5m0 0-2-2m2 2 2-2\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.2.21","bytes":98534,"sha256":"de275fa8385769ce6a97ab40ea982343224d197521e74080da98c69c515567ac","packagePath":"official-tools/web-markdown-clipper/web-markdown-clipper.opendesk-tool.json","capabilities":["page.clip","user.export","storage.local","currentPage.read","browser.contextMenu"],"isCurrent":true},{"version":"1.2.9","bytes":77161,"sha256":"f5b47c36fbd88f2f59937ab5df7b921776fa5ffa6ca3f42bf8b1b5f55c8ef311","packagePath":"official-tools/web-markdown-clipper/web-markdown-clipper.opendesk-tool.json","capabilities":["page.clip","user.export","storage.local","currentPage.read","browser.contextMenu"],"isCurrent":false},{"version":"1.0.1","bytes":10230,"sha256":"c2f0f41b895b8737dd74bd5d304fba2b873526a510bd72fa1ddf01fc9016fefa","packagePath":"official-tools/web-markdown-clipper/web-markdown-clipper.opendesk-tool.json","capabilities":["page.clip","user.export"],"isCurrent":false},{"version":"1.0.0","bytes":10209,"sha256":"c4d1dc7b605e1d981840f3064a116a157d2ed6a01f720ec585278129d4c111a8","packagePath":"official-tools/web-markdown-clipper/web-markdown-clipper.opendesk-tool.json","capabilities":["page.clip","user.export"],"isCurrent":false}]},{"order":3,"id":"opendesk/quick-notes","toolId":"quick-notes","title":"网页笔记","version":"1.1.12","kind":"sidebar-tool","policy":"preinstalled","description":"在侧栏离线管理多条本地笔记，可选择关联当前网页，不自动操作网站。","capabilities":["storage.local","currentPage.read","tasks.open"],"bytes":50597,"sha256":"b5a2b8dd59cefa327b897d32aa79ea77d938aabeb83d8146ce2b6882dfa8c02a","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","category":"笔记与写作","accent":"#d97706","tagline":"侧栏随时记录多条本地笔记，按需关联当前网页出处","surfaces":["侧边栏","独立标签页"],"sites":"本机离线笔记；关联网页标题与链接仅在用户主动选择时读取","features":[{"title":"多条笔记快速切换","detail":"侧边栏即时新建、置顶与检索日常随手笔记。"},{"title":"显式关联网页上下文","detail":"主动点击绑定当前页面标题与 URL，绝不静默采集。"},{"title":"离线自动保存","detail":"所有笔记保存在本机存储，切换标签页不丢草稿。"},{"title":"任务中心联动","detail":"可将待办笔记直接关联并打开对应的本地任务面板。"}],"previews":[{"label":"侧栏速记","surface":"侧边栏","caption":"一边浏览文档一边在侧栏分条记录想法","variant":"notes"},{"label":"关联网页出处","surface":"当前页联动","caption":"主动勾选当前页链接作为笔记引用来源","variant":"notes-link"},{"label":"独立大屏编辑","surface":"独立标签页","caption":"在完整标签页中集中整理与搜索全部笔记","variant":"list"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M8 6h16a2 2 0 0 1 2 2v11l-7 7H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M19 26v-5a2 2 0 0 1 2-2h5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M10.5 12h11M10.5 16.5h7.5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n  </svg>","versions":[{"version":"1.1.12","bytes":50597,"sha256":"b5a2b8dd59cefa327b897d32aa79ea77d938aabeb83d8146ce2b6882dfa8c02a","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open"],"isCurrent":true},{"version":"1.1.10","bytes":35841,"sha256":"502a73c8d9d8fd0161edc825d2895b68b9bdf12480b0f332a9817cf875befdbd","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open"],"isCurrent":false},{"version":"1.1.9","bytes":32152,"sha256":"9b8125e8f25734b86833e87ac27c40ca74a0775ef29929c660d75d84b6a5497d","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open"],"isCurrent":false},{"version":"1.1.8","bytes":23135,"sha256":"99c42ea8573446fc8842f48be6f0567d0242b4d127ee6e96e22b650e9b2f99a7","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open"],"isCurrent":false},{"version":"1.1.6","bytes":22410,"sha256":"a297bf3d2424069551d9851effb35bfcb01a776ed580f92e10b6a8e8868fdeef","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open"],"isCurrent":false},{"version":"1.1.5","bytes":21798,"sha256":"1de25dfcf8f129f7a9fe97bf2d7b3a499240248d134bbfd01961515886bf40de","packagePath":"official-tools/quick-notes/quick-notes.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open"],"isCurrent":false}]},{"order":4,"id":"opendesk/markdown-workbench","toolId":"markdown-workbench","title":"Markdown 工作台","version":"1.0.8","kind":"sidebar-tool","policy":"optional","description":"离线编辑、预览、导入和导出 Markdown；无需网页权限。","capabilities":["user.export"],"bytes":42764,"sha256":"5437e732554b4d2840a0906cdb2c57485ea10a61f535f4a27e1cb8abfb96e465","packagePath":"official-tools/markdown-workbench/markdown-workbench.opendesk-tool.json","category":"笔记与写作","accent":"#0284c7","tagline":"零网页权限依赖的离线 Markdown 双栏编辑与即时预览台","surfaces":["侧边栏","独立标签页"],"sites":"完全离线运行；无需任何网站访问或读取权限","features":[{"title":"源码与实时预览","detail":"支持分栏或标签切换查看 Markdown 排版效果。"},{"title":"本地文件导入导出","detail":"读取本机 .md / .txt 文件编辑后重新导出保存。"},{"title":"零站点权限负担","detail":"不请求当前网页权限，适合编写私密文档与草稿。"},{"title":"窄屏自适应排版","detail":"在 360px 侧栏与宽屏标签页下均保持清晰可读。"}],"previews":[{"label":"双栏编辑预览","surface":"独立标签页","caption":"左侧编写 Markdown 语法，右侧即时渲染预览","variant":"markdown"},{"label":"侧栏紧凑模式","surface":"侧边栏","caption":"随时打开写草稿，支持一键切换预览与源码","variant":"notes"},{"label":"导入导出","surface":"本地文件","caption":"直接导出 .md 文档或复制到剪贴板","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <rect x=\"4.5\" y=\"7\" width=\"23\" height=\"18\" rx=\"3.5\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M8.5 20V12l3.5 4 3.5-4v8M20.5 12v8m0 0-2.5-2.6m2.5 2.6 2.5-2.6\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.0.8","bytes":42764,"sha256":"5437e732554b4d2840a0906cdb2c57485ea10a61f535f4a27e1cb8abfb96e465","packagePath":"official-tools/markdown-workbench/markdown-workbench.opendesk-tool.json","capabilities":["user.export"],"isCurrent":true},{"version":"1.0.6","bytes":31179,"sha256":"1aed08cfd862d7affe56928f3698d05e61109b31d107a575e070c70a3214253b","packagePath":"official-tools/markdown-workbench/markdown-workbench.opendesk-tool.json","capabilities":["user.export"],"isCurrent":false},{"version":"1.0.1","bytes":15089,"sha256":"106df783a1d8eae5345c49288f0bc48ffdabb7ec85d98a8e8edaaeb79d7f0a91","packagePath":"official-tools/markdown-workbench/markdown-workbench.opendesk-tool.json","capabilities":["user.export"],"isCurrent":false},{"version":"1.0.0","bytes":13016,"sha256":"6479beaf3d38ad6ef14d9d0b8bd6164cc52876c0d8f15d0330a1dc07dac64606","packagePath":"official-tools/markdown-workbench/markdown-workbench.opendesk-tool.json","capabilities":["user.export"],"isCurrent":false}]},{"order":5,"id":"opendesk/knowledge-inbox","toolId":"knowledge-inbox","title":"知识收件箱","version":"1.2.11","kind":"sidebar-tool","policy":"optional","description":"保存 ChatGPT 回答，也可手动新建知识，整理标签、草稿并导出 Markdown。","capabilities":["page.capture","knowledge.store","user.export"],"bytes":70154,"sha256":"e0f0e0720ecfa4e11e8090eb562393b4e6cb260d91de7d6dd0ae679afb714688","packagePath":"official-tools/knowledge-inbox/knowledge-inbox.opendesk-tool.json","category":"笔记与写作","accent":"#7c3aed","tagline":"捕获 ChatGPT 精彩回答与个人灵感，标签归档并导出","surfaces":["侧边栏","ChatGPT 页面"],"sites":"chatgpt.com 等按站授权页；也支持完全手动离线新建","features":[{"title":"按点击保存 AI 回答","detail":"在授权对话页按需保存回答正文、代码与参考图片。"},{"title":"手动新建与草稿箱","detail":"支持随时手写知识卡片，补充标签与摘要笔记。"},{"title":"标签分类与筛选","detail":"通过自定义标签快速梳理项目资料与研究线索。"},{"title":"结构化 Markdown 导出","detail":"将收件箱条目导出为可长期归档的 Markdown 文档。"}],"previews":[{"label":"收件箱列表","surface":"侧边栏","caption":"集中查看已保存的对话回答与手动知识条目","variant":"inbox"},{"label":"对话页按需保存","surface":"ChatGPT 页面","caption":"点击单条回答旁保存按钮，确认后收入本机","variant":"ai"},{"label":"标签整理与导出","surface":"知识归档","caption":"按标签过滤知识卡片并导出 Markdown","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M6 17l3-9h14l3 9v7a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-7Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M6 17h5.5l1.7 3h5.6l1.7-3H26\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M16 10.5v4.5m0 0-2-2m2 2 2-2\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.2.11","bytes":70154,"sha256":"e0f0e0720ecfa4e11e8090eb562393b4e6cb260d91de7d6dd0ae679afb714688","packagePath":"official-tools/knowledge-inbox/knowledge-inbox.opendesk-tool.json","capabilities":["page.capture","knowledge.store","user.export"],"isCurrent":true},{"version":"1.2.9","bytes":67054,"sha256":"e59629286e7de6e62f40451aba325b408dafe77071bd17126259cdc292780b66","packagePath":"official-tools/knowledge-inbox/knowledge-inbox.opendesk-tool.json","capabilities":["page.capture","knowledge.store","user.export"],"isCurrent":false},{"version":"1.2.6","bytes":62327,"sha256":"262157c730eebbe7b0cb4245fb436c1b3440c6971f63a2b50e06a5a92b022119","packagePath":"official-tools/knowledge-inbox/knowledge-inbox.opendesk-tool.json","capabilities":["page.capture","knowledge.store","user.export"],"isCurrent":false},{"version":"1.1.2","bytes":42854,"sha256":"6c465b74f626c63ba25f816c68f20984b8d1db5bea7b23e000687c41aa7cd3c2","packagePath":"official-tools/knowledge-inbox/knowledge-inbox.opendesk-tool.json","capabilities":["page.capture","knowledge.store","user.export"],"isCurrent":false}]},{"order":6,"id":"opendesk/time-review","toolId":"time-review","title":"Time Review · 时间回顾","version":"1.6.0","kind":"sidebar-tool","policy":"optional","description":"单独授权网站并主动开始后，在本机回顾前台非空闲网页时间；六分类、Canvas 分钟时间线、暂停与 JSON/CSV 导出。默认不上传。","capabilities":["time.review","user.export"],"bytes":41548,"sha256":"90f5029049ed4b2cadd69fa91c4efaefb45f031bd94c07e708c9f78d5f2776f6","packagePath":"official-tools/time-review/time-review.opendesk-tool.json","category":"效率","accent":"#059669","tagline":"本机回顾前台非空闲网页时长，六分类分钟级时间线","surfaces":["侧边栏","独立标签页"],"sites":"仅统计用户明确授权站点与空闲检测后的前台活动；默认不上传","features":[{"title":"六大维度自动归类","detail":"区分开发、阅读、AI、沟通、娱乐等网页使用分布。"},{"title":"分钟级时间线画布","detail":"可视化回溯全天时间块，识别高频站点切换。"},{"title":"随时暂停与恢复","detail":"支持一键暂停统计，尊重隐私与离线工作区间。"},{"title":"JSON / CSV 导出","detail":"所有明细留在本地，支持导出后自建复盘报表。"}],"previews":[{"label":"今日与七天总览","surface":"独立标签页","caption":"清晰展示今日专注分布与各分类时长占比","variant":"time"},{"label":"分钟时间线","surface":"Canvas 图表","caption":"按小时与分钟查看前台活跃网站分布","variant":"time-line"},{"label":"站点排行与导出","surface":"本机报表","caption":"查看 Top 访问域名并导出 CSV/JSON","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <circle cx=\"16\" cy=\"16.5\" r=\"9.5\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M16 11v5.8l4 2.4M13 4.5h6\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.6.0","bytes":41548,"sha256":"90f5029049ed4b2cadd69fa91c4efaefb45f031bd94c07e708c9f78d5f2776f6","packagePath":"official-tools/time-review/time-review.opendesk-tool.json","capabilities":["time.review","user.export"],"isCurrent":true},{"version":"1.3.1","bytes":36456,"sha256":"d6e5bffd17db96bea08d26d5d437061d4d92790ac921bc7b35bb04e00ee59be5","packagePath":"official-tools/time-review/time-review.opendesk-tool.json","capabilities":["time.review","user.export"],"isCurrent":false},{"version":"1.3.0","bytes":35131,"sha256":"355449b333c84f7cca2cee823754d25686c9cd1783af2dc4b1c6a5e0cb7e1f88","packagePath":"official-tools/time-review/time-review.opendesk-tool.json","capabilities":["time.review","user.export"],"isCurrent":false}]},{"order":7,"id":"opendesk/stay-focus","toolId":"stay-focus","title":"Stay Focus · 保持专注","version":"1.0.10","kind":"sidebar-tool","policy":"optional","description":"本机娱乐限额、共享时间预算、工作时段和专注模式；由 Chrome 在得到独立授权后限制网站访问。","capabilities":["focus.control","currentPage.read"],"bytes":28393,"sha256":"be06660714b761e484d6e9c8bf195c0bbd8232804c016b6febca4f5b90c27ac0","packagePath":"official-tools/stay-focus/stay-focus.opendesk-tool.json","category":"效率","accent":"#e11d48","tagline":"本机娱乐站点限额与共享时间预算，Chrome 原生拦截护航","surfaces":["侧边栏","独立标签页"],"sites":"由用户在获得独立授权后配置限制域名与工作时段","features":[{"title":"娱乐域名每日限额","detail":"为指定网站设定每日或单次可用时长预算。"},{"title":"共享时间预算池","detail":"多个娱乐站点共用同一配额池，避免分散消耗时间。"},{"title":"工作时段自动守护","detail":"按周计划开启工作时段，达到阈值后温和拦截提示。"},{"title":"一键专注模式","detail":"临时开启高强度专注锁定，帮助快速回归核心任务。"}],"previews":[{"label":"预算看板","surface":"侧边栏","caption":"实时显示今日剩余娱乐预算与当前专注模式状态","variant":"focus"},{"label":"限额与时段规则","surface":"规则设置","caption":"自定义域名组、工作时间表与提醒阈值","variant":"settings"},{"label":"温柔拦截提示","surface":"拦截页","caption":"到达限额后展示剩余冷却时间与主动延后确认","variant":"focus-block"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <circle cx=\"16\" cy=\"16\" r=\"10\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <circle cx=\"16\" cy=\"16\" r=\"5.5\" stroke=\"currentColor\" stroke-width=\"1.8\"/>\n    <circle cx=\"16\" cy=\"16\" r=\"2\" fill=\"currentColor\"/>\n  </svg>","versions":[{"version":"1.0.10","bytes":28393,"sha256":"be06660714b761e484d6e9c8bf195c0bbd8232804c016b6febca4f5b90c27ac0","packagePath":"official-tools/stay-focus/stay-focus.opendesk-tool.json","capabilities":["focus.control","currentPage.read"],"isCurrent":true}]},{"order":8,"id":"opendesk/adblock","toolId":"adblock","title":"广告拦截","version":"1.2.6","kind":"sidebar-tool","policy":"optional","description":"离线阻断广告与跟踪资源，支持网站例外、点击屏蔽网页元素和本地自动恢复。","capabilities":["adblock.control"],"bytes":31155,"sha256":"9588e747ec8997b49d50d61eda6815f5f1054b32ebd1091d0d1f97884ea6067e","packagePath":"official-tools/adblock/adblock.opendesk-tool.json","category":"效率","accent":"#16a34a","tagline":"离线阻断广告与跟踪器，支持点击屏蔽元素与站点例外","surfaces":["侧边栏","网页元素拾取"],"sites":"用户授权生效页面；支持按域名一键加入例外名单","features":[{"title":"离线规则引擎阻断","detail":"无需外部云端依赖，本地拦截常见广告与跟踪脚本。"},{"title":"点击拾取屏蔽元素","detail":"在页面上可视化框选顽固浮窗或占位容器并生成规则。"},{"title":"站点一键暂停白名单","detail":"针对依赖广告展示或兼容敏感的网站快速放行。"},{"title":"本地自动恢复状态","detail":"规则与白名单随扩展同步保留在本机配置中。"}],"previews":[{"label":"站点拦截状态","surface":"侧边栏","caption":"查看当前站点已屏蔽请求数与一键开关控制","variant":"adblock"},{"label":"元素拾取屏蔽","surface":"网页拾取","caption":"悬停高亮页面冗余元素，点击即可加入本地隐藏规则","variant":"settings"},{"label":"例外站点管理","surface":"规则清单","caption":"管理白名单域名与自定义隐藏规则条目","variant":"list"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M16 5l9 3.6v6.7c0 5.6-3.7 10.1-9 11.7-5.3-1.6-9-6.1-9-11.7V8.6L16 5Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M12.2 15.8l2.6 2.6 5.2-5.4\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.2.6","bytes":31155,"sha256":"9588e747ec8997b49d50d61eda6815f5f1054b32ebd1091d0d1f97884ea6067e","packagePath":"official-tools/adblock/adblock.opendesk-tool.json","capabilities":["adblock.control"],"isCurrent":true},{"version":"1.2.4","bytes":30489,"sha256":"990810a35a35504014fe9b49d12f8073a33e619fb01822e0c057d03b3e085512","packagePath":"official-tools/adblock/adblock.opendesk-tool.json","capabilities":["adblock.control"],"isCurrent":false}]},{"order":9,"id":"opendesk/ai-vip-share","toolId":"ai-vip-share","title":"AI VIP Share","version":"1.4.45","kind":"sidebar-tool","policy":"optional","description":"激活码预检、服务端权益与授权网站登录；会话由服务器提供，确认后应用。Cookie 读权限仅用于核对 Store/Partition，不读取现有 Cookie 值。","capabilities":["storage.local","network","browser.tabs","browser.proxy.managed","browser.cookies.write","browser.cookies.read","currentPage.read"],"bytes":160731,"sha256":"2e90c1fc5187c4bb275ba43f3f1fe3b9c5597157d389cdaa336ca21e7067475e","packagePath":"official-tools/ai-vip-share/ai-vip-share.opendesk-tool.json","category":"AI 工具","accent":"#9333ea","tagline":"激活码预检与服务端权益核验，确认后安全应用授权会话","surfaces":["侧边栏","受控登录态"],"sites":"官方声明的授权 AI 服务域名；Cookie 读权限仅核对 Partition","features":[{"title":"激活码状态预检","detail":"提前校验激活码可用性、有效期与可分配权益通道。"},{"title":"显式确认后应用会话","detail":"由服务端下发临时授权上下文，经确认再写入目标分区。"},{"title":"最小化 Cookie 隔离","detail":"仅核对 Store/Partition 状态，不读取用户既有 Cookie 值。"},{"title":"受控网络状态查看","detail":"在侧边栏直观展示当前通道可用性与剩余时长。"}],"previews":[{"label":"权益预检面板","surface":"侧边栏","caption":"输入或选择激活码，快速预检当前可用线路","variant":"ai"},{"label":"会话核验确认","surface":"授权确认","caption":"清晰展示即将变更的站点分区与有效范围","variant":"settings"},{"label":"使用状态监控","surface":"状态栏","caption":"查看已激活线路健康度与一键切换入口","variant":"list"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M6.5 11.5L11 16l5-7.5L21 16l4.5-4.5L23.5 23h-15L6.5 11.5Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M9.5 26h13\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n  </svg>","versions":[{"version":"1.4.45","bytes":160731,"sha256":"2e90c1fc5187c4bb275ba43f3f1fe3b9c5597157d389cdaa336ca21e7067475e","packagePath":"official-tools/ai-vip-share/ai-vip-share.opendesk-tool.json","capabilities":["storage.local","network","browser.tabs","browser.proxy.managed","browser.cookies.write","browser.cookies.read","currentPage.read"],"isCurrent":true},{"version":"1.4.1","bytes":117620,"sha256":"3571bdd79a8a51f074441484cb7950bec1a611d552a8d73ffc9ac7ab1dfb7025","packagePath":"official-tools/ai-vip-share/ai-vip-share.opendesk-tool.json","capabilities":["storage.local","network","browser.tabs","browser.proxy.managed","browser.cookies.write","currentPage.read"],"isCurrent":false}]},{"order":10,"id":"opendesk/cookie-editor","toolId":"cookie-editor","title":"Cookie Editor","version":"2.0.96","kind":"sidebar-tool","policy":"preinstalled","description":"Cookie Editor：管理已授权网站的 Cookie，支持原位编辑、复制、下载、导入导出，以及本机多账号快照、显式切换和受控 URL 自动切换。","capabilities":["currentPage.read","network","browser.storage","browser.tabs","user.export","browser.cookies.read","browser.cookies.values","browser.cookies.write","browser.cookies.observe","browser.cookies.clear"],"bytes":417534,"sha256":"0a3f44d532f2f4b7a49e4212fdecdfba014b10bfa302d200b799059941cf5b04","packagePath":"official-tools/cookie-editor/cookie-editor.opendesk-tool.json","category":"开发与媒体","accent":"#ea580c","tagline":"原位编辑 Cookie、多格式导入导出与本机多账号快照切换","surfaces":["侧边栏","独立标签页"],"sites":"仅在用户明确授权且手动打开的站点作用域内执行 Cookie 操作","features":[{"title":"全属性原位编辑","detail":"直接修改 Name、Value、Domain、SameSite、HttpOnly 等字段。"},{"title":"多格式导入与导出","detail":"支持 JSON、Header String 与 Netscape 格式一键转换。"},{"title":"本机多账号快照","detail":"保存同一站点多个测试账号 Cookie 快照并显式切换。"},{"title":"受控 URL 自动切换","detail":"按用户配置的测试规则自动切换匹配环境账号配置。"}],"previews":[{"label":"Cookie 实时列表","surface":"侧边栏","caption":"搜索、编辑、复制或删除当前已授权站点 Cookie","variant":"cookie"},{"label":"多账号快照切换","surface":"快照管理","caption":"在测试账号 A / B 之间安全保存并切换身份状态","variant":"list"},{"label":"JSON/Header 导出","surface":"调试导出","caption":"一键导出结构化 Cookie JSON 用于接口调试","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M25.5 16.5A9.5 9.5 0 1 1 16 6.5c.3 2.3 2.1 4.2 4.5 4.4.4 2.3 2.5 4 4.9 4 .1.5.1 1 .1 1.6Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <circle cx=\"13\" cy=\"13.5\" r=\"1.4\" fill=\"currentColor\"/>\n    <circle cx=\"18.5\" cy=\"19.5\" r=\"1.4\" fill=\"currentColor\"/>\n    <circle cx=\"12.5\" cy=\"20\" r=\"1.2\" fill=\"currentColor\"/>\n  </svg>","versions":[{"version":"2.0.96","bytes":417534,"sha256":"0a3f44d532f2f4b7a49e4212fdecdfba014b10bfa302d200b799059941cf5b04","packagePath":"official-tools/cookie-editor/cookie-editor.opendesk-tool.json","capabilities":["currentPage.read","network","browser.storage","browser.tabs","user.export","browser.cookies.read","browser.cookies.values","browser.cookies.write","browser.cookies.observe","browser.cookies.clear"],"isCurrent":true},{"version":"2.0.39","bytes":125893,"sha256":"892887021f7135301bf40e171197f1352923e7339b4fd71489bcb1ee0e0c5202","packagePath":"official-tools/cookie-editor/cookie-editor.opendesk-tool.json","capabilities":["currentPage.read","user.export","browser.cookies.read","browser.cookies.values","browser.cookies.write","browser.cookies.observe","browser.cookies.clear"],"isCurrent":false},{"version":"1.0.0","bytes":36371,"sha256":"834855b9e4438110b3badfec20579ab9414f102c62e3102e07bcb555331b5671","packagePath":"official-tools/cookie-editor/cookie-editor.opendesk-tool.json","capabilities":["currentPage.read","user.export"],"isCurrent":false}]},{"order":11,"id":"opendesk/bookmark-manager","toolId":"bookmark-manager","title":"书签管理","version":"0.3.14","kind":"sidebar-tool","policy":"optional","description":"独立 SDK 书签管理：请求单独的 Chrome 全部书签授权；修改和危险删除经可信界面确认。","capabilities":["browser.bookmarks.full","currentPage.read"],"bytes":89438,"sha256":"ff681516aeb5826fc66f8472d69baa6557cb2722f421d3811bdaadb1655e43c7","packagePath":"official-tools/bookmark-manager/bookmark-manager.opendesk-tool.json","category":"效率","accent":"#0891b2","tagline":"独立 SDK 书签整理、搜索查重，修改与删除经可信确认","surfaces":["侧边栏","独立标签页"],"sites":"请求 Chrome 全部书签独立授权；高风险批量删除强制二次确认","features":[{"title":"树状目录与快速搜索","detail":"跨文件夹毫秒级筛选标题与 URL，快速定位收藏书签。"},{"title":"重复与失效链接整理","detail":"识别重复收藏条目，辅助批量归类与文件夹清理。"},{"title":"当前页快速归档","detail":"可读取当前网页标题与链接，一键存入目标目录。"},{"title":"危险删除可信保护","detail":"批量变更或删除操作必须经可信界面确认后方可执行。"}],"previews":[{"label":"书签检索工作台","surface":"独立标签页","caption":"按目录树与关键词快速筛选全部浏览器书签","variant":"list"},{"label":"当前页一键归档","surface":"侧边栏","caption":"在侧边栏直接为当前网页选择归档文件夹","variant":"notes-link"},{"label":"变更确认保护","surface":"安全审阅","caption":"删除目录前展示受影响条目数并要求显式确认","variant":"settings"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M9 6.5h14a1.5 1.5 0 0 1 1.5 1.5v18l-8.5-5-8.5 5V8A1.5 1.5 0 0 1 9 6.5Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <path d=\"M13 12h6\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n  </svg>","versions":[{"version":"0.3.14","bytes":89438,"sha256":"ff681516aeb5826fc66f8472d69baa6557cb2722f421d3811bdaadb1655e43c7","packagePath":"official-tools/bookmark-manager/bookmark-manager.opendesk-tool.json","capabilities":["browser.bookmarks.full","currentPage.read"],"isCurrent":true},{"version":"0.3.12","bytes":88766,"sha256":"06972e1420b0c43d8d0474fb91540bd5a405b96599861dabfb741587ee458383","packagePath":"official-tools/bookmark-manager/bookmark-manager.opendesk-tool.json","capabilities":["browser.bookmarks.full","currentPage.read"],"isCurrent":false}]},{"order":12,"id":"opendesk/prompt-shortcuts","toolId":"prompt-shortcuts","title":"提示词快捷按钮","version":"1.1.28","kind":"sidebar-tool","policy":"preinstalled","description":"提示词快捷按钮：ChatGPT、DeepSeek、Gemini 对话页默认适配，保留草稿，只插入不发送；其他网站可自定义规则。","capabilities":["storage.local","user.export","page.prompts","browser.contextMenu"],"bytes":159157,"sha256":"bfcee02ee4e4b8f045d7830d29083c8415357712de36d46ee4be4226568ce4c2","packagePath":"official-tools/prompt-shortcuts/prompt-shortcuts.opendesk-tool.json","category":"AI 工具","accent":"#6366f1","tagline":"ChatGPT / DeepSeek / Gemini 输入框快捷提示词，只插入不自动发送","surfaces":["侧边栏","AI 对话页面"],"sites":"默认适配 chatgpt.com、deepseek.com、gemini.google.com；支持自定义","features":[{"title":"多平台默认适配","detail":"开箱适配 ChatGPT、DeepSeek 与 Gemini 输入框注入。"},{"title":"保留草稿安全插入","detail":"向输入框追加或插入模板时保留已有文本，绝不自动提交。"},{"title":"右键与快捷面板","detail":"支持在输入框上方快捷按钮栏与浏览器右键菜单调用。"},{"title":"自定义网站与导入导出","detail":"支持添加公司内网 AI 页面选择器规则及备份提示词库。"}],"previews":[{"label":"快捷按钮浮条","surface":"AI 对话页","caption":"对话输入框旁展示高频提示词按钮，点击即插入草稿","variant":"ai"},{"label":"提示词模板管理","surface":"侧边栏","caption":"分组管理常用角色设定、代码审查与翻译模板","variant":"list"},{"label":"自定义站点规则","surface":"站点配置","caption":"为其他网页配置输入框 CSS 选择器并导出备份","variant":"settings"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <rect x=\"5\" y=\"7\" width=\"22\" height=\"18\" rx=\"4\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M10.5 13l3.5 3-3.5 3M16.5 19h5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.1.28","bytes":159157,"sha256":"bfcee02ee4e4b8f045d7830d29083c8415357712de36d46ee4be4226568ce4c2","packagePath":"official-tools/prompt-shortcuts/prompt-shortcuts.opendesk-tool.json","capabilities":["storage.local","user.export","page.prompts","browser.contextMenu"],"isCurrent":true},{"version":"1.1.20","bytes":143868,"sha256":"e93e1bde0a9fb7953fafbba1f1a71266890706f412f47f6209389c7b4afbf5ef","packagePath":"official-tools/prompt-shortcuts/prompt-shortcuts.opendesk-tool.json","capabilities":["storage.local","user.export","page.prompts","browser.contextMenu"],"isCurrent":false}]},{"order":13,"id":"opendesk/webflow","toolId":"webflow","title":"Web Flow","version":"1.1.6","kind":"sidebar-tool","policy":"preinstalled","description":"ChatGPT 正常需求与动态任务候选的自动执行引导；复用可信批准、原聊天结果、动态任务列表、共享运行配置及原请求恢复。","capabilities":["storage.local","currentPage.read","tasks.open","tasks.list","tasks.run","network"],"bytes":120846,"sha256":"431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0","packagePath":"official-tools/webflow/webflow.opendesk-tool.json","category":"AI 工具","accent":"#4338ca","tagline":"ChatGPT 需求与动态任务自动执行引导，复用可信批准与恢复机制","surfaces":["侧边栏","任务编排"],"sites":"ChatGPT 及授权业务站点；敏感操作均经过原可信批准链","features":[{"title":"自然语言需求编排","detail":"将 ChatGPT 正常对话结果转化为可核对的动态任务步骤。"},{"title":"可信批准边界复用","detail":"严格沿用 OpenDesk 原生批准、运行配置与权限确认机制。"},{"title":"动态任务状态跟踪","detail":"在侧边栏直观查看步骤进度、阻塞原因与上下文恢复。"},{"title":"请求中断安全恢复","detail":"支持从原请求记录继续追踪结果，不重复制造副作用。"}],"previews":[{"label":"流程引导面板","surface":"侧边栏","caption":"展示当前动态任务步骤列表与可执行状态","variant":"webflow"},{"label":"运行配置与审阅","surface":"可信确认","caption":"执行前明确核对目标站点、输入参数与预期变更","variant":"settings"},{"label":"原请求结果回溯","surface":"执行日志","caption":"查看单步执行结果与已完成节点证据","variant":"list"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <circle cx=\"9\" cy=\"10\" r=\"3\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <circle cx=\"23\" cy=\"10\" r=\"3\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <circle cx=\"16\" cy=\"23\" r=\"3\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M11.6 11.5l3 8.5M20.4 11.5l-3 8.5M12 10h8\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>\n  </svg>","versions":[{"version":"1.1.6","bytes":120846,"sha256":"431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0","packagePath":"official-tools/webflow/webflow.opendesk-tool.json","capabilities":["storage.local","currentPage.read","tasks.open","tasks.list","tasks.run","network"],"isCurrent":true}]},{"order":14,"id":"opendesk/ai-send-queue","toolId":"ai-send-queue","title":"AI 消息发送队列","version":"1.0.4","kind":"sidebar-tool","policy":"preinstalled","description":"在 ChatGPT、Gemini 与 DeepSeek 对话输入框管理发送队列；侧栏检查当前网页状态并提供使用提示。","capabilities":["page.module","currentPage.read"],"bytes":164877,"sha256":"557c8200804ec7618d67b91fa701129ec74d379f37fa791a607c9e9b37b01301","packagePath":"official-tools/ai-send-queue/ai-send-queue.opendesk-tool.json","category":"AI 工具","accent":"#2563eb","tagline":"在 ChatGPT / Gemini / DeepSeek 排队发送多条提示词，依次有序执行","surfaces":["侧边栏","AI 对话页面"],"sites":"ChatGPT、Gemini、DeepSeek 对话页；侧栏实时核对页面就绪状态","features":[{"title":"多条消息有序排队","detail":"预先写好一连串追问或处理步骤，按顺序自动等待回答完成。"},{"title":"队列拖拽与暂停控制","detail":"随时调整待发顺序、编辑下一条内容或立即暂停队列。"},{"title":"侧栏页面状态诊断","detail":"实时检测当前页面输入框与生成状态，给出直观提示。"},{"title":"三平台统一体验","detail":"针对主流对话模型网页的生成状态差异做好兼容适配。"}],"previews":[{"label":"队列编排浮层","surface":"AI 对话页","caption":"模型回答期间提前排队后续提问，完成后自动续发","variant":"ai-draft"},{"label":"侧栏状态诊断","surface":"侧边栏","caption":"实时显示当前 AI 页面连接状态与队列剩余条目","variant":"webflow"},{"label":"批量提示词编辑","surface":"队列编辑","caption":"批量粘贴多行任务指令并拆分生成待发送队列","variant":"notes"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <path d=\"M6 10h13M6 16h9M6 22h11\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n    <path d=\"M19 16l7.5-4-2.5 8-5-4Z\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"1.0.4","bytes":164877,"sha256":"557c8200804ec7618d67b91fa701129ec74d379f37fa791a607c9e9b37b01301","packagePath":"official-tools/ai-send-queue/ai-send-queue.opendesk-tool.json","capabilities":["page.module","currentPage.read"],"isCurrent":true}]},{"order":15,"id":"opendesk/ai-new-chat-window","toolId":"ai-new-chat-window","title":"AI New Chat","version":"1.0.2","kind":"sidebar-tool","policy":"preinstalled","description":"在保留当前会话的同时，从 AI 网站的新对话入口打开独立标签页或窗口。","capabilities":["page.module"],"bytes":51406,"sha256":"569be8833b72837c8bbba5fc036b3da6cda0b8b411d7b1321526593d03d80e55","packagePath":"official-tools/ai-new-chat-window/ai-new-chat-window.opendesk-tool.json","category":"AI 工具","accent":"#0ea5e9","tagline":"保留当前 AI 对话的同时，从新对话入口一键开启独立窗口","surfaces":["网页增强入口","侧边栏"],"sites":"主流 AI 对话网站；不干扰现有上下文与页面状态","features":[{"title":"无损开启独立会话","detail":"保持原标签页长对话上下文不断线，另起干净新窗口。"},{"title":"新标签页 / 独立窗可选","detail":"支持按个人习惯选择在新标签页或独立浏览器窗口打开。"},{"title":"轻量零配置负担","detail":"仅注入必要入口控件，不读取用户对话历史记录。"},{"title":"多任务并行切换","detail":"边保留主线开发对话边快速查证临时问题。"}],"previews":[{"label":"对话页快捷入口","surface":"网页控件","caption":"在「新对话」按钮旁提供独立标签/窗口直达按钮","variant":"ai"},{"label":"多会话并行布局","surface":"窗口编排","caption":"主会话与临时查证窗口并排对照，互不覆盖状态","variant":"markdown"},{"label":"打开方式偏好","surface":"侧边栏","caption":"一键切换默认以新标签页或独立弹出窗口开启","variant":"settings"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <rect x=\"6\" y=\"8\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M14 16h8m-4-4v8\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n    <path d=\"M11 6h12a3 3 0 0 1 3 3v12\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>\n  </svg>","versions":[{"version":"1.0.2","bytes":51406,"sha256":"569be8833b72837c8bbba5fc036b3da6cda0b8b411d7b1321526593d03d80e55","packagePath":"official-tools/ai-new-chat-window/ai-new-chat-window.opendesk-tool.json","capabilities":["page.module"],"isCurrent":true}]},{"order":16,"id":"opendesk/video-speed-controller","toolId":"video-speed-controller","title":"视频倍速","version":"1.2.4","kind":"sidebar-tool","policy":"optional","description":"调节 HTML5 视频倍速并独立读回，网页即时提示真实结果；全局模式默认开启，在同一 Chrome Profile 已授权网站沿用倍速，关闭侧栏仍生效；可通过全局开关关闭并尝试恢复已控制视频 1×。","capabilities":["page.videoSpeed","storage.local"],"bytes":26207,"sha256":"0a0ef60c14b8109d25c4973572517f37e5443865d0ade0a892ca9a2015628b2c","packagePath":"official-tools/video-speed-controller/video-speed-controller.opendesk-tool.json","category":"开发与媒体","accent":"#dc2626","tagline":"HTML5 视频精确倍速调节与真实速率读回，全局开关可控恢复 1×","surfaces":["侧边栏","网页悬浮提示"],"sites":"已授权包含 HTML5 视频的网站；支持同 Profile 全局记忆与恢复","features":[{"title":"精确步进与常用预设","detail":"支持 0.5×–4.0× 快速切换与微调步进，网页即时提示当前速率。"},{"title":"真实播放速率读回","detail":"直接读取 video.playbackRate 真实状态，避免显示与实际不符。"},{"title":"跨页全局记忆模式","detail":"默认在同 Profile 已授权站点沿用设定倍速，关闭侧栏仍生效。"},{"title":"一键停用恢复 1×","detail":"关闭全局开关时尝试将已控制视频安全恢复至标准 1.0×。"}],"previews":[{"label":"侧栏倍速控制","surface":"侧边栏","caption":"滑块与预设按钮控制倍速，并实时显示视频真实读回值","variant":"video"},{"label":"网页悬浮指示","surface":"页面提示","caption":"快捷键调速时在视频角落短暂提示实际生效倍率","variant":"video-overlay"},{"label":"全局模式管理","surface":"规则设置","caption":"查看全局开关状态及已记忆倍速的生效范围","variant":"settings"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <rect x=\"5\" y=\"7\" width=\"22\" height=\"18\" rx=\"4\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M11 12.5l5 3.5-5 3.5v-7ZM17.5 12.5l5 3.5-5 3.5v-7Z\" fill=\"currentColor\"/>\n  </svg>","versions":[{"version":"1.2.4","bytes":26207,"sha256":"0a0ef60c14b8109d25c4973572517f37e5443865d0ade0a892ca9a2015628b2c","packagePath":"official-tools/video-speed-controller/video-speed-controller.opendesk-tool.json","capabilities":["page.videoSpeed","storage.local"],"isCurrent":true}]},{"order":17,"id":"opendesk/video-downloader","toolId":"video-downloader","title":"视频下载","version":"0.5.4","kind":"sidebar-tool","policy":"optional","description":"保存当前网页的视频，或按顺序处理至多 8 个网页。支持选择清晰度和编辑文件名。","capabilities":["page.mediaDownload","browser.tabs"],"bytes":49450,"sha256":"7211cd4080b9f258b190a4d5b5008b1ca9f32fadb1ee141bdedef49ae9e13d3e","packagePath":"official-tools/video-downloader/video-downloader.opendesk-tool.json","category":"开发与媒体","accent":"#be123c","tagline":"保存当前页视频或顺序处理至多 8 个标签页，自选清晰度与命名","surfaces":["侧边栏","标签页队列"],"sites":"支持公开可解析媒体的网页；受限于 DRM 加密流不支持提取","features":[{"title":"当前页媒体识别","detail":"解析当前网页视频流信息，清晰展示分辨率、格式与体积。"},{"title":"多标签顺序队列","detail":"一次选择至多 8 个网页依次嗅探与保存，降低手动切换成本。"},{"title":"清晰度选择与重命名","detail":"下载前可自由切换可用清晰度并编辑本地保存文件名。"},{"title":"下载任务状态追踪","detail":"在侧边栏直观监控每个视频的解析进度与完成回执。"}],"previews":[{"label":"清晰度与命名确认","surface":"侧边栏","caption":"列出已发现视频流，自定义文件名后一键保存","variant":"video"},{"label":"多页批量队列","surface":"队列管理","caption":"依次处理最多 8 个待下载标签页并查看完成进度","variant":"list"},{"label":"已保存记录","surface":"任务回执","caption":"汇总本次成功触发浏览器下载的媒体条目","variant":"export"}],"icon":"<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">\n    <rect x=\"5\" y=\"7\" width=\"22\" height=\"18\" rx=\"4\" stroke=\"currentColor\" stroke-width=\"2\"/>\n    <path d=\"M16 11v8m0 0-3.5-3.5M16 19l3.5-3.5M11 21.5h10\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  </svg>","versions":[{"version":"0.5.4","bytes":49450,"sha256":"7211cd4080b9f258b190a4d5b5008b1ca9f32fadb1ee141bdedef49ae9e13d3e","packagePath":"official-tools/video-downloader/video-downloader.opendesk-tool.json","capabilities":["page.mediaDownload","browser.tabs"],"isCurrent":true}]}],"collections":[{"id":"reading-kit","title":"阅读与摘录官方套装","badge":"官方固定版本组合","description":"从章节导航、正文剪藏到随手笔记的一站式阅读工作流；支持切换历代固定发行修订。","revisions":[{"id":"reading-kit","revision":10,"title":"阅读与摘录","description":"阅读目录 1.0.11、网页剪藏 1.2.9 与网页笔记 1.1.10 的固定组合。","members":[{"id":"opendesk/reading-toc","version":"1.0.11"},{"id":"opendesk/web-markdown-clipper","version":"1.2.9"},{"id":"opendesk/quick-notes","version":"1.1.10"}]},{"id":"reading-kit","revision":9,"title":"阅读与摘录","description":"阅读目录 1.0.10：当前受审官方版本；网页剪藏 1.0.1、网页笔记 1.1.9。","members":[{"id":"opendesk/reading-toc","version":"1.0.10"},{"id":"opendesk/web-markdown-clipper","version":"1.0.1"},{"id":"opendesk/quick-notes","version":"1.1.9"}]},{"id":"reading-kit","revision":8,"title":"阅读与摘录","description":"阅读目录 1.0.9：主要章节名称和无障碍提示完善；网页剪藏 1.0.1、网页笔记 1.1.9。","members":[{"id":"opendesk/reading-toc","version":"1.0.9"},{"id":"opendesk/web-markdown-clipper","version":"1.0.1"},{"id":"opendesk/quick-notes","version":"1.1.9"}]},{"id":"reading-kit","revision":7,"title":"阅读与摘录","description":"目录 1.0.8、新增 AI 会员与合作招募界面；网页剪藏 1.0.1、网页笔记 1.1.9。","members":[{"id":"opendesk/reading-toc","version":"1.0.8"},{"id":"opendesk/web-markdown-clipper","version":"1.0.1"},{"id":"opendesk/quick-notes","version":"1.1.9"}]},{"id":"reading-kit","revision":6,"title":"阅读与摘录","description":"目录 1.0.7、网页剪藏 1.0.1 与网页笔记 1.1.9 的固定组合。","members":[{"id":"opendesk/reading-toc","version":"1.0.7"},{"id":"opendesk/web-markdown-clipper","version":"1.0.1"},{"id":"opendesk/quick-notes","version":"1.1.9"}]},{"id":"reading-kit","revision":5,"title":"阅读与摘录","description":"目录、剪藏与网页笔记；包含网页剪藏 1.0.1 的固定组合。","members":[{"id":"opendesk/reading-toc","version":"1.0.4"},{"id":"opendesk/web-markdown-clipper","version":"1.0.1"},{"id":"opendesk/quick-notes","version":"1.1.8"}]},{"id":"reading-kit","revision":4,"title":"阅读与摘录","description":"目录、剪藏与网页笔记；固定阅读目录 1.0.4 默认网站可用性的组合。","members":[{"id":"opendesk/reading-toc","version":"1.0.4"},{"id":"opendesk/web-markdown-clipper","version":"1.0.0"},{"id":"opendesk/quick-notes","version":"1.1.8"}]},{"id":"reading-kit","revision":3,"title":"阅读与摘录","description":"目录、剪藏与网页笔记；包含网页笔记 1.1.8 窄屏修复的固定组合。","members":[{"id":"opendesk/reading-toc","version":"1.0.3"},{"id":"opendesk/web-markdown-clipper","version":"1.0.0"},{"id":"opendesk/quick-notes","version":"1.1.8"}]},{"id":"reading-kit","revision":2,"title":"阅读与摘录","description":"目录、剪藏与网页笔记；2026-10-12 固定版本组合。","members":[{"id":"opendesk/reading-toc","version":"1.0.3"},{"id":"opendesk/web-markdown-clipper","version":"1.0.0"},{"id":"opendesk/quick-notes","version":"1.1.6"}]},{"id":"reading-kit","revision":1,"title":"阅读与摘录","description":"从章节导航到剪藏，再把想法写进笔记。","members":[{"id":"opendesk/reading-toc","version":"1.0.2"},{"id":"opendesk/web-markdown-clipper","version":"1.0.0"},{"id":"opendesk/quick-notes","version":"1.1.1"}]}]},{"id":"ai-workspace-kit","title":"AI 对话效率增强套装","badge":"主题精选 · 最新版","description":"聚合提示词快捷插入、有序发送队列、独立新会话窗口与知识答案归档，覆盖 ChatGPT/DeepSeek/Gemini。","revisions":[{"id":"ai-workspace-kit","revision":1,"title":"AI 对话效率增强套装","description":"覆盖提示词插入、消息队列、多窗并行与知识收件箱的推荐组合。","members":[{"id":"opendesk/prompt-shortcuts","version":"1.1.28"},{"id":"opendesk/ai-send-queue","version":"1.0.4"},{"id":"opendesk/ai-new-chat-window","version":"1.0.2"},{"id":"opendesk/knowledge-inbox","version":"1.2.11"}]}]},{"id":"dev-media-kit","title":"开发调试与媒体控制套装","badge":"主题精选 · 最新版","description":"结合 Cookie 原位调试、广告元素屏蔽、时间回顾与 HTML5 视频倍速/下载，打造干净可控的日常浏览环境。","revisions":[{"id":"dev-media-kit","revision":1,"title":"开发调试与媒体控制套装","description":"面向前端调试、专注防干扰与媒体播放增强的高频工具组合。","members":[{"id":"opendesk/cookie-editor","version":"2.0.96"},{"id":"opendesk/adblock","version":"1.2.6"},{"id":"opendesk/video-speed-controller","version":"1.2.4"},{"id":"opendesk/time-review","version":"1.6.0"}]}]}]};
+// Shared rendering helpers (bundled into IIFE by assemble.mjs)
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  const kb = (n / 1024).toFixed(1);
+  return `${kb} KB (${n.toLocaleString('en-US')} B)`;
+}
+
+function iconTile(app, size) {
+  const cls = size ? `app-icon-tile ${size}` : 'app-icon-tile';
+  return `<span class="${cls}" style="--tile-accent:${esc(app.accent)}" aria-hidden="true">${app.icon}</span>`;
+}
+
+function policyText(policy) {
+  return policy === 'preinstalled' ? '预装默认' : '可选扩展';
+}
+
+function capInfo(code, DATA) {
+  return DATA.capabilityLabels[code] || { label: code, scope: '按需授权', desc: '仅在用户明确交互与授权范围内使用该能力。' };
+}
+
+function renderStateBox(app, versionObj, state, DATA, contextMode) {
+  const installedRec = state.installed[app.id];
+  const isSameInstalled = installedRec && installedRec.version === versionObj.version;
+  const step = isSameInstalled ? 'installed' : (state.installSteps[app.id] || 'idle');
+  const stepIdx = step === 'idle' ? 0 : step === 'confirming' ? 2 : 3;
+
+  const stepper = `<div class="state-steps" aria-label="安装状态步骤">
+    <span data-active="${stepIdx >= 1}">1. 发起审阅</span><span>→</span>
+    <span data-active="${stepIdx === 2}">2. 侧边栏确认中</span><span>→</span>
+    <span data-active="${stepIdx === 3}">3. ${step === 'installed' ? '已安装' : step === 'cancelled' ? '已取消' : step === 'extension-missing' ? '未检测到扩展' : '完成'}</span>
+  </div>`;
+
+  if (step === 'installed') {
+    const notice = state.openNotice[app.id]
+      ? `<p class="badge badge-good" role="status">${esc(state.openNotice[app.id])}</p>` : '';
+    return `<div class="install-state-box good" data-install-state="installed">
+      ${stepper}
+      <div><strong>✓ 已模拟安装 v${esc(versionObj.version)}</strong>
+      <p style="font-size:12px;color:var(--od-sub);margin-top:3px">仅用于当前模板预览状态记录，未改动真实 Chrome 扩展。</p></div>
+      ${notice}
+      <div class="sim-btn-group">
+        <button type="button" class="btn btn-positive btn-block" data-action="simulate-open" data-app-id="${esc(app.id)}">模拟在侧边栏打开</button>
+        <button type="button" class="btn btn-sm btn-block" data-action="uninstall-app" data-app-id="${esc(app.id)}">模拟卸载</button>
+      </div>
+    </div>`;
+  }
+
+  if (step === 'confirming') {
+    return `<div class="install-state-box" data-install-state="confirming">
+      ${stepper}
+      <div><strong>侧边栏确认中…</strong>
+      <p style="font-size:12px;color:var(--od-sub);margin-top:3px">已向 OpenDesk 侧边栏发起 <code>${esc(app.toolId)}</code> v${esc(versionObj.version)}（${versionObj.capabilities.length} 项能力）的审阅请求。</p></div>
+      <div class="sim-btn-group">
+        <button type="button" class="btn btn-primary btn-block" data-action="confirm-install" data-app-id="${esc(app.id)}" data-version="${esc(versionObj.version)}">确认安装（模拟侧边栏批准）</button>
+        <button type="button" class="btn btn-sm btn-block" data-action="cancel-install" data-app-id="${esc(app.id)}">取消审阅</button>
+        <button type="button" class="btn btn-sm btn-block" data-action="simulate-missing" data-app-id="${esc(app.id)}">模拟：未检测到扩展</button>
+      </div>
+    </div>`;
+  }
+
+  if (step === 'extension-missing') {
+    return `<div class="install-state-box warn" data-install-state="extension-missing">
+      ${stepper}
+      <div><strong>未检测到 OpenDesk Browser 扩展</strong>
+      <p style="font-size:12px;color:var(--od-sub);margin-top:3px">请确认桌面版 Chrome 已启用扩展并在当前个人资料中打开；点击工具栏图标即可继续。</p></div>
+      <div class="sim-btn-group">
+        <button type="button" class="btn btn-primary btn-block" data-action="retry-with-extension" data-app-id="${esc(app.id)}" data-version="${esc(versionObj.version)}">切换为扩展已就绪并重试</button>
+        <a class="btn btn-sm btn-block" href="#/how-to-install/">查看安装帮助 →</a>
+      </div>
+    </div>`;
+  }
+
+  const cancelNote = step === 'cancelled'
+    ? `<p class="badge badge-warn" role="status">已取消本次审阅，扩展列表未产生变更</p>` : '';
+  const upgradeNote = installedRec && installedRec.version !== versionObj.version
+    ? `<p style="font-size:12px;color:var(--od-accent-ink)">当前模拟已安装 v${esc(installedRec.version)}，可切换审阅 v${esc(versionObj.version)}。</p>` : '';
+
+  return `<div class="install-state-box" data-install-state="${esc(step)}">
+    ${stepper}
+    ${cancelNote}${upgradeNote}
+    <button type="button" class="btn btn-primary btn-block" data-action="start-install" data-app-id="${esc(app.id)}" data-version="${esc(versionObj.version)}">安装到浏览器</button>
+    <p style="font-size:11.5px;color:var(--od-sub);text-align:center">点击仅发起模拟审阅 · ${contextMode === 'modal' ? '可在详情页查看完整权限说明' : '实际确认在扩展侧边栏完成'}</p>
+  </div>`;
+}
+
+// Home view: Spotlight + Category/Sort toolbar + 18-app grid
+function getFilteredApps(state, DATA) {
+  const q = state.query.trim().toLowerCase();
+  const list = DATA.apps.filter((app) => {
+    if (state.category !== '全部' && app.category !== state.category) return false;
+    if (!q) return true;
+    const hay = [
+      app.title, app.toolId, app.category, app.tagline, app.description,
+      app.sites, ...app.surfaces, ...app.capabilities,
+      ...app.capabilities.map((c) => capInfo(c, DATA).label)
+    ].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (state.sort === 'name') {
+    return [...list].sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+  }
+  if (state.sort === 'caps') {
+    return [...list].sort((a, b) => b.capabilities.length - a.capabilities.length || a.order - b.order);
+  }
+  return [...list].sort((a, b) => a.order - b.order);
+}
+
+function renderSpotlight(DATA) {
+  const picks = ['reading-toc', 'markdown-workbench', 'webflow']
+    .map((id) => DATA.apps.find((a) => a.toolId === id))
+    .filter(Boolean);
+
+  return `<section class="spotlight" aria-labelledby="spotlight-heading">
+    <div class="spotlight-copy">
+      <span class="eyebrow">官方精选 · 18 款本地优先浏览器扩展</span>
+      <h1 id="spotlight-heading">把网页阅读、笔记整理与 AI 工作流留在可控侧边栏</h1>
+      <p class="spotlight-desc">全部扩展遵循能力最小化声明与 SHA-256 校验。本页为离线交互模板，点击「安装到浏览器」可完整体验侧边栏审阅状态流。</p>
+      <div class="spotlight-actions">
+        <a class="btn btn-primary" href="#/collections/">浏览精选套装</a>
+        <a class="btn" href="#/how-to-install/">三步安装说明</a>
+      </div>
+    </div>
+    <div class="spotlight-picks" aria-label="编辑推荐焦点应用">
+      ${picks.map((app) => `<a class="pick-item" href="#/apps/${esc(app.toolId)}" data-app-link="${esc(app.toolId)}">
+        ${iconTile(app, 'sm')}
+        <div class="pick-meta">
+          <div class="pick-title-row">
+            <span class="pick-title">${esc(app.title)}</span>
+            <span class="pick-tag">${esc(app.category)}</span>
+            <span class="pick-tag">v${esc(app.version)}</span>
+          </div>
+          <div class="pick-sub">${esc(app.tagline)}</div>
+        </div>
+        <span class="pick-arrow" aria-hidden="true">→</span>
+      </a>`).join('')}
+    </div>
+  </section>`;
+}
+
+function renderAppCard(app, state, DATA) {
+  const installed = state.installed[app.id];
+  const visibleCaps = app.capabilities.slice(0, 3);
+  const extraCount = app.capabilities.length - visibleCaps.length;
+  const statusBadge = installed
+    ? `<span class="badge badge-good">✓ 已模拟安装</span>`
+    : `<span class="badge">${esc(policyText(app.policy))}</span>`;
+
+  const ctaLabel = installed ? `已安装 v${esc(installed.version)}` : '安装到浏览器';
+  const ctaCls = installed ? 'btn btn-positive btn-sm' : 'btn btn-primary btn-sm';
+
+  return `<article class="app-card" id="app-card-${esc(app.toolId)}">
+    <div class="card-head">
+      ${iconTile(app)}
+      <div class="card-title-wrap">
+        <div class="card-title-row">
+          <a class="card-title" href="#/apps/${esc(app.toolId)}" data-app-link="${esc(app.toolId)}">${esc(app.title)}</a>
+          <span class="card-version">v${esc(app.version)}</span>
+        </div>
+        <div class="card-meta-row">
+          <span class="badge badge-cat">${esc(app.category)}</span>
+          ${statusBadge}
+          ${app.surfaces.slice(0, 2).map((s) => `<span class="badge">${esc(s)}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+    <p class="card-tagline">${esc(app.tagline)}</p>
+    <p class="card-desc">${esc(app.description)}</p>
+    <div class="card-caps" aria-label="核心能力摘要">
+      ${visibleCaps.map((c) => `<span class="cap-chip">${esc(capInfo(c, DATA).label)}</span>`).join('')}
+      ${extraCount > 0 ? `<span class="cap-chip">+${extraCount} 项</span>` : ''}
+    </div>
+    <div class="card-actions">
+      <button type="button" class="${ctaCls}" data-action="quick-install" data-app-id="${esc(app.id)}">${ctaLabel}</button>
+      <a class="btn btn-soft btn-sm" href="#/apps/${esc(app.toolId)}" data-app-link="${esc(app.toolId)}">查看详情 →</a>
+    </div>
+  </article>`;
+}
+
+function renderHome(state, DATA) {
+  const filtered = getFilteredApps(state, DATA);
+  const counts = {};
+  for (const c of DATA.categories) {
+    counts[c] = c === '全部' ? DATA.apps.length : DATA.apps.filter((a) => a.category === c).length;
+  }
+
+  const gridHtml = filtered.length
+    ? `<div class="app-grid" id="app-grid">${filtered.map((app) => renderAppCard(app, state, DATA)).join('')}</div>`
+    : `<section class="empty-state" role="status">
+        <h2>未找到匹配的扩展</h2>
+        <p>当前搜索关键词「${esc(state.query || state.category)}」没有匹配到结果，可尝试切换分类或清空关键词。</p>
+        <button type="button" class="btn btn-primary" data-action="reset-filters">一键重置筛选与搜索</button>
+      </section>`;
+
+  return `${renderSpotlight(DATA)}
+    <section aria-label="全部扩展目录">
+      <div class="catalog-toolbar">
+        <div class="category-pills" role="group" aria-label="按分类筛选">
+          ${DATA.categories.map((cat) => `<button type="button" class="filter-pill" data-action="set-category" data-category="${esc(cat)}" aria-pressed="${state.category === cat}">${esc(cat)} <span>${counts[cat]}</span></button>`).join('')}
+        </div>
+        <div class="toolbar-right">
+          <span class="result-summary" id="result-summary">共 ${filtered.length} 款扩展</span>
+          <label class="sr-only" for="sort-select">排序方式</label>
+          <select id="sort-select" class="sort-select" aria-label="排序方式">
+            <option value="recommended" ${state.sort === 'recommended' ? 'selected' : ''}>推荐排序</option>
+            <option value="name" ${state.sort === 'name' ? 'selected' : ''}>按名称 A-Z</option>
+            <option value="caps" ${state.sort === 'caps' ? 'selected' : ''}>按能力项数量</option>
+          </select>
+        </div>
+      </div>
+      ${gridHtml}
+    </section>`;
+}
+
+// Detail view: 2-column layout, interactive stage, permissions, version switcher, tech details
+function renderStageMockup(app, preview, state) {
+  const v = preview.variant;
+  if (v === 'toc' || v === 'toc-float') {
+    const headings = ['1. 核心架构设计', '2. 权限隔离原则', '3. 侧边栏交互实测', '4. 离线快照导出'];
+    const active = state.tocSelected % headings.length;
+    return `<div class="mock-workspace">
+      <div class="mock-page">
+        <h3>${esc(headings[active])}</h3>
+        <p>已高亮定位到当前章节段落。点击右侧目录项可实时切换预览焦点位置。</p>
+        <div class="mock-skeleton"><span style="width:92%"></span><span style="width:84%"></span><span style="width:68%"></span></div>
+      </div>
+      <div class="mock-sidebar">
+        <div class="mock-sidebar-title">${v === 'toc-float' ? '网页悬浮目录' : 'OpenDesk 侧栏 · 目录'}</div>
+        ${headings.map((h, i) => `<button type="button" class="mock-chip" style="text-align:left;${i === active ? 'border-color:var(--od-brand);color:var(--od-accent-ink);font-weight:600' : ''}" data-action="toc-jump" data-idx="${i}">${esc(h)}</button>`).join('')}
+      </div>
+    </div>`;
+  }
+  if (v === 'markdown' || v === 'clip') {
+    return `<div class="mock-workspace">
+      <div class="mock-page">
+        <h3># ${esc(app.title)} · Markdown 源稿</h3>
+        <p><code>## 摘要\n- 本地编辑与纯净正文提纯\n- 支持即时导出 .md 文件</code></p>
+        <div class="mock-skeleton"><span style="width:78%"></span><span style="width:62%"></span></div>
+      </div>
+      <div class="mock-sidebar">
+        <div class="mock-sidebar-title">实时渲染视图</div>
+        <div class="mock-chip"><strong>摘要</strong><div style="color:var(--od-sub);margin-top:3px">本地编辑与纯净正文提纯</div></div>
+        <div class="mock-chip">✓ 一键复制 / 导出 .md</div>
+      </div>
+    </div>`;
+  }
+  if (v === 'cookie') {
+    return `<div class="mock-workspace">
+      <div class="mock-page">
+        <h3>已授权站点 · example.opendesk.dev</h3>
+        <p>支持查看、编辑属性、切换测试账号快照与导出 JSON/Header。</p>
+        <div class="mock-chip" style="margin-top:10px"><code>session_id</code> · SameSite=Lax · HttpOnly</div>
+        <div class="mock-chip" style="margin-top:6px"><code>locale</code> = <code>zh-CN</code> · Secure</div>
+      </div>
+      <div class="mock-sidebar">
+        <div class="mock-sidebar-title">账号快照切换</div>
+        <div class="mock-chip">● 调试账号 A（当前）</div>
+        <div class="mock-chip">○ 访客只读快照</div>
+        <div class="mock-chip">↓ 导出 JSON / Netscape</div>
+      </div>
+    </div>`;
+  }
+  if (v === 'time' || v === 'time-line' || v === 'focus' || v === 'focus-block') {
+    return `<div class="mock-workspace">
+      <div class="mock-page">
+        <h3>${esc(app.title)} · 今日统计与专注守护</h3>
+        <p>所有使用记录仅留存本机存储；达到娱乐限额后温和提醒。</p>
+        <div style="display:grid;gap:6px;margin-top:10px">
+          <div class="mock-chip">开发文档 · 48 分钟 (62%)</div>
+          <div class="mock-chip">AI 工具 · 22 分钟 (28%)</div>
+        </div>
+      </div>
+      <div class="mock-sidebar">
+        <div class="mock-sidebar-title">控制面板</div>
+        <div class="mock-chip">状态：本机统计中</div>
+        <div class="mock-chip">专注守护：已就绪</div>
+        <div class="mock-chip">导出：CSV / JSON</div>
+      </div>
+    </div>`;
+  }
+  return `<div class="mock-workspace">
+    <div class="mock-page">
+      <h3>${esc(preview.label)} · ${esc(app.title)}</h3>
+      <p>${esc(preview.caption)}</p>
+      <div class="mock-skeleton"><span style="width:88%"></span><span style="width:74%"></span><span style="width:55%"></span></div>
+    </div>
+    <div class="mock-sidebar">
+      <div class="mock-sidebar-title">${esc(preview.surface)}</div>
+      ${app.features.slice(0, 3).map((f) => `<div class="mock-chip">✓ ${esc(f.title)}</div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderDetail(toolId, pinnedVersion, state, DATA) {
+  const app = DATA.apps.find((a) => a.toolId === toolId || a.id === toolId);
+  if (!app) return renderNotFound(`未找到扩展「${toolId}」，请返回目录浏览全部 18 款官方扩展。`);
+  const versionObj = pinnedVersion
+    ? app.versions.find((v) => v.version === pinnedVersion)
+    : app.versions[0];
+  if (!versionObj) return renderNotFound(`扩展「${app.title}」暂不存在版本 ${pinnedVersion}。`);
+
+  const stageIdx = state.stageIndex % app.previews.length;
+  const preview = app.previews[stageIdx];
+  const isLatest = versionObj.version === app.version;
+
+  return `<div class="breadcrumb">
+      <button type="button" class="back-btn" id="detail-back-btn" data-action="go-back">← 返回应用市场</button>
+      <nav class="crumb-trail" aria-label="面包屑导航">
+        <a href="#/">探索应用</a><span aria-hidden="true">/</span>
+        <span>${esc(app.category)}</span><span aria-hidden="true">/</span>
+        <strong style="color:var(--od-ink)">${esc(app.title)}</strong>
+      </nav>
+    </div>
+    <div class="detail-layout">
+      <div class="detail-main">
+        <section class="panel app-hero-card">
+          ${iconTile(app, 'lg')}
+          <div class="app-hero-info">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+              <span class="badge badge-cat">${esc(app.category)}</span>
+              <span class="badge">OpenDesk 官方</span>
+              <span class="badge">${esc(policyText(app.policy))}</span>
+              <span class="badge">v${esc(versionObj.version)}${isLatest ? ' · 最新' : ' · 历史版'}</span>
+            </div>
+            <h1>${esc(app.title)}</h1>
+            <p class="app-hero-tagline">${esc(app.tagline)}</p>
+            <p class="app-hero-desc">${esc(app.description)}</p>
+          </div>
+        </section>
+
+        <section class="stage-card" aria-label="交互预览舞台">
+          <div class="stage-tabs">
+            <div class="stage-tab-list" role="group" aria-label="切换预览视图">
+              ${app.previews.map((p, idx) => `<button type="button" class="stage-tab" data-action="set-stage" data-idx="${idx}" aria-pressed="${idx === stageIdx}">${esc(p.label)}</button>`).join('')}
+            </div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-sm" data-action="prev-stage" aria-label="上一视图">←</button>
+              <button type="button" class="btn btn-sm" data-action="next-stage" aria-label="下一视图">→</button>
+            </div>
+          </div>
+          <div class="stage-body">
+            <div class="mock-browser">
+              <div class="mock-chrome">
+                <span class="mock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>${esc(preview.surface)}预览 · ${esc(app.title)}</span>
+                <span>${stageIdx + 1} / ${app.previews.length}</span>
+              </div>
+              ${renderStageMockup(app, preview, state)}
+            </div>
+          </div>
+          <div class="stage-footer">
+            <span>${esc(preview.caption)}</span>
+            <span>仅交互示意图</span>
+          </div>
+        </section>
+
+        <section class="panel features-panel">
+          <h2>核心能力亮点</h2>
+          <div class="feature-grid">
+            ${app.features.map((f) => `<div class="feature-box"><h3>${esc(f.title)}</h3><p>${esc(f.detail)}</p></div>`).join('')}
+          </div>
+        </section>
+
+        <section class="panel perms-panel">
+          <h2>适用网站与权限透明说明</h2>
+          <div style="padding:12px 14px;border-radius:10px;background:var(--od-bg);border:1px solid var(--od-line);margin-bottom:14px">
+            <div style="font-size:12px;color:var(--od-sub)">适用站点与运行表面</div>
+            <div style="font-weight:600;margin-top:3px">${esc(app.sites)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${app.surfaces.map((s) => `<span class="badge">${esc(s)}</span>`).join('')}</div>
+          </div>
+          <ul class="perm-list">
+            ${versionObj.capabilities.map((code) => {
+              const info = capInfo(code, DATA);
+              return `<li class="perm-item"><div><strong>${esc(info.label)} <code>${esc(code)}</code></strong><p>${esc(info.desc)}</p></div><span class="badge badge-cat">${esc(info.scope)}</span></li>`;
+            }).join('')}
+          </ul>
+        </section>
+
+        <section class="panel steps-panel">
+          <h2>三步安全安装流程</h2>
+          <div class="step-grid">
+            <div class="step-card"><div class="step-num">1</div><h3>网页发起审阅</h3><p>点击右侧「安装到浏览器」，向扩展传出应用 ID 与选定版本。</p></div>
+            <div class="step-card"><div class="step-num">2</div><h3>侧边栏核对确认</h3><p>在 OpenDesk 侧边栏核对版本、Origin 与权限声明后批准安装。</p></div>
+            <div class="step-card"><div class="step-num">3</div><h3>按需打开使用</h3><p>安装后在侧边栏按需打开，不自动扩权或静默读取站点。</p></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="detail-rail" aria-label="安装与版本信息">
+        <section class="panel install-card install-action-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <strong>版本 v${esc(versionObj.version)}</strong>
+            <span class="badge ${isLatest ? 'badge-good' : 'badge-warn'}">${isLatest ? '当前最新推荐' : '历史版本'}</span>
+          </div>
+          ${renderStateBox(app, versionObj, state, DATA, 'detail')}
+        </section>
+
+        <section class="panel version-panel">
+          <label for="version-select" style="display:block;font-weight:650;margin-bottom:8px">历史版本切换 (${app.versions.length})</label>
+          <select id="version-select" class="sort-select" style="width:100%" data-app-id="${esc(app.toolId)}">
+            ${app.versions.map((v) => `<option value="${esc(v.version)}" ${v.version === versionObj.version ? 'selected' : ''}>v${esc(v.version)}${v.isCurrent ? '（最新推荐）' : ''} · ${formatBytes(v.bytes)}</option>`).join('')}
+          </select>
+          <p style="font-size:11.5px;color:var(--od-sub);margin-top:8px">切换版本会同步刷新下方包大小、SHA-256 与 URL Hash。</p>
+        </section>
+
+        <details class="panel tech-details" id="tech-details">
+          <summary>技术元数据与 SHA-256 校验 <span aria-hidden="true">▾</span></summary>
+          <dl class="meta-kv">
+            <div><dt>扩展市场 ID</dt><dd><code>${esc(app.id)}</code></dd></div>
+            <div><dt>运行类型 / 策略</dt><dd>${esc(app.kind)} · ${esc(policyText(app.policy))}</dd></div>
+            <div><dt>包体积</dt><dd>${esc(formatBytes(versionObj.bytes))}</dd></div>
+            <div><dt>发行路径</dt><dd><code>${esc(versionObj.packagePath)}</code></dd></div>
+            <div>
+              <dt>SHA-256 摘要</dt>
+              <dd class="copy-row">
+                <code>${esc(versionObj.sha256)}</code>
+                <button type="button" class="btn btn-sm" data-action="copy-sha" data-sha="${esc(versionObj.sha256)}">${state.copiedSha === versionObj.sha256 ? '已复制 ✓' : '复制'}</button>
+              </dd>
+            </div>
+            <div><dt>能力声明原始码</dt><dd><code>${esc(versionObj.capabilities.join(', '))}</code></dd></div>
+          </dl>
+        </details>
+      </aside>
+    </div>`;
+}
+
+// Collections, How-to-Install & 404 fallback views
+function renderCollections(collectionId, revisionNum, state, DATA) {
+  return `<section class="page-hero">
+      <span class="eyebrow">精选套装 · 按场景组合安装</span>
+      <h1>一次了解常用工作流组合</h1>
+      <p>官方套装固定每个成员的核验版本；切换到不同历史修订可核对成员版本演进。套装在正式安装时仍经侧边栏逐项核对确认。</p>
+    </section>
+    <div class="collection-stack">
+      ${DATA.collections.map((col) => {
+        const activeRev = (col.id === collectionId && revisionNum)
+          ? (col.revisions.find((r) => r.revision === revisionNum) || col.revisions[0])
+          : (col.revisions.find((r) => r.revision === (state.collectionRevs[col.id] || col.revisions[0].revision)) || col.revisions[0]);
+
+        return `<article class="collection-card" id="collection-${esc(col.id)}">
+          <div class="collection-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                <span class="badge badge-cat">${esc(col.badge)}</span>
+                <span class="badge">r${activeRev.revision} · ${activeRev.members.length} 款应用</span>
+              </div>
+              <h2 style="font-size:19px">${esc(col.title)}</h2>
+              <p style="font-size:13px;color:var(--od-sub);margin-top:4px">${esc(activeRev.description || col.description)}</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              ${col.revisions.length > 1 ? `<label class="sr-only" for="rev-${esc(col.id)}">选择套装修订</label>
+                <select id="rev-${esc(col.id)}" class="sort-select" data-action="set-collection-rev" data-col-id="${esc(col.id)}">
+                  ${col.revisions.map((r) => `<option value="${r.revision}" ${r.revision === activeRev.revision ? 'selected' : ''}>修订 r${r.revision}${r.revision === col.revisions[0].revision ? '（最新）' : ''}</option>`).join('')}
+                </select>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" data-action="install-collection" data-col-id="${esc(col.id)}" data-rev="${activeRev.revision}">模拟安装整套</button>
+            </div>
+          </div>
+          ${state.collectionNotice && state.collectionNotice.colId === col.id ? `<p class="badge ${state.collectionNotice.ok ? 'badge-good' : 'badge-warn'}" role="status" style="margin-bottom:12px">${esc(state.collectionNotice.text)}</p>` : ''}
+          <div class="member-grid">
+            ${activeRev.members.map((m) => {
+              const app = DATA.apps.find((a) => a.id === m.id);
+              if (!app) return '';
+              const installed = state.installed[app.id];
+              return `<a class="member-card" href="#/apps/${esc(app.toolId)}/versions/${esc(m.version)}">
+                ${iconTile(app, 'sm')}
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:600;font-size:13.5px">${esc(app.title)}</div>
+                  <div style="font-size:11.5px;color:var(--od-sub)">固定版本 v${esc(m.version)}${installed ? ' · 已安装' : ''}</div>
+                </div>
+                <span aria-hidden="true" style="color:var(--od-sub)">→</span>
+              </a>`;
+            }).join('')}
+          </div>
+        </article>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderHowToInstall() {
+  return `<section class="page-hero">
+      <span class="eyebrow">安装帮助与安全边界</span>
+      <h1>在浏览器中审阅、安装并安全使用扩展</h1>
+      <p>网页应用市场独立运行。扩展安装与权限确认完全在 OpenDesk Browser 浏览器扩展侧边栏中完成，无需安装或配对独立桌面端程序。</p>
+    </section>
+    <div class="step-grid" style="margin-bottom:20px">
+      <div class="step-card"><div class="step-num">1</div><h3>准备桌面版浏览器扩展</h3><p>在当前 Chrome 个人资料中启用 OpenDesk Browser 扩展，无需额外连接桌面端。</p></div>
+      <div class="step-card"><div class="step-num">2</div><h3>点击「安装到浏览器」</h3><p>网页仅发起安装审阅提案；随后在扩展侧边栏核对版本、Origin 与能力声明。</p></div>
+      <div class="step-card"><div class="step-num">3</div><h3>确认后按需打开使用</h3><p>沙箱工具不会自动越权后台运行；网页读取与 Cookie 等敏感能力仍按站独立授权。</p></div>
+    </div>
+    <div class="help-grid">
+      <article class="panel">
+        <h2>点击后没有弹出侧边栏怎么办？</h2>
+        <p style="font-size:13px;color:var(--od-sub);line-height:1.65">请核对已在同一 Chrome 个人资料中启用 OpenDesk Browser 扩展。若侧边栏未自动展开，直接点击浏览器右上角工具栏中的 OpenDesk 图标即可看到待处理的安装审阅。</p>
+      </article>
+      <article class="panel">
+        <h2>为何网页不直接显示真实已装列表？</h2>
+        <p style="font-size:13px;color:var(--od-sub);line-height:1.65">为避免普通网页静默探测用户本地扩展环境，公网或独立市场页不探测安装状态，仅保留你本次发起的审阅事务；本模板顶部与详情页提供的均为离线模拟状态。</p>
+      </article>
+      <article class="panel">
+        <h2>权限审阅与站点范围隔离</h2>
+        <p style="font-size:13px;color:var(--od-sub);line-height:1.65">例如 Markdown 工作台零网页权限即可使用；阅读目录、网页剪藏与 Cookie Editor 在涉及目标站点数据读取/写入时，必须经过你明确的用户手势与域名授权。</p>
+      </article>
+      <article class="panel">
+        <h2>离线存储与版本切换</h2>
+        <p style="font-size:13px;color:var(--od-sub);line-height:1.65">笔记、剪藏与配置均留存本地浏览器存储。升级保留原有数据；如需切换至历史版本，请预先通过工具内建导出功能备份重要内容。</p>
+      </article>
+    </div>`;
+}
+
+function renderNotFound(msg) {
+  return `<section class="empty-state" role="alert">
+    <h2>页面不存在或版本不可用</h2>
+    <p>${esc(msg || '请检查链接地址，或返回应用市场主页继续探索全部 18 款扩展。')}</p>
+    <a class="btn btn-primary" href="#/">返回探索应用</a>
+  </section>`;
+}
+
+// Client router, state store, keyboard shortcuts, modal & focus management
+(function () {
+  'use strict';
+  const DATA = window.__OPENDESK_MARKET_DATA__;
+  const rootEl = document.documentElement;
+  const mainEl = document.getElementById('main-content');
+  const searchEl = document.getElementById('global-search');
+  const clearSearchEl = document.getElementById('search-clear');
+  const searchKbdEl = document.getElementById('search-kbd');
+  const installedCountEl = document.getElementById('installed-count');
+  const themeBtn = document.getElementById('toggle-theme-btn');
+  const envBtn = document.getElementById('toggle-env-btn');
+  const resetDemoBtn = document.getElementById('reset-demo-btn');
+  const modal = document.getElementById('quick-modal');
+  const modalTitle = document.getElementById('quick-modal-title');
+  const modalBody = document.getElementById('quick-modal-body');
+
+  const state = {
+    theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+    simExtConnected: true,
+    query: '',
+    category: '全部',
+    sort: 'recommended',
+    stageIndex: 0,
+    tocSelected: 0,
+    installed: {},
+    installSteps: {},
+    openNotice: {},
+    collectionRevs: {},
+    collectionNotice: null,
+    copiedSha: '',
+    composing: false,
+    modalAppId: null,
+    modalVersion: null,
+    lastHomeAppId: null,
+    lastTriggerEl: null,
+    prevRouteType: 'home'
+  };
+
+  function parseRoute(hash) {
+    const clean = (hash || '#/').replace(/^#/, '') || '/';
+    if (clean === '/' || clean === '') return { type: 'home' };
+    if (clean === '/collections' || clean === '/collections/') return { type: 'collections' };
+    if (clean === '/how-to-install' || clean === '/how-to-install/') return { type: 'help' };
+    let m = clean.match(/^\/collections\/([a-z0-9-]+)\/revisions\/(\d+)\/?$/);
+    if (m) return { type: 'collections', collectionId: m[1], revision: Number(m[2]) };
+    m = clean.match(/^\/apps\/(?:opendesk\/)?([a-z0-9-]+)\/versions\/([0-9.]+)\/?$/);
+    if (m) return { type: 'detail', toolId: m[1], version: m[2] };
+    m = clean.match(/^\/apps\/(?:opendesk\/)?([a-z0-9-]+)\/?$/);
+    if (m) return { type: 'detail', toolId: m[1], version: null };
+    return { type: 'not-found' };
+  }
+
+  function applyTheme() {
+    rootEl.setAttribute('data-theme', state.theme);
+    themeBtn.textContent = state.theme === 'dark' ? '主题：深色 ☀' : '主题：浅色 ☾';
+    themeBtn.setAttribute('aria-pressed', String(state.theme === 'dark'));
+  }
+
+  function syncTopChrome(route) {
+    const count = Object.keys(state.installed).length;
+    installedCountEl.textContent = String(count);
+    resetDemoBtn.hidden = count === 0 && Object.keys(state.installSteps).length === 0;
+    envBtn.textContent = state.simExtConnected ? '模拟环境：扩展已就绪' : '模拟环境：未检测到扩展';
+    envBtn.setAttribute('aria-pressed', String(!state.simExtConnected));
+    clearSearchEl.hidden = !state.query;
+    searchKbdEl.hidden = Boolean(state.query);
+    document.querySelectorAll('.nav-link[data-nav]').forEach((a) => {
+      const target = a.getAttribute('data-nav');
+      const active = (route.type === 'home' && target === 'home')
+        || (route.type === 'collections' && target === 'collections')
+        || (route.type === 'help' && target === 'help')
+        || (route.type === 'detail' && target === 'home');
+      if (active) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
+  function renderModal() {
+    if (!state.modalAppId) return;
+    const app = DATA.apps.find((a) => a.id === state.modalAppId);
+    if (!app) return;
+    const ver = app.versions.find((v) => v.version === state.modalVersion) || app.versions[0];
+    modalTitle.textContent = `${app.title} · 模拟安装审阅`;
+    modalBody.innerHTML = `<div style="display:flex;align-items:center;gap:12px">
+        ${iconTile(app, 'sm')}
+        <div><strong>${esc(app.title)}</strong> <span class="badge">v${esc(ver.version)}</span>
+        <div style="font-size:12px;color:var(--od-sub)">${esc(app.sites)}</div></div>
+      </div>
+      ${renderStateBox(app, ver, state, DATA, 'modal')}
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--od-line)">
+        <a class="btn btn-soft btn-sm" href="#/apps/${esc(app.toolId)}" data-action="modal-to-detail">查看完整详情页 →</a>
+        <button type="button" class="btn btn-sm" data-action="close-modal">关闭</button>
+      </div>`;
+  }
+
+  function render(restoreFocus) {
+    const route = parseRoute(location.hash);
+    syncTopChrome(route);
+    if (route.type === 'home') {
+      mainEl.innerHTML = renderHome(state, DATA);
+      const sortEl = document.getElementById('sort-select');
+      if (sortEl) sortEl.addEventListener('change', () => { state.sort = sortEl.value; render(false); });
+      if (restoreFocus) {
+        const target = state.lastHomeAppId
+          ? document.querySelector(`#app-card-${state.lastHomeAppId} a.card-title`)
+          : document.getElementById('global-search');
+        if (target) target.focus();
+      }
+    } else if (route.type === 'detail') {
+      mainEl.innerHTML = renderDetail(route.toolId, route.version, state, DATA);
+      const verSel = document.getElementById('version-select');
+      if (verSel) verSel.addEventListener('change', () => {
+        const t = verSel.dataset.appId;
+        location.hash = `#/apps/${t}/versions/${verSel.value}`;
+      });
+    } else if (route.type === 'collections') {
+      mainEl.innerHTML = renderCollections(route.collectionId, route.revision, state, DATA);
+    } else if (route.type === 'help') {
+      mainEl.innerHTML = renderHowToInstall(DATA);
+    } else {
+      mainEl.innerHTML = renderNotFound();
+    }
+    if (modal.open) renderModal();
+    state.prevRouteType = route.type;
+  }
+
+  function handleAction(action, el) {
+    const appId = el.dataset.appId;
+    const version = el.dataset.version;
+    if (action === 'set-category') { state.category = el.dataset.category; render(false); return; }
+    if (action === 'reset-filters') { state.query = ''; state.category = '全部'; state.sort = 'recommended'; searchEl.value = ''; render(false); return; }
+    if (action === 'set-stage') { state.stageIndex = Number(el.dataset.idx) || 0; render(false); return; }
+    if (action === 'prev-stage') { state.stageIndex = (state.stageIndex + 2) % 3; render(false); return; }
+    if (action === 'next-stage') { state.stageIndex = (state.stageIndex + 1) % 3; render(false); return; }
+    if (action === 'toc-jump') { state.tocSelected = Number(el.dataset.idx) || 0; render(false); return; }
+    if (action === 'go-back') { location.hash = '#/'; return; }
+    if (action === 'quick-install') {
+      const app = DATA.apps.find((a) => a.id === appId);
+      state.lastTriggerEl = el;
+      state.modalAppId = appId;
+      state.modalVersion = app ? app.version : null;
+      if (!state.installed[appId]) state.installSteps[appId] = state.simExtConnected ? 'confirming' : 'extension-missing';
+      renderModal();
+      if (!modal.open) modal.showModal();
+      return;
+    }
+    if (action === 'close-modal') { if (modal.open) modal.close(); return; }
+    if (action === 'modal-to-detail') { state.lastTriggerEl = null; if (modal.open) modal.close(); return; }
+    if (action === 'start-install') {
+      state.openNotice[appId] = '';
+      state.installSteps[appId] = state.simExtConnected ? 'confirming' : 'extension-missing';
+      render(false); return;
+    }
+    if (action === 'confirm-install') {
+      state.installed[appId] = { version };
+      state.installSteps[appId] = 'installed';
+      render(false); return;
+    }
+    if (action === 'cancel-install') { state.installSteps[appId] = 'cancelled'; render(false); return; }
+    if (action === 'simulate-missing') { state.installSteps[appId] = 'extension-missing'; render(false); return; }
+    if (action === 'retry-with-extension') { state.simExtConnected = true; state.installSteps[appId] = 'confirming'; render(false); return; }
+    if (action === 'simulate-open') {
+      const app = DATA.apps.find((a) => a.id === appId);
+      state.openNotice[appId] = `已在模拟 OpenDesk 侧边栏打开「${app ? app.title : appId}」`;
+      render(false); return;
+    }
+    if (action === 'uninstall-app') {
+      delete state.installed[appId]; delete state.installSteps[appId]; delete state.openNotice[appId];
+      render(false); return;
+    }
+    if (action === 'copy-sha') {
+      const sha = el.dataset.sha;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sha).catch(() => {});
+      state.copiedSha = sha; render(false); return;
+    }
+    if (action === 'install-collection') {
+      const col = DATA.collections.find((c) => c.id === el.dataset.colId);
+      const rev = col && col.revisions.find((r) => r.revision === Number(el.dataset.rev));
+      if (rev) {
+        if (!state.simExtConnected) {
+          state.collectionNotice = { colId: col.id, ok: false, text: '未检测到 OpenDesk Browser 扩展，请在顶部切换为“扩展已就绪”后再试。' };
+        } else {
+          for (const m of rev.members) {
+            state.installed[m.id] = { version: m.version }; state.installSteps[m.id] = 'installed';
+          }
+          state.collectionNotice = { colId: col.id, ok: true, text: `已将「${col.title}」r${rev.revision} 的 ${rev.members.length} 款扩展加入模拟安装状态。` };
+        }
+        render(false);
+      }
+    }
+  }
+
+  modal.addEventListener('close', () => {
+    const returnEl = state.lastTriggerEl;
+    state.modalAppId = null;
+    state.lastTriggerEl = null;
+    render(false);
+    if (returnEl && document.contains(returnEl)) returnEl.focus();
+  });
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
+
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-app-link]');
+    if (link) state.lastHomeAppId = link.dataset.appLink;
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      if (btn.tagName === 'SELECT') return;
+      handleAction(btn.dataset.action, btn);
+    }
+  });
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-action="set-collection-rev"]');
+    if (sel) { state.collectionRevs[sel.dataset.colId] = Number(sel.value); render(false); }
+  });
+  searchEl.addEventListener('compositionstart', () => { state.composing = true; });
+  searchEl.addEventListener('compositionend', () => { state.composing = false; state.query = searchEl.value; render(false); });
+  searchEl.addEventListener('input', () => {
+    if (!state.composing) {
+      state.query = searchEl.value;
+      if (parseRoute(location.hash).type !== 'home') location.hash = '#/';
+      else render(false);
+    }
+  });
+  clearSearchEl.addEventListener('click', () => { state.query = ''; searchEl.value = ''; searchEl.focus(); render(false); });
+  themeBtn.addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); });
+  envBtn.addEventListener('click', () => { state.simExtConnected = !state.simExtConnected; render(false); });
+  resetDemoBtn.addEventListener('click', () => { state.installed = {}; state.installSteps = {}; state.openNotice = {}; render(false); });
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      e.preventDefault(); searchEl.focus(); searchEl.select();
+    } else if (e.key === 'Escape' && document.activeElement === searchEl && searchEl.value) {
+      state.query = ''; searchEl.value = ''; render(false);
+    }
+  });
+  window.addEventListener('hashchange', () => {
+    const r = parseRoute(location.hash);
+    if (r.type === 'detail') state.stageIndex = 0;
+    const backFromDetail = state.prevRouteType === 'detail' && r.type === 'home';
+    render(backFromDetail);
+    if (r.type === 'detail') window.scrollTo({ top: 0, behavior: 'auto' });
+  });
+
+  applyTheme();
+  render(false);
+})();
+
+  </script>
+</body>
+</html>
