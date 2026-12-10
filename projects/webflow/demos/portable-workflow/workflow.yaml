@@ -1,0 +1,38 @@
+schemaVersion: 1
+workflowId: math-chain-demo
+name: 两任务顺序计算
+
+inputs:
+  a: 12
+  b: 8
+  c: 3
+
+tasks:
+  - id: sum
+    capability: math.add
+    instruction: 计算 x = a + b
+    dependsOn: []
+    input:
+      a:
+        $ref: inputs.a
+      b:
+        $ref: inputs.b
+    outputSchema:
+      x: number
+
+  # 第二步读取第一步已验证的输出。
+  - id: multiply
+    capability: math.multiply
+    instruction: 计算 y = x * c
+    dependsOn:
+      - sum
+    input:
+      x:
+        $ref: tasks.sum.output.x
+      c:
+        $ref: inputs.c
+    outputSchema:
+      y: number
+
+finalOutput:
+  $ref: tasks.multiply.output.y

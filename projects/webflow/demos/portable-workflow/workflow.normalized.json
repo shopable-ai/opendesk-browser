@@ -1,0 +1,51 @@
+{
+  "finalOutput": {
+    "$ref": "tasks.multiply.output.y"
+  },
+  "inputs": {
+    "a": 12,
+    "b": 8,
+    "c": 3
+  },
+  "name": "两任务顺序计算",
+  "schemaVersion": 1,
+  "tasks": [
+    {
+      "capability": "math.add",
+      "dependsOn": [],
+      "id": "sum",
+      "input": {
+        "a": {
+          "$ref": "inputs.a"
+        },
+        "b": {
+          "$ref": "inputs.b"
+        }
+      },
+      "instruction": "计算 x = a + b",
+      "outputSchema": {
+        "x": "number"
+      }
+    },
+    {
+      "capability": "math.multiply",
+      "dependsOn": [
+        "sum"
+      ],
+      "id": "multiply",
+      "input": {
+        "c": {
+          "$ref": "inputs.c"
+        },
+        "x": {
+          "$ref": "tasks.sum.output.x"
+        }
+      },
+      "instruction": "计算 y = x * c",
+      "outputSchema": {
+        "y": "number"
+      }
+    }
+  ],
+  "workflowId": "math-chain-demo"
+}
