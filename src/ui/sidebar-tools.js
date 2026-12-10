@@ -378,12 +378,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   const settingsSitesTitle=view.fields["sidebar-tool-settings-sites-title"];
   const readOnlyBanner=view.fields["sidebar-tool-readonly-banner"];
   let officialReleases=[],officialError='',officialLoaded=false;
-  let siteGrants={},menuGrants={},siteEpoch=0,tocVisibility={},tocVisibilityEpoch=0;
+  let siteGrants={},menuGrants={},menuEpoch=0,siteEpoch=0,tocVisibility={},tocVisibilityEpoch=0;
   let menuStatusKey='',menuStatus=null,menuStatusPending=false,menuStatusRequest=0;
   let tocPageRules={},tocPageRulesEpoch=0,tocSettingsOpen=false,lastTocSettingsRows='';
   let listSettingsReturn=null;
   const siteTogglePending=new Set();
-  let captureGrants={},enableRecords,enableReadEpoch=0,enableReadError=true,enableRecordsLoading=true;
+  let captureGrants={},captureSiteEpoch=0,enableRecords,enableReadEpoch=0,enableReadError=true,enableRecordsLoading=true,activeEnableReads=0;
   const enablePendingIds=new Set(),enableUnconfirmedIds=new Set();
   const enableUnknownFor=id=>enableReadError||enableUnconfirmedIds.has(id);
   let promptWebButtons=null,promptWebPending=false,promptWebChanged=false;
@@ -5010,7 +5010,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(Object.hasOwn(changes||{},BROWSER_MENU_GRANTS_STORE)){
       const origin=cookiePermissionOrigin();
       const previouslyManaged=active?.id==='cookie-editor'&&cookieHasManageGrant(active,origin);
-      menuGrants=changes[BROWSER_MENU_GRANTS_STORE]?.newValue||{};
+      menuEpoch++;menuGrants=changes[BROWSER_MENU_GRANTS_STORE]?.newValue||{};
       // Destroy the old decrypted iframe, then retain a nonprivileged app.
       if(active?.id==='cookie-editor'&&!readOnlyPreview&&frame&&previouslyManaged&&
         !cookieHasManageGrant(active,origin)){
@@ -5032,7 +5032,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           kind:'cookie-grants-changed',instance,toolId:active.id},'*');
     }
     if(Object.hasOwn(changes||{},CAPTURE_SITE_STORE)){
-      captureGrants=changes[CAPTURE_SITE_STORE]?.newValue;render();
+      captureSiteEpoch++;captureGrants=changes[CAPTURE_SITE_STORE]?.newValue;render();
       // Revoking capture stops future page reads; explicitly saved local assets remain available.
     }
     if(Object.hasOwn(changes||{},READING_TOC_SITE_STORE)){
@@ -5210,37 +5210,30 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   }
   async function loadEnableRecords({background=false}={}){
     const epoch=enableReadEpoch;
-    if(!background){enableRecordsLoading=true;render();}
+    if(!background){activeEnableReads++;enableRecordsLoading=true;render();}
     try{const saved=await api.storage.local.get(SIDEBAR_TOOL_ENABLE_STORE);
-      if(disposed||epoch!==enableReadEpoch)return;
+      if(disposed||epoch!==enableReadEpoch)return false;
       enableRecords=saved[SIDEBAR_TOOL_ENABLE_STORE];requireToolEnableRecords(enableRecords);enableReadError=false;
-    }catch(error){if(epoch!==enableReadEpoch||disposed)return;enableReadError=true;throw error;}
-    finally{if(!background)enableRecordsLoading=false;render();}
+      return true;
+    }catch(error){if(epoch!==enableReadEpoch||disposed)return false;enableReadError=true;throw error;}
+    finally{
+      if(!background){activeEnableReads--;enableRecordsLoading=activeEnableReads>0;}
+      render();
+    }
   }
-  async function loadSites(){
-    const epoch=siteEpoch;
-    const result=await api.storage.local.get(READING_TOC_SITE_STORE);
-    if(disposed||epoch!==siteEpoch)return;
-    siteGrants=result[READING_TOC_SITE_STORE]||{};render();
+  async function loadLocalStore(getEpoch,key,apply){
+    const epoch=getEpoch();
+    const stored=await api.storage.local.get(key);
+    if(disposed||epoch!==getEpoch())return false;
+    apply(stored?.[key]);render();
+    return true;
   }
-  async function loadTocVisibility(){
-    const epoch=tocVisibilityEpoch;
-    const stored=await api.storage.local.get(READING_TOC_VISIBILITY_STORE);
-    if(disposed||epoch!==tocVisibilityEpoch)return;
-    tocVisibility=stored[READING_TOC_VISIBILITY_STORE]||{};render();
-  }
-  async function loadTocPageRules(){
-    const epoch=tocPageRulesEpoch;
-    const saved=await api.storage.local.get(READING_TOC_PAGE_RULES_STORE);
-    if(disposed||epoch!==tocPageRulesEpoch)return;
-    tocPageRules=saved[READING_TOC_PAGE_RULES_STORE]||{};render();
-  }
-  async function loadClipSites(){
-    const epoch=clipSiteEpoch;
-    const stored=await api.storage.local.get(CLIP_SITE_STORE);
-    if(disposed||epoch!==clipSiteEpoch)return;
-    clipGrants=stored[CLIP_SITE_STORE];render();
-  }
+  const loadSites=()=>loadLocalStore(()=>siteEpoch,READING_TOC_SITE_STORE,value=>{siteGrants=value||{};});
+  const loadMenuGrants=()=>loadLocalStore(()=>menuEpoch,BROWSER_MENU_GRANTS_STORE,value=>{menuGrants=value||{};cookieGrantStatusLoaded=true;});
+  const loadTocVisibility=()=>loadLocalStore(()=>tocVisibilityEpoch,READING_TOC_VISIBILITY_STORE,value=>{tocVisibility=value||{};});
+  const loadTocPageRules=()=>loadLocalStore(()=>tocPageRulesEpoch,READING_TOC_PAGE_RULES_STORE,value=>{tocPageRules=value||{};});
+  const loadClipSites=()=>loadLocalStore(()=>clipSiteEpoch,CLIP_SITE_STORE,value=>{clipGrants=value;});
+  const loadCaptureSites=()=>loadLocalStore(()=>captureSiteEpoch,CAPTURE_SITE_STORE,value=>{captureGrants=value;});
   // Clicking the precise-origin permission/visibility control is the user's
   // explicit choice. Serialize a tool's in-flight UI actions instead of asking
   // for a second blocking JavaScript confirm or racing two storage changes.
@@ -6833,26 +6826,22 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     api.permissions.onRemoved.addListener(onBookmarkChromeGrantRemoved);
     listeners.push(()=>api.permissions.onRemoved.removeListener(onBookmarkChromeGrantRemoved));
   }
-  const enableReady=loadEnableRecords().catch(error=>notice(error.message,true));
-  const loadInitialInstalled=async()=>{
+  const retryInitialRead=async load=>{
     for(let attempt=0;attempt<5&&!disposed;attempt++)
-      if(await loadInstalled()!==false)return true;
+      if(await load()!==false)return true;
     return false;
   };
-  const installedReady=loadInitialInstalled().catch(error=>notice('工具列表读取失败：'+error.message,true));
-  const sitesReady=loadSites().catch(error=>notice('网站授权读取失败：'+error.message,true));
-  const menuReady=api.storage.local.get(BROWSER_MENU_GRANTS_STORE).then(row=>{
-    if(!disposed){menuGrants=row[BROWSER_MENU_GRANTS_STORE]||{};cookieGrantStatusLoaded=true;render();}
-  }).catch(error=>notice('右键菜单偏好读取失败：'+error.message,true));
-  const tocVisibilityReady=loadTocVisibility().catch(error=>notice('目录显示偏好读取失败：'+error.message,true));
-  const tocPagesReady=loadTocPageRules().catch(error=>notice('页面例外读取失败：'+error.message,true));
-  const clipSitesReady=loadClipSites().catch(error=>notice('剪藏授权读取失败：'+error.message,true));
-  const captureSitesReady=api.storage.local.get(CAPTURE_SITE_STORE).then(saved=>{
-    if(disposed)return;captureGrants=saved[CAPTURE_SITE_STORE];render();
-  }).catch(error=>notice('知识保存授权读取失败：'+error.message,true));
+  const enableReady=retryInitialRead(loadEnableRecords).catch(error=>notice(error.message,true));
+  const installedReady=retryInitialRead(loadInstalled).catch(error=>notice('工具列表读取失败：'+error.message,true));
+  const sitesReady=retryInitialRead(loadSites).catch(error=>notice('网站授权读取失败：'+error.message,true));
+  const menuReady=retryInitialRead(loadMenuGrants).catch(error=>notice('右键菜单偏好读取失败：'+error.message,true));
+  const tocVisibilityReady=retryInitialRead(loadTocVisibility).catch(error=>notice('目录显示偏好读取失败：'+error.message,true));
+  const tocPagesReady=retryInitialRead(loadTocPageRules).catch(error=>notice('页面例外读取失败：'+error.message,true));
+  const clipSitesReady=retryInitialRead(loadClipSites).catch(error=>notice('剪藏授权读取失败：'+error.message,true));
+  const captureSitesReady=retryInitialRead(loadCaptureSites).catch(error=>notice('知识保存授权读取失败：'+error.message,true));
   // Optional discovery/preinstallation may wait for the network. Existing
   // installed apps need only local admission state; later results render normally.
-  void loadOfficial();
+  const officialReady=loadOfficial();
   void runDefaultPreinstall();
   const ready=Promise.all([enableReady,installedReady,sitesReady,menuReady,tocVisibilityReady,tocPagesReady,clipSitesReady,captureSitesReady]);
   const menuPermissionsChanged=(details,removed=false)=>{
@@ -6991,7 +6980,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     }));
   }
   render();
-  return Object.freeze({ready,
+  return Object.freeze({ready,officialReady,
     canPresentMarketReview:({allowDraftOverlay=false}={})=>!disposed&&!busy&&!toolSaving&&
       (allowDraftOverlay||(!toolDirty&&!isDirty()))&&
       importPanel.hidden!==false&&actionReview.hidden!==false&&removeReview.hidden!==false&&!pendingAction&&!pendingUninstallId,

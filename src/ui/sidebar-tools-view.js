@@ -75,6 +75,7 @@ export function createSidebarToolsView() {
     try { record.controller?.dispose(); }
     finally {
       record.reject(new Error('E_SIDEBAR_TOOL_VIEW_DISPOSED'));
+      record.rejectOfficial(new Error('E_SIDEBAR_TOOL_VIEW_DISPOSED'));
       if (connection === record) connection = null;
       for (const key of Object.keys(actions)) delete actions[key];
       rowActions.clear(); effects.length = 0;
@@ -91,6 +92,9 @@ export function createSidebarToolsView() {
       Promise.resolve(controller.ready).then(() => {
         if (!record.closed) record.resolve();
       }, record.reject);
+      Promise.all([Promise.resolve(controller.ready), Promise.resolve(controller.officialReady)]).then(() => {
+        if (!record.closed) record.resolveOfficial();
+      }, record.rejectOfficial);
     } catch (error) {
       record.reject(error);
       try { closeConnection(record); } catch { /* Preserve the initialization failure. */ }
@@ -240,7 +244,9 @@ export function createSidebarToolsView() {
       const record = {factory, controller: null, closed: false};
       record.ready = new Promise((resolve, reject) => {record.resolve = resolve; record.reject = reject;});
       record.ready.catch(() => {});
-      const facade = {ready: record.ready,
+      record.officialReady = new Promise((resolve, reject) => {record.resolveOfficial = resolve; record.rejectOfficial = reject;});
+      record.officialReady.catch(() => {});
+      const facade = {ready: record.ready, officialReady: record.officialReady,
         setVisible(visible, destination = null) {
           if (record.closed) return;
           record.visible = visible; record.destination = destination;

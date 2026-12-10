@@ -107,7 +107,10 @@ function encode(value, key = false, seen = new Set()) {
   }
   if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
     const bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-    invariant(key || value instanceof ArrayBuffer, 'E_VERSION', 'Unsupported backup value view');
+    if (!key && !(value instanceof ArrayBuffer)) {
+      invariant(value instanceof Uint8Array && Object.getPrototypeOf(value) === Uint8Array.prototype, 'E_VERSION', 'Unsupported backup value view');
+      return {type: 'uint8array', value: Array.from(bytes)};
+    }
     return {type: 'binary', value: Array.from(bytes)};
   }
   invariant(typeof value === 'object' && !seen.has(value), 'E_VERSION', 'Unsupported or cyclic backup value');
@@ -133,6 +136,7 @@ function decode(node) {
     case 'string': case 'boolean': return node.value;
     case 'date': return new Date(node.value);
     case 'binary': return new Uint8Array(node.value).buffer;
+    case 'uint8array': return new Uint8Array(node.value);
     case 'array': return node.value.map(decode);
     case 'object': return Object.fromEntries(node.value.map(([key, value]) => [key, decode(value)]));
     default: throw new FoundationError('E_VERSION', 'Invalid backup encoding');

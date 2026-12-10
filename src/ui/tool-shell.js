@@ -275,7 +275,8 @@ const openTrustedUpdateReview=row=>{
           release.version===row.version&&release.sha256===row.sha256&&release.id===row.source);
       if(!current||taskWorkbench.navigate('tools')===false)return false;
       await sidebarTools.ready;
-      if(!sidebarTools.canPresentMarketReview())return false;
+      if(!row.updateSource&&sidebarTools.officialReady)await sidebarTools.officialReady;
+      if(shellClosed||!sidebarTools.canPresentMarketReview())return false;
       return sidebarTools.openOfficialReview(row.id,current)===true;
     })();
   };
@@ -697,6 +698,10 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
     startScheduledHost();
     await tabMemory.restore().catch(error=>console.warn('Sidebar tab restoration unavailable',error));
     if(shellClosed)return;
+    if(!actualSidePanel){
+      await sidebarTools.ready;
+      if(shellClosed)return;
+    }
     if(startupMount)startupMount.hidden=false;
     if(actualSidePanel){
       await sidebarTools.ready;
@@ -755,6 +760,10 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
               if(candidates.length!==1)
                 return changed('已安装更新候选或可信来源已变化，请重新打开更新记录。');
             }
+            if(reviewedRelease&&!(request.updateSource||reviewedRelease.sourceId||reviewedRelease.updateSource)&&
+              sidebarTools.officialReady)
+              await sidebarTools.officialReady;
+            if(shellClosed||!verifiedSidePanel)return blocked('真实 Side Panel 已关闭，原请求仍可恢复。');
             if(!sidebarTools.canPresentMarketReview())return blocked('已有草稿或其他安装审阅，请完成后重新发起。');
             if(taskWorkbench.navigate('tools')===false)return blocked('当前工作区拒绝导航，草稿已保留。');
             return sidebarTools.openOfficialReview(request.toolId,reviewedRelease)===true
@@ -810,6 +819,8 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
     return;
   }
   if(takeWebFeaturesHelp(globalThis.sessionStorage,hostUrl.href)){
+    await sidebarTools.ready;
+    if(shellClosed)return;
     if(taskWorkbench.navigate('tools',{initial:true})!==false)extensionList.openWebFeatures();
     return;
   }

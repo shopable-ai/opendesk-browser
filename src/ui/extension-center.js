@@ -54,14 +54,38 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   let appReadPending=false,detailRestoreStarted=false,detailRestoreCancelled=false,pendingDetailNavigation=null;
   let detailBeforePanelVerification,detailRestoreChecking=false,detailRestoreClearing=false;
   let detailRestoreLoading=false;
-  let openingAppUse=null,activeAppUse=null;
+  let openingAppUse=null,activeAppUse=null,readyActionSequence=0,pendingReadyAction=null;
   let sidebarToolsReady=!sidebarTools.ready;
+  let sidebarToolsOfficialReady=!sidebarTools.officialReady;
   if(sidebarTools.ready){
     void Promise.resolve(sidebarTools.ready).catch(()=>{}).finally(()=>{
       sidebarToolsReady=true;
       if(!disposed)restoreDetailIfReady();
     });
   }
+  if(sidebarTools.officialReady){
+    void Promise.resolve(sidebarTools.officialReady).catch(()=>{}).finally(()=>{
+      sidebarToolsOfficialReady=true;
+    });
+  }
+  const inToolsTab=()=>!doc.documentElement.dataset.opendeskTab||doc.documentElement.dataset.opendeskTab==='tools';
+  const waitSidebarToolsReady=async({official=false}={})=>{
+    if(!sidebarToolsReady)await Promise.resolve(sidebarTools.ready).catch(()=>{});
+    if(official&&!sidebarToolsOfficialReady)await Promise.resolve(sidebarTools.officialReady).catch(()=>{});
+  };
+  const cancelReadyAction=()=>{readyActionSequence++;pendingReadyAction=null;};
+  const runWhenToolsReady=({official=false,run})=>{
+    if(sidebarToolsReady&&(!official||sidebarToolsOfficialReady))return run();
+    if(busy||pendingKey||openingAppUse)return false;
+    const token=++readyActionSequence;
+    pendingReadyAction=token;
+    void waitSidebarToolsReady({official}).then(()=>{
+      if(disposed||pendingReadyAction!==token||busy||pendingKey||openingAppUse||!inToolsTab())return;
+      pendingReadyAction=null;
+      run();
+    });
+    return true;
+  };
   const detailPreferences=new Map();
   let pageRemovalPending=false,deferredInstallationRefresh=false;
   let toolbarMenuOpen=false,searchText='',languageManager=null,languageSession=0;
@@ -158,6 +182,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   function cancelDetailRestore(){
     detailRestoreCancelled=true;
     pendingDetailNavigation=null;
+    cancelReadyAction();
     finishDetailRestoreLoading();
   }
   const detailMemory=createExtensionDetailMemory({storage:api.storage.local,locks:lockManager});
@@ -355,7 +380,10 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     return {key:row.key,title:titleOf(row),state,requiresUserScripts,identity,
       checking:Boolean(feedback?.checking),
       result:feedback?.result?t(feedback.result):null,
-      onCheck:row.stateKnown&&row.enabled&&requiresUserScripts===true&&operation&&['waiting','unknown'].includes(state)?
+      onCheck:row.stateKnown&&row.enabled&&requiresUserScripts===true&&operation&&
+        (['waiting','unknown'].includes(state)||
+          (state==='error'&&page?.authorization?.status==='active'&&page?.nativeState==='blocked'&&
+            page?.error?.code==='E_USER_SCRIPTS_UNAVAILABLE'))?
         (event,button)=>void checkCompanion(row.key,identity,operation,event,button):null};
   }
   const webFeature=row=>row?.kind==='page'?installedPagePresentation(row):row?appPagePresentation(row):null;
@@ -530,6 +558,10 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         if(inputs.length!==1)throw uiError('languageOneAtATime');
         openLanguageSettings(packs[0].toolId,packs[0]);return;
       }
+      if(!sidebarToolsReady){
+        await waitSidebarToolsReady();
+        if(disposed||busy||pendingKey||!inToolsTab())return;
+      }
       backIfNeeded();
       if(sidebarTools.openImportFiles?.(inputs)===true)clearInstallerError();
       else message(installerUnavailable,'error');
@@ -561,12 +593,14 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         // Only the existing trusted Host may open ImportSheet or review install bytes.
         closeMenu();closeRowMenu();
         if(more?.isConnected&&!more.closest?.('[hidden]'))more.focus({preventScroll:true});
-        try{
-          if(sidebarTools.openImport?.()===true)clearInstallerError();
-          else message(importBusy,'error');
-        }catch(error){
-          message(()=>t('importOpenFailed')+errorText(error),'error');
-        }
+        runWhenToolsReady({run(){
+          try{
+            if(sidebarTools.openImport?.()===true)clearInstallerError();
+            else message(importBusy,'error');
+          }catch(error){
+            message(()=>t('importOpenFailed')+errorText(error),'error');
+          }
+        }});
       },
       onImportFiles:importFiles,
       localeManager:languageManager?{...languageManager,service:toolLocaleService,
@@ -691,10 +725,26 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
           const origin=doc.activeElement;
           // Dispatch under the originating trusted click, before any Promise
           // or await; the original Sidebar Host keeps package/epoch/draft authority.
+          const invoke=()=>sidebarTools.toggleEnabled(row.id,event,{expectedPackage:row.record,
+            expectedEpoch:row.installEpoch,expectedEnabled:row.enabled});
+          const canToggleLatest=()=>{
+            const current=find(row.key);
+            return Boolean(current?.installed&&current.stateKnown!==false&&
+              sameSidebarToolPackage(current.record,row.record)&&
+              (current.installEpoch??null)===(row.installEpoch??null)&&
+              current.enabled===row.enabled&&inToolsTab()&&!busy&&!pendingKey);
+          };
           let result;
-          try{result=sidebarTools.toggleEnabled(row.id,event,{expectedPackage:row.record,
-            expectedEpoch:row.installEpoch,expectedEnabled:row.enabled});}
-          catch(error){message((error?.code||'E_TOOL')+'：'+errorText(error),'error');return;}
+          if(sidebarToolsReady){
+            try{result=invoke();}
+            catch(error){message((error?.code||'E_TOOL')+'：'+errorText(error),'error');return;}
+          }else{
+            result=(async()=>{
+              await waitSidebarToolsReady();
+              if(disposed||!canToggleLatest())return false;
+              return invoke();
+            })();
+          }
           togglingKeys.add(row.key);draw();
           // Host false may mean an unsaved-draft confirmation is pending.
           // Only a true Host result AND a fresh matching persistent record earn success.
@@ -795,6 +845,12 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     let outcome,operationError,readback=false;
     try{
       try{
+        if(!sidebarToolsReady){
+          await waitSidebarToolsReady();
+          if(disposed)return;
+          if(!matchesListReview(find(review.key),review))
+            throw Object.assign(new Error(t('uninstallIdentityChanged')),{code:'E_TOOL_CHANGED'});
+        }
         outcome=await sidebarTools.uninstallFromList(review.id,review.package,event);
       }catch(error){operationError=error;}
       try{readback=await refresh({appReadback:true});}catch(error){operationError??=error;}
@@ -1006,6 +1062,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         throw Object.assign(new Error(t('declarationChanged')),{code:'E_DISCOVERY_CHANGED'});
       // Channel, page DOM and release bytes are all rechecked on the trusted
       // review gesture. Stale discoveries cannot open a different app.
+      await waitSidebarToolsReady({official:true});
+      if(!isCurrent())return;
       await currentPageTarget.revalidate(selected.target);
       if(!isCurrent())return;
       if(discoveredAppInstalled(fresh.release)){
@@ -1079,16 +1137,29 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       },error=>{if(!disposed)message(errorText(error),'error');});
       return;
     }
-    backIfNeeded();
-    if(sidebarTools.openOfficialReview(row.id)!==true)
-      message(()=>t('appReviewUnavailable'),'error');
+    const expectedSha=row.release.sha256,wasDetail=selectedKey===row.key;
+    runWhenToolsReady({official:true,run(){
+      const current=find(row.key);
+      if(!current||current.kind!=='app'||current.installed||current.cleanupPending||
+        current.queueReviewRelease||current.release?.sha256!==expectedSha||
+        (wasDetail&&selectedKey!==row.key))return;
+      backIfNeeded();
+      if(sidebarTools.openOfficialReview(row.id)!==true)
+        message(()=>t('appReviewUnavailable'),'error');
+    }});
   }
   function openPageReview(key){
     const row=find(key);
     if(!row||row.kind!=='page'||row.release?.status!=='available')return;
-    backIfNeeded();
-    if(sidebarTools.openOfficialPageReview?.(row.release)!==true)
-      message(()=>t('pageReviewUnavailable'),'error');
+    const baseline=row.release;
+    runWhenToolsReady({run(){
+      const current=find(key);
+      if(!current||current.kind!=='page'||current.release?.status!=='available'||
+        (current.release!==baseline&&current.release.sha256!==baseline.sha256))return;
+      backIfNeeded();
+      if(sidebarTools.openOfficialPageReview?.(current.release)!==true)
+        message(()=>t('pageReviewUnavailable'),'error');
+    }});
   }
   function pageUpdateAction(row){
     return row.id!==SCROLL_CONFIG_PROGRAM_ID&&row.update&&row.release?.status==='available'?
@@ -1098,11 +1169,16 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(!samePageIdentity(find(row.key),pageIdentity(row)))return;
     if(pageUpdateAction(row)==='reviewUpdate')openPageReview(row.key);
     else{
-      backIfNeeded();
-      if(sidebarTools.openImport?.()!==true)message(()=>t('pageReviewUnavailable'),'error');
+      const expected=pageIdentity(row);
+      runWhenToolsReady({run(){
+        if(!samePageIdentity(find(row.key),expected))return;
+        backIfNeeded();
+        if(sidebarTools.openImport?.()!==true)message(()=>t('pageReviewUnavailable'),'error');
+      }});
     }
   }
   function openAppSettings(row,returnAction){
+    cancelReadyAction();
     const openNow=()=>sidebarTools.openSettings(row.id,{returnAction,expectedPackage:row.record,expectedEpoch:row.installEpoch});
     if(sidebarToolsReady){
       if(openNow()===false)message(()=>t('appOpenDeferred'),'error');
@@ -1114,7 +1190,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       if(disposed||openingAppUse!==target)return;
       openingAppUse=null;
       const latest=find(row.key);
-      if(!latest?.installed||rowBusy(row.key)||doc.documentElement.dataset.opendeskTab!=='tools'||
+      if(!latest?.installed||rowBusy(row.key)||!inToolsTab()||
          !sameSidebarToolPackage(latest.record,row.record)||(latest.installEpoch??null)!==(row.installEpoch??null)||
          openNow()===false)
         message(()=>t('appOpenDeferred'),'error');
@@ -1145,8 +1221,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   }
   async function openListApp(row){
     const target={kind:'app-use',key:row.key,installEpoch:row.installEpoch};
-    const current=()=>!disposed&&openingAppUse===target&&!selectedKey&&!rowBusy(row.key)&&
-      doc.documentElement.dataset.opendeskTab==='tools';
+    const current=()=>!disposed&&openingAppUse===target&&!selectedKey&&!rowBusy(row.key)&&inToolsTab();
     if(isSidePanel()===false){
       if(sidebarToolsReady){openAppUse(row);return;}
       cancelDetailRestore();
@@ -1240,6 +1315,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       message('当前已安装应用的版本或发行身份已变化，请核对原安装结果。','error');
       return false;
     }
+    await waitSidebarToolsReady();
+    if(disposed)return false;
     if(activeAppUse&&(!sidebarTools.canPresentMarketReview?.()||!sidebarTools.closeTool()))return false;
     // Return navigation must reveal the newly installed row, despite older filters.
     if(!filterExtensionEntries(all(),{query,kind,scope}).some(item=>item.key===row.key)){
@@ -1252,6 +1329,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(disposed||busy||pendingKey||marketId!=='opendesk/'+id||
       typeof id!=='string'||typeof version!=='string'||!/^[a-f0-9]{64}$/.test(sha256||''))
       return false;
+    await waitSidebarToolsReady();
+    if(disposed||busy||pendingKey)return false;
     // The Side Panel rechecks the actual persisted bytes/provenance/enablement,
     // never trusts an external publisher's claimed same-ID/same-version match.
     const observed=await readMarketInstallStatus(api,{subject:{kind:'app',marketId,version},consumedAt:null});
@@ -1269,8 +1348,9 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     catch(error){message((error?.code||'E_TOOL_OPEN')+'：'+errorText(error),'error');return false;}
   }
   async function openInstalledLocalTool({id,version}={}){
-    if(disposed||busy||pendingKey||typeof id!=='string'||typeof version!=='string'||
-      !await refresh({appReadback:true})||disposed)return false;
+    if(disposed||busy||pendingKey||typeof id!=='string'||typeof version!=='string')return false;
+    await waitSidebarToolsReady();
+    if(disposed||busy||pendingKey||!await refresh({appReadback:true})||disposed)return false;
     const row=find('app:'+id);
     if(!row||row.kind!=='app'||row.installed!==true||row.stateKnown!==true||
       row.enabled!==true||row.version!==version)return false;
@@ -1322,6 +1402,8 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         throw scrollError('revisionChanged','E_REVISION');
       if(pkg?.programId!==SCROLL_CONFIG_PROGRAM_ID||!Number.isSafeInteger(pkg.revision)||pkg.revision===install.revision)
         throw scrollError('candidateMissing','E_SITE_REVIEW');
+      await waitSidebarToolsReady();
+      if(disposed||selectedKey!==baseline.key||selectedIdentity!==detailIdentity||!samePageIdentity(find(baseline.key),baseline))return;
       backIfNeeded();
       if(sidebarTools.openPagePackageReview?.(pkg,values.origin.trim(),async()=>{
         // Closing either a cancelled/denied review or a successful review
@@ -1439,9 +1521,13 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
             add('网页能力','page-setup',()=>{
               const other=find('page:'+SEND_QUEUE_PIN.pageProgramId);
               if(other?.installed){openDetail(other.key,'main');return;}
-              backIfNeeded();
-              if(sidebarTools.openImport?.()!==true)
-                message('请打开扩展导入区审阅 Page 候选包；当前没有已批准的自动安装发行。','error');
+              runWhenToolsReady({run(){
+                const latest=find('page:'+SEND_QUEUE_PIN.pageProgramId);
+                if(latest?.installed){openDetail(latest.key,'main');return;}
+                backIfNeeded();
+                if(sidebarTools.openImport?.()!==true)
+                  message('请打开扩展导入区审阅 Page 候选包；当前没有已批准的自动安装发行。','error');
+              }});
             });
           }
           if(row.stateKnown!==false)
@@ -1751,7 +1837,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       row.queueReviewRelease!==row.release||row.cleanupPending||!appStatusKnown||!pageStatusKnown)return;
     busy=true;pendingKey=row.key;draw();if(selectedKey)renderDetail();
     try{
-      const pkg=await loadSendQueuePageCandidate({api});
+      const [pkg]=await Promise.all([loadSendQueuePageCandidate({api}),waitSidebarToolsReady()]);
       if(disposed)return;
       const current=find(row.key);
       if(current?.installed!==row.installed||current?.release!==row.release||
@@ -1781,6 +1867,10 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     busy=true;pendingKey=review.key;pageRemovalPending=true;draw();if(selectedKey)renderDetail();
     let pageCleanupPending=false;
     try{
+      await waitSidebarToolsReady();
+      if(disposed)return;
+      if(!matchesListReview(find(review.key),review))
+        throw new Error('侧栏或网页安装身份已变化，停止联合卸载');
       if(review.pageIdentity){
         const receipt=await client.request('uninstallPageProgram',review.pageIdentity);
         const read=await refresh();
@@ -1828,6 +1918,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }
     busy=true;pendingKey=row.key;draw();if(selectedKey)renderDetail();
     try{
+      await waitSidebarToolsReady();
+      if(disposed)return;
+      const freshPage=find('page:'+SEND_QUEUE_PIN.pageProgramId);
+      if(!matchesApp(find(row.key))||(freshPage?.installed?!sameQueuePageIdentity(freshPage.record.installed,row.pageCompanion.identity):row.pageCompanion.installed))
+        throw new Error('侧栏或网页安装状态已变化，请重新核对');
       if(identity&&(page.enabled!==target||page.record.installed.nativeState!==(target?'registered':'disabled')||
         page.record.installed.authorization?.status!==(target?'active':'disabled')||
         page.record.installed.error)){
@@ -1973,7 +2068,11 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     busy=true;pendingKey=row.key;draw();if(selectedKey)renderDetail();
     let outcome,operationError,readback=false;
     try{
-      try{outcome=await sidebarTools.retryUninstallCleanup(row.id,event);}
+      try{
+        await waitSidebarToolsReady();
+        if(disposed)return;
+        outcome=await sidebarTools.retryUninstallCleanup(row.id,event);
+      }
       catch(error){operationError=error;}
       try{readback=await refresh();}catch(error){operationError??=error;}
     }finally{busy=false;pendingKey=null;}
@@ -2217,7 +2316,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   void readDiscoveryChannel();void readOfficial();void readPageOfficial();void refresh();
   return {refresh,onPanelContextResolved,prepareDetailRestore,restoreLastDetail,cancelDetailRestore,exitDetail:backIfNeeded,exitAppUse,openInstalledAppDetail,openInstalledMarketApp,openInstalledLocalTool,
     reportPanelNavigation:value=>message(value?String(value):()=>t('marketDeferred'),'error'),
-    dispose(){if(disposed)return;disposed=true;sequence++;officialSequence++;pageOfficialSequence++;discoveryGeneration++;discoveryChannelGeneration++;
+    dispose(){if(disposed)return;disposed=true;sequence++;officialSequence++;pageOfficialSequence++;discoveryGeneration++;discoveryChannelGeneration++;cancelReadyAction();
     clearUnverifiedDetail();
     listUninstallReview=null;uninstallReview=null;closeRowMenu();
     doc.removeEventListener('opendesk-language-settings',languageSettingsRequested);

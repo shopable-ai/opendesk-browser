@@ -7789,3 +7789,43 @@ test('tasks.configure preparation propagates Authority denial without opening or
   assert.equal(reply.result,undefined);assert.deepEqual(f.sheets,[]);
   assertPreparationDidNotRun(f);
 });
+
+test('startup storage.onChanged racing initial store reads still settles enable and grant memory before ready resolves',async t=>{
+  const gate=deferred(),entered=new Set(),allEntered=deferred();
+  t.after(()=>gate.resolve());
+  const racedKeys=[SIDEBAR_TOOL_ENABLE_STORE,READING_TOC_SITE_STORE,BROWSER_MENU_GRANTS_STORE,CAPTURE_SITE_STORE];
+  let holdInitial=true;
+  const store=new Map([
+    [SIDEBAR_TOOL_STORE,[sample]],
+    [SIDEBAR_TOOL_ENABLE_STORE,{[sample.id]:true}],
+    [BROWSER_MENU_GRANTS_STORE,{}],
+    [CAPTURE_SITE_STORE,{}],
+    [READING_TOC_SITE_STORE,{}]
+  ]);
+  const f=await hostFixture(t,{store,startTool:false,awaitReady:false,snapshotBeforeGet:true,getHook:async key=>{
+    if(holdInitial&&typeof key==='string'&&racedKeys.includes(key)){
+      entered.add(key);
+      if(entered.size===racedKeys.length)allEntered.resolve();
+      await gate.promise;
+    }
+  }});
+  await allEntered.promise;
+  // Simulate concurrent storage writes + notifications arriving while initial reads are in flight.
+  store.set(SIDEBAR_TOOL_ENABLE_STORE,{[sample.id]:false});
+  store.set(CAPTURE_SITE_STORE,{[sample.id]:{'https://chatgpt.com':true}});
+  store.set(BROWSER_MENU_GRANTS_STORE,{[sample.id]:{origin:'https://example.com'}});
+  store.set(READING_TOC_SITE_STORE,{[sample.id]:{'https://example.com':true}});
+  f.changeStorage({
+    [SIDEBAR_TOOL_ENABLE_STORE]:{newValue:{[sample.id]:false}},
+    [CAPTURE_SITE_STORE]:{newValue:{[sample.id]:{'https://chatgpt.com':true}}},
+    [BROWSER_MENU_GRANTS_STORE]:{newValue:{[sample.id]:{origin:'https://example.com'}}},
+    [READING_TOC_SITE_STORE]:{newValue:{[sample.id]:{'https://example.com':true}}}
+  });
+  holdInitial=false;
+  gate.resolve();
+  await f.host.ready;
+  f.host.setVisible(true);
+  // Enable records must be loaded and NOT stuck in enableRecordsLoading=true, and match expectedEnabled=false.
+  assert.equal(await f.host.toggleEnabled(sample.id,{isTrusted:true},{expectedEnabled:false}),true);
+  assert.equal(store.get(SIDEBAR_TOOL_ENABLE_STORE)[sample.id],true);
+});

@@ -579,11 +579,13 @@ test('runtime detachment rejects pending readiness, never replays actions, and i
   assert.throws(() => view.attachRuntime({}), /E_SIDEBAR_TOOL_RUNTIME/);
   let disposeCount = 0, finish;
   const facade = view.connect(() => ({ready: new Promise(resolve => {finish = resolve;}),
+    officialReady: new Promise(() => {}),
     setVisible() {}, dispose() {disposeCount++;}}));
   const nodes = Object.fromEntries(Object.keys(view.runtime).map(key => [key, document.createElement(key === 'settingsControl' ? 'button' : 'div')]));
   const detach = view.attachRuntime(nodes);
   facade.dispose(); detach(); detach(); finish();
   await assert.rejects(facade.ready, /E_SIDEBAR_TOOL_VIEW_DISPOSED/);
+  await assert.rejects(facade.officialReady, /E_SIDEBAR_TOOL_VIEW_DISPOSED/);
   assert.equal(disposeCount, 1);
   assert.throws(() => facade.openTool('alpha'), /E_SIDEBAR_TOOL_VIEW_DISPOSED/);
   view.dispose();
@@ -730,8 +732,12 @@ test('real sidebar controller initializes with React DOM runtime, reaches ready 
   });
   const readyWithoutCatalog = await Promise.race([facade.ready.then(() => true),new Promise(resolve => setTimeout(() => resolve(false),100))]);
   assert.equal(readyWithoutCatalog,true,'installed Host readiness cannot wait for optional remote catalog');
+  let officialSettledBeforeRemote=false;
+  void facade.officialReady.then(()=>{officialSettledBeforeRemote=true;});
+  await nextTick();
+  assert.equal(officialSettledBeforeRemote,false,'officialReady waits for remote/official catalog load');
   releaseOptionalCatalog(new Response('offline fixture',{status:404}));
-  await React.act(async () => {await facade.ready;await nextTick();});
+  await React.act(async () => {await Promise.all([facade.ready,facade.officialReady]);await nextTick();});
   assert.equal(view.resourceSnapshot().controllers, 1);
   assert.equal(view.resourceSnapshot().subscriptions, 1);
   for (const node of Object.values(view.runtime)) {

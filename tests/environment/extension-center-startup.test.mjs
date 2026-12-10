@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createExtensionCenter,SIDEBAR_LAST_EXTENSION_DETAIL_KEY as DETAIL_KEY} from '../../src/ui/extension-center.js';
-import {SIDEBAR_TOOL_FORMAT,SIDEBAR_TOOL_STORE,sidebarToolPackageHash} from '../../src/ui/sidebar-tools/package.js';
+import {SIDEBAR_TOOL_FORMAT,SIDEBAR_TOOL_FORMAT_V2,SIDEBAR_TOOL_STORE,sidebarToolPackageHash} from '../../src/ui/sidebar-tools/package.js';
+import {digest,digestUtf8} from '../../src/platform/protocol.js';
 import {MARKET_PROVENANCE_STORE} from '../../src/ui/sidebar-tools/installation.js';
 import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
 import {createExtensionCenterDOM} from '../helpers/extension-center-react-dom.mjs';
@@ -46,7 +47,8 @@ const until=async predicate=>{
 
 function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed:[page]}),
   preferences={},readDetail=()=>preferences[DETAIL_KEY],sidePanel=false,checkSidePanel=()=>sidePanel,tab='tools',
-  marketApp=false,uninstallApp,uninstallPage,locks=testLocks(),installEpoch=null,sidebarTools:customSidebarTools=null,
+  marketApp=false,uninstallApp,uninstallPage,onRequest=null,userScripts=null,locks=testLocks(),installEpoch=null,sidebarTools:customSidebarTools=null,
+  enableRecords={},cleanupRecords=null,
   readPreference=key=>preferences[key],writePreference=values=>Object.assign(preferences,values)}={}){
   const previousPointerEvent=globalThis.PointerEvent;
   const previousFocusEvent=globalThis.FocusEvent;
@@ -58,21 +60,25 @@ function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed
   });
   const f=createExtensionCenterDOM(t),opened=[],connections=new Set(),calls=[],notices=[],settings=[],changes=new Set();
   f.doc.documentElement.dataset.opendeskTab=tab;
-  const api={runtime:{getURL:path=>'chrome-extension://fixture/'+path},storage:{
+  const api={runtime:{getURL:path=>'chrome-extension://fixture/'+path,getManifest:()=>({permissions:['userScripts']})},
+    ...(userScripts?{userScripts}:{}),storage:{
     local:{async get(keys){
       if(keys===DETAIL_KEY||Array.isArray(keys)&&keys.includes(DETAIL_KEY))
         return {[DETAIL_KEY]:await readDetail(),...(Array.isArray(keys)?Object.fromEntries(keys.filter(k=>k!==DETAIL_KEY).map(k=>[k,preferences[k]])):null)};
       if(typeof keys==='string')return {[keys]:await readPreference(keys)};
       if(Array.isArray(keys)&&!keys.includes(SIDEBAR_TOOL_STORE))return Object.fromEntries(keys.map(k=>[k,preferences[k]]));
       if(!Array.isArray(keys)||!keys.includes(SIDEBAR_TOOL_STORE))return {};
-      return {[SIDEBAR_TOOL_STORE]:structuredClone(await (typeof apps==='function'?apps():apps)),[SIDEBAR_TOOL_ENABLE_STORE]:{},
-        ...(installEpoch===null?{}:{[TOOL_REVOCATION_EPOCHS_STORE]:{[app.id]:installEpoch}}),
+      return {[SIDEBAR_TOOL_STORE]:structuredClone(await (typeof apps==='function'?apps():apps)),
+        [SIDEBAR_TOOL_ENABLE_STORE]:structuredClone(typeof enableRecords==='function'?enableRecords():enableRecords),
+        ...(cleanupRecords?{'opendesk.sidebar-tools.uninstall-cleanup.v1':structuredClone(typeof cleanupRecords==='function'?cleanupRecords():cleanupRecords)}:{}),
+        ...(installEpoch===null?{}:{[TOOL_REVOCATION_EPOCHS_STORE]:typeof installEpoch==='object'?installEpoch:{[app.id]:installEpoch}}),
         ...(marketApp?{[MARKET_PROVENANCE_STORE]:{[app.id]:appDetailRequest}}:{})};
     },async set(values){await writePreference(values);},async remove(key){delete preferences[key];}},
     onChanged:{addListener:fn=>changes.add(fn),removeListener:fn=>changes.delete(fn)}
   }};
   const client={request(name,payload){
     if(name==='uninstallPageProgram')return uninstallPage(payload);
+    if(onRequest&&name!=='listPagePrograms'){calls.push(name);return onRequest(name,payload);}
     assert.equal(name,'listPagePrograms');calls.push(name);return typeof pages==='function'?pages():pages;
   },
     subscribeConnection(fn){connections.add(fn);return()=>connections.delete(fn);}};
@@ -820,4 +826,260 @@ test('clicking or restoring an app waits for sidebarTools.ready instead of false
   await until(()=>openedRestore.length===1);
   assert.deepEqual(openedRestore,['quick-notes']);
   assert.equal(fRestore.notices.filter(n=>n.options?.type==='error').length,0);
+});
+
+test('ExtensionCenter waits for sidebarTools.ready/officialReady for lifecycle, import and review entries',async t=>{
+  const hostReady=deferred(),officialReady=deferred();
+  let readySettled=false,officialSettled=false;
+  const calls=[];
+  const makeTools=()=>({
+    ready:hostReady.promise,
+    officialReady:officialReady.promise,
+    canPresentMarketReview:()=>readySettled,
+    openTool:()=>true,
+    openSettings:()=>true,
+    toggleEnabled(id,event,options){
+      if(!readySettled)return false;
+      calls.push(['toggleEnabled',id,options?.expectedEnabled]);
+      return Promise.resolve(true);
+    },
+    async uninstallFromList(id){
+      if(!readySettled)return false;
+      calls.push(['uninstallFromList',id]);
+      return true;
+    },
+    async retryUninstallCleanup(id){
+      if(!readySettled)return {state:'blocked',toolId:id};
+      calls.push(['retryUninstallCleanup',id]);
+      return {state:'cleaned',toolId:id};
+    },
+    openImport(){if(!readySettled)return false;calls.push(['openImport']);return true;},
+    openImportFiles(files){if(!readySettled)return false;calls.push(['openImportFiles',files.map(f=>f.name)]);return true;},
+    openOfficialReview(id){if(!readySettled||!officialSettled)return false;calls.push(['openOfficialReview',id]);return true;}
+  });
+
+  // 1) Row menu toggleEnabled waits for sidebarTools.ready, then confirms after readback.
+  const enableMap={[app.id]:true};
+  const fToggle=fixture(t,{
+    enableRecords:()=>enableMap,
+    apps:()=>[app],
+    sidebarTools:{
+      ...makeTools(),
+      toggleEnabled(id,event,options){
+        if(!readySettled)return false;
+        calls.push(['toggleEnabled',id,options?.expectedEnabled]);
+        enableMap[id]=false;
+        return Promise.resolve(true);
+      }
+    }
+  });
+  await until(()=>fToggle.doc.querySelector('[data-extension-key="app:quick-notes"][data-extension-action="more"]'));
+  fToggle.doc.querySelector('[data-extension-key="app:quick-notes"][data-extension-action="more"]').dispatch('click');
+  const menuButtons=[...fToggle.doc.querySelectorAll('#extension-center-row-menu button')];
+  const disableBtn=menuButtons.find(b=>/停用/.test(b.textContent));
+  assert.ok(disableBtn);
+  disableBtn.dispatch('click',{isTrusted:true});
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+  readySettled=true;hostReady.resolve();
+  await until(()=>calls.some(c=>c[0]==='toggleEnabled'));
+  assert.deepEqual(calls,[['toggleEnabled','quick-notes',true]]);
+  await until(()=>fToggle.state.rowsModel.togglingKeys.length===0&&
+    fToggle.state.rowsModel.rows.find(r=>r.key==='app:quick-notes')?.enabled===false);
+  assert.equal(fToggle.notices.filter(n=>n.options?.type==='error').length,0);
+
+  // 2) Import menu & dropped files wait for sidebarTools.ready without failing early.
+  calls.length=0;readySettled=false;
+  const hostReady2=deferred(),officialReady2=deferred();
+  const fImport=fixture(t,{sidebarTools:{
+    ...makeTools(),
+    ready:hostReady2.promise,officialReady:officialReady2.promise
+  }});
+  await until(()=>fImport.row('app:quick-notes'));
+  fImport.state.toolbarModel.onImport();
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+  readySettled=true;hostReady2.resolve();
+  await until(()=>calls.some(c=>c[0]==='openImport'));
+  assert.deepEqual(calls,[['openImport']]);
+
+  calls.length=0;readySettled=false;
+  const hostReady3=deferred();
+  const fDrop=fixture(t,{sidebarTools:{
+    ...makeTools(),
+    ready:hostReady3.promise,officialReady:Promise.resolve()
+  }});
+  await until(()=>fDrop.row('app:quick-notes'));
+  const filePromise=fDrop.state.toolbarModel.onImportFiles([{
+    name:'demo.opendesk-tool.json',size:16,text:async()=>'{"format":"test"}'
+  }]);
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+  readySettled=true;hostReady3.resolve();
+  await filePromise;
+  assert.deepEqual(calls,[['openImportFiles',['demo.opendesk-tool.json']]]);
+
+  // 3) Pending ready action is cancelled if the user navigates to another tab before readiness.
+  calls.length=0;readySettled=false;
+  const hostReady4=deferred();
+  const fTabAway=fixture(t,{sidebarTools:{
+    ...makeTools(),
+    ready:hostReady4.promise,officialReady:Promise.resolve()
+  }});
+  await until(()=>fTabAway.row('app:quick-notes'));
+  fTabAway.state.toolbarModel.onImport();
+  fTabAway.doc.documentElement.dataset.opendeskTab='tasks';
+  readySettled=true;hostReady4.resolve();
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+
+  // 4) uninstallFromList and retryUninstallCleanup wait for sidebarTools.ready.
+  calls.length=0;readySettled=false;
+  const hostReady5=deferred();
+  const installedList=[app];
+  const fUninstall=fixture(t,{
+    apps:()=>installedList,
+    sidebarTools:{
+      ...makeTools(),
+      ready:hostReady5.promise,
+      async uninstallFromList(id){
+        if(!readySettled)return false;
+        calls.push(['uninstallFromList',id]);
+        installedList.length=0;
+        return true;
+      }
+    }
+  });
+  await until(()=>fUninstall.doc.querySelector('[data-extension-key="app:quick-notes"][data-extension-action="more"]'));
+  fUninstall.doc.querySelector('[data-extension-key="app:quick-notes"][data-extension-action="more"]').dispatch('click');
+  const uninstallBtn=[...fUninstall.doc.querySelectorAll('#extension-center-row-menu button')].find(b=>/卸载/.test(b.textContent));
+  uninstallBtn.dispatch('click',{isTrusted:true});
+  await until(()=>fUninstall.state.uninstallModel);
+  fUninstall.state.uninstallModel.onConfirm({isTrusted:true});
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+  readySettled=true;hostReady5.resolve();
+  await until(()=>calls.some(c=>c[0]==='uninstallFromList'));
+  assert.deepEqual(calls,[['uninstallFromList','quick-notes']]);
+
+  calls.length=0;readySettled=false;
+  const hostReady6=deferred();
+  let cleanupPending=true;
+  const fCleanup=fixture(t,{
+    apps:[],
+    cleanupRecords:()=>cleanupPending?{'orphan-app':{version:'1.0.0',createdAt:1}}:{},
+    sidebarTools:{
+      ...makeTools(),
+      ready:hostReady6.promise,
+      async retryUninstallCleanup(id){
+        if(!readySettled)return {state:'blocked',toolId:id};
+        calls.push(['retryUninstallCleanup',id]);
+        cleanupPending=false;
+        return {state:'cleaned',toolId:id};
+      }
+    }
+  });
+  fCleanup.state.toolbarModel.onScope('available');
+  await until(()=>fCleanup.state.recoveryModel?.ids?.includes('orphan-app'));
+  fCleanup.state.recoveryModel.onRetry('orphan-app',{isTrusted:true});
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+  readySettled=true;hostReady6.resolve();
+  await until(()=>calls.some(c=>c[0]==='retryUninstallCleanup'));
+  assert.deepEqual(calls,[['retryUninstallCleanup','orphan-app']]);
+  await until(()=>!fCleanup.state.recoveryModel?.ids?.length);
+
+  // 5) openOfficialReview waits for BOTH sidebarTools.ready and sidebarTools.officialReady.
+  calls.length=0;readySettled=true;officialSettled=false;
+  const officialWait=deferred();
+  const prevFetch=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prevFetch;});
+  const catalogJson={
+    schema:'opendesk.official-tools.releases.v1',
+    sourceRepository:'https://github.com/shopable-ai/opendesk-browser',
+    apps:[{
+      id:'opendesk/quick-notes',toolId:'quick-notes',kind:'sidebar-tool',installationPolicy:'optional',
+      version:'1.0.0',packageTitle:'快速笔记',description:'记录内容',capabilities:['storage.local'],
+      packagePath:'official-tools/quick-notes/quick-notes.opendesk-tool.json',
+      bytes:123,sha256:'b'.repeat(64)
+    }]
+  };
+  globalThis.fetch=async url=>{
+    if(String(url).includes('official-tools/catalog.json'))
+      return new Response(JSON.stringify(catalogJson),{status:200,headers:{'content-type':'application/json'}});
+    throw new TypeError('offline');
+  };
+  const fOfficial=fixture(t,{
+    apps:[],
+    pages:{installed:[]},
+    sidebarTools:{
+      ...makeTools(),
+      ready:Promise.resolve(),
+      officialReady:officialWait.promise
+    }
+  });
+  fOfficial.state.toolbarModel.onScope('available');
+  await until(()=>fOfficial.row('app:quick-notes'));
+  fOfficial.row('app:quick-notes').dispatch('click');
+  await until(()=>fOfficial.state.detailModel?.actions?.some(a=>a.id==='install'));
+  fOfficial.state.detailModel.actions.find(a=>a.id==='install').onClick({isTrusted:true});
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(calls,[]);
+  officialSettled=true;officialWait.resolve();
+  await until(()=>calls.some(c=>c[0]==='openOfficialReview'));
+  assert.deepEqual(calls,[['openOfficialReview','quick-notes']]);
+});
+
+test('webFeaturePresentation offers recovery onCheck for active blocked E_USER_SCRIPTS_UNAVAILABLE companions',async t=>{
+  const sourceUtf8='async function main(){ return 1; }';
+  const sourceHash=await digestUtf8(sourceUtf8);
+  const pageRaw={
+    format:'opendesk.page-install.v1',programId:'app.toc-companion',version:'1.0.0',title:'阅读目录',revision:1,
+    entryFormat:'async-main',sourceUtf8,sourceHash,
+    pageRules:{matches:['https://chatgpt.com/*'],excludeMatches:[],runAt:'document_end',allFrames:false,world:'USER_SCRIPT'}
+  };
+  const pageApp={
+    ...app,format:SIDEBAR_TOOL_FORMAT_V2,id:'toc-companion',title:'阅读目录',
+    capabilities:[...app.capabilities,'page.module'],requires:{browserSdk:'1.0.0'},
+    contributes:{contextMenus:[]},pageModule:{...pageRaw,packageHash:await digest(pageRaw)}
+  };
+  const owner={toolId:pageApp.id,installEpoch:'toc-ep-1',packageHash:await sidebarToolPackageHash(pageApp)};
+  let companionState={
+    appOwner:owner,programId:pageApp.pageModule.programId,revision:pageApp.pageModule.revision,
+    sourceHash:pageApp.pageModule.sourceHash,runtimeKind:'user-script',nativeState:'blocked',
+    authorization:{status:'active',generation:1,installationId:'toc-inst'},ready:false,
+    error:{code:'E_USER_SCRIPTS_UNAVAILABLE',message:'user scripts switch off'}
+  };
+  const checkCalls=[];
+  const f=fixture(t,{
+    apps:()=>[pageApp],
+    enableRecords:{[pageApp.id]:true},
+    installEpoch:{[pageApp.id]:'toc-ep-1'},
+    pages:()=>({installed:[structuredClone(companionState)]}),
+    userScripts:{async getScripts(){return [];}},
+    onRequest:(name,payload)=>{
+      if(name==='checkAppPage'){
+        checkCalls.push(payload);
+        companionState={...companionState,nativeState:'registered',ready:true,error:null};
+        return {status:'verified',appOwner:owner,nativeState:'registered',ready:true};
+      }
+      throw Error('unexpected request: '+name);
+    }
+  });
+  await until(()=>f.state.toolbarModel?.webFeatures?.rows?.some(r=>r.key==='app:toc-companion'));
+  const beforeRow=f.state.toolbarModel.webFeatures.rows.find(r=>r.key==='app:toc-companion');
+  assert.equal(beforeRow.state,'error');
+  assert.equal(typeof beforeRow.onCheck,'function');
+  beforeRow.onCheck({isTrusted:true},null);
+  await until(()=>checkCalls.length===1&&f.state.toolbarModel?.webFeatures?.rows?.length===0);
+  assert.deepEqual(checkCalls,[owner]);
+
+  // Generic active blocked errors (e.g. E_PAGE_INSTALLATION) still omit onCheck.
+  companionState={
+    ...companionState,nativeState:'blocked',ready:false,error:{code:'E_PAGE_INSTALLATION',message:'bad registration'}
+  };
+  await f.ui.refresh();
+  const errorRow=f.state.toolbarModel.webFeatures.rows.find(r=>r.key==='app:toc-companion');
+  assert.equal(errorRow.state,'error');
+  assert.equal(errorRow.onCheck,null);
 });

@@ -310,22 +310,35 @@ test('IDB v1->v3 & v2->v3 upgrades preserve all historical store rows and initia
     assert.equal((await tx.get('diagnostics', 'diag-1')).ok, true);
   });
 
-  // v2 -> v3
+  // v2 -> v3 (including Uint8Array artifact chunks, while still rejecting unsupported typed views)
   const v2Db = createFakeIndexedDB({
     initialVersion: 2,
     initialSchema: V2_STORE_SCHEMA,
     initialData: {
       frameworkKV: [['task:pin:1', {version: '1.0.0'}]],
-      results: [['res-2', {resultId: 'res-2', state: 'completed'}]]
+      results: [['res-2', {resultId: 'res-2', state: 'completed'}]],
+      artifacts: [['chunk:art-1:0', {tag: 'artifact-chunk', parentArtifactId: 'art-1', bytes: new Uint8Array([1, 2, 255])}]]
     }
   });
   const up2 = await openConnection(v2Db, 'opendesk-foundation', 3);
   assert.equal(up2.readOnly, false);
+  assert.ok(up2.migrationBackup);
   const s2 = idbStorageFromDb(up2.db);
-  await s2.transaction(['frameworkKV', 'results', 'diagnostics'], 'readonly', async tx => {
+  await s2.transaction(['frameworkKV', 'results', 'artifacts', 'diagnostics'], 'readonly', async tx => {
     assert.equal((await tx.get('frameworkKV', 'task:pin:1')).version, '1.0.0');
     assert.equal((await tx.get('results', 'res-2')).state, 'completed');
+    const chunk = await tx.get('artifacts', 'chunk:art-1:0');
+    assert.equal(chunk.bytes instanceof Uint8Array, true);
+    assert.deepEqual(Array.from(chunk.bytes), [1, 2, 255]);
   });
+  const badViewDb = createFakeIndexedDB({
+    initialVersion: 2,
+    initialSchema: V2_STORE_SCHEMA,
+    initialData: {artifacts: [['bad:view', {bytes: new Int32Array([1, 2])}]]}
+  });
+  const upBad = await openConnection(badViewDb, 'opendesk-foundation', 3);
+  assert.equal(upBad.readOnly, true);
+  assert.equal(upBad.migrationError?.cause?.message, 'Unsupported backup value view');
 });
 
 test('Real IDB transact(): coordinator enforces 6-tuple binding, deliveryKey, QUEUED rechecks, GATED_BY_R12_1_PRODUCT_DECISION & UNKNOWN halt', async () => {

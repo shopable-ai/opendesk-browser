@@ -209,8 +209,8 @@ test('R14 Sidebar tool intake requires separate review, install and explicit lau
   assert.match(html,/id="task-open-catalog"/);
   assert.match(css,/\.sidebar-tools-head\{margin:0 0 8px\}/,'Tools header uses the same 8px vertical rhythm as My');
   assert.match(css,/\.sidebar-tool-import\{min-width:0;margin:0 0 8px;padding:10px;/,'import panel stays compact below the header');
-  assert.match(css,/\.sidebar-tool-view-head\{[^}]*min-height:48px;[^}]*border-bottom:1px solid var\(--od-line\);/,'opened tool header owns the continuous 48px surface and divider');
-  assert.match(css,/\.task-section-head\{margin:0 0 8px/);
+  assert.match(css,/\.sidebar-tool-view-head\{[^}]*min-height:53px;[^}]*border-bottom:1px solid var\(--od-line\);/,'opened tool header owns the compact 53px surface and divider');
+  assert.match(css,/\.task-section-head\{margin:0 0 var\(--space-2\)\}/);
   assert.match(host,/setVisible\(next(?:,destination=null)?\)/);
   assert.doesNotMatch(host,/function render(?:Installed|Official)Tools|className='sidebar-tool-row'/,'the Host cannot render a second extension list');
   assert.match(host,/view\.bind\(field\.key,type,fn\)/,'presentation events use the View action interface');
@@ -219,7 +219,7 @@ test('R14 Sidebar tool intake requires separate review, install and explicit lau
   assert.match(html,/id="sidebar-tool-file-error"/);
   assert.match(html,/id="sidebar-tool-update-versions"/);
   assert.match(host,/patchToolField\(view, preview, \{hidden: false\}\)/);
-  assert.match(host,/patchToolField\(view, installButton, \{disabled: deferConfirmation\|\|identical\}\)/,
+  assert.match(host,/patchToolField\(view, installButton, \{disabled: deferConfirmation\|\|identical&&!repairCompanion\}\)/,
     'an identical package or deferred review must not allow installation');
   assert.match(host,/if\(!visible\)\{setImportOpen\(false\);suspendTool\(\);return;\}/,
     'Leaving Tools closes the trusted Bookmark Manager and retires the installed sandbox');
