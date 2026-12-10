@@ -46,7 +46,7 @@ const until=async predicate=>{
 
 function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed:[page]}),
   preferences={},readDetail=()=>preferences[DETAIL_KEY],sidePanel=false,checkSidePanel=()=>sidePanel,tab='tools',
-  marketApp=false,uninstallApp,uninstallPage,locks=testLocks(),installEpoch=null,
+  marketApp=false,uninstallApp,uninstallPage,locks=testLocks(),installEpoch=null,sidebarTools:customSidebarTools=null,
   readPreference=key=>preferences[key],writePreference=values=>Object.assign(preferences,values)}={}){
   const previousPointerEvent=globalThis.PointerEvent;
   const previousFocusEvent=globalThis.FocusEvent;
@@ -78,7 +78,7 @@ function fixture(t,{apps=Promise.resolve([app]),pages=Promise.resolve({installed
     subscribeConnection(fn){connections.add(fn);return()=>connections.delete(fn);}};
   const ui=createExtensionCenter({api,client,doc:f.doc,extensionList:f.adapter,isSidePanel:checkSidePanel,lockManager:locks,
     notify:(message,options)=>notices.push({message,options}),
-    sidebarTools:{openTool(id){opened.push(id);return true;},openSettings:id=>settings.push(id),uninstallFromList:uninstallApp},
+    sidebarTools:customSidebarTools??{openTool(id){opened.push(id);return true;},openSettings:id=>settings.push(id),uninstallFromList:uninstallApp},
     taskWorkbench:{navigate(){return true;}}});
   t.after(()=>ui.dispose());
   return {...f,ui,opened,calls,notices,settings,preferences,emitStorage:event=>{for(const fn of changes)fn(event,'local');},
@@ -781,4 +781,43 @@ test('late success or failure from a superseded refresh cannot replace current i
   assert.equal(f.row('page:reader'),null);
   assert.equal(f.row('app:quick-notes'),null);
   assert.doesNotMatch(f.state.statusModel.text,/stale failure/);
+});
+
+test('clicking or restoring an app waits for sidebarTools.ready instead of falsely deferring open',async t=>{
+  for(const sidePanel of [true,false]){
+    const hostReady=deferred(),opened=[];
+    let hostSettled=false;
+    const f=fixture(t,{sidePanel,installEpoch:'ep-1',sidebarTools:{
+      ready:hostReady.promise,
+      openTool(id){if(!hostSettled)return undefined;opened.push(id);return 'inst-1';},
+      openSettings(){return true;}
+    }});
+    await until(()=>f.row('app:quick-notes'));
+    f.row('app:quick-notes').dispatch('click');
+    await new Promise(resolve=>setTimeout(resolve,15));
+    assert.deepEqual(opened,[]);
+    assert.equal(f.notices.filter(n=>n.options?.type==='error').length,0);
+    hostSettled=true;hostReady.resolve();
+    await until(()=>opened.length===1);
+    assert.deepEqual(opened,['app:quick-notes'.slice(4)]);
+    assert.equal(f.notices.filter(n=>n.options?.type==='error').length,0);
+  }
+  const restoreReady=deferred(),openedRestore=[];
+  let settled=false;
+  const fRestore=fixture(t,{sidePanel:true,installEpoch:'ep-1',
+    preferences:{[DETAIL_KEY]:{kind:'app-use',key:'app:quick-notes',installEpoch:'ep-1'}},
+    sidebarTools:{
+      ready:restoreReady.promise,
+      openTool(id){if(!settled)return undefined;openedRestore.push(id);return 'inst-2';},
+      openSettings(){return true;}
+    }});
+  fRestore.ui.restoreLastDetail();
+  await until(()=>fRestore.row('app:quick-notes'));
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.deepEqual(openedRestore,[]);
+  assert.equal(fRestore.notices.filter(n=>n.options?.type==='error').length,0);
+  settled=true;restoreReady.resolve();
+  await until(()=>openedRestore.length===1);
+  assert.deepEqual(openedRestore,['quick-notes']);
+  assert.equal(fRestore.notices.filter(n=>n.options?.type==='error').length,0);
 });

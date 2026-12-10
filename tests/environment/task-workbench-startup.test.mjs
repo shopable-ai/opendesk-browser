@@ -92,3 +92,27 @@ test('schedule timezone change retains its picker hint and refreshes the next-ti
     assert.ok(view.field('schedule-next-time').text);
   }finally{schedule.dispose();}
 });
+
+test('navigating to tools after showCatalogPage makes sidebarTools visible and clears catalog surface',async()=>{
+  const {document}=parseHTML('<html><body></body></html>');
+  const view=createMyWorkbenchView();
+  const host={currentRun:null,subscribe(){return ()=>{};}};
+  const client={ready:Promise.resolve(),async request(action){
+    if(action==='inspectTaskRun')return {preparation:null};
+    assert.equal(action,'listTaskCatalog');return {catalog:[],installed:[]};
+  }};
+  const api={runtime:{getURL:path=>'chrome-extension://test/'+path},
+    permissions:{onAdded:{addListener(){},removeListener(){}},onRemoved:{addListener(){},removeListener(){}}}};
+  let navigate;
+  const visibility=[];
+  const workbench=createTaskWorkbench({developerView:createDeveloperView(),client,host,document,api,myView:view,
+    reactNavigation:{ownsPages:true,connect(fn){navigate=fn;},select(){}}});
+  workbench.connectToolsView((visible,destination)=>visibility.push([visible,destination]));
+  try{
+    workbench.showCatalogPage();
+    assert.equal(document.documentElement.dataset.opendeskSurface,'catalog');
+    assert.notEqual(navigate('tools'),false);
+    assert.deepEqual(visibility.at(-1),[true,'tools']);
+    assert.equal(document.documentElement.dataset.opendeskSurface,undefined);
+  }finally{workbench.dispose();}
+});

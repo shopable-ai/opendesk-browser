@@ -55,6 +55,13 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
   let detailBeforePanelVerification,detailRestoreChecking=false,detailRestoreClearing=false;
   let detailRestoreLoading=false;
   let openingAppUse=null,activeAppUse=null;
+  let sidebarToolsReady=!sidebarTools.ready;
+  if(sidebarTools.ready){
+    void Promise.resolve(sidebarTools.ready).catch(()=>{}).finally(()=>{
+      sidebarToolsReady=true;
+      if(!disposed)restoreDetailIfReady();
+    });
+  }
   const detailPreferences=new Map();
   let pageRemovalPending=false,deferredInstallationRefresh=false;
   let toolbarMenuOpen=false,searchText='',languageManager=null,languageSession=0;
@@ -250,7 +257,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }
     const saved=pendingDetailNavigation,key=extensionNavigationKey(saved);
     const isPage=key.startsWith('page:'),isUse=saved?.kind==='app-use';
-    if(isPage?pageReadPending:appReadPending)return;
+    if((isPage?pageReadPending:appReadPending)||(isUse&&!sidebarToolsReady))return;
     // A failed read is not evidence of removal. A later successful read can
     // still restore the detail, unless the user has already chosen a view.
     if(!(isPage?pageStatusKnown:appStatusKnown)){
@@ -264,7 +271,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
         get('sidebar-tool-list-view')?.hidden||sidebarTools.canPresentMarketReview?.()===false)return false;
       // The installation source may have refreshed while this lock waited.
       // Unknown is still pending; only an authoritative absence can forget it.
-      waiting=(isPage?pageReadPending:appReadPending)||!(isPage?pageStatusKnown:appStatusKnown);
+      waiting=(isPage?pageReadPending:appReadPending)||(isUse&&!sidebarToolsReady)||!(isPage?pageStatusKnown:appStatusKnown);
       if(waiting)return false;
       const row=find(key);
       if(row?.installed===true&&(!isUse||
@@ -1096,8 +1103,22 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     }
   }
   function openAppSettings(row,returnAction){
-    if(sidebarTools.openSettings(row.id,{returnAction,expectedPackage:row.record,expectedEpoch:row.installEpoch})===false)
-      message(()=>t('appOpenDeferred'),'error');
+    const openNow=()=>sidebarTools.openSettings(row.id,{returnAction,expectedPackage:row.record,expectedEpoch:row.installEpoch});
+    if(sidebarToolsReady){
+      if(openNow()===false)message(()=>t('appOpenDeferred'),'error');
+      return;
+    }
+    const target={kind:'app-settings',key:row.key,installEpoch:row.installEpoch};
+    openingAppUse=target;
+    void Promise.resolve(sidebarTools.ready).catch(()=>{}).then(()=>{
+      if(disposed||openingAppUse!==target)return;
+      openingAppUse=null;
+      const latest=find(row.key);
+      if(!latest?.installed||rowBusy(row.key)||doc.documentElement.dataset.opendeskTab!=='tools'||
+         !sameSidebarToolPackage(latest.record,row.record)||(latest.installEpoch??null)!==(row.installEpoch??null)||
+         openNow()===false)
+        message(()=>t('appOpenDeferred'),'error');
+    });
   }
   function openRow(baseline,event){
     if(event?.isTrusted!==true||disposed||rowBusy(baseline.key)||selectedKey||openingAppUse)return;
@@ -1123,17 +1144,34 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     return false;
   }
   async function openListApp(row){
-    if(isSidePanel()===false){openAppUse(row);return;}
-    cancelDetailRestore();
-    closeRowMenu();
     const target={kind:'app-use',key:row.key,installEpoch:row.installEpoch};
-    openingAppUse=target;
     const current=()=>!disposed&&openingAppUse===target&&!selectedKey&&!rowBusy(row.key)&&
       doc.documentElement.dataset.opendeskTab==='tools';
+    if(isSidePanel()===false){
+      if(sidebarToolsReady){openAppUse(row);return;}
+      cancelDetailRestore();
+      closeRowMenu();
+      openingAppUse=target;
+      extensionList.renderView('opening');
+      await Promise.resolve(sidebarTools.ready).catch(()=>{});
+      if(disposed||openingAppUse!==target)return;
+      const activeTarget=current();
+      openingAppUse=null;
+      if(!selectedKey)extensionList.renderView('list');
+      if(activeTarget)openAppUse(row);
+      return;
+    }
+    cancelDetailRestore();
+    closeRowMenu();
+    openingAppUse=target;
     extensionList.renderView('opening');
     // Make the navigation durable before the tool is visible and can be closed.
     const written=await recordDetail(target,null,current);
     if(disposed||openingAppUse!==target)return;
+    if(!sidebarToolsReady){
+      await Promise.resolve(sidebarTools.ready).catch(()=>{});
+      if(disposed||openingAppUse!==target)return;
+    }
     const opened=current()&&openAppUse(row);
     if(opened&&isSidePanel()===true)activeAppUse=target;
     else if(written)recordDetail(null,target);

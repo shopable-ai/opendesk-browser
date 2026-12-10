@@ -6834,7 +6834,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     listeners.push(()=>api.permissions.onRemoved.removeListener(onBookmarkChromeGrantRemoved));
   }
   const enableReady=loadEnableRecords().catch(error=>notice(error.message,true));
-  const installedReady=loadInstalled().catch(error=>notice('工具列表读取失败：'+error.message,true));
+  const loadInitialInstalled=async()=>{
+    for(let attempt=0;attempt<5&&!disposed;attempt++)
+      if(await loadInstalled()!==false)return true;
+    return false;
+  };
+  const installedReady=loadInitialInstalled().catch(error=>notice('工具列表读取失败：'+error.message,true));
   const sitesReady=loadSites().catch(error=>notice('网站授权读取失败：'+error.message,true));
   const menuReady=api.storage.local.get(BROWSER_MENU_GRANTS_STORE).then(row=>{
     if(!disposed){menuGrants=row[BROWSER_MENU_GRANTS_STORE]||{};cookieGrantStatusLoaded=true;render();}

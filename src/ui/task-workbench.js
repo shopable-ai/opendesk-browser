@@ -467,8 +467,11 @@ export function createTaskWorkbench({client,host,currentPageTarget,api=globalThi
     Promise.resolve().then(()=>api.tabs.create({url:api.runtime.getURL(SIDEPANEL_DOCUMENT_PATH)})).catch(fail);
       return;
     }
+    if(!localCatalog&&name!=='catalog')catalogSurface=false;
     // Ask the live tool before changing panes or destroying its editor.
     if(toolsViewListener?.((name==='tools'||name==='app-debug')&&!catalogSurface,name)===false)return false;
+    if(!localCatalog&&!catalogSurface&&doc.documentElement?.dataset?.opendeskSurface==='catalog')
+      delete doc.documentElement.dataset.opendeskSurface;
     if(name!=='tasks')dismissTaskUninstall();
     reactNavigation?.select(name);
     syncRunDock(name);
