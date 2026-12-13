@@ -1,0 +1,3 @@
+# OD App Opportunity Factory · Strategic Alignment R2
+
+Owner: OD-APP-OPPORTUNITY-FACTORY-R2 continuity task. Write scope: docs/research/app-factory/STRATEGIC-ALIGNMENT-R2.zh-CN.md, R2-DECISION-REPORT.zh-CN.md, RESEARCH-STATE.zh-CN.md, GOAL.zh-CN.md, and this workstream only. Read-only dependencies: U1-U4 strategy, Growth Intelligence R2.4, canonical OPP/EXP ledgers, Market Intelligence, TabDepot and AI Knowledge Answers owner docs. No product code, no ledger status changes, no customer outreach, no browser/build/release actions. Base main fdb575254043e1281ee84ef0c9f304358668ac33; non-force expected-head update only. See docs/research/app-factory/STRATEGIC-ALIGNMENT-R2.zh-CN.md for evidence and unresolved governance conflicts.

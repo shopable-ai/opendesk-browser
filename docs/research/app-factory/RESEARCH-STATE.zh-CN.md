@@ -70,3 +70,10 @@ R2 不足以产生可信的新独立专家评分。保留 R1 历史 78.5/100 作
 3. 运行最新 Chrome/Edge 构建与最小权限验证；逐方法核对 SDK/Host 授权与撤权。
 4. 访谈卖家/企业买家前，先获取合法脱敏数据样本和预算拥有者。
 5. 只有实验达到预注册门槛才转正式开发；否则明确停止或继续发现。
+
+
+## 8. 跨研究战略对齐（2026-12-13）
+
+新增 [STRATEGIC-ALIGNMENT-R2.zh-CN.md](STRATEGIC-ALIGNMENT-R2.zh-CN.md)，用于对齐 U1–U4、Growth Intelligence R2.4、唯一 OPP/EXP、17 条市场证据、TabDepot 与 AI Knowledge Answers 产品 owner。特别区分 U4 商业现金流优先与 U2 三项 7 天产品实验；两者是不同轨道，不相互覆盖。
+
+数据核对补充：Market Intelligence 当前 17 条；与 134 条派生机会存在 11 个精确 ID 重合，但 App Factory JSON 目前只持久化 9 个 marketIntelligenceId，OPP-028/OPP-059 两个精确重合待补关联。canonical commercialPriorityDecision 当前列出 EXP-005/EXP-007，而实验文件若干 EXP 标记 priority=NOW 但 stage 仍 PROPOSED、所有关键 gate 未测试；R3 须先解决 owner/状态映射，不擅自修改账本或联系客户。

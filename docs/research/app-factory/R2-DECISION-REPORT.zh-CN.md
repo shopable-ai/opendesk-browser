@@ -62,3 +62,8 @@
 ## R3 下一步
 
 先执行三项 7 天实验；并行采集四个样本的真实工时和维护记录；在运行证据到位后再决定公共 SDK 缺口、独立扩展发行和付费试点。
+
+
+## 战略归属与跨研究决策边界（2026-12-13）
+
+本报告的产品实验顺序属于 U2 产品验证轨道，不取代整体商业战略的 U4 现金流优先级；R2 也须遵守唯一 OPP/EXP 账本、TabDepot/AI Knowledge Answers 现有 owner 和平台能力投资门。完整交叉对齐、账本状态差异及 R3 读取顺序见 [STRATEGIC-ALIGNMENT-R2.zh-CN.md](STRATEGIC-ALIGNMENT-R2.zh-CN.md)。
