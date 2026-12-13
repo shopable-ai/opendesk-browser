@@ -1,5 +1,12 @@
 # OpenDesk Browser · 市场与商业研究入口
 
+## 0. 当前市场数据研究入口（2026-12-13）
+
+- **R1-E 决策基线：** [R1-E-DECISION-BASELINE.zh-CN.md](R1-E-DECISION-BASELINE.zh-CN.md) —— 已固化最新 Extension Tracker 发布、Extmap 使用边界、R1-D 代码审计缺口和阶段边界。
+- **R1-E 本地 Codex 执行提示词：** [NEXT-PROMPT-MARKET-INTELLIGENCE-R1-E.zh-CN.md](NEXT-PROMPT-MARKET-INTELLIGENCE-R1-E.zh-CN.md) —— 唯一下一步：在真实本地网络环境下载、校验并运行最新全量数据。
+- 当前最新公开发布候选为 2026-12-13；**真实 Parquet 下载、SHA、DuckDB、Top1000 尚未完成**。本轮只完成研究基线和执行提示词，不把网页清单当成已入库数据。
+- 若目标是找客户、采购需求、销售与真实收入，请转到下方 Growth Intelligence；R1-E 不作为 U4 首单前置条件。
+
 本目录包含两条相关但职责不同的研究线。**如果目标是赚钱、寻找客户、销售服务或研究浏览器商业化，请优先进入 Growth Intelligence；不要从 Extension Tracker 的数据工程任务开始。**
 
 ## 1. 当前商业变现主线（优先入口）

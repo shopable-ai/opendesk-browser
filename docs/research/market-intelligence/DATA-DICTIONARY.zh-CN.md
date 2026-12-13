@@ -7,3 +7,16 @@ growth-observations.r1b.json 为 schemaVersion 1.0.0 的手工事实样本；sou
 
 ## R1-C CSV 转换
 仅接受标准化 day,id,name,users,rating,ratingCount,sourceURL 严格列；授权元数据明确、未知数值留空转null；每日期生成JSON并附 inputFileSha256，现有数据库未持久化此字段。供应商Parquet/CSV原始字段适配待真实下载后实测。Extension Tracker发布日期与data_as_of不得混淆。
+
+## R1-E 2026-12-13 口径增量
+
+- Extension Tracker 的 `data_as_of` 是每个扩展实际被读取的时间；发布日不是统一观测日。必须统计各日期分布和数据陈旧度。
+- `last_checked_at` 是最近一次尝试检查时间；`updated_at` 是扩展最近发布版本时间。不能互换。
+- `users_gained_7d/30d` 是供应商定义的“自至少N天前一次计数以来的变化”；必须标记 provider-reported。精确日期历史差、至少N天前最近观测差、provider-reported 三种指标分开存储。
+- `in_app_purchases` 从2026-12-08起才填充；空值为 UNKNOWN，不能默认 false，也不能作为实际收入。
+- `status` 只把 live 放入当前用户规模榜；hidden/missing/unlisted/removed/pending 分开报告。
+- `google_flag` 是Google更新服务旗标，不是研究者独立安全判定；permissions/host_permissions 是请求能力，不证明实际行为。
+- `publisher_id`、`business_name`、`is_trader` 用于发布者组合/主体核查；独立开发者分类必须有额外证据，否则 unknown。
+- Extension Tracker 的数据授权不覆盖扩展名称/摘要/商标/图标等开发者文本；公开派生文件尽量只用ID、数值、分类、日期、权限和链接。
+- Extmap关键词热度为Edge建议代理；用户量合计、keyword audience、difficulty均非Chrome搜索量。收入估算非真实收入。
+- 所有跨扩展用户数求和都可能重复计算同一人，只能称扩展用户数合计。

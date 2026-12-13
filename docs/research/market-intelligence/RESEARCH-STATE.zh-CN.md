@@ -1,3 +1,20 @@
+# R1-E 最新决策与接续状态 — 2026-12-13
+
+**状态：** PLAN_READY / EXECUTION_NOT_RUN / PARTIAL / NOT_ACCEPTED。  
+**下一入口：** [R1-E 决策基线](R1-E-DECISION-BASELINE.zh-CN.md) → [R1-E 本地 Codex 执行提示词](NEXT-PROMPT-MARKET-INTELLIGENCE-R1-E.zh-CN.md)。
+
+- 本轮重新核对仓库 main：R1-D 脚本和7项合成测试已存在；真实 Parquet 下载、SHA校验、DuckDB解析、全量排行榜仍未完成。
+- Extension Tracker 官网数据页已更新至2026-12-13：extensions 324,715行、history 1,467,232行、changes 886,805行；固定 coverage 的 live 313,756。首页另显示313,753，需以固定发布文件核对。
+- 2026-12-13 release 仍只是网页上可见的发布候选；本轮未取得 Parquet 字节，未运行 DuckDB，未生成新排行榜。
+- 历史从2026-09-26开始，截至12-13只有78天；90天基期不可用。
+- 新增 Extmap 作为关键词/商业化辅助研究源：Free网页可人工使用；关键词是Edge建议代理而非Chrome搜索量；收入估算偏差大；条款禁止未经许可批量抓取/再分发/建设竞争数据库；不购买、不爬取。
+- R1-D 程序需按决策基线修订：缓存版本一致性、完整行冲突检测、增长口径分层、字段扩展、current metric分开核对、并列边界、原子输出、canonical OPP映射、实际文件SHA写入quality。
+- R1-E 唯一目标是本地真实下载、校验、入库和生成Top1000/多维榜；100机会、30深度竞品转为后续R1-F，不在本轮凑数。
+- 本轮未新增/修改 canonical OPP/EXP，未购买服务，未启动自动采集，未修改浏览器扩展。
+- 本轮不声称通过执行验收；必须由本地 Codex 按提示词运行。原 R1-D / R1-C / R1-B / R1-A 历史状态保留在下文。
+
+---
+
 # R1-D 最新执行状态 — 2026-11-30
 
 PARTIAL / NOT_ACCEPTED。先读 [R1-D 执行记录](R1-D-EXECUTION.zh-CN.md)。官方 2026-11-29 latest、schema、coverage 网页内容已核；CodexPro/备用本机连接失败、容器 DNS 失败、DuckDB 未安装，3 个 Parquet 实际取得 0 字节，0/3 SHA 实际校验，0 行入库、无真实排行榜。已新增校验/计算/导出程序和7项合成测试（7/7），原 SQLite 引擎合成3扩展9窗口交叉验证通过；14个现有商店ID/16条现有OPP/GI引用索引已生成，未关联全量数据。下一步在网络可达环境安全同步并实际执行脚本；原始大文件和数据库不进Git。90日基期不足。未验收，不重复来源基础调查。

@@ -25,3 +25,30 @@ ChromeExtensions.org 第2—5页可访问（11-28同日标记）；仅验证范�
 
 ## R1-C 路线更新
 [Extension Tracker](https://extensiontracker.com/data/) 成为优先全量路线：每周官方文件、CC BY 4.0（须署名；第三方内容不自动授权）、11月22日固定发布306857条扩展和1117619条历史观测；清单已核、实际下载因DNS失败。ExtensionDB $9买断历史候选、PluginStats、Extension Downloader列为备选，均未购买/实际导出。详见 R1-C-OPEN-DATA-AND-HISTORY.zh-CN.md。
+
+## R1-E 2026-12-13 增量：最新发布与辅助商业/关键词来源
+
+### Extension Tracker 最新发布候选
+
+[官方数据页](https://extensiontracker.com/data/) 于2026-12-13显示最新发布日期2026-12-13：
+- extensions Parquet 324,715行 / 107.8 MB；
+- history Parquet 1,467,232行 / 10.9 MB；
+- changes Parquet 886,805行 / 25.9 MB；
+- other-items CSV.gz 112,946行 / 4.3 MB；
+- coverage JSON 约1.6 KB，SCHEMA约12.2 KB。
+[固定 coverage](https://data.extensiontracker.com/2026-12-13/coverage-2026-12-13.json) 的 extension live=313,756、removed=9,766、unlisted=940、hidden=253。首页 live 数量与固定 coverage 相差3，必须按固定发布校验。history始于2026-09-26；截至12-13只有78天。每条记录的 data_as_of 不同。
+[官方 Schema](https://data.extensiontracker.com/2026-12-13/SCHEMA.md) 在2026-12-08起增加 in_app_purchases；旧空值为UNKNOWN。
+**执行状态：** 仅核对网页公开清单/coverage/schema；本轮没有下载二进制，没有SHA通过，没有DuckDB入库，不得称全量已取得。
+**版本缓存注意：** 网页工具读取 latest.json 曾返回11-29而数据页显示12-13；可能是抓取缓存。下一次本地运行必须核对 data page + latest + index + fixed manifest，记录HTTP缓存头；不一致则停下审计。
+条款：[CC BY 4.0 / 数据使用说明](https://extensiontracker.com/terms)。署名 “Data: Extension Tracker (extensiontracker.com), CC BY 4.0.”；开发者名称、摘要、商标、图标不受该数据许可覆盖。不得批量发布这些第三方内容。
+
+### Extmap 辅助研究
+
+[Extmap](https://www.extmap.com/) 免费网页提供Chrome/Firefox/Edge用户数、评分、增长和历史；Starter $9/月含收入估算/关键词；Pro $19/月含API（5,000 requests/day）。本轮不购买。
+- [条款](https://www.extmap.com/terms)：自有业务研究可用；禁止未经书面同意自动抓取/批量下载（API除外）、复制/转售大量数据或建设竞争数据库；API数据可用于自有研究/内部业务，不可转交大量数据、销售或建竞争数据库。
+- [收入估算](https://www.extmap.com/blog/make-money-with-a-chrome-extension)：收入不是实际披露；供应商称已知收入校验中一半误差超过2.4倍，只能作为数量级/排序线索。
+- [关键词机会](https://www.extmap.com/chrome-extension-ideas)：搜索热度来自Microsoft Edge搜索建议代理；关键词受众是名称/描述含该词的扩展用户，不是Chrome真实搜索量。
+- 使用策略：仅少量人工查询、逐条署名引用；不爬取、不批量入库、不向外转交数据。
+### 评论数据补充边界
+
+Extension Tracker 不提供评论。 [Extension Downloader](https://extensiondownloader.com/raw-data-export) 公开说明评论导出需登录、单扩展最多10,000条，且可能不含全部评论；许可和批量使用条款尚未核验。当前只列为候选，不做批量导出。优先有限人工抽样、保留来源URL和观察日期、在公开仓库记录摘要/问题编码而非批量复制完整评论。
