@@ -5,7 +5,7 @@ import {readFile,mkdtemp,writeFile,rm,access} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
-import {resolveMarketChannel,marketExternalConnectable,marketOrigin} from '../../scripts/market-channel.mjs';
+import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,marketOrigin} from '../../scripts/market-channel.mjs';
 import {createMarketHandoff,validateMarketSender} from '../../src/marketplace/external.js';
 import {MARKET_INTENT_PROTOCOL as protocol,MARKET_INTENTS_STORE,MARKET_INTENT_TTL,
   validateMarketMessage,readMarketIntentStore,loadReviewIntent,consumeReviewIntent,settleReviewIntent,closeUnjournaledReview} from '../../src/marketplace/intent.js';
@@ -85,6 +85,27 @@ test('R5 finite messages reject code, URLs, approval flags, protocol drift and u
     {...message(),intentId:'x'.repeat(10000)},message({...app,js:'run()'}),message({...app,version:'01.0.1'}),
     message({...app,marketId:'opendesk/'+ 'x'.repeat(10000)}),message({kind:'collection',collectionId:'reading-kit',revision:1.1})])
     assert.throws(()=>validateMarketMessage(request),error=>['E_PROTOCOL','E_INTENT_FIELDS'].includes(error.code));
+});
+test('LAN handoff is opt-in and its extension build requires a fixed local catalog',async()=>{
+  const origin='http://192.168.28.244:43134';
+  const env={OPENDESK_MARKET_LAN_ORIGIN:origin,OPENDESK_MARKET_DEV_EXTENSION_ID:channel.extensionId};
+  const options={mode:'development',source,env};
+  assert.equal(resolveMarketChannel(options).origin,origin);
+  assert.deepEqual(marketExternalConnectable(resolveMarketChannel(options)),{matches:[origin+'/*']});
+  assert.equal(resolvePackagedMarketChannel({...options,mode:'production'}).enabled,false);
+  for(const invalid of ['http://192.168.28.244','http://192.168.28.244:43134/','http://127.0.0.1:43134',
+    'http://172.32.0.1:43134','http://example.com:43134','https://192.168.28.244:43134'])
+    assert.throws(()=>resolveMarketChannel({...options,env:{...env,OPENDESK_MARKET_LAN_ORIGIN:invalid}}));
+  assert.throws(()=>marketOrigin(origin,'development'));
+  assert.throws(()=>resolvePackagedMarketChannel(options),/requires the locally built market catalog/);
+  const directory=await mkdtemp(join(tmpdir(),'opendesk-lan-test-'));
+  try{
+    const path=join(directory,'catalog.json'),sha256='a'.repeat(64);
+    await writeFile(path,JSON.stringify({format:'opendesk.market.public.v1',downloads:[{
+      marketId:app.marketId,version:app.version,bytes:100,sha256}]}));
+    const packaged=resolvePackagedMarketChannel({...options,env:{...env,OPENDESK_MARKET_LAN_CATALOG:path}});
+    assert.deepEqual(Object.entries(packaged.lanReleases),[[app.marketId+'@'+app.version,{bytes:100,sha256}]]);
+  }finally{await rm(directory,{recursive:true,force:true});}
 });
 test('R5 validates browser sender, live top document and exact port before any handoff mutation',async()=>{
   const h=harness();await validateMarketSender(h.api,h.sender,channel);

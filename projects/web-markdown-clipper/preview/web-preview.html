@@ -105,7 +105,7 @@ kbd{font:10px ui-monospace,monospace;background:#f0f2f5;border:1px solid #dfe4ea
     <article class="demo-target" data-clip-target data-id="answer-a" data-title="回答 A">
      <h2>回答 A：核心结论</h2>
      <p>原网页内容从正常左侧边距开始排版，不会为追加操作区腾出空白。将有限资源拆分为更细的选择单位，可以让参与者拥有更多自主选择空间；这段文字会自然经过左侧悬浮操作区的下方。</p>
-     <p>普通点击正文会<strong>替换</strong>当前 Markdown；点击叠加在原网页左侧内容上的半透明追加区，则提取同样的 Markdown，并追加到现有编辑稿。操作区不改变本段文字的排版位置。</p>
+     <p>首次点正文会替换 Markdown 草稿。点左侧「＋ 追加」后，可以继续点选其他区域，最后点正文会追加这一段并完成点选。</p>
      <a href="#reference" id="nativeLink">查看网页原始链接</a>
      <span style="font-size:11px;color:#8994a1;margin-left:8px">（用于原生点击验收）</span>
      <div style="margin-top:10px">
@@ -116,7 +116,7 @@ kbd{font:10px ui-monospace,monospace;background:#f0f2f5;border:1px solid #dfe4ea
     <article class="demo-target" data-clip-target data-id="answer-b" data-title="回答 B">
      <h2>回答 B：另一个不相邻区域</h2>
      <p>追加回答 A 后，追加模式会保持开启。继续点击回答 B、C 左侧纵向追加区即可连续追加，不需要重新启动选择器。</p>
-     <ul><li>点击追加区：提取并立即返回</li><li>侧栏收到结果后直接追加</li><li>下一次重新启动原有区域选择即可</li></ul>
+     <ul><li>点「＋ 追加」可继续剪藏</li><li>点正文可追加最后一段</li><li>按 Esc 保留已确认的内容</li></ul>
     </article>
     <article class="demo-target" data-clip-target data-id="answer-c" data-title="回答 C · 代码和表格">
      <h2>回答 C：Markdown 格式保真</h2>
@@ -151,7 +151,7 @@ kbd{font:10px ui-monospace,monospace;background:#f0f2f5;border:1px solid #dfe4ea
 这部分是用户开始选择之前已经存在的 Markdown 内容。
 
 - 原有内容必须保留
-- 点击网页矩形正文时会替换
+- 首次点正文会替换草稿，连续剪藏时会追加最后一段
 - 点击左侧纵向追加区时会追加</textarea>
     <div class="meta"><span id="byteCount">0 / 160,000 字节</span><span id="draftState">可编辑</span></div>
     <div class="notice" id="notice">开始点选后，悬停目标矩形会出现左侧纵向追加区。整条色带都可以点击，不是只有加号图标可以点击。</div>
@@ -215,7 +215,7 @@ function syncModeUI(){
  $('modeBadge').textContent=appendMode?'持续追加':'普通选择';
  $('modeBadge').classList.toggle('append',appendMode);
  $('mainAction').textContent=!active?'点选网页区域':
-  appendMode?'退出追加模式（Esc）':'取消点选（Esc）';
+  appendMode?'完成点选':'取消点选';
  $('mainAction').classList.toggle('cancel',active);
 }
 function ensureOverlay(){
@@ -257,7 +257,7 @@ function candidateFor(target){
  if(!(target instanceof Element))return null;
  let node=target.closest('[data-clip-target]');
  if(!node||!page.contains(node))return null;
- const suitable=n=>{const r=n.getBoundingClientRect();return r.width>=98&&r.height>=24;};
+ const suitable=n=>{const r=n.getBoundingClientRect();return r.width>=82&&r.height>=24;};
  if(suitable(node))return node;
  let parent=node.parentElement?.closest('[data-clip-target]');
  while(parent&&page.contains(parent)){if(suitable(parent))return parent;parent=parent.parentElement?.closest('[data-clip-target]');}
@@ -276,11 +276,16 @@ function draw(){
  const outline=document.createElement('div');outline.className='outline';
  outline.style.left=r.left+'px';outline.style.top=r.top+'px';outline.style.width=r.width+'px';outline.style.height=r.height+'px';
  const rail=document.createElement('button');rail.type='button';rail.className='rail'+(r.height<40?' compact':'');
+ const railWidth=r.width<110?32:82;
+ rail.style.width=railWidth+'px';rail.style.minWidth='0';
+ if(railWidth<82){rail.style.justifyContent='center';rail.style.paddingInline='0';}
+ $('railMetric').textContent=Math.round(railWidth)+' px × 100%';
  rail.setAttribute('aria-label','追加当前区域到 Markdown');
  rail.title='点击左侧整条区域：提取当前 DOM，并在侧栏追加 Markdown';
  const plus=icon(),label=document.createElement('span');label.className='label';label.textContent='追加';
- rail.append(plus,label);
- // The full 82px strip is one button. Its label is always horizontal and cannot wrap.
+ rail.append(plus);
+ if(railWidth===82)rail.append(label);
+ // The entire strip is one button and leaves part of the region available for ordinary clicks.
  rail.addEventListener('pointerdown',event=>{event.preventDefault();event.stopPropagation();});
  rail.addEventListener('mousedown',event=>{event.preventDefault();event.stopPropagation();});
  rail.addEventListener('click',event=>{
@@ -298,14 +303,23 @@ function onPageClick(event){
  if(!active||isOverlayEvent(event)||interactivePath(event))return;
  const node=candidateFor(event.target);if(!node)return;
  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
- extractAndDeliver(node,'replace');
+ extractAndDeliver(node,appendMode?'finish':'replace');
 }
 function onKey(event){
- if(active&&event.key==='Escape'){
+ if(!active||event.defaultPrevented||event.isComposing)return;
+ if(event.key==='Escape'){
   event.preventDefault();event.stopPropagation();
   stopPicker(appendMode
    ?`已退出持续追加模式。此前已追加的 ${appendCount} 个区域及编辑稿全部保留。`
    :'已取消区域点选。Markdown 编辑稿没有被改动。');
+ }else if(!isOverlayEvent(event)&&!interactivePath(event)&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){
+  const targets=[...page.querySelectorAll('[data-clip-target]')];
+  const current=targets.indexOf(hoverNode),step=event.key==='ArrowLeft'?-1:1;
+  const next=targets[current<0&&step<0?targets.length-1:current+step];
+  if(next){event.preventDefault();hoverNode=next;next.scrollIntoView({block:'nearest'});draw();}
+ }else if(event.key==='Enter'&&hoverNode&&!isOverlayEvent(event)&&!interactivePath(event)){
+  event.preventDefault();event.stopPropagation();
+  extractAndDeliver(hoverNode,event.shiftKey?'append':appendMode?'finish':'replace');
  }
 }
 function reposition(){if(active)draw();}
@@ -319,7 +333,7 @@ function startPicker(){
  addListener(window,'scroll',reposition,true);
  addListener(window,'resize',reposition,true);
  syncModeUI();$('listenerMetric').textContent=String(listeners.length);
- say('选择器已启动。点击矩形左侧整条追加区会进入持续追加模式；点击正文仍按原逻辑替换。按 Esc 退出。');
+ say('点正文替换草稿，点「＋ 追加」可连续剪藏。按 Esc 取消。');
  reportLayout();
 }
 function stopPicker(message){
@@ -335,18 +349,18 @@ function extractAndDeliver(node,mode){
  // One original extraction/conversion path. The receiving Sidebar chooses append or replace.
  const markdownSnapshot=makeMarkdown(node);
  if(!markdownSnapshot.trim()){say('区域提取为空，未修改侧栏内容。',true);return;}
- if(mode==='append'){
+ if(mode!=='replace'){
   const conflict=[...appendedNodes].find(previous=>
    previous===node||previous.contains(node)||node.contains(previous));
   if(conflict){
-   say(conflict===node?'这个区域已经追加过，已阻止重复追加。':
-    '这个区域与本次已追加的父级或子级区域重叠，已阻止重复内容。',true);
+   say('该区域与已追加内容重叠，请选择其他区域。',true);
    return;
   }
-  if(!appendMarkdown(markdownSnapshot))return;
+  if(!appendMarkdown(markdownSnapshot)){stopPicker();return;}
   appendedNodes.add(node);appendCount++;appendMode=true;
+  if(mode==='finish'){stopPicker('已追加最后一段，点选完成');return;}
   syncModeUI();$('listenerMetric').textContent=String(listeners.length);
-  say(`已追加「${node.dataset.title||node.dataset.id}」。持续追加模式保持开启；继续点击其他矩形左侧的「＋ 追加」即可。按 Esc 退出，已追加内容不会撤销。`);
+  say('已追加到草稿。点击正文追加最后一段，或按 Esc 保留已选。');
   return;
  }
  if(!replaceMarkdown(markdownSnapshot))return;
@@ -375,7 +389,7 @@ $('stressBtn').addEventListener('click',()=>{
 });
 $('resetBtn').addEventListener('click',()=>{
  if(active)stopPicker('已重置选择会话。');
- markdown.value='# 原有编辑稿\n\n这部分是用户开始选择之前已经存在的 Markdown 内容。\n\n- 原有内容必须保留\n- 点击网页矩形正文时会替换\n- 点击左侧纵向追加区时会追加';
+ markdown.value='# 原有编辑稿\n\n这部分是用户开始选择之前已经存在的 Markdown 内容。\n\n- 原有内容必须保留\n- 首次点正文会替换草稿，连续剪藏时会追加最后一段\n- 点击左侧纵向追加区时会追加';
  $('draftState').textContent='可编辑';updateBytes();say('已恢复演示稿。');
 });
 $('clearBtn').addEventListener('click',()=>{markdown.value='';$('draftState').textContent='已清空';updateBytes();say('Markdown 编辑稿已清空。');});

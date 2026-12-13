@@ -247,8 +247,8 @@ test('completed B must match the Controller-retained URL, not just self-reported
 });
 
 // Explicit formatting does not mutate the historical V1 envelope. A too-long
-// reply keeps the original bytes in Durable Result and sends only a reference.
-test('R12.1 explicit modes keep plain JSON and use an explicit long-result reference',()=>{
+// reply stays in Durable Result unless a reference was explicitly permitted.
+test('R12.1 explicit modes keep plain JSON and require permission for long-result references',()=>{
   const body='中文 Markdown [link](https://example.org/a) \\ path\n  quoted "text"';
   const r={...request(),installation:{...install,version:'0.2.2'},returnMode:'send'};
   const d=verify(base(body));
@@ -258,7 +258,12 @@ test('R12.1 explicit modes keep plain JSON and use an explicit long-result refer
     assert.equal(deliveryPayload(text).returnMode,returnMode);
     assert.ok(!text.includes('[打开新对话 B]'));
     const long=verify(base('长'.repeat(3000)));
-    const reference=deliveryPayload(formatChatGPTCreateDelivery({...r,returnMode},long));
+    const requestWithMode={...r,returnMode};
+    for(const options of [undefined,{structuredCitation:false},{structuredCitation:'true'}]){
+      assert.throws(()=>formatChatGPTCreateDelivery({...requestWithMode,structuredCitation:true},long,options),
+        {code:'E_BRIDGE_LIMIT'});
+    }
+    const reference=deliveryPayload(formatChatGPTCreateDelivery(requestWithMode,long,{structuredCitation:true}));
     assert.equal(reference.data.replyText,undefined);
     assert.equal(reference.data.replyTextOmitted,true);
     assert.deepEqual(reference.data.resultReference,{requestId:r.requestId,runId:long.runId,resultId:long.resultId,access:'webflow-trusted-history'});

@@ -39,7 +39,12 @@ with sync_playwright() as pw:
     page.locator('#project-row').hover(); button('#project-row').dblclick(); assert calls()==[expected('6')],calls()
     expect(page.locator('#draft')).to_have_value('preserved synthetic draft'); assert page.url=='about:blank'
     page.locator('#project-only').hover(); button('#project-only').click(); assert calls()==[expected('6'),expected('4')],calls()
-    page.locator(ordinary+' button').click(); assert calls()[-1]==['https://chatgpt.com/','_blank','noopener,noreferrer']; assert len(calls())==3
+    top=page.locator('#global-new + '+ordinary+' button')
+    expect(top).to_have_attribute('aria-label',english['chatTab'])
+    expect(top).to_have_attribute('title',english['chatTab'])
+    top.click()
+    assert calls()[-1]==['https://chatgpt.com/','_blank','noopener,noreferrer']
+    assert len(calls())==3
     print('PASS real trusted mouse clicks / double click, correct two synthetic projects, ordinary, source fixture draft and URL')
     page.locator('#project-row').hover(); page.locator('#native-plus').click(); page.locator('#menu').click()
     assert page.evaluate('window.__fixture.native')==1; assert page.evaluate('window.__fixture.menu')==1

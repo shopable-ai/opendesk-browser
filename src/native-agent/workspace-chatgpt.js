@@ -1,6 +1,7 @@
 import {WEBFLOW_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_V2_PROTOCOL,
   validateWebFlowTaskIntent,validateWebFlowTaskIntentV2} from './chatgpt-task-request.js';
 import {assertChatGPTTaskRoute} from '../../projects/webflow/trusted/chatgpt-conversation-route.js';
+import {digestUtf8} from '../platform/protocol.js';
 
 import {readChatGPTEdit as readChatGPTEditCore} from './workspace-chatgpt-core.js';
 export {isChatGPTURL,chatGPTConversationId,inspectChatGPTEditsOnPage,
@@ -22,6 +23,15 @@ export async function readChatGPTEdit(api,target,requestId,{identityOnly=false,.
   return result;
 }
 
+// Use a fresh browser witness for each disclosure, including after asynchronous
+// result reads. A missing control or a navigation cannot establish ownership.
+export async function readChatGPTAccountScope(api,target){
+  try{
+    const {accountIdentity}=await readChatGPTEditCore(api,target,undefined,{identityOnly:true,accountOnly:true});
+    return accountIdentity?await digestUtf8(JSON.stringify(accountIdentity)):null;
+  }catch{return null;}
+}
+
 // Revalidate the durable candidate at the original final submission fence.
 // The existing reader owns the exact document, latest/unique complete answer,
 // explicit marker and strict protocol checks; never replace it with page ACKs.
@@ -40,6 +50,13 @@ export async function assertWebFlowReplyCandidate(api,target,candidate){
   assertChatGPTTaskRoute({userText:current.userText,answerText:text});
   if(current.turnKey!==turnKey||current.answerKey!==answerKey||current.blocks[0]!==text)
     throw mismatch();
-  return typeof current.officialUserMessageId==='string'&&/^[A-Za-z0-9._:-]{8,128}$/u.test(current.officialUserMessageId)?
-    {officialUserMessageId:current.officialUserMessageId}:{};
+  const witness={};
+  if(typeof current.officialUserMessageId==='string'&&/^[A-Za-z0-9._:-]{8,128}$/u.test(current.officialUserMessageId))
+    witness.officialUserMessageId=current.officialUserMessageId;
+  if(v2&&current.officialAssistantMessageId&&current.accountIdentity){
+    witness.officialAssistantMessageId=current.officialAssistantMessageId;
+    witness.accountScope=await digestUtf8(JSON.stringify(current.accountIdentity));
+    if(current.completeReply)witness.completeReply=current.completeReply;
+  }
+  return witness;
 }

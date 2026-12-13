@@ -4,7 +4,10 @@ export const REGION_PICK_TIMEOUT_MS=90000;
 const BLOCKED='input,textarea,select,option,button,[role="button"],[role="textbox"],[contenteditable]:not([contenteditable="false"]),nav,aside,header,footer,form,dialog,[inert],[aria-hidden="true"],[role="navigation"],[role="banner"],[role="toolbar"]';
 const INTERACTIVE='a[href],area[href],input,textarea,select,option,button,label,summary,[draggable="true"],[role="button"],[role="link"],[role="textbox"],[role="checkbox"],[role="radio"],[role="switch"],[role="slider"],[role="spinbutton"],[role="combobox"],[role="option"],[role="tab"],[role^="menuitem"],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
 const APPEND_WIDTH=82;
+const COMPACT_APPEND_WIDTH=32;
+const BODY_CLICK_WIDTH=28;
 const BORDER_WIDTH=2;
+const KEYBOARD_REGIONS='h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,td,th,figcaption,img,[role="heading"],[role="paragraph"]';
 const STREAMING='[aria-busy="true"],[data-streaming="true"],[data-state="streaming"]';
 // Virtualized ChatGPT turns may be divs with a turn key and no article or message ID.
 const TURN='article,[role="article"],[data-message-id],[data-turn-id],[data-turn-key],[data-message-author-role]';
@@ -76,7 +79,7 @@ function visibleRegion(node,win){
   return {left,top,width:right-left,height:bottom-top};
 }
 
-export function beginRegionPick({doc=globalThis.document,win=globalThis.window,extract,timeoutMs=REGION_PICK_TIMEOUT_MS}={}){
+export function beginRegionPick({doc=globalThis.document,win=globalThis.window,extract,validate,timeoutMs=REGION_PICK_TIMEOUT_MS}={}){
   if(!doc?.documentElement||!doc.body||typeof extract!=='function')
     throw new Error('当前网页不能进行区域点选');
   const startUrl=win.location?.href;
@@ -99,6 +102,7 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
   const appendButton=doc.createElement('button');
   appendButton.type='button';
   appendButton.setAttribute('aria-label','追加');
+  appendButton.title='追加';
   appendButton.style.cssText=`
     all:initial;direction:ltr;position:absolute;inset:0 auto 0 0;width:82px;height:100%;
     box-sizing:border-box;display:none;align-items:center;justify-content:flex-end;
@@ -110,8 +114,18 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
   const icon=doc.createElement('span');
   icon.textContent='＋';
   icon.setAttribute('aria-hidden','true');
-  appendButton.append(icon,doc.createTextNode('追加'));
-  shadow.append(appendButton);
+  const label=doc.createElement('span');
+  label.textContent='追加';
+  appendButton.append(icon,label);
+  const feedback=doc.createElement('span');
+  feedback.setAttribute('role','status');
+  feedback.style.cssText='all:initial;position:fixed;top:12px;left:50%;transform:translateX(-50%);'+
+    'max-width:calc(100vw - 32px);box-sizing:border-box;'+
+    'background:#172b49;color:white;font:500 14px/1.4 system-ui,sans-serif;pointer-events:none;border-radius:6px';
+  const keyboardStatus=doc.createElement('span');
+  keyboardStatus.setAttribute('aria-live','polite');
+  keyboardStatus.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
+  shadow.append(appendButton,feedback,keyboardStatus);
   doc.documentElement.append(overlay);
   let domDirty=false,pointerFrame=null,bandBounds=null,passThrough=false;
   const pointerInsideBand=()=>point&&bandBounds&&point[0]>=bandBounds.left&&point[0]<bandBounds.right&&
@@ -172,8 +186,10 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
     bandBounds=null;
     if(!box||box.width<=0||box.height<=0){overlay.style.setProperty('display','none','important');return false;}
     const {left,top,width,height}=box,canAppend=width>=APPEND_WIDTH;
+    const compact=width<APPEND_WIDTH+BODY_CLICK_WIDTH;
+    const bandWidth=compact?COMPACT_APPEND_WIDTH:APPEND_WIDTH;
     const blockBorder=Math.min(BORDER_WIDTH,Math.floor(height/4));
-    const inlineBorder=canAppend?Math.min(BORDER_WIDTH,Math.floor((width-APPEND_WIDTH)/2)):BORDER_WIDTH;
+    const inlineBorder=BORDER_WIDTH;
     overlay.style.setProperty('display','block','important');
     overlay.style.setProperty('left',left+'px','important');
     overlay.style.setProperty('top',top+'px','important');
@@ -181,12 +197,16 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
     overlay.style.setProperty('height',height+'px','important');
     overlay.style.setProperty('border-width',blockBorder+'px '+inlineBorder+'px','important');
     appendButton.style.setProperty('display',canAppend?'flex':'none');
+    appendButton.style.setProperty('width',bandWidth+'px');
+    appendButton.style.setProperty('justify-content',compact?'center':'flex-end');
+    appendButton.style.setProperty('padding-inline-end',compact?'0':'7px');
+    label.style.setProperty('display',compact?'none':'inline');
     const buttonHeight=height-2*blockBorder;
     appendButton.style.setProperty('font-size',Math.min(14,buttonHeight*.85)+'px');
     // Keep the label above the middle of taller regions without shrinking the hit area.
     appendButton.style.setProperty('padding-block-end',Math.min(24,Math.max(0,buttonHeight-20))+'px');
     if(canAppend){
-      bandBounds={left:left+inlineBorder,right:left+inlineBorder+APPEND_WIDTH,top:top+blockBorder,bottom:top+height-blockBorder};
+      bandBounds={left:left+inlineBorder,right:left+inlineBorder+bandWidth,top:top+blockBorder,bottom:top+height-blockBorder};
       syncPointer();
       if(pointerInsideBand())schedulePointerCheck();
     }
@@ -213,6 +233,30 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
   };
   const path=event=>event.composedPath?.()||[event.target];
   const isInteractive=nodes=>nodes.some(node=>node?.matches?.(INTERACTIVE));
+  const announceRegion=()=>{
+    const node=candidates[index];
+    const name=(node?.getAttribute('alt')||node?.textContent||'').trim().slice(0,120);
+    keyboardStatus.textContent='当前区域：'+(name||'图片');
+  };
+  const stepRegion=direction=>{
+    const content=doc.body.querySelector('main,[role="main"]')||doc.body;
+    const blocks=[...doc.body.querySelectorAll(KEYBOARD_REGIONS+',div,span')].filter(node=>
+      node.matches(KEYBOARD_REGIONS)||(content.contains(node)&&node.childElementCount===0&&
+        !node.hasAttribute('tabindex')&&!node.closest(KEYBOARD_REGIONS)&&chars(node)>0));
+    const current=blocks.indexOf(lastTarget);
+    const start=current>=0?current+direction:direction>0?0:blocks.length-1;
+    for(let next=start;next>=0&&next<blocks.length;next+=direction){
+      const node=blocks[next];
+      if(node.closest(INTERACTIVE))continue;
+      const {width,height}=visibleRegion(node,win);
+      if(width<=0||height<=0)continue;
+      const nextCandidates=regionCandidates(node,doc,win);
+      if(nextCandidates[0]!==node)continue;
+      lastTarget=node;candidates=nextCandidates;index=0;manualLevel=true;point=null;
+      syncPointer();highlight();announceRegion();return true;
+    }
+    return false;
+  };
   const pageTargetAtPoint=(coordinates=point)=>{
     const target=doc.elementFromPoint(...coordinates);
     if(target!==overlay)return target;
@@ -247,14 +291,18 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
     update(onOverlay?underlying:nodes[0]);
   };
   const consume=event=>{event.preventDefault();event.stopImmediatePropagation();};
-  const commit=(target,append=false)=>{
+  const commit=(target,append=false,keyboardShortcut=false)=>{
     const {same,canAppend}=refreshCandidates(target);
-    if(!same||(append&&!canAppend))return;
+    if(!same||(append&&!canAppend&&!keyboardShortcut))return;
     const node=candidates[index];
     if(!node?.isConnected)return;
     const streaming=Boolean(node.closest?.(STREAMING)||node.querySelector?.(STREAMING));
     // Convert synchronously while the chosen DOM still represents this click.
-    try{settle(null,{markdown:extract(node,append),streaming,loadedOnly:true,append});}
+    try{
+      const reason=validate?.(node);
+      if(reason){feedback.style.setProperty('padding','7px 11px');feedback.textContent=reason;return;}
+      settle(null,{markdown:extract(node,append),streaming,loadedOnly:true,append});
+    }
     catch(error){settle(error);}
   };
   const onAppendClick=event=>{
@@ -282,7 +330,8 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
   };
   const onKey=event=>{
     if(event.isTrusted===false||!currentDocument())return;
-    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return;
+    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||
+      (event.shiftKey&&event.key!=='Enter'))return;
     const nodes=path(event);
     const onOverlay=nodes.includes(overlay);
     const interactive=onOverlay||isInteractive(nodes)||nodes.some(node=>node?.hasAttribute?.('tabindex')&&node.tabIndex>=0);
@@ -292,15 +341,19 @@ export function beginRegionPick({doc=globalThis.document,win=globalThis.window,e
     }
     // The button and the website's own focused controls keep native keyboard activation.
     if(interactive)return;
+    if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+      if(stepRegion(event.key==='ArrowLeft'?-1:1))consume(event);
+      return;
+    }
     if((event.key==='Enter'||event.key===' ')&&candidates[index]){
       consume(event);
-      commit(point?pageTargetAtPoint():lastTarget);
+      commit(point?pageTargetAtPoint():lastTarget,event.shiftKey===true,true);
       return;
     }
     if((event.key==='ArrowUp'||event.key==='ArrowDown')&&candidates.length){
       consume(event);
       index=Math.max(0,Math.min(candidates.length-1,index+(event.key==='ArrowUp'?1:-1)));
-      manualLevel=true;highlight();
+      manualLevel=true;highlight();announceRegion();
     }
   };
   const onViewportChange=()=>{

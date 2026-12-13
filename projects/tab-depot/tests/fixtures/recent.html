@@ -27,7 +27,7 @@
 </dialog>
 <script type="module">
   import {mountTabShelf} from '../../src/main.js';
-  import {RECENT_LIMIT, folderName} from '../../trusted/contract.js';
+  import {RECENT_LIMIT, automaticFolderName, folderName} from '../../trusted/contract.js';
 
   const storage = 'tab-shelf-fixture' + location.search;
   const pages = Array.from({length: 7}, (_, index) => ({
@@ -39,6 +39,8 @@
   const dialog = document.querySelector('dialog');
   const opened = [];
   const calls = [];
+  const notices = [];
+  const pendingPages = new Set();
   let loseCollectReceipt = false, breakRestore = false, notify = null;
   let collectPause, resumeCollect;
   let restorePause, resumeRestore;
@@ -65,9 +67,11 @@
     return scope === 'left' ? tabs.slice(0, includeCurrent ? anchor + 1 : anchor)
       : tabs.slice(includeCurrent ? anchor : anchor + 1);
   };
-  const eligible = tabs => tabs.filter(tab => tab.url.startsWith('https://'));
+  const eligible = tabs => tabs.filter(tab => tab.url.startsWith('https://') && !pendingPages.has(tab));
   let restoreReceipt = null, readPause, resumeRead;
   window.fixture = {
+    notices,
+    setPendingPages: indices => { pendingPages.clear(); for (const index of indices) pendingPages.add(pages[index - 1]); },
     loseNextCollectReceipt: () => { loseCollectReceipt = true; },
     pauseNextCollect() { collectPause = new Promise(resolve => { resumeCollect = resolve; }); },
     resumeCollect: () => resumeCollect(),
@@ -111,6 +115,7 @@
     calls, opened, batches, windowUrls: () => windowTabs().map(tab => tab.url),
   };
   mountTabShelf({root: document.getElementById('root'), subscribe: callback => { notify = callback; return () => {}; },
+    notify(message) { notices.push(message); return true; },
     requestMenuPermission(event) {
       calls.push({operation: 'requestMenuPermission', payload: {trusted: event.isTrusted}});
       if (declineMenuGrant || !event.isTrusted) {
@@ -173,16 +178,20 @@
         }
         const selected = select(scope, includeCurrent);
         const savedPages = eligible(selected);
+        const pendingNotice = selected.some(tab => pendingPages.has(tab)) ? '网页打开后再收纳。' : null;
+        const active = pages[activePage - 1];
+        const autoName = automaticFolderName(savedPages.map(page => ({...page, active: page === active})));
         const pause = collectPause;
         collectPause = undefined;
         if (pause) await pause;
         if (!savedPages.length) {
+          if (pendingNotice) throw Object.assign(Error(pendingNotice), {code: 'E_TAB_SHELF_PENDING'});
           const anchor = includeCurrent ? '当前标签页及其' : '当前标签页';
           const range = {window: '当前窗口', left: anchor + '左侧', right: anchor + '右侧'}[scope];
           throw Object.assign(Error(range + '没有可收纳的网页。'), {code: 'E_TAB_SHELF_EMPTY'});
         }
         const batchId = crypto.randomUUID();
-        const next = [{id: batchId, at: Date.now(), scope, pages: savedPages}, ...batches()];
+        const next = [{id: batchId, at: Date.now(), scope, pages: savedPages, ...(autoName ? {autoName} : {})}, ...batches()];
         if (next.length > RECENT_LIMIT) {
           const oldest = next.findLastIndex((row, index) => index > 0 && !Object.hasOwn(row, 'name'));
           if (oldest < 0) throw Error('目录已满，请先整理现有目录。');
@@ -193,7 +202,7 @@
           loseCollectReceipt = false;
           throw Object.assign(new Error('收纳回执中断，请重新读取。'), {code:'E_OUTCOME_UNKNOWN'});
         }
-        return {batches: next, batchId, saved: savedPages.length, skipped: selected.length - savedPages.length};
+        return {batches: next, batchId, saved: savedPages.length, skipped: selected.length - savedPages.length, pendingNotice};
       }
       if (operation === 'renameFolder' || operation === 'deleteFolder') {
         const existing = batches();

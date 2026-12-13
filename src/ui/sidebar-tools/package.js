@@ -40,7 +40,7 @@ export async function sidebarToolPackageContractHash(){
 }
 const ABOUT_FIELD_LIMITS=Object.freeze({author:160,homepage:2048,supportUrl:2048});
 export const SIDEBAR_TOOL_ABOUT_FIELDS=Object.freeze(Object.keys(ABOUT_FIELD_LIMITS));
-const PACKAGE_FIELDS=Object.freeze(['format','id','version','title','description',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','html','css','js','uiRuntime','backgroundPolicy','localization']);
+const PACKAGE_FIELDS=Object.freeze(['format','id','version','title','description',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','html','css','js','uiRuntime','backgroundPolicy','localization','quickSettings']);
 const V2_FIELDS=Object.freeze([...PACKAGE_FIELDS,'requires','contributes','scripts','initialData','background','delegatedTasks','controller','pageModule']);
 const MENU_CONTEXTS=Object.freeze(['page','selection','link']);
 const fail = (message,code='E_TOOL_SCHEMA') => { const error=new Error(message);error.code=code;throw error; };
@@ -48,6 +48,30 @@ const plain = value => value!==null && typeof value==='object' && !Array.isArray
   (Object.getPrototypeOf(value)===Object.prototype || Object.getPrototypeOf(value)===null);
 const fields=(obj,keys) => Object.keys(obj).every(key=>keys.includes(key));
 const validText=(text,max,optional=false) => typeof text==='string' && text.length<=max && (optional || text.trim().length>0);
+
+const quickSettingId=id=>typeof id==='string'&&/^[a-z][a-z0-9-]{0,39}$/.test(id);
+function validateQuickSettings(settings,capabilities){
+  const invalid=()=>fail('快速设置需声明工具私有存储键和有限选项','E_TOOL_QUICK_SETTINGS');
+  if(!capabilities.some(cap=>cap==='storage.local'||cap==='browser.storage')||
+     !Array.isArray(settings)||settings.length<1||settings.length>8)invalid();
+  const ids=new Set(),keys=new Set();
+  for(const setting of settings){
+    if(!plain(setting)||!fields(setting,['id','label','storageKey','options'])||
+       !quickSettingId(setting.id)||ids.has(setting.id)||!validText(setting.label,80)||
+       typeof setting.storageKey!=='string'||!/^[A-Za-z][A-Za-z0-9._-]{0,59}$/.test(setting.storageKey)||
+       ['constructor','prototype'].includes(setting.storageKey)||keys.has(setting.storageKey)||
+       !Array.isArray(setting.options)||setting.options.length<1||setting.options.length>8)invalid();
+    ids.add(setting.id);
+    keys.add(setting.storageKey);
+    const options=new Set();
+    for(const option of setting.options){
+      if(!plain(option)||!fields(option,['id','label','value'])||!quickSettingId(option.id)||
+         options.has(option.id)||!validText(option.label,80)||
+         !(validText(option.value,256,true)||typeof option.value==='boolean'||Number.isFinite(option.value)))invalid();
+      options.add(option.id);
+    }
+  }
+}
 
 // Copy declared data verbatim. Display normalization must not change package identity.
 export function pickSidebarToolAboutFields(value){
@@ -113,6 +137,7 @@ export function validateSidebarToolPackage(value) {
   if (!plain(value) || !fields(value,v2?V2_FIELDS:PACKAGE_FIELDS))
     fail('工具包包含不支持的字段');
   validateSidebarToolPackageMetadata(value);
+  if(value.quickSettings!==undefined)validateQuickSettings(value.quickSettings,value.capabilities);
   if(value.localization!==undefined)validateToolLocalization(value.localization);
   if(value.uiRuntime!==undefined&&value.uiRuntime!==SIDEBAR_TOOL_SHARED_UI_RUNTIME)
     fail('不支持的共享 UI Runtime','E_TOOL_RUNTIME');
@@ -243,6 +268,9 @@ export function serializeSidebarToolPackage(value){
 function serializeValidatedSidebarToolPackage(tool){
   const isV2=tool.format===SIDEBAR_TOOL_FORMAT_V2;
   const stable=Object.fromEntries((isV2?V2_FIELDS:PACKAGE_FIELDS).map(key=>[key,tool[key]]));
+  if(tool.quickSettings!==undefined)stable.quickSettings=tool.quickSettings.map(({id,label,storageKey,options})=>({
+    id,label,storageKey,options:options.map(option=>({id:option.id,label:option.label,value:option.value}))
+  }));
   if(tool.localization!==undefined){
     const canonical=row=>row&&typeof row==='object'?
       Object.fromEntries(Object.keys(row).sort().map(key=>[key,canonical(row[key])])):row;

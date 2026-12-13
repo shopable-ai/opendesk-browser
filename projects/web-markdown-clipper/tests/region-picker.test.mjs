@@ -21,6 +21,8 @@ function fixture(){
   remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;}
   setAttribute(name,value){this.attributes[name]=value;}
   getAttribute(name){return this.attributes[name]??null;}
+  hasAttribute(name){return Object.hasOwn(this.attributes,name);}
+  get tabIndex(){return Number(this.getAttribute('tabindex')??-1);}
   getRootNode(){return this.doc;}
   get isConnected(){let n=this;while(n){if(n===doc.documentElement)return true;n=n.parentElement;}return false;}
   get textContent(){return this.text+this.children.map(c=>c.textContent).join('');}
@@ -48,7 +50,10 @@ function fixture(){
   querySelectorAll(selector){const out=[];const walk=node=>{for(const child of node.children){if(child.matches(selector))out.push(child);walk(child);}};walk(this);return out;}
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
   contains(node){for(let n=node;n;n=n.parentElement)if(n===this)return true;return false;}
-  getBoundingClientRect(){return {left:5,top:30,right:400,bottom:300,width:395,height:270};}
+  getBoundingClientRect(){
+   return this.hidden?{left:0,top:0,right:0,bottom:0,width:0,height:0}:
+    {left:5,top:30,right:400,bottom:300,width:395,height:270};
+  }
  }
  const root=doc.documentElement=new Element('html',doc),body=doc.body=new Element('body',doc);root.append(body);
  const win={innerWidth:500,innerHeight:600,location:{href:'https://example.test/conversation/a'},events:new Map(),
@@ -206,6 +211,77 @@ test('keyboard confirmation keeps the highlighted region without overriding focu
  assert.equal(captured,null);
  await doc.fire('keydown',event(doc.body,{key:'Enter'}));
  assert.equal((await pick.promise).markdown,'child');assert.equal(captured,p);
+});
+
+for(const [name,keys,expected,shiftKey] of [
+ ['ArrowRight skips hidden and offscreen regions without pointer input',['ArrowRight','ArrowRight'],'q',false],
+ ['ArrowLeft returns to the previous visible region without pointer input',['ArrowRight','ArrowRight','ArrowLeft'],'p',false],
+ ['Shift+Enter appends the last visible region selected with ArrowLeft alone',['ArrowLeft'],'q',true]
+])test(name,async()=>{
+  const {doc,win,a,p,q,event}=fixture();
+  const hidden=doc.createElement('p');hidden.hidden=true;hidden.textContent='Hidden';
+  const offscreen=doc.createElement('p');offscreen.textContent='Offscreen';
+  offscreen.getBoundingClientRect=()=>({left:5,right:400,top:610,bottom:680,width:395,height:70});
+  a.append(hidden,offscreen);
+  const pick=beginRegionPick({doc,win,extract:node=>node.textContent});
+  try{
+   for(const key of keys){
+    const step=event(doc.body,{key});await doc.fire('keydown',step);
+    assert.equal(step.defaultPrevented,true,key);
+   }
+   const enter=event(doc.body,{key:'Enter',shiftKey});await doc.fire('keydown',enter);
+   assert.equal(enter.defaultPrevented,true);
+   const result=await pick.promise;
+   assert.equal(result.markdown,(expected==='p'?p:q).textContent);
+   assert.equal(result.append,shiftKey);
+  }finally{
+   pick.cancel();await pick.promise.catch(()=>{});
+  }
+ });
+
+test('ArrowRight skips a CSS-hidden region that still occupies layout',async()=>{
+ const {doc,win,a,q,event}=fixture();
+ const hidden=doc.createElement('p');hidden.textContent='Hidden by CSS';a.append(hidden);
+ win.getComputedStyle=node=>({visibility:node===hidden?'hidden':'visible'});
+ const pick=beginRegionPick({doc,win,extract:node=>node.textContent});
+ try{
+  await doc.fire('keydown',event(doc.body,{key:'ArrowRight'}));
+  await doc.fire('keydown',event(doc.body,{key:'ArrowRight'}));
+  const confirmation=event(doc.body,{key:'Enter'});await doc.fire('keydown',confirmation);
+  assert.equal(confirmation.defaultPrevented,true);
+  assert.equal((await pick.promise).markdown,q.textContent);
+ }finally{
+  pick.cancel();await pick.promise.catch(()=>{});
+ }
+});
+
+for(const [key,shiftKey] of [['ArrowLeft',false],['ArrowRight',false],['Enter',true]])
+ test('a tabindex=0 control keeps native '+(shiftKey?'Shift+':'')+key,async()=>{
+   const {doc,win,p,event}=fixture();
+   const control=doc.createElement('div');control.setAttribute('tabindex','0');doc.body.append(control);
+   let captured;
+   const pick=beginRegionPick({doc,win,extract:node=>{captured=node;return node.textContent;}});
+   try{
+    await doc.fire('keydown',event(doc.body,{key:'ArrowRight'}));
+    doc.activeElement=control;
+    const native=event(control,{key,shiftKey});await doc.fire('keydown',native);
+    assert.equal(native.defaultPrevented,false);
+    assert.equal(captured,undefined);
+    doc.activeElement=doc.body;
+    await doc.fire('keydown',event(doc.body,{key:'Enter'}));
+    assert.equal(captured,p);
+   }finally{
+    pick.cancel();await pick.promise.catch(()=>{});
+   }
+  });
+
+test('the pointer falls back to the parent just below the 82 px minimum',async()=>{
+ const {doc,win,p,a,event}=fixture();
+ p.getBoundingClientRect=()=>({left:5,right:86,top:30,bottom:300,width:81,height:270});
+ const pick=beginRegionPick({doc,win,extract:node=>node===a?'parent':'child'});
+ await doc.fire('pointermove',event(p));
+ await doc.fire('click',event(p));
+ assert.equal((await pick.promise).markdown,'parent');
 });
 
 test('append activation recognizes a shadow child and fits a narrow hit to its nearest eligible parent',async()=>{

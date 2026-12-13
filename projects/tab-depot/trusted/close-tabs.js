@@ -1,7 +1,10 @@
+import {automaticFolderName} from './contract.js';
+
 const validId = id => Number.isSafeInteger(id) && id >= 0;
 const normal = window => validId(window?.id) && window.type === 'normal' && window.incognito === false;
 const blankUrls = new Set(['about:blank', 'chrome://newtab/', 'chrome://new-tab-page/']);
 const ready = tab => tab.status === 'complete' && !tab.discarded && !tab.pendingUrl;
+const canClose = tab => ready(tab) || (tab.discarded === true && tab.status === 'unloaded' && !tab.pendingUrl);
 const missingTab = (cause, id) => cause?.message?.replace(/[.]$/, '') === 'No tab with id: ' + id;
 
 async function awaitBrowserEffect(result) {
@@ -19,7 +22,7 @@ export function observeTabShelfChanges(api) {
   const track = tabId => { changed.set(tabId, (changed.get(tabId) ?? 0) + 1); };
   const update = (id, info) => {
     if (info.status === 'loading' || Object.hasOwn(info, 'url') || Object.hasOwn(info, 'pendingUrl') ||
-        info.pinned === true || info.discarded === true) track(id);
+        info.pinned === true || Object.hasOwn(info, 'discarded')) track(id);
   };
   const navigate = ({tabId, frameId}) => { if (frameId === 0) track(tabId); };
   const replace = (added, removed) => { track(added); track(removed); };
@@ -33,14 +36,19 @@ export function observeTabShelfChanges(api) {
     dispose() { for (const [event, listener] of subscriptions) event.removeListener(listener); }};
 }
 
-export async function snapshotTabShelfTabs(api, {windowId, anchor, pageForTab}) {
+export async function snapshotTabShelfTabs(api, {windowId, anchor}) {
   const window = await api.windows.get(windowId);
   if (!normal(window) || window.id !== windowId) return null;
   const ordered = (await api.tabs.query({windowId}))
     .filter(tab => tab.windowId === windowId && tab.incognito === false)
     .toSorted((a, b) => a.index - b.index);
   if (!ordered.some(tab => tab.id === anchor.id && tab.url === anchor.url)) return null;
+  return ordered;
+}
+
+export function planTabShelfClose(ordered, pageForTab) {
   const pages = [];
+  const savedTabs = [];
   const closable = [];
   const seen = new Set();
   for (const tab of ordered) {
@@ -48,10 +56,13 @@ export async function snapshotTabShelfTabs(api, {windowId, anchor, pageForTab}) 
     if (!page || seen.has(page.url)) continue;
     seen.add(page.url);
     pages.push(page);
-    if (!tab.pinned) closable.push({id: tab.id, windowId, url: tab.url});
+    savedTabs.push(tab);
+    if (!tab.pinned && canClose(tab)) {
+      closable.push({id: tab.id, windowId: tab.windowId, url: tab.url, discarded: tab.discarded === true});
+    }
   }
   const total = ordered.length;
-  return {total, pages, closable, skipped: total - pages.length};
+  return {total, pages, autoName: automaticFolderName(savedTabs), closable, skipped: total - pages.length};
 }
 
 async function getTab(api, id) {
@@ -63,7 +74,8 @@ export async function originalTabIsCurrent(api, original, changes) {
   if (changes.changed.has(original.id) || changes.removedWindows.has(original.windowId)) return false;
   const tab = await getTab(api, original.id);
   return tab?.id === original.id && tab.windowId === original.windowId && tab.url === original.url &&
-    tab.pinned === false && tab.incognito === false && ready(tab) && !changes.changed.has(original.id);
+    tab.pinned === false && tab.incognito === false && (tab.discarded === true) === original.discarded &&
+    canClose(tab) && !changes.changed.has(original.id);
 }
 
 const usableBlank = (tab, windowId) => validId(tab.id) && tab.windowId === windowId && tab.active === true &&

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Python 列表去重</title>
+<style>.other-branch{display:none}.whitespace-pre-wrap{white-space:pre-wrap}</style>
+<main>
+  <article data-testid="conversation-turn-1" data-turn="user">
+    <h2 class="sr-only">你说：</h2>
+    <div data-message-author-role="user" data-message-id="u1"><div class="whitespace-pre-wrap">我有一组数字 2、1、2，怎么用 Python 去重？
+请保留原来的顺序。</div><button>编辑消息</button></div>
+  </article>
+  <article data-testid="conversation-turn-2" data-turn="assistant">
+    <div data-message-author-role="assistant" data-message-id="a1">
+      <div class="markdown prose">
+        <ol><li>用字典保留每个数字第一次出现的顺序。</li></ol>
+        <pre><button>复制代码</button><code class="language-python">print(list(dict.fromkeys([2, 1, 2])))</code></pre>
+        <div class="other-branch">隐藏文字</div>
+      </div>
+      <div role="toolbar">重新生成<button>复制</button></div>
+    </div>
+  </article>
+  <article data-testid="conversation-turn-3" data-talvt-turn-state="complete">
+    <div data-content-search-unit-key="u2:user"><div data-conversation-role="user">如果我改成 1、2、1，输出会变吗？</div></div>
+  </article>
+  <article data-testid="conversation-turn-4" data-talvt-turn-state="complete">
+    <div class="other-branch" data-message-author-role="assistant" data-message-id="a2-old">之前的分支</div>
+    <div data-content-search-unit-key="a2:assistant">
+      <div data-conversation-role="assistant"><div data-d-component>
+        <p>会。输出从 <code>[2, 1]</code> 变成 <code>[1, 2]</code>，因为这次 1 先出现。</p>
+      </div></div>
+    </div>
+    <div class="turn-action-controls"><button>复制</button></div>
+  </article>
+  <form data-chatgpt-composer><div data-message-author-role="user" contenteditable="true">未发送的草稿</div></form>
+</main>
+</html>

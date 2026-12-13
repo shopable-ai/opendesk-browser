@@ -1,5 +1,10 @@
 // Display only. A title path never grants navigation or Host authority.
 // The owning tool keeps its full page label and existing Back/dirty-state policy.
+export function sidebarToolDisplayName(tool){
+  const fixedUI=globalThis.__opendeskTrustedTabShelfUI;
+  return tool&&fixedUI?.displayName&&fixedUI.matches(tool)?fixedUI.displayName:tool?.title;
+}
+
 const COMPACT_PAGE_LABELS=Object.freeze({
   '提示词详情':'详情',
   '摘录详情':'详情',

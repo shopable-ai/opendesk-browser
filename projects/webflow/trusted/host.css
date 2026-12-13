@@ -1,4 +1,4 @@
-.webflow-main-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--od-line)}
+.webflow-main-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--od-line)}
 .webflow-main-tabs button{min-width:0;min-height:40px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--od-sub);font:inherit}
 .webflow-main-tabs button[aria-selected=true]{color:var(--od-brand);border-bottom-color:currentColor;font-weight:650}
 .webflow-main-tabs button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
@@ -49,3 +49,16 @@
 .webflow-diagnostic-event[open]>summary::after{transform:rotate(45deg)}
 .webflow-diagnostic-event time{display:block;color:var(--od-sub);font-size:var(--od-note-size)}
 .webflow-diagnostic-event-body{display:grid;justify-items:start;gap:var(--space-1);margin-block-end:var(--space-2);padding:var(--space-2);background:var(--od-muted);border-radius:var(--radius-surface)}
+
+/* The trusted panel can be narrower than the viewport when zoomed. */
+#webflow-runtime-panel,[aria-label="Web Flow 运行状态"]{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+#webflow-runtime-panel :is(.od-stack,.od-toolbar,.od-surface,.od-form-field,details,summary,pre,select,textarea,input,button){min-width:0;max-width:100%;box-sizing:border-box}
+#webflow-runtime-panel :is(.od-toolbar,button){flex-wrap:wrap}
+#webflow-runtime-panel button,.webflow-main-tabs button{white-space:normal;overflow-wrap:anywhere;height:auto}
+#webflow-runtime-panel :is(pre,code){white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+#webflow-runtime-panel .workflow-sheet-content{min-height:0;overflow-y:auto;scroll-padding-block:3.5rem 1rem}
+#webflow-runtime-panel :focus-visible{outline:2px solid var(--od-accent-ink);outline-offset:-2px}
+.webflow-main-tabs[hidden]{display:none}
+#webflow-readiness{overflow-wrap:anywhere}
+[aria-label="Web Flow 运行状态"]{max-height:45dvh;overflow-y:auto;overscroll-behavior:contain}
+[aria-label="Web Flow 运行状态"] :is(.od-toolbar,button,summary){max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}

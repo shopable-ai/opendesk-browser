@@ -460,8 +460,8 @@ test(continuousAcceptance?'R1.3.2 Chrome: continuous region append and picker bo
    "const selection=getSelection();selection.removeAllRanges();selection.addRange(range);"+
    "return selection.toString()})()");
  assert.match(selected,/中文测试/);
- await click(clip,'[data-clip-mode=selection]');
- await click(clip,'#clip-fetch');
+ await click(clip,'[data-clip-mode=fragment]');
+ await click(clip,'#clip-selection');
  const selectedMarkdown=await until(async()=>{
    const text=await evalIn(clip,'document.querySelector("#clip-source").value');
    return text?.includes('中文测试')?text:null;
@@ -472,8 +472,7 @@ test(continuousAcceptance?'R1.3.2 Chrome: continuous region append and picker bo
  const fullSelected=await evalIn(article,"(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('article p'));"+
   "const s=getSelection();s.removeAllRanges();s.addRange(r);return s.toString()})()");
  assert.doesNotMatch(fullSelected,/R22_CSS_HIDDEN_SECRET/);
- await until(()=>evalIn(clip,'!document.querySelector("#clip-fetch").disabled'),'second selection request available');
- await click(clip,'#clip-fetch');
+ await click(clip,'#clip-selection');
  const cleanSelected=await until(async()=>{
   const text=await evalIn(clip,'document.querySelector("#clip-source").value');
   return text?.includes('粗体')?text:null;
@@ -481,15 +480,13 @@ test(continuousAcceptance?'R1.3.2 Chrome: continuous region append and picker bo
  assert.doesNotMatch(cleanSelected,/R22_CSS_HIDDEN_SECRET/);
  assert.match(cleanSelected,/\*\*粗体\*\*/);
 
- await click(clip,'[data-clip-mode=quote]');
- await click(clip,'#clip-fetch');
+ await click(clip,'#clip-quote-option');
  const quoted=await until(async()=>{
    const text=await evalIn(clip,'document.querySelector("#clip-source").value');
    return text?.includes('来源：[')?text:null;
  },'selected Markdown quote with source');
  assert.match(quoted,/> 中文测试/);
- await click(clip,'[data-clip-mode=link]');
- await click(clip,'#clip-fetch');
+ await click(clip,'#clip-make-link');
  const linked=await until(async()=>{
    const text=await evalIn(clip,'document.querySelector("#clip-source").value');
    return text?.startsWith('[页面测试')?text:null;

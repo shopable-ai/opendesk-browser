@@ -392,7 +392,7 @@ test('cancellation during the final delivery checks still invalidates a resolved
   assert.equal(f.response('pick').ok,false);
 });
 
-for(const operation of ['clip.article','clip.selection','clip.link'])
+for(const operation of ['clip.article','clip.selection','clip.link','clip.conversation','clip.conversation.latest'])
 test(`${operation} retains its existing storage lock and response behavior`,async t=>{
   const f=await regionFixture(t),gate=deferred();let entered=false;
   t.after(()=>gate.resolve());
@@ -403,7 +403,8 @@ test(`${operation} retains its existing storage lock and response behavior`,asyn
     entered=true;await gate.promise;
     return {ok:true,data:{markdown:'legacy content',source:'https://article.example/a'}};
   };
-  f.ask(operation,{},'legacy');await settle(()=>entered);
+  f.ask(operation,{},'legacy');await settle(()=>entered||f.response('legacy'));
+  assert.ok(entered,operation+' must reach document-a through page.clip');
   f.ask('storage.get',{key:'notes'},'storage');
   for(let i=0;i<5;i++)await pause();
   assert.equal(f.response('storage'),undefined,'legacy clipping still owns the tool lock');

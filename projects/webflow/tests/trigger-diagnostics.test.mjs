@@ -8,6 +8,25 @@ const source={tabId:4,documentId:'fixed-doc',url:'https://chatgpt.com/c/01234567
 const scopeB={...source,url:'https://chatgpt.com/c/01234567-89ab-cdef-0123-456789abcdee'};
 const correlation=()=>({roundKey:randomUUID(),attemptKey:randomUUID()});
 
+test('UI14 keeps simultaneous document observations in arrival order when the first scope digest finishes last',async t=>{
+  const observations=createChatGPTTriggerObservations(),attempt=correlation();
+  const digest=crypto.subtle.digest.bind(crypto.subtle);
+  const first=Promise.withResolvers();
+  let delayed=true;
+  t.mock.method(crypto.subtle,'digest',async(...args)=>{
+    if(delayed){delayed=false;await first.promise;}
+    return digest(...args);
+  });
+  const witness=observations.page(source,{...attempt,stage:'witness',status:'witnessed'});
+  const waiting=observations.page(source,{...attempt,stage:'reply',status:'waiting'});
+  const protocol=observations.page(source,{...attempt,stage:'protocol',status:'recognized'});
+  await digest('SHA-256',new Uint8Array());
+  first.resolve();
+  await Promise.all([witness,waiting,protocol]);
+  const {events}=await observations.read(source,[]);
+  assert.deepEqual(events.map(event=>event.stage),['witness','reply','protocol']);
+});
+
 test('fixed page, trusted ingress and Ledger correlate through a source-local projection without candidate bytes',async()=>{
   const observations=createChatGPTTriggerObservations(),attempt=correlation(),requestId=randomUUID();
   const diagnosticLink=observations.link(attempt);
@@ -35,16 +54,17 @@ test('fixed page, trusted ingress and Ledger correlate through a source-local pr
   assert.deepEqual((await observations.read(source,[])).events,[]);
 });
 
-test('a confirmed match before a refusal reports only the verified task and version without a Request',async()=>{
+for(const refusal of ['E_BRIDGE_CONTEXT','E_WEBFLOW_COVERAGE_PENDING'])
+test('a confirmed match exposes only the verified task and version before '+refusal,async()=>{
   const observations=createChatGPTTriggerObservations(),attempt=correlation();
   const match={taskId:'baidu.search.top3',taskVersion:'1.1.6',args:{query:'private argument'}};
   await observations.page(source,{...attempt,stage:'match',status:'confirmed',match});
   await observations.receipt(source,attempt,'match','confirmed',undefined,{match});
-  await observations.receipt(source,attempt,'admission','rejected','E_BRIDGE_CONTEXT');
+  await observations.receipt(source,attempt,'admission','rejected',refusal);
   const {events}=await observations.read(source,[]);
   assert.deepEqual(events.map(({stage,requestId,taskId,taskVersion,code})=>({stage,requestId,taskId,taskVersion,code})),[
     {stage:'match',requestId:undefined,taskId:match.taskId,taskVersion:match.taskVersion,code:undefined},
-    {stage:'admission',requestId:undefined,taskId:undefined,taskVersion:undefined,code:'E_BRIDGE_CONTEXT'}
+    {stage:'admission',requestId:undefined,taskId:undefined,taskVersion:undefined,code:refusal}
   ]);
   assert.doesNotMatch(JSON.stringify(events),/private argument/);
 });

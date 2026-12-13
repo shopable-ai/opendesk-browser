@@ -293,7 +293,20 @@ const webFlowFixture=()=>{
   const read=(options={})=>f.read({protocols:['webflow.task.intent.v1'],...options});
   return {...f,value,text,read};
 };
-test('Web Flow serialized reader selects its protocol explicitly and counts unmarked conflicts',()=>{
+test('serialized command extraction requires one marked, complete block for a selected document protocol',()=>{
+  const f=webFlowFixture(),protocol='reply-meter.increment.v1';
+  const text=JSON.stringify({protocol,action:'increment'});
+  f.$('code').text(text);
+  assert.equal(f.read().ok,false);
+  const inspect=()=>f.read({documentProtocols:[protocol]});
+  assert.equal(inspect().blocks[0],text);
+  f.$('pre').wrap('<blockquote></blockquote>');
+  assert.equal(inspect().ok,false);
+  f.$('pre').unwrap();
+  f.$('pre').after(f.$('pre').clone());
+  assert.equal(inspect().error.code,'E_EDIT_AMBIGUOUS');
+});
+test('Web Flow serialized reader ignores unmarked examples and rejects two independent task blocks',()=>{
   const f=webFlowFixture();assert.equal(f.read().blocks[0],f.text);
   f.$('code').attr('class','language-json');assert.equal(f.read().error.code,'E_CHAT_REQUEST_MARKER');
   f.$('code').attr('class','language-opendesk-task');
@@ -301,7 +314,10 @@ test('Web Flow serialized reader selects its protocol explicitly and counts unma
   f.$('code').text(legacy);assert.equal(f.read().ok,false);
   f.$('code').text(f.text);
   f.$('[data-message-author-role="assistant"]').append('<pre><code class="language-json"></code></pre>');
-  f.$('code').last().text(legacy);assert.equal(f.read().error.code,'E_EDIT_AMBIGUOUS');
+  f.$('code').last().text(legacy);
+  assert.deepEqual([...f.read().blocks],[f.text]);
+  f.$('code').last().attr('class','language-opendesk-task');
+  assert.equal(f.read().error.code,'E_EDIT_AMBIGUOUS');
 });
 test('Web Flow serialized reader rejects extra fields, quoted and result pseudo candidates',()=>{
   for(const change of [{requestId:id},{status:'completed'},{data:{protocol:'webflow.task.intent.v1'}}]){

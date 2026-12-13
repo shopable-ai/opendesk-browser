@@ -17,6 +17,11 @@ const hostingTarget=c=>({...pairingIdentity(c),executorId:c.executorId??null,
 const legacyMapped=(row,c)=>!row.identity&&c?.legacyPairing&&canonical(pairingIdentity(c))===canonical(c.legacyPairing.pairing)&&row.namespace===c.legacyPairing.namespace&&row.grantId===c.legacyPairing.grantId&&row.assignment?.executorId===c.executorId&&c.legacyPairing.requestKeys.includes(rowKey(row));
 const samePairing=(row,c)=>!!c&&(row.identity?canonical(pairingIdentity(c))===canonical(row.identity.pairing):legacyMapped(row,c)||!c.pairingId&&row.assignment?.executorId===c.executorId&&row.namespace===c.namespace);
 const effectiveIdentity=(row,c)=>row.identity??{pairing:pairingIdentity(c),jobId:row.assignment.jobId,claimId:row.assignment.claimId,assignmentId:row.assignment.assignmentId,attemptEpoch:row.assignment.attemptEpoch??1};
+// The claim envelope describes one Run. Reject incomplete orchestration
+// metadata without interpreting arbitrary business parameters as controls.
+const claimFields=new Set(['providerId','executorId','pairingId','pairingGeneration','assignmentId',
+  'jobId','claimId','attemptEpoch','leaseUntil','controlProtocol','controlGeneration','previousAssignmentId','closure','task','params','target']);
+const taskFields=new Set(['taskId','version','manifestHash','sourceHash']);
 function assignmentIdentity(c,a){
   invariant(nonempty(a?.assignmentId)&&nonempty(a.jobId)&&a.executorId===c.executorId&&nonempty(a.claimId)&&finiteLease(a.leaseUntil),'E_ASSIGNMENT');
   invariant(!Object.hasOwn(a,'controlProtocol')||a.controlProtocol===2,'E_CONTROL_PROTOCOL');
@@ -52,12 +57,12 @@ export function providerUrl(value,allowLoopback=false){
 }
 export function createCloudService({storage,api,clock={now:()=>Date.now()},assertHost,currentHost,resolveTask,emitToHost,fetcher=(...args)=>globalThis.fetch(...args)}){
   let online=false,reconciled=false,connectionState='offline',pullSession=null,wake=()=>{},close=()=>{},revocationEpoch=0,connectionEpoch=0;
-  const deliveries=new Map();let knownRemoteRuns=new Map();
+  const deliveries=new Map();let remoteAssignments=[];
   // Ephemeral proofs cannot cross a transport incarnation or be reconstructed
   // from a persisted Journal for dispatch after restart.
   const controlProofEpochs=new WeakMap();
   function abortDeliveries(requestIds){for(const [abort,requestId]of deliveries)if(!requestIds||requestIds.has(requestId))abort.abort();}
-  function invalidate(){revocationEpoch++;connectionEpoch++;pullSession=null;knownRemoteRuns=new Map();abortDeliveries();}
+  function invalidate(){revocationEpoch++;connectionEpoch++;pullSession=null;remoteAssignments=[];abortDeliveries();}
   const transportReady=()=>online&&(connectionState!=='pull-ready'||pullSession?.expiresAt>clock.now());
   const transaction=(mode,fn,names=[KV,'runs','commandJournal','results'])=>storage.transaction(names,mode,fn);
   const read=()=>transaction('readonly',tx=>tx.get(KV,CONFIG),[KV]);
@@ -203,7 +208,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
               !r.receipt&&!['finished','OUTCOME_UNKNOWN'].includes(r.state)&&
               !(r.state==='cancelled'&&r.remoteCancelConfirmed)&&
               !['completed','failed','stopped','interrupted','paused_unknown'].includes(run?.state),
-            taskTitle:title,state:r.state,runState:run?.state??null,retirementState:run?.retirementState??null,reason:r.reason??null,outcomeUnknown:await unknownOutcome(tx,run,operations),
+            taskTitle:title,state:r.state,runState:run?.state??null,retirementState:run?.retirementState??null,reason:r.reason??null,outcomeUnknown:r.state==='OUTCOME_UNKNOWN'||await unknownOutcome(tx,run,operations),
             receipt:r.receipt?true:null,targetReady:!!run?.target&&run.retirementState!=='released',
             ...(startupFailure(r.startupFailure)?{startupFailure:startupFailure(r.startupFailure)}:{}),
             ...(originalRunId?{runId:originalRunId,resultId:run?.resultId??null}:{})});
@@ -309,7 +314,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
     }
     for(const t of tasks)for(const origin of t.manifest.siteOrigins)await requireGrant(api,origin);
     await scoped(sender,async(tx,host)=>{const c=await tx.get(KV,CONFIG);invariant(c&&!c.unpairing&&c.namespace===host.namespace&&!c.enabled,'E_PAIRING','Stop current hosting before changing approval');
-      c.tasks=tasks;c.grantId=newId();c.claimId=null;c.pendingRequestId=null;c.enabled=true;c.revokedAt=null;c.remoteSuspension=null;await tx.put(KV,c,CONFIG);},'readwrite');wake();return cloudStatus({},sender);
+      c.tasks=tasks;c.grantId=newId();c.claimId=null;c.pendingRequestId=null;delete c.advanceFrom;c.enabled=true;c.revokedAt=null;c.remoteSuspension=null;await tx.put(KV,c,CONFIG);},'readwrite');wake();return cloudStatus({},sender);
   }
   async function cloudRevokeResults(request,sender){
     invariant(request&&typeof request==='object'&&!Array.isArray(request)&&
@@ -397,7 +402,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
   async function fence(request,reason){
     const result=await transaction('readwrite',async tx=>{const r=await tx.get(KV,rowKey(request));if(!r)return;const run=r.runId&&await tx.get('runs',r.runId);
       // A saved interrupted Result does not resolve a dispatched native effect.
-      if(await unknownOutcome(tx,run)){
+      if(r.state==='OUTCOME_UNKNOWN'||await unknownOutcome(tx,run)){
         r.state='OUTCOME_UNKNOWN';r.reason='E_EFFECT_UNKNOWN';
         await history.put(tx,r);return null;
       }
@@ -450,7 +455,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       if(!c)return null;
       invariant(c.namespace===host.namespace,'E_CLOUD_FENCED');
       const owned={namespace:host.namespace,grantId:c.grantId,config:c};
-      c.enabled=false;c.revokedAt=clock.now();c.claimId=null;c.pendingRequestId=null;
+      c.enabled=false;c.revokedAt=clock.now();c.claimId=null;c.pendingRequestId=null;delete c.advanceFrom;
       c.remoteSuspension=c.grantId?'pending':null;
       if(unpair)c.unpairing??={revocationId:newId(),state:'pending',requestedAt:clock.now()};
       await tx.put(KV,c,CONFIG);
@@ -623,6 +628,101 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
     invariant(answer?.received===true&&answer.deliveryId===request.deliveryId,'E_DELIVERY');
     return {received:true};
   }
+  async function verifyClosure(tx,c,row,proof){
+    const {task,params,target,closure,...original}=row.assignment;
+    invariant(c.pairingId&&row.grantId===c.grantId&&samePairing(row,c)&&row.namespace===c.namespace&&
+      row.requestId==='cloud:'+original.assignmentId&&canonical(assignmentIdentity(c,original))===canonical(row.identity)&&
+      proof?.kind==='closed-unstarted'&&proof.grantId===c.grantId&&canonical(proof.assignment)===canonical(original)&&
+      Number.isSafeInteger(proof.nextEpoch)&&proof.nextEpoch===original.attemptEpoch+1&&
+      Number.isFinite(proof.closedAt)&&proof.closedAt<original.leaseUntil&&proof.claimDigest===row.claimDigest&&
+      /^[a-f0-9]{64}$/.test(row.claimDigest)&&
+      proof.jobDigest===await digest({jobId:original.jobId,grantId:c.grantId,task,params,target})&&
+      row.digest===await digest({identity:row.identity,task,params:row.params,target}),'E_ATTEMPT');
+    invariant(!row.runId&&!row.runRef&&!row.permit&&!row.receipt&&!row.cancelRequestedAt&&!row.delivery&&
+      !await tx.get('commandJournal','cloud-start:'+row.requestId),'E_EFFECT_UNKNOWN');
+  }
+  async function archiveClosed(tx,c,row,remote){
+    const config=await tx.get(KV,CONFIG),stored=await tx.get(KV,rowKey(row));
+    invariant(config?.enabled&&config.grantId===c.grantId&&stored?.state==='waiting'&&
+      !remote.runRef&&!remote.permit&&!remote.receipt&&!remote.cancelled&&remote.leaseUntil>clock.now()&&
+      remote.leaseUntil===stored.assignment.leaseUntil&&config.pendingRequestId===stored.requestId&&
+      !config.claimId&&!config.advanceFrom,'E_CLOUD_FENCED');
+    await verifyClosure(tx,config,stored,remote.closed);
+    stored.state='cancelled';stored.reason='E_ATTEMPT_CLOSED';stored.closed=remote.closed;
+    config.pendingRequestId=null;config.advanceFrom=stored.assignment.assignmentId;
+    await history.put(tx,stored);await tx.put(KV,config,CONFIG);
+  }
+  function assertUnstarted(a){
+    invariant(Object.keys(a).every(key=>claimFields.has(key))&&
+      (!a.task||Object.keys(a.task).every(key=>taskFields.has(key))),'E_ASSIGNMENT');
+    const advanced=Number.isSafeInteger(a.attemptEpoch)&&a.attemptEpoch>1;
+    if(advanced){
+      invariant(nonempty(a.previousAssignmentId)&&a.closure?.assignment?.assignmentId===a.previousAssignmentId&&
+        a.closure.nextEpoch===a.attemptEpoch&&a.closure.assignment.claimId!==a.claimId&&
+        a.previousAssignmentId!==a.assignmentId,'E_ASSIGNMENT');
+    }else invariant((!Object.hasOwn(a,'attemptEpoch')||a.attemptEpoch===1)&&
+      !Object.hasOwn(a,'closure')&&!Object.hasOwn(a,'previousAssignmentId'),'E_ASSIGNMENT');
+    let witnessed=false;
+    for(const remote of remoteAssignments){
+      if(remote.assignmentId===a.assignmentId){
+        invariant(!remote.runRef&&!remote.permit&&!remote.receipt&&!remote.closed,'E_RUN_REF');
+        if(advanced)witnessed=!!remote.closure&&canonical(remote.closure)===canonical(a.closure);
+        invariant(!remote.cancelled&&(!remote.jobId||remote.jobId===a.jobId)&&
+          (!remote.claimId||remote.claimId===a.claimId)&&
+          (remote.attemptEpoch===undefined||remote.attemptEpoch===(a.attemptEpoch??1)),'E_CLOUD_FENCED');
+      }else if(advanced&&remote.assignmentId===a.previousAssignmentId){
+        invariant(remote.closed&&!remote.cancelled&&!remote.runRef&&!remote.permit&&!remote.receipt&&
+          canonical(remote.closed)===canonical(a.closure),'E_ATTEMPT');
+        witnessed=true;
+      }else invariant(!remote.jobId||remote.jobId!==a.jobId,'E_REQUEST_CONFLICT');
+    }
+    invariant(!advanced||witnessed,'E_ATTEMPT');
+  }
+  async function* requestPages(tx){
+    if(typeof tx.scanEntries!=='function'){
+      yield await tx.all(KV);
+      return;
+    }
+    const limit=128;
+    let afterKey;
+    for(;;){
+      const page=await tx.scanEntries(KV,{prefix:PREFIX,afterKey,limit});
+      yield page.map(entry=>entry.value);
+      if(page.length<limit)return;
+      afterKey=page.at(-1).key;
+    }
+  }
+  async function assertExclusiveJob(tx,c,a,prior){
+    invariant(!prior||!prior.runRef&&!prior.permit&&!prior.receipt&&!prior.cancelRequestedAt,'E_CLOUD_FENCED');
+    const historyIds=new Set();
+    let successor=a;
+    while(successor.previousAssignmentId){
+      const old=await findRequest(tx,'cloud:'+successor.previousAssignmentId,c);
+      invariant(old?.state==='cancelled'&&old.reason==='E_ATTEMPT_CLOSED'&&old.closed&&
+        canonical(old.closed)===canonical(successor.closure)&&!historyIds.has(rowKey(old))&&
+        old.closed.nextEpoch===successor.attemptEpoch&&old.assignment.jobId===successor.jobId&&
+        old.assignment.controlProtocol===successor.controlProtocol&&old.assignment.controlGeneration===successor.controlGeneration&&
+        old.closed.jobDigest===await digest({jobId:a.jobId,grantId:c.grantId,task:a.task,params:a.params,target:a.target}),'E_ATTEMPT');
+      await verifyClosure(tx,c,old,old.closed);
+      historyIds.add(rowKey(old));successor=old.assignment;
+    }
+    if(historyIds.size)invariant(successor.attemptEpoch===1,'E_ATTEMPT');
+    // Pairing/grant rotation never proves that an earlier attempt was closed.
+    // Check the original ledger atomically, including pre-identity rows.
+    for await(const page of requestPages(tx))for(const row of page){
+      if(row?.tag!=='cloud-request-v1'||row.namespace!==c.namespace)continue;
+      const sameJob=nonempty(a.jobId)&&(row.identity?.jobId===a.jobId||row.assignment?.jobId===a.jobId);
+      const sameAssignment=row.identity?.assignmentId===a.assignmentId||row.assignment?.assignmentId===a.assignmentId;
+      if(!sameJob&&!sameAssignment)continue;
+      if(prior&&rowKey(row)===rowKey(prior))continue;
+      if(historyIds.has(rowKey(row))&&!sameAssignment)continue;
+      const provider=row.identity?.pairing?.providerId??row.assignment?.providerId??row.permit?.providerId;
+      if(nonempty(provider)&&provider!==c.providerId)continue;
+      invariant(false,row.state==='OUTCOME_UNKNOWN'?'E_EFFECT_UNKNOWN':'E_REQUEST_CONFLICT');
+    }
+    assertUnstarted(a);
+    invariant(a.leaseUntil>clock.now(),'E_LEASE');
+  }
   async function cloudNext(_,sender){if(nextPromise)return null;nextPromise=next(sender);try{return await nextPromise;}finally{nextPromise=null;}}
   async function pendingRequest(sender,host,configSnapshot,{isCurrent=()=>true}={}){
     return scoped(sender,async(tx,currentHost)=>{
@@ -642,7 +742,11 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       if(!id)return null;
       const row=await findRequest(tx,id,c);
       if(row?.namespace===currentHost.namespace&&row.grantId===c.grantId&&
-        row.state==='waiting'&&!row.runId&&row.assignment?.leaseUntil>clock.now())return {requestId:id};
+        row.state==='waiting'&&!row.runId&&row.assignment?.leaseUntil>clock.now()){
+        invariant(!await tx.get('commandJournal','cloud-start:'+id),'E_RUN_REF');
+        await assertExclusiveJob(tx,c,row.assignment,row);
+        return {requestId:id};
+      }
       // A pointer cannot relabel an admitted Run or another grant's history.
       if(row?.namespace===currentHost.namespace&&row.grantId===c.grantId&&
         row.state==='waiting'&&!row.runId&&!(row.assignment?.leaseUntil>clock.now())){
@@ -657,16 +761,44 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
     const pending=await pendingRequest(sender,host,c,{isCurrent:current});
     invariant(current(),'E_CLOUD_FENCED');if(pending)return pending;
     const claim=await scoped(sender,async tx=>{const slot=await tx.get('runs','@slot');if(slot?.currentRunId||slot?.preview)return null;const config=await tx.get(KV,CONFIG);if(!current()||!config?.enabled||config.unpairing||config.grantId!==c.grantId||config.pendingRequestId||canonical(pairingIdentity(config))!==canonical(pairingIdentity(c)))return null;
+      if(config.advanceFrom){
+        const old=await findRequest(tx,'cloud:'+config.advanceFrom,config);
+        invariant(old?.state==='cancelled'&&old.reason==='E_ATTEMPT_CLOSED','E_ATTEMPT');
+        await verifyClosure(tx,config,old,old.closed);
+        const remote=remoteAssignments.find(a=>a.jobId===old.assignment.jobId);
+        invariant(remote&&!remote.cancelled&&!remote.runRef&&!remote.receipt&&!remote.permit,'E_CLOUD_FENCED');
+        const proof=remote.assignmentId===config.advanceFrom?remote.closed:remote.closure;
+        invariant(proof&&canonical(proof)===canonical(old.closed),'E_ATTEMPT');
+      }
       config.claimId??=newId();await tx.put(KV,config,CONFIG);return {claimId:config.claimId,grantId:config.grantId,
+        ...(config.advanceFrom?{advanceFrom:config.advanceFrom}:{}),
         tasks:c.tasks.map(t=>({taskId:t.taskId,manifestHash:t.manifestHash,sourceHash:t.contentHash}))};},'readwrite');if(!claim)return null;
     const proof=connectionState==='pull-ready'?pullSession:null;
     invariant(connectionState!=='pull-ready'||proof?.expiresAt>clock.now(),'E_CONNECTION');
     const answer=await post(c,'claim',{...claim,...(proof?{pullSessionId:proof.sessionId}:{})},{isCurrent:current});
     return scoped(sender,async tx=>{const config=await tx.get(KV,CONFIG);invariant(current(),'E_CLOUD_FENCED');invariant(config?.enabled&&!config.unpairing&&config.grantId===c.grantId&&canonical(pairingIdentity(config))===canonical(pairingIdentity(c))&&config.claimId===claim.claimId,'E_CLOUD_REVOKED');
-      if(answer.assignment){const a=answer.assignment,identity=assignmentIdentity(c,a);invariant(!knownRemoteRuns.has(a.assignmentId),'E_RUN_REF','Query the original remote Run instead of creating another');invariant(a.executorId===c.executorId&&a.claimId===claim.claimId&&a.leaseUntil>clock.now(),'E_ASSIGNMENT');const t=config.tasks.find(t=>t.taskId===a.task.taskId&&t.version===a.task.version&&t.manifestHash===a.task.manifestHash&&t.contentHash===a.task.sourceHash);invariant(t&&acceptedCloudTarget(a.target,t.manifest.siteOrigins),'E_TASK');
-        const params=validateTaskParams(t.manifest.paramsSchema,a.params),requestId='cloud:'+a.assignmentId;const digestValue=await digest({identity,task:a.task,params,target:a.target});const storageKey=PREFIX+await digest({pairing:identity.pairing,requestId});const prior=await findRequest(tx,requestId,c);invariant(!prior||prior.digest===digestValue,'E_REQUEST_CONFLICT');invariant(!prior||prior.grantId===c.grantId&&prior.state==='waiting'&&!prior.runId,'E_CLOUD_FENCED');
-        if(!prior)await history.put(tx,{tag:'cloud-request-v1',storageKey,identity,requestId,digest:digestValue,assignment:a,params,task:t,grantId:c.grantId,namespace:host.namespace,state:'waiting',createdAt:clock.now()});
-        config.claimId=null;config.pendingRequestId=requestId;await tx.put(KV,config,CONFIG);return {requestId};}
+      if(answer.assignment){
+        const a=answer.assignment,identity=assignmentIdentity(c,a);
+        invariant(Object.keys(answer).length===1&&a.task&&claim.advanceFrom===config.advanceFrom&&
+          claim.advanceFrom===a.previousAssignmentId,'E_ASSIGNMENT');
+        assertUnstarted(a);
+        invariant(a.claimId===claim.claimId&&a.leaseUntil>clock.now(),'E_ASSIGNMENT');
+        const t=config.tasks.find(t=>t.taskId===a.task.taskId&&t.version===a.task.version&&
+          t.manifestHash===a.task.manifestHash&&t.contentHash===a.task.sourceHash);
+        invariant(t&&acceptedCloudTarget(a.target,t.manifest.siteOrigins),'E_TASK');
+        const params=validateTaskParams(t.manifest.paramsSchema,a.params),requestId='cloud:'+a.assignmentId;
+        const digestValue=await digest({identity,task:a.task,params,target:a.target});
+        const storageKey=PREFIX+await digest({pairing:identity.pairing,requestId});
+        const prior=await findRequest(tx,requestId,c);
+        invariant(!prior||prior.digest===digestValue&&prior.assignment.controlProtocol===a.controlProtocol&&
+          prior.assignment.controlGeneration===a.controlGeneration,'E_REQUEST_CONFLICT');
+        invariant(!prior||prior.grantId===c.grantId&&prior.state==='waiting'&&!prior.runId,'E_CLOUD_FENCED');
+        invariant(!await tx.get('commandJournal','cloud-start:'+requestId),'E_RUN_REF');
+        await assertExclusiveJob(tx,config,a,prior);
+        invariant(current(),'E_CLOUD_FENCED');
+        if(!prior)await history.put(tx,{tag:'cloud-request-v1',storageKey,identity,requestId,digest:digestValue,
+          claimDigest:await digest(claim),assignment:a,params,task:t,grantId:c.grantId,namespace:host.namespace,state:'waiting',createdAt:clock.now()});
+        config.claimId=null;delete config.advanceFrom;config.pendingRequestId=requestId;await tx.put(KV,config,CONFIG);return {requestId};}
       config.claimId=null;config.pendingRequestId=null;await tx.put(KV,config,CONFIG);return null;
     },'readwrite');
   }
@@ -731,16 +863,46 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
     return {scriptId:t.scriptId,revision:t.revision,contentHash:t.contentHash,params:r.params,target:r.assignment.target,expectedTaskGeneration:t.generation,expectedTaskInstallationId:t.installationId,requestId:r.requestId,cloudRequestId:r.requestId,deadlineAt:Math.min(clock.now()+Math.min(60000,t.manifest?.deadlineMs??30000),r.assignment.leaseUntil)};});}
   async function bind(tx,run,request,host){
     const c=await tx.get(KV,CONFIG),r=await findRequest(tx,request.cloudRequestId,c);invariant(c?.enabled&&r?.namespace===host.namespace&&r.grantId===c.grantId&&!r.cancelRequestedAt&&r.state==='waiting'&&!r.runId&&r.assignment.leaseUntil>clock.now(),'E_CLOUD_REVOKED');
+    await assertExclusiveJob(tx,c,r.assignment,r);
     invariant(run.scriptId===r.task.scriptId&&run.contentHash===r.task.contentHash&&run.installedTaskAuthorization?.manifestHash===r.task.manifestHash&&canonical(run.installedTaskAuthorization?.authorization)===canonical({tag:'task-install-authorization-v1',installationId:r.task.installationId,generation:r.task.generation,scope:{capabilities:r.task.manifest.permissions,siteOrigins:r.task.manifest.siteOrigins,networkOrigins:[]}})&&canonical(decodeValue(run.paramsWire))===canonical(r.params)&&canonical(run.selection)===canonical(r.assignment.target)&&!run.networkOrigins.length,'E_TASK');
     run.cloudRequestId=r.requestId;run.cloudRequestKey=rowKey(r);
     if(r.assignment.controlProtocol===2){run.cloudControlProtocol=2;run.cloudControlGeneration=r.assignment.controlGeneration;}
     r.runId=run.runId;r.runRef={runId:run.runId,resultId:run.resultId,requestId:r.requestId,sourceHash:run.contentHash,manifestHash:r.task.manifestHash,grantId:r.grantId};r.state='prepared';await history.put(tx,r);
     if(c.pendingRequestId===r.requestId){c.pendingRequestId=null;await tx.put(KV,c,CONFIG);}
   }
+  function assertAdmissible(row,config,original){
+    invariant(config?.enabled&&config.grantId===original.grantId&&samePairing(original,config)&&
+      row?.grantId===config.grantId&&samePairing(row,config)&&!row.cancelRequestedAt,'E_CLOUD_REVOKED');
+    invariant(row?.state==='prepared'||row?.state==='permitted','E_CLOUD_FENCED');
+    invariant(canonical(row.runRef)===canonical(original.runRef)&&
+      canonical(requestBinding(row))===canonical(requestBinding(original)),'E_CLOUD_FENCED');
+    invariant(row.assignment.leaseUntil>clock.now(),'E_LEASE');
+  }
   async function permit(run){
-    const c=await read(),r=await transaction('readonly',tx=>requestForRun(tx,run,c),[KV]);invariant(c?.enabled&&c.grantId===r?.grantId&&!r.cancelRequestedAt,'E_CLOUD_REVOKED');const epoch=connectionEpoch,currentEpoch=()=>epoch===connectionEpoch;let p;
-    for(let attempt=0;attempt<2;attempt++){try{p=await post(c,'admission',{assignmentId:r.assignment.assignmentId,runRef:r.runRef,...(!legacyMapped(r,c)?{resultAllowed:r.task.resultAllowed===true}:{}),...requestBinding(r)},{isCurrent:currentEpoch});break;}catch(e){if(attempt||e.code)throw e;}}
-    await transaction('readwrite',async tx=>{const current=await tx.get(KV,rowKey(r)),config=await tx.get(KV,CONFIG),stored=await tx.get('runs',run.runId);invariant(currentEpoch(),'E_CLOUD_FENCED');assertPermit(p,config,r);invariant(config?.enabled&&samePairing(r,config)&&config.grantId===r.grantId&&stored?.state==='preparing'&&!stored.cancelSeq&&!current?.cancelRequestedAt&&current?.runId===run.runId&&p.providerId===config.providerId&&p.assignmentId===r.assignment.assignmentId&&canonical(p.runRef)===canonical(r.runRef)&&p.leaseUntil>clock.now(),'E_PERMIT');await assertRunTaskAuthorization(tx,stored);
+    const epoch=connectionEpoch,currentEpoch=()=>epoch===connectionEpoch;
+    const c=await read(),r=await transaction('readonly',tx=>requestForRun(tx,run,c),[KV]);
+    invariant(r,'E_CLOUD_REVOKED');
+    assertAdmissible(r,c,r);
+    let p;
+    for(let attempt=0;attempt<2;attempt++){
+      if(attempt)await transaction('readonly',async tx=>{
+        const row=await tx.get(KV,rowKey(r));
+        assertAdmissible(row,await tx.get(KV,CONFIG),r);
+        invariant(row.task.resultAllowed===r.task.resultAllowed,'E_CLOUD_REVOKED');
+      },[KV]);
+      try{
+        p=await post(c,'admission',{assignmentId:r.assignment.assignmentId,runRef:r.runRef,
+          ...(!legacyMapped(r,c)?{resultAllowed:r.task.resultAllowed===true}:{}),...requestBinding(r)},{isCurrent:currentEpoch});
+        break;
+      }catch(e){if(attempt||e.code)throw e;}
+    }
+    await transaction('readwrite',async tx=>{
+      const current=await tx.get(KV,rowKey(r)),config=await tx.get(KV,CONFIG),stored=await tx.get('runs',run.runId);
+      invariant(currentEpoch(),'E_CLOUD_FENCED');
+      assertAdmissible(current,config,r);
+      assertPermit(p,config,current);
+      invariant(stored?.state==='preparing'&&!stored.cancelSeq&&current.runId===run.runId&&p.leaseUntil>clock.now(),'E_PERMIT');
+      await assertRunTaskAuthorization(tx,stored);
       if(current.permit){
         assertPermit(current.permit,config,current);const issued={...p};
         if(legacyMapped(current,config))for(const key of ['executorId','pairingId','pairingGeneration','attemptEpoch','jobId','claimId'])if(!Object.hasOwn(current.permit,key))delete issued[key];
@@ -833,7 +995,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
     const c=await read();if(!c?.enabled||!current())return;
     const remote=await post(c,'reconcile',{}, {isCurrent:current});if(!current())return;invariant(remote.providerId===c.providerId,'E_PROVIDER');
     if(c.pairingId)invariant(remote.executorId===c.executorId&&remote.pairingId===c.pairingId&&remote.pairingGeneration===c.pairingGeneration,'E_PAIRING');
-    knownRemoteRuns=new Map(remote.assignments.filter(a=>a.runRef).map(a=>[a.assignmentId,a.runRef]));
+    remoteAssignments=remote.assignments;
     for(const r of await rows()){
       if(!current())return;if(r.grantId!==c.grantId||!samePairing(r,c))continue;
       const run=r.runId?await transaction('readonly',tx=>tx.get('runs',r.runId)):null;
@@ -854,6 +1016,7 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
             });
         }catch{/* Leave the original cancellation intent for the next reconnect. */}
       }
+      if(r.state==='OUTCOME_UNKNOWN'||r.state==='cancelled'&&r.reason==='E_ATTEMPT_CLOSED'&&!r.runId)continue;
       if(r.runId&&!run){await fence(r,'E_EFFECT_UNKNOWN');continue;}
       // Unknown native effects outrank a saved interruption Result or receipt.
       if(await transaction('readonly',tx=>unknownOutcome(tx,run))){
@@ -867,7 +1030,14 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       }
       const a=remote.assignments.find(a=>a.assignmentId===r.assignment.assignmentId);
       if(!a||a.runRef&&r.runRef&&canonical(a.runRef)!==canonical(r.runRef)){await fence(r,'E_RUN_REF');continue;}
+      for(const key of ['jobId','claimId','executorId','attemptEpoch']){
+        if(Object.hasOwn(a,key))invariant(a[key]===(r.assignment[key]??(key==='attemptEpoch'?1:undefined)),'E_ASSIGNMENT');
+      }
       if(c.pairingId){const identity=assignmentIdentity(c,a);invariant(canonical(identity)===canonical(effectiveIdentity(r,c)),'E_ASSIGNMENT');}
+      if(a.closed&&r.state==='waiting'&&!a.cancelled&&a.leaseUntil>clock.now()){
+        await transaction('readwrite',async tx=>{if(current())await archiveClosed(tx,c,r,a);});
+        continue;
+      }
       if(a.cancelled||a.leaseUntil<=clock.now()){await fence(r,'E_CLOUD_CANCELLED');if(!r.runId)continue;}
       // A locally prepared Run can retire after the Provider cancelled its
       // assignment before admission. There is no remote Run to receive it.
@@ -897,13 +1067,62 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
         }catch{if(current())await fence(r,'E_LEASE');}
       }
       if(!r.runId||!current())continue;
-      const projection=await transaction('readonly',async tx=>{
+      const providerOnly=r.permit==null&&a.permit&&a.runRef&&!a.closed&&a.receipt===null&&
+        !r.receipt&&!r.delivery&&r.assignment.controlProtocol===2&&a.controlProtocol===2;
+      const projection=await transaction(providerOnly?'readwrite':'readonly',async tx=>{
         const stored=await tx.get('runs',r.runId),config=await tx.get(KV,CONFIG);
         if(!stored||stored.state==='paused_unknown'||!config?.enabled||config.revokedAt||config.grantId!==r.grantId)return null;
         await assertRunTaskAuthorization(tx,stored);const result=await tx.get('results',stored.resultId);if(!result)return null;
-        invariant(result.tag==='controller-result'&&result.runId===r.runRef.runId&&result.resultId===r.runRef.resultId&&result.revision?.sourceHash===r.runRef.sourceHash,'E_RESULT');return {result:structuredClone(result),run:stored};
+        invariant(result.tag==='controller-result'&&result.runId===r.runRef.runId&&result.resultId===r.runRef.resultId&&result.revision?.sourceHash===r.runRef.sourceHash,'E_RESULT');
+        // Admission can commit remotely before the local permit transaction.
+        // Keep the refusal on the original retired Run and skip its receipt.
+        if(providerOnly&&stored.retirementState==='released'){
+          const row=await requestForRun(tx,stored,config);
+          const journal=await tx.get('commandJournal','cloud-start:'+r.requestId);
+          if(!current()||row?.state==='OUTCOME_UNKNOWN')return null;
+          invariant(config.pairingId&&row?.identity&&canonical(row.identity)===canonical(r.identity)&&
+            row.namespace===config.namespace&&row.grantId===config.grantId&&row.runRef?.grantId===config.grantId&&
+            stored.cloudRequestKey===rowKey(r)&&canonical(row.runRef)===canonical(a.runRef),'E_PERMIT');
+          invariant(row.assignment.controlProtocol===2&&row.assignment.controlGeneration===a.controlGeneration&&
+            stored.cloudControlProtocol===2&&stored.cloudControlGeneration===a.controlGeneration,'E_CONTROL_PROTOCOL');
+          assertPermit(a.permit,config,row);
+          invariant(journal?.tag==='controller-start'&&journal.runId===stored.runId&&
+            nonempty(stored.requestDigest)&&journal.requestDigest===stored.requestDigest,'E_PERMIT');
+          invariant(['prepared','finished'].includes(row.state)&&row.permit==null&&!row.delivery&&!row.receipt&&
+            !row.startIntent&&!row.startTicket&&!stored.cloudStartTicketId&&stored.target===null&&stored.identity===null&&
+            stored.workerRetired===true&&stored.state!=='completed'&&isDurableCloudResult(row,stored,result),'E_PERMIT');
+          if(row.state!=='finished'||row.reason==null){
+            row.state='finished';row.reason??='E_PERMIT';await history.put(tx,row);
+          }
+          return null;
+        }
+        return {result:structuredClone(result),run:stored};
       });
       if(!projection||r.receipt||projection.run.retirementState!=='released')continue;
+      if(!a.runRef)continue;
+      // A lost ACK can surface after revocation. Verify the original disclosure
+      // even for older intents that only pinned visibility, then stop locally.
+      const aborted=r.delivery?.state==='aborted';
+      const full=aborted?r.delivery.visibility==='full':r.task.resultAllowed===true;
+      if(full||c.pairingId||r.permit)assertPermit(r.permit,c,r);
+      if(c.pairingId||Object.hasOwn(a,'permit')){
+        assertPermit(a.permit,c,r);
+        invariant(a.permit.permitId===r.permit?.permitId,'E_PERMIT');
+      }
+      if(aborted&&!a.receipt)continue;
+      // Legacy status-only results may omit the namespace.
+      if(full||projection.result.namespace!==undefined)invariant(isDurableCloudResult(r,projection.run,projection.result),'E_RESULT');
+      const result=projection.result,limited=full?{visibility:'full',runId:result.runId,resultId:result.resultId,revision:result.revision,state:result.state,sourceHash:r.runRef.sourceHash,retirementState:projection.run.retirementState,...(result.outcome?.valueWire!==undefined?{valueWire:result.outcome.valueWire}:{}),...(result.outcome?.error?{error:result.outcome.error}:{})}:{visibility:'status-only',state:['completed','failed','stopped','interrupted'].includes(result.state)?result.state:'interrupted',retirementState:'released'};
+      const body={assignmentId:r.assignment.assignmentId,receiptKey:r.runRef.resultId,runRef:r.runRef,result:limited,...requestBinding(r)};
+      const expectedDigest=await digestCloudReceipt(body);
+      if(a.receipt)invariant(nonempty(a.receipt.receiptId)&&a.receipt.digest===expectedDigest,'E_RECEIPT');
+      if(aborted){
+        const intent=r.delivery;
+        invariant(intent.receiptKey===body.receiptKey&&intent.grantId===r.grantId&&
+          intent.runRef&&canonical(intent.runRef)===canonical(r.runRef)&&intent.visibility===limited.visibility&&
+          (!Object.hasOwn(intent,'digest')||intent.digest===expectedDigest),'E_RECEIPT');
+        continue;
+      }
       for(const origin of r.task.manifest.siteOrigins)await requireGrant(api,origin);
       const allowed=await transaction('readwrite',async tx=>{
         const row=await tx.get(KV,rowKey(r)),config=await tx.get(KV,CONFIG),stored=await tx.get('runs',r.runId),
@@ -911,12 +1130,16 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
         await assertRunTaskAuthorization(tx,stored);
         // A status-only receipt is required even if body delivery was never
         // approved. The durable intent cannot grant access to page content.
-        if(!current()||stored.resultDeliveryRevoked||!config?.enabled||config.grantId!==r.grantId||!row?.task||canonical(row.runRef)!==canonical(r.runRef))return false;
-        row.delivery={state:'pending',receiptKey:r.runRef.resultId,grantId:r.grantId,runRef:r.runRef,
-          // Pin the intended disclosure scope before any asynchronous boundary.
-          // Revocation of a pending FULL intent must ABORT, not downgrade and
-          // silently submit a different receipt after consent disappears.
-          visibility:row.task.resultAllowed===true&&approved?.resultAllowed===true?'full':'status-only'};
+        if(!current()||row?.state==='OUTCOME_UNKNOWN'||stored.resultDeliveryRevoked||!config?.enabled||config.grantId!==r.grantId||!row?.task||canonical(row.runRef)!==canonical(r.runRef))return false;
+        if(row.receipt||row.delivery?.state==='aborted'||!samePairing(row,config))return false;
+        if(full&&(row.task.resultAllowed!==true||approved?.resultAllowed!==true))return false;
+        // Bind retries to the first disclosure before yielding to transport.
+        const intent={receiptKey:r.runRef.resultId,grantId:r.grantId,runRef:r.runRef,
+          visibility:limited.visibility,digest:expectedDigest};
+        for(const [key,value] of Object.entries(intent)){
+          if(row.delivery&&Object.hasOwn(row.delivery,key))invariant(canonical(row.delivery[key])===canonical(value),'E_RECEIPT');
+        }
+        row.delivery={state:'pending',...intent};
         await history.put(tx,row);return true;
       });if(!allowed||!current())continue;
       // The durable delivery intent is not permission to send after an asynchronous
@@ -924,26 +1147,19 @@ export function createCloudService({storage,api,clock={now:()=>Date.now()},asser
       for(const origin of r.task.manifest.siteOrigins)await requireGrant(api,origin);
       const stillAllowed=await transaction('readonly',async tx=>{
         const config=await tx.get(KV,CONFIG),stored=await tx.get('runs',r.runId),row=await tx.get(KV,rowKey(r)),approved=config?.tasks?.find(t=>t.taskId===row?.task?.taskId&&t.version===row.task.version&&t.manifestHash===row.task.manifestHash&&t.contentHash===row.task.contentHash);
-        if(!current()||!config?.enabled||config.revokedAt||config.grantId!==r.grantId||stored?.resultDeliveryRevoked||!row?.task||canonical(row.runRef)!==canonical(r.runRef))return null;
+        if(!current()||row?.state==='OUTCOME_UNKNOWN'||!config?.enabled||config.revokedAt||config.grantId!==r.grantId||stored?.resultDeliveryRevoked||!row?.task||canonical(row.runRef)!==canonical(r.runRef))return null;
         await assertRunTaskAuthorization(tx,stored);
-        // An initially status-only run still delivers status. But revoking an
-        // original full-output intent before upload fences the entire send.
-        const disclosure=row.delivery?.visibility??
-          (row.task.resultAllowed===true&&approved?.resultAllowed===true?'full':'status-only');
-        if(disclosure==='full'&&(row.task.resultAllowed!==true||approved?.resultAllowed!==true))return null;
-        return {resultAllowed:disclosure==='full'};
+        if(row.receipt||row.delivery?.state!=='pending'||row.delivery.digest!==expectedDigest||!samePairing(row,config))return false;
+        if(full&&(row.task.resultAllowed!==true||approved?.resultAllowed!==true))return false;
+        return true;
       });if(!stillAllowed||!current())continue;
-      const result=projection.result,limited=stillAllowed.resultAllowed===true?{visibility:'full',runId:result.runId,resultId:result.resultId,revision:result.revision,state:result.state,sourceHash:r.runRef.sourceHash,retirementState:projection.run.retirementState,...(result.outcome?.valueWire!==undefined?{valueWire:result.outcome.valueWire}:{}),...(result.outcome?.error?{error:result.outcome.error}:{})}:{visibility:'status-only',state:['completed','failed','stopped','interrupted'].includes(result.state)?result.state:'interrupted',retirementState:'released'};
-      const body={assignmentId:r.assignment.assignmentId,receiptKey:r.runRef.resultId,runRef:r.runRef,result:limited,...requestBinding(r)};
       const receipt=await post(c,'receipt',body,{isCurrent:current});
-      // Hash after submission so digest work adds no gap after the final
-      // disclosure authorization check. Confirmation still rechecks authority.
-      const expectedDigest=await digestCloudReceipt(body);
       invariant(nonempty(receipt?.receiptId)&&receipt.digest===expectedDigest,'E_RECEIPT');
       await transaction('readwrite',async tx=>{
         const row=await tx.get(KV,rowKey(r)),config=await tx.get(KV,CONFIG),stored=await tx.get('runs',r.runId),approved=config?.tasks?.find(t=>t.taskId===row?.task?.taskId&&t.version===row.task.version&&t.manifestHash===row.task.manifestHash&&t.contentHash===row.task.contentHash);
-        if(!current()||!config?.enabled||config.grantId!==r.grantId||stored?.resultDeliveryRevoked||!row?.task||canonical(row.runRef)!==canonical(r.runRef)||
+        if(!current()||row?.state==='OUTCOME_UNKNOWN'||!config?.enabled||config.grantId!==r.grantId||stored?.resultDeliveryRevoked||!row?.task||canonical(row.runRef)!==canonical(r.runRef)||
           (limited.visibility==='full'&&(row.task.resultAllowed!==true||approved?.resultAllowed!==true)))return;
+        if(row.receipt||row.delivery?.state!=='pending'||row.delivery.digest!==expectedDigest||!samePairing(row,config))return;
         await assertRunTaskAuthorization(tx,stored);row.receipt=receipt;row.delivery.state='confirmed';row.state='finished';await history.put(tx,row);
       });
     }

@@ -10,10 +10,12 @@ const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&
   Object.keys(value).sort().join(',')===[...keys].sort().join(',');
 const submitted=(row,operations)=>row.consumedAt!==null||Boolean(operations[row.operationId]);
 
-export async function hasMarketPanelContext(api,windowId){
+export async function hasMarketPanelContext(api,windowId,{allowUnassociated=false}={}){
   try{
-    const contexts=await api.runtime.getContexts({contextTypes:['SIDE_PANEL'],windowIds:[windowId]});
-    return contexts.some(context=>context.contextType==='SIDE_PANEL'&&context.windowId===windowId&&
+    const contexts=await api.runtime.getContexts({contextTypes:['SIDE_PANEL'],
+      ...(allowUnassociated?{}:{windowIds:[windowId]})});
+    return contexts.some(context=>context.contextType==='SIDE_PANEL'&&
+      (context.windowId===windowId||allowUnassociated&&context.windowId===-1)&&
       marketPanelDocumentURL(api.runtime.getURL('sidepanel.html'),context.documentUrl)&&context.frameId===0&&!context.incognito&&
       typeof context.documentId==='string'&&MARKET_DOCUMENT_ID.test(context.documentId));
   }catch{return false;}

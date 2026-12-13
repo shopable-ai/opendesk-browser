@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import {transact} from '../../../src/platform/storage/idb.js';
 import {createIssueWorkflowAuthority, issueWorkflowScope} from '../trusted/issue-workflow-authorization.js';
 import {createSerialTwoStepRun} from '../trusted/serial-two-step-run.js';
+import {bindReleasedRecord} from '../trusted/task-records.js';
+import {CHATGPT_TASK_PROFILE} from '../../../src/page-events/web-task-contract.js';
 
 const sha = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 
@@ -97,6 +99,38 @@ function createIdbBackedStorage(storesMap = new Map([['frameworkKV', new Map()]]
     }
   };
 }
+
+test('released references roll back with the journal and never resolve a mismatched Result', async () => {
+  const storage = createIdbBackedStorage();
+  const requestId = crypto.randomUUID(), jobId = crypto.randomUUID();
+  const run = {requestId, runId: crypto.randomUUID(), resultId: crypto.randomUUID(),
+    retirementState: 'released', state: 'completed', hostDocumentId: 'runner'};
+  const row = {jobId, consumerId: 'webflow', subscriptionEpoch: crypto.randomUUID(),
+    intentProtocol: 'webflow.task.intent.v2', site: CHATGPT_TASK_PROFILE, scope: {returnMode: 'none'},
+    webHostDocumentId: run.hostDocumentId, webDelivery: 'not-required',
+    webObservation: {runId: run.runId, resultId: run.resultId, execution: run.state, release: 'released'}};
+  const binding = {runtimeId: 'extension', storage, row, requestId, run, assertCurrent() {}};
+  const publish = await bindReleasedRecord({...binding, kind: 'fact'});
+  const commit = work => storage.transaction(['commandJournal', 'frameworkKV'], 'readwrite', async tx => {
+    await publish(tx, row);
+    await work(tx);
+  });
+  const failure = Error('journal failed');
+  await assert.rejects(commit(() => { throw failure; }), error => error.cause === failure);
+  assert.equal(storage.storesMap.get('frameworkKV').size, 0);
+  await commit(tx => tx.put('commandJournal', row, requestId));
+  const query = () => bindReleasedRecord({...binding, kind: 'query'});
+  const writes = storage.puts.length;
+  const refs = {jobId, requestId, runId: run.runId, resultId: run.resultId};
+  assert.deepEqual(await query(), refs);
+  assert.equal(storage.puts.length, writes);
+  const wrongId = crypto.randomUUID();
+  row.webObservation.resultId = wrongId;
+  await assert.rejects(query(), {code: 'E_FACT_CONFLICT'});
+  row.webObservation.resultId = run.resultId;
+  storage.storesMap.get('frameworkKV').set('webflow:released:' + jobId, {...refs, resultId: wrongId});
+  await assert.rejects(query(), {code: 'E_FACT_CONFLICT'});
+});
 
 test('createIssueWorkflowAuthority persists under real idb.js transact(store, value, key) signature', async () => {
   const storage = createIdbBackedStorage();

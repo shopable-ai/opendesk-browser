@@ -59,7 +59,8 @@ export function newChatDestination(pageHref,{projectHref=null,fromProjectPage=fa
 
 // A synchronous trusted click requests an independent tab/window; browser UI
 // decides the result. noopener deliberately provides no success handle.
-export function requestNewChat(win,destination,{mode=destination?.provider==='chatgpt'?'tab':'window'}={}){
+export function requestNewChat(win,destination,{mode}={}){
+  if(mode===undefined)mode=destination?.provider==='chatgpt'?'tab':'window';
   if(!destination||!['ordinary','project'].includes(destination.kind)||
      !['window','tab'].includes(mode)||typeof win?.open!=='function')return false;
   const expected=newChatDestination(destination.url);

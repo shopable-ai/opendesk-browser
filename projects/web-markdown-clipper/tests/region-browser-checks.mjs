@@ -73,7 +73,7 @@ function assertBand({box,band,mode,siteCanReadShadow,border,pointerEvents,hits,t
  assert.deepEqual(border,['2px','2px','2px','2px']);
  assert.equal(pointerEvents,'none');
  assert.ok(band.left>=box.left+2&&band.right<=box.right-2);
- assertBox(band,{left:band.left,top:box.top+2,width:82,height:box.height-4});
+ assertBox(band,{left:band.left,top:box.top+2,width:box.width<110?32:82,height:box.height-4});
  assert.deepEqual(hits,[true,true,true,true]);
  assert.equal(transparent,true);
 }
@@ -169,12 +169,42 @@ export async function runRegionBrowserChecks(page,{baseUrl='http://127.0.0.1:187
  }
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 
+ const startKeyboard=async()=>{
+  await page.evaluate(()=>{window.scrollTo(0,0);document.querySelector('#start').focus({preventScroll:true});});
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>!!document.querySelector('[data-opendesk-clip-root]'));
+  await focusNeutral(page);
+ };
+ await startKeyboard();
+ await page.keyboard.press('ArrowRight');
+ assertBox((await geometry(page)).box,await visibleRect(page,'#reply-a h1'));
+ await page.keyboard.press('ArrowRight');
+ assertBox((await geometry(page)).box,await visibleRect(page,'#short-title'));
+ await page.keyboard.press('ArrowLeft');
+ assertBox((await geometry(page)).box,await visibleRect(page,'#reply-a h1'));
+ await page.keyboard.press('Enter');
+ const keyboardReplace=await done();
+ assert.equal(keyboardReplace.result.append,false);
+ assert.equal(keyboardReplace.result.markdown,'# 目标回答 A\n');
+ record({id:'keyboard-only-arrows-and-enter-replace',status:'PASS'});
+
+ await startKeyboard();
+ await page.keyboard.press('ArrowRight');
+ await page.keyboard.press('ArrowRight');
+ assert.ok((await geometry(page)).box.width<82);
+ await page.keyboard.press('Shift+Enter');
+ const keyboardAppend=await done();
+ assert.equal(keyboardAppend.selected,'short-title');
+ assert.equal(keyboardAppend.result.append,true);
+ assert.equal(keyboardAppend.result.markdown,'## 短题\n');
+ record({id:'keyboard-only-shift-enter-appends-narrow-heading',status:'PASS'});
+
  await page.evaluate(()=>regionTest.showEdges(true));
  for(const [hit,selected] of [['#edge-left','#edge-left'],['#edge-right','#edge-right'],['#edge-crop-hit','#edge-crop'],['#edge-exact','#edge-exact']]){
   await start();await move(hit);
   const region=await visibleRect(page,selected);
   const hovered=await visibleRect(page,hit);
-  if(hit!==selected){assert.ok(hovered.rawWidth>=86);assert.ok(hovered.width<86);}
+  if(hit!==selected){assert.ok(hovered.rawWidth>=82);assert.ok(hovered.width<82);}
   const g=await geometry(page);
   assertBox(g.box,region);assertBand(g);
   await appendBand(page);
@@ -182,6 +212,16 @@ export async function runRegionBrowserChecks(page,{baseUrl='http://127.0.0.1:187
   assert.equal(s.selected,selected.slice(1));assert.equal(s.result.append,true);
   record({id:selected.slice(1),status:'PASS',rawHitWidth:hovered.rawWidth,visibleHitWidth:hovered.width,outlineWidth:g.box.width,bandWidth:g.band.width});
  }
+
+ for(const [width,bandWidth] of [[109,32],[110,82]]){
+  await page.evaluate(width=>{document.querySelector('#edge-exact').style.width=width+'px';},width);
+  await start();await move('#edge-exact');
+  const g=await geometry(page);
+  assert.equal(g.box.width,width);assert.equal(g.band.width,bandWidth);assertBand(g);
+  await cancel();
+  record({id:'append-band-at-'+width+'px',status:'PASS',bandWidth});
+ }
+ await page.evaluate(()=>document.querySelector('#edge-exact').style.removeProperty('width'));
 
  await start();await move('#edge-no-fit');
  const noFit=await geometry(page);
@@ -191,17 +231,26 @@ export async function runRegionBrowserChecks(page,{baseUrl='http://127.0.0.1:187
  assert.equal((await done()).selected,'edge-no-fit');
  record({id:'no-fitting-ancestor-still-keyboard-selectable',status:'PASS'});
 
- await start();
- const [edgeX,edgeY]=await point(page,'#edge-minimum');
- await page.cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:edgeX,y:edgeY});
+ await start();await move('#edge-minimum');
  const minimum=await geometry(page);
- assert.equal(minimum.box.width,82);assert.equal(minimum.band.width,82);
- assert.equal(minimum.band.left,minimum.box.left);assert.equal(minimum.band.right,minimum.box.right);
- for(const type of ['mousePressed','mouseReleased'])
-  await page.cdp('Input.dispatchMouseEvent',{type,x:edgeX,y:edgeY,button:'left',clickCount:1});
- assert.equal((await done()).selected,'edge-minimum');
+ assert.equal(minimum.box.width,82);assert.equal(minimum.band.width,32);assertBand(minimum);
+ await appendBand(page);
+ const minimumAppend=await done();
+ assert.equal(minimumAppend.selected,'edge-minimum');assert.equal(minimumAppend.result.append,true);
+ record({id:'minimum-82px-region-still-appendable',status:'PASS',bandWidth:minimum.band.width});
+
+ await start();await move('#edge-minimum');
+ const {box,band}=await geometry(page);
+ const edgeX=band.left-box.left>box.right-band.right?box.left+8:box.right-8;
+ await page.evaluate(()=>document.querySelector('#edge-minimum').addEventListener('click',event=>{
+  regionTest.events.push({id:event.target.id,type:event.type,isTrusted:event.isTrusted,defaultPrevented:event.defaultPrevented});
+ },{once:true}));
+ await clickAt(page,[edgeX,box.y+box.height/2]);
+ const minimumReplace=await done();
+ assert.equal(minimumReplace.selected,'edge-minimum');assert.equal(minimumReplace.result.append,false);
+ assert.deepEqual(minimumReplace.events,[{id:'edge-minimum',type:'click',isTrusted:true,defaultPrevented:false}]);
  await page.evaluate(()=>regionTest.showEdges(false));
- record({id:'minimum-82px-region-still-appendable',status:'PASS'});
+ record({id:'minimum-82px-region-keeps-ordinary-click',status:'PASS'});
 
  for(const [target,selected,pattern] of [
   ['#short-title','reply-a',/^# 目标回答 A/],['#tiny','nested-paragraph',/^短句/],
@@ -219,16 +268,29 @@ export async function runRegionBrowserChecks(page,{baseUrl='http://127.0.0.1:187
 
  for(const key of ['Enter','Space']){
   await start();await move('#lead');
-  await page.evaluate(()=>document.querySelector('#private-input').focus({preventScroll:true}));
-  await page.keyboard.press('Tab');
-  const focused=await page.evaluate(()=>{
+  const fixtureTocWasInert=await page.evaluate(()=>{
+   const toc=document.querySelector('[data-opendesk-toc-root]');
+   const wasInert=toc?.inert??null;
+   if(toc)toc.inert=true; // Isolate the fixture's tab order from the installed reading TOC.
+   document.querySelector('#private-input').focus({preventScroll:true});
+   return wasInert;
+  });
+  const hasAppendFocus=()=>page.evaluate(()=>{
    const host=document.querySelector('[data-opendesk-clip-root]');
    const button=regionTest.shadow(host).activeElement;
    return document.activeElement===host&&button?.tagName==='BUTTON'&&button.matches(':focus-visible')&&
     getComputedStyle(button).backgroundColor==='rgba(18, 107, 158, 0.96)';
   });
-  assert.equal(focused,true,'Tab reaches the shadow append button');
-  await page.keyboard.press(key);
+  try{
+   await page.keyboard.press('Tab');
+   assert.equal(await hasAppendFocus(),true,'Tab reaches the shadow append button');
+   await page.keyboard.press(key);
+  }finally{
+   if(fixtureTocWasInert!==null)await page.evaluate(inert=>{
+    const toc=document.querySelector('[data-opendesk-toc-root]');
+    if(toc)toc.inert=inert;
+   },fixtureTocWasInert);
+  }
   const s=await done();assert.equal(s.selected,'lead');assert.equal(s.result.append,true);
   record({id:'tab-then-'+key.toLowerCase()+'-appends',status:'PASS'});
  }
@@ -273,6 +335,18 @@ export async function runRegionBrowserChecks(page,{baseUrl='http://127.0.0.1:187
 
  const siteEvent=(state,id,type)=>assert.ok(state.events.some(event=>
   event.id===id&&event.type===type&&event.isTrusted&&!event.defaultPrevented),id+' received '+type);
+ await start();await move('#lead');
+ await page.evaluate(()=>{
+  const input=document.querySelector('#website-input');
+  input.value='abc';input.focus({preventScroll:true});input.setSelectionRange(1,1);
+ });
+ const caret=()=>page.evaluate(()=>document.querySelector('#website-input').selectionStart);
+ await page.keyboard.press('ArrowRight');assert.equal(await caret(),2);
+ await page.keyboard.press('ArrowLeft');assert.equal(await caret(),1);
+ assert.equal((await state()).result,null);await cancel();
+ await page.evaluate(()=>{document.querySelector('#website-input').value='';});
+ record({id:'focused-input-keeps-native-horizontal-arrows',status:'PASS'});
+
  await start();await move('#lead');
  await page.evaluate(()=>document.querySelector('#website-switch').focus({preventScroll:true}));
  await page.keyboard.press('Space');

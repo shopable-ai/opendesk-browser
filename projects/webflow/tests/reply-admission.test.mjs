@@ -18,6 +18,24 @@ const intent={protocol:'webflow.task.intent.v1',candidateId:'webflow-final-candi
   targetUrl:scope.targetUrl,args:scope.args};
 const readOptions={taskIntent:true,requireComplete:true,protocols:['webflow.task.intent.v1']};
 
+test('owned conversation progress requires one anchored pair and never returns reply content',async()=>{
+  const h=harness();
+  const inspect=()=>readChatGPTEdit(h.api,source,undefined,{identityOnly:true,submissionProgress:true});
+  h.$('main').html('<div data-message-author-role="user" data-message-id="official-user-0001">核对</div>');
+  assert.equal((await inspect()).targetStage,'submitted');
+  h.$('main').append('<div data-message-author-role="assistant" data-message-id="official-answer-0001" data-is-streaming="true">PRIVATE</div>');
+  assert.equal((await inspect()).targetStage,'generating');
+  const answer=h.$('[data-message-author-role="assistant"]');
+  answer.removeAttr('data-is-streaming');
+  assert.notEqual((await inspect()).targetStage,'reply-observed');
+  answer.attr('data-talvt-turn-state','complete');
+  const observed=await inspect();
+  assert.equal(observed.targetStage,'reply-observed');
+  assert.doesNotMatch(JSON.stringify(observed),/PRIVATE/);
+  h.$('main').append('<div data-message-author-role="assistant">more</div>');
+  await assert.rejects(inspect(),{code:'E_CHAT_PROGRESS'});
+});
+
 test('R11 trusted candidate reader returns only the unique actual latest user official ID',async()=>{
   const h=harness(),user=h.$('[data-message-author-role="user"]');
   const read=()=>readChatGPTEdit(h.api,source,undefined,{...readOptions,readUserMessage:true});

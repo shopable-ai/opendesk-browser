@@ -40,7 +40,16 @@ function originalADispatchBinding(row){
 
 // A draft is not a sent message, even if the user later sends identical text.
 export function originalAReadbackRequest(row){
-  return row?.scope?.returnMode==='draft'?null:originalADispatchBinding(row);
+  if(row?.scope?.returnMode==='draft')return null;
+  // A later manual message with identical bytes cannot prove a bridge submit.
+  if(row?.webDeliveryStages&&!hasOriginalASubmit(row))return null;
+  return originalADispatchBinding(row);
+}
+
+function hasOriginalASubmit(row){
+  const stages=row.webDeliveryStages;
+  return Number.isFinite(stages.writeAt)&&Number.isFinite(stages.readbackAt)&&
+    Number.isFinite(stages.submitAt)&&stages.readbackSha256===row.webDispatchIntent?.contentSha256;
 }
 
 export function originalADispatchIntent(row,requestId,durable,contentSha256){
@@ -61,6 +70,8 @@ export function assertOriginalADispatchIntent(row,requestId,state,intent){
 }
 
 export function assertOriginalAReceipt(row,requestId,{runId,resultId,messageId,contentSha256}){
+  if(row.webDeliveryStages&&!hasOriginalASubmit(row))
+    throw Object.assign(new Error('原交付缺少提交围栏'),{code:'E_CHAT_DELIVERY_PROOF'});
   if(row.scope?.returnMode==='draft'||typeof messageId!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/u.test(messageId)||
     row.webDispatchIntent?.runId!==runId||row.webDispatchIntent?.resultId!==resultId||
     row.webDispatchIntent?.contentSha256!==contentSha256||messageId===row.originalAAnchorMessageId||
@@ -70,6 +81,7 @@ export function assertOriginalAReceipt(row,requestId,{runId,resultId,messageId,c
 
 export function originalAReceiptConfirmed(row){
   const proof=row.webObservation,intent=row.webDispatchIntent;
+  if(row.webDeliveryStages&&(!hasOriginalASubmit(row)||!Number.isFinite(row.webDeliveryStages.confirmedAt)))return false;
   return typeof proof?.messageId==='string'&&/^[A-Za-z0-9._:-]{8,128}$/u.test(proof.messageId)&&
     typeof intent?.contentSha256==='string'&&/^[a-f0-9]{64}$/u.test(intent.contentSha256)&&
     proof.contentSha256===intent.contentSha256&&proof.runId===intent.runId&&proof.resultId===intent.resultId;

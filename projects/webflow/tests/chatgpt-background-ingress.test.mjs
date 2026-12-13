@@ -6,17 +6,19 @@ import {createIssueWorkflowAuthorizationHost} from '../trusted/issue-workflow-au
 import {createChatGPTTriggerObservations,createWebFlowDiagnosticsHost} from '../trusted/chatgpt-trigger-diagnostics.js';
 import {createChatGPTBridgeTriggerLedger,CHATGPT_BRIDGE_LEDGER_KEY,CHATGPT_BRIDGE_PROTOCOL}
   from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
-import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
+import {CHATGPT_TASK_PROFILE,WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {encodeValue} from '../../../src/platform/page-port/codec.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
 import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
-import {SIDEBAR_TOOL_ENABLE_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
+import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
 import {WEBFLOW_AUTO_GRANTS_KEY} from '../src/auto-grants.js';
 import {requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}
   from '../trusted/chatgpt-result-adapter.js';
 const originalAProofPolicy=Object.freeze({requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt});
 const strictVersions=['0.2.0','0.2.1','0.2.2'];
+const accountIdentity=['fixture-account-0001',null];
+const accountScope=await digestUtf8(JSON.stringify(accountIdentity));
 const webflowApp=JSON.parse(await readFile(new URL('../webflow.opendesk-tool.json',import.meta.url),'utf8'));
 const strictManifests=Object.fromEntries(await Promise.all([...strictVersions,'0.2.3'].map(async version=>[
   version,JSON.parse(await readFile(new URL(`../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.${version}.opendesk-task.json`,import.meta.url),'utf8')).manifest
@@ -34,6 +36,9 @@ function strictAFixture(returnMode,releaseVersion=version,{send=true}={}){
   const h=fixture({taskScope});
   h.state.manifest=strictManifests[releaseVersion];
   h.state.officialUserMessageId='official-source-a-0001';
+  h.state.officialAssistantMessageId='official-assistant-0001';
+  h.state.accountScope=accountScope;
+  h.state.accountIdentity=accountIdentity;
   const conversationId='6af1df79-ab04-83e8-8e06-db19beebafab';
   h.state.resultValue={kind:'chatgpt.conversation.create.result',version:2,status:'reply-complete',
     send:true,messageConfirmed:true,conversationId,conversationUrl:'https://chatgpt.com/c/'+conversationId,
@@ -94,6 +99,24 @@ if(version==='0.2.2')test('R12.1 explicit send retains exact official A receipt 
   assert.equal(h.sent.find(m=>m.message.kind==='deliver').message.returnMode,'send');
   assert.equal(h.runs.length,1);
 });
+if(version==='0.2.2')test('R10 late A ACK cannot supersede a failed original-message read after restart',async()=>{
+  const h=strictAFixture('send');h.state.v2=true;
+  const row=await h.completed();
+  const reply=h.state.deliveryReplyFactory;
+  h.state.deliveryReplyFactory=async message=>{
+    h.restart();
+    h.state.readAError=Error('unconfirmed');
+    await h.handle('reconcile');
+    return reply(message);
+  };
+  await assert.rejects(h.handle('settle',{requestId:row.requestId}),{code:'E_BRIDGE_REPLAY'});
+  const unknown=await h.ledger.inspectWebTask(row.requestId);
+  assert.equal(unknown.webObservation.delivery,'unknown');
+  assert.equal(unknown.webDeliveryStages.confirmedAt,undefined);
+  h.state.readAError=null;
+  assert.equal((await h.handle('settle',{requestId:row.requestId})).delivery,'confirmed');
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,1);
+});
 if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12 ${noReturnVersion} no-return settles original B after A closes, without dispatch or replay`,async()=>{
   const h=strictAFixture('none',noReturnVersion);h.state.v2=true;
   const row=await h.completed();
@@ -153,6 +176,39 @@ if(version==='0.2.2')for(const noReturnVersion of ['0.2.2','0.2.3'])test(`R12.1 
   const receipt=(await h.handle('history',{},h.panel))[0].receipt;
   assert.equal(receipt.persistence,'not-available');assert.equal(receipt.value,undefined);
   assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
+});
+if(version==='0.2.2')test('revoked site access fences publication but permits metadata settlement of a released Run',async()=>{
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;
+  h.values[TOOL_REVOCATION_EPOCHS_STORE]={webflow:crypto.randomUUID()};
+  const {requestId}=await h.completed();
+  h.state.permissionDenied=true;
+  const settled=await h.handle('settle',{requestId});
+  assert.equal(settled.delivery,'not-required');
+  assert.deepEqual(await h.handle('settle',{requestId}),settled);
+  const row=await h.ledger.inspectWebTask(requestId);
+  assert.equal(row.webObservation.resultId,'result-0001');
+  assert.equal(row.releasedFact,undefined);
+  await assert.rejects(h.handle('query',{requestId},h.page),{code:'E_WEB_TASK_SOURCE'});
+  const [entry]=await h.handle('history',{source},h.panel);
+  assert.equal(entry.receipt.persistence,'not-available');
+  assert.equal(entry.receipt.value,undefined);
+  assert.equal(h.runs.length,1);
+  assert.equal(h.sent.filter(m=>m.message.kind==='deliver').length,0);
+});
+if(version==='0.2.2')test('reinstall between release and history blocks the prior subscription in both readers',async()=>{
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;
+  h.values[TOOL_REVOCATION_EPOCHS_STORE]={webflow:crypto.randomUUID()};
+  const {requestId}=await h.completed();
+  await h.handle('settle',{requestId});
+  h.restart();
+  assert.equal((await h.handle('query',{requestId},h.page)).resultId,'result-0001');
+  h.values[TOOL_REVOCATION_EPOCHS_STORE]={webflow:crypto.randomUUID()};
+  await assert.rejects(h.handle('query',{requestId},h.page),{code:'E_WEB_TASK_REVOKED'});
+  const [entry]=await h.handle('history',{source},h.panel);
+  assert.equal(entry.receipt.persistence,'not-available');
+  assert.equal(entry.receipt.value,undefined);
+  assert.equal(entry.jobId,undefined);
+  assert.equal(h.runs.length,1);
 });
 if(version==='0.2.2')test('R1.1 no-return settlement query follows the live ChatGPT route in the original document',async()=>{
   const h=strictAFixture('none','0.2.3');h.state.v2=true;
@@ -248,6 +304,25 @@ if(version==='0.2.2')test('V2 Worker admits with no Side Panel, then submits its
   assert.equal(h.sent.filter(m=>['deliver','workflow-read-a'].includes(m.message.kind)).length,0);
 });
 
+if(version==='0.2.2')test('expired once review keeps its status after reopen without disclosing the card or prompt',async()=>{
+  const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
+  const {requestId}=await h.admit();
+  const row=await h.ledger.inspectWebTask(requestId);
+  const history=()=>h.handle('history',{sourceUrl:source.url,reviewSource:source},h.panel);
+  h.state.now=row.expiresAt-1;
+  assert.equal((await history())[0].reviewExpiresAt,row.expiresAt);
+  h.state.now=row.expiresAt;
+  h.restart();
+  const [expired]=await history();
+  assert.equal(expired.reviewExpiresAt,row.expiresAt);
+  assert.equal(expired.draftOnceReview,undefined);
+  assert.equal(expired.scope.args,undefined);
+  assert.equal(expired.candidate,undefined);
+  assert.equal((await h.handle('history',{sourceUrl:source.url},h.panel))[0].reviewExpiresAt,undefined);
+  await assert.rejects(h.handle('approve-draft-once',{source,requestId,cardRevision:row.cardRevision},h.panel));
+  assert.equal(h.state.ensures,0);
+});
+
 if(version==='0.2.2')test('V2 draft-once reaches the original runner only after receipt by the original document',async()=>{
   const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
   const pending=await h.admit(),{requestId}=pending;
@@ -256,11 +331,16 @@ if(version==='0.2.2')test('V2 draft-once reaches the original runner only after 
   assert.ok(cardRevision);
   const settings=h.values[WEBFLOW_AUTO_GRANTS_KEY];
   const [record]=await h.handle('history',{sourceUrl:source.url,reviewSource:source},h.panel);
+  assert.ok(row.jobId);
+  assert.equal(pending.jobId,row.jobId);
+  assert.equal(record.jobId,row.jobId);
   assert.deepEqual(record.draftOnceReview,{cardRevision,expiresAt:row.expiresAt,
     candidateId:row.candidate.candidateId,prompt:row.scope.args.prompt});
+  h.state.currentDocumentId='other-doc';
   const [otherDocument]=await h.handle('history',{sourceUrl:source.url,
     reviewSource:{...source,documentId:'other-doc'}},h.panel);
   assert.equal(otherDocument.draftOnceReview,undefined);
+  h.state.currentDocumentId=source.documentId;
   await assert.rejects(h.ready(pending),{code:'E_WEBFLOW_V2_DENIED'});
   assert.equal(h.state.ensures,0);
   let handoff;
@@ -289,6 +369,21 @@ if(version==='0.2.2')test('V2 draft-once reaches the original runner only after 
   assert.equal(h.runs.length,0,'arming and claiming do not submit a Controller Run');
 });
 
+if(version==='0.2.2')test('UI12 revoking a received handoff before claim proves no Controller started',async()=>{
+  const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
+  const pending=await h.admit(),{requestId}=pending;
+  const {cardRevision}=await h.ledger.inspectWebTask(requestId);
+  h.state.onDraftHandoff=async message=>({ok:true,data:await h.ready(pending,message.handoffKey)});
+  await h.handle('approve-draft-once',{source,requestId,cardRevision},h.panel);
+  await h.ledger.revokeRequest({source,requestId});
+  h.restart();
+  assert.equal(await h.handle('claim'),null);
+  const [record]=await h.handle('history',{source},h.panel);
+  assert.equal(record.receipt.execution,'not-started');
+  assert.equal(record.receipt.release,'not-started');
+  assert.equal(h.runs.length,0);
+});
+
 if(version==='0.2.2')test('V2 draft-once cancellation or lost handoff ACK cannot dispatch again',async()=>{
   for(const cancel of [true,false]){
     const h=strictAFixture('none','0.2.3',{send:false});h.state.v2=true;
@@ -310,6 +405,21 @@ if(version==='0.2.2')test('V2 draft-once cancellation or lost handoff ACK cannot
     assert.equal(h.state.ensures,0);
     assert.equal(h.runs.length,0);
   }
+});
+
+if(version==='0.2.2')test('account change during a history snapshot drops the entire row before disclosure',async()=>{
+  const h=strictAFixture('none','0.2.3');h.state.v2=true;
+  const {requestId}=await h.completed();
+  await h.handle('settle',{requestId});
+  h.state.onSnapshot=()=>{h.state.accountIdentity=['other-account',null];};
+  assert.deepEqual(await h.handle('history',{source},h.panel),[]);
+  assert.deepEqual(h.state.accountIdentity,['other-account',null]);
+  h.state.accountIdentity=null;
+  h.state.onSnapshot=()=>assert.fail('account witness must precede the Result read');
+  assert.deepEqual(await h.handle('history',{source},h.panel),[]);
+  h.state.accountIdentity=accountIdentity;
+  h.state.onSnapshot=null;
+  assert.equal((await h.handle('history',{source},h.panel))[0].requestId,requestId);
 });
 
 if(version==='0.2.2')test('V2 close-only history stops disclosing the original Result at its body deadline',async()=>{
@@ -378,6 +488,29 @@ if(version==='0.2.2')test('Developer simulation shares V2 parsing and exact matc
   await assert.rejects(preview(raw),{code:'E_WEBFLOW_DEVELOPER_REQUIRED'});
   assert.equal(h.values[CHATGPT_BRIDGE_LEDGER_KEY],undefined);
   assert.equal(h.replyChecks,0);assert.equal(h.runs.length,0);assert.equal(h.state.ensures,0);assert.deepEqual(h.sent,[]);
+});
+
+if(version==='0.2.2')test('UI12 a terminal Controller cannot prove a pending page effect was cancelled',async()=>{
+  for(const state of ['failed','stopped']){
+    const h=strictAFixture('none','0.2.3');h.state.v2=true;
+    const {requestId}=await h.completed();
+    Object.assign(h.runs[0],{state,outcomeUncertain:true});
+    Object.assign(h.results[0],{state,outcome:{ok:false,error:{code:'E_CANCELLED',message:'Stopped'}}});
+    await assert.rejects(h.handle('settle',{requestId}),{code:'E_BRIDGE_OUTCOME_UNKNOWN'});
+    h.restart();
+    const query=await h.handle('query',{requestId},h.page);
+    assert.equal(query.state,'UNKNOWN');
+    assert.equal(query.runId,h.runs[0].runId);
+    const [record]=await h.handle('history',{source},h.panel);
+    assert.equal(record.receipt.execution,'unknown');
+    assert.equal(record.receipt.delivery,'not-required');
+    assert.equal(record.receipt.runId,h.runs[0].runId);
+    assert.equal(record.receipt.resultId,h.runs[0].resultId);
+    assert.equal(record.receipt.release,'released');
+    assert.equal(record.receipt.value,undefined);
+    assert.equal((await h.ledger.inspectWebTask(requestId)).webDelivery,undefined);
+    assert.equal(await h.handle('claim'),null);
+  }
 });
 
 if(version==='0.2.2')test('R12 no-return failure cannot settle a denied or mismatched Durable Result',async()=>{
@@ -768,12 +901,26 @@ function fixture({taskScope=scope}={}){
           await state.onReadA?.(data,message);
           return state.readAReply??{ok:true,data};
         }
+        if(message.staged){
+          const revision=crypto.randomUUID(),contentSha256=await digestUtf8(message.text);
+          const check=stage=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'check-delivery',
+            requestId:message.requestId,runId:message.runId,resultId:message.resultId,mode:'auto',
+            returnMode:message.returnMode,revision,stage,contentSha256},page);
+          await check('write');
+          await check('readback');
+          if(message.returnMode==='send')await check('submit');
+        }
         if(state.deliveryError)throw Error('ACK lost');
         if(state.deliveryReply)return structuredClone(state.deliveryReply);
         if(state.deliveryReplyFactory)return state.deliveryReplyFactory(message);
         return {ok:true,data:{sent:true,userObserved:true,aiReplyObserved:true}};}},
+    scripting:{executeScript:async({target,world,args})=>{
+      assert.equal(world,'ISOLATED');
+      assert.equal(args[0].accountOnly,true);
+      return [{documentId:target.documentIds[0],frameId:0,result:{ok:true,url:source.url,accountIdentity:state.accountIdentity}}];
+    }},
     webNavigation:{onCommitted:event(),onHistoryStateUpdated:event(),onReferenceFragmentUpdated:event(),getFrame:async()=>({
-      documentId:state.documentChanged?'replacement-document':source.documentId,url:source.url,documentLifecycle:'active'})}};
+      documentId:state.documentChanged?'replacement-document':state.currentDocumentId??source.documentId,url:source.url,documentLifecycle:'active'})}};
   const newLedger=()=>createChatGPTBridgeTriggerLedger({storage,revocationStorage,originalAProofPolicy:state.originalAProofPolicy,clock,
     generateId:()=>`11111111-1111-4111-8111-${String(++serial).padStart(12,'0')}`});
   let ledger=newLedger();
@@ -791,7 +938,8 @@ function fixture({taskScope=scope}={}){
   const newIngress=()=>createWebTaskIngress({api,ledger,loadFoundation:async()=>broker,ensureRunner:async()=>{state.ensures++;},
     clock,
     verifyChatGPTCandidate:async()=>{replyChecks++;if(!state.replyValid)throw Object.assign(Error('reply changed'),{code:'E_BRIDGE_CONTEXT'});
-      return state.officialUserMessageId?{officialUserMessageId:state.officialUserMessageId}:{};},
+      return state.officialUserMessageId?{officialUserMessageId:state.officialUserMessageId,
+        officialAssistantMessageId:state.officialAssistantMessageId,accountScope:state.accountScope}:{};},
     verifyTaskScope:async()=>{taskChecks++;state.onTaskVerified?.();if(state.taskError)throw state.taskError;
       return {...(state.manifest??{title:'百度搜索',deadlineMs:30000}),installation:scope.installation};}});
   let ingress=newIngress();
@@ -815,12 +963,24 @@ function fixture({taskScope=scope}={}){
   };
   const admit=(candidateId='fresh-candidate',sender=page)=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'auto-task',persistentAuto:true,
     candidateText:JSON.stringify({protocol:state.v2?'webflow.task.intent.v2':'webflow.task.intent.v1',candidateId,
-      taskId:scope.taskId,args:scope.args,...(scope.returnMode!==undefined?{returnMode:scope.returnMode}:{}),...(state.v2?{}:{targetUrl:scope.targetUrl})}),
+      taskId:scope.taskId,args:scope.args,...(state.v2&&scope.taskId==='chatgpt.conversation.create'?
+        {returnMode:scope.returnMode??'send'}:{}),...(state.v2?{}:{targetUrl:scope.targetUrl})}),
     turnKey:'turn-new',answerKey:'answer-new'},sender);
   const ready=async (row,handoffKey)=>ingress.handleChatGPT({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'background-ready',requestId:row.requestId,
     ...(handoffKey===undefined?{}:{handoffKey})},page);
   const completed=async(candidateId='fresh-candidate',runId='run-one',resultId='result-one',{lostStartAck=false}={})=>{
-    const row=await admit(candidateId);
+    // R11 four-field requests predate mandatory explicit mode. Restore a
+    // pending original and exercise its real approval, claim and delivery.
+    let row;
+    if(state.v2&&scope.taskId==='chatgpt.conversation.create'&&scope.returnMode===undefined){
+      const requestId=crypto.randomUUID(),createdAt=clock();
+      const candidate={candidateId,turnKey:'turn-new',answerKey:'answer-new',text:JSON.stringify({
+        protocol:'webflow.task.intent.v2',candidateId,taskId:scope.taskId,args:scope.args})};
+      values[CHATGPT_BRIDGE_LEDGER_KEY]={[requestId]:{candidate,source,scope,createdAt,expiresAt:createdAt+600000,
+        site:CHATGPT_TASK_PROFILE,intentProtocol:'webflow.task.intent.v2',originalAAnchorMessageId:state.officialUserMessageId,
+        status:'prepared',pendingAuto:true,webReady:false}};
+      row={requestId};
+    }else row=await admit(candidateId);
     if(state.v2){
       const saved=await ledger.inspectWebTask(row.requestId);
       await ledger.approveV2Pending({source,requestId:row.requestId,candidate:saved.candidate,scope:saved.scope});
@@ -847,6 +1007,33 @@ function fixture({taskScope=scope}={}){
     get replyChecks(){return replyChecks;},get taskChecks(){return taskChecks;},
     approve:async()=>{await ledger.approveAuto(scope);await ledger.setAutoEnabled(true);}};
 }
+test('listener permission survives restart independently of grants and only a real panel may change it',async()=>{
+  const h=fixture();
+  const read=()=>h.handle('listening-read',{},h.panel);
+  const set=enabled=>h.handle('listening-set',{enabled},h.panel);
+  const lease=()=>h.handle('listening-lease',{},h.page);
+  assert.deepEqual(await read(),{enabled:true});
+  await assert.rejects(lease(),{code:'E_WEBFLOW_INSTALL_HISTORY_UNKNOWN'});
+  h.values[TOOL_REVOCATION_EPOCHS_STORE]={webflow:crypto.randomUUID()};
+  assert.ok((await lease()).expiresAt>Date.now());
+  await assert.rejects(h.handle('listening-set',{enabled:false},h.page));
+  await assert.rejects(set('false'));
+  await h.approve();
+  const grants=structuredClone(h.values[WEBFLOW_AUTO_GRANTS_KEY]);
+  assert.deepEqual(await set(false),{enabled:false});
+  h.restart();
+  assert.deepEqual(await read(),{enabled:false});
+  await assert.rejects(lease(),{code:'E_WEBFLOW_LISTENING_DISABLED'});
+  await assert.rejects(h.admit(),{code:'E_WEBFLOW_LISTENING_DISABLED'});
+  assert.equal(h.runs.length,0);
+  await set(true);
+  assert.deepEqual(h.values[WEBFLOW_AUTO_GRANTS_KEY],grants);
+  h.state.permissionDenied=true;
+  await assert.rejects(lease(),{code:'E_WEB_TASK_SOURCE'});
+  h.state.permissionDenied=false;
+  h.values[SIDEBAR_TOOL_ENABLE_STORE]={webflow:false};
+  await assert.rejects(lease(),{code:'E_TOOL_DISABLED'});
+});
 test('original SW grants fixed Issue workflow once and recovers the same scope after restart',async()=>{
  const h=fixture();
  const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>

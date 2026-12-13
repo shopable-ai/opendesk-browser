@@ -1,9 +1,9 @@
 {
   "name": "@opendesk/ai-new-chat-window",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
-  "description": "ChatGPT 项目或普通新对话独立标签页；保留其他 AI 站点原有窗口行为",
+  "description": "在新标签页打开 ChatGPT 普通对话或项目对话。",
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },

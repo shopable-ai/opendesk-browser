@@ -39,9 +39,40 @@ function validate(state) {
   }
 }
 
-function validateTransition(before, after) {
+// Only a previously committed admin closure can rotate the current slot.
+// Both claim snapshots and the old assignment remain in immutable requests.
+function validateAdvance(before, after, old, next, event) {
+  const a = old.assignment, b = next.assignment;
+  const proof = before.requests['closed:'+a.assignmentId]?.answer;
+  const claimKey = row => [row.executorId,row.pairingId,row.pairingGeneration,'claim',row.claimId].join(':');
+  const changed = ['assignmentId','claimId','attemptEpoch','previousAssignmentId','leaseUntil'];
+  if (event?.kind !== '/v1/claim' || proof?.kind !== 'closed-unstarted' ||
+    !same(proof.assignment, a) || proof.grantId !== old.targetGrantId ||
+    proof.claimDigest !== before.requests[claimKey(a)]?.digest ||
+    old.state !== 'assigned' || old.cancelled || old.permit || old.runRef || old.receipt ||
+    before.requests['admission:'+a.assignmentId] || before.requests[claimKey(b)] ||
+    !same(without(old,['assignment','attemptEpoch']), without(next,['assignment','attemptEpoch'])) ||
+    !same(without(a,changed), without(b,changed)) || b.previousAssignmentId !== a.assignmentId ||
+    b.claimId === a.claimId || b.assignmentId === a.assignmentId ||
+    !Number.isSafeInteger(b.attemptEpoch) || b.attemptEpoch !== a.attemptEpoch+1 ||
+    old.attemptEpoch !== a.attemptEpoch || next.attemptEpoch !== b.attemptEpoch ||
+    proof.nextEpoch !== b.attemptEpoch || !after.requests[claimKey(b)] ||
+    !same(after.requests[claimKey(b)].answer.assignment,{...b,task:old.task,params:old.params,target:old.target})) {
+    fail('E_ASSIGNMENT_IMMUTABLE');
+  }
+}
+
+function validateTransition(before, after, event) {
   validate(after);
   if (before.providerId !== after.providerId || !same(before.version, after.version)) fail('E_LEDGER_IDENTITY');
+  for (const [key, record] of Object.entries(after.requests)) {
+    if (!key.startsWith('closed:') || own(before.requests,key)) continue;
+    const proof = record.answer, job = before.jobs[proof?.assignment?.jobId];
+    if (event?.kind !== '/admin/close-attempt' || proof?.kind !== 'closed-unstarted' ||
+      !job?.assignment || job.state !== 'assigned' || job.cancelled || job.permit || job.runRef || job.receipt ||
+      key !== 'closed:'+job.assignment.assignmentId || !same(job.assignment,proof.assignment) ||
+      !same(job,after.jobs[job.jobId])) fail('E_ATTEMPT');
+  }
   for (const [key, old] of Object.entries(before.requests)) {
     if (!own(after.requests, key) || !same(old, after.requests[key])) fail('E_REQUEST_CONFLICT');
   }
@@ -61,8 +92,13 @@ function validateTransition(before, after) {
     if (old.controlProtocol === 2 && own(old, 'permit') && (!next.permit ||
       !same(without(old.permit, ['leaseUntil']), without(next.permit, ['leaseUntil'])))) fail('E_CONTROL_GENERATION');
     if (own(old, 'receipt') && (!next || !own(next, 'receipt') || !same(old.receipt, next.receipt))) fail('E_RECEIPT_IMMUTABLE');
-    if (own(old, 'assignment') && (!next || !own(next, 'assignment') ||
-      !same(without(old.assignment, ['leaseUntil']), without(next.assignment, ['leaseUntil'])))) fail('E_ASSIGNMENT_IMMUTABLE');
+    if (own(old, 'assignment')) {
+      if (!own(next,'assignment')) fail('E_ASSIGNMENT_IMMUTABLE');
+      if (!same(without(old.assignment,['leaseUntil']),without(next.assignment,['leaseUntil']))) {
+        validateAdvance(before,after,old,next,event);
+      } else if (before.requests['closed:'+old.assignment.assignmentId] &&
+        (!same(old.assignment,next.assignment) || next.permit || next.runRef || next.receipt)) fail('E_ATTEMPT');
+    }
   }
   const occupied = new Set();
   for (const job of Object.values(after.jobs)) {
@@ -139,7 +175,7 @@ export async function openPostgresLedger({pool, ledgerId} = {}) {
   }
 
   async function persist(client, before, after, event) {
-    validateTransition(before, after);
+    validateTransition(before, after, event);
     const changed = {};
     for (const [field, table] of Object.entries(tables)) {
       const oldMap = before[field], nextMap = after[field];

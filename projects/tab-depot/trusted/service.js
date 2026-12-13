@@ -7,14 +7,15 @@ import {createPanelToolIntent, panelToolIntentKey} from '../../../src/ui/sidebar
 import {isSidebarToolHostSender} from '../../../src/sidebar-tools/sender.js';
 import {TAB_SHELF_ID, TAB_SHELF_CAPABILITY, TAB_SHELF_PROTOCOL, TAB_SHELF_STORE, TAB_SHELF_CLOSE_RECEIPT,
   TAB_SHELF_FOLDER_OPEN_RECEIPT, FOLDER_NAME_LIMIT, RECENT_LIMIT, SCOPE_LABELS, folderName,
-  menuFeedbackKey, restoreReceiptKey} from './contract.js';
+  automaticFolderName, menuFeedbackKey, restoreReceiptKey} from './contract.js';
 import {createTabShelfTabMenu} from './tab-menu.js';
-import {observeTabShelfChanges, snapshotTabShelfTabs, createTabShelfBlankTab, workTabIsCurrent,
+import {observeTabShelfChanges, snapshotTabShelfTabs, planTabShelfClose, createTabShelfBlankTab, workTabIsCurrent,
   originalTabIsCurrent, removeTabShelfTab} from './close-tabs.js';
 
 const keys = [SIDEBAR_TOOL_STORE, SIDEBAR_TOOL_ENABLE_STORE, TOOL_REVOCATION_EPOCHS_STORE, TAB_SHELF_STORE];
 const maxBatchBytes = 256 * 1024;
 const error = (message, code = 'E_TAB_SHELF') => storageError(code, message);
+const validFolderName = name => typeof name === 'string' && !!name.trim() && name.length <= FOLDER_NAME_LIMIT;
 
 function webUrl(url) {
   if (typeof url !== 'string' || url.length > 8192) return null;
@@ -27,19 +28,24 @@ function webUrl(url) {
 }
 
 function pageForTab(tab) {
-  const url = tab.status === 'complete' && !tab.discarded && !tab.pendingUrl && webUrl(tab.url);
+  // Chrome keeps the last committed URL even when it unloads a background tab.
+  const url = !tab.pendingUrl && webUrl(tab.url);
   return url ? {title: (tab.title || '').trim().slice(0, 512) || new URL(url).hostname, url} : null;
 }
+
+const pendingNoticeFor = tabs => tabs.some(tab => webUrl(tab.pendingUrl)) ? '网页打开后再收纳。' : null;
 
 function readArchive(raw, epoch) {
   if (raw === undefined) return {batches: [], menuEpoch: epoch};
   if (!raw || !Array.isArray(raw.batches) || raw.batches.length > RECENT_LIMIT ||
       !(raw.menuEpoch === null || typeof raw.menuEpoch === 'string') ||
+      (raw.autoCloseAfterCollect !== undefined && typeof raw.autoCloseAfterCollect !== 'boolean') ||
       (raw.openBlankAfterMenu !== undefined && typeof raw.openBlankAfterMenu !== 'boolean') ||
       raw.batches.some(batch => typeof batch?.id !== 'string' || !Number.isFinite(batch.at) ||
         !Object.hasOwn(SCOPE_LABELS, batch.scope) || !Array.isArray(batch.pages) ||
         (!batch.pages.length && !Object.hasOwn(batch, 'name')) ||
-        (batch.name != null && (typeof batch.name !== 'string' || !batch.name.trim() || batch.name.length > FOLDER_NAME_LIMIT)) ||
+        (batch.name != null && !validFolderName(batch.name)) ||
+        (batch.autoName !== undefined && !validFolderName(batch.autoName)) ||
         (batch.revision !== undefined && typeof batch.revision !== 'string') ||
         batch.pages.some(page => typeof page?.title !== 'string' || !webUrl(page.url)))) {
     throw error('本机收纳记录无法读取，原数据已保留。', 'E_STORAGE_CORRUPT');
@@ -153,9 +159,16 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
     return {batches: await writeFolders(state, batches), batchId: folder.id};
   }
 
-  async function collect(state, windowId, payload) {
+  async function collect(state, windowId, payload, packageHash) {
     const scope = payload?.scope ?? 'window';
     if (scope !== 'window' && scope !== 'left' && scope !== 'right') throw error('请选择当前窗口的收纳范围。');
+    const changes = state.archive.autoCloseAfterCollect !== false ? observeTabShelfChanges(api) : null;
+    try {
+      return await collectFromWindow(state, windowId, payload, scope, packageHash, changes);
+    } finally { changes?.dispose(); }
+  }
+
+  async function collectFromWindow(state, windowId, payload, scope, packageHash, changes) {
     const tabs = await currentTabs(windowId);
     const active = scope === 'window' ? undefined : tabs.find(tab => tab.active);
     if (scope !== 'window' && !active) throw error('当前标签页已变化，请再试一次。', 'E_TAB_CHANGED');
@@ -165,19 +178,41 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
       if (scope === 'left') selected.push(active);
       else selected.unshift(active);
     }
-    const pages = selected.map(pageForTab).filter(Boolean);
+    const close = changes && planTabShelfClose(selected, pageForTab);
+    const savedTabs = [];
+    const pages = [];
+    for (const tab of selected) {
+      const page = pageForTab(tab);
+      if (!page) continue;
+      pages.push(page);
+      savedTabs.push(tab);
+    }
+    const skipped = selected.length - pages.length;
+    const pendingNotice = pendingNoticeFor(selected);
     if (!pages.length) {
+      if (pendingNotice) throw error(pendingNotice, 'E_TAB_SHELF_PENDING');
       const side = scope === 'left' ? '左侧' : '右侧';
       const range = scope === 'window' ? '当前窗口' : '当前标签页' + (includeCurrent ? '及其' : '') + side;
       throw error(range + '没有可收纳的网页。', 'E_TAB_SHELF_EMPTY');
     }
     const id = crypto.randomUUID();
-    const batches = await saveBatch(state, {scope, pages, id});
-    return {batches, batchId: id, saved: pages.length, skipped: selected.length - pages.length};
+    const autoName = automaticFolderName(savedTabs);
+    if (close?.closable.length) {
+      const previous = await readCloseReceipt();
+      if (unresolvedClose(previous, state)) {
+        throw error('上次关页结果尚未确认。请核对标签页后重新读取。', 'E_OUTCOME_UNKNOWN');
+      }
+      const {batches, closeReceipt} = await runClose(state, {...close, scope, id, changes, pages, autoName, skipped}, previous,
+        {windowId, packageHash, openBlank: close.closable.length === tabs.length});
+      return {batches, batchId: closeReceipt.saved > 0 ? id : null, saved: closeReceipt.saved, skipped, closeReceipt,
+        pendingNotice: closeReceipt.unknown ? null : pendingNotice};
+    }
+    const batches = await saveBatch(state, {scope, pages, id, autoName});
+    return {batches, batchId: id, saved: pages.length, skipped, pendingNotice};
   }
 
-  async function saveBatch(state, {scope, pages, id}) {
-    const batch = {id, at: now(), scope, pages};
+  async function saveBatch(state, {scope, pages, id, autoName}) {
+    const batch = {id, at: now(), scope, pages, ...(autoName ? {autoName} : {})};
     if (new TextEncoder().encode(JSON.stringify(batch)).length > maxBatchBytes) {
       throw error('本次收纳的链接过多，请缩小标签页范围。', 'E_TAB_SHELF_LIMIT');
     }
@@ -199,11 +234,12 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
   async function snapshotClose(windowId, anchor) {
     const changes = observeTabShelfChanges(api);
     try {
-      const snapshot = await snapshotTabShelfTabs(api, {windowId, anchor, pageForTab});
-      if (!snapshot || changes.changed.has(anchor.id)) {
+      const tabs = await snapshotTabShelfTabs(api, {windowId, anchor});
+      if (!tabs || changes.changed.has(anchor.id)) {
         throw error('右键对应的窗口或标签页已变化。', 'E_TAB_CHANGED');
       }
-      return {...snapshot, scope: 'window', id: crypto.randomUUID(), changes};
+      return {...planTabShelfClose(tabs, pageForTab), pendingNotice: pendingNoticeFor(tabs),
+        scope: 'window', id: crypto.randomUUID(), changes};
     } catch (cause) {
       changes.dispose();
       throw cause;
@@ -220,14 +256,16 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
   }
 
   async function runClose(state, plan, previous, source) {
-    const openBlank = state.archive.openBlankAfterMenu !== false;
-    const permissionCurrent = () => source.menuRevision === menuPermissionRevision;
+    const fromMenu = source.menuRevision !== undefined;
+    const openBlank = source.openBlank;
+    const permissionCurrent = () => !fromMenu || source.menuRevision === menuPermissionRevision;
     const assertAuthority = async () => {
       const current = await readState();
       if (!current.tool || current.epoch !== state.epoch ||
           await sidebarToolPackageHash(current.tool) !== source.packageHash ||
-          !current.menuEnabled || !await permissionGranted() || !permissionCurrent()) {
-        throw error('TabDepot 安装状态或右键权限已失效。', 'E_TOOL_CHANGED');
+          (current.archive.autoCloseAfterCollect === false) !== (state.archive.autoCloseAfterCollect === false) ||
+          (fromMenu && (!current.menuEnabled || !await permissionGranted() || !permissionCurrent()))) {
+        throw error('TabDepot 安装状态或收纳权限已失效。', 'E_TOOL_CHANGED');
       }
     };
     let batches = state.archive.batches;
@@ -241,24 +279,30 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
       receipt = next;
     };
     const finish = async (reason = null, unknown = false, patch = {}) => {
-      await checkpoint({...receipt, ...patch, reason, unknown, status: 'complete', finishedAt: now()});
+      const saved = patch.saved ?? receipt.saved;
+      const pendingNotice = !unknown && (saved > 0 || !plan.pages.length) ? plan.pendingNotice : null;
+      await checkpoint({...receipt, ...patch, reason, unknown, status: 'complete', finishedAt: now(),
+        ...(pendingNotice ? {pendingNotice} : {})});
       return {batches, closeReceipt: receipt};
     };
     await assertAuthority();
     await checkpoint({id: plan.id, epoch: state.epoch, scope: plan.scope, sourceWindowId: source.windowId,
-      anchorId: source.anchorId, batchId: plan.pages.length ? plan.id : null,
+      ...(fromMenu ? {anchorId: source.anchorId} : {}), batchId: plan.pages.length ? plan.id : null,
       saved: plan.pages.length ? null : 0, closed: 0, retained: plan.total, skipped: plan.skipped,
       status: 'pending', unknown: true, reason: '收纳写入结果待核对。', panelFallback: true});
-    if (!plan.pages.length) return finish('这个范围内没有可收纳的 HTTP(S) 网页。');
+    if (!plan.pages.length) return finish(plan.pendingNotice ? null : '这个范围内没有可收纳的 HTTP(S) 网页。');
     try {
       await assertAuthority();
       batches = await saveBatch(state, plan);
     }
     catch (cause) {
       const unknown = cause.code === 'E_OUTCOME_UNKNOWN';
-      return finish(cause.code ? cause.message : '无法核实本次收纳写入。', unknown || !cause.code,
+      const result = await finish(cause.code ? cause.message : '无法核实本次收纳写入。', unknown || !cause.code,
         unknown || !cause.code ? {} : {saved: 0, batchId: null});
+      if (!fromMenu && cause.code && !unknown) throw cause;
+      return result;
     }
+    if (state.archive.autoCloseAfterCollect === false) return finish(null, false, {saved: plan.pages.length});
     await checkpoint({...receipt, saved: plan.pages.length, reason: openBlank ? '空白标签页及关页结果待核对。' : '关页结果待核对。'});
 
     const remaining = [];
@@ -293,9 +337,11 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
       // Chrome may drop the gesture after tab creation. The same
       // receipt and batch are available through a manual open.
       await checkpoint({...receipt, workWindowId: work.windowId, panelFallback: true, reason: '原标签页关闭结果待核对。'});
-      try { await assertAuthority(); }
-      catch { return finish('TabDepot 安装状态或右键权限已失效，已停止关闭。'); }
-      panelFallback = !await routeToWorkWindow(work);
+      if (fromMenu) {
+        try { await assertAuthority(); }
+        catch { return finish('TabDepot 安装状态或右键权限已失效，已停止关闭。'); }
+        panelFallback = !await routeToWorkWindow(work);
+      }
     }
     const stop = (reason, unknown = false) => finish(reason, unknown, {panelFallback});
     for (const original of remaining) {
@@ -334,6 +380,7 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
         const plan = await snapshotClose(tab.windowId, tab);
         try {
           return await runClose(state, plan, previous, {windowId: tab.windowId, anchorId: tab.id, menuRevision,
+            openBlank: state.archive.autoCloseAfterCollect !== false && state.archive.openBlankAfterMenu !== false,
             packageHash: await sidebarToolPackageHash(state.tool)});
         } finally { plan.changes.dispose(); }
       });
@@ -458,9 +505,14 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
             await saveCloseReceipt(acknowledged, closeReceipt);
             closeReceipt = acknowledged;
           }
+          if (closeReceipt?.pendingNotice && closeReceipt.sourceWindowId !== windowId) {
+            const {pendingNotice, ...receipt} = closeReceipt;
+            closeReceipt = receipt;
+          }
           return {batches: state.archive.batches,
             menuError: feedback?.epoch === state.epoch ? feedback.message : state.archive.menuError ?? null,
             menuEnabled: state.menuEnabled, openBlankAfterMenu: state.archive.openBlankAfterMenu ?? true,
+            autoCloseAfterCollect: state.archive.autoCloseAfterCollect ?? true,
             restoreReceipt: restoreReceipts[0] ?? null, closeReceipt};
         }
         case 'setOpenBlankAfterMenu': {
@@ -471,7 +523,15 @@ export function createTabShelfService({api, lockManager = globalThis.navigator?.
           }
           return {openBlankAfterMenu};
         }
-        case 'collect': return collect(state, windowId, message.payload);
+        case 'setAutoCloseAfterCollect': {
+          const autoCloseAfterCollect = message.payload?.enabled;
+          if (typeof autoCloseAfterCollect !== 'boolean') throw error('请选择是否在收纳后自动关闭标签页。');
+          if (autoCloseAfterCollect !== (state.archive.autoCloseAfterCollect ?? true)) {
+            await writeVerifiedLocalValue(api, TAB_SHELF_STORE, {...state.archive, autoCloseAfterCollect}, state.raw, '收纳设置');
+          }
+          return {autoCloseAfterCollect};
+        }
+        case 'collect': return collect(state, windowId, message.payload, message.packageHash);
         case 'renameFolder':
         case 'deleteFolder': return changeFolder(state, message.payload ?? {}, message.operation);
         case 'openFolder': return restore(state, windowId, message.payload ?? {}, true);

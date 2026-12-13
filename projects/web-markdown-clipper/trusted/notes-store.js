@@ -98,7 +98,7 @@ export async function executeClipNotes({
  if(!plain(stored))throw error('E_STORAGE_CORRUPT','工具数据异常，禁止覆盖');
  // Preference uses the same tool lock and namespace without applying generic
  // 32 KiB storage quotas to the existing (up to 4 MiB) note library.
- const modes=['region','article','selection','quote','link'];
+ const modes=['region','conversation','article','selection','quote','link'];
  if(name==='getPreference'){
   await authorize();return {mode:modes.includes(stored.lastMode)?stored.lastMode:null};
  }

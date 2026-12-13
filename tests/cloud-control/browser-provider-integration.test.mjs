@@ -289,6 +289,68 @@ test('modern Provider claim binds a fresh Browser run and permit with full pairi
   assert.deepEqual(permitted.permit.runRef,permitted.runRef);
 });
 
+for(const protocol of [1,2]){
+  test('C04 protocol '+protocol+': admin closure, fresh claim and single successor permit',async t=>{
+    const f=await modernProviderFixture(t);
+    await connectProvider(t,f.provider,f.credential);
+    const post=(path,body,auth=f.credential)=>providerPost(f.provider,path,body,auth);
+    const control=protocol===2?{controlProtocol:2}:{};
+    let loseReply=true;
+    const {service,storage,sender,grantId}=await configureModernService(f,{fetcher:async(url,opts)=>{
+      const reply=await fetch(url,opts);
+      if(loseReply&&url.endsWith('/claim')&&JSON.parse(opts.body).advanceFrom&&reply.ok){
+        loseReply=false;await reply.json();throw TypeError('lost successor claim');
+      }
+      return reply;
+    }});
+    await post('/v1/capabilities',{grantId,...control,tasks:[{taskId,manifestHash:pkg.manifestHash,sourceHash:pkg.manifest.program.sourceHash}]});
+    const {jobId}=await post('/admin/seed',{requestKey:randomUUID(),params:{},...control,
+      target:{mode:'owned',url:'http://127.0.0.1:43111/demo-form.html'}},f.admin.adminToken);
+    const first=await service.cloudNext({},sender);
+    const original=(await f.disk()).jobs[jobId].assignment;
+    const binding=Object.fromEntries(bindingKeys.map(key=>[key,original[key]]));
+    const close=(body={binding,grantId})=>post('/admin/close-attempt',body,f.admin.adminToken);
+    await assert.rejects(post('/admin/close-attempt',{binding,grantId}),errorCode('E_AUTH'));
+    for(const key of bindingKeys)await assert.rejects(close({binding:{...binding,[key]:'wrong'},grantId}));
+    await assert.rejects(close({binding,grantId:randomUUID()}),errorCode('E_GRANT'));
+    const proof=await close();
+    assert.deepEqual(await close(),proof);
+    assert.deepEqual(proof.assignment,original);
+    const ref={runId:randomUUID(),requestId:first.requestId,resultId:randomUUID(),sourceHash:pkg.manifest.program.sourceHash,manifestHash:pkg.manifestHash,grantId};
+    await assert.rejects(post('/v1/admission',{assignmentId:original.assignmentId,binding,runRef:ref}),errorCode('E_ATTEMPT'));
+    await service.reconcile();
+    await assert.rejects(service.cloudNext({},sender),/lost successor claim/);
+    const restarted=serviceFixture({storage}).service;
+    restarted.connection('authenticated');await restarted.reconcile();restarted.setReconciled(true);
+    const next=await restarted.cloudNext({},sender);
+    const rows=(await storage.all(KV)).filter(row=>row?.tag==='cloud-request-v1');
+    assert.equal(rows.length,2);
+    const old=rows.find(r=>r.requestId===first.requestId),row=rows.find(r=>r.requestId===next.requestId);
+    assert.equal(old.reason,'E_ATTEMPT_CLOSED');assert.deepEqual(old.closed,proof);
+    assert.equal(row.assignment.jobId,jobId);assert.equal(row.assignment.attemptEpoch,2);
+    assert.notEqual(row.assignment.claimId,original.claimId);assert.notEqual(row.requestId,first.requestId);
+    await storage.put(KV,{...old,state:'OUTCOME_UNKNOWN'},old.storageKey);
+    await assert.rejects(restarted.cloudNext({},sender),errorCode('E_ATTEMPT'));
+    await storage.put(KV,{...old,closed:{...proof,jobDigest:'changed'}},old.storageKey);
+    await assert.rejects(restarted.cloudNext({},sender),errorCode('E_ATTEMPT'));
+    await storage.put(KV,old,old.storageKey);
+    const run={...runFor({...row,runRef:{runId:randomUUID(),resultId:randomUUID()}}),paramsWire:encodeValue(row.params)};
+    await storage.transaction([KV,'runs','commandJournal','results'],'readwrite',async tx=>{
+      await restarted.bind(tx,run,{cloudRequestId:row.requestId},host);
+      await tx.put('runs',run,run.runId);
+    });
+    await restarted.permit(run);
+    const saved=await f.disk(),job=saved.jobs[jobId];
+    assert.equal(job.permit.attemptEpoch,2);assert.deepEqual(job.runRef.runId,run.runId);
+    assert.deepEqual(saved.requests['closed:'+original.assignmentId].answer,proof);
+    assert.equal(Object.keys(saved.requests).filter(k=>k.startsWith('admission:')).length,1);
+    assert.equal(saved.requests['closed:'+original.assignmentId].answer.claimDigest,old.claimDigest);
+    const current=Object.fromEntries(bindingKeys.map(key=>[key,job.assignment[key]]));
+    await assert.rejects(close({binding:current,grantId}));
+    t.diagnostic(JSON.stringify({protocol,jobId,original,successor:job.assignment,runRef:job.runRef,permitId:job.permit.permitId,jobDigest:proof.jobDigest}));
+  });
+}
+
 test('Receipt digest preserves shallow bytes and accepts the existing codec depth for full results',async()=>{
   const shallow={result:{visibility:'full',valueWire:encodeValue({completed:true})}};
   assert.equal(canonicalCloudReceipt(shallow),canonical(shallow));

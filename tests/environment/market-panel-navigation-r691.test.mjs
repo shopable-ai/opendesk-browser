@@ -121,6 +121,19 @@ test('blocked editor keeps a recoverable request; explicit retry can succeed',as
   assert.equal(calls,2);
   receiver.dispose();
 });
+test('a reload can replace a pending locator for the same tab and release URL',async()=>{
+  const h=fixture();
+  const sourceUrl='https://market.example/apps/opendesk/example-app/versions/1.0.0/?install=1';
+  const previous=sample({source:'external',sourceUrl,action:'open',sourceDocumentId:'1'.repeat(32)});
+  const reloaded=sample({source:'external',sourceUrl,action:'open',sourceDocumentId:'2'.repeat(32)});
+  h.api.tabs.get=async id=>({id,windowId:7,url:sourceUrl,incognito:false});
+  let documentId=previous.sourceDocumentId;
+  h.api.webNavigation.getFrame=async()=>({documentId,url:sourceUrl,parentFrameId:-1,documentLifecycle:'active'});
+  await queueMarketPanelNavigation(h.api,previous);
+  await assert.rejects(queueMarketPanelNavigation(h.api,reloaded),{code:'E_NAV_BUSY'});
+  documentId=reloaded.sourceDocumentId;
+  assert.equal((await queueMarketPanelNavigation(h.api,reloaded)).requestId,reloaded.requestId);
+});
 test('pinned browser document and source URL are rechecked before a Side Panel Host route',async()=>{
   const h=fixture(),row=sample();
   assert.equal(await verifyMarketPanelNavigationSource(h.api,row),true);
@@ -270,9 +283,10 @@ test('production single-app entry points do not create tool tabs or bypass confi
     readFile('src/ui/extension-center.js','utf8'),readFile('src/market-site/client.js','utf8'),
     readFile('src/ui/tool-shell.js','utf8')]);
   assert.doesNotMatch(external,/toolPageHref\(/);
+  assert.doesNotMatch(external,/\btabs\.(?:create|update)\s*\(/);
   assert.match(external,/loadMarketReleaseDescriptor\(request\.subject/);
   assert.match(external,/storedSource\?\.sha256!==release\.sha256/);
-  assert.match(center,/sidebarTools\.openOfficialReview\(selected\.release\.toolId\)/);
+  assert.match(center,/sidebarTools\.openOfficialReview\(fresh\.release\.toolId,fresh\.release,\{fixedOfficial:true/);
   assert.match(shell,/actualSidePanel\)\{/);
   assert.match(shell,/extensionCenter\.openInstalledMarketApp/);
   // VIP continuation reuses the original Host route; it has no installer or

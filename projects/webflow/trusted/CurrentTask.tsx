@@ -1,7 +1,9 @@
 import * as React from 'react';
+import {flushSync} from 'react-dom';
 import {Button} from '../../../src/ui/react/components/ui/button.tsx';
 import {autoParameterOptions} from '../src/authorization-policy.js';
-import {isWebFlowV2DraftOnceScope} from '../../../src/native-agent/webflow-v2-entry.js';
+import {validWebTaskSource} from '../../../src/page-events/web-task-contract.js';
+import {isWebFlowV2DraftOnceScope,isWebFlowV2SendOnceScope} from '../../../src/native-agent/webflow-v2-entry.js';
 
 const sameSource=(a:any,b:any)=>a?.tabId===b?.tabId&&a?.documentId===b?.documentId&&a?.url===b?.url;
 const preWrap:React.CSSProperties={whiteSpace:'pre-wrap',overflowWrap:'anywhere'};
@@ -26,7 +28,11 @@ export function useWebflowBridgeState(controller,enabled=true){
    life.sequence++;life.pending?.();life.pending=null;life.mutation=null;
    if(life.active)setSnapshot(current=>({controller,view:null,error:'监听状态未确认，请重新检查',busy:false,polling:false,revision:current.revision+1}));
   };
-  const unsubscribe=controller?.subscribeBridgeContext?.(invalidate);
+  let subscribing=true;
+  const unsubscribe=controller?.subscribeBridgeContext?.(()=>{
+   if(subscribing)invalidate();else flushSync(invalidate);
+  });
+  subscribing=false;
   void read();
   const timer=controller?.readBridgeState?setInterval(()=>void read(true),1200):undefined;
   return ()=>{life.active=false;life.sequence++;life.pending?.();clearInterval(timer);unsubscribe?.();};
@@ -56,7 +62,9 @@ export function useWebflowBridgeState(controller,enabled=true){
    if(valid())setSnapshot(current=>({controller,view:next,error:'',busy:false,polling:false,revision:current.revision}));
    return valid()?next:null;
   }catch(ex){
-   if(valid())setSnapshot(current=>({controller,view:current.view?.history?.length?{history:current.view.history,work:{state:'unknown',reason:'读取失败，请核对原请求记录'}}:null,error:String(ex?.message||ex),busy:false,polling:false,revision:current.revision+1}));
+   if(valid())setSnapshot(current=>({controller,view:current.view?.history?.length?{history:current.view.history.map(row=>({
+    requestId:row.requestId,createdAt:row.createdAt,scope:{taskId:row.scope.taskId},receipt:{execution:'unknown',delivery:'unknown'}
+   })),work:{state:'unknown',reason:'读取失败，请核对原请求记录'}}:null,error:String(ex?.message||ex),busy:false,polling:false,revision:current.revision+1}));
    return null;
   }finally{clearTimeout(timer);if(valid()){life.pending=null;life.mutation=null;}}
  };
@@ -137,6 +145,45 @@ export function projectTrustedTaskNotice(view:any){
  if(['preparing','starting','validating'].includes(receipt.execution)&&run)
    return make('admitted','浏览器任务已获准入，准备执行','info',0);
  return null; // Match, scheduler due and waiting for approval are silent.
+}
+
+function useDeadline(expiresAt:number|undefined){
+ const [,tick]=React.useReducer(value=>value+1,0);
+ React.useEffect(()=>{
+  if(!Number.isSafeInteger(expiresAt))return;
+  let timer:ReturnType<typeof setTimeout>;
+  const schedule=()=>{
+   const remaining=expiresAt!-Date.now();
+   if(remaining>0)timer=setTimeout(()=>{tick();schedule();},Math.min(1000,remaining));
+  };
+  schedule();
+  return ()=>clearTimeout(timer);
+ },[expiresAt]);
+ return Number.isSafeInteger(expiresAt)?Math.max(0,Math.ceil((expiresAt!-Date.now())/1000)):null;
+}
+
+function HistoryResult({row,read}){
+ const [expanded,setExpanded]=React.useState(false);
+ const [busy,setBusy]=React.useState(false);
+ const ticket=React.useRef(0);
+ React.useLayoutEffect(()=>()=>{ticket.current++;},[]);
+ const toggle=async()=>{
+  if(expanded){setExpanded(false);return;}
+  const current=++ticket.current;
+  setBusy(true);
+  const latest=await read();
+  if(ticket.current!==current)return;
+  setBusy(false);
+  setExpanded(Boolean(latest?.history?.some(item=>item.requestId===row.requestId&&sameSource(item.source,row.source)&&
+   item.receipt?.runId===row.receipt.runId&&item.receipt?.resultId===row.receipt.resultId&&
+   item.receipt.persistence==='verified'&&item.receipt.value!==undefined)));
+ };
+ return <div>
+  <Button variant="quiet" disabled={busy} aria-expanded={expanded} onClick={()=>void toggle()}>
+   {busy?'正在核对原结果':expanded?'收起原结果':'核对并展开原结果'}
+  </Button>
+  {expanded&&<JsonPre value={row.receipt.value}/>}
+ </div>;
 }
 
 export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthorizationChange=null,bridge=null,noticeView=null,controlsAvailable=true}){
@@ -220,14 +267,22 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
   if(event?.isTrusted!==true){setCommandError('请在侧栏亲自点击操作。');return;}
   if(!controlsAvailable||!controller?.controlBridge||!view?.source||!view.session||lock.current&&action!=='cancel')return;
   const source=view.source,requestId=view.session.requestId;
+  const approvingOnce=action==='approve-draft-once'||action==='approve-send-once';
+  if(approvingOnce){
+   if(action!==onceAction||!onceAvailable||cardRevision!==onceReview.cardRevision||Date.now()>=onceReview.expiresAt){
+    setCommandError('本次审阅已失效，请查询原请求。');return;
+   }
+   if(submittedCard.current===cardRevision)return;
+  }
   let ticket;
   try{
    const next=await state.execute(()=>{
+    if(approvingOnce)submittedCard.current=cardRevision;
     ticket=++commandSequence.current;lock.current=true;
     setWorking(action);setCommandError('');
     return controller.controlBridge({source,requestId,action,
      ...(action==='approve-range'?{pendingAuto:view.session.pendingAuto}:{}),
-     ...(action==='approve-draft-once'?{cardRevision}:{}),
+     ...(approvingOnce?{cardRevision}:{}),
      ...(parameterPolicy?{parameterPolicy}:{}),...(fields?{fields}:{})},event);
    },true,{action,requestId,identity:JSON.stringify([source,requestId])});
    if(next&&ticket!==undefined&&ticket===commandSequence.current&&action==='approve-range')onAuthorizationChange?.();
@@ -237,10 +292,11 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
   if(event?.isTrusted!==true||!controller?.activateBackgroundRun||!view?.source||viewingRun)return;
   if(row?.receipt?.execution!=='running'||row.status!=='consumed'||!row.receipt.runId||
     !sameSource(row.source,view.source))return;
+  const ticket=commandSequence.current;
   setViewingRun(row.requestId);setCommandError('');
   try{await controller.activateBackgroundRun({source:view.source,requestId:row.requestId,
     runId:row.receipt.runId},event);}
-  catch(error){setCommandError(error?.message||'原执行页切换结果未知；不会重试激活。');}
+  catch(error){if(ticket===commandSequence.current)setCommandError(error?.message||'原执行页切换结果未知；不会重试激活。');}
   finally{setViewingRun('');}
  };
  const session=view?.session;
@@ -259,12 +315,34 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
  const noSessionTitle=view?.work?.state==='running'?'任务执行中，请核对原请求':
   waiting?'等待 ChatGPT 新任务':'任务状态未确认';
  const v2Pending=session?.pendingAuto?.protocol==='webflow.task.intent.v2';
- const draftOncePending=v2Pending&&isWebFlowV2DraftOnceScope(session.pendingAuto.scope);
+ const pendingScope=session?.pendingAuto?.scope;
+ const sendOncePending=v2Pending&&isWebFlowV2SendOnceScope(pendingScope);
+ const oncePending=sendOncePending||(v2Pending&&isWebFlowV2DraftOnceScope(pendingScope));
+ const onceAction=sendOncePending?'approve-send-once':'approve-draft-once';
  const originalRow=view?.history?.find(row=>row.requestId===session?.requestId&&
   sameSource(row?.source,view?.source));
- const draftOnceReview=draftOncePending?originalRow?.draftOnceReview:null;
- const draftOnceAvailable=draftOnceReview&&draftOnceReview.candidateId===session.pendingAuto.candidate?.candidateId&&
-  Date.now()<draftOnceReview.expiresAt;
+ const onceReview=sendOncePending?originalRow?.sendOnceReview:originalRow?.draftOnceReview;
+ const submittedCard=React.useRef<string|undefined>(undefined);
+ // A poll can straddle expiry and return just the deadline, without the card.
+ const seconds=useDeadline(onceReview?.expiresAt??originalRow?.reviewExpiresAt);
+ const reviewExpired=oncePending&&seconds===0;
+ const pin=pendingScope?.installation;
+ const installed=originalRow?.scope?.installation;
+ const samePin=pin&&installed&&['version','scriptId','revision','installationId','generation','manifestHash','contentHash']
+  .every(key=>pin[key]!==undefined&&pin[key]===installed[key]);
+ const matchesAction=sendOncePending?
+  onceReview?.send===true&&!originalRow?.draftOnceReview&&(!originalRow?.workflow||originalRow.workflow.step==='B'):
+  !originalRow?.sendOnceReview&&onceReview?.send!==true;
+ const onceAvailable=Boolean(oncePending&&!reviewExpired&&matchesAction&&typeof onceReview?.cardRevision==='string'&&
+  onceReview.cardRevision&&Number.isSafeInteger(onceReview.expiresAt)&&submittedCard.current!==onceReview.cardRevision&&
+  validWebTaskSource(view.source)&&validWebTaskSource(originalRow.source)&&view.source.url===session.url&&session.requestId&&
+  originalRow.status==='prepared'&&originalRow.pendingAuto===true&&originalRow.scope.taskId===pendingScope.taskId&&
+  originalRow.scope.returnMode==='none'&&samePin&&onceReview.candidateId&&
+  onceReview.candidateId===session.pendingAuto.candidate?.candidateId&&
+  (!onceReview.jobId||onceReview.jobId===originalRow.jobId)&&
+  typeof onceReview.prompt==='string'&&onceReview.prompt===pendingScope.args.prompt&&seconds!==null&&seconds>0);
+ const reviewKey=JSON.stringify([view?.source?.tabId,view?.source?.documentId,view?.source?.url,
+  session?.requestId,session?.pendingAuto?.candidate?.candidateId,onceAction,onceReview?.cardRevision]);
  const chatgptPending=session?.pendingAuto?.scope?.taskId==='chatgpt.conversation.create';
  const chatgptNoReturnPending=chatgptPending&&session.pendingAuto.scope.returnMode==='none';
  const chatgptReturnDraftPending=chatgptPending&&session.pendingAuto.scope.returnMode==='draft';
@@ -275,9 +353,14 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
   chatgptReturnDraftPending?'B 发送，A 仅拟稿':chatgptSendPending?'B 发送，A 回传':chatgptDraftPending?'仅拟稿':'执行本次任务';
  const options=!v2Pending&&session?.pendingAuto&&autoParameterOptions(tasks.find(task=>task.taskId===session.pendingAuto.scope?.taskId));
  const executionLabel={'prepared-account-unverified':'原 B 草稿已保留 · 账号待核验，尚未发送','not-started':'尚未执行',validating:'核验中',preparing:'准备中',starting:'正在启动',completed:'已完成',running:'执行中',stopping:'正在停止',failed:'执行失败',stopped:'已停止',paused_unknown:'已暂停，结果未知（UNKNOWN），请核对原请求',unknown:'结果未知（UNKNOWN），请核对原请求'};
- let currentStatus=session?.status;
+ let currentStatus=reviewExpired?'审阅已过期，尚未执行。请发起新请求。':session?.status;
  if(receipt&&!unstarted){
   currentStatus=executionLabel[execution]||'任务状态未知（UNKNOWN），请核对原请求';
+  if(execution==='running'&&runId){
+   if(receipt.targetStage==='submitted')currentStatus='B 已提交 · 等待回复';
+   if(receipt.targetStage==='generating')currentStatus='B 已提交 · 正在生成回复';
+   if(receipt.targetStage==='reply-observed')currentStatus='B 已收到回复 · 等待结果核验';
+  }
   if(execution==='completed'){
    if(receipt.persistence!=='verified')currentStatus='脚本已结束 · 结果待核验';
    else if(receipt.release!=='released')currentStatus='结果已保存 · 资源释放待核验';
@@ -322,12 +405,27 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
       <JsonPre value={row.receipt.preparedB}/>
      </>:<Note role="status">原 B 文档、安装或持久证明不再满足只读核查条件。保留原 PREPARE Result，不自动重建、不批准、不发送；请核对原请求。</Note>}
     </div>}
-    <JsonPre value={row}/>
+    {row.receipt.persistence==='verified'&&row.receipt.value?.status==='draft-prepared'&&
+     row.receipt.value.readbackConfirmed===true&&row.receipt.value.messageConfirmed===false&&
+     <Note>B 草稿已准备 · 已读回 · 未发送</Note>}
+    <Note>Request {row.requestId}{row.jobId&&<> · Job {row.jobId}</>}
+     {row.scope.installation?.version&&<> · 版本 {row.scope.installation.version}</>}
+     {row.receipt.runId&&<> · Run {row.receipt.runId}</>}
+     {row.receipt.resultId&&<> · Result {row.receipt.resultId}</>}</Note>
+    {row.workflow&&<Note>流程 {row.workflow.id} · 步骤 {row.workflow.step}
+     {row.workflow.parentRequestId&&<> · 父请求 {row.workflow.parentRequestId}</>}
+     {row.workflow.step==='B'&&row.workflow.childRequestId&&<> · 后续请求 {row.workflow.childRequestId}</>}
+     {row.workflow.status==='WAITING_PARENT'&&<> · 等待核对后续候选</>}
+     {row.workflow.step==='C'&&row.status==='prepared'&&<> · 等待单独批准拟稿</>}</Note>}
+    {row.receipt.runId&&<Note>持久结果 {row.receipt.persistence==='verified'?'已核实':'待核验'} · 资源 {row.receipt.release==='released'?'已释放':'待核验'}</Note>}
+    {row.receipt.persistence==='verified'&&row.receipt.runId&&row.receipt.resultId&&row.receipt.value!==undefined&&
+     <HistoryResult key={JSON.stringify([row.source,row.requestId,row.receipt.runId,row.receipt.resultId])} row={row} read={read}/>}
+    {row.receipt.error?.code&&<Note>原记录错误 {row.receipt.error.code}</Note>}
    </div>)}
   </Flat>}
   {!session?<div className="od-surface od-surface--padded od-stack" role="status">
    <strong>{noSessionTitle}</strong>
-   {waiting?<Note>先在“使用说明”完成一次 ChatGPT 能力接入，再核对任务批准并开启自动运行。之后在该项目正常发送需求；本条是否执行、进度和结果将在这里显示。</Note>:<Note>请先核对独立的监听状态和原请求记录；监听不可用不代表任务未执行。未知结果不会自动重放或补发。</Note>}
+   {waiting?<Note>请确认消息监听已开启，网站权限和脚本安装有效。在 ChatGPT 发起新请求，等待完整回复后在这里核对参数。单次拟稿请点击“仅批准本次 B 拟稿”，无需开启自动运行。接入方法见“使用说明”。</Note>:<Note>请先核对独立的监听状态和原请求记录；监听不可用不代表任务未执行。未知结果不会自动重放或补发。</Note>}
   </div>:<>
    <div className="od-surface od-surface--padded od-stack" style={{gap:'var(--space-3)'}}>
     <div className="od-form-field">
@@ -339,26 +437,35 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
     {backgroundRun&&controller?.activateBackgroundRun&&<Button variant="secondary"
      data-webflow-action="activate-background-run" disabled={Boolean(viewingRun)}
      onClick={event=>void showBackgroundRun(backgroundRun,event.nativeEvent)}>
-     {viewingRun===backgroundRun.requestId?'核对执行页…':'前台显示本次任务页面'}
+     {viewingRun===backgroundRun.requestId?'核对执行页…':'查看执行页面'}
     </Button>}
    </div>
-   {session.selection&&<p className="od-body" style={preWrap}>{session.selection}</p>}
-   {pendingReview&&<div className="od-surface od-surface--padded od-stack" aria-label="任务范围审核">
-    <strong>待批准 · 尚未执行</strong>
-    <Note>{draftOncePending?'B 只拟稿，不发送。A 不回填。批准只用于这条请求。':v2Pending?
+   {session.selection&&!oncePending&&<p className="od-body" style={preWrap}>{session.selection}</p>}
+   {pendingReview&&<div key={reviewKey} className="od-surface od-surface--padded od-stack" aria-label="任务范围审核">
+    <strong>{oncePending&&!onceAvailable?(reviewExpired?'审阅已过期':'审阅资格待核验'):'待批准 · 尚未执行'}</strong>
+    <Note>来源 A · {view.source?.url??'待核验'}</Note>
+    <Note>脚本 {pendingScope.taskId} · 安装版本 {pin?.version??'待核验'}</Note>
+    <Note>Request {session.requestId}{originalRow?.jobId&&<> · Job {originalRow.jobId}</>}</Note>
+    {v2Pending&&chatgptPending&&<Note>send = {typeof pendingScope.args?.send==='boolean'?String(pendingScope.args.send):'未提供'} · returnMode = {pendingScope.returnMode??'未提供'}</Note>}
+    {originalRow?.workflow?.step==='B'&&<Note>若 B 的完整回复提出下一份草稿，请在 B 中单独审阅并批准 C。每次流程最多续一步。</Note>}
+    {originalRow?.workflow?.step==='C'&&<Note>这是步骤 C 的单独拟稿请求。父请求 {originalRow.workflow.parentRequestId}</Note>}
+    <Note>{sendOncePending?'B 将在新对话中发送下方原文一次。A 不回填。批准只用于这条请求。':oncePending?'B 只拟稿，不发送。A 不回填。批准只用于这条请求。':v2Pending?
      '持续批准会执行本次任务并保存授权。后续任务的站点、安装版本及参数均匹配时会自动运行。范围改变或撤销后需要重新审阅。':
      options?'现有授权仅限固定输入或尚未批准此任务。可一次允许更换关键词，以后同范围自动执行。':
      '本任务的目标、参数或安装版本尚未获准。请审阅后执行。'}</Note>
     <p className="od-body" style={anywhere}>目标：{session.pendingAuto.scope.targetUrl}</p>
-    {chatgptNoReturnPending&&!draftOncePending&&<Note role="note">本次仅在新对话 B {session.pendingAuto.scope.args.send?'填写并发送任务一次':'准备未发送草稿'}。结果由原 Run/Result 保留，不填写、不发送原对话 A。</Note>}
+    {chatgptNoReturnPending&&!oncePending&&<Note role="note">本次仅在新对话 B {session.pendingAuto.scope.args.send?'填写并发送任务一次':'准备未发送草稿'}。结果由原 Run/Result 保留，不填写、不发送原对话 A。</Note>}
      {chatgptReturnDraftPending&&<Note role="note">批准 B 单次发送。完整结果持久化后仅填写原 A 空闲输入框，不发送；人工草稿、附件、输入法或其他写入占用均禁止覆盖。未知不重填。</Note>}
      {chatgptSendPending&&<Note role="note">本次固定配方：调用已安装的 ChatGPT {session.pendingAuto.scope.installation?.version}，在独立新对话 B 填入下方精确提示词并发送一次；核验完整回复与原 Run/Result 后，将结果向原对话 A 自动发送一次。A 不会被导航覆盖；结果未知只查询原记录，不重建 B、不补发 A。批准同时包含这两次发送，变更输入或安装身份须重新审核。</Note>}
     {chatgptDraftPending&&<Note role="note">当前仅准备未发送草稿。0.3.0 执行 PREPARE；0.2.0 的 send:false 不发送。原 B 会保留，但没有真实 /c/ 会话链接，也不能认定完成回传。</Note>}
     {options&&<Note>{options.description}目标、任务版本或权限变化后仍需审核。</Note>}
-    {draftOncePending?draftOnceAvailable?<>
-     <Note>本次审阅截止 {new Date(draftOnceReview.expiresAt).toLocaleString()}。批准后最多 120 秒内启动。</Note>
-     <Flat s="查看本次拟稿">
-      <JsonPre value={draftOnceReview.prompt}/>
+    {oncePending?onceAvailable?<>
+     <Note>本次审阅截止 {new Date(onceReview.expiresAt).toLocaleString()}，剩余 {seconds} 秒。批准后最多 120 秒内启动。</Note>
+     <strong>本次输入 · 原文</strong>
+     <Note>prompt、send 和 returnMode 来自本轮显式指令。</Note>
+     <JsonPre value={onceReview.prompt} style={{whiteSpace:'break-spaces'}}/>
+     <Flat s="核对空格、换行与其他参数">
+      <JsonPre value={pendingScope.args}/>
      </Flat>
     </>:<Note role="status">本次审阅不可用，请查询原请求。</Note>:<>
      <strong className="od-field-label">本次输入</strong>
@@ -366,15 +473,17 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
     </>}
     {options&&<Button variant="primary" disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent,undefined,
      {mode:'schema',variableKeys:options.variableKeys})}>允许更换关键词并执行</Button>}
-    {(!draftOncePending||draftOnceAvailable)&&<Flat s="来源与安装身份">
+    {(!oncePending||onceAvailable)&&<Flat s="来源与安装身份">
     <JsonPre value={{
-     candidate:draftOncePending?session.pendingAuto.candidate?.candidateId:session.pendingAuto.candidate,source:view.source,
-     ...session.pendingAuto.scope,...(draftOncePending?{args:undefined}:{})}}/>
+     candidate:oncePending?session.pendingAuto.candidate?.candidateId:session.pendingAuto.candidate,source:view.source,
+     ...session.pendingAuto.scope,...(oncePending?{args:undefined}:{})}}/>
     </Flat>}
-    {draftOncePending?<div className="od-toolbar" style={wrapRow}>
-     <Button variant="primary" disabled={Boolean(working)||!draftOnceAvailable}
-      onClick={event=>void command('approve-draft-once',event.nativeEvent,undefined,undefined,draftOnceReview?.cardRevision)}>仅本次拟稿</Button>
-     <Button disabled={!session.actions?.cancel||working==='cancel'} onClick={event=>void command('cancel',event.nativeEvent)}>拒绝本次</Button>
+    {oncePending?<div className="od-toolbar" style={wrapRow}>
+     <Button id={sendOncePending?'webflow-approve-send-once':'webflow-approve-draft-once'} variant="primary" disabled={Boolean(working)||!onceAvailable||!controlsAvailable}
+      onClick={event=>void command(onceAction,event.nativeEvent,undefined,undefined,onceReview?.cardRevision)}>
+      {sendOncePending?'仅批准本次 B 发送':'仅批准本次 B 拟稿'}
+     </Button>
+     <Button disabled={!onceAvailable||!session.actions?.cancel||working==='cancel'} onClick={event=>void command('cancel',event.nativeEvent)}>拒绝本次</Button>
     </div>:options?<Flat s="高级：仅允许此关键词">
      <Note>仅保存这组固定输入，并替换旧授权；下次换关键词仍需批准。</Note>
      <Button disabled={Boolean(working)} onClick={event=>void command('approve-range',event.nativeEvent)}>批准此精确范围并执行</Button>
@@ -384,7 +493,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
     </Button>}
    </div>}
    {(session.actions?.cancel||session.actions?.run||session.actions?.view)&&<div className="od-toolbar" style={wrapRow}>
-    {session.actions?.cancel&&!(pendingReview&&draftOncePending)&&action('cancel')}{session.actions?.run&&action('run')}{session.actions?.view&&action('view')}</div>}
+    {session.actions?.cancel&&!(pendingReview&&oncePending)&&action('cancel')}{session.actions?.run&&action('run')}{session.actions?.view&&action('view')}</div>}
    {session.viewStatus&&<Note role="status">{session.viewStatus}</Note>}
    {receipt&&<div className="od-stack" aria-label="同次运行回执">
     <dl className="od-body" style={{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',gap:'var(--space-2)',margin:0,overflowWrap:'anywhere'}}>
@@ -403,8 +512,8 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
    </div>}
    {session.requestId&&<Flat s="本次身份">
     <JsonPre value={{candidateId:receipt?.candidateId??session.candidateId,
-     requestId:session.requestId,runId,resultId}}/></Flat>}
-   <Flat s="手动与一次批准">
+     requestId:session.requestId,jobId:originalRow?.jobId,runId,resultId}}/></Flat>}
+   {!oncePending&&<Flat s="手动与一次批准">
     <div className="od-stack">
      <p className="od-field-help">已批准的自动任务无需操作本区。建立请求只填入空草稿，仍需在 ChatGPT 亲自发送；未知结果仅查询或停止原请求。</p>
      {draft&&(()=>{const ro=session.fields.disabled||Boolean(working);return <>
@@ -418,7 +527,7 @@ export function WebflowCurrentTask({controller,tasks=[],onSummary=null,onAuthori
      </>;})()}
      <div className="od-toolbar" style={wrapRow}>{['prepare','adopt','approve-once','preapprove'].map(action)}</div>
     </div>
-   </Flat>
+   </Flat>}
   </>}
  </section>;
 }

@@ -32,6 +32,7 @@ async function inputIdentity(){
   const paths=[...await officialToolInputs()];
   for(const dir of ['src/market-site','official-tools/releases'])paths.push(...(await filesAt(dir)).map(p=>dir+'/'+p));
   paths.push('src/ui/design-tokens.css','src/marketplace/catalog.js','src/marketplace/channel-config.json',
+    'src/marketplace/lan-origin.js','src/marketplace/intent.js','src/ui/sidebar-tools/package.js',
     'scripts/build-market-site.mjs','scripts/market-index-response.mjs','src/marketplace/update-index.js',
     'scripts/build-sidebar-tool.mjs','scripts/market-channel.mjs','scripts/market-release-snapshots.mjs','scripts/build-official-tools.mjs','package-lock.json');
   return Promise.all([...new Set(paths)].sort().map(async path=>{const bytes=await readFile(path);return {path,bytes:bytes.length,sha256:hash(bytes)};}));
@@ -166,6 +167,10 @@ async function projectPackages(projects){
 export async function buildMarketSite({env=process.env,projects=[],signedUpdateIndex=null,updatePublicKeys=null,now=Date.now}={}){
   const mode=env.OPENDESK_MARKET_BUILD_MODE||'development';
   const channel=resolveMarketChannel({mode,env});
+  const alternateDevOrigin=mode==='development'&&env.OPENDESK_MARKET_DEV_FALLBACK_ORIGIN?
+    marketOrigin(env.OPENDESK_MARKET_DEV_FALLBACK_ORIGIN,mode):null;
+  if(alternateDevOrigin&&marketOrigin(channel.origin,mode)===alternateDevOrigin)
+    throw Error('Alternate development market must use a different loopback origin');
   // Legacy deployment metadata never opens installation trust by itself.
   const metadataOrigin=env.OPENDESK_MARKET_SITE_ORIGIN?marketOrigin(env.OPENDESK_MARKET_SITE_ORIGIN,'production'):null;
   if(channel.enabled&&metadataOrigin&&metadataOrigin!==channel.origin)throw Error('Deployment metadata differs from the controlled installation origin');
@@ -212,21 +217,29 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
     await mkdir(dirname(target),{recursive:true});await writeFile(target,bytes);outputFiles.push({path,bytes:Buffer.byteLength(bytes),sha256:hash(bytes)});
   };
   const navCounts={apps:current.length,collections:new Set(archived.collections.map(c=>c.id)).size};
-  const routes=[],page=async(path,title,description,body,section='apps',installSubject=null)=>{
+  const routes=[],page=async(path,title,description,body,section='apps',installSubject=null,fixedRelease=false)=>{
     if(path!=='/'&&!/^\/[a-z0-9/.-]+\/$/.test(path))throw Error('Invalid market route');
     if(routes.includes(path))throw Error('Duplicate market route '+path);
-    routes.push(path);await write(path.slice(1)+'index.html',layout({title,description,body,path,channel,origin,section,installSubject,clientRevision,navCounts}));
+    routes.push(path);await write(path.slice(1)+'index.html',layout({title,description,body,path,channel,origin,section,installSubject,
+      clientRevision,navCounts,alternateDevOrigin:fixedRelease?alternateDevOrigin:null}));
   };
   try{
     for(const [input,path] of [['src/market-site/market.css','market.css'],['src/market-site/client.js','client.js'],['src/market-site/vip-continuation.js','vip-continuation.js'],['src/ui/design-tokens.css','design-tokens.css']])await write(path,await readFile(input));
     for(const row of before.filter(item=>item.path.startsWith('src/market-site/assets/')))
       await write(row.path.slice('src/market-site/'.length),await readFile(row.path));
     await write('channel.json',JSON.stringify(channel,null,2)+'\n');
-    const downloads=[];
+    const downloads=[],quickSettingsByRelease=new Map();
     for(const row of archived.releases){
       const bytes=packages.get(releaseKey(row));
       if(!bytes)continue; // Metadata-only snapshots never acquire invented bytes.
       if(bytes.length!==row.bytes||hash(bytes)!==row.sha256)throw Error('Market package identity mismatch: '+releaseKey(row));
+      const tool=JSON.parse(bytes);
+      if(tool.quickSettings!==undefined){
+        const {quickSettings}=validateSidebarToolPackage(tool);
+        quickSettingsByRelease.set(releaseKey(row),quickSettings.map(({id,label,options})=>({
+          id,label,options:options.map(option=>({id:option.id,label:option.label}))
+        })));
+      }
       const base=releaseBase(row),descriptor={schema:'opendesk.market.release.v1',marketId:row.id,
         version:row.version,bytes:row.bytes,sha256:row.sha256,packagePath:base+'package.opendesk-tool.json'};
       await write(base.slice(1)+'descriptor.json',JSON.stringify(descriptor,null,2)+'\n');
@@ -242,9 +255,10 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
     await page('/','应用','发现 OpenDesk 应用，查看用途、运行位置与固定版本，在 OpenDesk 通用可信页确认安装。',home(current));
     for(const app of releases){
       const live=current.find(row=>row.id===app.id),versions=releases.filter(row=>row.id===app.id).sort((a,b)=>b.version.localeCompare(a.version,undefined,{numeric:true}));
-      const options={current:live,versions,media:media.find(row=>row.toolId===app.toolId&&row.version===app.version)||null};
+      const options={current:live,versions,quickSettings:quickSettingsByRelease.get(releaseKey(app)),
+        media:media.find(row=>row.toolId===app.toolId&&row.version===app.version)||null};
       const subject={kind:'app',marketId:app.id,version:app.version};
-      await page(appPath(app),app.title+' v'+app.version,app.description,appDetail(app,options),'apps',subject);
+      await page(appPath(app),app.title+' v'+app.version,app.description,appDetail(app,options),'apps',subject,true);
       if(app.version===live?.version)await page(appPath(app,false),app.title,app.summary,appDetail(app,{...options,fixed:false}),'apps',subject);
       await page(installPath(subject),'安装 '+app.title+' v'+app.version,'在 OpenDesk 通用可信页审阅此固定应用版本。',installPage(subject,app.title),'apps',subject);
     }

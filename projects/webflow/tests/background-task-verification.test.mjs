@@ -4,13 +4,16 @@ import {readFile} from 'node:fs/promises';
 import {createChatGPTBackgroundAdapter,verifyChatGPTBackgroundTask} from '../../../src/native-agent/chatgpt-background-adapter.js';
 import {validateWebFlowTaskIntent} from '../../../src/native-agent/chatgpt-task-request.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
+import {decodeValue} from '../../../src/platform/page-port/codec.js';
+import {createRunHost} from '../../../src/run-host.js';
 import {storageError} from '../../../src/platform/storage/idb.js';
 import {installedKey,taskKey,taskScriptId} from '../../../src/platform/tasks/contract.js';
 import {PACKAGED_TASK_RESOURCES,taskRemovalKey} from '../../../src/platform/tasks/builtin-releases.js';
 import {loadBuiltinWorkerSource} from '../../../src/libs/loader.js';
 import {builtinIdentity} from '../../../src/libs/identity.js';
 import {BUILTIN_ABI,BUILTIN_RUNTIME_CATALOG as catalog,BUILTIN_RESOURCE_PATHS as paths} from '../../../src/libs/runtime-contract.js';
-import {createWebFlowRuntimeHealth} from '../trusted/core-runtime-health.js';
+import {createWebFlowRuntimeHealth,readScriptBindings} from '../trusted/core-runtime-health.js';
+import {assertWebFlowV2Binding} from '../../../src/native-agent/webflow-v2-entry.js';
 import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_CLEANUP_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
 import {MARKET_PROVENANCE_STORE} from '../../../src/ui/sidebar-tools/installation.js';
@@ -162,7 +165,141 @@ test('simulation uses the real install verifier and never initializes its catalo
   assert.equal(f.storesByName.get('runs').size,0);
 });
 
+test('WebFlow declarations accept reviewed installed versions independently of release discovery',()=>{
+  const bindings=readScriptBindings();
+  for(const {taskId,version} of [...PACKAGED_TASK_RESOURCES,{taskId:'baidu.search.top3',version:'1.1.2'},
+    {taskId:'google.search.top3',version:'1.0.0'},{taskId:'chatgpt.conversation.create',version:'0.2.99'}]){
+    const check=extra=>assertWebFlowV2Binding(bindings,taskId,version,{taskId,version,...extra});
+    check({});
+    assert.throws(()=>check({version:'9.8.7'}),{code:'E_WEBFLOW_TARGET_BINDING'});
+    assert.throws(()=>check({pageTriggerPolicy:{protocols:['webflow.task.intent.v1']}}),{code:'E_WEBFLOW_TARGET_UNBOUND'});
+    assert.throws(()=>check({execution:{targetModes:['borrowed']}}),{code:'E_WEBFLOW_TARGET_UNBOUND'});
+  }
+  assert.throws(()=>assertWebFlowV2Binding(bindings,'unbound.script','1.0.0'),{code:'E_WEBFLOW_TARGET_UNBOUND'});
+});
+
+test('V2 resolves enabled bindings by logical ID and installed version',async t=>{
+  const f=await fixture(t);
+  f.rows.clear();
+  await f.verify();
+  const bindings=[...f.rows.values()].filter(row=>row.tag==='task-installed-v1')
+    .map(row=>({scriptId:row.taskId,enabled:true,versions:[row.version]}));
+  let current=readScriptBindings();
+  const adapter=createChatGPTBackgroundAdapter({api:{runtime:f.runtime},loadFoundation:async()=>f.broker,
+    readScriptBindings:async()=>current});
+  const preview=taskId=>adapter.simulate(JSON.stringify({protocol:'webflow.task.intent.v2',candidateId:'binding-preview',
+    taskId,args:{query:'OpenDesk Browser',limit:3,showExecutionTab:false},returnMode:'none'}));
+  for(const taskId of ['baidu.search.top3','google.search.top3']){
+    const binding=bindings.find(row=>row.scriptId===taskId);
+    assert.deepEqual((await preview(taskId)).match,{taskId,version:binding.versions[0]});
+    for(const [rows,code] of [
+      [bindings.filter(row=>row!==binding),'E_WEBFLOW_TARGET_UNBOUND'],
+      [[{...binding,enabled:false}],'E_TASK_DISABLED'],
+      [[binding,{...binding}],'E_WEBFLOW_TARGET_AMBIGUOUS'],
+      [[{...binding,versions:['9.9.9']}],'E_WEBFLOW_TARGET_BINDING']
+    ]){
+      current=rows;
+      assert.deepEqual((await preview(taskId)).stages.at(-1),{stage:'match',status:'rejected',code});
+    }
+    current=readScriptBindings();
+  }
+  assert.equal(f.storesByName.get('runs').size,0);
+});
+
+test('V2 rechecks the original installation and preserves explicit multiline arguments per admission',async t=>{
+  const f=await fixture(t);
+  await f.verify();
+  const taskId='chatgpt.conversation.create',version='0.2.3';
+  const pkg=f.rows.get(taskKey(f.namespace,taskId,version)).package;
+  const installed={...f.installed,taskId,version,manifestHash:pkg.manifestHash,scriptId:taskScriptId(taskId,version),
+    authorization:{...f.installed.authorization,scope:{capabilities:pkg.manifest.permissions,
+      siteOrigins:pkg.manifest.siteOrigins,networkOrigins:[]}}};
+  f.rows.set(installedKey(f.namespace,taskId),installed);
+  const source={tabId:4,documentId:'fixture-document',url:'https://chatgpt.com/c/binding-test'};
+  const rows=[];
+  let enabled=true;
+  const adapter=createChatGPTBackgroundAdapter({api:{runtime:f.runtime},loadFoundation:async()=>f.broker,
+    captureSource:async()=>source,captureApplication:async()=>()=>{},
+    readScriptBindings:()=>readScriptBindings().map(binding=>({...binding,enabled})),
+    verifyCandidate:async()=>({accountScope:'fixture-account',officialUserMessageId:'fixture-user',
+      officialAssistantMessageId:'fixture-assistant'}),
+    ledger:{admitWebTask:async({candidate,invocation,args,installation,targetUrl,returnMode})=>{
+      rows.push({source,candidate,invocation,intentProtocol:'webflow.task.intent.v2',
+        scope:{taskId,args,installation,targetUrl,returnMode}});
+      return {pendingApproval:true};
+    }}});
+  const admit=intent=>adapter.handle({kind:'auto-task',persistentAuto:true,candidateText:JSON.stringify(intent)},source);
+  const intent={protocol:'webflow.task.intent.v2',candidateId:'binding-first',taskId,
+    args:{prompt:'  第一行 🌱\n\n 第二行  ',send:false},returnMode:'none'};
+  const {returnMode,...legacy}=intent;
+  for(const invalid of [legacy,{...intent,args:{prompt:'missing send'}},{...intent,args:{prompt:'typed',send:'false'}}])
+    await assert.rejects(admit(invalid),{code:'E_WEBFLOW_V2_SCHEMA'});
+  assert.equal(rows.length,0);
+  const second={...intent,candidateId:'binding-second',args:{prompt:'  乙\r\n\r\n 末尾\t ',send:true}};
+  await admit(intent);
+  await admit(second);
+  assert.equal(rows.length,2);
+  const captured=[];
+  const host=createRunHost({api:{},document:null,client:{controller:{async startControllerRun(request){
+    captured.push(request);
+    throw Object.assign(new Error('captured before execution'),{code:'E_TEST_ADMISSION'});
+  }}}});
+  t.after(()=>host.dispose());
+  for(const [index,row] of rows.entries()){
+    const pin=row.scope.installation;
+    await adapter.verify(row);
+    await assert.rejects(host.start({source:{kind:'saved',scriptId:pin.scriptId,revision:pin.revision,contentHash:pin.contentHash},
+      params:row.scope.args,target:{mode:'owned',url:row.scope.targetUrl},expectedTaskGeneration:pin.generation,
+      expectedTaskInstallationId:pin.installationId}),{code:'E_TEST_ADMISSION'});
+    assert.deepEqual(decodeValue(captured[index].paramsWire),[intent,second][index].args);
+    assert.equal(captured[index].expectedTaskGeneration,installed.authorization.generation);
+    assert.equal(captured[index].expectedTaskInstallationId,installed.authorization.installationId);
+    assert.equal(captured[index].source.scriptId,installed.scriptId);
+    assert.equal(row.scope.returnMode,returnMode);
+  }
+  const [row]=rows;
+  const historical={...row,candidate:{...row.candidate,text:JSON.stringify({...legacy,args:{prompt:intent.args.prompt}})},
+    scope:{...row.scope,returnMode:undefined}};
+  delete historical.invocation;
+  await adapter.verify(historical);
+  const recheck=patch=>adapter.verify({...row,scope:{...row.scope,...patch}});
+  for(const installation of [undefined,{...row.scope.installation,generation:undefined}])
+    await assert.rejects(recheck({installation}),error=>error.code==='E_BRIDGE_STORAGE'&&!error.webTaskInvalid);
+  await assert.rejects(recheck({taskId:f.scope.taskId}),{code:'E_WEBFLOW_TARGET_BINDING'});
+  await assert.rejects(recheck({args:second.args}),{code:'E_WEBFLOW_TARGET_BINDING'});
+  enabled=false;
+  await assert.rejects(adapter.verify(row),{code:'E_TASK_DISABLED'});
+  enabled=true;
+  installed.authorization.installationId='22222222-2222-4222-8222-222222222222';
+  await assert.rejects(adapter.verify(row),{code:'E_BRIDGE_REVISION'});
+  installed.authorization.installationId=row.scope.installation.installationId;
+  installed.authorization.generation++;
+  await assert.rejects(adapter.verify(row),{code:'E_BRIDGE_REVISION'});
+  assert.equal(f.storesByName.get('runs').size,0);
+});
+
 const healthQuery={protocol:WEB_TASK_PROTOCOL,kind:'diagnostics.snapshot',scope:'webflow'};
+
+test('health keeps the binding rejection and installed version across the storage boundary',async t=>{
+  const f=await fixture(t);
+  const api={runtime:f.runtime,storage:{local:{get:async()=>({})}}};
+  const host=createWebFlowRuntimeHealth({api,foundation:f.broker,requireSettingsSender:async()=>{}});
+  await host.ready;
+  const {taskId,version}=f.installed;
+  const read=async()=>{
+    const health=await host.handle(healthQuery,{documentId:'verified-panel'});
+    return health.scriptBindings.find(row=>row.scriptId===taskId);
+  };
+  const key=taskKey(f.namespace,taskId,version);
+  const original=f.rows.get(key);
+  const restricted=structuredClone(original);
+  restricted.package.manifest.pageTriggerPolicy={protocols:['webflow.task.intent.v1']};
+  f.rows.set(key,restricted);
+  assert.deepEqual(await read(),{scriptId:taskId,version,state:'failed',code:'E_WEBFLOW_TARGET_UNBOUND'});
+  f.rows.set(key,original);
+  assert.deepEqual(await read(),{scriptId:taskId,version,state:'ready'});
+  assert.equal(f.storesByName.get('runs').size,0);
+});
 
 test('trusted core health distinguishes boot, registration and a separately reviewed Task',async t=>{
   const f=await fixture(t),boot=Promise.withResolvers(),sender={documentId:'verified-panel'};
@@ -183,9 +320,11 @@ test('trusted core health distinguishes boot, registration and a separately revi
   boot.resolve(f.broker);
   const release=PACKAGED_TASK_RESOURCES.find(row=>row.taskId==='chatgpt.conversation.create'&&row.version==='0.2.2');
   const key=taskKey(f.namespace,release.taskId,release.version);
-  for(let i=0;i<100&&!f.rows.has(key);i++)await new Promise(setImmediate);
+  await host.ready;
   const before=structuredClone(f.rows),available=await read();
   assert.deepEqual(available.taskCapability,{state:'review-required',version:'0.2.2',code:'E_TASK_NOT_INSTALLED'});
+  assert.deepEqual(available.scriptBindings.map(row=>[row.scriptId,row.state]),[
+    ['chatgpt.conversation.create','review-required'],['baidu.search.top3','ready'],['google.search.top3','missing']]);
   assert.equal(available.baseRuntime.state,'ready');
   assert.equal(available.state,'not-ready');
   assert.equal(available.bootId,starting.bootId);
@@ -199,7 +338,6 @@ test('trusted core health distinguishes boot, registration and a separately revi
   assert.equal((await read()).state,'ready');
   const next=PACKAGED_TASK_RESOURCES.find(row=>row.taskId===release.taskId&&row.version==='0.2.3');
   const nextKey=taskKey(f.namespace,next.taskId,next.version);
-  for(let i=0;i<100&&!f.rows.has(nextKey);i++)await new Promise(setImmediate);
   assert.ok(f.rows.has(nextKey));
   f.rows.set(installationKey,{...installed,version:next.version,manifestHash:next.manifestHash,
     scriptId:taskScriptId(next.taskId,next.version)});
@@ -210,6 +348,7 @@ test('trusted core health distinguishes boot, registration and a separately revi
   assert.equal(verified.installation.contentHash,next.sourceHash);
   f.rows.set(installationKey,installed);
   f.rows.set(installationKey,{...installed,enabled:false});
+  assert.equal((await read()).scriptBindings.find(row=>row.scriptId===release.taskId).code,'E_TASK_DISABLED');
   assert.deepEqual((await read()).failureReason,{stage:'taskCapability',code:'E_TASK_DISABLED'});
   f.rows.delete(installationKey);
   f.rows.set(taskRemovalKey(f.namespace,release.taskId),{tag:'task-removed-v1'});

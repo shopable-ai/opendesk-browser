@@ -14,7 +14,7 @@ const subject={kind:'app',marketId:'opendesk/market-independent',version:'1.0.0'
 const tool={format:'opendesk.sidebar-tool.v1',id:'market-independent',version:'1.0.0',title:'Independent',
   description:'Absent from the host catalog.',capabilities:['storage.local'],html:'<main>Independent</main>',css:'',js:'void 0;'};
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-function distribution({packageTool=tool,mutateRelease=()=>{},mutateBytes=bytes=>bytes}={}){
+function distribution({packageTool=tool,mutateRelease=()=>{},mutateBytes=bytes=>bytes,source=channel}={}){
   const bytes=Buffer.from(serializeSidebarToolPackage(packageTool)),base=marketReleaseBase(subject),calls=[];
   const release={schema:'opendesk.market.release.v1',marketId:subject.marketId,version:subject.version,
     bytes:bytes.length,sha256:digest(bytes),packagePath:base+'package.opendesk-tool.json'};
@@ -22,13 +22,27 @@ function distribution({packageTool=tool,mutateRelease=()=>{},mutateBytes=bytes=>
   const api={runtime:{id:extensionId,getURL:path=>'chrome-extension://'+extensionId+'/'+path}};
   const fetcher=async(url,options)=>{
     calls.push(url);assert.equal(options.redirect,'error');assert.equal(options.credentials,'omit');
-    if(url===api.runtime.getURL('marketplace/channel.json'))return new Response(JSON.stringify(channel));
-    if(url===origin+base+'descriptor.json')return new Response(JSON.stringify(release));
-    if(url===origin+base+'package.opendesk-tool.json')return new Response(mutateBytes(bytes));
+    if(url===api.runtime.getURL('marketplace/channel.json'))return new Response(JSON.stringify(source));
+    if(url===source.origin+base+'descriptor.json')return new Response(JSON.stringify(release));
+    if(url===source.origin+base+'package.opendesk-tool.json')return new Response(mutateBytes(bytes));
     throw Error('Unexpected resource '+url);
   };
   return {api,fetcher,calls,release};
 }
+test('LAN package and descriptor cannot replace a fixed extension-pinned release together',async()=>{
+  const fixed=distribution().release;
+  const source={...channel,origin:'http://192.168.28.244:43134',lanReleases:{
+    [subject.marketId+'@'+subject.version]:{bytes:fixed.bytes,sha256:fixed.sha256}}};
+  const options={origin:source.origin};
+  assert.deepEqual((await loadMarketTool(subject,{...distribution({source}),...options})).tool,tool);
+  const replaced=distribution({source,packageTool:{...tool,js:'void 1;'}});
+  await assert.rejects(loadMarketTool(subject,{...replaced,...options}),{code:'E_PACKAGE_IDENTITY'});
+  assert.equal(replaced.calls.length,2,'reject the replacement before downloading the package');
+  await assert.rejects(loadMarketTool(subject,{...distribution({source:{...source,lanReleases:{}}}),...options}),
+    {code:'E_PACKAGE_IDENTITY'});
+  await assert.rejects(loadMarketTool(subject,{...distribution({source:{...source,lanReleases:undefined}}),...options}),
+    {code:'E_CHANNEL'});
+});
 test('a nonbundled fixed release loads only through the compiled channel and canonical descriptor',async()=>{
   const h=distribution(),result=await loadMarketTool(subject,{...h,origin});
   assert.equal(result.tool.id,tool.id);assert.deepEqual(result.release,h.release);assert.equal(h.calls.length,3);

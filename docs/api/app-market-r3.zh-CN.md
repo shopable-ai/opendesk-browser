@@ -10,7 +10,14 @@
 
 迁移格式：opendesk.market.transfer.v1，字段严格限定为 format 和 apps，每项只能有 marketId、version，版本须与扩展内官方发行一致。未知字段、网络脚本、Token、Cookie、站点授权、Note 正文、Native 配对和路径都拒绝。导入仅选择待审阅应用。
 
-R5 已实现受限 `onMessageExternal` 交接：只接受连接探测和固定 app/version、collection/revision 的打开审阅请求。开发仅允许配置的 loopback Origin；生产四项核验输入未配置时保持禁用。它不是安装／执行公网 API。具体字段、sender、限流及恢复见 [R5 网站合同](../architecture/browser-framework/app-market-website-r5.zh-CN.md)，真实 Chrome／正式 HTTPS 状态见 [R5 工作流](../framework/workstreams/app-market-r5.md)。
+R5 网站通过受限 `onMessageExternal` 连接 OpenDesk Browser。普通安装交由 OpenDesk 可信界面审阅。网站必须匹配构建中配置的 Origin 和扩展 ID，生产通道依赖四项核验输入。具体字段、sender、限流及恢复见 [R5 网站合同](../architecture/browser-framework/app-market-website-r5.zh-CN.md)。
+
+## 应用详情链接
+
+- 快速安装使用固定版本详情路径 `/apps/opendesk/<id>/versions/<version>/?install=1`。OpenDesk Browser 核对发行摘要并调用原安装器。Markdown 工作台安装完成后，原安装页保持在当前标签。浏览器的 OpenDesk 侧边栏已打开时，工作台会自动显示在其中。侧边栏关闭时，在安装页点击「在侧边栏打开」，由这次点击授权 Chrome 展开侧边栏。Markdown 工作台链接支持 `&open=1` 请求侧边栏展示和 `&open=0` 仅安装。重复访问会核对已有安装。回执中断时可核对原事务。与内置发行版本不同或需要额外能力时进入原安装审阅。
+- 扩展作者在包中声明 `quickSettings` 后，详情页会生成 `/apps/opendesk/<id>/versions/<version>/#configure=<setting-id>:<option-id>`。打开链接会选中该选项，点击确认后保存至已安装、已启用的匹配发行。应用在下次读取该设置时生效。声明格式见 [扩展作者接入指南](sidebar-tool-development.zh-CN.md#市场快速设置)。
+- 网页剪藏现有的 `#configure=yaml` 和 `#configure=footer` 继续适用于匹配的内置发行。打开链接会预填来源格式，点击确认可保存。已打开的剪藏界面下次打开时读取新格式。
+- 两个入口均校验已配置市场来源、顶层活动文档、固定版本和 SHA-256。快捷安装复用原安装事务。快速设置以当前安装包的声明为准，在原工具锁下写入并读回该工具的私有数据。宿主接受的发行身份来自匹配内置目录或原审阅安装记录。
 
 ## 批次协调 API（R3.1）
 

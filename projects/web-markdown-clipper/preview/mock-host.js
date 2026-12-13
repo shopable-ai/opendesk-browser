@@ -60,10 +60,11 @@ const heading=document.createElement('strong');
 heading.textContent='UI_PREVIEW_ONLY · 模拟 AI 对话网页';
 demo.append(heading);
 const guide=document.createElement('p');
-guide.textContent='在上方选择「区域」→「点选网页区域」，移动鼠标高亮内容。点击正文替换，点击左侧「＋ 追加」可连续剪藏；↑/↓ 调整范围，Esc 结束。';
+const regionGuide='在「片段」中点击「点选网页区域」。点「＋ 追加」可继续剪藏，再点正文追加最后一段。←/→ 切换区域，↑/↓ 调整范围，Shift+Enter 追加，Esc 保留已选。';
+guide.textContent=regionGuide;
 demo.append(guide);
 const cases=document.createElement('div');cases.style.cssText='display:flex;flex-wrap:wrap;gap:5px';
-let regionCase='normal',pendingRegion=null;
+let regionCase='normal',pendingRegion=null,appendOffer=null;
 for(const [id,label] of [['normal','正常'],['streaming','流式'],['denied','权限拒绝'],['oversize','内容超限'],['failure','读取失败']]){
  const button=document.createElement('button');button.type='button';button.textContent=label;
  button.style.cssText='border:1px solid #94a3b8;border-radius:6px;padding:3px 7px;color:CanvasText;background:Canvas';
@@ -106,8 +107,10 @@ function demoMarkdown(reply,section){
    ...(i===2?['| 项目 | 状态 |','| --- | --- |','| 区域点选 | 支持 |','']:[])
   ].join('\n'))].join('\n')+'\n';
 }
-function previewPick(id){
+function previewPick({pickId:id,previousPickId}){
  if(pendingRegion)pendingRegion.cancel('已开始新的点选');
+ const selected=previousPickId&&appendOffer?.id===previousPickId?appendOffer.nodes:[];
+ appendOffer=null;
  return new Promise((resolve,reject)=>{
   let active=null,done=false;
   appendButton.style.top='10px';
@@ -119,6 +122,7 @@ function previewPick(id){
    document.removeEventListener('keydown',key,true);
    appendButton.hidden=true;appendButton.disabled=true;
    if(active?.node)active.node.style.outline='';
+   guide.textContent=regionGuide;
    if(pendingRegion?.id===id)pendingRegion=null;
   };
   const finish=(error,result)=>{if(done)return;done=true;clear();error?reject(error):resolve(result);};
@@ -139,10 +143,14 @@ function previewPick(id){
    if(regionCase==='oversize')return finish(reason('E_BODY_LIMIT','演示：内容超过 160,000 字节，未截断保存'));
    if(regionCase==='failure')return finish(reason('E_CLIP_READ','演示：网页区域读取失败'));
    const node=active.node;
+   if(selected.some(previous=>node.contains(previous)||previous.contains(node))){
+    guide.textContent='此区域与已追加内容重叠，请选择其他区域';return;
+   }
    const markdown=node===active.article?demoMarkdown(active.article.dataset.demoReply,null):
     node.dataset.demoSection?demoMarkdown(active.article.dataset.demoReply,node.dataset.demoSection):
     (/^H[1-6]$/.test(node.tagName)?'#'.repeat(Number(node.tagName[1]))+' ':'')+node.textContent.trim()+'\n';
    send('模拟点选成功（非真实 Chrome）',enc.encode(markdown).length);
+   if(append)appendOffer={id,nodes:[...selected,node]};
    finish(null,{markdown,title:pageTitle(),site:new URL(source).hostname,source,capturedAt:new Date().toISOString(),
     mode:'clip.region',loadedOnly:true,streaming:regionCase==='streaming',append});
   };
@@ -152,10 +160,18 @@ function previewPick(id){
    e.preventDefault();e.stopImmediatePropagation();highlight(e);deliver(false);
   };
   const key=e=>{
+   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(reason('E_CANCELLED','已取消区域点选'));return;}
-   if(e.target===appendButton)return;
-   if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('[data-demo-reply]')){
-    e.preventDefault();e.stopPropagation();deliver(false);return;
+   if(e.target.closest?.('button,textarea,input,select,a[href],summary'))return;
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    const blocks=[...replies.querySelectorAll('h2,h3,p')];
+    const current=blocks.indexOf(active?.target),step=e.key==='ArrowLeft'?-1:1;
+    const target=blocks[current<0&&step<0?blocks.length-1:current+step];
+    if(target){highlight({target});target.scrollIntoView({block:'nearest'});e.preventDefault();}
+    return;
+   }
+   if((e.key==='Enter'||e.key===' ')&&active){
+    e.preventDefault();e.stopPropagation();deliver(e.shiftKey&&e.key==='Enter');return;
    }
    if(['ArrowUp','ArrowDown'].includes(e.key)&&active){
     active.node.style.outline='';
@@ -182,7 +198,7 @@ globalThis.OpenDeskTool={
  async request(operation,args={}){
   if(latencyMs&&operation.startsWith('clipNotes.'))await new Promise(resolve=>setTimeout(resolve,latencyMs));
   if(operation==='clipNotes.getPreference')return {mode:local.lastMode??null};
-  if(operation==='clipNotes.setPreference'){if(!['region','article','selection','quote','link'].includes(args.mode))throw reason('E_SCHEMA','剪藏范围无效');local.lastMode=args.mode;persist();return {mode:args.mode};}
+  if(operation==='clipNotes.setPreference'){if(!['region','conversation','article','selection','quote','link'].includes(args.mode))throw reason('E_SCHEMA','剪藏范围无效');local.lastMode=args.mode;persist();return {mode:args.mode};}
   if(operation==='storage.get'&&args.key==='markdownSource')return {value:local.markdownSource??null};
   if(operation==='storage.set'&&args.key==='markdownSource'){local.markdownSource=args.value;persist();return {saved:true};}
   if(operation==='clip.region.cancel'){
@@ -192,7 +208,13 @@ globalThis.OpenDeskTool={
    }
    if(operation==='clip.region'){
     if(regionCase==='denied')throw reason('E_PERMISSION_DENIED','演示：当前网站拒绝区域读取');
-    return await previewPick(args.pickId);
+    return await previewPick(args);
+   }
+   if(operation==='clip.conversation'){
+    const turns=[['怎样用 Python 去重？','可以使用集合。'],['如果要保留顺序呢？','使用 `list(dict.fromkeys(values))`。']];
+    const markdown=turns.map(([question,answer])=>'> '+question+'\n\n'+answer).join('\n\n------\n\n')+'\n';
+    return {markdown,title:pageTitle(),site:new URL(source).hostname,source,capturedAt:new Date().toISOString(),mode:operation,
+     conversation:{scope:'all',rounds:turns.length,messages:turns.length*2,warning:''}};
    }
    if(['clip.article','clip.selection','clip.link'].includes(operation)){
    const another=source.includes('next-page');

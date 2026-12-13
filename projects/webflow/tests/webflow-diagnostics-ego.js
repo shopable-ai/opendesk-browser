@@ -35,14 +35,14 @@ await page.keyboard.press('Tab');
 await page.keyboard.press('Tab');
 assert(await page.evaluate(()=>document.activeElement.textContent==='刷新诊断'),'Tab should reach Refresh');
 await page.focus('#webflow-diagnostics-heading');
-await waitForText('[aria-label="当前状态与下一步"]','首个未确认的阶段 · 回调');
+await waitForText('[aria-label="当前状态与下一步"]','首个缺证 · 回调 · UNKNOWN');
 assert(await page.evaluate(()=>document.querySelector('[aria-label="执行阶段"]').closest('details')?.open===false),
  'stage details should be collapsed by default');
 const stages = await stageText();
-assert(stages.length===10 && stages.every((text,index)=>
- text.startsWith(['接收','解析','准入','匹配脚本','授权','派发','B 执行','Result','回调','释放'][index])),stages.join('\n'));
-assert(stages[8].includes('UNKNOWN') && stages[9].includes('未观测'),'unknown and unobserved need distinct states');
-assert(stages[3].includes(taskId)&&stages[3].includes('0.2.3'),'matching evidence must include the reviewed task and version');
+const expectedStages=['来源发送见证','扩展发送','接收','解析','应用注册','匹配脚本','准入','授权','派发','B 执行','Result','回调','释放'];
+assert(stages.length===expectedStages.length && stages.every((text,index)=>text.startsWith(expectedStages[index])),stages.join('\n'));
+assert(stages[11].includes('UNKNOWN') && stages[12].includes('未观测'),'unknown and unobserved need distinct states');
+assert(stages[5].includes(taskId)&&stages[5].includes('0.2.3'),'matching evidence must include the reviewed task and version');
 assert(await page.evaluate(()=>{
  const text=document.querySelector('#webflow-runtime-diagnostics').textContent;
  return text.includes('fixture-request-001')&&text.includes('fixture-run-001')&&text.includes('fixture-result-001')&&
@@ -88,7 +88,7 @@ async function check(text,stage,status,code){
 await check(fence+'opendesk-task\n'+JSON.stringify({...input,args:{...input.args,prompt:'L'.repeat(1500)}})+'\n'+fence,'match','confirmed');
 await check(json,'match','confirmed');
 await check('{"protocol":','parse','rejected','E_BRIDGE_FORMAT');
-await check(JSON.stringify({...input,taskId:'fixture.unknown'}),'match','rejected','E_WEBFLOW_TARGET_UNBOUND');
+await check(JSON.stringify({...input,taskId:'fixture.unknown'}),'match','rejected','E_TASK_NOT_INSTALLED');
 await page.evaluate(()=>window.webflowDiagnosticFixture.setInstalled(false));
 await check(json,'match','rejected','E_TASK_NOT_INSTALLED');
 await page.evaluate(()=>{

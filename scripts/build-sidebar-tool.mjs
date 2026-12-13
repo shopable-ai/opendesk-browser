@@ -96,8 +96,8 @@ export async function createSidebarToolPackage(projectPath) {
     fail('unsupported shared UI runtime');
   if(!meta||typeof meta!=='object'||Array.isArray(meta)||
      Object.keys(meta).some(key=>!(v2
-       ?['format','id','version','title','description','packageFilename',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','requires','contributes','locales','uiRuntime','backgroundPolicy','initialData','delegatedTasks','controller','pageModule']
-       :['id','version','title','description','packageFilename',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','locales','uiRuntime','backgroundPolicy']).includes(key))||
+       ?['format','id','version','title','description','packageFilename',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','requires','contributes','locales','uiRuntime','backgroundPolicy','initialData','delegatedTasks','controller','pageModule','quickSettings']
+       :['id','version','title','description','packageFilename',...SIDEBAR_TOOL_ABOUT_FIELDS,'capabilities','files','assets','locales','uiRuntime','backgroundPolicy','quickSettings']).includes(key))||
      (!v2&&Object.hasOwn(meta,'format'))||
      !meta.files||typeof meta.files!=='object'||Array.isArray(meta.files)||
      Object.keys(meta.files).some(key=>!['html','css','js','dependencies','background','controller'].includes(key))||
@@ -209,6 +209,7 @@ export async function createSidebarToolPackage(projectPath) {
     title:meta.title,description:meta.description,capabilities:meta.capabilities||[],html:embeddedHtml,css,js,
     ...pickSidebarToolAboutFields(meta),
     ...(localization?{localization}:{}),
+    ...(meta.quickSettings!==undefined?{quickSettings:meta.quickSettings}:{}),
     ...(meta.uiRuntime?{uiRuntime:meta.uiRuntime}:{}),
     ...(meta.backgroundPolicy!==undefined?{backgroundPolicy:meta.backgroundPolicy}:{}),
     ...(v2?{requires:meta.requires,contributes:meta.contributes,...(scripts.length?{scripts}:{}),

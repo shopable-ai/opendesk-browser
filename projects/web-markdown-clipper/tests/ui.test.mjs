@@ -14,21 +14,33 @@ class Node {
   removeAttribute(key){delete this[key];}
   append(...items){this.children.push(...items);}
   replaceChildren(...items){this.children=[...items];}
-  focus(){this.focused=true;}
+  focus(){this.focused=true;if(this.ownerDocument)this.ownerDocument.activeElement=this;}
   select(){this.selected=true;}
 }
 function mounted({request=async()=>({}),clipboard=async()=>({copied:true}),download=async()=>({started:true}),
   launch=async()=>{throw Error('E_LAUNCH_EXPIRED');},notesFactory=null,initialMode='article',preferences=null,notify,
   sourceStorage=(op)=>Promise.resolve(op==='storage.get'?{value:null}:{saved:true})}={}){
   const ids=['clip-source','clip-preview','clip-status','clip-site','clip-title','clip-meta','clip-fetch','clip-region-instructions',
+    'clip-region-action-hint','clip-region-keys',
+    'clip-selection','clip-quote-option','clip-quote','clip-make-link',
+    'clip-conversation-hint','clip-conversation-summary',
     'clip-show-source','clip-show-preview','clip-copy','clip-download','clip-home','clip-selection-hint','clip-mode-status',
     'clip-include-source','clip-source-options','clip-link-output','clip-source-status','clip-source-message','clip-retry-source'];
   const nodes=Object.fromEntries(ids.map(id=>[id,new Node(id)]));
   nodes['clip-meta'].value='footer';nodes['clip-include-source'].checked=false;
-  const modes=['article','selection','quote','link','region'].map(name=>{const n=new Node(name);n.dataset.clipMode=name;n.setAttribute('aria-pressed',String(name===initialMode));return n;});
-  const root={querySelector:key=>nodes[key.slice(1)],querySelectorAll:()=>modes,events:{},
+  const labels={fragment:'片段',conversation:'对话',article:'文章'};
+  const modes={};
+  for(const [name,label] of Object.entries(labels)){
+    const button=new Node(name);
+    button.dataset.clipMode=name;
+    button.textContent=label;
+    button.setAttribute('aria-pressed',String(name===initialMode));
+    modes[name]=button;
+  }
+  const root={querySelector:key=>nodes[key.slice(1)],querySelectorAll:()=>Object.values(modes),events:{},
     addEventListener(name,fn){this.events[name]=fn;}};
   const document={createElement:tag=>new Node(tag),createDocumentFragment:()=>new Node('fragment')};
+  for(const node of [...Object.values(nodes),...Object.values(modes)])node.ownerDocument=document;
   const uiRequest=(operation,args)=>{
    if(operation.startsWith('storage.'))return sourceStorage(operation,args);
    if(['clipNotes.getPreference','clipNotes.setPreference'].includes(operation))return preferences?preferences(operation,args):Promise.resolve({mode:null});
@@ -45,9 +57,9 @@ test('switching modes invalidates stale extraction without unlocking a newer req
   const {nodes,modes}=mounted({request:()=>++count===1?first.promise:second.promise});
   const original=nodes['clip-fetch'].fire('click');
   assert.equal(nodes['clip-fetch'].disabled,true);
-  await modes[1].fire('click');
+  await modes.fragment.fire('click');
   assert.equal(nodes['clip-fetch'].disabled,false,'new mode should allow a new request');
-  const next=nodes['clip-fetch'].fire('click');
+  const next=nodes['clip-selection'].fire('click');
   assert.equal(nodes['clip-fetch'].disabled,true);
   first.resolve({markdown:'OLD',source:'https://example.com',title:'Old',site:'A'});
   await original;
@@ -71,24 +83,30 @@ test('changing metadata during an article read formats its result and unlocks fe
  assert.equal(nodes['clip-fetch'].disabled,false);
  assert.equal(calls,1);
 });
-test('same mode is a no-op; switching to empty selection does not leak article',async()=>{
+test('same mode is a no-op; switching to empty fragments does not leak article',async()=>{
  let calls=0;
  const {nodes,modes}=mounted({request:async()=>{calls++;return {
   markdown:'# 全文\n',source:'https://example.com/a',title:'文章',site:'example.com'
  };}});
  await nodes['clip-fetch'].fire('click');
  const original=nodes['clip-source'].value;
- await modes[0].fire('click');await modes[0].fire('click');
+ await modes.article.fire('click');await modes.article.fire('click');
  assert.equal(nodes['clip-source'].value,original);assert.equal(calls,1);
- await modes[1].fire('click');
+ await modes.fragment.fire('click');
  assert.equal(nodes['clip-source'].value,'');
  assert.equal(nodes['clip-copy'].disabled,true);
  assert.equal(nodes['clip-download'].disabled,true);
  assert.equal(nodes['clip-home'].dataset.clipState,'empty');
- assert.match(nodes['clip-preview'].children[0].textContent,/选中文字/);
- await modes[0].fire('click');
+ assert.match(nodes['clip-preview'].children[0].textContent,/选中的网页内容/);
+ await modes.article.fire('click');
  assert.equal(nodes['clip-source'].value,original);assert.equal(calls,1);
 });
+async function setQuote(nodes,checked){
+ const input=nodes['clip-quote'];
+ assert.equal(nodes['clip-quote-option'].hidden,false);
+ input.checked=checked;
+ await input.fire('change');
+}
 test('selection and quote reuse one Host extract; article and safe link restore without reads',async()=>{
  const operations=[];
  const {nodes,modes}=mounted({request:async op=>{
@@ -96,16 +114,16 @@ test('selection and quote reuse one Host extract; article and safe link restore 
   return {markdown:op==='clip.article'?'FULL ARTICLE\n':'SELECTION ONLY\n',
    source:'https://example.com/a',title:'来源标题',site:'example.com',mode:op};
  }});
- await nodes['clip-fetch'].fire('click');await modes[1].fire('click');
+ await nodes['clip-fetch'].fire('click');await modes.fragment.fire('click');
  assert.equal(nodes['clip-source'].value,'');
- await nodes['clip-fetch'].fire('click');
- await modes[2].fire('click');
+ await nodes['clip-selection'].fire('click');
+ await setQuote(nodes,true);
  assert.equal(nodes['clip-source'].value,'> SELECTION ONLY\n');
- await modes[1].fire('click');
+ await setQuote(nodes,false);
  assert.equal(nodes['clip-source'].value,'SELECTION ONLY\n');
- await modes[0].fire('click');
+ await modes.article.fire('click');
  assert.equal(nodes['clip-source'].value,'FULL ARTICLE\n');
- await modes[3].fire('click');
+ await nodes['clip-make-link'].fire('click');
  assert.equal(nodes['clip-source'].value,'[来源标题](https://example.com/a)\n');
  assert.equal(operations.join(','),'clip.article,clip.selection');
 });
@@ -116,17 +134,72 @@ test('a failed re-extraction preserves the active draft and a new selection keep
   if(!response)throw Error('网页未选中文字');
   return {markdown:response,source:'https://example.com/a',mode:op};
  }});
- await modes[1].fire('click');await nodes['clip-fetch'].fire('click');
+ await modes.fragment.fire('click');await nodes['clip-selection'].fire('click');
  nodes['clip-source'].value='Edited selection';await nodes['clip-source'].fire('input');
- await modes[2].fire('click');
+ await setQuote(nodes,true);
  nodes['clip-source'].value='> Edited quote';await nodes['clip-source'].fire('input');
- await modes[1].fire('click');response='';await nodes['clip-fetch'].fire('click');
+ await setQuote(nodes,false);response='';await nodes['clip-selection'].fire('click');
  assert.equal(nodes['clip-source'].value,'Edited selection');
  assert.match(nodes['clip-status'].textContent,/未选中/);
- response='NEW SELECTION';await nodes['clip-fetch'].fire('click');
+ response='NEW SELECTION';await nodes['clip-selection'].fire('click');
  assert.equal(nodes['clip-source'].value,'NEW SELECTION');
- await modes[2].fire('click');
+ await setQuote(nodes,true);
  assert.equal(nodes['clip-source'].value,'> Edited quote');
+});
+test('fragment actions restore edited region and quote drafts before reading again',async()=>{
+ const reads=[];
+ const {nodes,modes}=mounted({initialMode:'fragment',request:async operation=>{
+  reads.push(operation);
+  return {mode:operation,markdown:'Original',title:'Page',source:'https://example.com/'};
+ }});
+ const editor=nodes['clip-source'];
+ await nodes['clip-fetch'].fire('click');
+ editor.value='Area edit';await editor.fire('input');
+ await nodes['clip-selection'].fire('click');
+ await setQuote(nodes,true);
+ editor.value='> Text edit';await editor.fire('input');
+ await modes.article.fire('click');
+ await modes.fragment.fire('click');
+ assert.equal(editor.value,'> Text edit');
+ await nodes['clip-fetch'].fire('click');
+ assert.equal(editor.value,'Area edit');
+ assert.equal(nodes['clip-quote-option'].hidden,true);
+ await nodes['clip-selection'].fire('click');
+ assert.equal(nodes['clip-quote'].checked,true);
+ assert.equal(editor.value,'> Text edit');
+ await nodes['clip-make-link'].fire('click');
+ assert.equal(nodes['clip-fetch'].hidden,true);
+ assert.equal(nodes['clip-source-options'].hidden,true);
+ await nodes['clip-link-output'].fire('click');
+ assert.equal(editor.value,'> Text edit');
+ assert.equal(modes.fragment.focused,true);
+ assert.deepEqual(reads,['clip.region','clip.selection']);
+});
+test('old link preference opens fragments and a single click generates a link without changing preference',async()=>{
+ const reads=[],writes=[];
+ const {nodes,modes}=mounted({initialMode:'fragment',preferences:async(op,args)=>{
+  if(op==='clipNotes.getPreference')return {mode:'link'};
+  writes.push(args.mode);return args;
+ },request:async operation=>{
+  reads.push(operation);
+  return {mode:operation,markdown:'Link',title:'Page',source:'https://example.com/a#section'};
+ }});
+ await new Promise(setImmediate);
+ assert.equal(modes.fragment.getAttribute('aria-pressed'),'true');
+ assert.equal(nodes['clip-link-output'].hidden,true);
+ assert.deepEqual(reads,[]);
+ await nodes['clip-make-link'].fire('click');
+ assert.deepEqual(reads,['clip.link']);
+ assert.deepEqual(writes,[]);
+ assert.equal(nodes['clip-source'].value,'[Page](https://example.com/a)\n');
+ assert.equal(nodes['clip-link-output'].hidden,false);
+ assert.equal(nodes['clip-make-link'].hidden,true);
+ assert.equal(nodes['clip-link-output'].focused,true);
+ await nodes['clip-link-output'].fire('click');
+ assert.equal(nodes['clip-make-link'].hidden,false);
+ assert.equal(nodes['clip-link-output'].hidden,true);
+ assert.equal(modes.fragment.getAttribute('aria-pressed'),'true');
+ assert.deepEqual(writes,[]);
 });
 test('raw text, footer, YAML and no metadata share exact save/copy/download snapshot',async()=>{
  let saved=null,copied='',downloaded='';
@@ -217,30 +290,31 @@ test('save operation freezes mode and actions until Host confirms it',async()=>{
  });
  await nodes['clip-fetch'].fire('click');
  const before=clip.body;
- setBusy(true);await modes[1].fire('click');
+ setBusy(true);await modes.fragment.fire('click');
  assert.equal(clip.body,before);
  assert.equal(nodes['clip-meta'].disabled,true);
  assert.equal(nodes['clip-include-source'].disabled,true);
- assert.ok(modes.every(item=>item.disabled));
+ assert.ok(Object.values(modes).every(item=>item.disabled));
+ for(const id of ['clip-make-link','clip-selection','clip-quote','clip-link-output'])assert.equal(nodes[id].disabled,true);
  assert.equal(nodes['clip-copy'].disabled,true);
  assert.equal(nodes['clip-download'].disabled,true);
  setBusy(false);
- assert.ok(modes.every(item=>!item.disabled));
+ assert.ok(Object.values(modes).every(item=>!item.disabled));
 });
-test('navigation clears all four mode results and rejects a late article reply',async()=>{
+test('navigation clears all mode results and rejects a late article reply',async()=>{
  const slow=deferred();let reads=0;
  const {nodes,modes,root}=mounted({request:op=>op==='clip.article'?
   ++reads===1?Promise.resolve({markdown:'文章旧内容',source:'https://old.example/a',title:'旧',site:'old.example'}):slow.promise:
   Promise.resolve({markdown:'选区旧内容',source:'https://old.example/a',title:'旧',site:'old.example'})});
  await nodes['clip-fetch'].fire('click');
- await modes[1].fire('click');await nodes['clip-fetch'].fire('click');
- await modes[0].fire('click');
+ await modes.fragment.fire('click');await nodes['clip-selection'].fire('click');
+ await modes.article.fire('click');
  assert.equal(nodes['clip-source'].value,'文章旧内容');
  const reading=nodes['clip-fetch'].fire('click');
  root.events['opendesk-page-changed']();
  slow.resolve({markdown:'迟到正文',source:'https://old.example/a',title:'旧',site:'old.example'});
  await reading;
- for(const button of modes){
+ for(const button of Object.values(modes)){
   await button.fire('click');
   assert.equal(nodes['clip-source'].value,'');
   assert.equal(nodes['clip-copy'].disabled,true);
@@ -319,15 +393,16 @@ test('quote mode folds unsafe multiline titles into one escaped source link',asy
   markdown:'正文内容\n',source:'https://example.com/article',title:'复杂 [标题]\n另一行  ',site:'A'
  })});
  nodes['clip-include-source'].checked=true;
- await modes[2].fire('click');
- await nodes['clip-fetch'].fire('click');
+ await modes.fragment.fire('click');
+ await nodes['clip-selection'].fire('click');
+ await setQuote(nodes,true);
  assert.equal(nodes['clip-source'].value,
   '> 正文内容\n\n来源：[复杂 \\[标题\\] 另一行](https://example.com/article)\n');
 });
 test('late clipboard and download replies cannot override navigation or mode changes',async()=>{
  const copy=deferred(),download=deferred();
  let copyPayload='',downloadPayload='';
- const {nodes,modes,root}=mounted({
+ const {nodes,root}=mounted({
   request:async()=>({markdown:'# 正文\n',source:'https://example.com/a',title:'现在',site:'A'}),
   clipboard:text=>{copyPayload=text;return copy.promise;},
   download:data=>{downloadPayload=data.text;return download.promise;}
@@ -342,11 +417,11 @@ test('late clipboard and download replies cannot override navigation or mode cha
  assert.equal(nodes['clip-source'].value,'');
  await nodes['clip-fetch'].fire('click');
  const downloading=nodes['clip-download'].fire('click');
- await modes[3].fire('click');
+ await nodes['clip-make-link'].fire('click');
  download.resolve({started:true});
  await downloading;
  assert.equal(downloadPayload,'# 正文\n');
- assert.match(nodes['clip-status'].textContent,/已恢复本页链接/);
+ assert.match(nodes['clip-status'].textContent,/已生成网页链接/);
  assert.equal(nodes['clip-source'].value,'[现在](https://example.com/a)\n');
 });
 
@@ -544,18 +619,19 @@ test('navigation while the one-shot right-click ticket is in flight cannot resto
  assert.equal(nodes['clip-source'].value,'');
  assert.equal(nodes['clip-status'].textContent,'网页已变化，请重新剪藏');
 });
-test('switching modes before the right-click ticket is consumed keeps the newly selected mode',async()=>{
+test('a failed link action restores the previous tab and rejects a late right-click ticket',async()=>{
  const pending=deferred();let saved=null;
  const {nodes,modes}=mounted({
   notesFactory:()=>({setClip:value=>{saved=value;}}),
   launch:()=>pending.promise
  });
- await modes[3].fire('click');
+ await nodes['clip-make-link'].fire('click');
  pending.resolve({toolId:'web-markdown-clipper',actionId:'save-selection',
   selection:'旧选区',source:{url:'https://old.example/a'},expiresAt:Date.now()+60000});
  await Promise.resolve();await Promise.resolve();
  assert.equal(saved,null);
- assert.equal(nodes['clip-fetch'].textContent,'生成链接');
+ assert.equal(nodes['clip-fetch'].textContent,'提取当前文章');
+ assert.equal(modes.article.getAttribute('aria-pressed'),'true');
  assert.equal(nodes['clip-source'].value,'');
 });
 
@@ -563,12 +639,14 @@ test('region mode: one Host request waits for webpage click and renders only its
  const started=deferred(),calls=[];
  const {nodes,modes}=mounted({request:(operation,args)=>{calls.push({operation,args});return started.promise;}});
  assert.equal(nodes['clip-region-instructions'].hidden,true);
- await modes[4].fire('click');
+ await modes.fragment.fire('click');
  assert.equal(nodes['clip-fetch'].textContent,'点选网页区域');
  assert.equal(nodes['clip-region-instructions'].hidden,false);
+ assert.equal(nodes['clip-region-keys'].hidden,true);
  assert.equal(nodes['clip-fetch'].getAttribute('aria-describedby'),'clip-region-instructions');
  assert.match(nodes['clip-selection-hint'].textContent,/＋ 追加/);
  const reading=nodes['clip-fetch'].fire('click');
+ assert.equal(nodes['clip-region-keys'].hidden,false);
  assert.equal(nodes['clip-fetch'].textContent,'取消点选');
  assert.equal(calls[0].operation,'clip.region');
  assert.match(calls[0].args.pickId,/^[a-z0-9]+$/i);
@@ -578,15 +656,16 @@ test('region mode: one Host request waits for webpage click and renders only its
  await reading;
  assert.equal(nodes['clip-source'].value,'# 回答 A\n\n仅本条正文\n');
  assert.equal(nodes['clip-fetch'].textContent,'重新选择区域');
+ assert.equal(nodes['clip-region-keys'].hidden,true);
  assert.match(nodes['clip-status'].textContent,/DOM 快照/);
  assert.equal(nodes['clip-copy'].disabled,false);
- await modes[0].fire('click');
+ await modes.article.fire('click');
  assert.equal(nodes['clip-region-instructions'].hidden,true);
  assert.equal(nodes['clip-fetch'].getAttribute('aria-describedby'),null);
 });
 function mountedRegion(options={}){
  const picks=[],cancels=[];
- const ui=mounted({...options,initialMode:'region',request:(operation,args)=>{
+ const ui=mounted({...options,initialMode:'fragment',request:(operation,args)=>{
   if(operation==='clip.region'){
    const reply=deferred();
    picks.push({args,...reply});
@@ -605,8 +684,138 @@ function mountedRegion(options={}){
 const regionResult=(markdown,append=false)=>({mode:'clip.region',source:'https://example.com/a',title:'标题',markdown,append});
 const nextTurn=()=>new Promise(setImmediate);
 
-test('region append accumulates A, B and C and chains a fresh pick ID after each result',async()=>{
- const {picks,cancels,fetch,editor}=mountedRegion();
+function conversationResult(markdown){
+ return {markdown,source:'https://chatgpt.com/c/example',site:'chatgpt.com',title:'示例对话',
+  mode:'clip.conversation',conversation:{scope:'all',rounds:2,messages:4,warning:''}};
+}
+function mountedConversation(preferences){
+ const calls=[];
+ const {nodes,modes,root}=mounted({preferences,request(operation,args){
+  const reply=deferred();
+  calls.push({operation,args,reply});
+  return reply.promise;
+ }});
+ return {nodes,modes,root,calls,tab:modes.conversation,fetch:nodes['clip-fetch'],editor:nodes['clip-source'],
+  hint:nodes['clip-conversation-hint'],summary:nodes['clip-conversation-summary']};
+}
+test('conversation has one action and reads loaded messages only on click',async()=>{
+ const {calls,tab,modes,fetch,editor,nodes,hint,summary}=mountedConversation();
+ assert.equal(hint.hidden,true);
+ await tab.fire('click');
+ assert.equal(hint.hidden,false);
+ assert.equal(nodes['clip-selection'].hidden,true);
+ assert.doesNotMatch(nodes['clip-selection-hint'].textContent,/最近一轮|最后一轮/);
+ assert.equal(fetch.textContent,'提取当前对话');
+ assert.equal(fetch.getAttribute('aria-describedby'),hint.id);
+ assert.equal(summary.hidden,true);
+ assert.equal(calls.length,0);
+ const reading=fetch.fire('click');
+ assert.equal(fetch.textContent,'取消提取');
+ assert.equal(calls[0].operation,'clip.conversation');
+ assert.deepEqual(structuredClone(calls[0].args),{});
+ calls[0].reply.resolve(conversationResult('全部内容'));
+ await reading;
+ assert.equal(editor.value,'全部内容');
+ assert.equal(summary.hidden,false);
+ assert.equal(summary.textContent,'已提取 2 轮，共 4 条消息');
+ assert.equal(fetch.textContent,'提取当前对话');
+ await modes.article.fire('click');
+ assert.equal(hint.hidden,true);
+ assert.equal(summary.hidden,true);
+ assert.equal(calls.length,1);
+});
+
+test('conversation preview shows escaped brackets as text, preserving code and Markdown',async()=>{
+ const {tab,fetch,calls,editor,nodes}=mountedConversation();
+ const markdown='\\[3, 1, 2\\]\n\n\x60\\[code\\]\x60\n\n[链接](https://example.com)';
+ await tab.fire('click');
+ const reading=fetch.fire('click');
+ calls[0].reply.resolve(conversationResult(markdown));
+ await reading;
+ const tags=previewTags(nodes['clip-preview']);
+ assert.equal(tags.filter(n=>n.tagName==='SPAN').map(n=>n.textContent).join(''),'[3, 1, 2]');
+ assert.equal(tags.find(n=>n.tagName==='CODE').textContent,'\\[code\\]');
+ assert.equal(tags.find(n=>n.tagName==='A').textContent,'链接');
+ assert.equal(editor.value,markdown);
+});
+
+async function editedConversation(){
+ const fixture=mountedConversation();
+ const {tab,fetch,calls,editor}=fixture;
+ await tab.fire('click');
+ const reading=fetch.fire('click');
+ assert.equal(calls[0]?.operation,'clip.conversation');
+ calls[0].reply.resolve(conversationResult('原文'));
+ await reading;
+ assert.equal(editor.value,'原文');
+ editor.value='手动编辑';
+ await editor.fire('input');
+ return fixture;
+}
+test('failed and oversized conversation retries preserve the edited Markdown',async()=>{
+ const {fetch,calls,editor,nodes}=await editedConversation();
+ const failed=fetch.fire('click');
+ const partial=conversationResult('不完整的对话');
+ partial.conversation.scope='latest';
+ calls[1].reply.resolve(partial);
+ await failed;
+ assert.equal(editor.value,'手动编辑');
+ assert.match(nodes['clip-status'].textContent,/无法核对提取结果/);
+ const oversized=fetch.fire('click');
+ calls[2].reply.resolve(conversationResult('中'.repeat(53333)+'ab'));
+ await oversized;
+ assert.equal(editor.value,'手动编辑');
+ assert.match(nodes['clip-status'].textContent,/超过|超限/);
+ assert.equal(nodes['clip-copy'].disabled,false);
+});
+test('second fetch cancels conversation locally and a late result cannot replace either draft',async()=>{
+ const {fetch,calls,editor,nodes}=await editedConversation();
+ const pending=fetch.fire('click');
+ assert.equal(fetch.disabled,false);
+ const cancel=fetch.fire('click');
+ assert.equal(calls.length,2);
+ await cancel;
+ assert.equal(editor.value,'手动编辑');
+ assert.equal(nodes['clip-copy'].disabled,false);
+ const retry=fetch.fire('click');
+ calls[2].reply.resolve(conversationResult('新结果'));
+ await retry;
+ calls[1].reply.resolve(conversationResult('已取消的结果'));
+ await pending;
+ assert.equal(editor.value,'新结果');
+});
+test('navigation clears conversation edits and metrics and ignores a late extraction',async()=>{
+ const {root,fetch,calls,editor,summary,nodes}=await editedConversation();
+ const pending=fetch.fire('click');
+ root.events['opendesk-page-changed']();
+ assert.equal(editor.value,'');
+ calls[1].reply.resolve(conversationResult('旧页结果'));
+ await pending;
+ assert.equal(editor.value,'');
+ if(!summary.hidden)assert.doesNotMatch(summary.textContent,/2\s*轮|4\s*条/);
+ assert.equal(nodes['clip-copy'].disabled,true);
+});
+test('selecting conversation saves the mode before extraction and restores it without reading messages',async()=>{
+ let saved=null;
+ const preferences=async(operation,args)=>{
+  if(operation==='clipNotes.setPreference')saved=args.mode;
+  return {mode:saved};
+ };
+ const first=mountedConversation(preferences);
+ await first.tab.fire('click');
+ await nextTurn();
+ assert.equal(saved,'conversation');
+ assert.equal(first.calls.length,0);
+ const restored=mountedConversation(preferences);
+ await nextTurn();
+ assert.equal(restored.tab.getAttribute('aria-pressed'),'true');
+ assert.equal(restored.hint.hidden,false);
+ assert.equal(restored.fetch.textContent,'提取当前对话');
+ assert.equal(restored.calls.length,0);
+});
+
+test('region appends each pick in order and adds the final plain pick before exiting',async()=>{
+ const {nodes,picks,cancels,fetch,editor}=mountedRegion();
  const reading=fetch.fire('click');
  assert.equal(picks[0].args.previousPickId,undefined);
  const sections=['A','B','C'];
@@ -616,17 +825,36 @@ test('region append accumulates A, B and C and chains a fresh pick ID after each
   assert.equal(editor.value,sections.slice(0,index+1).join('\n\n'));
   assert.equal(picks.length,index+2,'each accepted append starts exactly one more pick');
   assert.equal(picks[index+1].args.previousPickId,picks[index].args.pickId);
-  assert.equal(fetch.textContent,'取消点选');
+  assert.equal(fetch.textContent,'完成点选');
  }
  const ids=picks.map(({args})=>args.pickId);
  ids.forEach(id=>assert.match(id,/^[a-z0-9]+$/i));
  assert.equal(new Set(ids).size,ids.length);
  assert.deepEqual(cancels,[]);
- picks[3].resolve(regionResult('Replacement',false));
- await nextTurn();
- assert.equal(editor.value,'Replacement');
+ // A plain click and Enter both return append:false from the page picker.
+ picks[3].resolve(regionResult('D',false));
+ await reading;
+ assert.equal(editor.value,'A\n\nB\n\nC\n\nD');
  assert.equal(picks.length,4,'a plain result ends the chain');
  assert.equal(fetch.textContent,'重新选择区域');
+ assert.match(nodes['clip-status'].textContent,/已追加最后一段/);
+});
+
+test('first region append adds to an existing same-page draft and continues picking',async()=>{
+ const {picks,fetch,editor}=mountedRegion();
+ const first=fetch.fire('click');
+ picks[0].resolve(regionResult('Existing draft',false));
+ await first;
+
+ const reading=fetch.fire('click');
+ assert.equal(picks[1].args.previousPickId,undefined);
+ picks[1].resolve(regionResult('Appended',true));
+ await nextTurn();
+ assert.equal(editor.value,'Existing draft\n\nAppended');
+ assert.equal(picks.length,3);
+ assert.equal(picks[2].args.previousPickId,picks[1].args.pickId);
+ await fetch.fire('click');
+ picks[2].reject(Error('已取消区域点选'));
  await reading;
 });
 
@@ -659,6 +887,21 @@ test('region continuation appends to edits made during the second wait before th
  assert.equal(saved.body,combined);
  await nodes['clip-copy'].fire('click');await nodes['clip-download'].fire('click');
  assert.equal(copied,combined);assert.equal(downloaded,combined);
+});
+
+test('final plain region pick appends after edits to the draft and before its source footer',async()=>{
+ const {nodes,picks,fetch,editor}=mountedRegion();
+ const reading=fetch.fire('click');
+ picks[0].resolve(regionResult('First',true));
+ await nextTurn();
+ editor.value='Edited first';
+ await editor.fire('input');
+ nodes['clip-include-source'].checked=true;
+ await nodes['clip-include-source'].fire('change');
+
+ picks[1].resolve(regionResult('Last',false));
+ await reading;
+ assert.equal(editor.value,'Edited first\n\nLast\n来源：[标题](https://example.com/a)\n');
 });
 
 test('separately captured ordered lists keep their own starting numbers',async()=>{
@@ -704,9 +947,9 @@ test('region export checks edited Markdown and source metadata against the UTF-8
  assert.deepEqual(exported,[exact,exact]);
 });
 
-for(const [label,message,isError] of [
- ['a webpage Escape reply','已取消区域点选',false],
- ['a failed pick','读取期间文档或授权已失效',true]
+for(const [label,message,status,isError] of [
+ ['a webpage Escape reply','已取消区域点选','点选完成，已保留追加的内容',false],
+ ['a failed pick','读取期间文档或授权已失效','读取期间文档或授权已失效',true]
 ]){
  test('region continuation ends on '+label+' and preserves the edited draft',async()=>{
   const {nodes,picks,cancels,fetch,editor}=mountedRegion();
@@ -721,14 +964,14 @@ for(const [label,message,isError] of [
   assert.equal(picks.length,2);
   assert.deepEqual(cancels,[]);
   assert.equal(fetch.textContent,'重新选择区域');
-  assert.equal(nodes['clip-status'].textContent,message);
+  assert.equal(nodes['clip-status'].textContent,status);
   assert.equal(nodes['clip-status'].dataset.error,String(isError));
   assert.equal(nodes['clip-copy'].disabled,false);
   await reading;
  });
 }
 
-test('explicit region cancel targets the active continuation and its late append cannot affect a new pick',async()=>{
+test('ending a region session with the sidebar button fences off its late append from a fresh replacement',async()=>{
  const {picks,cancels,fetch,editor}=mountedRegion();
  const reading=fetch.fire('click');
  picks[0].resolve(regionResult('A',true));
@@ -751,7 +994,7 @@ test('explicit region cancel targets the active continuation and its late append
  assert.equal(editor.value,'NEW');
 });
 
-test('sidebar Escape cancels the active continuation and keeps the edited draft',async()=>{
+test('sidebar Escape completes the active continuation and keeps the edited draft',async()=>{
  const {root,nodes,picks,cancels,fetch,editor}=mountedRegion();
  const reading=fetch.fire('click');
  picks[0].resolve(regionResult('A',true));
@@ -767,6 +1010,35 @@ test('sidebar Escape cancels the active continuation and keeps the edited draft'
  assert.equal(editor.value,'手动修改 A');
  assert.equal(picks.length,2);
  assert.equal(fetch.textContent,'重新选择区域');
+ assert.equal(nodes['clip-status'].textContent,'点选完成，已保留追加的内容');
+ assert.equal(nodes['clip-status'].dataset.error,'false');
+});
+
+test('the sidebar button reports completion after an append in the current session',async()=>{
+ const {nodes,picks,fetch,editor}=mountedRegion();
+ const reading=fetch.fire('click');
+ picks[0].resolve(regionResult('Confirmed',true));
+ await nextTurn();
+ await fetch.fire('click');
+ picks[1].reject(Error('已取消区域点选'));
+ await reading;
+ assert.equal(editor.value,'Confirmed');
+ assert.equal(fetch.textContent,'重新选择区域');
+ assert.equal(nodes['clip-status'].textContent,'点选完成，已保留追加的内容');
+ assert.equal(nodes['clip-status'].dataset.error,'false');
+});
+
+test('the sidebar button reports cancellation before the first pick even with a prior draft',async()=>{
+ const {nodes,picks,fetch,editor}=mountedRegion();
+ const first=fetch.fire('click');
+ picks[0].resolve(regionResult('Existing draft',false));
+ await first;
+
+ const reading=fetch.fire('click');
+ await fetch.fire('click');
+ picks[1].reject(Error('已取消区域点选'));
+ await reading;
+ assert.equal(editor.value,'Existing draft');
  assert.equal(nodes['clip-status'].textContent,'已取消区域点选');
  assert.equal(nodes['clip-status'].dataset.error,'false');
 });
@@ -777,13 +1049,13 @@ test('leaving region mode cancels its active continuation and keeps the accepted
  picks[0].resolve(regionResult('A',true));
  await nextTurn();
  assert.equal(picks.length,2);
- await modes[0].fire('click');
+ await modes.article.fire('click');
  assert.deepEqual(cancels,[picks[1].args.pickId]);
  await fetch.fire('click');
  picks[1].resolve(regionResult('LATE',true));
  await reading;
  assert.equal(editor.value,'ARTICLE');
- await modes[4].fire('click');
+ await modes.fragment.fire('click');
  assert.equal(editor.value,'A');
  assert.equal(picks.length,2);
 });
@@ -827,6 +1099,22 @@ test('navigation during a region continuation retains the edited draft and fence
 });
 
 const utf8Bytes=value=>Buffer.byteLength(value,'utf8');
+test('final plain region pick preserves confirmed content when the combined draft exceeds the UTF-8 limit',async()=>{
+ const {nodes,picks,fetch,editor}=mountedRegion();
+ const original='中'.repeat(53332);
+ const final='🌐';
+ assert.equal(utf8Bytes(original+'\n\n'+final),160002);
+ const reading=fetch.fire('click');
+ picks[0].resolve(regionResult(original,true));
+ await nextTurn();
+ picks[1].resolve(regionResult(final,false));
+ await reading;
+ assert.equal(editor.value.length,original.length);
+ assert.equal(editor.value,original);
+ assert.equal(fetch.textContent,'重新选择区域');
+ assert.match(nodes['clip-status'].textContent,/超过 160,000 字节/);
+});
+
 for(const [label,footer] of [['without source',''],['including the generated source footer','\n来源：[标题](https://example.com/a)\n']]){
  for(const bytes of [160000,160001]){
   test('region append '+(bytes===160000?'accepts ':'rejects ')+bytes+' UTF-8 bytes '+label,async()=>{
@@ -860,29 +1148,32 @@ for(const [label,footer] of [['without source',''],['including the generated sou
 }
 test('last selected tab restores from scoped storage and late reads cannot override user input',async()=>{
  let cached='quote',writes=[];
- const {nodes,modes}=mounted({initialMode:'region',preferences:async(op,args)=>{
+ const {nodes,modes}=mounted({initialMode:'fragment',preferences:async(op,args)=>{
   if(op==='clipNotes.getPreference')return {mode:cached};
   cached=args.mode;writes.push(args.mode);return {mode:cached};
  }});
  await new Promise(setImmediate);
- assert.equal(nodes['clip-fetch'].textContent,'生成引用');
- await modes[3].fire('click');assert.equal(cached,'link');assert.deepEqual(writes,['link']);
+ assert.equal(nodes['clip-quote'].checked,true);
+ assert.equal(nodes['clip-quote-option'].hidden,true);
+ assert.equal(modes.fragment.getAttribute('aria-pressed'),'true');
+ await nodes['clip-make-link'].fire('click');
+ assert.equal(cached,'quote');assert.deepEqual(writes,[]);
  const gate=deferred();
- const second=mounted({initialMode:'region',preferences:(op,args)=>op==='clipNotes.getPreference'?gate.promise:Promise.resolve({mode:args.mode})});
- await second.modes[0].fire('click');gate.resolve({mode:'quote'});await new Promise(setImmediate);
+ const second=mounted({initialMode:'fragment',preferences:(op,args)=>op==='clipNotes.getPreference'?gate.promise:Promise.resolve({mode:args.mode})});
+ await second.modes.article.fire('click');gate.resolve({mode:'quote'});await new Promise(setImmediate);
  assert.equal(second.nodes['clip-fetch'].textContent,'提取当前文章');
 });
 test('retrying an unconfirmed preference reads storage before writing again',async()=>{
  let cached='region',writes=0,reads=0;
- const {nodes,modes}=mounted({initialMode:'region',preferences:async(op,args)=>{
+ const {nodes,modes}=mounted({initialMode:'fragment',preferences:async(op,args)=>{
   if(op==='clipNotes.getPreference'){reads++;return {mode:cached};}
   writes++;cached=args.mode;
   throw Object.assign(Error('回执未确认'),{code:'E_OUTCOME_UNKNOWN'});
  }});
  await new Promise(setImmediate);
- await modes[0].fire('click');await new Promise(setImmediate);
+ await modes.article.fire('click');await new Promise(setImmediate);
  assert.match(nodes['clip-mode-status'].textContent,/结果未知/);
- await modes[0].fire('click');await new Promise(setImmediate);
+ await modes.article.fire('click');await new Promise(setImmediate);
  assert.equal(reads,2);assert.equal(writes,1);
  assert.equal(nodes['clip-mode-status'].hidden,true);
 });

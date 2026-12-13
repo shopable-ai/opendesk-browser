@@ -63,6 +63,29 @@ test('one reviewed keyword policy admits different searches through final submis
   assert.equal((await h.ledger.readAutoSettings()).grants[scope.taskId].grantId,grantId);
  }
 });
+test('V1 Controller can read the live epoch during submission and must honor concurrent revocation',{timeout:3000},async()=>{
+  for(const revoke of [false,true]){
+    const h=harness();await h.approve();
+    const admitted=await h.admit('wf-controller-epoch-'+revoke);
+    const {turnKey,answerKey}=admitted.candidate;
+    await h.ledger.reserve({...admitted,mode:'auto',turnKey,answerKey});
+    let starts=0;
+    const submit=async assertAdmission=>{
+      // Authority reads the current epoch through the same serialized ledger.
+      const settings=await h.ledger.readAutoSettings();
+      assert.equal(settings.enabled,true);
+      if(revoke)await h.ledger.setAutoEnabled(false);
+      assertAdmission();
+      starts++;
+      return {runId:'original'};
+    };
+    const attempt=h.ledger.withControllerAdmission(submission(admitted),submit);
+    if(revoke)await assert.rejects(attempt,{code:'E_WEBFLOW_AUTO_DENIED'});
+    else assert.deepEqual(await attempt,{runId:'original'});
+    await assert.rejects(h.ledger.withControllerAdmission(submission(admitted),submit),{code:'E_BRIDGE_REPLAY'});
+    assert.equal(starts,revoke?0:1);
+  }
+});
 test('keyword policy rejects invalid parameters and keeps target, fixed values, installation and revocation fenced',async()=>{
  const h=harness();await h.ledger.approveAuto({...scope,parameterPolicy:searchPolicy});await h.ledger.setAutoEnabled(true);
  let index=0;

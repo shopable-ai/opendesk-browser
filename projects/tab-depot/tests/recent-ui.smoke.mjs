@@ -25,6 +25,13 @@ try {
   const folders = () => page.evaluate(() => window.fixture.batches());
   const batchCount = () => page.evaluate(() => document.querySelectorAll('.folder-list .folder').length);
   const collected = () => page.evaluate(() => window.fixture.calls.filter(call => call.operation === 'collect').map(call => call.payload));
+  const clickBlockedCollect = async () => {
+    const point = await page.evaluate(selector => {
+      const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
+      return {x: x + width / 2, y: y + height / 2};
+    }, collect);
+    await page.mouse.click(point.x, point.y, {label: '点击等待核对的收纳按钮'});
+  };
   const windowUrls = () => page.evaluate(() => window.fixture.windowUrls());
   const folderRow = id => '[data-folder="' + id + '"]';
   const legacy = folderRow('legacy-empty');
@@ -96,10 +103,12 @@ try {
   await page.keyboard.press('Enter');
   await contains('.status', '已收纳 1 个网页');
   const activeOnly = await checkNewFolder('right', [7]);
+  await contains(folderRow(activeOnly) + ' .folder-name', '网页 7');
   await page.evaluate(() => window.fixture.activate(4));
   await page.click(left);
   await contains('.status', '已收纳 4 个网页');
   const leftWithActive = await checkNewFolder('left', [1, 2, 3, 4]);
+  await contains(folderRow(leftWithActive) + ' .folder-name', '网页 4');
   await page.click('.collect-include > span:first-child');
   await switchMatches(':not(:checked)');
   await page.waitForSelector(folderRow(leftWithActive) + ' .folder-toggle[aria-expanded="true"]');
@@ -145,6 +154,7 @@ try {
   await page.evaluate(() => window.fixture.resumeCollect());
   await contains('.status', '跳过 1 个标签页');
   const leftFolder = await checkNewFolder('left', [1, 2, 3]);
+  await contains(folderRow(leftFolder) + ' .folder-name', '网页 1');
   assert.deepEqual((await collected()).slice(beforeLeft), [{scope: 'left'}]);
   await page.focus(left);
   await page.keyboard.press('Space');
@@ -166,6 +176,7 @@ try {
   await page.keyboard.press('Enter');
   await contains('.status', '已收纳 4 个网页');
   const rightFolder = await checkNewFolder('right', [4, 5, 6, 7]);
+  await contains(folderRow(rightFolder) + ' .folder-name', '网页 4');
   assert.notEqual(rightFolder, leftFolder);
   await page.evaluate(() => window.fixture.resumeRead());
   await page.waitForSelector('.tab-shelf[aria-busy="false"]');
@@ -180,7 +191,7 @@ try {
   await contains('.status', '已收纳 7 个网页');
   const folder = await checkNewFolder('window', [1, 2, 3, 4, 5, 6, 7]);
   const saved = folderRow(folder);
-  await contains(saved + ' .folder-name', 'example.test');
+  await contains(saved + ' .folder-name', '网页 3');
   assert.equal(Object.hasOwn((await folders())[0], 'name'), false);
   await capture('fixture-collect-saved-300');
   assert.equal((await folders()).length, 5);
@@ -195,7 +206,7 @@ try {
   await page.reload();
   await switchMatches(':checked');
   await contains(saved + ' .folder-count', '7 页');
-  await contains(saved + ' .folder-name', 'example.test');
+  await contains(saved + ' .folder-name', '网页 3');
   await page.focus(saved + ' .folder-toggle');
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.querySelector('.folder-toggle').getAttribute('aria-expanded')), 'false');
@@ -274,11 +285,7 @@ try {
   await page.waitForSelector(collect + '[aria-disabled="true"]');
   const beforeCollectRead = await collected();
   await page.waitForFunction(() => document.activeElement.textContent === '重新读取');
-  const blockedButton = await page.evaluate(selector => {
-    const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
-    return {x: x + width / 2, y: y + height / 2};
-  }, collect);
-  await page.mouse.click(blockedButton.x, blockedButton.y, {label: '点击等待核对的收纳按钮'});
+  await clickBlockedCollect();
   assert.deepEqual(await collected(), beforeCollectRead);
   await page.click(refresh);
   await contains('.status', '已重新读取');
@@ -299,7 +306,7 @@ try {
   await page.click(collect);
   await contains('.folder-count', '7 页');
   const settings = '.settings-trigger';
-  const blank = '.blank-setting [role="switch"]';
+  const blank = '.blank-setting:not(.auto-close-setting) [role="switch"]';
   const menu = '.menu-setting-row [role="switch"]';
   const grant = 'button:has-text("授予 Chrome 权限")';
   const menuStatus = '.menu-settings [role="status"]';
@@ -389,6 +396,11 @@ try {
   await checkNoReceipt();
   await page.reload();
   await checkNoReceipt();
+  await page.evaluate(() => window.fixture.seedCloseReceipt({
+    id: 'partially-pending-menu-collection', scope: 'window', status: 'complete',
+    saved: 1, closed: 0, retained: 2, skipped: 1, pendingNotice: '网页打开后再收纳。',
+  }));
+  await contains(receipt + ':not([hidden])', '网页打开后再收纳。');
 
   const nativeReceiptId = 'native-window-close';
   await page.evaluate(id => window.fixture.seedCloseReceipt({
@@ -408,10 +420,10 @@ try {
   assert.equal(await menuWrites(), menuWritesWhileBlocked);
   await page.click('.settings-back');
 
-  const beforeCollectWithReceipt = await batchCount();
-  await page.click(collect);
-  await contains('.status', '已收纳 7 个网页');
-  assert.equal(await batchCount(), beforeCollectWithReceipt + 1);
+  await page.waitForSelector(collect + '[aria-disabled="true"]');
+  const beforeBlockedCollect = await collected();
+  await clickBlockedCollect();
+  assert.deepEqual(await collected(), beforeBlockedCollect);
   await contains(receipt, '操作结果尚未确认');
   await page.evaluate(() => window.fixture.notify());
   await settled();
@@ -427,6 +439,9 @@ try {
   assert.deepEqual(await folders(), beforeManualRead);
   assert.deepEqual(await windowUrls(), originalTabs);
   await page.waitForSelector(collect + ':focus');
+  await page.click(collect);
+  await contains('.status', '已收纳 7 个网页');
+  assert.equal(await batchCount(), beforeManualRead.length + 1);
 
   await page.reload();
   await contains(receipt, '已核对，部分操作结果仍未确认');
@@ -436,14 +451,27 @@ try {
   await contains(menuStatus, '已注册到 Chrome 标签栏');
   await page.click('.settings-back');
 
+  await page.evaluate(() => window.fixture.setPendingPages([1, 2, 3, 4, 5, 6, 7]));
+  const beforePending = await folders();
+  await page.click(collect);
+  await contains('.error:not([hidden])', '网页打开后再收纳。');
+  assert.deepEqual(await folders(), beforePending);
+  assert.deepEqual(await page.evaluate(() => window.fixture.notices), ['网页打开后再收纳。']);
+  await page.evaluate(() => window.fixture.setPendingPages([2, 3, 4, 5, 6, 7]));
+  await page.click(collect);
+  await contains('.status', '已收纳 1 个网页');
+  assert.deepEqual(await page.evaluate(() => window.fixture.notices), ['网页打开后再收纳。', '网页打开后再收纳。']);
+  await page.evaluate(() => window.fixture.setPendingPages([]));
+
   await page.evaluate(() => {
     const at = Date.now();
     window.fixture.seed(Array.from({length: 20}, (_, i) => ({id: 'capacity-' + i, scope: 'window', at: at - i, pages: [],
       ...(i === 19 ? {name: '应保留的手动目录'} : {})})));
   });
-  await contains('#tab-shelf-capacity-hint', '会替换最早的未命名目录');
+  await contains('#tab-shelf-capacity-hint', '会替换最早的自动命名目录');
   await page.click(collect);
   await contains('.status', '已收纳 7 个网页');
+  assert.equal(await page.evaluate(() => window.fixture.notices.length), 2);
   assert.equal(await batchCount(), 20);
   assert.ok((await folders()).some(({id}) => id === 'capacity-19'));
   assert.ok(!(await folders()).some(({id}) => id === 'capacity-18'));

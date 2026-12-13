@@ -121,16 +121,25 @@ test('the same Page snapshots once per click and rejects node identity and paren
   const sender={id:'test',url:'chrome-extension://test/sidepanel.html?hostInstanceId=12345678-1234-4234-8234-123456789abc'};
   const ask=(pickId,previousPickId)=>new Promise(resolve=>listener({protocol:CLIP_PROTOCOL,operation:'clip.region',
     toolId:tool.id,expectedUrl:url,installEpoch:'epoch',pickId,previousPickId},sender,resolve));
-  async function append(pickId,previousPickId,target,mutate){
+  async function pick(pickId,previousPickId,target,{mutate,append=true,overlap}={}){
     const result=ask(pickId,previousPickId);
     await new Promise(setImmediate);
     const overlay=doc.querySelector('[data-opendesk-clip-root]');
     assert.ok(overlay,'start the one-shot Page picker');
     const shadow=shadows.get(overlay),button=shadow.querySelector('button');
     assert.equal(overlay.shadowRoot,null);
-    handlers.get('pointermove')({isTrusted:true,target});
-    shadowHandlers.get(shadow)({isTrusted:true,button:0,target:overlay,composedPath:()=>[button,shadow,overlay],
-      preventDefault(){},stopImmediatePropagation(){}});
+    const event={isTrusted:true,button:0,preventDefault(){},stopImmediatePropagation(){}};
+    function select(node){
+      handlers.get('pointermove')({isTrusted:true,target:node});
+      if(append)shadowHandlers.get(shadow)({...event,target:overlay,composedPath:()=>[button,shadow,overlay]});
+      else handlers.get('click')({...event,target:node});
+    }
+    if(overlap){
+      select(overlap);
+      assert.match(shadow.querySelector('[role="status"]').textContent,/重叠，请选择其他区域/);
+      assert.equal(overlay.isConnected,true,'overlap keeps the same picker active');
+    }
+    select(target);
     mutate?.();
     const response=await result;
     assert.ok(['pointermove','click','keydown'].every(type=>!handlers.has(type)));
@@ -138,18 +147,20 @@ test('the same Page snapshots once per click and rejects node identity and paren
     return response;
   }
   const a=doc.querySelector('#a'),b=doc.querySelector('#b'),c=doc.querySelector('#c');
-  const first=await append('append_01',undefined,a,()=>{a.textContent='A changed';});
+  const first=await pick('append_01',undefined,a,{mutate:()=>{a.textContent='A changed';}});
   assert.equal(first.data.markdown,'A original\n');
   assert.equal(first.data.append,true);
-  const second=await append('append_02','append_01',b);
+  const second=await pick('append_02','append_01',b);
   assert.equal(second.data.markdown,'B\n');
-  assert.match((await append('append_03','append_02',a)).error,/重叠/);
+  const last=await pick('append_03','append_02',c,{append:false,overlap:a});
+  assert.equal(last.data.markdown,'C\n');
+  assert.equal(last.data.append,false);
   assert.match((await ask('append_04','append_02')).error,/会话已失效/);
 
-  assert.equal((await append('append_05',undefined,a)).data.markdown,'A changed\n');
+  assert.equal((await pick('append_05',undefined,a)).data.markdown,'A changed\n');
   // Reparent an already snapped node; check actual DOM identity and containment.
   const container=doc.createElement('section');c.before(container);container.append(a,c);
-  assert.match((await append('append_06','append_05',container)).error,/重叠/);
-  assert.equal((await append('append_07',undefined,container)).ok,true);
-  assert.match((await append('append_08','append_07',c)).error,/重叠/);
+  assert.equal((await pick('append_06','append_05',b,{append:false,overlap:container})).data.markdown,'B\n');
+  assert.equal((await pick('append_07',undefined,container)).ok,true);
+  assert.equal((await pick('append_08','append_07',b,{overlap:c})).data.markdown,'B\n');
 });

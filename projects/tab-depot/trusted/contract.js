@@ -18,8 +18,20 @@ export function folderTime(at, now = new Date()) {
   return folderDay(date, now) + ' ' + twoDigits(date.getHours()) + ':' + twoDigits(date.getMinutes());
 }
 
+export function automaticFolderName(tabs) {
+  const titles = [tabs.find(tab => tab.active)?.title, tabs[0]?.title];
+  for (const title of titles) {
+    if (typeof title !== 'string') continue;
+    const name = title.replace(/\s+/g, ' ').trim().slice(0, FOLDER_NAME_LIMIT)
+      .replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+    if (name) return name;
+  }
+  return null;
+}
+
 export function folderName(folder, now = new Date()) {
   if (folder.name) return folder.name;
+  if (folder.autoName) return folder.autoName;
   const counts = new Map();
   for (const {url} of folder.pages) {
     const host = new URL(url).hostname.toLowerCase().replace(/^www[.]/, '');

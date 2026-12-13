@@ -177,6 +177,9 @@ test('actual fixed entry graphs retain every reviewed WebFlow intent consumer',a
     outdir:join(tmpdir(),'opendesk-intent-graph'),treeShaking:false,format:'iife',platform:'browser',
     loader:{'.html':'text','.dat':'text','.webp':'dataurl','.css':'text'},
     plugins:[{name:'opendesk-ui-entry-owners',setup(builder){
+      // Vite supplies ?raw imports as strings, including scripts embedded in tools.
+      builder.onLoad({filter:/\.js$/},args=>args.suffix==='?raw'?
+        {contents:readFileSync(args.path,'utf8'),loader:'text'}:undefined);
       builder.onResolve({filter:/^@opendesk\/ui$/},({importer})=>({path:resolve(
         importer.endsWith('/ai-send-queue/src/page/main.js')?'src/scripting/user-scripts/page-ui.js':
           'src/ui/react/components/ui/button.tsx')}));
@@ -193,6 +196,20 @@ test('actual fixed entry graphs retain every reviewed WebFlow intent consumer',a
       renderedLength:output.inputs[path].bytesInOutput,originalLength:metafile.inputs[path].bytes
     }}},lock:{packages:{}}});
     assert.equal(record.modules[0].reviewedFirstPartyBlob,'33ed8e76628b067c7bed51001175979db07146f4');
+  }
+});
+
+test('WebFlow document declaration and installed script bindings stay in their reviewed entries',()=>{
+  for(const [path,targets] of [
+    ['projects/webflow/src/document-subscription.js',['sw.js','agents/chatgpt-fixed-bridge.js']],
+    ['projects/webflow/trusted/script-bindings.js',['sw.js']]
+  ]){
+    const modules={[resolve(path)]:{renderedLength:1,originalLength:readFileSync(path).length}};
+    const graph=fileName=>describeBundle({chunk:{fileName,modules},lock:{packages:{}}});
+    for(const fileName of ['sw.js','agents/chatgpt-fixed-bridge.js','ui/tool-shell.js','native-agent/settings.js']){
+      if(targets.includes(fileName))assert.ok(graph(fileName).modules[0].reviewedFirstPartyBlob);
+      else assert.throws(()=>graph(fileName),/cannot enter a privileged fixed bundle/);
+    }
   }
 });
 
@@ -704,7 +721,7 @@ test('reviewed Scroll settings keep exact blobs and shell-only admission',async 
 
 test('fixed Clipper relay admits its reviewed capture dependency graph',async()=>{
   for(const [entry,target,required] of [
-    ['src/entrypoints/page-relay.js','agents/page-relay.js',['page.js','policy.js','region-picker.js']]
+    ['src/entrypoints/page-relay.js','agents/page-relay.js',['page.js','policy.js','region-picker.js','conversation.js']]
   ]){
     const {metafile}=await build({entryPoints:[entry],bundle:true,write:false,metafile:true,
       format:'iife',platform:'browser',logLevel:'silent'});
@@ -720,7 +737,7 @@ test('fixed Clipper relay admits its reviewed capture dependency graph',async()=
 
 test('Clipper region picker retains exact source, target and symlink fences',async ctx=>{
   const path='projects/web-markdown-clipper/trusted/region-picker.js';
-  const pin='2e83d222f374dc2f17fa27bf635685f81319ea21';
+  const pin='09173dc518cd4f11e1c9c31c70e1b7bf8e2e9440';
   const make=(target,root=process.cwd())=>describeBundle({chunk:{fileName:target,
     modules:{[resolve(root,path)]:{renderedLength:1,originalLength:1}}},root,lock:{packages:{}}});
   assert.equal(make('agents/page-relay.js').modules[0].reviewedFirstPartyBlob,pin);
@@ -740,7 +757,7 @@ test('Clipper region picker retains exact source, target and symlink fences',asy
 
 test('first-party Clipper full-text notes store is pinned exclusively to the original Sidebar Host',async ctx=>{
   const path='projects/web-markdown-clipper/trusted/notes-store.js';
-  const pin='17073f63ba0d73e427d9b19697191d9c5bbda766';
+  const pin='731661dc8aa94d8f66f07788c8c6b28aeaab8b0c';
   const make=(target,root=process.cwd(),source=path)=>describeBundle({chunk:{fileName:target,
     modules:{[resolve(root,source)]:{renderedLength:1,originalLength:1}}},root,lock:{packages:{}}});
   assert.equal(make('ui/sidebar-tool-host.js').modules[0].reviewedFirstPartyBlob,pin);
@@ -895,7 +912,10 @@ test('Reading TOC fixed policy keeps exact source, target and symlink fences',as
 });
 
 test('Clipper page source is byte-pinned to Page Relay and never admitted elsewhere',async t=>{
-  const inputs=[['projects/web-markdown-clipper/trusted/page.js','a4e91daee1496fdcc4bef25f0b166daf125a3686']];
+  const inputs=[
+    ['projects/web-markdown-clipper/trusted/page.js','6d171f57cf4da0357940efa9760cbe5c5cb7e548'],
+    ['projects/web-markdown-clipper/trusted/conversation.js','4ef5816c87bec8ccb6c3c2ed9c68d3ba0e649c14']
+  ];
   const project=await realpath(await mkdtemp(join(tmpdir(),'clipper-region-provenance-')));
   t.after(()=>rm(project,{recursive:true,force:true}));
   for(const [path,pin] of inputs){
@@ -917,7 +937,7 @@ test('Clipper page source is byte-pinned to Page Relay and never admitted elsewh
 
 test('Clipper readiness policy retains its reviewed source and sandbox boundary',async t=>{
   const path='projects/web-markdown-clipper/trusted/policy.js';
-  const pin='6b2259c9731b3a818336403c91ea7a12f0a13b29';
+  const pin='89ac9770003115e0e3f6fa3664182993ab9daabb';
   const root=await realpath(await mkdtemp(join(tmpdir(),'clipper-policy-provenance-')));
   t.after(()=>rm(root,{recursive:true,force:true}));
   const make=(target,project=process.cwd())=>describeBundle({root:project,lock:{packages:{}},

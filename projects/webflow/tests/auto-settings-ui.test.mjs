@@ -21,13 +21,13 @@ for(const [key,value]of bootstrapGlobals){if(value)Object.defineProperty(globalT
 
 // Only transpile the real settings components in memory; no product output or Browser.
 const compiled=await build({stdin:{contents:`
- export {WebflowAutoSettings,WebflowAutoControls,WebflowLocalCodexSettings} from './projects/webflow/trusted/AutoSettings.tsx';
+ export {createWebflowHostControls,WebflowAutoSettings,WebflowAutoControls,WebflowLocalCodexSettings} from './projects/webflow/trusted/AutoSettings.tsx';
  export {SharedProviderSettingsSheet} from './src/ui/react/components/provider-settings.tsx';
 `,resolveDir:fileURLToPath(new URL('../../../',import.meta.url)),loader:'tsx'},
  bundle:true,write:false,packages:'external',format:'esm',jsx:'transform'});
 const code=compiled.outputFiles[0].text.replace(/from "([^"]+)"/g,(_,name)=>
  `from ${JSON.stringify(import.meta.resolve(name))}`);
-const {WebflowAutoSettings,WebflowAutoControls,WebflowLocalCodexSettings,SharedProviderSettingsSheet}=await import(
+const {createWebflowHostControls,WebflowAutoSettings,WebflowAutoControls,WebflowLocalCodexSettings,SharedProviderSettingsSheet}=await import(
  'data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const installation={version:'1.1.1',manifestHash:'a'.repeat(64),contentHash:'b'.repeat(64),
  scriptId:'task:search:1.1.1',revision:1,installationId:'install-one',generation:1};
@@ -627,6 +627,30 @@ test('Local Codex opens only from the enabled installed Web Flow settings and a 
  assert.equal(f.find(button),null);
 });
 
+test('runtime Tab can leave a natively scrollable prompt to reach review controls',async t=>{
+ const f=await fixture(t,{entry:true});
+ await f.click('webflow-runtime-open');
+ const panel=f.find('webflow-runtime-panel');
+ const prompt=f.document.createElement('pre');
+ // Chrome includes overflowing text in the tab order even when tabIndex is -1.
+ const last=f.document.createElement('button');
+ panel.append(prompt,last);
+ const first=panel.querySelector('button');
+ for(const control of [first,last]){
+  Object.defineProperty(control,'tabIndex',{value:0});
+  control.getClientRects=()=>[{}];
+ }
+ const tabFrom=node=>{
+  Object.defineProperty(f.document,'activeElement',{configurable:true,value:node});
+  const event=new f.window.Event('keydown',{bubbles:true,cancelable:true});
+  Object.defineProperty(event,'key',{value:'Tab'});
+  node.dispatchEvent(event);
+  return event.defaultPrevented;
+ };
+ assert.equal(tabFrom(prompt),false);
+ assert.equal(tabFrom(last),true);
+});
+
 test('runtime details occupy a separate panel; navigation preserves scope drafts without authorizing',async t=>{
  const host=controller(),controls=[];
  host.api.readBridgeState=async()=>({session:null,receipt:null});
@@ -784,6 +808,9 @@ test('ordinary chat capability requests the installed 0.2 send operation without
  await f.click('webflow-auto-refresh');
  const paragraph=f.find('webflow-chatgpt-instructions').value;
  assert.ok(paragraph.includes('0.2.3 当前仅审阅不回填模式'));
+ assert.match(paragraph,/仅批准本次 B 拟稿/);
+ assert.match(paragraph,/无需开启自动运行/);
+ assert.doesNotMatch(paragraph,/运行仍需.*自动运行开关/);
  assert.ok(paragraph.includes('returnMode 必须为 "none"'));
  assert.ok(!paragraph.includes('send=true,returnMode="draft"'));
  assert.ok(!paragraph.includes('send=true,returnMode="send"'));
@@ -1261,6 +1288,28 @@ test('an unknown receipt keeps its concrete error visible on the homepage',async
  assert.equal(notice.closest('details'),null);assert.equal(f.find('webflow-status-details').hasAttribute('open'),false);
 });
 
+test('running B reports only the current verified submission stage and keeps result verification separate',async t=>{
+ const host=controller();
+ const receipt={requestId:'current',execution:'running',runId:'run',targetStage:'submitted'};
+ const view={session:{requestId:'current',status:'等待',fields:{},tasks:[],actions:{}},receipt,
+  listener:{state:'ready'},work:{state:'running'},history:[]};
+ host.api.readBridgeState=async()=>structuredClone(view);
+ const f=await fixture(t,{entry:true,host});
+ await f.click('webflow-runtime-open');
+ const label=()=>f.document.querySelector('[data-webflow-current-status]').textContent;
+ const refresh=()=>React.act(async()=>[...f.document.querySelectorAll('#webflow-runtime-panel button')]
+  .find(button=>button.textContent==='查询原请求').click());
+ assert.match(label(),/B 已提交 · 等待回复/);
+ for(const [stage,expected] of [['generating','B 已提交 · 正在生成回复'],['reply-observed','B 已收到回复 · 等待结果核验'],['other','执行中']]){
+  receipt.targetStage=stage;
+  await refresh();
+  assert.equal(label(),expected);
+ }
+ receipt.execution='completed';
+ await refresh();
+ assert.equal(label(),'脚本已结束 · 结果待核验');
+});
+
 // Opening progress or Stop must never send a control or bury it in historical records.
 test('home progress targets current status and stop targets the original guarded action',async t=>{
  const host=controller();let controls=0;
@@ -1341,6 +1390,22 @@ test('event log shows a confirmed match even when later admission leaves no Requ
  assert.match(timeline.textContent,/脚本匹配 · 已匹配 fixture-task · 版本 1\.2\.3/);
  assert.match(timeline.textContent,/准入 · 明确失败.*E_WEBFLOW_V2_DENIED/);
  assert.doesNotMatch(timeline.textContent,/unprojected-id|PRIVATE_|wf-request-one/);
+});
+
+for(const [code,reason] of [
+ ['E_WEBFLOW_COVERAGE_PENDING',/防重核对未完成.*原账核验/],
+ ['E_DIAG_UNATTRIBUTABLE',/防重核对未通过.*来源和候选标识/],
+])test(code+' identifies the admission fence without exposing the original task',async t=>{
+ const d=diagnosticHost();
+ const {requestId:_requestId,...event}=d.snapshot.events[0];
+ d.snapshot.events=[event,{...event,sequence:2,stage:'admission',status:'rejected',code}];
+ d.snapshot.requests=[];
+ const f=await fixture(t,{entry:true,host:d.host});
+ await f.click('webflow-diagnostics-home');
+ const panel=f.find('webflow-runtime-diagnostics');
+ assert.match(panel.textContent,reason);
+ assert.doesNotMatch(panel.textContent,/PRIVATE_|wf-request-one/);
+ assert.equal(panel.querySelector('[aria-label^="查询原请求"]'),null);
 });
 
 test('a rejected match exposes the downstream evidence and a read-only next action in the event log',async t=>{
@@ -1719,4 +1784,230 @@ test('a verification timeout scrubs a still-leased reconciliation without waitin
  await React.act(async()=>old.resolve({ok:true,data:{validUntil:Date.now()+10_000}}));
  assert.doesNotMatch(reconciliation.textContent,/wf-request-one/);
  assert.deepEqual(d.writes,[]);
+});
+
+test('listening uses the cached Host preference and an independent trusted gesture',async t=>{
+ const host=controller(),changes=[];
+ host.api.readListening=async()=>({enabled:false});
+ host.api.setListening=async(enabled,event)=>{changes.push([enabled,event]);return {enabled};};
+ host.api.readRuntimeHealth=async()=>({bootId:'boot',checkedAt:Date.now(),application:{state:'registered',version:'1.0.0'},baseRuntime:{state:'ready'}});
+ host.api.readBridgeState=async()=>({listener:{state:'not-applicable'},work:{state:'idle'}});
+ const f=await fixture(t,{entry:true,host});
+ assert.match(f.find('webflow-readiness').textContent,/注册 已启用 1.0.0.*Foundation 已就绪.*无目标.*监听已停用/);
+ await f.click('webflow-listening-enabled');
+ assert.deepEqual(changes,[]);
+ const event=await f.click('webflow-listening-enabled',true);
+ assert.deepEqual(changes,[[true,event]]);
+ assert.equal(host.snapshot.enabled,false);
+ await f.click('webflow-auto-enabled',true);
+ assert.equal(host.snapshot.enabled,true);
+ assert.equal(changes.length,1);
+ await f.setHost(controller());
+ assert.equal(f.find('webflow-listening-enabled'),null);
+});
+
+function draftView(id,expiresAt){
+ const source={tabId:4,documentId:'doc-'+id,url:'https://chatgpt.com/c/'+id};
+ const prompt='   第一行\n\n第二行   ';
+ const candidateId='candidate-'+id,requestId='request-'+id;
+ const taskId='chatgpt.conversation.create';
+ const pin={...installation,version:'0.2.3',scriptId:'task:'+taskId+':0.2.3'};
+ const scope={installation:pin,taskId,returnMode:'none'};
+ const pendingAuto={candidate:{candidateId},protocol:'webflow.task.intent.v2',
+  scope:{...scope,targetUrl:'https://chatgpt.com/',args:{prompt,send:false}}};
+ return {source,listener:{state:'ready'},work:{state:'idle'},
+  session:{requestId,url:source.url,pendingAuto,actions:{cancel:true},fields:{},tasks:[]},
+  history:[{source,scope,jobId:'job-'+id,requestId,status:'prepared',createdAt:Date.now(),pendingAuto:true,
+   draftOnceReview:{candidateId,cardRevision:'card-'+id,expiresAt,prompt},
+   receipt:{execution:'not-started',release:'not-started'}}]};
+}
+
+function sendView(){
+ const view=draftView('send',Date.now()+60000),row=view.history[0];
+ view.session.pendingAuto.scope.args.send=true;
+ row.sendOnceReview={...row.draftOnceReview,send:true};
+ delete row.draftOnceReview;
+ return view;
+}
+
+test('D02 only the reviewed B send gesture dispatches once, even across a draft to send switch',async t=>{
+ const host=controller(),calls=[];
+ let view=draftView('send',Date.now()+60000);
+ host.api.readBridgeState=async()=>structuredClone(view);
+ host.api.controlBridge=async(value,event)=>{calls.push({value,event});return structuredClone(view);};
+ const f=await fixture(t,{entry:true,host});
+ await f.click('webflow-runtime-open');
+ const old=f.find('webflow-approve-draft-once');
+ view=sendView();
+ await f.click('webflow-listener-check');
+ const review=f.document.querySelector('[aria-label="任务范围审核"]');
+ const id='webflow-approve-send-once',button=f.find(id);
+ assert.equal(button?.textContent,'仅批准本次 B 发送');
+ assert.equal(old.isConnected,false);
+ assert.equal(review.querySelector('pre').textContent,view.history[0].sendOnceReview.prompt);
+ assert.match(review.textContent,/send = true.*returnMode = none.*B .*发送.*A 不回填/);
+ assert.doesNotMatch(review.textContent,/持续批准|仅批准本次 B 拟稿/);
+ const gesture=()=>Object.defineProperty(new f.window.Event('click',{bubbles:true}),'isTrusted',{value:true});
+ await React.act(async()=>old.dispatchEvent(gesture()));
+ await f.click(id);
+ assert.equal(calls.length,0);
+ const event=gesture();
+ await React.act(async()=>{button.dispatchEvent(event);button.dispatchEvent(gesture());});
+ assert.deepEqual(calls,[{event,value:{action:'approve-send-once',requestId:'request-send',source:view.source,cardRevision:'card-send'}}]);
+ assert.equal(button.disabled,true);
+});
+
+test('D02 requires the original send review and keeps other scopes on separate actions',async t=>{
+ const host=controller();
+ let view=sendView();
+ host.api.readBridgeState=async()=>structuredClone(view);
+ host.api.controlBridge=async()=>assert.fail('invalid approval');
+ const f=await fixture(t,{entry:true,host});
+ await f.click('webflow-runtime-open');
+ const button=()=>f.find('webflow-approve-send-once');
+ assert.equal(button()?.disabled,false);
+ for(const change of [
+  row=>{row.source={...row.source,tabId:5};},
+  row=>{row.source={...row.source,documentId:'other'};},
+  row=>{row.source={...row.source,url:row.source.url+'?other'};},
+  row=>{row.scope.installation={...row.scope.installation,generation:2};},
+  row=>{row.sendOnceReview.prompt=row.sendOnceReview.prompt.trim();},
+  row=>{row.sendOnceReview.candidateId='other';},
+  row=>{row.sendOnceReview.expiresAt=Date.now()-1;},
+  row=>{row.sendOnceReview.send=false;},
+  row=>{row.workflow={step:'C'};},
+  row=>{row.draftOnceReview=row.sendOnceReview;delete row.sendOnceReview;}
+ ]){
+  view=sendView();change(view.history[0]);
+  await f.click('webflow-listener-check');
+  assert.equal(button()?.disabled,true,String(change));
+  assert.doesNotMatch(f.find('webflow-runtime-task').textContent,/第一行|持续批准 ·/);
+ }
+ view=sendView();view.session.pendingAuto.scope.args.phase='PREPARE';
+ await f.click('webflow-listener-check');
+ assert.equal(button(),null);
+ assert.match(f.document.querySelector('[aria-label="任务范围审核"]').textContent,/持续批准 ·/);
+});
+
+test('trusted draft review binds exact text, source, job and revision across source changes and double clicks',async t=>{
+ const host=controller(),calls=[];
+ let view=draftView('one',Date.now()+60000);
+ host.api.readBridgeState=async()=>structuredClone(view);
+ host.api.controlBridge=async(value,event)=>{calls.push({value,event});return structuredClone(view);};
+ const f=await fixture(t,{entry:true,host});
+ await f.click('webflow-runtime-open');
+ const review=()=>f.document.querySelector('[aria-label="任务范围审核"]');
+ assert.equal(review().querySelector('pre').textContent,view.history[0].draftOnceReview.prompt);
+ assert.match(review().textContent,/chatgpt.conversation.create.*0.2.3.*request-one.*job-one.*send = false.*returnMode = none/);
+ const old=f.find('webflow-approve-draft-once');
+ view=draftView('two',Date.now()+60000);
+ await f.click('webflow-listener-check');
+ assert.equal(old.isConnected,false);
+ const gesture=()=>Object.defineProperty(new f.window.Event('click',{bubbles:true}),'isTrusted',{value:true});
+ await React.act(async()=>old.dispatchEvent(gesture()));
+ assert.equal(calls.length,0);
+ const button=f.find('webflow-approve-draft-once'),event=gesture();
+ await React.act(async()=>{button.dispatchEvent(event);button.dispatchEvent(gesture());});
+ assert.deepEqual(calls,[{event,value:{action:'approve-draft-once',requestId:'request-two',source:view.source,cardRevision:'card-two'}}]);
+ assert.equal(button.disabled,true);
+});
+
+test('review expires at the original deadline and mismatched installation prevents approval',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout','setInterval'],now:1_800_000_000_000});
+ const host=controller(),view=draftView('deadline',Date.now()+500);
+ host.api.readBridgeState=async()=>structuredClone(view);
+ host.api.controlBridge=async()=>assert.fail('expired review cannot dispatch');
+ const f=await fixture(t,{entry:true,host});
+ await f.click('webflow-runtime-open');
+ const button=f.find('webflow-approve-draft-once');
+ assert.equal(button.disabled,false);
+ await React.act(async()=>t.mock.timers.tick(500));
+ assert.equal(button.disabled,true);
+ assert.match(f.find('webflow-runtime-task').textContent,/审阅已过期/);
+ assert.doesNotMatch(f.find('webflow-runtime-task').textContent,/第一行/);
+ const row=view.history[0],review=row.draftOnceReview;
+ delete row.draftOnceReview;
+ row.reviewExpiresAt=review.expiresAt;
+ await f.click('webflow-listener-check');
+ assert.match(f.find('webflow-runtime-task').textContent,/审阅已过期/);
+ assert.equal(f.find('webflow-approve-draft-once').disabled,true);
+ delete row.reviewExpiresAt;
+ row.draftOnceReview={...review,expiresAt:Date.now()+10000};
+ view.history[0].scope.installation={...view.history[0].scope.installation,generation:2};
+ await f.click('webflow-listener-check');
+ assert.equal(f.find('webflow-approve-draft-once').disabled,true);
+});
+
+test('history detail rechecks one original result and cannot revive after context invalidation',async t=>{
+ const host=controller(),view=draftView('original',Date.now()+60000),late=deferred();
+ view.session=null;
+ Object.assign(view.history[0],{pendingAuto:false,status:'consumed',draftOnceReview:undefined,
+  receipt:{runId:'run',resultId:'result',persistence:'verified',execution:'completed',release:'released',value:'PRIVATE_RESULT'}});
+ let invalidate;
+ host.api.subscribeBridgeContext=fn=>{invalidate=fn;return ()=>{};};
+ host.api.readBridgeState=async()=>structuredClone(view);
+ const f=await fixture(t,{entry:true,host,navigation:{selected:'history',blocked:false,select(){}}});
+ await f.click('webflow-open-history');
+ const records=()=>f.document.querySelector('[data-webflow-original-records]');
+ assert.equal(records().open,true);
+ assert.doesNotMatch(records().textContent,/PRIVATE_RESULT/);
+ const toggle=()=>[...records().querySelectorAll('button')].find(node=>node.textContent.includes('原结果'));
+ await React.act(async()=>toggle().click());
+ assert.match(records().textContent,/PRIVATE_RESULT/);
+ host.api.readBridgeState=()=>late.promise;
+ await React.act(async()=>f.click('webflow-listener-check'));
+ await React.act(async()=>invalidate());
+ await React.act(async()=>late.resolve(view));
+ assert.equal(records(),null);
+ assert.doesNotMatch(f.document.body.textContent,/PRIVATE_RESULT/);
+});
+
+test('Standard registers the three trusted sidebar sections for Web Flow only',()=>{
+ const controls=createWebflowHostControls(controller().api);
+ const target={toolId:'webflow',surface:'sidebar'};
+ assert.deepEqual(controls.getWorkspaceSections(target),['overview','scripts','history']);
+ assert.equal(controls.getWorkspaceSections({...target,surface:'app'}),null);
+ assert.equal(controls.getWorkspaceSections({...target,toolId:'other'}),null);
+});
+
+test('rechecking an open overview refreshes installed tasks in the one-shot help',async t=>{
+ const host=controller();
+ host.api.readRuntimeHealth=async()=>({bootId:'boot',checkedAt:Date.now(),taskCapability:{state:'ready',version:'0.2.3'}});
+ const f=await fixture(t,{entry:true,host});
+ host.snapshot.tasks.push({...task,taskId:'chatgpt.conversation.create',version:'0.2.3',siteOrigins:['https://chatgpt.com']});
+ await f.click('webflow-check-readiness');
+ await f.click('webflow-runtime-open');
+ await f.click('webflow-runtime-tab-help');
+ assert.match(f.document.body.textContent,/仅批准本次 B 拟稿/);
+ assert.doesNotMatch(f.find('webflow-runtime-help').textContent,/批准任务范围并开启上方滑块/);
+ assert.deepEqual(host.calls.map(call=>call[0]),['read','read']);
+});
+
+test('Standard navigation skips unavailable sections and ignores IME keyboard events',async t=>{
+ const selected=[],navigation={selected:'overview',blocked:false,select:key=>selected.push(key)};
+ const f=await fixture(t,{entry:true,navigation});
+ const tabs=[...f.document.querySelectorAll('.webflow-main-tabs button')];
+ assert.deepEqual(tabs.map(tab=>tab.textContent),['概览','脚本','记录']);
+ const key=async(value,isComposing=false)=>{
+  const event=new f.window.Event('keydown',{bubbles:true,cancelable:true});
+  Object.defineProperties(event,{key:{value},isComposing:{value:isComposing}});
+  await React.act(async()=>tabs[0].dispatchEvent(event));
+ };
+ await key('End',true);
+ await key('ArrowRight');
+ await key('End');
+ await key('Home');
+ assert.deepEqual(selected,['scripts','history','overview']);
+ navigation.blocked=true;await f.render();
+ await f.click('webflow-tab-scripts');
+ assert.equal(selected.length,3);
+});
+
+test('a conflicting catalog cannot prepare an automatic approval',async t=>{
+ const host=controller();host.snapshot.tasks=[task,{...task,name:'another'}];
+ const f=await fixture(t,{entry:true,host,navigation:{selected:'scripts',blocked:false,select(){}}});
+ assert.match(f.document.body.textContent,/绑定冲突/);
+ assert.equal(f.find('webflow-auto-prepare').disabled,true);
+ await f.click('webflow-auto-prepare',true);
+ assert.deepEqual(host.calls.map(call=>call[0]),['read']);
 });

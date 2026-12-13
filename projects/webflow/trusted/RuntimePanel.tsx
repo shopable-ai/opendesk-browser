@@ -16,17 +16,29 @@ export function WebflowRuntimePanel({open,onClose,onEscape,title='运行与授�
   if(app)app.inert=true;
   doc.body.style.overflow='hidden';
   const keydown=(event:KeyboardEvent)=>{
-   if(event.isComposing||event.keyCode===229)return;
-   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();(escape.current??onClose)();return;}
+   if(event.isComposing||event.keyCode===229){
+    if(event.key==='Enter'&&(event.target as HTMLElement)?.closest?.('button'))event.preventDefault();
+    return;
+   }
+   if(event.key==='Escape'){
+    event.preventDefault();event.stopPropagation();
+    const details=(event.target as HTMLElement)?.closest?.('#webflow-status-details[open]') as HTMLDetailsElement|null;
+    if(details&&current.contains(details)){
+     details.open=false;details.querySelector('summary')?.focus();return;
+    }
+    (escape.current??onClose)();return;
+   }
    if(event.key!=='Tab')return;
    const controls=[...current.querySelectorAll<HTMLElement>(
     'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')]
     .filter(node=>node.tabIndex>=0&&!node.closest('[hidden],[inert],details:not([open]) > :not(summary)')&&node.getClientRects().length);
    const first=controls[0],last=controls.at(-1);
    if(!first){event.preventDefault();current.focus();return;}
-   if(!controls.includes(doc.activeElement as HTMLElement)||event.shiftKey&&doc.activeElement===first){
+   // Chrome can focus a scrollable prompt even without an explicit tab stop.
+   const active=doc.activeElement;
+   if(active===current||!current.contains(active)||event.shiftKey&&active===first){
     event.preventDefault();(event.shiftKey?last:first).focus();
-   }else if(!event.shiftKey&&doc.activeElement===last){event.preventDefault();first.focus();}
+   }else if(!event.shiftKey&&active===last){event.preventDefault();first.focus();}
   };
   doc.addEventListener('keydown',keydown,true);
   current.focus({preventScroll:true});
@@ -34,7 +46,9 @@ export function WebflowRuntimePanel({open,onClose,onEscape,title='运行与授�
    doc.removeEventListener('keydown',keydown,true);
    if(app)app.inert=wasInert;
    doc.body.style.overflow=overflow;
-   if(restore?.isConnected&&!restore.closest('[hidden],[inert]'))restore.focus?.({preventScroll:true});
+   const target=restore?.isConnected&&restore!==doc.body&&!restore.closest('[hidden],[inert]')?
+    restore:doc.getElementById('webflow-runtime-open');
+   target?.focus?.({preventScroll:true});
   };
  },[open,onClose]);
  if(typeof document==='undefined')return null;

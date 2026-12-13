@@ -111,7 +111,8 @@ export async function runMenuSelectionBrowserCases({cloneVisibleSelection,domToM
         host.querySelector('.clip-note-open').click();
         check('reopened saved selection keeps Markdown',host.querySelector('#clip-note-body').value,markdown);
         check('unselected conversation is absent',stored.items[0].body.includes('NEVER SELECT'),false);
-        host.querySelector('[data-clip-mode="selection"]').click();host.querySelector('#clip-fetch').click();
+        host.querySelector('[data-clip-mode="fragment"]').click();
+        host.querySelector('#clip-selection').click();
         await settle(()=>host.querySelector('#clip-status').textContent.startsWith('已提取'));
         check('direct extraction uses the same selection Markdown',host.querySelector('#clip-source').value,markdown);
       }finally{hosts.forEach(host=>host.remove());}

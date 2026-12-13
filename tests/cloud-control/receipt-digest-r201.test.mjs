@@ -126,12 +126,13 @@ for(const [label,ack]of Object.entries(invalidAcks)){
     const assignment={...baseRow.assignment,...pairing,attemptEpoch:1};
     const identity={pairing,jobId:assignment.jobId,claimId:assignment.claimId,
       assignmentId:assignment.assignmentId,attemptEpoch:1};
-    const row={...baseRow,assignment,identity};
+    const permit={...baseRow.permit,...pairing,jobId:identity.jobId,claimId:identity.claimId,attemptEpoch:1};
+    const row={...baseRow,assignment,identity,permit};
     const run={...baseRun,state:'completed',retirementState:'released'};
     const uploads=[];
     const {service,storage}=fixture({row,run,cfg:{...config,...pairing},fetcher:async(url,options)=>{
       if(url.endsWith('/v1/reconcile'))return Response.json({...pairing,
-        assignments:[{...assignment,runRef}]});
+        assignments:[{...assignment,runRef,permit}]});
       assert.ok(url.endsWith('/v1/receipt'));
       const body=JSON.parse(options.body);uploads.push(body);
       return Response.json(uploads.length<=2?ack(body):{receiptId:'original-receipt',digest:sha(body)});

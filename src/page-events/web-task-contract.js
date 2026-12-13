@@ -1,5 +1,6 @@
 export const WEB_TASK_PROTOCOL='opendesk.web-task.v1';
 export const SITE_PROFILES_KEY='opendesk.web-task.site-profiles.v1';
+export const WEBFLOW_LISTENING_KEY='opendesk.webflow.listening.v1';
 export const WEB_TASK_INTENT_PROTOCOL='webflow.task.intent.v1';
 // Compiled routing identity; it carries no Task grant and cannot be registered
 // or replaced by website data.

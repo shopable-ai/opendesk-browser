@@ -3,7 +3,7 @@ import {verifyWorkflowLinkBusinessProof} from './analytics/workflow-business-pro
 import {PROTOCOL as FOUNDATION_PROTOCOL, projectFoundationError} from './platform/protocol.js';
 import {createFoundationBroker} from './platform/host/broker.js';
 import {withWebflowTaskRunRecovery} from '../projects/webflow/trusted/task-run-recovery.js';
-import {createWebFlowRuntimeHealth} from '../projects/webflow/trusted/core-runtime-health.js';
+import {createWebFlowRuntimeHealth,readScriptBindings} from '../projects/webflow/trusted/core-runtime-health.js';
 import {createWebflowMediaVault} from '../projects/webflow/trusted/media-vault.js';
 import {projectSubagentPageTaskResult} from '../projects/subagent/trusted/page-task-result.js';
 import {registerDownloadEvents} from './platform/downloads/events.js';
@@ -160,7 +160,8 @@ chrome.storage?.onChanged?.addListener((changes,area)=>{
 });
 configureSidePanel(chrome).catch(error => console.error(`[side-panel ${error.code || 'E_TARGET'}] ${error.message}`));
 // One-use bridge trigger fence only. Foundation Authority/RunHost remain the sole executors.
-const bridgeTriggerGate=installChatGPTBridgeTriggerGate({api:chrome,
+const workflowCoordinator=createWebFlowCoordinator({loadFoundation:()=>foundation,api:chrome});
+const bridgeTriggerGate=installChatGPTBridgeTriggerGate({api:chrome,coordinator:workflowCoordinator,
   getIdbStorage:()=>foundation.then(b=>b.storage),
   originalAProofPolicy:Object.freeze({requiresChatGPTOriginalAProof,assertOriginalADispatchIntent,assertOriginalAReceipt}),
   verifyWebTask:(row,sender)=>webTaskIngress.verifySubmission(row,sender)});
@@ -331,7 +332,7 @@ const webflowDiagnostics=developerDiagnostics?createChatGPTTriggerObservations({
   loadFoundation:()=>foundation,
   extensionVersion:chrome.runtime?.getManifest?.().version
 }):null;
-webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,
+webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,coordinator:workflowCoordinator,readScriptBindings,
   loadFoundation:()=>foundation,ensureRunner:async()=>ensureCloudRunner(await foundation),
   diagnostics:webflowDiagnostics});
 // Compile-time first-party business registration. No sandbox or AI-provided
@@ -350,10 +351,6 @@ const reviewedWebTaskBusinessHandlers=Object.freeze([
     developerDiagnostics
   })
 ]);
-const workflowCoordinator=createWebFlowCoordinator({
-  loadFoundation:()=>foundation,
-  api:chrome
-});
 const siteContentRegistration=createSiteContentRegistration({api:chrome,
   profiles:()=>loadSiteProfiles(chrome),adapterIds:Object.keys(SITE_ADAPTER_VERSIONS),protocolIds:[WEB_TASK_INTENT_PROTOCOL]});
 reconcileSiteContent=()=>void siteContentRegistration.reconcile().catch(error=>
@@ -388,7 +385,10 @@ foundation.then(async broker=>{
   readyFoundation=broker;
   if(broker.authority.cloud)globalThis.__opendeskCloudConnection({service:broker.authority.cloud,api:chrome});
   await broker.authority.reconcileStalledRetirements();
-  await workflowCoordinator.onStartup();
+  const recovered=await workflowCoordinator.onStartup();
+  for(const flow of recovered)if(flow.status==='WAITING_PARENT'&&flow.rootRequestId)
+    void webTaskIngress.reviewContinuation(flow.rootRequestId).catch(error=>
+      console.warn('[WebFlow continuation]',error.code||'E_WORKFLOW_WITNESS'));
   await ensureCloudRunner(broker);
 }).catch(error=>console.warn('[cloud runner recovery]',error?.code||error?.message));
 // Reuse the existing MV3 cloud wake alarm, not a second transport or scheduler.

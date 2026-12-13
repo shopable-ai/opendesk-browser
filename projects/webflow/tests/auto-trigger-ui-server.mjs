@@ -7,7 +7,7 @@ import {resolve,relative,extname} from 'node:path';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {REVIEWED_SEARCH_TASK_PINS} from './fixtures/reviewed-search-tasks.mjs';
+import {REVIEWED_SEARCH_TASK_PINS,readReviewedSearchTask} from './fixtures/reviewed-search-tasks.mjs';
 
 const root=new URL('../../../',import.meta.url).pathname;
 export async function createWebflowUIFixture({selfContained=false,appRevision=null,sourceRevision=null,sourcePatches=[],diagnostics=false}={}){
@@ -44,7 +44,9 @@ const sdk=`const pins=${JSON.stringify(REVIEWED_SEARCH_TASK_PINS)},store=new Map
   if(name==='storage.get')return {value:store.get(args.key)??null,etag:'fixture'};
   if(name==='storage.set'){store.set(args.key,args.value);return {};}
   if(name==='currentPage.info')return {status:'available',url:'https://www.baidu.com/'};
-  if(name==='tasks.list')return {scope:{state:'active'},tasks:pins.map(pin=>({task:pin,manifest:{taskId:pin.taskId,version:pin.version,siteOrigins:[pin.taskId.startsWith('baidu')?'https://www.baidu.com':'https://www.google.com']},enabled:true,delegated:true,sitePermissionsGranted:true}))};
+  if(name==='tasks.list')return {scope:{state:'active'},tasks:${JSON.stringify(REVIEWED_SEARCH_TASK_PINS.map(task=>({
+   task,manifest:readReviewedSearchTask(task).manifest,enabled:true,delegated:true,sitePermissionsGranted:true
+  })))} };
   if(name==='tasks.read'&&args.taskId){if(${selfContained}&&args.taskId!=='baidu.search.top3')throw Error('模拟：Google 尚未安装');
    return {task:{...pins.find(pin=>pin.taskId===args.taskId),installationId:'fixture-only',generation:1}};}
   throw Error('Fixture forbids real execution');}};`;
@@ -71,12 +73,16 @@ const manifest={taskId:pin.taskId,version:pin.version,title:'百度搜索（模�
  program:{revision:1,sourceHash:pin.contentHash},paramsSchema:{type:'object',additionalProperties:false,
  required:['query','limit'],properties:{query:{type:'string',title:'搜索词',default:'OpenDesk Browser'},
  limit:{type:'integer',title:'结果数量',enum:[3]}}}};
-const installed={...installation,enabled:true};let data={};
+const installed={...installation,enabled:true};let data={},listening=true;
 const ledger=createChatGPTBridgeTriggerLedger({${selfContained?"clock:()=>Date.parse('2026-11-03T14:28:22+08:00'),":''}storage:{get:async key=>({[key]:structuredClone(data[key])}),
  set:async value=>Object.assign(data,structuredClone(value))}});
 const denied=()=>{throw Error('Fixture forbids real execution');};
 const bridge=createChatGPTFixedBridgeHost({isVerifiedSidePanel:()=>true,
  api:{runtime:{async sendMessage(message){try{
+  if(message.kind==='diagnostics.snapshot')return {ok:true,data:{bootId:'fixture',checkedAt:Date.now(),
+    application:{state:'registered',version:'模拟'},baseRuntime:{state:'ready'}}};
+  if(message.kind==='listening-set')listening=message.enabled;
+  if(['listening-read','listening-set'].includes(message.kind))return {ok:true,data:{enabled:listening}};
   const result=await(message.kind==='auto-settings'?ledger.readAutoSettings():message.kind==='auto-enable'?ledger.setAutoEnabled(message.enabled):
    message.kind==='auto-grant'?ledger.approveAuto(message.scope):message.kind==='auto-revoke'?ledger.revokeAuto(message.taskId):denied());
   return {ok:true,data:result};}catch(error){return {ok:false,error:{code:error.code,message:error.message}};}}},
@@ -96,7 +102,9 @@ const webflowAuto={...bridge,readBridgeState:async()=>{
  try{
   if(probe.delay)await new Promise(resolve=>setTimeout(resolve,probe.delay));
   if(probe.failNextRead){probe.failNextRead=false;throw Error('模拟连接已断开，请核对原请求');}
-  return structuredClone(taskView);
+  const view=structuredClone(taskView);
+  if(view.listener?.state==='ready')Object.assign(view.listener,{contentReady:true,observerAttached:listening});
+  return view;
  }finally{probe.reading=false;}
 },controlBridge:denied,refreshBridge:async()=>{
  taskView={...taskView,listener:previewListener};return structuredClone(taskView);

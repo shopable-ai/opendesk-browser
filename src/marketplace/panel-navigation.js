@@ -115,7 +115,11 @@ export async function queueMarketPanelNavigation(api,request,{now=Date.now}={}){
   if(validMarketPanelNavigation(existing,{windowId:request.windowId,now:time})&&
     ['NAVIGATION_PENDING','NAVIGATION_BLOCKED'].includes(existing.status)){
     if(sameTarget(existing,request)&&existing.status==='NAVIGATION_PENDING')return existing;
-    if(!sameTarget(existing,request))
+    // A reload of the same tab and URL retires its prior document's request.
+    // Keep the queue reserved for every other live or unrelated intent.
+    if(!sameTarget(existing,request)&&!(existing.tabId===request.tabId&&
+      existing.sourceUrl===request.sourceUrl&&existing.sourceDocumentId!==request.sourceDocumentId&&
+      !await verifyMarketPanelNavigationSource(api,existing)))
       throw marketError('E_NAV_BUSY','当前窗口已有未完成导航，请先处理侧边栏中的请求。');
   }
   await api.storage.session.set({[key]:request});

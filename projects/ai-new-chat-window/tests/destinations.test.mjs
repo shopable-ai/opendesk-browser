@@ -65,14 +65,18 @@ test('ChatGPT malformed, cross-origin or conflicting container/link never resolv
   assert.equal(chatGPTProjectDestination(containerId,chat,project.replace('chatgpt.com','someone@chatgpt.com')),null);
 });
 
-test('ChatGPT requests independent tab by default, project and ordinary, without touching source',()=>{
-  const calls=[],source=new URL(chat);
-  const win={location:source,open:(...args)=>{calls.push(args);return null;}};
-  assert.equal(requestNewChat(win,newChatDestination(chat)),true);
-  assert.deepEqual(calls[0],['https://chatgpt.com/','_blank','noopener,noreferrer']);
-  assert.equal(requestNewChat(win,chatGPTProjectDestination(containerId,chat)),true);
-  assert.deepEqual(calls[1],[project,'_blank','noopener,noreferrer']);
-  assert.equal(win.location.href,chat);
+test('ChatGPT shortcuts request one tab per action from ordinary and project threads',()=>{
+  for(const source of [chat,project.replace('/project','/c/old?model=test#message')]){
+    const calls=[];
+    const win={location:new URL(source),open:(...args)=>{calls.push(args);return null;}};
+    assert.equal(requestNewChat(win,newChatDestination(source)),true);
+    assert.equal(requestNewChat(win,chatGPTProjectDestination(containerId,source)),true);
+    assert.deepEqual(calls,[
+      ['https://chatgpt.com/','_blank','noopener,noreferrer'],
+      [project,'_blank','noopener,noreferrer']
+    ]);
+    assert.equal(win.location.href,source);
+  }
 });
 
 test('existing other providers retain default popup and explicit tab modes',()=>{

@@ -30,6 +30,10 @@ export type DiagnosticsController = {
  readDiagnostics?: () => Promise<ReadResult<DiagnosticSnapshot>>;
  verifyDiagnostics?: (fence: string) => ReadResult<{validUntil: number}> | Promise<ReadResult<{validUntil: number}>>;
  clearDiagnostics?: () => Promise<ReadResult<{cleared: boolean}>>;
+ previewIntent?: (input:string) => Promise<ReadResult<{
+  source:'simulation'; stages:{stage:'parse'|'match';status:string;code?:string}[];
+  match?:{taskId:string;version:string};
+ }>>;
  exportDiagnostics?: () => Promise<ReadResult<unknown>>;
  subscribeDiagnostics?: (listener: () => void) => () => void;
  subscribeBridgeContext?: (listener: () => void) => (() => void) | void;
@@ -65,9 +69,9 @@ function project({checkedAt, producerEpoch, diagnosticsState, droppedCount, comp
  return {
   checkedAt: timestamp(checkedAt)??NaN, targetUnavailable: flag(targetUnavailable),
   producerEpoch: typeof producerEpoch==='number'&&Number.isSafeInteger(producerEpoch)?producerEpoch:undefined,
-  diagnosticsState: typeof diagnosticsState==='string'?diagnosticsState:undefined,
+  diagnosticsState: diagnosticsState==='READY'||diagnosticsState==='DEGRADED'?diagnosticsState:undefined,
   droppedCount: typeof droppedCount==='number'&&Number.isSafeInteger(droppedCount)?droppedCount:undefined,
-  completeness: typeof completeness==='string'?completeness:undefined,
+  completeness: completeness==='COMPLETE'||completeness==='PARTIAL'?completeness:undefined,
   partial: flag(partial),
   probe: {
    state: token(probe.state), checkedAt: timestamp(probe.checkedAt)??NaN,
@@ -129,6 +133,7 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
  const life = React.useRef<{
   refresh: () => void; canQuery: (id: string) => boolean;
   canUseSnapshot: (snapshot: NonNullable<View['snapshot']>) => boolean;
+  disclose: (snapshot: NonNullable<View['snapshot']>, deliver: () => void) => Promise<void>;
  } | null>(null);
  React.useLayoutEffect(() => {
   if (!intent || !controller?.readDiagnostics || !controller.verifyDiagnostics || !controller.subscribeDiagnostics) {
@@ -145,6 +150,7 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
   let cancelRead: (() => void) | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let lease = 0;
+  let lastFence = '';
   let lastSnapshot: View['snapshot'];
   const scrub = (issue?: View['issue'], issueCode?: string) => {
    generation++;
@@ -152,6 +158,7 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
    cancelRead = undefined;
    clearTimeout(expiry);
    lease = 0;
+   lastFence = '';
    lastSnapshot = undefined;
    setView({controller, intent, targetCleared: Boolean(requestId), issue, issueCode});
    repairFocus();
@@ -220,6 +227,7 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
     clearTimeout(expiry);
     const safeSnapshot = retainFacts(projected,lastSnapshot);
     lastSnapshot = safeSnapshot;
+    lastFence = snapshot.fence;
     const probeDeadline = safeSnapshot.probe.state === 'ready'
      ? (Number.isFinite(safeSnapshot.probe.checkedAt) ? safeSnapshot.probe.checkedAt + FRESH : now) : Infinity;
     const coverageDeadline = snapshot.probe.coverage === 'continuous'
@@ -271,11 +279,27 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
    refresh: () => { void refresh(); },
    canQuery: id => hasReadLease() && lastSnapshot?.requests.some(row => row.historical === false && row.requestId === id) === true,
    canUseSnapshot: snapshot => hasReadLease() && lastSnapshot === snapshot,
+   async disclose(snapshot, deliver) {
+    if (!hasReadLease() || lastSnapshot !== snapshot) return;
+    const ticket = generation;
+    let validUntil;
+    try {
+     const proof = await controller.verifyDiagnostics!(lastFence);
+     if (proof.ok) validUntil = proof.data?.validUntil;
+    } catch { /* Fail closed if the Host cannot verify this view. */ }
+    if (!active || ticket !== generation || lastSnapshot !== snapshot || !hasReadLease()) return;
+    if (typeof validUntil !== 'number' || !Number.isFinite(validUntil) || validUntil <= Date.now()) {
+     flushSync(() => loseScope());
+     return;
+    }
+    deliver();
+   },
   };
   queueMicrotask(() => void refresh());
   const timer = setInterval(() => void refresh(), POLL);
   return () => {
    active = false;
+   lastFence = '';
    lastSnapshot = undefined;
    life.current = null;
    cancelRead?.();
@@ -289,8 +313,9 @@ export function useDiagnostics(controller: DiagnosticsController | null, intent:
  const current = intent && view.intent === intent && view.controller === controller ? view : {};
  const display = current.validUntil && Date.now() >= current.validUntil ? {issue: 'range' as const} : current;
  return {...display, refresh: () => life.current?.refresh(),
+  previewIntent: controller?.previewIntent,
   clear: controller?.clearDiagnostics ? () => controller.clearDiagnostics!() : undefined,
-  exportFull: controller?.exportDiagnostics ? () => controller.exportDiagnostics!() : undefined,
+  disclose: (snapshot: NonNullable<View['snapshot']>, deliver: () => void) => life.current?.disclose(snapshot, deliver),
   canQueryOriginal: (id: string) => life.current?.canQuery(id) === true,
   canUseSnapshot: (snapshot: NonNullable<View['snapshot']>) => life.current?.canUseSnapshot(snapshot) === true};
 }

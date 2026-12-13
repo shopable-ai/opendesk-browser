@@ -9,11 +9,11 @@ import {buildMarketSite} from '../../scripts/build-market-site.mjs';
 import {createSidebarToolPackage,encodeSidebarToolPackage} from '../../scripts/build-sidebar-tool.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-async function project(root,name,version,js='void 0;',id='market-independent'){
+async function project(root,name,version,js='void 0;',id='market-independent',settings={}){
   const path=join(root,name);await mkdir(path);
   await writeFile(join(path,'tool.config.json'),JSON.stringify({id,version,
     title:'Independent market app',description:'Only distributed by the market site.',capabilities:[],
-    files:{html:'index.html',css:'style.css',js:'main.js'}}));
+    files:{html:'index.html',css:'style.css',js:'main.js'},...settings}));
   await writeFile(join(path,'index.html'),'<main>Independent market app</main>');
   await writeFile(join(path,'style.css'),'');await writeFile(join(path,'main.js'),js);
   return path;
@@ -23,7 +23,10 @@ test('independent releases use canonical downloadable bytes, list normally, and 
   const root=await mkdtemp(join(tmpdir(),'market-dynamic-'));
   try{
     const output=join(root,'site'),env={OPENDESK_MARKET_SITE_OUTPUT:output,OPENDESK_MARKET_BUILD_MODE:'development'};
-    const v1=await project(root,'v1','1.0.0'),v2=await project(root,'v2','1.1.0');
+    const v1=await project(root,'v1','1.0.0');
+    const v2=await project(root,'v2','1.1.0',undefined,undefined,{capabilities:['storage.local'],quickSettings:[{
+      id:'theme',label:'Color & theme',storageKey:'default_theme',options:[{id:'dark',label:'Dark',value:'ink-mode'}]
+    }]});
     const officialBefore=await readFile('official-tools/catalog.json');
     assert(!JSON.parse(officialBefore).tools.some(row=>row.id==='market-independent'));
     const first=await buildMarketSite({env,projects:[v1,v2]});
@@ -40,7 +43,13 @@ test('independent releases use canonical downloadable bytes, list normally, and 
       assert.deepEqual(descriptor,{schema:'opendesk.market.release.v1',marketId:'opendesk/market-independent',
         version:pkg.version,bytes:expected.length,sha256:hash(expected),packagePath:base+'package.opendesk-tool.json'});
       assert.deepEqual(await readFile(join(output,descriptor.packagePath.slice(1))),expected);
-      assert.match(await readFile(join(output,'apps/opendesk/market-independent/versions',pkg.version,'index.html'),'utf8'),/Independent market app/);
+      const detail=await readFile(join(output,'apps/opendesk/market-independent/versions',pkg.version,'index.html'),'utf8');
+      assert.match(detail,/Independent market app/);
+      if(path===v2){
+        assert.ok(detail.includes('href="/apps/opendesk/market-independent/versions/1.1.0/#configure=theme:dark"'));
+        assert.match(detail,/data-setting-label="Color &amp; theme"/);
+        assert.doesNotMatch(detail,/default_theme|ink-mode/);
+      }else assert.doesNotMatch(detail,/data-apply-configuration/);
     }
     for(const descriptor of catalog.downloads){
       const bytes=await readFile(join(output,descriptor.packagePath.slice(1)));

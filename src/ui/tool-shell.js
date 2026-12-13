@@ -48,7 +48,7 @@ import {AGENT_CONFIG_PROTOCOL} from '../native-agent/protocol.js';
 import {createChatGPTFixedBridgeHost,routeChatGPTBridgeMessage} from '../native-agent/chatgpt-fixed-bridge-host.js';
 import {createWebflowHostControls} from '../../projects/webflow/trusted/AutoSettings.tsx';
 import {CHATGPT_BRIDGE_PROTOCOL} from '../native-agent/chatgpt-bridge-trigger-gate.js';
-import {SIDEPANEL_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATHNAME,APP_DOCUMENT_PATHNAME} from '../tool-document-url.js';
+import {SIDEPANEL_DOCUMENT_PATH,SIDEPANEL_DOCUMENT_PATHNAME,APP_DOCUMENT_PATHNAME,toolDocumentIdentity} from '../tool-document-url.js';
 import {isToolSender} from '../environment.js';
 
 // Both fixed HTML surfaces run this same trusted Host, SDK and React root.
@@ -71,6 +71,7 @@ export function receiveSidebarDraft({message,sender,windowId,sidebarSurface,api,
 
 export function initToolShell(installDevelopment=null,{debugEnabled=false,openAcceptance=null}={}) {
   const hostUrl = new URL(location.href);
+  const marketDetail=toolDocumentIdentity(chrome.runtime.getURL(SIDEPANEL_DOCUMENT_PATH),hostUrl.href)?.marketDetail;
   // A fixed app.html route may select only a real installed App UI, never
   // arbitrary JS. Its Host identity is minted and bound to the native tab.
   if(hostUrl.pathname===APP_DOCUMENT_PATHNAME&&!globalThis.__opendeskAppPageBound){
@@ -224,13 +225,18 @@ const bridgeController=Object.freeze({
   readBridgeState:()=>fixedPageChatBridge.readBridgeState(),
   readDiagnostics:options=>fixedPageChatBridge.readDiagnostics(options),
   verifyDiagnostics:fence=>fixedPageChatBridge.verifyDiagnostics(fence),
+  previewIntent:input=>fixedPageChatBridge.previewIntent(input),
   exportDiagnostics:()=>fixedPageChatBridge.exportDiagnostics(),
   clearDiagnostics:()=>fixedPageChatBridge.clearDiagnostics({confirm:options=>sidebarTools.confirmAction(options)}),
   subscribeDiagnostics:listener=>fixedPageChatBridge.subscribeDiagnostics(listener),
   refreshBridge:(value,event)=>fixedPageChatBridge.refreshBridge(value,event),
   subscribeBridgeContext:listener=>fixedPageChatBridge.subscribeBridgeContext(listener),
   controlBridge:(value,event)=>fixedPageChatBridge.controlBridge(value,event),
+  activateBackgroundRun:(value,event)=>fixedPageChatBridge.activateBackgroundRun(value,event),
   readAutoSettings:()=>fixedPageChatBridge.readAutoSettings(),
+  readListening:()=>fixedPageChatBridge.readListening(),
+  readRuntimeHealth:()=>fixedPageChatBridge.readRuntimeHealth(),
+  setListening:(enabled,event)=>fixedPageChatBridge.setListening(enabled,event),
   prepareAutoGrant:selection=>fixedPageChatBridge.prepareAutoGrant(selection),
   approveAutoTask:(review,event)=>fixedPageChatBridge.approveAutoTask(review,event),
   setAutoEnabled:(enabled,event)=>fixedPageChatBridge.setAutoEnabled(enabled,event),
@@ -280,7 +286,7 @@ const openTrustedUpdateReview=row=>{
       return sidebarTools.openOfficialReview(row.id,current)===true;
     })();
   };
-const hasToolLocator=Boolean(requestedToolId(hostUrl.href)||requestedPreviewId(hostUrl.href));
+const hasToolLocator=Boolean(marketDetail||requestedToolId(hostUrl.href)||requestedPreviewId(hostUrl.href));
 const startupMount=hostUrl.pathname===`/${SIDEPANEL_DOCUMENT_PATH}`&&!hasToolLocator
   ?document.getElementById('opendesk-react-app'):null;
 // Chrome still has to classify this document and read the last tab. Keep the
@@ -670,6 +676,12 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
   verifiedSidePanel=actualSidePanel;
   extensionCenter?.onPanelContextResolved();
   if(openAcceptance)renderDevelopment();
+  if(marketDetail&&tab?.id!==undefined&&!tab.incognito&&!actualSidePanel){
+    taskWorkbench.navigate('tools',{initial:true});
+    if(!await extensionCenter.openInstalledAppDetail(marketDetail,{verifyPackage:true})&&!shellClosed)
+      extensionCenter.reportPanelNavigation('无法确认此版本的已安装应用，请在扩展列表中核对。');
+    return;
+  }
   // Only the native Side Panel context can reinterpret a saved toolId
   // locator as a compact panel; legacy tab links stay PC presentation.
   currentToolSurface=verifiedToolSurface(hostUrl.pathname,hasToolLocator,actualSidePanel);

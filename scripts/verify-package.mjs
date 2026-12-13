@@ -16,7 +16,7 @@ import {trustedToolShellStyle,trustedAIProxyStyle,TRUSTED_AI_PROXY_STYLE} from '
 import {readOfficialSources,createOfficialToolResources,officialToolVersionReport} from './build-official-tools.mjs';
 import {createOfficialPageResources} from './build-official-pages.mjs';
 import {OFFICIAL_CATALOG_PATH,officialPackagePath} from '../src/sidebar-tools/official-catalog.js';
-import {resolveMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH} from './market-channel.mjs';
+import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH} from './market-channel.mjs';
 import {PACKAGED_TASK_RESOURCES,verifyPackagedTaskResources} from './packaged-task-resources.mjs';
 import {assertFingerprintJsResources} from './pack-archive.mjs';
 import {verifyReleaseHostCapabilities, hostCapabilityArguments} from './verify-release-host-capabilities.mjs';
@@ -697,7 +697,7 @@ export async function verifyPackage(directory, {mode: requestedMode, baselineArc
   const mode=mapFiles.length?'development':'production';
   if(expectedMode!==undefined&&mode!==expectedMode)
     throw new Error(`Package mode mismatch: expected ${expectedMode}, found ${mode} source map policy`);
-  const marketChannel=resolveMarketChannel({mode});
+  const marketChannel=resolvePackagedMarketChannel({mode});
   const actualChannel=JSON.parse(await readFile(join(root,MARKET_CHANNEL_PATH),'utf8'));
   if(!same(actualChannel,marketChannel))throw Error('Packaged market channel differs from reviewed build configuration');
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8')); verifyManifest(manifest,{mode,edition,channel:marketChannel});

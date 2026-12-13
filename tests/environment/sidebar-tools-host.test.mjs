@@ -36,6 +36,7 @@ import {installedSiteAllowed,changeInstalledSiteAccess} from '../../src/ui/sideb
 import {CAPTURE_SITE_STORE} from '../../src/knowledge/policy.js';
 import {READING_TOC_SITE_STORE,READING_TOC_VISIBILITY_STORE,READING_TOC_PAGE_RULES_STORE,READING_TOC_PLACEMENT_PREFIX,changeReadingTocVisibility,changeTocSiteAllowed,tocSiteAllowed} from '../../projects/reading-toc/trusted/policy.js';
 import {createSidebarToolsView} from '../../src/ui/sidebar-tools-view.js';
+import {composeExtensionEntries} from '../../src/ui/extension-center-model.js';
 import {parseHTML} from 'linkedom';
 import {createOfficialPageResources} from '../../scripts/build-official-pages.mjs';
 import {DEFAULT_PREINSTALL_STORE} from '../../src/sidebar-tools/preinstall-intent.js';
@@ -593,6 +594,55 @@ test('the host gear opens the admitted fixed app settings in the current mount',
   assert.equal(settings.hidden,true);
   assert.equal(mounts,1);
   assert.equal(disposed,0);
+});
+
+test('TabDepot uses the fixed app name in the list, header and confirmation with legacy metadata',async t=>{
+  const tool=JSON.parse(await readFile('projects/tab-depot/tab-depot.opendesk-tool.json','utf8'));
+  tool.title='TabDepot&#x20;&#x4F18;';
+  const original=globalThis.__opendeskTrustedTabShelfUI;
+  let confirm;
+  globalThis.__opendeskTrustedTabShelfUI={displayName:'TabDepot',matches:row=>row.id===tool.id&&row.html===tool.html,
+    mount(options){confirm=options.confirm;return {dispose(){}};}};
+  t.after(()=>{globalThis.__opendeskTrustedTabShelfUI=original;});
+  const [listed]=composeExtensionEntries({installed:[tool]});
+  assert.equal(listed.title,'TabDepot');
+  assert.equal(listed.record,tool);
+  const [other]=composeExtensionEntries({installed:[{...tool,html:'<p>Local app</p>'}]});
+  assert.equal(other.title,tool.title,'a matching ID alone does not receive the fixed name');
+  const store=new Map([[SIDEBAR_TOOL_STORE,[tool]],
+    [TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:'fixed-tool-installed'}]]);
+  const f=await hostFixture(t,{tool,store,startTool:false});
+  f.host.openTool(tool.id);
+  await settle(()=>confirm);
+  assert.equal(f.elements['sidebar-tool-title'].textContent,'TabDepot');
+  const message='将删除「127.0.0.1」及其收纳记录，已打开的网页会保留。';
+  const confirmation=confirm({title:'删除这个目录？',
+    message,confirmLabel:'删除目录',tone:'danger'});
+  await settle(()=>!f.elements['sidebar-tool-action-review'].hidden);
+  const fields=f.view.getSnapshot().fields;
+  f.emit(f.elements['sidebar-tool-action-cancel'],'click');
+  assert.deepEqual(await confirmation,{action:'cancel',reason:'user'});
+  assert.equal(fields['sidebar-tool-action-review'].data.source,'应用请求 · TabDepot');
+  assert.equal(fields['sidebar-tool-action-summary'].textContent,message);
+  assert.equal(store.get(SIDEBAR_TOOL_STORE)[0].title,tool.title);
+});
+
+test('TabDepot opened outside the side panel displays the current fallback for an old package',async t=>{
+  const tool=JSON.parse(await readFile('projects/tab-depot/tab-depot.opendesk-tool.json','utf8'));
+  const fallbackHtml=tool.html;
+  tool.html=tool.html.replaceAll('TabDepot','TabShelf');
+  tool.title='TabShelf';
+  const original=globalThis.__opendeskTrustedTabShelfUI;
+  globalThis.__opendeskTrustedTabShelfUI={displayName:'TabDepot',fallbackHtml,
+    matches:row=>row.id===tool.id&&row.html===tool.html};
+  t.after(()=>{globalThis.__opendeskTrustedTabShelfUI=original;});
+  const store=new Map([[SIDEBAR_TOOL_STORE,[tool]]]);
+  const f=await hostFixture(t,{tool,store,displaySurface:'page'});
+  assert.equal(f.elements['sidebar-tool-title'].textContent,'TabDepot');
+  assert.equal(f.frame.title,'TabDepot（独立受限界面）');
+  assert.equal(f.loaded.tool.html,fallbackHtml);
+  assert.equal(f.loaded.tool.js,tool.js);
+  assert.deepEqual(store.get(SIDEBAR_TOOL_STORE),[tool]);
 });
 
 test('installed Clipper navigation rejects malformed state without hijacking Back',async t=>{
@@ -2166,7 +2216,7 @@ test('R14 Clipper legacy fallback replaces the enhanced snapshot without remount
     'enhanced navigation does not inherit the old Clipper primary action');
   assert.match(f.elements['sidebar-tool-title'].textContent,/详情/);
 });
-async function hostFixture(t,{store=new Map([[SIDEBAR_TOOL_STORE,[sample]]]),locks=sharedLocks(),getHook,setHook,startTool=true,tool=sample,snapshotBeforeGet=false,target,awaitReady=true,fetcher=officialFixtureFetch,trustedBookmarkPilot=null,trustedAIProxyPilot=null,trustedPromptPilot=null,headerActionsEnabled=true,chromePermissions=null,hostReply=null,runHost=null,foundationClient=null,configureApi=null,localeController=null,toolLocaleService=null,taskReview=null,taskNavigationDone=null,taskConfigure=null}={}){
+async function hostFixture(t,{store=new Map([[SIDEBAR_TOOL_STORE,[sample]]]),locks=sharedLocks(),getHook,setHook,startTool=true,tool=sample,snapshotBeforeGet=false,target,awaitReady=true,fetcher=officialFixtureFetch,trustedBookmarkPilot=null,trustedAIProxyPilot=null,trustedPromptPilot=null,headerActionsEnabled=true,chromePermissions=null,hostReply=null,runHost=null,foundationClient=null,configureApi=null,localeController=null,toolLocaleService=null,taskReview=null,taskNavigationDone=null,taskConfigure=null,displaySurface='sidebar'}={}){
   const oldWindow=globalThis.window,oldConfirm=globalThis.confirm;
   const win=new Node('window');globalThis.window=win;globalThis.confirm=()=>true;
   const {doc,view,runtime,elements,emit,selectFile}=toolRuntimeFixture();
@@ -2189,7 +2239,7 @@ async function hostFixture(t,{store=new Map([[SIDEBAR_TOOL_STORE,[sample]]]),loc
   }}};
   if(chromePermissions)api.permissions=chromePermissions;
   configureApi?.(api);
-  const host=createSidebarTools({api,doc,view,localeController,toolLocaleService,currentPageTarget:target,runHost,foundationClient,lockManager:locks,fetcher,trustedBookmarkPilot,trustedAIProxyPilot,trustedPromptPilot,headerActionsEnabled,taskWorkbench:{openTaskRunSheet:taskConfigure,async openTaskReview(id,{assertAuthorized}){await taskReview?.(id);await assertAuthorized();focused++;await taskNavigationDone?.();return true;}}});
+  const host=createSidebarTools({api,doc,view,localeController,toolLocaleService,currentPageTarget:target,runHost,foundationClient,lockManager:locks,fetcher,trustedBookmarkPilot,trustedAIProxyPilot,trustedPromptPilot,headerActionsEnabled,displaySurface,taskWorkbench:{openTaskRunSheet:taskConfigure,async openTaskReview(id,{assertAuthorized}){await taskReview?.(id);await assertAuthorized();focused++;await taskNavigationDone?.();return true;}}});
   t.after(()=>{host.dispose();view.dispose();globalThis.window=oldWindow;globalThis.confirm=oldConfirm;});
   if(awaitReady)await host.ready;else await pause();host.setVisible(true);
   assert.equal(elements['sidebar-tool-frame'].children.length,0,'opening Tools never starts saved packages');
@@ -7363,6 +7413,27 @@ async function queueReviewFixture(t,{mode='success',existingTool=false}={}){
   };
   return {...f,tool,pkg,release,calls,review,click,pendingRead,readEntered,status:f.elements['page-install-import-status']};
 }
+
+test('TabDepot JSON import asks for the tab menu permission before saving the installation',async t=>{
+  const raw=await readFile(new URL('../../projects/tab-depot/tab-depot.opendesk-tool.json',import.meta.url),'utf8');
+  const candidate=JSON.parse(raw),requests=[];
+  const menuPermission={permissions:['contextMenus']};
+  let granted=false;
+  const f=await hostFixture(t,{startTool:false,
+    chromePermissions:{
+      async contains(request){assert.deepEqual(request,menuPermission);return granted;},
+      request(request){requests.push(request);granted=true;return Promise.resolve(true);}
+    }});
+  assert.equal(f.host.openImportFiles([{name:'tab-depot.opendesk-tool.json',size:raw.length,text:async()=>raw}]),true);
+  const install=f.elements['sidebar-tool-install'];
+  await settle(()=>!f.elements['sidebar-tool-preview'].hidden&&!install.disabled);
+  assert.deepEqual(requests,[]);
+  assert.equal(f.store.get(SIDEBAR_TOOL_STORE).some(row=>row.id===candidate.id),false);
+  f.emit(install,'click',{isTrusted:true});
+  assert.deepEqual(requests,[menuPermission]);
+  await settle(()=>f.store.get(SIDEBAR_TOOL_STORE).some(row=>row.id===candidate.id));
+  assert.deepEqual(f.store.get(SIDEBAR_TOOL_STORE).find(row=>row.id===candidate.id),candidate);
+});
 
 test('standalone Page import confirms the durable waiting receipt without asking for an existing website grant',async t=>{
   const raw=await readFile(new URL('../../projects/ai-scroll-navigation/ai-scroll-navigation.opendesk-page.json',import.meta.url),'utf8');

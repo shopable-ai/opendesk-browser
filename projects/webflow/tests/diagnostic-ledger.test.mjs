@@ -43,6 +43,8 @@ function fixture(){
   return {local,session,writes,get ledger(){return ledger;},restart(){ledger=create();},
     setLocalRead(fn){localRead=fn;},setSessionRead(fn){sessionRead=fn;},setLocalWrite(fn){localWrite=fn;},advance(ms){now+=ms;},
     admit(overrides={}){return ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,candidate,
+      originalAAnchorMessageId:'diagnostic-user',invocation:{accountScope:'diagnostic-account',
+        officialUserMessageId:'diagnostic-user',officialAssistantMessageId:'diagnostic-assistant'},
       allowPending:true,...scope,diagnosticLink,...overrides});},
     approve(){return ledger.approveV2Pending({requestId,source,candidate,scope});},
     read(overrides={}){return ledger.readWebTaskDiagnostic({requestId,source,...overrides});},

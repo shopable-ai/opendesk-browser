@@ -1,6 +1,6 @@
 // First-party trigger policy, statically consumed by the existing trusted Bridge.
 // This data never grants Controller/site permissions and is not a sandbox API.
-import {validateChatGPTTaskRequest,CHATGPT_TASK_REQUEST_PROTOCOL} from '../../../src/native-agent/chatgpt-task-request.js';
+import {normalizeInstalledTaskScope} from '../../../src/native-agent/chatgpt-task-request.js';
 import {validateTaskParams} from '../../../src/platform/tasks/contract.js';
 import {autoParameterOptions} from './authorization-policy.js';
 import {assertWebFlowV2ReturnMode} from '../../../src/native-agent/webflow-v2-entry.js';
@@ -49,10 +49,7 @@ export const emptyAutoSettings=()=>({version:1,enabled:false,epoch:0,grants:{}})
 export function normalizeAutoScope(value,options={}){
   const sourceOrigin=Object.hasOwn(value??{},'sourceOrigin')?value.sourceOrigin:LEGACY_AUTO_SOURCE_ORIGIN;
   if(sourceOriginOf(sourceOrigin)!==sourceOrigin)throw fail();
-  const checked=validateChatGPTTaskRequest(JSON.stringify({protocol:CHATGPT_TASK_REQUEST_PROTOCOL,
-    kind:'opendesk.task.request',version:1,requestId:'00000000-0000-4000-8000-000000000000',
-    taskId:value?.taskId,args:value?.args,targetUrl:value?.targetUrl,installation:value?.installation}));
-  if(!checked.installation)throw fail();
+  const checked=normalizeInstalledTaskScope(value??{});
   const allowedReturnModes=options?.allowedReturnModes??
     (checked.taskId==='chatgpt.conversation.create'&&
       ['0.2.0','0.2.1','0.2.2'].includes(checked.installation.version)&&checked.args?.send===true

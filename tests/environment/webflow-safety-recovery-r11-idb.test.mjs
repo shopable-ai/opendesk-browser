@@ -462,7 +462,7 @@ test('R12.1 >8192B: citation omits replyText with resultReference, generic non-r
       sourceUrl: 'https://chatgpt.com/', promptChars: 2, readbackConfirmed: true, observedAt: new Date().toISOString(),
       userMessageRef: 'umsg-8192001', assistantMessageRef: 'amsg-8192001', replyText: bigReply
     }
-  });
+  }, {structuredCitation: true});
   const parsed = JSON.parse(delivered.slice(delivered.indexOf('{')));
   assert.equal(parsed.data.replyText, undefined);
   assert.equal(parsed.data.replyTextOmitted, true);
@@ -476,7 +476,14 @@ test('R12.1 >8192B: citation omits replyText with resultReference, generic non-r
   }, {structuredCitation: true, requestId: 'req-gen-001', runId: 'run-gen-1', resultId: 'res-gen-1'}), {code: 'E_BRIDGE_LIMIT'});
 });
 
+function installFixtureKeyRange(t) {
+  const prevKeyRange = globalThis.IDBKeyRange;
+  globalThis.IDBKeyRange = {bound: (lower, upper, lowerOpen = false, upperOpen = false) => ({lower, upper, lowerOpen, upperOpen})};
+  t.after(() => { if (prevKeyRange === undefined) delete globalThis.IDBKeyRange; else globalThis.IDBKeyRange = prevKeyRange; });
+}
+
 test('2026-10-17 / 2026-11-04 dual rules: third-party counterfeit ChatGPT cannot hijack send/0.3 while core health accepts 0.3.0/custom', async t => {
+  installFixtureKeyRange(t);
   const counterfeitManifest = {taskId: 'chatgpt.conversation.create', version: '0.2.2'};
   const counterfeitInstall = {version: '0.2.2', manifestHash: 'f'.repeat(64), contentHash: 'e'.repeat(64),
     scriptId: 'task:chatgpt.conversation.create:0.2.2', revision: 1, installationId: 'fake-inst', generation: 1};
@@ -628,9 +635,7 @@ test('R1.1 full chain with real IDB v3 diagnostics store: epoch, priority evicti
 });
 
 test('S4 forceCloseStalledDocument (OFFSCREEN_DOCUMENT-only), E_HOST_RETIRE_TIMEOUT :2224-2225 unlock & 5-key S3c/A3 fences on real IDB', async t => {
-  const prevKeyRange = globalThis.IDBKeyRange;
-  globalThis.IDBKeyRange = {bound: (lower, upper, lowerOpen = false, upperOpen = false) => ({lower, upper, lowerOpen, upperOpen})};
-  t.after(() => { if (prevKeyRange === undefined) delete globalThis.IDBKeyRange; else globalThis.IDBKeyRange = prevKeyRange; });
+  installFixtureKeyRange(t);
   const idb = createFakeIndexedDB({initialVersion: 3, initialSchema: Object.fromEntries(STORE_NAMES.map(n => [n, {}]))});
   const {db} = await openConnection(idb, 'opendesk-foundation', 3);
   const storage = idbStorageFromDb(db);

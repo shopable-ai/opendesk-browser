@@ -2,6 +2,7 @@
 // This is the EXISTING v1 tool registry and authority, not a second runner.
 import {SIDEBAR_TOOL_STORE, validateSidebarToolPackage, sidebarToolStorageKey,serializeSidebarToolPackage,sidebarToolPackageHash,verifySidebarToolBackground} from './package.js';
 import {revokeLocalTasks} from '../../platform/host/local-tasks.js';
+import {validateDocumentCommand} from '../../page-events/document-command.js';
 import {MARKET_PROVENANCE_STORE,OFFICIAL_READING_TOC_RELEASE} from '../../sidebar-tools/official-reading-toc.js';
 import {loadOfficialCatalog,verifyReviewedOfficialTool} from '../../sidebar-tools/official-catalog.js';
 import {DEFAULT_PREINSTALL_STORE,validDefaultPreinstallMarker} from '../../sidebar-tools/preinstall-intent.js';
@@ -11,7 +12,8 @@ import {READING_TOC_SITE_STORE, READING_TOC_VISIBILITY_STORE, READING_TOC_PAGE_R
 import {CLIP_SITE_STORE} from '../../../projects/web-markdown-clipper/trusted/policy.js';
 import {CAPTURE_SITE_STORE, KNOWLEDGE_TOOL_ID, KNOWLEDGE_WORKSPACE_PREFIX} from '../../knowledge/policy.js';
 import {writeVerifiedLocalValue,classifyStorageWriteError,unknownStorageOutcome,sameStorageValue,stableStorageString} from './storage-state.js';
-import {SIDEBAR_TOOL_ENABLE_STORE,requireToolEnableRecords,requireToolRevocationEpochs,TOOL_REVOCATION_EPOCHS_STORE,TOOL_CLEANUP_STORE,requirePendingToolCleanups,sidebarToolStopLock} from './lifecycle.js';
+import {SIDEBAR_TOOL_ENABLE_STORE,requireToolEnableRecords,requireToolRevocationEpochs,TOOL_REVOCATION_EPOCHS_STORE,TOOL_CLEANUP_STORE,requirePendingToolCleanups,sidebarToolStopLock,
+  TOOL_UNINSTALL_RECEIPTS_STORE,requireToolUninstallReceipts} from './lifecycle.js';
 import {toolLocaleStorageKey} from './locale-packs.js';
 import {PROTOCOL as FOUNDATION_PROTOCOL} from '../../platform/protocol.js';
 import {TIME_REVIEW_KEY} from '../../../projects/time-review/trusted/model.js';
@@ -33,14 +35,27 @@ import {prepareLegacyFocusUpgrade,writeLegacyFocusUpgradeSnapshot,
 import {prepareLegacyReadingTocUpgrade,writeLegacyReadingTocUpgrade} from './legacy-reading-toc-upgrade.js';
 import {onlineUpdateSource,verifyOnlineMarketCandidate} from '../../marketplace/update-client.js';
 import {UPDATE_NOTICE_LOCK} from '../../platform/chrome/update-notice-state.js';
+import {pageHostPermissionOrigins} from '../../scripting/user-scripts/page-install-authorization.js';
 
 export const MARKET_OPERATIONS_STORE='opendesk.market.operations.v1';
 export {TOOL_CLEANUP_STORE,requirePendingToolCleanups} from './lifecycle.js';
 // Fixed official site-grant store name. Test equality against the independent
 // Prompt Shortcuts policy; do not import packaged tool code into generic installer.
 export const PROMPT_SHORTCUTS_SITE_CLEANUP_STORE='opendesk.sidebar-tools.prompt-sites.v1';
+const TAB_SHELF_ID='tab-shelf';
+const TAB_SHELF_CAPABILITY='tabs.shelf';
 const TAB_SHELF_STORE='opendesk.tab-shelf.local.v1';
 export {TOOL_REVOCATION_EPOCHS_STORE} from './lifecycle.js';
+
+export function sidebarToolInstallChromePermissions(tool){
+  const request={};
+  const page=tool?.pageModule;
+  if(page&&page.siteAccess!=='per-document')
+    request.origins=pageHostPermissionOrigins(page.pageRules.matches);
+  if(tool?.id===TAB_SHELF_ID&&tool.capabilities.includes(TAB_SHELF_CAPABILITY))
+    request.permissions=['contextMenus'];
+  return Object.keys(request).length?request:null;
+}
 const marketIdPattern=/^opendesk\/[a-z][a-z0-9-]{1,39}$/;
 const shaPattern=/^[a-f0-9]{64}$/;
 const opPattern=/^[a-f0-9-]{36}$/;
@@ -257,9 +272,15 @@ export async function recordToolUninstall(api,tool){
   const prior=await getPendingToolCleanups(api);
   const rawEpochs=(await api.storage.local.get(TOOL_REVOCATION_EPOCHS_STORE))[TOOL_REVOCATION_EPOCHS_STORE];
   const revisions=requireToolRevocationEpochs(rawEpochs);
+  const source=(await api.storage.local.get(MARKET_PROVENANCE_STORE))[MARKET_PROVENANCE_STORE]?.[tool.id];
+  const uninstallEpoch=globalThis.crypto.randomUUID();
+  const removedInstallation={installEpoch:revisions[tool.id]??null,uninstallEpoch,
+    version:tool.version,sha256:await canonicalSha256(tool),
+    provenance:validMarketProvenance(source)?structuredClone(source):null};
   await writeVerifiedLocalValue(api,TOOL_REVOCATION_EPOCHS_STORE,
-    {...revisions,[tool.id]:globalThis.crypto.randomUUID()},rawEpochs,'工具旧实例撤销');
-  const next={...prior,[tool.id]:{version:tool.version,createdAt:Date.now(),...(tool.pageModule?{pageModule:true}:{})}};
+    {...revisions,[tool.id]:uninstallEpoch},rawEpochs,'工具旧实例撤销');
+  const next={...prior,[tool.id]:{version:tool.version,createdAt:Date.now(),removedInstallation,
+    ...(tool.pageModule?{pageModule:true}:{})}};
   await writeVerifiedLocalValue(api,TOOL_CLEANUP_STORE,next,prior,'卸载恢复记录');
 }
 async function removeVerifiedStorageKey(storage,key,scope='卸载后的数据清理'){
@@ -319,7 +340,7 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
     // Delete private bookmark ownership IDs but do not silently remove user bookmarks.
     await removeVerifiedKey(api,BOOKMARK_OWNED_STORE_PREFIX+id);
     if(id==='time-review')await removeVerifiedKey(api,TIME_REVIEW_KEY);
-    if(id==='tab-shelf')await removeVerifiedKey(api,TAB_SHELF_STORE);
+    if(id===TAB_SHELF_ID)await removeVerifiedKey(api,TAB_SHELF_STORE);
     await stopManagedSiteBudgetForTool(api,id,{cleanup:true});
     await cleanupUninstalledStayFocus(api,id,removeVerifiedKey,
       key=>removeVerifiedStorageKey(api.storage.session,key,'卸载专注会话'));
@@ -349,6 +370,18 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
     if(localFailure)throw localFailure;
     const fresh=await getPendingToolCleanups(api);
     if(Object.hasOwn(fresh,id)){
+      if(!sameStorageValue(fresh[id],pending[id]))throw unknownStorageOutcome(null,'卸载实例记录变化');
+      const receipt=fresh[id].removedInstallation;
+      if(receipt){
+        const epochs=requireToolRevocationEpochs((await api.storage.local.get(TOOL_REVOCATION_EPOCHS_STORE))[TOOL_REVOCATION_EPOCHS_STORE]);
+        if(epochs[id]!==receipt.uninstallEpoch)throw unknownStorageOutcome(null,'卸载实例代际变化');
+        const raw=(await api.storage.local.get(TOOL_UNINSTALL_RECEIPTS_STORE))[TOOL_UNINSTALL_RECEIPTS_STORE];
+        const receipts=requireToolUninstallReceipts(raw);
+        // Persist proof only after all old data, permissions and native effects
+        // are retired. The pending marker remains the gate until this succeeds.
+        await writeVerifiedLocalValue(api,TOOL_UNINSTALL_RECEIPTS_STORE,
+          {...receipts,[id]:receipt},raw,'卸载完成实例记录');
+      }
       const updated={...fresh};delete updated[id];
       await writeVerifiedLocalValue(api,TOOL_CLEANUP_STORE,updated,fresh,'卸载恢复记录');
     }
@@ -640,6 +673,7 @@ export async function installReviewedSidebarTool({api,lockManager,candidate,base
   baselineProvenance=undefined,verifyMarketCandidate=verifyOnlineMarketCandidate}){
   if(reviewApproved!==true)throw error('必须先经过用户明确安装审阅','E_REVIEW_REQUIRED');
   const tool=await verifySidebarToolBackground(candidate);
+  validateDocumentCommand(tool);
   const identity=marketIdentity(market,tool);
   await assertNoPendingOnlineOperation(api,tool,identity);
   let onlineVerification=null;
@@ -938,8 +972,8 @@ export async function installReviewedSidebarTool({api,lockManager,candidate,base
       // Keep TabDepot's enabled menu across a reviewed update of the same
       // payload. Commit it with the new epoch so old callers stay revoked.
       const previousEpoch=epochs[tool.id];
-      if(!sourceChanged&&previousEpoch&&existing?.id==='tab-shelf'&&
-        existing.capabilities.includes('tabs.shelf')&&
+      if(!sourceChanged&&previousEpoch&&existing?.id===TAB_SHELF_ID&&
+        existing.capabilities.includes(TAB_SHELF_CAPABILITY)&&
         sameStorageValue(existing.capabilities,tool.capabilities)&&
         existing.html===tool.html&&existing.css===tool.css&&existing.js===tool.js){
         const previous=(await api.storage.local.get(TAB_SHELF_STORE))[TAB_SHELF_STORE];

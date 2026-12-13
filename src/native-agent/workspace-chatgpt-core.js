@@ -13,15 +13,18 @@ export function chatGPTConversationId(value){
 
 // Chrome serializes this function into the extension's ISOLATED world. It
 // exposes no listener, Native RPC, credentials, or model API to the page.
-export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=false,readUserMessage=false,
-  protocols=['opendesk.workspace.edit.v1'],requestIds,requireUserEcho=false,resultId=null,requireComplete=false,taskIntent=false,fileRequest=false,eventText=false,witness,localAgent=false}){
+export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=false,readUserMessage=false,accountOnly=false,submissionProgress=false,
+  protocols=['opendesk.workspace.edit.v1'],documentProtocols=[],requestIds,requireUserEcho=false,resultId=null,requireComplete=false,taskIntent=false,fileRequest=false,eventText=false,witness,localAgent=false}){
   const error=(code,message)=>({ok:false,error:{code,message,outcome:'NOT_DISPATCHED'}});
   // Keep these literals inside the serialized function: Chrome does not carry
   // module bindings into ISOLATED. Existing callers still select the old intent.
   const knownIntentProtocols=['opendesk.task.intent.v1','webflow.task.intent.v1','webflow.task.intent.v2'];
-  const intentProtocols=protocols.filter(protocol=>knownIntentProtocols.includes(protocol));
+  // Only the fixed adapter supplies witnessed document routes. They are
+  // absent on every existing Task, file and workspace read.
+  const extra=taskIntent&&!fileRequest&&!localAgent?documentProtocols:[];
+  const intentProtocols=[...protocols.filter(protocol=>knownIntentProtocols.includes(protocol)),...extra];
   if(!intentProtocols.length)intentProtocols.push('opendesk.task.intent.v1');
-  const webFlow=taskIntent&&intentProtocols.some(protocol=>protocol.startsWith('webflow.task.intent.'));
+  const webFlow=taskIntent&&(extra.length>0||intentProtocols.some(protocol=>protocol.startsWith('webflow.task.intent.')));
   const selectIndependentTask=webFlow&&!fileRequest&&!localAgent;
   const taskError=(code,message,diagnosticReason)=>({...error(code,message),
     ...(selectIndependentTask&&diagnosticReason?{diagnosticReason}:{})});
@@ -46,6 +49,18 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
   const modernSelector='[data-chatgpt-search-unit-key$=":user"],[data-content-search-unit-key$=":assistant"]';
   const uuidSelector='[data-chatgpt-search-message-ids]';
   const messageBoundary='[data-message-author-role],'+modernSelector+','+uuidSelector;
+  // A read of history may outlive its turn. Reuse the admission witness
+  // without reading the current message text or requiring a complete reply.
+  const accountIdentity=()=>{
+    const controls=[...document.querySelectorAll('[data-testid="accounts-profile-button"],[data-testid="profile-button"]')]
+      .filter(control=>!hidden(control)&&!control.closest(messageBoundary+',blockquote,pre,[contenteditable]'));
+    if(controls.length!==1)return null;
+    const userId=controls[0].getAttribute('data-user-id');
+    const accountId=controls[0].getAttribute('data-account-id');
+    const valid=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,128}$/u.test(id);
+    return valid(userId)&&(accountId===null||valid(accountId))?[userId,accountId]:null;
+  };
+  if(accountOnly&&identityOnly)return {ok:true,url,accountIdentity:accountIdentity()};
   // The current official DOM can omit the assistant role on the content
   // wrapper. Trust only one UUID and its immediate parent's sole visible role
   // heading; a complete turn can contain BOTH roles and proves no ownership.
@@ -83,9 +98,9 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
   if(eventText&&new TextEncoder().encode(userText).length>512*1024)
     return error('E_CHAT_LIMIT','当前用户消息过长，无法核对完整版本。');
   const userIdentity=readUserMessage&&user&&new TextEncoder().encode(userText).length<=32*1024?{userText}:{};
-  if(readUserMessage&&user){
-    const direct=user.getAttribute('data-message-id');
-    const modern=user.getAttribute('data-chatgpt-search-message-ids');
+  const messageId=node=>{
+    const direct=node.getAttribute('data-message-id');
+    const modern=node.getAttribute('data-chatgpt-search-message-ids');
     const ids=modern===null?[]:[...new Set(modern.trim().split(/\s+/))];
     const modernId=ids.length===1&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ids[0])?ids[0]:null;
     const officialId=direct||modernId;
@@ -94,15 +109,51 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
     const matches=valid&&officialId?[...document.querySelectorAll('[data-message-id],[data-chatgpt-search-message-ids]')]
       .filter(node=>node.getAttribute('data-message-id')===officialId||
         (node.getAttribute('data-chatgpt-search-message-ids')||'').trim().split(/\s+/).includes(officialId)):[];
-    if(matches.length===1&&matches[0]===user)
-      userIdentity.officialUserMessageId=officialId;
+    return matches.length===1&&matches[0]===node?officialId:null;
+  };
+  if(readUserMessage&&user){
+    const id=messageId(user);
+    if(id)userIdentity.officialUserMessageId=id;
   }
   const stop=[...document.querySelectorAll('[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="停止生成"]')].some(node=>!hidden(node));
   const turnAnswers=lastUser<0?[]:messages.slice(lastUser+1);
   const answer=taskIntent?turnAnswers.slice(-1):turnAnswers;
+  if(readUserMessage&&webFlow&&turnAnswers.length===1&&intentProtocols.includes('webflow.task.intent.v2')){
+    const id=messageId(answer[0]);
+    if(id)userIdentity.officialAssistantMessageId=id;
+    // Match the installed 0.2.3 script's responseText() in this exact reply.
+    // A code block can have a visible heading outside its JSON payload.
+    if(taskIntent&&id){
+      for(const selector of ['[data-testid="message-content"]','.markdown','[data-markdown-text-style="assistant-message"]']){
+        const nodes=answer[0].querySelectorAll(selector);
+        if(!nodes.length)continue;
+        if(nodes.length===1)userIdentity.completeReply=nodes[0].innerText;
+        break;
+      }
+      if(!Object.hasOwn(userIdentity,'completeReply')&&answer[0].matches('[data-content-search-unit-key$=":assistant"]'))
+        userIdentity.completeReply=answer[0].innerText;
+      if(typeof userIdentity.completeReply!=='string'||new TextEncoder().encode(userIdentity.completeReply).length>65536)
+        delete userIdentity.completeReply;
+    }
+    const account=accountIdentity();
+    if(account)userIdentity.accountIdentity=account;
+  }
   const streaming=stop||answer.some(node=>{const turn=node.closest('[data-talvt-turn-state]');
     return turn&&turn.getAttribute('data-talvt-turn-state')!=='complete';})||answer.some(node=>node.matches('[data-is-streaming="true"],.result-streaming')||node.closest('[data-is-streaming="true"],.result-streaming')||node.querySelector('[data-is-streaming="true"],.result-streaming'))||
-    (webFlow||localAgent)&&answer.some(node=>node.closest('[aria-busy="true"]')||node.querySelector('[aria-busy="true"]'));
+    (webFlow||localAgent||submissionProgress)&&answer.some(node=>node.closest('[aria-busy="true"]')||node.querySelector('[aria-busy="true"]'));
+  if(submissionProgress&&identityOnly){
+    if(lastUser!==0||turnAnswers.length>1||!messageId(user)||!userText||new TextEncoder().encode(userText).length>32768)
+      return error('E_CHAT_PROGRESS','无法核对唯一提交的用户消息');
+    const reply=turnAnswers[0];
+    const result={ok:true,url,accountIdentity:accountIdentity(),userText};
+    if(streaming)return {...result,targetStage:'generating'};
+    if(!reply)return {...result,targetStage:'submitted'};
+    const complete=reply.closest('[data-talvt-turn-state="complete"]')||
+      reply.querySelector('[data-testid="copy-turn-action-button"],[data-assistant-message-actions]');
+    if(!complete||hidden(complete)||!messageId(reply)||!reply.textContent?.trim())
+      return {...result,targetStage:'submitted'};
+    return {...result,targetStage:'reply-observed'};
+  }
   if(strictReply&&turnAnswers.length>1)return error('E_EDIT_AMBIGUOUS','最新用户消息后存在多个回答，无法确认唯一任务。');
   if(strictReply&&answer.length&&!streaming){
     const node=answer[0],turn=node.closest('[data-talvt-turn-state]');

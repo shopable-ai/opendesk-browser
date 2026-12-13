@@ -77,13 +77,20 @@ function reviewedPackagedTask(target,path,root){
 // Web Flow's trigger policy is pure data validation; only its compiled settings
 // component enters the trusted shell. Installed sandbox JSON cannot replace either.
 const compiledWebFlowInputs=Object.freeze({
-  'projects/webflow/trusted/core-runtime-health.js':'7b8b268060e1ae14d98e10afde33988f4127fa0c',
-  'projects/webflow/trusted/workflow-coordinator.js':'7236cc3705be179969e13e786d0d4f14b48cf858',
+  // Only the fixed fact declaration and in-memory counter. The installed
+  // example's HTML and JS remain isolated in the regular tool sandbox.
+  'examples/sidebar-tools/reply-counter-x/declared-fact.js':'1c122fd77883ddbacd47cf12040b89e9b968cf03',
+  'projects/webflow/src/document-subscription.js':'45d8c68b3025dcf0607fbab25906415bd0be93ab',
+  'projects/webflow/trusted/core-runtime-health.js':'a29c396b3ca0cb8ed6557935f56870215965e149',
+  'projects/webflow/trusted/script-bindings.js':'d64d66e99c8c970496963aec92da90a25ec67b1d',
+  // Reconcile missing dependencies and uncertain B/C runs against the original Authority journal.
+  'projects/webflow/trusted/workflow-coordinator.js':'07babe43f98eb712989020053dfa9c299db94593',
+  'projects/webflow/trusted/task-records.js':'f0a50ae549af1c1a0321c7295f4bf9fdd612ddf7',
   // Reviewed compatibility fence: read old AppStorage under the original
   // lifecycle lock before Authority admission; no execution or data writes.
   // Reviewed original shared-sheet lock/UNKNOWN guard; no migration or replay.
   'projects/webflow/trusted/task-run-recovery.js':'21bac4fbeb97923ddfc50f2ceb6fddd229f64496',
-  'projects/webflow/src/auto-grants.js':'c3c321687a94a3595cf88f4011153ce9957b8149',
+  'projects/webflow/src/auto-grants.js':'1b723b454a2d471be1ea5d98502c82c6fb65d70c',
   // Reviewed workflow capability bundle: shared only by the original SW
   // transaction owner and its trusted Side Panel review Host.
   'projects/webflow/trusted/issue-workflow-authorization.js':'5d33a73888655b0e053adb0638e39fcdec8698a7',
@@ -102,7 +109,7 @@ const compiledWebFlowInputs=Object.freeze({
   // Reviewed optional display adapter init/dispose; Task bridge is unchanged.
   // R1.1 reviewed read-only Worker probe and isolation of optional file intent startup.
   // Fixed-page observations and a diagnostic probe isolated from the refresh challenge.
-  'projects/webflow/trusted/chatgpt-bridge-page.js':'7d18e748f6bd71706b28ff983474fe546bb665ee',
+  'projects/webflow/trusted/chatgpt-bridge-page.js':'a55e36a7907729a74d1a1c1c174f68e6d17ac10f',
   'projects/webflow/trusted/legacy-chatgpt-panel.js':'c25df281a5df633afad53c94c8dc1ad04ba1d0da',
   // Reviewed read-only display preference; no Task dispatch or grant writes.
   'projects/webflow/trusted/page-panel-ui.js':'4ba1e76028ed9afee2692e5853d08df5d360af87',
@@ -120,30 +127,34 @@ const compiledWebFlowInputs=Object.freeze({
   // Developer workspace tabs project existing presentation-only navigation.
   // 2026-12-10 reviewed: return null when hidden while preserving hooks, and
   // retain showExecutionTab and legacy 0.2.0/0.2.1 review rules in ChatGPT copy.
-  'projects/webflow/trusted/AutoSettings.tsx':'43b08a0484cacef040b93e80e8c0574afce664b6',
-  'projects/webflow/trusted/Diagnostics.tsx':'8103cb34b9d529930c1d538956ecd37761c81354',
-  'projects/webflow/trusted/useDiagnostics.ts':'0cd0b1238b840323b3cbc00758c562bfc319369d',
-  'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'02306759c81e0d79e37921c0a7f4ff4035200208',
+  'projects/webflow/trusted/AutoSettings.tsx':'ea3f0311f511a8a5f0e90da74461510475164831',
+  'projects/webflow/trusted/Diagnostics.tsx':'e60cf4a838e4670becf7e98d9059ba6366e28f88',
+  'projects/webflow/trusted/useDiagnostics.ts':'6e54fbdf7f9521fd1136488c28b99268a8194518',
+  'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'83369fb0ce03020b24e155c97630fef5fd126a0e',
   // Reviewed read-only projection: correlate the same request, prefer its Run,
   // distinguish reserved IDs/persistence/delivery/release; UNKNOWN never replays.
   // Reviewed same-receipt, owner-bound Toast projection; execution stays unchanged.
   // R11: distinguish the exact 0.2 send/B-to-A review from unsubmitted drafts.
   // R7: original-request draft-only review and verified draft receipt.
-  'projects/webflow/trusted/CurrentTask.tsx':'0eaf0405c08d38cdf1305755988e0eb34065f2d0',
+  'projects/webflow/trusted/CurrentTask.tsx':'985348264c5e953c5844beeec7dd0dc6472cb314',
   // Reviewed display-only scripts route, consumed by the same fixed tool shell.
   'projects/webflow/src/ui/app-page-routes.js':'04468dd893393f82482123355243d8cdad4b1fb7',
-  'projects/webflow/trusted/RuntimePanel.tsx':'2f83caff3760d0fe0cd0b17f83ae7893842d98c2'
+  'projects/webflow/trusted/RuntimePanel.tsx':'76e8ba1973486b77aefbacb03cb8cd83155ce17f'
 });
 function reviewedCompiledWebFlow(target,path,root){
   if(!Object.hasOwn(compiledWebFlowInputs,path))return null;
   const workerOnly=path==='projects/webflow/trusted/core-runtime-health.js'||
+    path==='projects/webflow/trusted/script-bindings.js'||
+    path==='projects/webflow/trusted/task-records.js'||
     path==='projects/webflow/trusted/issue-workflow-auth-host.js'||
     path==='projects/webflow/trusted/workflow-coordinator.js';
   const siteAdapter=path==='projects/webflow/trusted/chatgpt-bridge-page.js'||
     path==='projects/webflow/trusted/legacy-chatgpt-panel.js'||
     path==='projects/webflow/trusted/page-panel-ui.js';
   const taskIntent=path==='projects/webflow/src/task-intent-contract.js';
-  const allowed=workerOnly?target==='sw.js':
+  const allowed=path==='examples/sidebar-tools/reply-counter-x/declared-fact.js'||
+    path==='projects/webflow/src/document-subscription.js'?
+    ['sw.js','agents/chatgpt-fixed-bridge.js'].includes(target):workerOnly?target==='sw.js':
     (path==='projects/webflow/trusted/issue-workflow-authorization.js'||
       path==='projects/webflow/trusted/chatgpt-trigger-diagnostics.js')?
     ['sw.js','ui/tool-shell.js'].includes(target):
@@ -264,10 +275,10 @@ const compiledChatGPTFilesInputs=Object.freeze({
   'projects/webflow/trusted/chatgpt-conversation-route.js':'f876008c129faf7e9753d65fa5879b72552f2378',
   // Reviewed pure result validation/formatting, including strict string IDs.
   // Its existing Host consumers alone may compile it; no Content/Native entry.
-  'projects/webflow/src/chatgpt-conversation-result.js':'73c2776924b00ac3888d940141ed00f96e05ebd1',
+  'projects/webflow/src/chatgpt-conversation-result.js':'318ea6085f7a050b9172c710683d4818145b2d96',
   // Fixed-compiled ChatGPT Task 0.2.0 business-result registry: immutable
   // release identity, retained B provenance and no dynamic package validators.
-  'projects/webflow/trusted/chatgpt-result-adapter.js':'2aae7b200121e571e356f908f85b8ba29417beb3',
+  'projects/webflow/trusted/chatgpt-result-adapter.js':'fc5467316dd0d27fae6a0c94e633afcc5e45c897',
   // 0.3 is opt-in and cannot claim a completed A/B workflow from a draft.
   // Its strict results and retained-B proof are first-party compiled inputs.
   'projects/webflow/src/chatgpt-conversation-result-v0.3.js':'53fd0ca5ae064053fc00d34ce5771800289efcc4',
@@ -823,11 +834,13 @@ const compiledWebClipperInputs=Object.freeze({
   // Read-only readiness retains sender/URL/grant/install-epoch checks; the
   // Host prepares only the existing fixed ISOLATED relay in that exact document.
   // R1.3.2: one-shot Page picks can continue only from the last authorized append.
-  'projects/web-markdown-clipper/trusted/page.js':'97c31a7664cd7369a3ff802a8a885723c4484ef3',
+  // On-demand ChatGPT snapshots stay inside the authorized Page Relay.
+  'projects/web-markdown-clipper/trusted/page.js':'6d171f57cf4da0357940efa9760cbe5c5cb7e548',
+  'projects/web-markdown-clipper/trusted/conversation.js':'4ef5816c87bec8ccb6c3c2ed9c68d3ba0e649c14',
   'projects/web-markdown-clipper/trusted/page-connection.js':'1ca443c6ece3520e18896cfbd3cdc0618a4e4ad5',
-  'projects/web-markdown-clipper/trusted/region-picker.js':'a545f65d8950ee9d7f21355694f3d507a0b10efa',
-  'projects/web-markdown-clipper/trusted/policy.js':'6b2259c9731b3a818336403c91ea7a12f0a13b29',
-  'projects/web-markdown-clipper/trusted/notes-store.js':'17073f63ba0d73e427d9b19697191d9c5bbda766'
+  'projects/web-markdown-clipper/trusted/region-picker.js':'09173dc518cd4f11e1c9c31c70e1b7bf8e2e9440',
+  'projects/web-markdown-clipper/trusted/policy.js':'89ac9770003115e0e3f6fa3664182993ab9daabb',
+  'projects/web-markdown-clipper/trusted/notes-store.js':'731661dc8aa94d8f66f07788c8c6b28aeaab8b0c'
 });
 function reviewedCompiledWebClipper(target,path,root){
   // Notes storage is the reviewed first-party Clipper-only service imported by
@@ -901,7 +914,7 @@ const compiledHostStyleInputs=Object.freeze({
   'projects/ai-vip-share/trusted/host.css':'634786710c463671b9c24c424725bf6c7ff4ec8e',
   'projects/prompt-shortcuts/trusted/host.css':'aa08e38ebd56e34c49c1c07be5a1b6727426865b',
   'projects/reading-toc/trusted/host.css':'93db2443725c8fac84dd94585d08d933766c2040',
-  'projects/webflow/trusted/host.css':'38e810a5486276c3227d2e627333bfdb57b54fc1'
+  'projects/webflow/trusted/host.css':'2510eada7cfde9cd6900144a2212d2da59b44235'
 });
 function reviewedCompiledHostStyle(target,path,root){
   if(target!=='ui/tool-shell.js'||!Object.hasOwn(compiledHostStyleInputs,path))return null;
@@ -1056,16 +1069,16 @@ function reviewedCompiledMarkdownViewer(target,path,root){
 const tabShelfSidebar = ['ui/sidebar-tool-host.js'];
 const tabShelfWorker = ['sw.js'];
 const tabShelfPins = Object.freeze({
-  'trusted/contract.js': ['c5e558e4e8b2906caee25e6cca7a8fc94c0db367', [...tabShelfWorker, ...tabShelfSidebar]],
-  'trusted/service.js': ['593a12a641f467ba2ea43ae04be5d39f64a3db17', tabShelfWorker],
+  'trusted/contract.js': ['7a54023b07e6308d6c0e564c4059b85a2db1dc52', [...tabShelfWorker, ...tabShelfSidebar]],
+  'trusted/service.js': ['876780dfaabc8234e3f8dce0c081355b389d28ea', tabShelfWorker],
   'trusted/tab-menu.js': ['6890eaf9179dbd71617a680692e8f89d94856d48', tabShelfWorker],
-  'trusted/close-tabs.js': ['b33e106f44a09a9acd7a31e1dfb6acabd0524b52', tabShelfWorker],
-  'trusted/tool-host.js': ['cfa9f9ea2620c87152c42c89676651ed285a2789', tabShelfSidebar],
+  'trusted/close-tabs.js': ['f82bb603ad44e423ebe542fc5102a7edc1476c65', tabShelfWorker],
+  'trusted/tool-host.js': ['ea2913be2526558c041e04a543d096c8e3cfa0e0', tabShelfSidebar],
   'src/compatibility.html': ['3109d415d3380e3de2c7954805b5ab0d71115ce3', tabShelfSidebar],
   'src/compatibility.js': ['29435cc62659859033612d2f3d5eee9e0a66ac3e', tabShelfSidebar],
-  'src/main.js': ['ba946138e4ed1e3ac696645be0a890dddaa30c9f', tabShelfSidebar],
+  'src/main.js': ['7876cb76072ba0d63567fb731f31ca687375286f', tabShelfSidebar],
   'src/style.css': ['29de296ae59fea126bbb2206eefcaa8466c33541', tabShelfSidebar],
-  'src/directory.css': ['ad02af96a8d2295b3b2f677f6835f8c6055a826c', tabShelfSidebar],
+  'src/directory.css': ['70c40cf1811ce397eea9defd2fccb8863d960cb8', tabShelfSidebar],
 });
 function reviewedCompiledTabShelf(target,path,root){
   const prefix='projects/tab-depot/';

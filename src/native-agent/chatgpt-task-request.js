@@ -26,6 +26,16 @@ export function normalizeChatGPTTaskInstallation(value,taskId){
     throw fail('E_BRIDGE_SCHEMA','任务安装快照不合法');
   return Object.freeze(Object.fromEntries(installationKeys.map(key=>[key,value[key]])));
 }
+// Installed scope metadata is added by the host after the page intent has
+// passed its own wire limit. Bound the parameters independently of that pin.
+export function normalizeInstalledTaskScope({taskId,args,targetUrl,installation}){
+  if(typeof taskId!=='string'||!taskIdPattern.test(taskId))throw fail('E_BRIDGE_SCHEMA','任务 ID 不合法');
+  if(!validTarget(targetUrl))throw fail('E_BRIDGE_SCHEMA','任务目标地址不合法');
+  const checked=normalizeChatGPTTaskInstallation(installation,taskId);
+  const params=genericArgs(args);
+  if(JSON.stringify(params).length>4096)throw fail('E_BRIDGE_LIMIT','任务参数超出长度限制');
+  return {taskId,args:params,targetUrl,installation:checked};
+}
 export function validateChatGPTTaskRequest(text){
   if(typeof text!=='string'||text.length>4096)throw fail('E_BRIDGE_LIMIT','任务请求超出长度限制');
   let candidate;
@@ -35,16 +45,13 @@ export function validateChatGPTTaskRequest(text){
     candidate.kind!==CHATGPT_TASK_REQUEST_KIND||candidate.version!==1||
     typeof candidate.requestId!=='string'||!token.test(candidate.requestId))
     throw fail('E_BRIDGE_SCHEMA','任务协议、请求身份或字段不合法');
-  if(typeof candidate.taskId!=='string'||!taskIdPattern.test(candidate.taskId))
-    throw fail('E_BRIDGE_SCHEMA','任务 ID 不合法');
   const installed=Object.hasOwn(candidate,'targetUrl')||Object.hasOwn(candidate,'installation');
   if(installed){
-    if(!validTarget(candidate.targetUrl))throw fail('E_BRIDGE_SCHEMA','任务目标地址不合法');
-    const installation=normalizeChatGPTTaskInstallation(candidate.installation,candidate.taskId);
     return Object.freeze({protocol:candidate.protocol,kind:candidate.kind,version:1,
-      requestId:candidate.requestId,taskId:candidate.taskId,args:genericArgs(candidate.args),
-      targetUrl:candidate.targetUrl,installation});
+      requestId:candidate.requestId,...normalizeInstalledTaskScope(candidate)});
   }
+  if(typeof candidate.taskId!=='string'||!taskIdPattern.test(candidate.taskId))
+    throw fail('E_BRIDGE_SCHEMA','任务 ID 不合法');
   const baidu=candidate.taskId===BAIDU_TASK_ID;
   if(baidu?(!own(candidate.args,['query','limit'])||Object.keys(candidate.args).length!==2||
     candidate.args.limit!==3||typeof candidate.args.query!=='string'||

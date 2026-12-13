@@ -1,5 +1,6 @@
 import {installedKey,taskScriptId} from '../../../src/platform/tasks/contract.js';
 import {validChatGPTBridgeSource} from '../../../src/native-agent/chatgpt-bridge-trigger-gate.js';
+import {readChatGPTAccountScope} from '../../../src/native-agent/workspace-chatgpt.js';
 import {digestUtf8} from '../../../src/platform/protocol.js';
 import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 
@@ -20,6 +21,7 @@ const candidateAlias=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v
 const safeCodes=new Set([
   'E_BRIDGE_CONTEXT','E_BRIDGE_SOURCE','E_BRIDGE_SCHEMA','E_BRIDGE_ANSWER','E_BRIDGE_INSTALL',
   'E_BRIDGE_REVISION','E_BRIDGE_REVOKED','E_BRIDGE_REPLAY','E_BRIDGE_LIMIT','E_BRIDGE_TIMEOUT',
+  'E_WEBFLOW_COVERAGE_PENDING',
   'E_BRIDGE_DISCONNECTED','E_BRIDGE_PROBE_UNCONFIRMED','E_BRIDGE_REFRESH_BLOCKED',
   'E_BRIDGE_DIAGNOSTIC_RECOVERY_PENDING','E_BRIDGE_DIAGNOSTIC_STALE',
   'E_CHAT_TURN','E_CHAT_FORMAT','E_CHAT_ROUTE','E_CHAT_REQUEST_MARKER','E_CHAT_DELIVERY_PROOF',
@@ -72,10 +74,17 @@ const stageStatus={
 };
 const fixedPageStages=new Set(['collector','witness','reply','protocol','delivery']);
 const documentKey=source=>JSON.stringify([source.tabId,source.documentId]);
-const scopeFingerprint=source=>digestUtf8(source.url);
+const scopeFingerprint=source=>digestUtf8(JSON.stringify([source.tabId,source.documentId,source.url]));
 const uiStage={collector:'coverage'};
 const uiStatus={baseline:'ready',interrupted:'unknown',pending:'pending-approval',blocked:'not-delivered',
   unwitnessed:'not-witnessed'};
+const projectedStatuses=Object.fromEntries(Object.entries(stageStatus).map(([stage,statuses])=>
+  [uiStage[stage]??stage,new Set([...statuses].map(status=>uiStatus[status]??status))]));
+projectedStatuses.send.add('delivery-unknown');
+projectedStatuses.reply.add('waiting-reply');
+projectedStatuses.admission.add('admission-unknown');
+projectedStatuses.ack.add('unconfirmed');
+for(const code of Object.values(protocolReason))safeCodes.add(code);
 const EXPORT_SCHEMA='webflow.diagnostics.export.v1';
 export const DIAGNOSTIC_EXPORT_FIELDS=Object.freeze([
   'exportSchema','includedFields','checkedAt','producerEpoch','diagnosticsState','droppedCount',
@@ -101,6 +110,9 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
   let producerEpoch=storage||loadFoundation?0:1;
   let epochSequence=0,droppedCount=0,sequenceGaps=0,diagnosticsState='READY';
   let epochInitPromise=null;
+  let generation=0;
+  let clearedRounds=new Set();
+  const persistent=Boolean(storage||typeof loadFoundation==='function');
   let writeQueue=Promise.resolve();
 
   const resolveStorage=async()=>{
@@ -113,6 +125,7 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
     epochInitPromise=(async()=>{
       const db=await resolveStorage();
       if(!db){
+        if(persistent)diagnosticsState='DEGRADED';
         if(!producerEpoch)producerEpoch=1;
         return producerEpoch;
       }
@@ -120,11 +133,12 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
         await db.transaction(['diagnostics'],'readwrite',async tx=>{
           const meta=await tx.get('diagnostics',DIAGNOSTICS_META_KEY);
           producerEpoch=(Number.isSafeInteger(meta?.producerEpoch)&&meta.producerEpoch>=0?meta.producerEpoch:0)+1;
+          clearedRounds=new Set(meta?.clearedRounds??[]);
           droppedCount=Number.isSafeInteger(meta?.droppedCount)&&meta.droppedCount>=0?meta.droppedCount:0;
-          await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch,droppedCount,updatedAt:clock()},DIAGNOSTICS_META_KEY);
+          await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch,droppedCount,clearedRounds:[...clearedRounds],updatedAt:clock()},DIAGNOSTICS_META_KEY);
         });
       }catch{
-        if(!producerEpoch)producerEpoch=1;
+        producerEpoch=0;
         diagnosticsState='DEGRADED';
         droppedCount++;
       }
@@ -133,20 +147,23 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
     return epochInitPromise;
   };
 
-  const persistEvent=async record=>{
+  const persistEvent=record=>{
     if(!storage&&typeof loadFoundation!=='function')return;
     const op=writeQueue.then(async()=>{
       const epoch=await ensureEpoch();
       const db=await resolveStorage();
-      if(!db)return;
+      if(!db)throw new Error('diagnostics unavailable');
+      if(!epoch||clearedRounds.has(record.roundAlias))return;
       const now=clock();
       const stamped={...record,producerEpoch:epoch,sequence:++epochSequence,key:`evt:${String(epoch).padStart(8,'0')}:${String(epochSequence).padStart(8,'0')}`};
       try{
         await db.transaction(['diagnostics'],'readwrite',async tx=>{
+          const meta=await tx.get('diagnostics',DIAGNOSTICS_META_KEY);
+          if(meta?.producerEpoch!==epoch)return;
           await tx.put('diagnostics',stamped,stamped.key);
           const all=await tx.all('diagnostics');
           const events=all.filter(row=>row&&typeof row.key==='string'&&row.key.startsWith('evt:'));
-          const expired=events.filter(row=>!Number.isSafeInteger(row.timestamp)||now-row.timestamp>maxAgeMs);
+          const expired=events.filter(row=>!Number.isSafeInteger(row.timestamp)||now-row.timestamp>=maxAgeMs);
           for(const row of expired){
             await tx.delete('diagnostics',row.key);
             droppedCount++;
@@ -166,21 +183,21 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
               droppedCount++;
             }
           }
-          await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch:epoch,droppedCount,updatedAt:now},DIAGNOSTICS_META_KEY);
+          await tx.put('diagnostics',{...meta,droppedCount,updatedAt:now},DIAGNOSTICS_META_KEY);
         });
       }catch{
         diagnosticsState='DEGRADED';
         droppedCount++;
       }
     });
-    writeQueue=op.catch(()=>{});
-    return op;
+    writeQueue=op.catch(()=>{diagnosticsState='DEGRADED';droppedCount++;});
   };
 
   const currentEvents=(document,now)=>document.events.filter(event=>event.time>now-DIAGNOSTIC_EVENT_MS);
   function append(document,scope,input,evidence,source){
     if(!Object.hasOwn(stageStatus,input.stage)||!stageStatus[input.stage].has(input.status))return;
     const now=clock();
+    if(document.generation!==generation||clearedRounds.has(input.roundKey))return;
     const code=diagnosticCode(input.code);
     const roundAlias=randomKey(input.roundKey)?input.roundKey:undefined;
     const attemptKey=randomKey(input.attemptKey)?input.attemptKey:undefined;
@@ -208,7 +225,9 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
         tag:'diagnostic-event-v1',
         eventId:event.eventId,
         correlationId:event.correlationId,
-        workflowRunId:validId(input.workflowRunId)?input.workflowRunId:null,
+        scope,documentAlias:document.documentAlias,roundAlias,attemptKey,
+        ...(status==='duplicate'&&diagnosticId(input.duplicate?.requestId)&&candidateKey(input.duplicate?.candidateAlias)?
+          {duplicate:{requestId:input.duplicate.requestId,candidateAlias:input.duplicate.candidateAlias}}:{}),
         bootId:sessionBootId,
         producerId,
         timestamp:now,
@@ -225,12 +244,23 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
       });
     }
   }
+  // Native hashing can finish out of order. Sequence observations for one
+  // document before assigning the sequence numbers used after a restart.
+  const pendingScopes=new Map();
   async function writable(source){
-    const now=clock(),key=documentKey(source),scope=await scopeFingerprint(source);
+    const ticket=generation;
+    const now=clock(),key=documentKey(source);
+    const previous=pendingScopes.get(key);
+    const digest=scopeFingerprint(source);
+    const ready=previous?Promise.all([previous,digest]).then(([,scope])=>scope):digest;
+    const done=ready.then(()=>{},()=>{});
+    pendingScopes.set(key,done);
+    const scope=await ready.finally(()=>{if(pendingScopes.get(key)===done)pendingScopes.delete(key);});
+    if(ticket!==generation)return {};
     for(const [oldKey,document] of documents){
       if(document.at<=now-DIAGNOSTIC_EVENT_MS)documents.delete(oldKey);
     }
-    const document=documents.get(key)??{events:[],sequence:0,lastSeq:0,documentAlias:generateId(),scope};
+    const document=documents.get(key)??{events:[],sequence:0,lastSeq:0,documentAlias:generateId(),scope,generation};
     if(document.scope!==scope){document.scope=scope;delete document.coverage;}
     document.at=now;
     documents.set(key,document);
@@ -239,6 +269,7 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
   async function page(source,message){
     if(!fixedPageStages.has(message.stage))return {observed:false};
     const {document,scope}=await writable(source);
+    if(!document||document.generation!==generation)return {observed:false};
     if(message.stage==='collector'){
       const now=clock(),observedAt=timestamp(message.observedAt),sequence=timestamp(message.sequence);
       if(!randomKey(message.collectorKey)||sequence===undefined||observedAt===undefined||
@@ -268,6 +299,7 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
   async function receipt(source,message,stage,status,code,{duplicate,match,workflowRunId}={}){
     if(!randomKey(message.roundKey)||!randomKey(message.attemptKey))return;
     const {document,scope}=await writable(source);
+    if(!document)return;
     append(document,scope,{roundKey:message.roundKey,attemptKey:message.attemptKey,stage,status,code,duplicate,match,workflowRunId},
       stage==='admission'?'ledger':'ingress',source);
   }
@@ -276,18 +308,24 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
     return {roundKey:message.roundKey,attemptKey:message.attemptKey,candidateAlias:candidateAlias()};
   }
   async function read(source,rows,hiddenLinks=[]){
-    const expectedScope=await scopeFingerprint(source),document=documents.get(documentKey(source));
+    const ticket=generation,expectedScope=await scopeFingerprint(source);
+    const stored=persistent?await readPersisted():null;
+    const document=documents.get(documentKey(source));
     const links=rows.filter(row=>randomKey(row.diagnosticLink?.attemptKey)&&candidateKey(row.diagnosticLink?.candidateAlias));
     const hiddenAttempts=new Set(hiddenLinks.map(link=>link.attemptKey));
     const hiddenRounds=new Set(hiddenLinks.map(link=>link.roundKey));
-    const events=document?currentEvents(document,clock()).filter(event=>event.scope===expectedScope):[];
+    // Never join by origin alone. Legacy rows lack a verifiable document binding.
+    const scoped=stored?.events.filter(row=>row.scope===expectedScope)??[];
+    const live=document?currentEvents(document,clock()).filter(event=>event.scope===expectedScope):[];
+    const events=stored?scoped.flatMap(row=>restoreEvent(row,live)):live;
+    if(ticket!==generation)throw Object.assign(new Error('诊断已清理'),{code:'E_BRIDGE_DIAGNOSTIC_STALE'});
     for(const event of events)if(event.stage==='admission'&&['pending-approval','approved'].includes(event.status)&&
       !links.some(row=>row.diagnosticLink.attemptKey===event.attemptKey&&row.diagnosticLink.roundKey===event.roundAlias))
       hiddenRounds.add(event.roundAlias);
     const outEvents=events.flatMap(({attemptKey,scope,coverageCheck,duplicate,...event})=>{
       if(hiddenAttempts.has(attemptKey)||hiddenRounds.has(event.roundAlias))return [];
       if(coverageCheck){
-        const proof=document.coverage;
+        const proof=document?.coverage;
         if(!randomKey(coverageCheck.key)||proof?.collectorKey!==coverageCheck.key||
           coverageCheck.from===undefined||coverageCheck.through===undefined||coverageCheck.from>coverageCheck.through||
           proof.since>coverageCheck.from||proof.observedAt<coverageCheck.through||coverageCheck.through>event.time){
@@ -304,60 +342,97 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
       return [{...event,...(linked?{requestId:linked.requestId,candidateAlias:linked.diagnosticLink.candidateAlias}:{})}];
     });
     const coverage=document?.scope===expectedScope?document.coverage:undefined;
-    const partial=droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED'||
+    const partial=stored?.events.some(row=>!row.scope)||scoped.length>events.length||droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED'||
       outEvents.some(e=>e.stage==='coverage'&&e.status==='unknown');
-    return {documentAlias:document?.documentAlias,coverage,
+    return {documentAlias:document?.documentAlias??scoped.find(row=>randomKey(row.documentAlias))?.documentAlias,coverage,
       producerEpoch:producerEpoch||1,diagnosticsState,droppedCount,
       partial,completeness:partial?'PARTIAL':'COMPLETE',
       events:outEvents};
   }
+  function restoreEvent(row,live){
+    const {stage,status,eventId,correlationId,producerEpoch,sequence,roundAlias,attemptKey,duplicate}=row;
+    const {evidence,taskId,taskVersion}=row.payloadSummary??{};
+    if(!randomKey(eventId)||!randomKey(correlationId)||!randomKey(row.documentAlias)||
+      (roundAlias!=null&&!randomKey(roundAlias))||(attemptKey!=null&&!randomKey(attemptKey))||
+      !['bridge','collector','ledger','ingress'].includes(evidence)||
+      !Object.hasOwn(projectedStatuses,stage)||!projectedStatuses[stage].has(status))return [];
+    const current=live.find(item=>item.eventId===eventId);
+    if(current)return [{...current,producerEpoch,sequence}];
+    const expired=stage==='coverage'||status==='not-witnessed';
+    const code=expired?'E_DIAG_COVERAGE_GAP':diagnosticCode(row.errorCode);
+    return [{eventId,correlationId,producerEpoch,sequence,time:row.timestamp,stage,evidence,
+      status:expired?'unknown':status,severity:eventSeverity(expired?'unknown':status,code),
+      roundAlias,attemptKey,duplicate,code,
+      ...(stage==='match'&&status==='confirmed'?taskIdentity(taskId,taskVersion):{})}];
+  }
   async function readPersisted(){
     await writeQueue;
-    const db=await resolveStorage();
-    if(!db)return {meta:{producerEpoch:producerEpoch||1,droppedCount,diagnosticsState},events:[]};
-    return db.transaction(['diagnostics'],'readonly',async tx=>{
-      const all=await tx.all('diagnostics');
-      const meta=all.find(row=>row?.tag==='diagnostics-meta-v1')??{producerEpoch:producerEpoch||1,droppedCount};
-      const events=all.filter(row=>row?.tag==='diagnostic-event-v1')
-        .sort((a,b)=>a.producerEpoch-b.producerEpoch||a.sequence-b.sequence);
-      return {meta:{...meta,diagnosticsState},events};
-    });
-  }
-  async function clear(){
-    await writeQueue;
-    documents.clear();
-    sequenceGaps=0;
-    const db=await resolveStorage();
-    let clearedEvents=0;
-    if(db){
-      await db.transaction(['diagnostics'],'readwrite',async tx=>{
+    try{
+      const db=await resolveStorage();
+      if(db)return await db.transaction(['diagnostics'],'readonly',async tx=>{
         const all=await tx.all('diagnostics');
-        for(const row of all){
-          if(row?.key&&row.key.startsWith('evt:')){
+        const meta=all.find(row=>row?.tag==='diagnostics-meta-v1');
+        const now=clock();
+        const records=all.filter(row=>row?.tag==='diagnostic-event-v1');
+        const events=records.filter(row=>timestamp(row.timestamp)!==undefined&&now-row.timestamp<maxAgeMs)
+          .sort((a,b)=>a.producerEpoch-b.producerEpoch||a.sequence-b.sequence);
+        if(!producerEpoch)producerEpoch=meta?.producerEpoch??0;
+        droppedCount=(meta?.droppedCount??0)+records.length-events.length;
+        return {meta:{...meta,droppedCount,diagnosticsState},events};
+      });
+      if(persistent)diagnosticsState='DEGRADED';
+    }catch{diagnosticsState='DEGRADED';}
+    return {meta:{producerEpoch:producerEpoch||1,droppedCount,diagnosticsState},events:[]};
+  }
+  function clear(){
+    generation++;
+    const rounds=[...documents.values()].flatMap(doc=>doc.events.map(event=>event.roundAlias));
+    documents.clear();
+    const op=writeQueue.then(async()=>{
+      let clearedEvents=0;
+      const db=await resolveStorage();
+      if(!db&&persistent)throw new Error('diagnostics unavailable');
+      let nextEpoch=producerEpoch+1;
+      const remember=keys=>{
+        const unique=new Set([...keys,...rounds].filter(randomKey));
+        return new Set([...unique].slice(-DIAGNOSTIC_MAX_ENTRIES));
+      };
+      let retired=remember(clearedRounds);
+      if(db)await db.transaction(['diagnostics'],'readwrite',async tx=>{
+        const meta=await tx.get('diagnostics',DIAGNOSTICS_META_KEY);
+        nextEpoch=(meta?.producerEpoch??0)+1;
+        for(const row of await tx.all('diagnostics')){
+          if(row?.key?.startsWith('evt:')){
+            rounds.push(row.roundAlias);
             await tx.delete('diagnostics',row.key);
             clearedEvents++;
           }
         }
-        droppedCount=0;
-        diagnosticsState='READY';
-        await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch:producerEpoch||1,droppedCount:0,updatedAt:clock()},DIAGNOSTICS_META_KEY);
+        retired=remember(meta?.clearedRounds??[]);
+        await tx.put('diagnostics',{tag:'diagnostics-meta-v1',producerEpoch:nextEpoch,
+          clearedRounds:[...retired],droppedCount:0,updatedAt:clock()},DIAGNOSTICS_META_KEY);
       });
-    }else{
-      droppedCount=0;
+      clearedRounds=retired;
+      producerEpoch=nextEpoch;
+      epochInitPromise=Promise.resolve(nextEpoch);
+      sequenceGaps=epochSequence=droppedCount=0;
       diagnosticsState='READY';
-    }
-    return {cleared:true,clearedEvents,producerEpoch:producerEpoch||1};
+      return {cleared:true,clearedEvents,producerEpoch};
+    });
+    writeQueue=op.catch(()=>{diagnosticsState='DEGRADED';});
+    return op;
   }
   function dropTab(tabId){
     for(const key of documents.keys())if(JSON.parse(key)[0]===tabId)documents.delete(key);
   }
   return Object.freeze({page,receipt,link,read,dropTab,readPersisted,clear,
+    generation:()=>generation,
     flush:async()=>{await writeQueue;},
     status:()=>({producerEpoch:producerEpoch||1,diagnosticsState,droppedCount,
       partial:droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED',
       completeness:(droppedCount>0||sequenceGaps>0||diagnosticsState==='DEGRADED')?'PARTIAL':'COMPLETE'})});
 }
-function validId(value){return typeof value==='string'&&value.length>=8&&value.length<=160;}
+
 
 export function exportRedactedDiagnostics({snapshot=null,events=[],requests=[],checkedAt=Date.now()}={}){
   const safeEvents=(snapshot?.events??events).map(event=>({
@@ -390,7 +465,8 @@ export function exportRedactedDiagnostics({snapshot=null,events=[],requests=[],c
       sourceAlias:snapshot.probe.sourceAlias??'unknown',documentAlias:snapshot.probe.documentAlias??null,
       reason:diagnosticCode(snapshot.probe.reason)??null,coverage:snapshot.probe.coverage??'unknown',
       coverageThrough:snapshot.probe.coverageThrough??null,runtimeCurrent:snapshot.probe.runtimeCurrent}:null,
-    coverage:snapshot?.coverage??null,
+    coverage:snapshot?.coverage?{observedAt:timestamp(snapshot.coverage.observedAt),
+      sequence:timestamp(snapshot.coverage.sequence)}:null,
     events:safeEvents,
     requests:safeRequests
   });
@@ -513,7 +589,19 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
       actual.authorization?.installationId!==expected.installationId)throw fail('E_BRIDGE_REVISION');
     return final;
   }
-  return async(message,originalSender)=>{
+  return async function read(message,originalSender){
+    const generation=diagnostics.generation?.();
+    if(message.kind==='diagnostics.export'){
+      const sender=await settingsSender(originalSender);
+      const proof=proofs.get(sender.documentId);
+      if(!proof)throw fail();
+      const context={source:proof.source,windowId:proof.windowId};
+      await read({...context,kind:'diagnostic-verify',fence:proof.fence},originalSender);
+      const snapshot=await read({...context,kind:'diagnostic-read',requestId:proof.selected,historyOnly:proof.historyOnly},originalSender);
+      await read({...context,kind:'diagnostic-verify',fence:snapshot.fence},originalSender);
+      proof.assertCurrent();
+      return exportRedactedDiagnostics({snapshot,checkedAt:clock()});
+    }
     const {source,windowId}=message,started=clock();
     if(!Number.isSafeInteger(windowId)||windowId<0||!validChatGPTBridgeSource(source)||!source.url.startsWith('https://chatgpt.com/')||
       message.requestId!==undefined&&!diagnosticId(message.requestId))throw fail();
@@ -536,13 +624,17 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
         }
       }
       await assertActive(sender,source,windowId);
+      if(proof.accountScope&&proof.accountScope!==await readChatGPTAccountScope(api,source))throw fail();
       proof.assertCurrent();sourceFinal();
       if(clock()>=proof.validUntil)throw fail();
       return {validUntil:proof.validUntil};
     }
     const scope= requireProof(await ledger.readWebTaskDiagnosticScope({source}));
     const discovered=(await ledger.listWebTasks({source})).filter(row=>row.site?.adapter==='chatgpt');
-    const recent=discovered.sort((a,b)=>b.createdAt-a.createdAt).slice(0,DOCUMENT_LIMIT);
+    let accountScope;
+    if(discovered.some(row=>row.invocation))accountScope=await readChatGPTAccountScope(api,source);
+    const owned=row=>!row.invocation||accountScope&&row.invocation.accountScope===accountScope;
+    const recent=discovered.filter(owned).sort((a,b)=>b.createdAt-a.createdAt).slice(0,DOCUMENT_LIMIT);
     const selected=message.requestId;
     const ids=message.historyOnly===true?[selected]:Array.from(new Set([...(selected?[selected]:[]),...recent.map(row=>row.requestId)]));
     const records=[],uncertain=[];
@@ -555,6 +647,8 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
       }
       if(!proof)continue;
       const row={requestId,...proof.row};
+      if(row.invocation&&accountScope===undefined)accountScope=await readChatGPTAccountScope(api,source);
+      if(!owned(row))continue;
       broker??=await loadFoundation();
       try{
         const installedFinal=await assertInstall(broker,row);
@@ -589,14 +683,16 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
     const validUntil=Math.min(started+DIAGNOSTIC_PROOF_MS,scope.readExpiresAt,...records.map(item=>item.proof.readExpiresAt));
     const finals=records.flatMap(({proof,installedFinal})=>[proof.assertCurrent,installedFinal]);
     const assertCurrent=()=>{
-      if(clock()>=validUntil)throw fail();
+      if(clock()>=validUntil||generation!==diagnostics.generation?.())throw fail();
       sourceFinal();scope.assertCurrent();
       for(const final of finals)final();
     };
-    await assertActive(sender,source,windowId);assertCurrent();
+    await assertActive(sender,source,windowId);
+    if(accountScope&&accountScope!==await readChatGPTAccountScope(api,source))throw fail();
+    assertCurrent();
     for(const [key,proof] of proofs)if(proof.validUntil<=clock())proofs.delete(key);
     const fence=crypto.randomUUID();
-    proofs.set(sender.documentId,{fence,source,windowId,validUntil,assertCurrent,
+    proofs.set(sender.documentId,{fence,source,windowId,validUntil,assertCurrent,selected,accountScope,historyOnly:message.historyOnly===true,
       requests:records.map(({row,history},index)=>({requestId:row.requestId,history,
         runId:requests[index].runId,runCheckedAt:requests[index].runCheckedAt,
         resultId:requests[index].resultId,resultCheckedAt:requests[index].resultCheckedAt}))});
@@ -636,15 +732,7 @@ export function createWebFlowDiagnosticsHost({api,ledger,loadFoundation,diagnost
         await settingsSender(sender);
         return preview;
       }
-      if(message.kind==='diagnostics.export'){
-        const persisted=await diagnostics.readPersisted?.();
-        return exportRedactedDiagnostics({
-          snapshot:{events:persisted?.events??[],producerEpoch:persisted?.meta?.producerEpoch,
-            droppedCount:persisted?.meta?.droppedCount,diagnosticsState:persisted?.meta?.diagnosticsState,
-            partial:(persisted?.meta?.droppedCount??0)>0||persisted?.meta?.diagnosticsState==='DEGRADED'},
-          checkedAt:clock()
-        });
-      }
+      if(message.kind==='diagnostics.export')return reader(message,sender);
       if(message.kind==='diagnostics.clear'){
         if(!diagnostics)throw fail('E_WEB_TASK_UNKNOWN','诊断存储未初始化');
         if(typeof uiConfirm==='function'){
@@ -657,6 +745,7 @@ export function createWebFlowDiagnosticsHost({api,ledger,loadFoundation,diagnost
         }else if(message.confirmedByUser!==true){
           throw fail('E_UI_CONFIRM_UNAVAILABLE','清空诊断需要可信 ui.confirm 用户确认');
         }
+        await settingsSender(sender);
         return diagnostics.clear();
       }
       throw fail('E_WEB_TASK_PROTOCOL','未知诊断操作');

@@ -1,0 +1,267 @@
+{
+  "date": "2026-12-12",
+  "base": "341a2f900",
+  "source": "main + working tree",
+  "overall": "PARTIAL",
+  "extensionBuild": "development",
+  "builds": [
+    {
+      "label": "standard-final",
+      "product": "Chrome/154.0.8037.92",
+      "isolatedProfile": true,
+      "boot": {
+        "extensionId": "jnondmolcpbfahjjkfhkgmgpjgjmkkid",
+        "extensionVersion": "2.0.10",
+        "permission": true,
+        "version": "1.1.6",
+        "enabled": true,
+        "bootstrap": "pending",
+        "contexts": [
+          "BACKGROUND"
+        ]
+      },
+      "landing": {
+        "target": true,
+        "topDocument": true,
+        "contentReady": true,
+        "observerAttached": true,
+        "siteReady": false
+      },
+      "surface": {
+        "state": "complete",
+        "hasForm": false,
+        "hasEditor": false,
+        "hasLoginControl": false,
+        "hasProfileControl": false,
+        "hasChallenge": false,
+        "hasDialog": false,
+        "hasConversationRoute": false
+      },
+      "packageHash": "9ec8c468970985bc3615cd5748b021a1c34e15b5f94316657a33eefccd2b4c23",
+      "cleanup": {
+        "profileState": "path-absent",
+        "residual": []
+      }
+    },
+    {
+      "label": "developer-final",
+      "product": "Chrome/154.0.8037.92",
+      "isolatedProfile": true,
+      "boot": {
+        "extensionId": "dfficecepoihhaaimhpabfoceolkcaia",
+        "extensionVersion": "2.0.10",
+        "permission": true,
+        "version": "1.1.6",
+        "enabled": true,
+        "bootstrap": "pending",
+        "contexts": [
+          "BACKGROUND"
+        ]
+      },
+      "landing": {
+        "target": true,
+        "topDocument": true,
+        "contentReady": true,
+        "observerAttached": true,
+        "siteReady": false
+      },
+      "surface": {
+        "state": "complete",
+        "httpStatus": 403,
+        "textPresent": false,
+        "pageType": "verification",
+        "hasForm": false,
+        "hasEditor": false,
+        "hasLoginControl": false,
+        "hasProfileControl": false,
+        "hasChallenge": false,
+        "hasDialog": false,
+        "hasConversationRoute": false
+      },
+      "packageHash": "c904ef5cd93ba22437aa23c7f34136a75172251f2d1293052562db48e58be789",
+      "cleanup": {
+        "profileState": "path-absent",
+        "residual": []
+      }
+    }
+  ],
+  "firstBlock": "Developer 访问官网首页返回 HTTP 403，未出现可用编辑器。",
+  "missing": "缺可核账号、原 A 会话、本轮提交和官方双消息。实际同窗四 B 待验。",
+  "test": {
+    "command": "node --test --test-concurrency=4 --test-reporter=spec projects/webflow/tests/*.test.mjs tests/environment/chatgpt-site-runtime.test.mjs tests/environment/workspace-chat-request.test.mjs tests/environment/workspace-chat-edit.test.mjs tests/environment/chatgpt-independent-task-intent.test.mjs tests/environment/local-agent-chatgpt.test.mjs tests/environment/page-subscription-registry.test.mjs tests/cloud-control/result-revocation-r14.test.mjs tests/cloud-control/request-key-status.test.mjs tests/cloud-control/executor-isolation-r52.test.mjs tests/cloud-control/dual-delivery-r194.test.mjs",
+    "pass": 1507,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "fixture": {
+    "scope": "ego(lite) 本地开发页 + 隔离 Worker。共用测试安装、真实 Gate、Runner、RunHost、Authority 和脚本。Chrome API、A 与 B 为夹具。",
+    "task": "chatgpt.conversation.create@0.2.3",
+    "send": false,
+    "returnMode": "none",
+    "presets": [
+      "多行草稿",
+      "多行草稿乙",
+      "风险清单",
+      "同参新任务",
+      "重投"
+    ],
+    "sourceWrites": 0,
+    "submissions": 0,
+    "records": [
+      {
+        "readbackConfirmed": true,
+        "jobId": "3d488af7-1adc-46cb-af24-2add4d92dc77",
+        "requestId": "9db47e89-f104-48c3-bacf-bcb2d08fc7ce",
+        "runId": "173498a0-7b78-4a3e-a5b0-86d282c0cdfa",
+        "resultId": "28efe28b-90fe-4362-940a-52172aba7c2a",
+        "windowId": 7,
+        "tabId": 5,
+        "historyCount": 1,
+        "writes": 1
+      },
+      {
+        "readbackConfirmed": true,
+        "jobId": "750b43a2-04ae-48a1-a545-29119451e002",
+        "requestId": "92910a89-8437-4aea-ad41-ed75d7119665",
+        "runId": "cf419c95-2c41-4133-b7fa-91298e5c7ec7",
+        "resultId": "ef98b55f-d670-48a8-83ef-93280a65b1e7",
+        "windowId": 7,
+        "tabId": 6,
+        "historyCount": 2,
+        "writes": 1
+      },
+      {
+        "readbackConfirmed": true,
+        "jobId": "9d1ffc0b-2485-4524-a39b-e7460d7b4d94",
+        "requestId": "011ab188-ae47-4dd2-b7a4-e481ff2c714a",
+        "runId": "f2af4045-c3de-43d2-b442-a3104085f1cc",
+        "resultId": "0cf98e16-07c1-41eb-90ce-c899bfbf9d43",
+        "windowId": 7,
+        "tabId": 7,
+        "historyCount": 3,
+        "writes": 1
+      },
+      {
+        "readbackConfirmed": true,
+        "jobId": "4f99baed-cced-4e25-9e28-c05198441d6e",
+        "requestId": "db6e3d9d-8879-4462-9007-1e58dd1f303a",
+        "runId": "2e777d60-6f30-47cb-8313-fb698e8d812d",
+        "resultId": "65c7c227-638c-4f22-84fa-c1e7f0254806",
+        "windowId": 7,
+        "tabId": 8,
+        "historyCount": 4,
+        "writes": 1
+      }
+    ],
+    "replay": "原请求 db6e3d9d-8879-4462-9007-1e58dd1f303a · 新增执行 0 次",
+    "disabled": true,
+    "admissions": 4
+  },
+  "restartFixture": {
+    "scope": "独立模拟会话，冻结传输并重建 Authority 与宿主，启动前由测试域显式撤销许可。跨会话目标归属待核时，面板隐藏正文，已保存值由原 Authority 解码确认。",
+    "records": [
+      {
+        "restartAt": "before-start",
+        "jobId": "2c63ebd2-57f3-4538-bc28-b1057a4b139d",
+        "requestId": "19032f64-bbac-4e15-8f43-23975fc7336f",
+        "runId": null,
+        "resultId": null,
+        "status": "revoked",
+        "execution": "unknown",
+        "writes": 0,
+        "historyPersistence": "not-confirmed",
+        "workerReadback": null,
+        "readbackConfirmed": null,
+        "locked": true,
+        "streamingZero": 2
+      },
+      {
+        "restartAt": "before-readback",
+        "jobId": "c90463d1-3ac6-41a0-88b0-b00c2c38aeef",
+        "requestId": "5286e340-f8d1-414b-907a-1e38f777edf1",
+        "runId": "e56b103e-167e-4ded-a5a8-781fba626f3b",
+        "resultId": "7dc4bdff-41fc-44e7-9ff2-cd359572d08f",
+        "status": "consumed",
+        "execution": "interrupted",
+        "writes": 1,
+        "historyPersistence": "not-confirmed",
+        "workerReadback": null,
+        "readbackConfirmed": null,
+        "locked": true,
+        "streamingZero": 2
+      },
+      {
+        "restartAt": "before-persist",
+        "jobId": "7dff7371-c8ef-4bf4-acd8-83b2774a5950",
+        "requestId": "c2fe40e0-c991-4071-b46c-08eb8f6a35ea",
+        "runId": "7e15047d-c6ff-4def-b5b5-90529cefb6c9",
+        "resultId": "6a406032-afb9-486c-8737-84281296c2e8",
+        "status": "consumed",
+        "execution": "interrupted",
+        "writes": 1,
+        "historyPersistence": "not-confirmed",
+        "workerReadback": true,
+        "readbackConfirmed": null,
+        "locked": true,
+        "streamingZero": 2
+      },
+      {
+        "restartAt": "after-persist",
+        "jobId": "2f3dc0c7-ef5a-4764-acd8-58ce13784394",
+        "requestId": "c43b2276-3611-44f1-bc6e-618719acd080",
+        "runId": "cd01a1a9-5f15-45db-9e29-4c107cd70d33",
+        "resultId": "97e1e612-d261-42d7-b14e-6f8bbf374a77",
+        "status": "consumed",
+        "execution": "completed",
+        "writes": 1,
+        "historyPersistence": "not-available",
+        "workerReadback": true,
+        "readbackConfirmed": true,
+        "locked": true,
+        "streamingZero": 2
+      }
+    ],
+    "submissions": 0,
+    "newExecutionsAfterRecovery": 0
+  },
+  "component": {
+    "surface": "侧栏组件 + 模拟 SDK，媒体主题与 CSS zoom",
+    "widths": [
+      320,
+      360,
+      380,
+      400
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "cssZoom": [
+      1,
+      2
+    ],
+    "cases": 16,
+    "documentOverflow": 0,
+    "dialogOverflow": 0,
+    "buttonsBeyondRightEdge": 0,
+    "diagnostics": "首个缺证 · 回调 · UNKNOWN，原结果已持久化",
+    "filters": [
+      "持久 Result",
+      "脚本匹配",
+      "全部阶段"
+    ],
+    "diagnosticRebuild": {
+      "level": "node + panel fixture",
+      "stored": 3,
+      "restored": 3
+    }
+  },
+  "open": [
+    "正式 Side Panel 和官网 UI01–UI10",
+    "官网发送、回填和真实断电",
+    "受审 B→C 生产接线及独立许可",
+    "扩展 X 实装、真实多消费者和多设备云控",
+    "物理浏览器缩放及输入法"
+  ]
+}

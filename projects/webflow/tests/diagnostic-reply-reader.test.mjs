@@ -34,6 +34,26 @@ function fixture(){
   return {answer,add,read};
 }
 
+test('trusted reader requires an unambiguous account control outside messages and a unique official answer ID',()=>{
+  const h=fixture(),doc=h.answer.ownerDocument;
+  h.add(candidate);
+  doc.querySelector('article').setAttribute('data-message-id','user-id-1234');
+  h.answer.setAttribute('data-message-id','answer-id-1234');
+  const read=()=>h.read({...fields,readUserMessage:true});
+  const button=doc.createElement('button');
+  button.setAttribute('data-testid','accounts-profile-button');
+  button.setAttribute('data-user-id','fixture-user');
+  h.answer.append(button);
+  assert.equal(read().accountIdentity,undefined);
+  doc.body.append(button);
+  assert.deepEqual(Array.from(read().accountIdentity),['fixture-user',null]);
+  assert.equal(read().officialAssistantMessageId,'answer-id-1234');
+  doc.body.append(button.cloneNode(true));
+  assert.equal(read().accountIdentity,undefined);
+  button.setAttribute('data-message-id','answer-id-1234');
+  assert.equal(read().officialAssistantMessageId,undefined);
+});
+
 test('serialized Web Flow failures project only confirmed, closed diagnostic reasons',()=>{
   for(const [expected,setup,code='E_CHAT_FORMAT'] of [
     ['no-task-protocol',h=>{h.answer.textContent='private ordinary reply';}],

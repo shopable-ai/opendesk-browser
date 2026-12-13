@@ -143,6 +143,34 @@ test('rejects a registered site whose reviewed grant belongs to another origin',
   assert.equal(h.data[CHATGPT_BRIDGE_LEDGER_KEY],undefined);
 });
 
+test('V1 admits the same candidate independently per authorized origin and rejects local replays',async()=>{
+  const h=harness(),other={...site,id:'other',origin:'https://other.example'};
+  h.data[SITE_PROFILES_KEY].push(other);
+  const first=await h.claimed();
+  await assert.rejects(h.admit(),{code:'E_BRIDGE_REPLAY'});
+
+  const url=other.origin+'/tasks',documentId='other-document';
+  Object.assign(h.page,{url,documentId});
+  h.page.tab.url=url;
+  h.state.tab.url=url;
+  Object.assign(h.state.frame,{url,documentId});
+  h.api.permissions.contains=async query=>{
+    assert.deepEqual(query,{origins:[other.origin+'/*']});
+    return h.state.permitted;
+  };
+  await assert.rejects(h.admit(),{code:'E_WEBFLOW_AUTO_DENIED'});
+  await h.approve({...scope,sourceOrigin:other.origin});
+  h.state.permitted=false;
+  await assert.rejects(h.admit(),{code:'E_WEB_TASK_SOURCE'});
+  h.state.permitted=true;
+  const second=await h.admit();
+  assert.notEqual(second.requestId,first.admitted.requestId);
+  assert.equal((await h.ledger.inspectWebTask(first.admitted.requestId)).scope.sourceOrigin,site.origin);
+  assert.equal((await h.ledger.inspectWebTask(second.requestId)).scope.sourceOrigin,other.origin);
+  await assert.rejects(h.admit(),{code:'E_BRIDGE_REPLAY'});
+  assert.equal(h.state.ensures,2);
+});
+
 test('rejects candidates from an unregistered generic site',async()=>{
   const h=harness();await h.approve();h.data[SITE_PROFILES_KEY]=[];
   await assert.rejects(h.admit(),{code:'E_WEB_TASK_PROFILE'});

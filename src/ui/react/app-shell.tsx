@@ -98,13 +98,16 @@ export function SidebarAppShell({
   React.useEffect(()=>{
     if(diagnosticOwner!==sectionOwner)setDiagnosticOwner(null);
   },[sectionOwner,diagnosticOwner]);
-  const diagnosticsSelected=Boolean(sectionOwner&&diagnosticOwner===sectionOwner);
-  const diagnosticsController=extensionHostControls?.diagnostics??null;
-  const hostNavigation=sectionOwner&&(section.section||diagnosticsSelected)&&diagnosticsController?.diagnosticsAvailable?{
+  const diagnosticsAvailable=extensionHostControls?.diagnostics?.diagnosticsAvailable===true;
+  const diagnosticsSelected=Boolean(diagnosticsAvailable&&sectionOwner&&diagnosticOwner===sectionOwner);
+  const hostNavigation=sectionOwner&&(section.section||diagnosticsSelected)?{
     selected:diagnosticsSelected?'diagnostics':section.section,
     blocked:section.sectionBlocked,
     select(key:string){
-      if(key==='diagnostics'){setDiagnosticOwner(sectionOwner);return;}
+      if(key==='diagnostics'){
+        if(diagnosticsAvailable)setDiagnosticOwner(sectionOwner);
+        return;
+      }
       if(section.sectionBlocked&&key!==section.section)return;
       setDiagnosticOwner(null);
       if(key!==section.section)toolView.dispatch('sidebar-tool-header-actions','activate',{actionId:key,scope:section.scope});

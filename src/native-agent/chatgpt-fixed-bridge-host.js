@@ -284,10 +284,12 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     const receipts=[...history.map(row=>({receipt:row.receipt,status:row.status})),...(local?[{receipt:local}]:[])];
     const liveStages=['preparing','validating','starting','running','stopping'];
     const terminal=['completed','failed','stopped'];
+    const deliverySettled=r=>['confirmed','not-required'].includes(r.delivery)||
+      r.persistence==='verified'&&['drafted','refused'].includes(r.delivery);
     const unknown=receipts.some(({receipt:r,status})=>!r||r.delivery==='unknown'||
       r.execution==='unknown'&&status!=='approved'||
       terminal.includes(r.execution)&&r.release!=='released'||
-      r.execution==='completed'&&!['confirmed','not-required'].includes(r.delivery)&&status!=='revoked'||
+      r.execution==='completed'&&!deliverySettled(r)&&status!=='revoked'||
       ![...liveStages,...terminal,'not-started'].includes(r.execution)&&status!=='approved')||
       ['approval-unknown','unresolved-admission'].includes(page?.recovery?.reason);
     const running=busy||operation||host.currentRun||host.executionPending||page?.session?.pending||
@@ -614,6 +616,14 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       events:recent.sort((a,b)=>a.time-b.time||a.sequence-b.sequence)
       .slice(-50).map((event,index)=>({...event,sequence:index+1})),requests:projected,targetUnavailable}};
   });
+  const previewIntent=diagCall(async input=>{
+    trustedSettings();
+    const epoch=diagnosticEpoch;
+    const reply=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'diagnostic-simulate',input}));
+    trustedSettings();
+    if(epoch!==diagnosticEpoch||reply?.ok!==true)return diagnosticFailure(reply?.error);
+    return {ok:true,data:reply.data};
+  });
   const exportDiagnostics=diagCall(async()=>{
     trustedSettings();
     const reply=await bounded(api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'diagnostics.export'}));
@@ -696,8 +706,13 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     const safety=live&&reply.data.recovery?.allowed===true&&work.state==='idle'&&await bounded(canRefresh())===true;
     work=bridgeWork(source,history,live?reply.data:null);
     checked();
-    const listener=!isCurrent?notCurrent:{state:live?'ready':'refresh-required',checkedAt:Date.now(),
-      reason:live?'已连接当前对话，正在等待新的完整任务。':'当前对话的监听连接已断开或版本已更新。先核对原请求，再恢复连接。',
+    const contentReady=live&&reply.data.contentReady===true;
+    const observerAttached=contentReady&&reply.data.observerAttached===true;
+    const detectionReady=observerAttached&&reply.data.siteReady===true;
+    const listener=!isCurrent?notCurrent:{state:detectionReady?'ready':live?'unconfirmed':'refresh-required',
+      contentReady,observerAttached,checkedAt:Date.now(),
+      reason:detectionReady?'已连接当前对话，正在等待新的完整任务。':live?'已连接当前文档，请核对监听开关、站点权限和页面就绪状态。':
+        '当前对话的监听连接已断开或版本已更新。先核对原请求，再恢复连接。',
       ...(probeError?{detail:{code:probeError.code||'E_BRIDGE_DISCONNECTED',message:String(probeError.message).slice(0,500)}}:{}),
       recovery:{allowed:safety&&work.state==='idle',reason:safety&&work.state==='idle'?'刷新只重新连接当前对话，不重发消息或重跑任务。':
         work.state!=='idle'?work.reason:!live?'无法确认页面草稿、输入法和在途操作，暂不能安全刷新。':
@@ -765,7 +780,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
   };
   const controlBridge=async(value,event)=>{
     requireGesture(event);
-    if(!value||!['fields','prepare','approve-once','approve-draft-once','approve-range','run','cancel','adopt','view','preapprove'].includes(value.action)||
+    if(!value||!['fields','prepare','approve-once','approve-draft-once','approve-send-once','approve-range','run','cancel','adopt','view','preapprove'].includes(value.action)||
       !validChatGPTBridgeSource(value.source))throw fail('E_BRIDGE_SCHEMA','侧栏操作无效');
     const source=value.source;
     const contextEpoch=bridgeContextEpoch,epoch=captureEpoch();
@@ -776,12 +791,12 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     };
     checked();
     await assertSource(source);checked();
-    if(value.action==='approve-draft-once'){
-      const data=await sendBridge({kind:'approve-draft-once',source,
+    if(value.action==='approve-draft-once'||value.action==='approve-send-once'){
+      const data=await sendWeb({kind:value.action,source,
         requestId:value.requestId,cardRevision:value.cardRevision},'E_WEBFLOW_HANDOFF_UNKNOWN',
-        '本次拟稿启动回执尚未确认，请查询原请求');
+        '本次启动回执尚未确认，请查询原请求');
       if(data?.requestId!==value.requestId||data?.ready!==true)
-        throw fail('E_WEBFLOW_HANDOFF_UNKNOWN','本次拟稿启动回执尚未确认，请查询原请求');
+        throw fail('E_WEBFLOW_HANDOFF_UNKNOWN','本次启动回执尚未确认，请查询原请求');
       checked();
       approvalFact(source,value.requestId,'approval-ack','confirmed');
       approvalFact(source,value.requestId,'handoff-ack','confirmed');
@@ -869,6 +884,13 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     const data=await sendWeb(payload);
     trustedSettings();
     return data;
+  };
+  const readListening=()=>profileGate({kind:'listening-read'});
+  const readRuntimeHealth=()=>profileGate({kind:'diagnostics.snapshot',scope:'webflow'});
+  const setListening=(enabled,event)=>{
+    requireGesture(event);
+    if(typeof enabled!=='boolean')throw fail('E_WEBFLOW_LISTENING','监听设置必须为布尔值');
+    return profileGate({kind:'listening-set',enabled});
   };
   const readProfilesFor=async sourceOrigin=>{
     const {profiles}=await profileGate({kind:'profiles-read'});
@@ -1318,7 +1340,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     }finally{await returnToSource();delivery=null;if(operation===active)operation=null;busy=false;}
   }
   return Object.freeze({handle,cancel,checkDelivery,listTasks,prepareTask,adoptTask,authorizeTask,approveConversationTask,preapproveNextTask,bindPreapprovedTask,showExecutionPage,
-    readBridgeState,readDiagnostics,verifyDiagnostics,exportDiagnostics,clearDiagnostics,diagnosticContextChanged:invalidateDiagnostic,
+    readBridgeState,readListening,setListening,readRuntimeHealth,readDiagnostics,verifyDiagnostics,previewIntent,exportDiagnostics,clearDiagnostics,diagnosticContextChanged:invalidateDiagnostic,
     subscribeDiagnostics(listener){diagnosticSubscribers.add(listener);return ()=>diagnosticSubscribers.delete(listener);},
     refreshBridge,activateBackgroundRun,readIssueWorkflowScope,prepareIssueWorkflow,approveIssueWorkflow,revokeIssueWorkflow,subscribeBridgeContext(listener){bridgeSubscribers.add(listener);return ()=>bridgeSubscribers.delete(listener);},controlBridge,readAutoSettings,prepareAutoGrant,approveAutoTask,setAutoEnabled,revokeAutoTask,admitAutoTask,dispose(){
     disposed=true;invalidate();delivery=null;

@@ -20,6 +20,24 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;
   stroke-linecap:round;stroke-linejoin:round}`;
 const CHATGPT_STYLE=`:host{color:inherit;margin-inline:2px}
 button{width:26px;height:26px;border:0;color:inherit}`;
+// Keep the native control in its original DOM position. Its sibling reserves
+// a separate hit area even when the sidebar stacks full-width buttons.
+const TOP_HOST='span['+OWN+'="ordinary"]';
+const TOP_LAYOUT=`
+:is(${NAV}) :is(${CLICKABLE}):has(+ ${TOP_HOST}) {
+  anchor-name:--opendesk-new-chat;
+  width:100%;
+  max-width:calc(100% - 34px);
+  flex-grow:0;
+}
+:is(${NAV}) ${TOP_HOST} {
+  position:absolute;
+  position-anchor:--opendesk-new-chat;
+  left:anchor(right);
+  top:anchor(center);
+  transform:translateY(-50%);
+  margin-inline:4px;
+}`;
 const PATH='M13 4h7v7M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5';
 const LABEL=/^(?:(?:new|create(?: a)?(?: new)?|start(?: a)?(?: new)?)\s+(?:chat|conversation)(?:\s+in\s+(?:this\s+)?project)?|新建(?:对话|聊天)|新(?:对话|聊天)|在(?:此|该)?项目(?:中|内)?新建(?:对话|聊天)|开启新对话|建立新对话|nouvelle discussion)$/i;
 const PROJECT_NEW=/^(?:project[-_ ]?new[-_ ]?chat|new[-_ ]?chat[-_ ]?project|create[-_ ]?project[-_ ]?chat)$/i;
@@ -166,6 +184,16 @@ function isChatGPTProjectAction(node,pageHref){
   return Boolean(row&&!row.matches(NAV)&&(chatGPTTitleEvidence(row,pageHref)?.href||
     [...row.children].some(child=>child.matches(PROJECT_LINK))));
 }
+function isChatGPTTopAction(node,pageHref){
+  const action=node.getAttribute('data-initial-home-action');
+  if(action!=='new-chat'&&(action||!isNativeNewChat(node)))return false;
+  if(!node.isConnected||!inNavigation(node)||node.closest('[inert],[hidden],[aria-hidden="true"],:disabled,[aria-disabled="true"]'))return false;
+  // A history link can itself be named “New chat”. Only the home link qualifies.
+  if(node.matches('a[href]')&&node.href!==newChatDestination(pageHref)?.url)return false;
+  if(isChatGPTProjectAction(node,pageHref))return false;
+  // The collapsed rail and expanded navigation coexist in ChatGPT's DOM.
+  return node.parentElement.clientWidth>=140&&node.checkVisibility({visibilityProperty:true});
+}
 function discover(doc,win){
   const found=new Map(),pageHref=win.location.href;
   const provider=providerFor(pageHref);
@@ -180,16 +208,15 @@ function discover(doc,win){
   // navigation regions rather than rescanning the full page every 1.6s.
   const controls=new Set(navRoots.flatMap(root=>[...root.querySelectorAll(CLICKABLE)]));
   for(const node of controls){
-    if(!isNativeNewChat(node)||!inNavigation(node)||found.has(node))continue;
     if(provider.id==='chatgpt'){
-      if(isChatGPTProjectAction(node,pageHref)||[...found.values()].some(entry=>entry.row?.contains(node)))continue;
-      // Retain the old project-action exclusion for legacy href-only rows.
-      if(!doc.querySelector(CHATGPT_CONTAINER)&&isProjectRowAction(node,pageHref))continue;
-    }else if(isProjectRowAction(node,pageHref))continue;
+      if(!isChatGPTTopAction(node,pageHref)||[...found.values()].some(entry=>entry.row?.contains(node)))continue;
+      const resolve=()=>isChatGPTTopAction(node,win.location.href)?newChatDestination(win.location.href):null;
+      found.set(node,{destination:newChatDestination(pageHref),row:null,resolve,topAction:true});
+      break;
+    }
+    if(!isNativeNewChat(node)||found.has(node)||isProjectRowAction(node,pageHref))continue;
     const destination=newChatDestination(pageHref);
-    if(destination)found.set(node,{destination,row:null,
-      ...(provider.id==='chatgpt'?{resolve:()=>node.isConnected&&isNativeNewChat(node)&&inNavigation(node)&&
-        !isChatGPTProjectAction(node,win.location.href)?newChatDestination(win.location.href):null}:{})});
+    if(destination)found.set(node,{destination,row:null});
     if(found.size>=100)break;
   }
   // A project landing page may show its native create button outside the nav.
@@ -211,6 +238,11 @@ function newButton(doc,entry,owner,win,t){
   const isChatGPT=destination.provider==='chatgpt';
   const host=doc.createElement('span');
   host.setAttribute(OWN,destination.kind);
+  if(entry.topAction){
+    const layout=doc.createElement('style');
+    layout.textContent=TOP_LAYOUT;
+    host.append(layout);
+  }
   if(menuItem)host.style.setProperty('visibility','hidden','important');
   else if(row)host.style.setProperty('display','none','important');
   const shadow=host.attachShadow({mode:'open'});
@@ -219,7 +251,9 @@ function newButton(doc,entry,owner,win,t){
   const button=doc.createElement('button');
   button.type='button';
   const project=destination.kind==='project';
-  const label=t(isChatGPT?(project?'projectTab':'chatTab'):(project?'projectWindow':'chatWindow'));
+  const label=isChatGPT
+    ? t(project?'projectTab':'chatTab')
+    : t(project?'projectWindow':'chatWindow');
   button.title=isChatGPT?label:label+' · '+t('altTab');
   button.setAttribute('aria-label',label);
   const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -235,7 +269,7 @@ function newButton(doc,entry,owner,win,t){
   function isolateActivation(event){
     if(event.key==='Enter'||event.key===' ')event.stopPropagation();
   }
-  const keyboardOff=entry.slot?['keydown','keyup'].map(type=>owner.on(button,type,isolateActivation)):[];
+  const keyboardOff=entry.slot||entry.topAction?['keydown','keyup'].map(type=>owner.on(button,type,isolateActivation)):[];
   const clickOff=owner.on(button,'click',event=>{
     if(event.isTrusted!==true||!host.isConnected)return;
     event.preventDefault();event.stopPropagation();
@@ -246,7 +280,8 @@ function newButton(doc,entry,owner,win,t){
         failure(t('staleEntry'));
         return; // Never fall back to ordinary chat.
       }
-      if(requestNewChat(win,current,{mode:isChatGPT||event.altKey?'tab':'window'})){
+      const options=!isChatGPT&&event.altKey?{mode:'tab'}:undefined;
+      if(requestNewChat(win,current,options)){
         if(isChatGPT)lastRequest=performance.now();
       }else failure(t('invalidTarget'));
     }catch(error){
@@ -284,6 +319,7 @@ export function installNewChatButtons({doc,win,owner,t}){
       if(!target.isConnected||!next||next.destination.url!==item.destination.url||
          next.row!==item.row||next.inside!==item.inside||next.container!==item.container||
          next.slot!==item.slot||next.menuItem!==item.menuItem||!item.host.isConnected||
+         (next.topAction&&target.nextElementSibling!==item.host)||
          (item.menuItem&&item.host.nextElementSibling!==item.menuItem))clear(target);
     }
     for(const [target,entry] of found){
@@ -323,7 +359,8 @@ export function installNewChatButtons({doc,win,owner,t}){
         .some(node=>node.nodeType===1&&node.matches?.(`${navScope},header,main`)));
     }))schedule();
   },navScope===NAV?{childList:true,subtree:true}:{childList:true,subtree:true,attributes:true,
-    attributeFilter:['href','aria-expanded','aria-haspopup',CHATGPT_ID,CHATGPT_ROW_ID,CHATGPT_COLLAPSED,
+    attributeFilter:['href','aria-expanded','aria-haspopup','inert','hidden','aria-hidden','data-initial-home-action',
+      CHATGPT_ID,CHATGPT_ROW_ID,CHATGPT_COLLAPSED,
       'data-app-action-sidebar-project-row']});
   // Account for SPA routing which can change project identity without a reload.
   owner.setInterval(refresh,1600);

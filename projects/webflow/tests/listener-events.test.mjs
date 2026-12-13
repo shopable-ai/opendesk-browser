@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {parseHTML} from 'linkedom';
+import {watchDocumentSubscription} from '../../../src/page-events/document-subscriptions.js';
+import {replyCounterX} from '../../../examples/sidebar-tools/reply-counter-x/declared-fact.js';
 import {initChatGPTFixedBridgePage} from '../trusted/chatgpt-bridge-page.js';
 import {createChatGPTTriggerObservations} from '../trusted/chatgpt-trigger-diagnostics.js';
 import {createChatGPTBackgroundAdapter} from '../../../src/native-agent/chatgpt-background-adapter.js';
@@ -14,7 +16,7 @@ const settle=async()=>{for(let n=0;n<8;n++)await new Promise(setImmediate);};
 
 // Keep discovery/admission real; replace Chrome transport and native gesture
 // delivery, which Node cannot supply. The interval is deliberately not fired.
-function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=false,readError,intentFields,installation}={}){
+function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=false,readError,intentFields,installation,watchSubscription,commandText}={}){
  const {document,window}=parseHTML('<html><body><main></main><form></form></body></html>');
  const docEvents=new Map(),winEvents=new Map(),sends=[],observations=[],reloads=[];
  const add=document.addEventListener.bind(document);
@@ -26,11 +28,14 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
  document.removeEventListener=(type,fn,...rest)=>{docEvents.get(type)?.delete(fn);return remove(type,fn,...rest);};
  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,
   get(){return this._value??this.querySelector('option')?.value??'';},set(value){this._value=value;}});
- let poll,listener,notify,inspections=0,turn=0;
+ let poll,listener,notify,inspections=0,turn=0,callbacks=0,intervals=0;
  const win={location:{href:url,origin:'https://chatgpt.com'},document,
   navigation:{currentEntry:{key:'document-navigation'},addEventListener(){},removeEventListener(){}},
-  MutationObserver:function(callback){notify=callback;return new window.MutationObserver(callback);},
-  setInterval(fn){poll=fn;return 1;},clearInterval(){},
+  MutationObserver:function(callback){
+   notify=callback;
+   return new window.MutationObserver((...args)=>{callbacks++;callback(...args);});
+  },
+  setInterval(fn){poll=fn;intervals++;return 1;},clearInterval(id){if(id===1)intervals--;},
   addEventListener(type,fn){const handlers=winEvents.get(type)||new Set();handlers.add(fn);winEvents.set(type,handlers);},
   removeEventListener(type,fn){winEvents.get(type)?.delete(fn);}};win.top=win;
  win.location.reload=()=>reloads.push('reload');
@@ -42,7 +47,7 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
  if(v2){intent.protocol='webflow.task.intent.v2';intent.returnMode='none';delete intent.targetUrl;}
  Object.assign(intent,intentFields);
  const identity=()=>readError??({ok:true,turnKey:snapshot.users.at(-1)?.getAttribute('data-message-id')??'turn',
-  answerKey:snapshot.assistants.at(-1)?.getAttribute('data-message-id')??'answer',blocks:[JSON.stringify(intent)]});
+  answerKey:snapshot.assistants.at(-1)?.getAttribute('data-message-id')??'answer',blocks:[commandText??JSON.stringify(intent)]});
  const prepared=message=>({requestId:'77777777-7777-4777-8777-'+String(turn).padStart(12,'0'),taskId:intent.taskId,
   targetUrl:'https://www.baidu.com/',args:intent.args,source:{tabId:9,documentId:'events-document',url},
   installation:{version:'1.1.2',manifestHash:'a'.repeat(64),contentHash:'b'.repeat(64),
@@ -75,7 +80,7 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
   confirm(){resultObserved.resolve();return resultUser!==null;}
  };
  const page=initChatGPTFixedBridgePage({api,doc:document,win,showLegacyPanel:visiblePanel,
-  site,readPage:identity});
+  site,readPage:identity,watchSubscription});
  const emit=(events,type,event={})=>{for(const fn of events.get(type)||[])fn({type,...event});};
  function reply({trusted=true,complete=true}={}){
   snapshot.draft='请搜索 OpenDesk Browser';
@@ -83,7 +88,7 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
   turn++;intent.candidateId='wf-events-'+String(turn).padStart(24,'0');
   const user=document.createElement('p'),answer=document.createElement('p');
   user.setAttribute('data-message-id','user-'+turn);answer.setAttribute('data-message-id','answer-'+turn);
-  user.textContent='请搜索 OpenDesk Browser';answer.textContent=JSON.stringify(intent);
+  user.textContent='请搜索 OpenDesk Browser';answer.textContent=commandText??JSON.stringify(intent);
   document.querySelector('main').append(user,answer);
   snapshot.users.push(user);snapshot.assistants.push(answer);
   snapshot.busy=!complete;snapshot.idle=complete;snapshot.answerComplete=complete;
@@ -94,10 +99,202 @@ function fixture({background=true,visiblePanel=false,sendHook,commitHook,v2=fals
     queueMicrotask(()=>resolve(undefined));
   });
  return {page,document,win,snapshot,sends,observations,reloads,reply,receive,resultObserved:resultObserved.promise,
+  activity:()=>({callbacks,intervals,inspections}),
   poll:()=>poll(),inspections:()=>inspections,notify:records=>notify(records),
   emitDoc:(type,event)=>emit(docEvents,type,event),emitWin:(type,event)=>emit(winEvents,type,event),
   read:()=>receive({kind:'sidebar-read'})};
 }
+
+test('E01 no business observation or timer during DOM churn before and after the last lease',async t=>{
+ let activate;
+ const h=fixture({watchSubscription({setActive}){
+  activate=setActive;
+  return {valid:()=>true,commandActive:()=>true,complete(){},dispose(){}};
+ }});
+ const main=h.document.querySelector('main');
+ const churn=async()=>{
+  for(let i=0;i<1000;i++)main.append(h.document.createElement('p'));
+  await settle();
+ };
+ try{
+  const idle=h.activity();
+  assert.equal(idle.intervals,0);
+  await churn();
+  assert.deepEqual(h.activity(),idle);
+  activate(true);
+  await churn();
+  const live=h.activity();
+  assert.equal(live.intervals,1);
+  assert.ok(live.callbacks>idle.callbacks);
+  activate(false);
+  const released=h.activity();
+  assert.equal(released.intervals,0);
+  await churn();
+  assert.deepEqual(h.activity(),released);
+  assert.equal(h.sends.length,0);
+  t.diagnostic(JSON.stringify({event:'listener.idle',mutationsPerPhase:1000,idle,live,released,after:h.activity()}));
+ }finally{h.page.dispose();}
+});
+
+test('same-document route updates cannot submit a second early continuation before release',async()=>{
+ let activate;
+ const worker={id:'extension',url:'chrome-extension://extension/sw.js'};
+ const h=fixture({v2:true,intentFields:{taskId:'chatgpt.conversation.create',args:{prompt:'C',send:false}},
+  watchSubscription({setActive}){
+   activate=setActive;
+   return {valid:()=>true,commandActive:()=>true,complete(){},dispose(){}};
+  },sendHook(message){
+   if(message.kind==='auto-task')return {ok:false,error:{code:'E_WORKFLOW_WAITING_PARENT'}};
+  }});
+ const observe={kind:'observe-continuation',parentRequestId:randomUUID(),subscriptionEpoch:randomUUID()};
+ const requests=()=>h.sends.filter(m=>m.kind==='auto-task');
+ try{
+  h.reply({trusted:false});activate(true);
+  assert.equal((await h.receive(observe,worker)).ok,true);
+  await settle();assert.equal(requests().length,1);
+  await h.receive(observe,worker);await settle();assert.equal(requests().length,1);
+  await h.receive({...observe,kind:'review-continuation'},worker);await settle();
+  assert.equal(requests().length,2,'explicit review still rechecks the released document');
+  assert.ok(requests().every(m=>m.parentRequestId===observe.parentRequestId));
+ }finally{h.page.dispose();}
+});
+
+test('the last subscription releases observation and reopening never replays a completed or partial reply',async()=>{
+ let activate,disposed=false;
+ const h=fixture({watchSubscription({setActive}){
+  activate=setActive;
+  return {valid:()=>true,commandActive:()=>true,complete(){},dispose(){disposed=true;}};
+ }});
+ try{
+  h.reply();await settle();assert.equal(h.sends.length,0);
+  activate(true);h.reply({complete:false});await settle();
+  activate(false);const before=h.inspections();
+  h.reply();h.emitDoc('input');h.poll();await settle();
+  assert.equal(h.inspections(),before);
+  activate(true);h.poll();await settle();assert.equal(h.sends.length,0);
+  h.reply();await settle();
+  assert.equal(h.sends.filter(message=>message.kind==='auto-task').length,1);
+ }finally{h.page.dispose();}
+ assert.equal(disposed,true);
+});
+
+test('a leased document routes only the witnessed final V2 command for its installed generation',async()=>{
+ const generation=randomUUID();
+ let notifyWorker,disabled=false;
+ const h=fixture({v2:true,watchSubscription({win,setActive}){
+  const api={runtime:{id:'extension',getURL:path=>'chrome-extension://extension/'+path,
+   onMessage:{addListener(fn){notifyWorker=fn;},removeListener(){notifyWorker=null;}},
+   sendMessage:async()=>disabled?{ok:false}:{ok:true,data:{enabled:true,expiresAt:Date.now()+60000,
+    source:{tabId:9,documentId:'events-document',url},registration:{enabled:true,consumerId:'webflow',
+     subscriptionId:'assistant-task',installationId:'extension:webflow',generation,revision:1,
+     subscription:{kind:'command',site:'https://chatgpt.com',adapter:'chatgpt',event:'assistant.reply.completed',protocol:'webflow.task.intent.v2'}}}}}};
+  return watchDocumentSubscription({api,win:{setTimeout,clearTimeout},setActive});
+ }});
+ const change=()=>notifyWorker({protocol:'opendesk.web-task.v1',kind:'listening-refresh'},
+   {id:'extension',url:'chrome-extension://extension/sw.js'});
+ try{
+  await settle();h.reply();await settle();
+  const commands=()=>h.sends.filter(message=>message.kind==='auto-task');
+  assert.deepEqual(commands().map(message=>message.subscriptionEpoch),[generation]);
+  disabled=true;change();await settle();
+  const inspections=h.inspections();h.reply();await settle();assert.equal(h.inspections(),inspections);
+  disabled=false;change();await settle();h.poll();await settle();assert.equal(commands().length,1);
+ }finally{h.page.dispose();}
+ assert.equal(notifyWorker,null);
+});
+
+test('E02 a streamed independent command has one receipt, including after the task bridge is disabled',async()=>{
+ const protocol='reply-meter.increment.v1',receipts=[];
+ const row=(consumerId,subscriptionId,route)=>({consumerId,subscriptionId,enabled:true,revision:1,
+  generation:randomUUID(),installationId:'extension:'+consumerId,subscription:{kind:'command',site:'https://chatgpt.com',
+   adapter:'chatgpt',event:'assistant.reply.completed',protocol:route}});
+ const meter={...row('reply-meter','documentCommand',protocol),action:'counter.increment.v1'};
+ let registrations=[row('webflow','assistant-task','webflow.task.intent.v2'),meter],notify;
+ const api={runtime:{id:'extension',getURL:path=>'chrome-extension://extension/'+path,
+  onMessage:{addListener(fn){notify=fn;},removeListener(){}},
+  sendMessage:async()=>({ok:true,data:{enabled:true,expiresAt:Date.now()+60000,
+   source:{tabId:9,documentId:'events-document',url},registrations}})}};
+ const h=fixture({commandText:JSON.stringify({protocol,action:'increment'}),watchSubscription({setActive,retireCommand}){
+  const watch=watchDocumentSubscription({api,win:{setTimeout,clearTimeout},setActive,retireCommand});
+  return {...watch,async dispatch(...args){const result=await watch.dispatch(...args);receipts.push(result);return result;}};
+ }});
+ try{
+  await settle();h.reply({complete:false});await settle();assert.equal(receipts.length,0);
+  Object.assign(h.snapshot,{busy:false,idle:true,answerComplete:true});h.poll();await settle();h.poll();await settle();
+  assert.deepEqual(receipts.map(r=>[r.consumerId,r.count]),[['reply-meter',1]]);
+  registrations=[meter];
+  notify({protocol:'opendesk.web-task.v1',kind:'listening-refresh'},{id:'extension',url:'chrome-extension://extension/sw.js'});
+  await settle();h.reply();await settle();
+  assert.deepEqual(receipts.map(r=>r.count),[1,2]);
+  assert.equal(h.sends.filter(m=>m.kind==='auto-task').length,0);
+ }finally{h.page.dispose();}
+});
+
+test('UI23 one live observer shares only new completions with X and keeps command ownership exclusive',async()=>{
+ const webflow={enabled:true,consumerId:'webflow',subscriptionId:'assistant-task',
+  installationId:'extension:webflow',generation:randomUUID(),revision:1,
+  subscription:{kind:'command',site:'https://chatgpt.com',adapter:'chatgpt',
+   event:'assistant.reply.completed',protocol:'webflow.task.intent.v2'}};
+ const x={enabled:true,consumerId:replyCounterX.id,subscriptionId:'documentFact',
+  installationId:'extension:'+replyCounterX.id,generation:randomUUID(),revision:1,
+  subscription:replyCounterX.initialData.documentFact};
+ let registrations=[webflow],notify,watch;
+ const transitions=[];
+ const api={runtime:{id:'extension',getURL:path=>'chrome-extension://extension/'+path,
+  onMessage:{addListener(fn){notify=fn;},removeListener(){notify=null;}},
+  sendMessage:async()=>({ok:true,data:{enabled:!!registrations.length,expiresAt:Date.now()+60000,
+   source:{tabId:9,documentId:'events-document',url},registrations}})}};
+ const h=fixture({v2:true,watchSubscription({setActive,retireCommand}){
+  watch=watchDocumentSubscription({api,win:{setTimeout,clearTimeout},retireCommand,
+   setActive(enabled){transitions.push(enabled);setActive(enabled);}});
+  return watch;
+ }});
+ const change=async rows=>{
+  registrations=rows;
+  notify({protocol:'opendesk.web-task.v1',kind:'listening-refresh'},
+   {id:'extension',url:'chrome-extension://extension/sw.js'});
+  assert.equal(watch.valid(),false);
+  await settle();
+ };
+ const commands=()=>h.sends.filter(message=>message.kind==='auto-task');
+ const checkCounts=async(subscriptions,observers)=>{
+  const worker={id:'extension',url:'chrome-extension://extension/sw.js'};
+  const {data}=await h.receive({kind:'runtime-readiness'},worker);
+  assert.equal(data.subscriptions,subscriptions);
+  assert.equal(data.observers,observers);
+  assert.equal(Object.hasOwn(data,'completions'),false);
+ };
+ try{
+  await settle();h.reply({complete:false});await settle();
+  await change([webflow,x]);
+  Object.assign(h.snapshot,{busy:false,idle:true,answerComplete:true});
+  h.poll();await settle();
+  assert.deepEqual(watch.snapshot(),{subscriptions:2,observers:1,completions:0});
+  await checkCounts(2,1);
+  assert.deepEqual(commands().map(row=>row.subscriptionEpoch),[webflow.generation]);
+  h.reply();await settle();h.poll();await settle();
+  assert.equal(watch.snapshot().completions,1);
+  await change([webflow]);
+  assert.deepEqual(watch.snapshot(),{subscriptions:1,observers:1,completions:0});
+  await change([webflow,{...x,generation:randomUUID()}]);
+  assert.deepEqual(watch.snapshot(),{subscriptions:2,observers:1,completions:0});
+  await change([registrations[1]]);
+  assert.equal(watch.commandActive(),false);
+  await checkCounts(1,1);
+  assert.deepEqual(watch.snapshot(),{subscriptions:1,observers:1,completions:0});
+  const before=h.sends.length;
+  h.reply();await settle();h.poll();await settle();
+  assert.equal(h.sends.length,before);
+  assert.equal(watch.snapshot().completions,1);
+  assert.equal(commands().length,1);
+  await change([]);
+  await checkCounts(0,0);
+  assert.deepEqual(watch.snapshot(),{subscriptions:0,observers:0,completions:0});
+  assert.deepEqual(transitions,[true,false]);
+  const inspections=h.inspections();h.reply();h.poll();await settle();
+  assert.equal(h.inspections(),inspections);
+ }finally{h.page.dispose();}
+});
 
 test('a complete witnessed reply reaches background admission from DOM changes without an interval or refresh',async()=>{
  const h=fixture();try{
@@ -121,23 +318,28 @@ test('the Worker can distinguish attached observer and site readiness without an
  }finally{h.page.dispose();}
 });
 
-test('only the fixed Worker can hand an exact pending draft back once, including when readiness is unknown',async()=>{
+test('only the fixed Worker can hand off the exact pending action once, including when readiness is unknown',async()=>{
  const taskId='chatgpt.conversation.create',version='0.2.3';
  const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===version);
  const installation={version,manifestHash:release.manifestHash,contentHash:release.sourceHash,
   scriptId:'task:'+taskId+':'+version,revision:1,installationId:randomUUID(),generation:1};
  const worker={id:'extension',url:'chrome-extension://extension/sw.js'};
- for(const confirmed of [true,false]){
-  const h=fixture({v2:true,installation,intentFields:{taskId,args:{prompt:' leading\n\ntrailing ',send:false}},
+ for(const send of [false,true])for(const confirmed of [true,false]){
+  const receiptField=send?'sendOnce':'draftOnce';
+  const wrongField=send?'draftOnce':'sendOnce';
+  const h=fixture({v2:true,installation,intentFields:{taskId,args:{prompt:' leading\n\ntrailing ',send}},
    sendHook:(message,prepare)=>{
     if(message.kind==='auto-task')return {ok:true,data:{...prepare(message),targetUrl:'https://chatgpt.com/',expiresAt:Date.now()+10000}};
-    if(message.kind==='background-ready')return {ok:true,data:{requestId:message.requestId,ready:true,draftOnce:confirmed}};
+    if(message.kind==='background-ready')return {ok:true,data:{requestId:message.requestId,ready:true,
+     [confirmed?receiptField:wrongField]:true}};
    }});
   try{
    h.reply();await settle();
    const {requestId,pendingAuto}=(await h.read()).data;
-   assert.equal(pendingAuto.scope.args.send,false);
-   const command={kind:'draft-once-handoff',requestId,handoffKey:randomUUID(),expiresAt:Date.now()+5000};
+   assert.equal(pendingAuto.scope.args.send,send);
+   const command={kind:send?'send-once-handoff':'draft-once-handoff',requestId,handoffKey:randomUUID(),expiresAt:Date.now()+5000};
+   const wrongAction={...command,kind:send?'draft-once-handoff':'send-once-handoff'};
+   assert.equal((await h.receive(wrongAction,worker)).ok,false);
    assert.equal(await h.receive(command),undefined,'a Side Panel runtime message cannot supply the Worker receipt');
    assert.equal(await h.receive(command,{...worker,tab:{id:9}}),undefined);
    assert.equal((await h.receive({...command,requestId:randomUUID()},worker)).ok,false);
@@ -146,7 +348,8 @@ test('only the fixed Worker can hand an exact pending draft back once, including
    assert.deepEqual(h.sends.map(row=>row.kind),['auto-task']);
    const receipt=await h.receive(command,worker);
    assert.equal(receipt.ok,confirmed);
-   if(confirmed)assert.deepEqual(receipt.data,{requestId,ready:true,draftOnce:true});
+   assert.match((await h.read()).data.selection,/触发：仅批准本次/);
+   if(confirmed)assert.deepEqual(receipt.data,{requestId,ready:true,[receiptField]:true});
    else assert.match((await h.read()).data.status,/未确认启动/u);
    assert.equal((await h.receive(command,worker)).ok,false);
    await settle();
@@ -202,7 +405,8 @@ test('an admission ACK deadline leaves one durable original request and never st
   api:{webNavigation:{getFrame:async()=>({url,documentId:source.documentId})}},captureSource:async()=>source,
   captureApplication:async()=>()=>{},
   ensureRunner:async()=>{runnerCalls++;},verifyTaskScope:async()=>({...manifest,installation}),
-  verifyCandidate:async()=>({officialUserMessageId:'official-test-user'})});
+  verifyCandidate:async()=>({officialUserMessageId:'official-test-user',
+    officialAssistantMessageId:'official-test-assistant',accountScope:'account-test-fixture'})});
  const h=fixture({v2:true,intentFields:{taskId,args},sendHook:async message=>{
   if(message.kind!=='auto-task')return;
   const admitted=await adapter.handle(message,sender);
@@ -431,7 +635,8 @@ test('real page observations correlate with the receiver projection after the or
   verifyCandidate:async(_api,current,candidate)=>{
    assert.deepEqual(current,source);assert.equal(candidate.turnKey,'user-1');assert.equal(candidate.answerKey,'answer-1');
    assert.deepEqual(JSON.parse(candidate.text).args,args);verified++;
-   return {officialUserMessageId:'official-test-user'};
+   return {officialUserMessageId:'official-test-user',
+    officialAssistantMessageId:'official-test-assistant',accountScope:'account-test-fixture'};
   },verifyTaskScope:async scope=>{
    assert.equal(scope.taskId,taskId);if(scope.targetUrl)assert.equal(scope.targetUrl,'https://chatgpt.com/');
    return {...manifest,installation};
@@ -528,21 +733,21 @@ test('generic parser errors remain unknown and only allowlisted reader reasons l
  }
 });
 
-// Original background-owned V2 no-return reconciliation. Pin the real release;
+// Original background-owned V2 reconciliation. Pin the real release;
 // only transport is replaced, never the page's discovery/settlement logic.
-async function noReturnTerminalFixture(t){
+async function backgroundTerminalFixture(t,returnMode='none'){
  let now=Date.now();t.mock.method(Date,'now',()=>now);
- const taskId='chatgpt.conversation.create',version='0.2.3';
- const {manifest}=JSON.parse(await readFile(new URL('../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.0.2.3.opendesk-task.json',import.meta.url),'utf8'));
+ const taskId='chatgpt.conversation.create',version=returnMode==='none'?'0.2.3':'0.2.2';
+ const {manifest}=JSON.parse(await readFile(new URL('../../../task-packs/chatgpt.conversation.create/releases/chatgpt.conversation.create.'+version+'.opendesk-task.json',import.meta.url),'utf8'));
  const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId===taskId&&row.version===version);
- assert.ok(release,'the exact reviewed 0.2.3 release must exist');
+ assert.ok(release,'the exact reviewed release must exist');
  const installation={version,manifestHash:release.manifestHash,contentHash:release.sourceHash,
   scriptId:'task:'+taskId+':'+version,revision:manifest.program.revision,installationId:randomUUID(),generation:1};
  const runId=randomUUID(),resultId=randomUUID();let requestId,query={state:'running',delivery:'pending'};
- const h=fixture({v2:true,installation,intentFields:{taskId,args:{prompt:'Exact paragraph 🕊\n\n  keep spaces  ',send:true}},
+ const h=fixture({v2:true,installation,intentFields:{taskId,returnMode,args:{prompt:'Exact paragraph 🕊\n\n  keep spaces  ',send:true}},
   sendHook:(message,prepare)=>{
    if(message.kind==='auto-task'){
-    const prepared={...prepare(message),targetUrl:'https://chatgpt.com/'};
+    const prepared={...prepare(message),returnMode,targetUrl:'https://chatgpt.com/'};
     requestId=prepared.requestId;
     return {ok:true,data:prepared};
    }
@@ -569,9 +774,26 @@ async function noReturnTerminalFixture(t){
  }catch(error){h.page.dispose();throw error;}
 }
 
+for(const mode of ['draft','send'])
+test('a verified delivery refusal releases the original '+mode+' owner without writing A',async t=>{
+ const f=await backgroundTerminalFixture(t,mode),{h}=f;
+ try{
+  for(const patch of [{delivery:'unknown'},{delivery:'not-required'},{state:'running'},{runId:randomUUID()},{resultId:randomUUID()}]){
+   await f.reconcile({state:'completed',delivery:'refused',...patch});
+   assert.equal((await f.recovery()).reason,'unresolved-request');
+  }
+  await f.reconcile({state:'completed',delivery:'refused'});
+  assert.equal((await h.read()).data.actions.cancel,false);
+  assert.equal((await f.recovery()).allowed,true);
+  assert.equal(h.snapshot.draft,'');
+  assert.equal(h.sends.filter(row=>row.kind==='background-ready').length,1);
+  assert.equal(h.sends.filter(row=>['execute','deliver','background-stop'].includes(row.kind)).length,0);
+ }finally{h.page.dispose();}
+});
+
 for(const terminal of ['failed','stopped'])
 test('R1.1 no-return terminal '+terminal+' settles the original owner and admits only a fresh witness',async t=>{
- const f=await noReturnTerminalFixture(t),{h}=f;
+ const f=await backgroundTerminalFixture(t),{h}=f;
  try{
   assert.equal((await f.recovery()).reason,'unresolved-request');
   const beforeQueries=h.sends.filter(row=>row.kind==='query').length;
@@ -603,7 +825,7 @@ for(const [label,patch] of [
  ['wrong result',{resultId:randomUUID()}],['empty run',{runId:''}],['empty result',{resultId:''}]
 ])
 test('R1.1 no-return terminal proof fence: '+label,async t=>{
- const f=await noReturnTerminalFixture(t),{h}=f;
+ const f=await backgroundTerminalFixture(t),{h}=f;
  try{
   for(const state of ['failed','stopped']){
    const beforeQueries=h.sends.filter(row=>row.kind==='query').length;

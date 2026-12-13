@@ -9,14 +9,16 @@ import {TAB_SHELF_ID, TAB_SHELF_CAPABILITY, TAB_SHELF_PROTOCOL, TAB_SHELF_STORE,
 // Pre-rename packages use this exact fallback HTML. Keep their fixed UI available.
 const legacyHtml = '<p class="tab-shelf-compatibility">当前宿主未加载 TabShelf 固定界面。请从支持 TabShelf 的 OpenDesk Browser 侧栏打开。</p>\n';
 const writes = new Set(['collect', 'restore', 'openFolder', 'renameFolder', 'deleteFolder', 'menu',
-  'setOpenBlankAfterMenu']);
+  'setOpenBlankAfterMenu', 'setAutoCloseAfterCollect']);
 
 export const trustedTabShelfUI = Object.freeze({
+  displayName: 'TabDepot',
+  fallbackHtml: html,
   matches(tool) {
-    return tool.id === TAB_SHELF_ID && tool.capabilities.includes(TAB_SHELF_CAPABILITY) &&
+    return tool.id === TAB_SHELF_ID && tool.capabilities?.includes(TAB_SHELF_CAPABILITY) &&
       (tool.html === html || tool.html === legacyHtml) && tool.css === css && tool.js === js;
   },
-  mount({api, container, packageHash, epoch, current, confirm, onSettingsBack}) {
+  mount({api, container, packageHash, epoch, current, confirm, notify, onSettingsBack}) {
     const view = container.ownerDocument.createElement('div');
     view.style.cssText = 'display:block;height:100%;min-height:0';
     container.append(view);
@@ -31,7 +33,7 @@ export const trustedTabShelfUI = Object.freeze({
     const permissionChanged = ({permissions}) => permissions?.includes('contextMenus');
     const pendingError = () => Object.assign(new Error('操作回执中断。请核对当前状态后重新读取。'), {code: 'E_OUTCOME_UNKNOWN'});
 
-    const {dispose, setSettingsOpen} = mountTabShelf({root, confirm, onSettingsBack,
+    const {dispose, setSettingsOpen} = mountTabShelf({root, confirm, notify, onSettingsBack,
       async request(operation, payload) {
         if (!current()) throw Error('TabDepot 界面已关闭。');
         const window = await api.windows.getCurrent();

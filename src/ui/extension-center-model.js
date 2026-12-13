@@ -2,6 +2,7 @@ import {scrollNavigationText} from '../../projects/ai-scroll-navigation/trusted/
 import {extensionCenterText} from './extension-center-localization.js';
 // Read-only unified view of existing installed registries and bundled official releases.
 import {sidebarToolPackageHash} from './sidebar-tools/package.js';
+import {sidebarToolDisplayName} from './sidebar-tools/title-path.js';
 import {validUpdateSource} from '../platform/chrome/update-notice-state.js';
 import {SEND_QUEUE_PIN,admitsPinnedQueuePage,admitsPinnedQueueTool} from '../platform/host/send-queue-admission.js';
 import {describeSendQueueProduct,queuePageIdentity} from './send-queue-product.js';
@@ -45,7 +46,7 @@ export function composeExtensionEntries({installed=[],pages=[],official=[],pageR
     if(!tool?.id||ids.has(tool.id))continue;
     ids.add(tool.id);
     const release=releases.get(tool.id)||null;
-    entries.push({key:'app:'+tool.id,id:tool.id,kind:'app',title:tool.title,
+    entries.push({key:'app:'+tool.id,id:tool.id,kind:'app',title:sidebarToolDisplayName(tool),
       description:tool.description,version:tool.version,installed:true,cleanupPending:false,
       enabled:appStatusKnown?enabled[tool.id]!==false:null,stateKnown:appStatusKnown,
       release,update:!!release&&newer(release.version,tool.version),record:tool,

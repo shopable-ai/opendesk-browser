@@ -249,6 +249,7 @@ test('SSR contains import, execution display and trusted reviews, with one owner
   const view = createSidebarToolsView();
   createTimeReviewPermissionControls({ui:view.trustedSettings.timeReview,notice(){},api:{},runOperation(){}});
   view.patch('sidebar-tool-import', {hidden: false});
+  view.patch('sidebar-tool-action-review', {hidden: false, data: {inline: true, id: 1, title: '确认操作'}});
   view.patch('sidebar-tool-preview-title', {textContent: '<script>untrusted()</script>'});
   view.patch('sidebar-tool-retired-draft-text', {value: '<img src=x onerror=untrusted()>'});
   view.patchLabels({languageLabel: 'Language', overlayHeading: 'Overlay appearance'});
@@ -257,7 +258,7 @@ test('SSR contains import, execution display and trusted reviews, with one owner
   const ids = [...document.querySelectorAll('[id]')].map(node => node.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ['sidebar-tool-import', 'sidebar-tool-preview', 'sidebar-tool-install', 'page-install-import-receipt',
-    'sidebar-tool-action-review', 'sidebar-tool-update', 'sidebar-tool-settings-view', 'sidebar-tool-frame',
+    'sidebar-tool-action-cancel', 'sidebar-tool-action-continue', 'sidebar-tool-update', 'sidebar-tool-settings-view', 'sidebar-tool-frame',
     'sidebar-tool-adblock-native', 'sidebar-tool-ai-proxy-native',
     'sidebar-tool-visibility-settings', 'sidebar-tool-retired-draft', 'time-review-permission-settings']) {
     assert.ok(document.getElementById(id), id);
@@ -292,7 +293,7 @@ test('preview metadata belongs to collapsed developer tools outside the applicat
   assert.match(details.textContent,/隔离测试数据/);
   assert.equal(canvas.querySelector('#sidebar-tool-readonly-banner,#sidebar-tool-development-status'),null);
   assert.doesNotMatch(canvas.textContent,/实时开发预览|未安装|隔离测试数据/);
-  assert.equal(info.querySelector('button').textContent,'停止调试');
+  assert.equal(info.querySelector('button.sidebar-tool-stop-debug').getAttribute('aria-label'),'停止调试');
   assert.equal(info.querySelector('[role="status"]:not([hidden])'),null);
   assert.equal(render({concealed:true}).querySelector('.sidebar-tool-development-panel').hidden,true);
   view.patch('sidebar-tool-readonly-banner',{hidden:true});
@@ -466,6 +467,7 @@ test('React layout supplies real runtime refs, preserves opaque children, dispat
       dispose() {disposed++; assert.equal(frame.isConnected, true); release(); frame.remove(); trusted.remove();}}
   });
   facade.setVisible(true);
+  assert.throws(() => facade.confirmAction({message: '清空诊断？'}), /E_SIDEBAR_TOOL_RUNTIME_NOT_READY/);
   assert.equal(facade.isDirty(), false);
   assert.equal(facade.isPreviewEditing(), false);
   assert.throws(() => facade.openTool('early'), /E_SIDEBAR_TOOL_RUNTIME_NOT_READY/);
@@ -746,6 +748,16 @@ test('real sidebar controller initializes with React DOM runtime, reaches ready 
     assert.equal(node.isConnected, true);
   }
   assert.equal(view.runtime.settingsControl, document.getElementById('sidebar-tool-settings-open'));
+  for (const action of ['cancel', 'confirm']) {
+    await React.act(async () => {
+      const decision = facade.confirmAction({title: '清空诊断日志？', message: '仅清除诊断事件'});
+      assert.equal(view.getSnapshot().fields['sidebar-tool-action-review'].hidden, false);
+      const button = action === 'cancel' ? 'sidebar-tool-action-cancel' : 'sidebar-tool-action-continue';
+      view.dispatch(button, 'click', {});
+      assert.equal((await decision).action, action);
+      assert.equal(view.getSnapshot().fields['sidebar-tool-action-review'].hidden, true);
+    });
+  }
   assert.equal(storageListeners.size, 1);
   assert.equal(pageListeners.size, 1);
   assert.equal(localeListeners.size, 2, 'the Host and Time Review controls each retain their locale subscription');

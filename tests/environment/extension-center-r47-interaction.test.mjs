@@ -247,7 +247,7 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
   const readState=()=>f.state.toolbarModel.webFeatures.rows.find(item=>item.key===key);
   assertNoGlobalWebFeatureNotice(f);
   const recovery=f.button(key,'web-feature-recovery');
-  assert.match(recovery.getAttribute('aria-label'),outcome==='confirmed'?/配置网页功能/:/检查网页功能/);
+  assert.match(recovery.getAttribute('aria-label'),outcome==='confirmed'?/^配置 · /:/^检查网页功能 · /);
   if(outcome==='confirmed'){
     recovery.focus();recovery.dispatch('click');
     assert.equal(f.doc.activeElement.id,'extension-center-web-features-title');
@@ -474,7 +474,7 @@ test('an independent Page row checks its existing grant and returns focus after 
   };
   const key='page:'+record.programId;
   await f.ui.refresh();
-  assert.match(f.button(key,'web-feature-recovery').textContent,/配置网页功能/);
+  assert.equal(f.button(key,'web-feature-recovery').textContent.trim(),'配置');
   f.api.userScripts={getScripts:async()=>{throw Error('temporarily unavailable');},execute(){assert.fail('no execution');}};
   await f.ui.refresh();
   const unknown=f.button(key,'web-feature-recovery');
@@ -515,7 +515,7 @@ test('Page details keep a single focused recovery action while the Chrome switch
   f.button('page:'+record.programId,'main').dispatch('click');
   const detail=f.nodes['extension-center-detail-body'];
   const configure=detail.querySelector('[data-extension-action="companion-configure"]');
-  assert.match(configure.textContent,/配置网页功能/);
+  assert.equal(configure.textContent.trim(),'配置');
   assert.match(f.nodes[configure.getAttribute('aria-describedby')].textContent,/关闭/);
   configure.focus();configure.dispatch('click',{isTrusted:false});
   assert.deepEqual(f.invocations,[]);

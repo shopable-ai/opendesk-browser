@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
+import {createOfflineController} from './offline-controller-support.mjs';
+import {createWebTaskIngress} from '../../src/page-events/web-task-ingress.js';
+import {watchDocumentSubscription} from '../../src/page-events/document-subscriptions.js';
+import {installReviewedSidebarTool} from '../../src/ui/sidebar-tools/installation.js';
 import {fakeBuiltinSource} from './builtin-support.mjs';
 import {createCloudService} from '../../src/cloud-control/service.js';
 import {createRunAuthority} from '../../src/platform/host/authority.js';
@@ -266,7 +272,7 @@ for(const boundary of ['disabled','upgrade','revoke-regrant','params','origin','
   if(boundary==='document')f.request.params.target={...f.target,documentId:'other'};
   if(boundary==='chrome-permission')f.setAllowed(false);
   if(boundary==='slot')await f.startTask();
-  const expected={disabled:'E_PERMISSION',upgrade:'E_PERMISSION','revoke-regrant':'E_REVISION',params:'E_PARAMS',origin:'E_PERMISSION',document:'E_DOCUMENT_STALE','chrome-permission':'E_PERMISSION_REQUIRED',slot:'E_OWNER'}[boundary];
+  const expected={disabled:'E_TASK_DISABLED',upgrade:'E_PERMISSION','revoke-regrant':'E_REVISION',params:'E_PARAMS',origin:'E_PERMISSION',document:'E_DOCUMENT_STALE','chrome-permission':'E_PERMISSION_REQUIRED',slot:'E_OWNER'}[boundary];
   await assert.rejects(f.adapter.handle(f.request),{code:expected});
   assert.equal((await f.rows('runs')).filter(row=>row.requestId===f.request.requestId).length,0);
  });
@@ -352,8 +358,125 @@ test('task.list includes disabled installed metadata without allowing execution'
   const {tasks}=await f.adapter.handle({method:'task.list',params:{}});
   assert.equal(tasks.length,1);assert.equal(tasks[0].enabled,false);
   assert.equal(tasks[0].generation,f.resolved.generation+1);
-  await assert.rejects(f.adapter.handle(f.request),{code:'E_PERMISSION'});
+  await assert.rejects(f.adapter.handle(f.request),{code:'E_TASK_DISABLED'});
   assert.equal(f.executed.length,0);
+});
+
+test('E02/E03 a reviewed extension consumes its own document command once after a collision', async t => {
+  const f = await fixture();
+  const {api, authority, sender} = f;
+  const id = 'command-' + crypto.randomUUID().slice(0, 8);
+  const protocol = id + '.increment.v1';
+  const site = 'https://chatgpt.com';
+  const url = site + '/c/independent-command';
+  const documentId = 'doc-top';
+  const target = {tabId: 2, frameId: 0, documentId, url, windowId: 1};
+  const page = new JSDOM('<form><textarea></textarea><button type="submit">Submit</button></form>', {url});
+  t.after(() => page.window.close());
+  let submissions = 0;
+  page.window.document.addEventListener('submit', event => { event.preventDefault(); submissions++; });
+  Object.assign(f.tabs.get(2), {url, windowId: 1, active: true});
+  api.tabs.query = async () => [f.tabs.get(2)];
+  f.frames.get(2)[0].url = url;
+  const currentPageTarget = {capture: () => target, async revalidate(expected) {
+    assert.deepEqual(expected, target);
+    assert.equal(f.frames.get(2)[0].documentId, expected.documentId);
+  }};
+  const sourceUtf8 = 'async function main() { return {count: params.count}; }';
+  const tool = {format: 'opendesk.sidebar-tool.v2', id, version: '1.0.0', title: 'Independent observer',
+    description: 'Review the latest increment', capabilities: ['currentPage.read', 'controllers.run'],
+    requires: {browserSdk: '1.0.0'}, contributes: {contextMenus: []}, html: '<main></main>', css: '', js: 'void 0;',
+    initialData: {documentAction: 'counter.increment.v1', documentDelivery: 'controller.review.v1',
+      documentCommand: {kind: 'command', site,
+      adapter: 'chatgpt', event: 'assistant.reply.completed', protocol}},
+    controller: {sourceUtf8, sourceHash: await digestUtf8(sourceUtf8), siteOrigins: [site], permissions: ['page.automation'],
+      paramsSchema: {type: 'object', properties: {count: {type: 'integer', title: 'Count', minimum: 1, maximum: 10000}},
+        required: ['count'], additionalProperties: false}, deadlineMs: 30000, builtinIdentity: builtinIdentity(fakeBuiltinSource)}};
+  const local = {};
+  api.storage = {local: {
+    async get(keys) { return Object.fromEntries([keys].flat().map(key => [key, structuredClone(local[key])])); },
+    async set(values) { Object.assign(local, structuredClone(values)); }
+  }};
+  const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  const lockManager = {request: async (...args) => args.at(-1)()};
+  Object.defineProperty(navigator, 'locks', {configurable: true, value: lockManager});
+  t.after(() => { if (locks) Object.defineProperty(navigator, 'locks', locks); else delete navigator.locks; });
+  const install = candidate => installReviewedSidebarTool({api, lockManager, candidate, reviewApproved: true});
+  await install(JSON.parse(await readFile(new URL('../../projects/webflow/webflow.opendesk-tool.json', import.meta.url))));
+  await assert.rejects(install({...tool, capabilities: ['controllers.run']}), {code: 'E_SUBSCRIPTION_DENIED'});
+  await install(tool);
+  await assert.rejects(install({...tool, id: 'claimed-by-another'}), {code: 'E_SUBSCRIPTION_CONFLICT'});
+  const documentSender = {id: api.runtime.id, documentId, tab: f.tabs.get(2), url, frameId: 0};
+  api.permissions.onRemoved = event();
+  api.webNavigation.getFrame = async () => f.frames.get(2)[0];
+  const ingress = createWebTaskIngress({api, loadFoundation: async () => ({})});
+  let listen;
+  api.runtime.onMessage = {addListener(fn) { listen = fn; }, removeListener() { listen = null; }};
+  api.runtime.sendMessage = async message => ({ok: true, data: await ingress.handle(message, documentSender)});
+  const originalMessage = api.tabs.sendMessage;
+  api.tabs.sendMessage = (tab, msg, options, callback) => {
+    if (msg.kind !== 'document-command-read') return originalMessage(tab, msg, options, callback);
+    assert.equal(tab, target.tabId);
+    assert.equal(options.documentId, documentId);
+    return new Promise(resolve => {
+      if (!listen(msg, {id: api.runtime.id, url: sender.url}, resolve)) resolve(null);
+    });
+  };
+  const watch = watchDocumentSubscription({api, win: page.window, setActive() {}});
+  t.after(() => watch.dispose());
+  await new Promise(setImmediate);
+  assert.equal(watch.snapshot().subscriptions, 2);
+  assert.equal(watch.snapshot().observers, 1);
+  const round = watch.beginRound();
+  const text = JSON.stringify({protocol, action: 'increment'});
+  const receipt = await watch.dispatch(round, protocol, text);
+  assert.equal(receipt.consumerId, id);
+  await assert.rejects(watch.dispatch(round, protocol, text));
+  const calls = [], networkAttempts = [];
+  const methods = ['startControllerRun', 'snapshotControllerRun', 'controllerOperation', 'finishControllerRun',
+    'retireControllerTarget', 'stopControllerRun'];
+  const request = (name, args) => authority[name](JSON.parse(JSON.stringify(args)), sender);
+  const client = {ready: Promise.resolve(f.registration), request,
+    controller: Object.fromEntries(methods.map(name => [name, args => request(name, args)]))};
+  const host = createRunHost({api, client, document: null, templateModuleFactory: null,
+    controllerFactory({context}) {
+      calls.push(context.identity.runId);
+      return createOfflineController({context, networkAttempts});
+    }});
+  const owner = createTaskDelegationHost({api, client, host, appId: id, instanceId: 'original-frame',
+    assertInstance() {}, currentPageTarget});
+  const read = () => owner.request('controllers.read', {});
+  const {documentCommand} = await read();
+  assert.deepEqual(documentCommand, {clientRequestId: receipt.clientRequestId, params: {count: 1}});
+  assert.deepEqual((await read()).documentCommand, documentCommand);
+  const changed = createTaskDelegationHost({api, client, host, appId: id, instanceId: 'another-frame',
+    assertInstance() {}, currentPageTarget});
+  await assert.rejects(changed.request('controllers.start', {...documentCommand, params: {count: 2}},
+    {verifiedUserActivation: true}), {code: 'E_DOCUMENT_COMMAND_STALE'});
+  const start = input => owner.request('controllers.start', input, {verifiedUserActivation: true});
+  await assert.rejects(owner.request('controllers.start', documentCommand), {code: 'E_USER_GESTURE_REQUIRED'});
+  await assert.rejects(start({...documentCommand, clientRequestId: 'wrong'}), {code: 'E_DOCUMENT_COMMAND_STALE'});
+  assert.equal(calls.length, 0);
+  const first = await start(documentCommand);
+  await host.completion;
+  const duplicate = await start(documentCommand);
+  const result = await owner.request('controllers.read', {clientRequestId: documentCommand.clientRequestId});
+  assert.equal(duplicate.runId, first.runId);
+  assert.equal(result.runId, first.runId);
+  assert.equal(result.retirementState, 'released');
+  assert.deepEqual(result.value, {count: 1});
+  assert.deepEqual(calls, [first.runId]);
+  assert.equal((await f.rows('results')).length, 1);
+  assert.deepEqual(networkAttempts, []);
+  assert.equal(f.calls.filter(row => row.method === 'execute').length, 0);
+  assert.equal(submissions, 0);
+  watch.beginRound();
+  assert.equal((await read()).documentCommand, null);
+  t.diagnostic(JSON.stringify({event: 'route.selected', conflict: 'E_SUBSCRIPTION_CONFLICT', receipt,
+    runId: first.runId, resultId: result.resultId, retirementState: result.retirementState,
+    starts: calls.length, submissions, value: result.value}));
+  f.setAllowed(false);
+  await assert.rejects(read());
 });
 
 async function appControllerFixture(t,properties={},targetOverrides={}){
@@ -460,7 +583,7 @@ test('delegated stop does not claim resource release before Worker retirement',a
 for(const change of ['runtime','origin','params','deadline','source','generation'])test('App Controller rejects changed '+change+' before page effects',async t=>{
   const f=await appControllerFixture(t);
   let extra={};
-  if(change==='runtime')f.setBuiltin({...fakeBuiltinSource,sha256:'f'.repeat(64)});
+  if(change==='runtime')f.setBuiltin({...fakeBuiltinSource,abi:'incompatible-abi'});
   if(change==='origin'){f.tabs.get(2).url='https://b.example/page';f.frames.set(2,[{frameId:0,documentId:'doc-top',url:'https://b.example/page'}]);}
   if(change==='params')extra.paramsWire=encodeValue({injected:true});
   if(change==='deadline')extra.deadlineAt=Date.now()+100000;

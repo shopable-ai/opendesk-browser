@@ -285,6 +285,16 @@ node --test --test-name-pattern='app.html SSR|standalone app' \
 
 开发环境可使用 `OPENDESK_MARKET_DEV_ORIGIN`、`OPENDESK_MARKET_DEV_EXTENSION_ID`，并须同时重建扩展和网站。生产解析忽略这些开发变量，不能因运行 shell 留有开发值而开放 HTTP。`OPENDESK_MARKET_SITE_ORIGIN` 只表达部署 metadata；它不会授予安装信任，且启用交接时必须与受控 Origin 相同。
 
+### 局域网直装
+
+局域网开发构建通过 `OPENDESK_MARKET_LAN_ORIGIN` 指定一个带端口的私有 IPv4 HTTP Origin。网站和扩展使用同一 Origin 和同一 `OPENDESK_MARKET_DEV_EXTENSION_ID`。Chrome 的解压扩展 ID 取决于实际加载目录，先在对端确定路径和 ID，再构建两端。可用 `scripts/market-channel.mjs` 的 `unpackedExtensionId` 从实际绝对路径计算预期 ID，并在 `chrome://extensions` 核对。
+
+1. 用 `OPENDESK_MARKET_SITE_OUTPUT` 选择独立网站输出目录。需要 TabDepot 时，将 `projects/tab-depot` 放进 `OPENDESK_MARKET_PROJECTS` 的 JSON 数组。运行 `npm run build:market-site`。
+2. 将 `OPENDESK_MARKET_LAN_CATALOG` 指向刚构建的本地 `catalog.json`，从独立源码目录运行 `npm run build:dev`。通过可信传输把扩展交付到对端的预定路径。若要保留同一解压扩展内已有的应用数据，使用原解压路径和原 ID，在同一测试资料中重载扩展。
+3. 用同一网站配置运行 `npm run dev:market`。服务绑定指定的私有地址和端口。另一台电脑加载配套扩展后访问该地址，从网页点击「安装到浏览器」，在 OpenDesk 侧栏核对并确认固定版本。
+
+局域网扩展内置已构建发行的应用 ID、版本、字节数和 SHA-256。HTTP 返回的发行描述和 JSON 包都必须匹配这些记录。新增或升级市场发行时，用新目录构建并核对配套扩展。独立下载仍可从应用详情的固定版本记录获取。
+
 目前正式域名、生产发行 ID、经核验获取地址均未提供，源码中为 `null`。这是一份可审查的配置合同，不是已发布渠道。生产生成器和包校验拒绝未授权来源，不使用占位地址冒充上线。
 
 生产禁用通道的真实工具生命周期与“已配置 HTTPS `:443/*` 的 Chrome 外部交接”是不同证据。后者在真实正式输入和部署到位前保留 `configured-production-manifest-real-chrome: NOT_TESTED`／渠道阶段 `BLOCKED`。
@@ -353,20 +363,21 @@ node --test --test-name-pattern='app.html SSR|standalone app' \
 
 ## 10. 启动、部署与实际验收
 
-从仓库根执行已有命令：
+开发市场无需公网域名、网站发布或 Chrome Web Store 上架。已有依赖和匹配的开发扩展时，从仓库根只启动市场：
 
 ```bash
-npm ci --ignore-scripts --no-audit --no-fund
-npm run build:dev
-npm run build:market-site
-python3 -m http.server 43132 --bind 127.0.0.1 --directory dist/app-market-public
+npm run dev:market
 ```
 
-在 Chrome 加载 `dist/development`，核对实际 ID 与 `dist/development/marketplace/channel.json` 相同，再访问 `http://127.0.0.1:43132/`。构建网站的默认开发 Origin 与服务器完全一致。若目录发生变化或实际 ID 不同，在同一 shell 设置开发 ID 后重建两端。改端口也必须重建两端；不终止占用端口的其他会话。
+`dev:market` 自动构建并服务网站，不必先单独执行 `build:market-site` 或另起 Python 服务。打开 `http://127.0.0.1:43132/`；固定版本的安装链接形如 `http://127.0.0.1:43132/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1`。普通固定版本地址不自动安装。带参链接只安装 URL 指定的包，不替换成当前推荐版本；需要额外权限或包审阅时，网页保留原生审核入口。
 
-新增 `npm run dev:market` 会先独占绑定同一 loopback 端口，再构建网站并服务产物；失败不会杀其他进程。它是网站构建＋服务入口，扩展仍按已有构建／加载方式准备。
+首次准备浏览器扩展时才按既有 `npm run dev` watcher 或 `npm run build:dev` 构建，在 Chrome 加载 `dist/development`，核对实际 ID 与 `dist/development/marketplace/channel.json` 相同。默认 ID 从该加载目录自动计算，无需手填。已有 watcher 时复用，不再启动构建覆盖其输出。应用包或网页改动不要求重新配置正式发布四项。
 
-Python 原命令能服务实际静态页面，但不会应用 `_headers` 文件，也不会为无效路由返回定制 404 内容。新增开发服务会应用安全头和生成的 404。正式托管必须把 `_headers` 转换为实际平台响应头，保留目录 index、404、正确 MIME、HTTPS 和 CSP；不能把文件“已生成”当成响应头“已部署”。
+自定义端口或移动候选加载目录时，两端须使用同一精确市场 Origin 与扩展 ID；这是通道绑定，和网站是否发布无关。开发默认使用带端口的 `127.0.0.1`；拒绝 `localhost` 是当前通道配置政策，不是 Chrome 的普遍要求。LAN HTTP 的固定包摘要来自构建时内置记录，防止网络资源被替换。网站源码修改后重启本市场服务即可重建网页；不要关闭其他人的端口或重启其服务。
+
+服务先绑定端口，失败不杀其他进程；使用安全响应头和定制 404。独立验证可用 `OPENDESK_MARKET_SITE_OUTPUT` 指定本任务输出目录，不能将它误认为扩展构建的隔离选项。
+
+正式托管时才需要把 `_headers` 转换为实际平台响应头，保留目录 index、404、正确 MIME、HTTPS 和 CSP；不能把文件“已生成”当成响应头“已部署”。
 
 生产构建：
 

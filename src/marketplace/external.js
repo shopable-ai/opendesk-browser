@@ -7,6 +7,9 @@ import {createPageInstallHost,MARKET_PAGE_PROTOCOL} from './page-install.js';
 import {readMarketInstallStatus} from './status.js';
 import {hasMarketPanelContext,registerMarketPanelHost} from './panel.js';
 import {loadMarketReleaseDescriptor} from './distribution.js';
+import {CHECK_QUICK_INSTALL_LINK,handleMarketLink,isMarketLinkAction,QUICK_INSTALL_LINK} from './link-actions.js';
+import {readQuickInstallNavigation} from './quick-install-navigation.js';
+import {isPrivateMarketOrigin,MAX_MARKET_CHANNEL_BYTES} from './lan-origin.js';
 import {createMarketPanelNavigation,queueMarketPanelNavigation,waitMarketPanelNavigation,
   registerTrustedMarketNavigation} from './panel-navigation.js';
 
@@ -27,7 +30,7 @@ function validateSenderEnvelope(api,sender,channel,internal=false){
     throw marketError('E_ORIGIN','此网页来源未获准发起安装交接。');
   return channel.origin;
 }
-export async function validateMarketSender(api,sender,channel,internal=false){
+export async function validateMarketSender(api,sender,channel,internal=false,{exactUrl=false}={}){
   validateSenderEnvelope(api,sender,channel,internal);
   const [tab,frame]=await Promise.all([
     api.tabs.get(sender.tab.id),api.webNavigation.getFrame({tabId:sender.tab.id,documentId:sender.documentId})
@@ -39,7 +42,9 @@ export async function validateMarketSender(api,sender,channel,internal=false){
     throw marketError('E_DOCUMENT','市场页面已导航或文档身份不可用，请回到市场重试。');
   {
     const top=await api.webNavigation.getFrame({tabId:sender.tab.id,frameId:0});
-    if(!top||top.documentId!==sender.documentId||top.parentFrameId!==-1||top.documentLifecycle!=='active')
+    if(!top||top.documentId!==sender.documentId||top.parentFrameId!==-1||top.documentLifecycle!=='active'||
+      exactUrl&&(top.url!==sender.url||frame.url!==sender.url||tab.url!==sender.url||
+        tab.pendingUrl&&tab.pendingUrl!==sender.url))
       throw marketError('E_DOCUMENT','市场顶层文档已变化，请重新审阅。');
   }
   return channel.origin;
@@ -49,7 +54,7 @@ export async function loadMarketChannel(api,fetcher=globalThis.fetch){
   const response=await fetcher(url,{cache:'no-store',redirect:'error',credentials:'omit'});
   if(!response.ok||response.url&&response.url!==url)throw marketError('E_CHANNEL','无法读取本扩展安装通道配置。');
   const text=await response.text();
-  if(text.length>2048)throw marketError('E_CHANNEL','安装通道配置过大。');
+  if(text.length>MAX_MARKET_CHANNEL_BYTES)throw marketError('E_CHANNEL','安装通道配置过大。');
   const channel=JSON.parse(text);
   if(channel.schema!=='opendesk.market.channel.v1'||channel.protocol!==MARKET_INTENT_PROTOCOL||
     !['production','development'].includes(channel.mode)||typeof channel.enabled!=='boolean')
@@ -58,7 +63,8 @@ export async function loadMarketChannel(api,fetcher=globalThis.fetch){
     const u=new URL(channel.origin);
     if(u.origin!==channel.origin||u.pathname!=='/'||u.search||u.hash||u.username||u.password||
       !/^[a-p]{32}$/.test(channel.extensionId)||
-      (channel.mode==='development'?(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||!u.port):
+      (channel.mode==='development'?!(u.protocol==='http:'&&u.hostname==='127.0.0.1'&&u.port||
+        isPrivateMarketOrigin(u)&&channel.lanReleases&&typeof channel.lanReleases==='object'&&!Array.isArray(channel.lanReleases)):
       (u.protocol!=='https:'||Boolean(u.port)||/^[\d.]+$/.test(u.hostname)||!u.hostname.includes('.')||
        /(^|\.)(localhost|local|test|invalid|example)$/.test(u.hostname)||
        /(^|\.)(example\.com|example\.org|example\.net)$/.test(u.hostname))))
@@ -69,9 +75,33 @@ export async function loadMarketChannel(api,fetcher=globalThis.fetch){
 // The worker queue serializes requests; a shared extension-origin Web Lock also
 // coordinates the trusted page's one-time consumption marker. A new worker recovers from the journal and
 // real tabs; opening a tab and writing storage are explicitly not atomic.
-export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=globalThis.navigator?.locks,now=Date.now,uuid=()=>crypto.randomUUID()}={}){
+export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=globalThis.navigator?.locks,
+  now=Date.now,uuid=()=>crypto.randomUUID(),fetcher=globalThis.fetch}={}){
   let tail=Promise.resolve(),pendingCount=0,cachedChannel=channel?.then?null:channel;
   Promise.resolve(channel).then(value=>{cachedChannel=value;}).catch(()=>{});
+  async function navigateToInstalledApp(sender,subject,sha256){
+    const pending=await queueMarketPanelNavigation(api,createMarketPanelNavigation({
+      windowId:sender.tab.windowId,tabId:sender.tab.id,source:'external',action:'open',
+      toolId:subject.marketId.split('/')[1],marketId:subject.marketId,version:subject.version,sha256,
+      sourceDocumentId:sender.documentId,sourceUrl:sender.url
+    }));
+    // The native panel can still be initializing its app host on first open.
+    return waitMarketPanelNavigation(api,pending,{timeoutMs:3000});
+  }
+  async function presentQuickInstall(sender,target,authorize){
+    try{
+      const {windowId,id}=sender.tab;
+      const tab=await api.tabs.get(id);
+      if(tab?.active!==true||tab.windowId!==windowId)return 'NAVIGATION_BLOCKED';
+      // A direct navigation has no user activation. An existing native panel
+      // can receive the app without a gesture. A closed panel needs a click.
+      // Chromium can report -1 for a SIDE_PANEL context's window. The
+      // receiver binds itself to its real window before accepting this route.
+      if(!await hasMarketPanelContext(api,windowId,{allowUnassociated:true}))return 'PANEL_REQUIRED';
+      await authorize();
+      return (await navigateToInstalledApp(sender,target.subject,target.sha256)).status;
+    }catch{return 'NAVIGATION_BLOCKED';}
+  }
   async function handle(message,sender,panelOpening){
     const config=await channel,origin=await validateMarketSender(api,sender,config);
     const request=validateMarketMessage(message),time=now();
@@ -100,14 +130,9 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
         if(storedSource?.marketId!==request.subject.marketId||
           storedSource?.version!==request.subject.version||storedSource?.sha256!==release.sha256)
           throw marketError('E_RELEASE_MISMATCH','所选市场发行与本机已安装内容不一致，请审阅固定版本；不会启动其他发行。');
-        const pending=await queueMarketPanelNavigation(api,createMarketPanelNavigation({
-          windowId:sender.tab.windowId,tabId:sender.tab.id,source:'external',action:'open',
-          toolId,marketId:request.subject.marketId,version:request.subject.version,sha256:release.sha256,
-          sourceDocumentId:sender.documentId,sourceUrl:sender.url
-        }));
+        const result=await navigateToInstalledApp(sender,request.subject,release.sha256);
         const opened=panelOpening?await panelOpening:false;
-        const result=await waitMarketPanelNavigation(api,pending);
-        return {ok:true,protocol:MARKET_INTENT_PROTOCOL,requestId:pending.requestId,
+        return {ok:true,protocol:MARKET_INTENT_PROTOCOL,requestId:result.requestId,
           status:result.status==='NAVIGATION_PENDING'&&!opened?'PANEL_REQUIRED':result.status,
           message:result.message||''};
       }
@@ -189,13 +214,28 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
     }catch{throw marketError('E_HANDOFF_UNKNOWN','交接记录暂时无法确认，请用同一请求恢复核对。');}
   }
   return {handle(message,sender){
+    const linkAction=message?.protocol===MARKET_INTENT_PROTOCOL&&isMarketLinkAction(message.action);
     try{
-      message=validateMarketMessage(message);
+      if(!linkAction)message=validateMarketMessage(message);
       if(sender?.frameId!==0||sender?.id!==undefined||!Number.isSafeInteger(sender?.tab?.id))
         throw marketError('E_SENDER','请在市场顶层网页中发起安装。');
       if(cachedChannel)validateSenderEnvelope(api,sender,cachedChannel);
       if(pendingCount>=16)throw marketError('E_RATE_LIMIT','安装交接正忙，请稍后重试。');
     }catch(error){return Promise.reject(error);}
+    if(linkAction){
+      pendingCount++;
+      // The installer takes the tool/catalog locks before its final checks.
+      // Keep link writes outside the review lock used by the existing handoff.
+      return Promise.resolve(channel).then(async config=>{
+        const authorize=()=>validateMarketSender(api,sender,config,false,{exactUrl:true});
+        const target=[QUICK_INSTALL_LINK,CHECK_QUICK_INSTALL_LINK].includes(message.action)?
+          readQuickInstallNavigation(sender.url,message.sha256):null;
+        const status=await handleMarketLink({api,lockManager,fetcher,message,address:target?.address??sender.url,authorize});
+        const presentation=target?.automatic&&['INSTALLED','ALREADY_INSTALLED'].includes(status)?
+          await presentQuickInstall(sender,target,authorize):undefined;
+        return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status,...(presentation?{presentation}:{})};
+      }).finally(()=>pendingCount--);
+    }
     let panelOpening;
     if(cachedChannel&&['OPEN_INSTALL_REVIEW','OPEN_INSTALLED_APP'].includes(message.action)&&message.subject.kind==='app'&&
       Number.isSafeInteger(sender.tab.windowId)&&sender.tab.windowId>=0){

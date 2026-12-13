@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {validateWebFlowTaskIntent,validateWebFlowTaskIntentV2} from '../../../src/native-agent/chatgpt-task-request.js';
 import {resolveWebFlowV2FixedTarget,webFlowV2ReviewedArgs} from '../../../src/native-agent/webflow-v2-target.js';
 import {REVIEWED_BUILTIN_TASK_RELEASES} from '../../../src/platform/tasks/builtin-releases.js';
+import {normalizeAutoScope} from '../src/auto-grants.js';
 
 const id='wf-7e98a39d-4751-4755-a7c5-65dc62bb8e07';
 const v2={protocol:'webflow.task.intent.v2',candidateId:id,taskId:'baidu.search.top3',
@@ -86,6 +87,26 @@ test('ChatGPT 0.2 requires explicit true to send; missing send remains safe draf
     taskId:'chatgpt.conversation.create',args:{prompt:'Hello B',send:true}}));
   assert.equal(resolveWebFlowV2FixedTarget({intent:send,...f}).args.send,true);
 });
+test('V2 measures the normalized envelope after optional defaults, excluding trusted installation metadata',async()=>{
+  const f=await fixture('chatgpt.conversation.create');
+  const data={...v2,taskId:f.manifest.taskId,args:{prompt:'',send:false},returnMode:'none'};
+  for(const limit of [4097,4096,4095]){
+    const size=limit-JSON.stringify(data).length;
+    const prompt='"'.repeat(Math.floor(size/2))+'字'.repeat(size%2);
+    const intent=validateWebFlowTaskIntentV2(JSON.stringify({...data,args:{prompt}}));
+    const expected={...data,args:{prompt,send:false}};
+    assert.equal(JSON.stringify(expected).length,limit);
+    const resolve=()=>resolveWebFlowV2FixedTarget({intent,...f});
+    if(limit>4096){
+      assert.throws(resolve,{code:'E_BRIDGE_LIMIT'});
+      assert.throws(()=>validateWebFlowTaskIntentV2(JSON.stringify(expected)),{code:'E_BRIDGE_LIMIT'});
+    }else{
+      const target=resolve();
+      assert.deepEqual(normalizeAutoScope(target).args,expected.args);
+    }
+  }
+});
+
 test('historical 0.1 draft remains verifiable and strictly refuses send:true',async()=>{
   const f=await fixture('chatgpt.conversation.create','0.1.0');
   const intent=args=>validateWebFlowTaskIntentV2(JSON.stringify({...v2,

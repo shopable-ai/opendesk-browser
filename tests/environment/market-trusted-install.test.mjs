@@ -8,6 +8,7 @@ import {MARKET_OPERATIONS_STORE,MARKET_PROVENANCE_STORE} from '../../src/ui/side
 import {SIDEBAR_TOOL_ENABLE_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
 import {readMarketInstallStatus} from '../../src/marketplace/status.js';
 import {digest,digestUtf8} from '../../src/platform/protocol.js';
+import {installTabShelfService} from '../../projects/tab-depot/trusted/service.js';
 
 // Exercise the trusted UI with the real intent, journal, installer and status.
 // Distribution and panel ownership are injected: real owner validation has separate backend tests.
@@ -33,14 +34,14 @@ class Element{
   addEventListener(name,callback){this.listeners[name]=callback;}
   querySelector(tag){return this.children.find(child=>child.tag===tag);}
 }
-async function harness(t){
+async function harness(t,reviewTool=tool){
   const originals=new Map(['document','window','location','__marketTrustedTestLoad'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   t.after(()=>{for(const [key,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}});
   const time=Date.now(),row={intentId:randomUUID(),reviewId:randomUUID(),operationId:randomUUID(),
-    subject:{kind:'app',marketId:'opendesk/'+tool.id,version:tool.version},origin:'http://127.0.0.1:43132',
+    subject:{kind:'app',marketId:'opendesk/'+reviewTool.id,version:reviewTool.version},origin:'http://127.0.0.1:43132',
     createdAt:time,expiresAt:time+MARKET_INTENT_TTL,phase:'opened',tabId:2,consumedAt:null,settledAt:null,closureReason:null};
   const values={[MARKET_INTENTS_STORE]:{schema:MARKET_INTENTS_STORE,intents:[row],requests:[]}},writes=[],opened=[],focused=[];
-  const h={values,writes,opened,focused,panelOpened:[],downloads:0,closes:0,offline:false,changed:false,cancelFails:false,
+  const h={values,writes,opened,focused,panelOpened:[],downloads:0,closes:0,offline:false,changed:false,cancelFails:false,reviewTool,
     assertOwner:async()=>{},assertCanInstall:()=>{},models:[]};
   const api={runtime:{id:'a'.repeat(32),getURL:path=>'chrome-extension://'+'a'.repeat(32)+'/'+path},
     storage:{local:{async get(keys){return Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(key=>[key,structuredClone(values[key])]));},
@@ -74,6 +75,52 @@ async function harness(t){
     subject:row.subject,sha256:await sidebarToolPackageHash(tool)});
   return h;
 }
+
+test('TabDepot market installation requests permission and registers the tab menu before the sidebar opens',{timeout:2000},async t=>{
+  const candidate=JSON.parse(await readFile(new URL('../../projects/tab-depot/tab-depot.opendesk-tool.json',import.meta.url),'utf8'));
+  const h=await harness(t,candidate),requests=[];
+  let granted=false;
+  const menuPermission={permissions:['contextMenus']};
+  const event=()=>{
+    const listeners=new Set();
+    return {addListener:fn=>listeners.add(fn),removeListener:fn=>listeners.delete(fn),hasListener:fn=>listeners.has(fn),
+      emit:(...args)=>{for(const fn of listeners)fn(...args);}};
+  };
+  h.api.permissions={
+    onAdded:event(),onRemoved:event(),
+    async contains(request){assert.deepEqual(request,menuPermission);return granted;},
+    request(request){
+      assert.equal(h.values[SIDEBAR_TOOL_STORE],undefined);
+      requests.push(request);granted=true;
+      h.api.permissions.onAdded.emit(request);
+      return Promise.resolve(true);
+    }
+  };
+  h.api.runtime.onMessage=event();h.api.windows.onRemoved=event();h.api.storage.onChanged=event();
+  const set=h.api.storage.local.set;
+  h.api.storage.local.set=async rows=>{
+    await set(rows);
+    h.api.storage.onChanged.emit(rows,'local');
+  };
+  const {promise:menuCreated,resolve:recordMenu}=Promise.withResolvers();
+  function missingMenu(...args){
+    h.api.runtime.lastError={message:'Cannot find menu item'};
+    try{args.at(-1)();}finally{delete h.api.runtime.lastError;}
+  }
+  h.api.contextMenus={onClicked:event(),remove:missingMenu,update:missingMenu,
+    create(properties,done){recordMenu(properties);done();}};
+  installTabShelfService({api:h.api,lockManager:h.lockManager});
+  await h.start();
+  t.after(()=>h.ui.dispose());
+  assert.match(h.model.details.description,/确认安装时授权启用 Chrome 标签栏右键菜单/);
+  assert.deepEqual(requests,[]);
+  const pending=h.ui.act('commit',{isTrusted:true});
+  assert.deepEqual(requests,[menuPermission]);
+  await pending;
+  assert.equal(h.model.phase,'installed',h.message());
+  assert.deepEqual(h.values[SIDEBAR_TOOL_STORE],[candidate]);
+  assert.deepEqual(await menuCreated,{id:'opendesk.tab-shelf.window',title:'收纳当前窗口所有标签页',contexts:['tab']});
+});
 
 test('trusted installation review exposes the exact fixed Task approval before install',async t=>{
   const h=await harness(t);

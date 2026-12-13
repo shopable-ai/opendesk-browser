@@ -1,3 +1,408 @@
+## WebFlow 框架与 UI 验收（2026-12-12）
+
+### 2026-12-13 事件驱动与侧栏续验 · 01a26b56
+
+本轮以同一真实 A 的首轮及四轮拟稿为主目标。官网 0/4，首缺用户登录和可核对的 A。110 项按各自环境通过 101 项，待验 9 项。UI01–04、UI06、UI09、UI15–20、UI22–24 通过，UI11–14、UI21 受控通过，50 个反例通过 46 项，11 个并发边界通过 10 项，25 个补充条件通过 25 项。启动按 Controller，自动提交按页面计。多处引用同一次观察只计一次。[证据续卷](../evidence/webflow-ui-20261213-01a26b56.json) · [分工](../../../docs/framework/workstreams/webflow-ui-20261213-01a26b56.md)
+
+| 交付 | 本轮观察和首缺证 | 原始记录 |
+|---|---|---|
+| A 官网 | 官网任务 0/4。当前入口为新组 `standard-anchor-user`，扩展 `gkhbjfdfaclbboihbmnhheabhkignadg`，旧登录窗口仍保留。CFT154 冷启，开侧栏前站点权限有效、Content 与 Observer 已挂载。官网显示登录，siteReady=false。独立安装 0.2.3，核源文件和 manifest，监听开、自动关、持续授权 0，审批与运行原账均空。首个断点在用户登录及有效 A。受控重投已验证，官网重投入口与跨重启四组原账待验。 | [本组登录前](../../../artifacts/webflow-01a26b56/anchor-prelogin.json) · [受控重投](../../../artifacts/webflow-01a26b56/anchor-four.json) · [原账覆盖核查](../../../docs/framework/workstreams/webflow-coverage-20261213-01a26b56.md) |
+| B 扩展与脚本 | Developer 实装 reply-meter，同一文档订阅 2→1→0，观察器 1→1→0。随机安装的受审 X 声明文档命令并委托 Controller，抢占被拒，原 X 唯一运行，重投查回原 Run，结果释放，1/0。此项使用测试手势，实装 reply-meter 仅测文档计数。新组实装随机扩展 witness-91421519，原生沙箱读本轮命令、单次执行与读结果，真实 Controller 1/0，重投同一 Run 和 Result。另一个动态脚本通过声明绑定、单批、独立 Worker、写入读回与释放，1/0。实装本地表单中途加入当前轮无回执，新轮一次，重读 clientRequestId 不变。关侧栏仍接收，撤权期与恢复后迟到轮均无回执。 | [实装派发](../../../artifacts/webflow-01a26b56/developer-proposal-review.json) · [实装委派](../../../artifacts/webflow-01a26b56/developer-view-counter-example.json) · [实装重启](../../../artifacts/webflow-01a26b56/developer-command-restart.json) · [委派回执](../../../artifacts/webflow-01a26b56/cmd-verified.log) · [新 ID](../../../artifacts/webflow-01a26b56/bindings-draft.log) · [中途加入](../../../artifacts/webflow-01a26b56/e01-midstream.log) · [注销后压测](../../../artifacts/webflow-01a26b56/e01-after-release.log) |
+| C 调试与诊断 | 运行 `node projects/webflow/dev/server.mjs` 打开命令输出的回环地址。ego 实测预览、流式与受控联调，四组 ID 各异，4 次启动、4 次逐字拟稿、提交 0 次。重投和清理再重投均回到第四条。四个恢复点启动 0/1/1/1，恢复新增启动、写入和提交均 0。受控原事件仅换 attemptKey，核重复命中及重建读回四组 ID。 同名候选跨域核验，测试会话满 256 个名额后单独限额，原业务入口保留独立审批与结果。 | [分域](../../../artifacts/webflow-01a26b56/modes-quota.log) · [四轮](../../../artifacts/webflow-01a26b56/ego-four.json) · [四中断](../../../artifacts/webflow-01a26b56/ego-interrupt.json) · [重投](../../../artifacts/webflow-01a26b56/replay-regression-ey7ie231.log) · [脱敏调试页](../../../artifacts/webflow-01a26b56/dev-final.png) |
+| D UI | UI03 两版抽屉、使用说明和焦点返回通过，开发注入拒绝，两版实测回环测试会话均为 0。UI04 实装通过。标准版未装、安装、停用、恢复、搜索和收藏均已核。隔离开发版三种异常声明分别显示未绑定、冲突和版本不符，三次实际拒绝，批准入口为零。Developer 实机撤销 Chrome 站点访问再恢复，同文档 1/1→0/0→1/1。Standard 实机复现新装后帮助仍旧、脚本页缺可信绑定，修复后组件 110/110。诊断组件 13 阶段、筛选、导出、重开和七次预览，抽屉四宽 × 明暗 × CSS 缩放 1/2 共 16 组合，溢出零。UI18 普通文本、引用、多围栏和重复键在对应阶段止，唯一流式终稿只准入一次。已补实际系统拼音、长列表与纯键盘。官网任务交互待验。 | [UI18](../../../artifacts/webflow-01a26b56/modes-cross.log) · [权限](../../../artifacts/webflow-01a26b56/developer-release-ui.json) · [复现](../../../artifacts/webflow-01a26b56/standard-tabs-red.log) · [回归](../../../artifacts/webflow-01a26b56/help-slider-green.log) · [布局](../../../artifacts/webflow-01a26b56/diag-layout.json) · [键盘](../../../artifacts/webflow-01a26b56/diag-keyboard.json) |
+| E 编排与云控 | D02 受控 0.2.3 单批 B。正常和启动恢复并发领取，仅正常调度获胜。B 一页一写一提交，A 零写入零提交。原请求、job、许可和扣额关联，预算 1→0，新候选仍待批。另测 B 单批后 C 独立拟稿合计 2/1。早到 C 等 B 原结果和释放，独立批准后共 2/1。重复 C 只有一项待批。停止先于入账、待批中、已领取未派发三例均仅 B 1/1。0.3.0 同准备双 SUBMIT 仅提交一次，共 2/1。本机内存云控 C01–03 原领取 1/0，变更内容和目标新增 0/0。临时 PostgreSQL 17.11 通过 24+8+4。原生两阶段授权、跨设备、实站发送及回填待验。 | [单批与扣额](../../../artifacts/webflow-01a26b56/budget0-green-e7169f09.log) · [原扣额移交](../../../artifacts/webflow-01a26b56/budget2-green-01.log) · [编排](../../../artifacts/webflow-01a26b56/d06-early.log) · [重复 C](../../../artifacts/webflow-01a26b56/d09-dupe.log) · [停止后迟到](../../../artifacts/webflow-01a26b56/r09-claim.log) · [双提交](../../../artifacts/webflow-01a26b56/p2-controlled-retained.log) · [云控](../../../artifacts/webflow-01a26b56/p2-cloud-count-06.log) · [本机数据库](../../../docs/framework/workstreams/webflow-cloud-20261213-01a26b56.md) |
+
+**最新实装**　`candidate-anchor`，Standard `9f0ac720cee1`、Developer `c4f6611d79c3`。双版各核 159 文件、46 项输入及 15 个来源锁。与 phase 相比仅 sw.js 和 agents/chatgpt-fixed-bridge.js 改变。原档消息 ID 延迟 750ms 时漏首次观察，两次同址更新引发两次早到投递。现在按受控原文档启动观察，在完整回复到达时校验原 Run、账号、提示、消息和授权。两次同址更新均发生于父结果前时，只投一次早到候选，释放后一次复核，独立批准 C 后累计 2/1。另档导航发生在已待批后，按原撤销规则 STOPPED，仅 B 1/1。回归 485/485。[原复现](../../../artifacts/webflow-01a26b56/developer-phasecheck-routes-example.json) · [时序与原账](../../../artifacts/webflow-01a26b56/anchor-checks.json) · [回归](../../../artifacts/webflow-01a26b56/routes-suite.log)
+
+**上组实装**　`candidate-phase`，Standard `1e2ffe4b3a8d`、Developer `dd2862a997ad`。各核 159 文件、46 输入与 15 个锁，变动 5 个产物。UI13、21 已在隔离 Developer 复现并修复。实装 110 次采样，24 次已提交等待、47 次生成、14 次收到回复待核。C 早到 3265ms，父结果前 19 次核同一早到槽及原文摘要，此时只有父请求。父持久化且释放后才有 C 独立待批，批准后一次拟稿。合计 2/1，只有 B 的本机表单提交，A 零写入。回归 484/484。[原始采样](../../../artifacts/webflow-01a26b56/developer-phase-pair-example.json) · [核验](../../../artifacts/webflow-01a26b56/phase-checks.json) · [回归](../../../artifacts/webflow-01a26b56/phase-suite.log)
+
+**上组实装**　`candidate-epoch`，Standard `eae5497812e6`、Developer `944710cbbdb4`，两版各验 159 个文件、46 个输入、15 项来源锁。与上一组相比产物仅 `sw.js` 改变。UI11 实装复现 V1 已领取却零启动，Gate 等待 Authority，Authority 回读同一队列的授权代次。保留提交时实时核验，队列外等待启动。回归 482/482。独立授权百度 1.1.6 只允许变更 query，代次 1→5。命中后关闭自动运行，成功检索一次，聊天自动提交零次。改固定项、关自动或撤权后均零新增。另一档持续开启，按 V1 约定原聊天表单自动提交一次，独立计 1/1。两档均为本机隔离页面。Standard 重新四轮 4/0，首轮双击 82ms，重建后台后从扩展列表重新打开 Web Flow，逐笔展开四组原账。本机 Worker 重投零增量。[新组核验](../../../artifacts/webflow-01a26b56/epoch-checks.json) · [关闭自动](../../../artifacts/webflow-01a26b56/developer-epoch-scope-disable-example.json) · [四轮](../../../artifacts/webflow-01a26b56/standard-epoch-example.json) · [重投](../../../artifacts/webflow-01a26b56/epoch-four.json)
+
+**上组实装**　`candidate-terminal`，Standard `42094ce83b55`、Developer `915be04352d7`。各核 159 个文件、46 个输入、15 项来源锁。上一组 `candidate-receipt` 修复持久化草稿仍显示状态未知，0.2.2 超长拒绝复验发现原会话一直等待回填。新组在原页面复核请求、Run、Result 及交付前拒绝状态。与上组相比只有 agents/chatgpt-fixed-bridge.js 变化。定向回归 332/332。[复现](../../../artifacts/webflow-01a26b56/refusal-red.log) · [回归](../../../artifacts/webflow-01a26b56/refusal-green.log) · [前组摘要](../../../artifacts/webflow-01a26b56/receipt-delivery-checks.json)
+
+**当前四轮 · Standard 本机隔离**　同一安装 0.2.3、同一 A，单批首轮 39ms 双击，后续逐次批准，批准后关闭侧栏。四组 ID 各异，4 次 Controller，4 个后台 B，4 份逐字一致的草稿，零自动提交。A 的输入、写值、可见性和焦点事件为零。新 SW 查回四项，全部从可信历史展开。受控 Worker 原事件仅换 attemptKey 重投，零增量。官网同版已安装，登录前 0/4。[四组原始 ID](../../../artifacts/webflow-01a26b56/anchor-checks.json) · [实装原账](../../../artifacts/webflow-01a26b56/standard-anchor-example.json) · [原事件重投](../../../artifacts/webflow-01a26b56/anchor-four.json)
+
+**UI08、A03 · Developer 原事件重投**　`candidate-anchor` 开发版另起一组 K5 CFT154 隔离实装。原生侧栏 4 次单批，首轮双击 84ms。Controller 启动 4 次，创建 4 个后台 B，逐字写入和读回各 4 次，A 写入及自动发送均为 0。第 4 轮结算后由测试驱动在原 Content 重投，只更换 `attemptKey`。A03 原表的“更换 eventId”指核对系统为新诊断事件生成的 ID。投递方保留 `roundKey`，消息中无 `eventId`。诊断新记接收、解析、注册、匹配、准入，唯一 `duplicate` 的系统事件关联原请求，候选和原消息槽各有一个索引。新增任务、启动、建页、写入及发送均为 0。重建 SW 后 8 个索引一致，可信历史展开 4 条原始结果。官网 Standard 未提供这条开发诊断路径，真实重投仍待验。[四组 ID 与重投事件](../../../artifacts/webflow-01a26b56/anchor-retry-checks.json) · [原始观察](../../../artifacts/webflow-01a26b56/developer-anchor-retry-example.json) · [隔离驱动](../../../artifacts/webflow-01a26b56/anchor-retry.mjs)
+
+**UI20 和 UI22 · 受控通过**　`candidate-terminal` Developer，四个独立 CFT154 测试档安装 0.2.2。B 每例只提交一次。A 的草稿、提交、填后改字、超长拒绝四例写入 1/1/1/0，提交 0/1/0/0。填后改字使用夹具事件。超长结果在原账保存，原页面收到拒绝终态后恢复空闲。提交一例的回填引发含合法命令的回复，重建后台仍只有原 Request。下一次独立输入和点击才产生新的待批，未新增执行。本组实测限本地表单。[交付原账](../../../artifacts/webflow-01a26b56/terminal-delivery-checks.json) · [阻断循环](../../../artifacts/webflow-01a26b56/developer-terminal-delivery-send-example.json) · [超长拒绝](../../../artifacts/webflow-01a26b56/developer-terminal-delivery-oversize-example.json)
+
+**UI14 · 受控通过**　隔离实装仅丢一次页面发出的命令，诊断显示首缺可信入口接收，零原请求、零执行。另档 0.2.3 已写 B，丢失一次成功结算响应。无证据时显示 UNKNOWN，原结果已写但尚未核对时显示待核，查回同一 Result 后显示已持久化。执行 1，自动提交 0，读回后无重跑。Runner 释放后两次测试采样无法再读该宿主，独立核对侧栏与原账成功。[核验](../../../artifacts/webflow-01a26b56/phase-fault-checks.json) · [桥接缺收](../../../artifacts/webflow-01a26b56/developer-phase-loss-example-loss-verified.png) · [持久确认](../../../artifacts/webflow-01a26b56/developer-phase-ack-example-ack-restored.png)
+
+**UI24 · 受控通过**　原生侧栏 50 条诊断记录，85 次键盘操作，首中末展开、返回筛选、抽屉 Escape 焦点归还通过。320/360/380/400 CSS px（CDP 设置宽度），Chrome 原生 100%/200% 与明暗主题共 16 组，80/80 命中，横向溢出 0。可见独立档通过 AX 聚焦，向自有 CFT 进程投递系统按键，macOS 拼音候选确认“你好”。空闲与有待批任务各一次组合态 Enter，均为可信组合键 229，同一原请求仍待批，0/0。长原文与抽屉矩阵沿用同判据实装证据。[键盘核验](../../../artifacts/webflow-01a26b56/anchor-key-checks.json) · [末项](../../../artifacts/webflow-01a26b56/developer-anchor-keys-example-last-detail.png) · [拼音选词](../../../artifacts/webflow-01a26b56/developer-anchor-ime-example-ime-selected.png)
+
+**待验 9 项**　官网同一 A 的 UI05、07、08、10，实际跨设备与云端 C05、07、08、09、R07。 既有 Mac96 与 Mac24dev 双机记录使用 `312d5487`、固定表单和搜索脚本，Mac24dev 的两个 Profile 共用一台执行设备。C05 仍缺两台设备并发争领，C07、C08、C09、R07 还需专用云控环境中的换派、重配、丢 ACK 与撤权回执。原配对由原任务持有。[历史双机范围](../../../docs/framework/workstreams/cloud-control-p0-20261206-01a24737.md#312d5487-双机-t20-与真实业务四笔)
+
+**前组截止时间实装**　`candidate-clock`，Standard `b8b7d52806ec`、Developer `c62932c0235f`。两版各复核 159 个文件、46 个输入、15 项来源锁。对照上一组仅 sw.js 与 ui/tool-shell.js 改动。审批状态按原请求截止时间显示，修复轮询跨过截止时短暂退到“待核验”的问题。定向回归 368/368。[两项红例](../../../artifacts/webflow-01a26b56/clock-race-red.log) · [回归](../../../artifacts/webflow-01a26b56/clock-race-green.log) · [Standard](../../../artifacts/webflow-01a26b56/clock-checks.json) · [Developer](../../../artifacts/webflow-01a26b56/clock-developer-checks.json)
+
+**UI05–10 · 本机隔离**　四个候选逐次单批，首轮 51ms 双击，四次均在批准后关侧栏。四组 ID、四个独立 B、四次输入和读回，自动提交 0，A 在批准至结算期间输入、写值、隐藏和焦点事件均为 0。新 SW 逐笔展开四份原结果。受控重投仅改变 attemptKey，增量 0。独立第五个候选等满 600 秒，截止后 16ms 原生 Enter 未执行，33ms 首采过期、无正文，轮询和重开保持。切换两个来源后释放旧批准键，未批准任一项，分别核对拒绝与禁用。另档执行中查看激活原 B。挂起下一次成功历史响应 2422ms，实机撤权后交还，新增披露 0。[四轮与过期](../../../artifacts/webflow-01a26b56/standard-clock-example.json) · [重投](../../../artifacts/webflow-01a26b56/clock-four.json) · [切换](../../../artifacts/webflow-01a26b56/developer-clock-switch-example.json) · [查看、撤权和迟到响应](../../../artifacts/webflow-01a26b56/developer-clock-example.json)
+
+**UI13、UI21 · 隔离表单**　B 页面两条原始消息和 C 候选早于持久结果采样 2307ms。此时只有父任务，协调状态 B_CREATING。确认父结果及释放后才出现同流程 C，单独批准后共 2/1，A、C 零提交。实装采样未见 early 槽，B 提交和生成阶段面板均显示“执行中”。[父子记录](../../../artifacts/webflow-01a26b56/developer-clock-pair-example.json)
+
+**上组实装**　`candidate-view`，Standard `52089563c07f`、Developer `1080120cea70`。两版独立构建，相对 `candidate-focus` 改动 `sw.js`、`ui/tool-shell.js` 和 `agents/chatgpt-fixed-bridge.js`。补接宿主查看 B 的可信接口，单批准入后详情显示“仅批准本次”。审阅到期状态按原账投影。官网登录窗口仍为前组。定向 368/368。[红例](../../../artifacts/webflow-01a26b56/view-status-red.log) · [回归](../../../artifacts/webflow-01a26b56/view-approval-green.log)
+
+**UI09、UI23 与独立编排**　查看操作激活原 Run 目标，关闭及导航后点旧按钮明确拒绝。实装独立扩展在当前轮加入无收件，下一轮唯一命令由已审阅的 Controller 返回 count=1。关侧栏仍能接收，撤权后恢复只收新轮，停用后归零。菜单前两次未悬停，原生悬停后完成停用。独立 B/C 用例在本机表单验证父子互查，两次 Controller 启动，只有 B 表单一次提交。实测 A、C 零发送。官网未执行。[配包](../../../artifacts/webflow-01a26b56/view-developer-checks.json) · [运行中查看](../../../artifacts/webflow-01a26b56/developer-view-example.json) · [关闭](../../../artifacts/webflow-01a26b56/developer-view-closed-example.json) · [导航](../../../artifacts/webflow-01a26b56/developer-view-navigation-example.json) · [两步实装](../../../artifacts/webflow-01a26b56/developer-view-pair-example.json)
+
+**新组实装四轮 · 本机隔离**　同一临时档、同一 A、同一 0.2.3 安装。首轮 47 ms 双击单批，随后三次各一次，批准后立即关闭侧栏。4 次 Controller 执行、4 个后台 B、4 次写入和逐字读回，提交 0。A 批准至结算的输入、value 写入、可见性和焦点事件均为空。更换 SW 后四组 ID 相同，展开四条原结果。查询时驱动首次将按钮文案当作 CSS，改用原生文本按钮后读回。受控原事件重投另验。官网 0/4。[核对及四组原始 ID](../../../artifacts/webflow-01a26b56/view-standard-checks.json) · [原生实装](../../../artifacts/webflow-01a26b56/standard-view-example.json) · [受控重投](../../../artifacts/webflow-01a26b56/view-four.json)
+
+**前组实装**　`candidate-focus`，Standard `3f615744d019`、Developer `35e6d6dcae51`。临时档实装 0.2.3，两包分别验证 159 个产物、45 个输入、15 个来源锁、四个运行入口与侧栏宿主。对比 `candidate-health` 仅桥接和侧栏入口改变。官网窗口仍为 `candidate-outcome`，未开始真实四轮。[核对及原始 ID](../../../artifacts/webflow-01a26b56/review-checks.json) · [定向 303/303](../../../artifacts/webflow-01a26b56/focus-regression.log)
+
+**前组实装四轮 · 本机隔离 A 和 B**　K5 CFT154 在本机拦截文档，Standard 独立测试身份。先拒绝示例和长文，两条均 revoked。另起四轮各单击一次仅批准本次 B 拟稿并关闭侧栏。4 次 Controller 接纳与执行，同窗口 4 个独立后台页、4 次输入、逐字读回，0 次自动提交。A 前后快照均活动且为空，未逐事件核 A。原服务退出后，新后台四组 ID 一致，从记录逐一核对并展开原结果。第三、四轮同参但身份各异。实装原事件重投待验。Developer 另测 1/0，快速完成未捕获主动查看控件。展开原结果后撤销站点权限，正文和操作均清空。[原账](../../../artifacts/webflow-01a26b56/standard-focus-example.json) · [可信历史](../../../artifacts/webflow-01a26b56/standard-focus-example-history.png) · [查看与撤权](../../../artifacts/webflow-01a26b56/developer-focus-example.json)
+
+**审阅与键盘**　V2 无账号见证拒绝后保留固定入口说明，取消后移除待审批提示。长原文原生可聚焦，旧焦点逻辑误跳回关闭按钮。修复后可用 Tab 依次到原文、参数、来源、批准及拒绝。长文本 16 种原生组合共 80 个中心命中，无横溢。十分钟截止后两动作禁用，轮询后过期原因退为待核验，UI06 待补。实体输入法仍待验。[长文](../../../artifacts/webflow-01a26b56/standard-focus-example-matrix-prompt-320-dark-2.png) · [复现与期限](../../../artifacts/webflow-01a26b56/standard-proposal-example.json)
+
+**安装健康实装**　`candidate-health`，Standard `3ae75756ce56`，Developer `4a92ae728b77`。CFT154 临时档，逐包核 159 个文件、44 个输入、14 个来源锁、四个运行入口及侧栏宿主，相对上组仅 `sw.js` 摘要变化。保留的官网窗口仍是上组，真实验收尚未起组。[本组](../../../artifacts/webflow-01a26b56/health-checks.json) · [搜索收藏](../../../artifacts/webflow-01a26b56/standard-health-search-return.png) · [启停](../../../artifacts/webflow-01a26b56/standard-health.json)
+
+**UI04 修复**　独立负例构建 `8fa342edc23c` 中脚本匹配已拒绝，脚本页将冲突、错版投影成 `E_SCHEMA`。只读安装核验在进入存储错误转换前返回具体错误和版本。原声明负例重建为 `92d6636ad466`，三种状态与预览及完整消息一致，原账无待批、执行和发送。恢复正式声明后均为已绑定。UI14 已补无用户见证和安装拒绝。定向 106/106，IDB 2/2。[复现](../../../artifacts/webflow-01a26b56/developer-binding-negative.json) · [复测](../../../artifacts/webflow-01a26b56/developer-binding-retry.json) · [正式声明](../../../artifacts/webflow-01a26b56/developer-health.json) · [回归](../../../artifacts/webflow-01a26b56/binding-targets.log) · [存储](../../../artifacts/webflow-01a26b56/binding-idb-after.log)
+
+**上组实装**　`candidate-outcome`，Standard `141cf7bf80bc`，Developer `142ddb73c174`。K5 CFT 154.0.8037.92 实装逐包复核 159 个文件、42 个输入、14 项来源锁、4 个入口和侧栏宿主。0.2.3 已安装、已绑定。无界面临时档已清理。有界面 Standard 已切回官网，1 订阅、1 观察器，监听开、自动关、四账空。该组官网 0/4。Standard 同档重启后核对原安装、四入口和观察器。[本组摘要](../../../artifacts/webflow-01a26b56/outcome-checks.json) · [登录前](../../../artifacts/webflow-01a26b56/standard-outcome-user-before-login.json) · [上组](../../../artifacts/webflow-01a26b56/migration-checks.json) · [旧组](../../../artifacts/webflow-01a26b56/origin-checks.json)
+
+**同档启停与原生缩放**　UI01–02 在 K5 Developer 0.2.3 实装、隔离 A 上通过。关闭监听后整档重启，旧进程退出，bootId 和文档 ID 更新，侧栏打开前观察器为 0。重开监听后只收新轮。无目标和站点撤权均有恢复入口。UI24 四种 CSS 宽度、两种主题、Chrome 100%/200% 缩放，概览、展开的当前任务和帮助共 48 组，208 次控件中心命中，整页横向溢出 0。输入法候选回车及长参数、长列表键盘操作仍待验。[冷启与缩放](../../../artifacts/webflow-01a26b56/developer-lifecycle-02.json) · [同档热启](../../../artifacts/webflow-01a26b56/developer-lifecycle-02-restart.json) · [脱敏抽屉](../../../artifacts/webflow-01a26b56/developer-lifecycle-02-matrix-expanded-320-dark-2.png) · [单次拟稿说明](../../../artifacts/webflow-01a26b56/developer-lifecycle-02-matrix-help-320-dark-2.png)
+
+**诊断重建与撤权**　UI15–16 通过。K5 Developer 本地隔离文档，真实扩展后台重建后原三条各一次，手动刷新仍为三条，旧健康转未知。按事件 ID 搜索命中 1/3，阶段和轮次筛选 6→2→1。Chrome 站点撤权生效后返回三份仍有效的响应，剪贴板、下载、Console 均新增零次。另用同源 0.2.3 受控单批核对诊断 9→0，原许可、设置、任务及结果一致，原轮重投新增启动、建页、写入、提交均为 0。[实装重建](../../../artifacts/webflow-01a26b56/developer-diag-01.json) · [披露撤权](../../../artifacts/webflow-01a26b56/developer-diag-03.json) · [原账复核](../../../artifacts/webflow-01a26b56/diag-retention.json) · [边界 26/26](../../../artifacts/webflow-01a26b56/diag-boundary.log)
+
+**停止与提交竞争**　UI12 受控通过。原任务已停止时，页面操作可能已经提交。发现历史错误显示“已停止 · 尚未发送”后，在 `src/page-events/web-task-ingress.js` 按 Controller 的 `outcomeUncertain` 复核查询和历史。原文档已确认接收、领取前撤销且无执行见证时显示尚未执行。未知回执仍只允许核对原请求。`projects/webflow/tests/chatgpt-background-ingress.test.mjs` 新增两例由失败转通过，定向 333/333。原 Runner、脚本 Worker、独立表单四例的启动/发送依次为 0/0、1/0、1/1、1/1。组件读回依次为尚未执行、已停止、结果未知、结果未知。[复现](../../../artifacts/webflow-01a26b56/migration-stop-worker.json) · [复测](../../../artifacts/webflow-01a26b56/outcome-stop-worker.json) · [组件对照](../../../artifacts/webflow-01a26b56/outcome-markup.json) · [回归](../../../artifacts/webflow-01a26b56/outcome-suite.log)
+
+**同候选受控四轮**　`candidate-focus` 的 55 个同源输入，Node 本地隔离 A 和合成审阅手势，四轮各自一次批准，执行期间侧栏计数为 0。4 套原始 ID、4 个后台 B、4 次逐字写入与读回，A 写入和自动提交均为 0。第四轮只换 attemptKey，重复命中唯一原请求，新增启动、建页、写入与提交都为 0。后台服务重建后四组可查，第三、四轮参数摘要相同且身份独立。上组 0.2.2 回填四例及 0.2.3 的 B→C 同候选复测通过，真实侧栏联动待验。[四轮及重投](../../../artifacts/webflow-01a26b56/focus-four.json) · [受控输入](../../../artifacts/webflow-01a26b56/focus-offline-inputs.json)
+
+**回归范围**　迁移及回填竞争修订后 597/597，另测并发解冻 2/2。扣额前失效保留余额，扣后移交沿用原扣额。无关标签页导航不撤销本次单批。[本组回归](../../../artifacts/webflow-01a26b56/migration-suite.log) · [解冻](../../../artifacts/webflow-01a26b56/migration-race.log) · [来源核对](../../../artifacts/webflow-01a26b56/migration-provenance.log)　D02 修订后定向 447/447，补充 108/108。固定来源 50/51，AI Proxy 英文资源仍为原有 `0255ce07` 与 `9e95832b` 差异。此前跨来源与四轮拟稿 308/308，本机云控七组 130/130。[定向](../../../artifacts/webflow-01a26b56/budget-chain2.log) · [补充](../../../artifacts/webflow-01a26b56/budget-more.log) · [来源](../../../artifacts/webflow-01a26b56/budget-provenance.log) · [前组](../../../artifacts/webflow-01a26b56/origin-gate.log) · [云控](../../../artifacts/webflow-01a26b56/check2-suite-final.log)
+
+**账号与重投**　两个受控账号同名候选各完成一次，异账号查询与未知请求的响应一致。历史、诊断和旧凭证在切换后失效，切回可查。单侧及两索引丢失时，精确原请求可恢复索引；异主、换参及改回同文的旧修订继续冻结。批次间引入已完成原行时修订 2→3，旧扫描重查命中，新增 0/0。原文、转义 JSON、补默认三组 4095/4096/4097 与 prompt 2999/3000/3001 已逐项核对。[账号](../../../artifacts/webflow-01a26b56/fix1-a06-owner-account-verified.log) · [补索引](../../../artifacts/webflow-01a26b56/r02-pair-limits.log) · [竞争](../../../artifacts/webflow-01a26b56/scan-race-limits.log) · [参数回归](../../../artifacts/webflow-01a26b56/r06-joined.log) 两个 V1 站点分别获权后，旧原行只比候选 ID 导致后到来源误报重投。Gate 已按消费者和来源核对，原消息槽仍跨消费者防重。同名搜索 2/2，同源重投和跨域读写均无新增。[复现](../../../artifacts/webflow-01a26b56/audit1-red-a06-v1.log) · [复验](../../../artifacts/webflow-01a26b56/audit1-green-a06-origin.log) 双站另用独立 V1 包，各写入和读回一次，业务 2/0，安装试跑另计 1/0。[两站只写读回](../../../artifacts/webflow-01a26b56/audit1-readback-a06.log) A10、R01 旧行无归属时持久冻结。只用同主已消费原许可原子补索引，旧水位、错源、错代次、错键和异主均无新增。独立新文档轮次持水位完成一次 0.2.3 拟稿，旧行仍冻结。[水位](../../../artifacts/webflow-01a26b56/a10a-check-86b30d15-1.log) · [异主与回滚](../../../artifacts/webflow-01a26b56/a10d-epoch.log)
+
+**独立订阅与预览**　Developer 实装两份随机 Fact 声明。同一文档先后为 1/1、2/1、3/1，关闭 Web Flow 后 2/1，同档重启后依次停用，两包从 2/1 到 1/1 再到 0/0。正式解析预览命中 0.2.3，非法 JSON 拒绝；开发模拟页 9 个预览状态均无 POST，改稿清旧预览，回解一致，重复键定位第 10 行。[实装](../../../artifacts/webflow-01a26b56/developer-limits.json) · [重启](../../../artifacts/webflow-01a26b56/developer-limits-restart.json) · [开发页面](../../../artifacts/webflow-01a26b56/ego-ui17-limits.json) UI19 四会话重建后原票据和会话失效，测试身份读业务记录、跨域访问或借用许可均拒绝。业务安装、授权和结果原账逐值一致，正式与恢复新增 0/0。[重建隔离](../../../artifacts/webflow-01a26b56/origin-isolation19.log) E+03 离线切换适配版本、重载同一受审实现，旧流式 0/0，新独立轮 1/0。[迟到旧租约](../../../artifacts/webflow-01a26b56/eplus3-reload-2.log)
+
+**受控回填与云控**　0.2.2 写入、读回、提交、回执分别入原账。四个中断点恢复新增写入与发送均为零；原修订连续的正例仅首次提交一次。换宿主后迟到 ACK 保持 unknown。Provider 已记许可且本机未启动时，修复重复 E_PERMIT，保留原拒绝。补报、过租、重配、撤权和双客户端在本机验证，跨设备另验。[迟到 ACK](../../../artifacts/webflow-01a26b56/fix0-final-sent-new-9641f627.log) · [连续修订](../../../artifacts/webflow-01a26b56/fix0-final-positive-same-00774645.log) · [本机云控](../../../artifacts/webflow-01a26b56/fix2-verification.log) 0.3.0 准备和提交七组重建均新增 0/0。0.2.2 回填产生的新命令在重启前后均拦截。旧组在原提交 ID 未绑定时误拦新轮。[两阶段核对](../../../artifacts/webflow-01a26b56/last2-verification.log) · [防循环](../../../artifacts/webflow-01a26b56/d5-restored.log) · [未绑 ID](../../../artifacts/webflow-01a26b56/audit0-Dplus06-74adaa0f.log) D+06、R11 本机受控五例。0.2.2 提交后挂起回填 ACK，重建后改用 0.2.3。原交付保持未知。新消息对与用户编辑、点击见证一致时另批新轮 1/0，中途加入 X 本轮零回调。被动历史、无编辑同文及撤权后旧租约全部 0/0。观察器峰值一，原记录单列，运行槽不计入 Controller 次数。[全账](../../../artifacts/webflow-01a26b56/migration-domain-fresh-384e0ee0-0.log) · [中途加入](../../../artifacts/webflow-01a26b56/migration-domain-join-a8a8c01f-6.log) · [原同文](../../../artifacts/webflow-01a26b56/migration-domain-no-edit-aca3a09f-a.log) · [撤权迟到](../../../artifacts/webflow-01a26b56/migration-domain-stale-2296b286-c.log)
+
+**受控发送边界**　提交前丢失末尾 LF 或模拟人工改稿时，原脚本以 `E_CHAT_SEND_PREFLIGHT` 停止。拟稿期间在 Controller 操作入口尝试 Enter，收到 `E_OPERATION_UNSUPPORTED`，三例均 1/0。点击前、点击后回执返回前中断分别为 1/0、1/1，恢复后新增 0/0。[尾换行](../../../artifacts/webflow-01a26b56/b02-lf-strip.log) · [人工改稿](../../../artifacts/webflow-01a26b56/b02-before-send.log) · [Enter](../../../artifacts/webflow-01a26b56/b03-key.log) · [中断](../../../artifacts/webflow-01a26b56/p2-d04-restart-final.log)
+
+**上组实装与截图**　K5 CFT 154.0.8037.92 实装 Standard `0e5dfe816015` 和 Developer `d65ae97ae405`。每包 159 文件，33 个相关源码输入与当时工作区一致。实读 Worker、ToolShell、Bridge 和 Manifest 摘要均命中。两版脚本页展开“核对安装与任务授权”可见 chatgpt.conversation.create 0.2.3 已绑定，核对后帮助可见单批，关闭抽屉焦点返回原按钮。两版冷启、安装、帮助与权限观察各自记录。[构建摘要](../../../artifacts/webflow-01a26b56/packages-handoff.json) · [实装核对](../../../artifacts/webflow-01a26b56/handoff-checks.json) · [Standard 脱敏截图](../../../artifacts/webflow-01a26b56/standard-handoff-ui-verified-bindings.png) · [Developer 脱敏截图](../../../artifacts/webflow-01a26b56/developer-handoff-ui-bindings.png)
+
+**首轮请求**　用户核准 A 来源、站点就绪、0.2.3 安装、监听开启、自动运行关闭且无持续许可后复制下文。只有侧栏的原请求完整显示拟稿动作与参数时才点“仅批准本次 B 拟稿”。每轮重新生成候选。
+
+~~~text
+请只回复一个语言标记为 opendesk-task 的代码块，不加解释。把下方 candidateId 的占位值换成 wf- 加一个全新的 UUID v4。其余字段和内容逐字保留，包括 JSON 换行转义、连续两个空格和布尔值。
+{"protocol":"webflow.task.intent.v2","candidateId":"wf-<全新UUID>","taskId":"chatgpt.conversation.create","args":{"prompt":"请核对这两行。\n\n第二行保留  两个空格 🌱","send":false},"returnMode":"none"}
+~~~
+
+### 2026-12-12 生产包续验 · 01a26a86
+
+用户已确认实施。[UI01–UI24 续卷](../evidence/webflow-ui-20261212-01a26a86.json) 继承[前卷](../evidence/webflow-ui-20261212-01a26a37.json)并逐项追加 followUp。各行实际次数按记录环境统计。[写入分工](../../../docs/framework/workstreams/webflow-ui-20261212-01a26a86.md)
+
+在 Chrome for Testing 154.0.8037.92 的专属静态 development 档复核安装，0.2.3 已启用。官网仍显示登录，原文档 Content 与 Observer 就绪，siteReady=false。真实 A 轮次 0/4，批准、B、A 写入和自动发送均 0。首缺可核验账号和本轮官方双消息。[只读核验](../../../artifacts/webflow-01a26a86/official-checked.json) · [上次登录现场](../../../artifacts/webflow-01a26a37-PYPHai/standard-login.png)
+
+对 candidate-current/dist/ 下两个 production 包重新计算文件摘要，与原构建记录一致。Standard 为 109b4cb0，Developer 为 f2ea1b82。[Standard 构建](../../../artifacts/webflow-01a26a37-PYPHai/production-standard.log) · [Developer 构建](../../../artifacts/webflow-01a26a37-PYPHai/production-developer.log)
+
+- UI01、UI02 在 Developer 关闭监听，同档重启，旧进程已退。开侧栏前订阅和观察器均 0，恢复后同文档各 1，执行/发送 0/0。[重启前](../../../artifacts/webflow-01a26a37-PYPHai/developer-boot.json) · [重启后](../../../artifacts/webflow-01a26a37-PYPHai/developer-boot-restart.json) · [停用现场](../../../artifacts/webflow-01a26a37-PYPHai/developer-boot-restart-off-after-restart.png) · [恢复现场](../../../artifacts/webflow-01a26a37-PYPHai/developer-boot-restart-restored.png)
+- UI03、UI17、UI19 在 Developer 从扩展进入 Web Flow，产品五个页签、工具四页。脚本页打开帮助，关闭后回到脚本和原按钮。预览只走解析与匹配，注入返回 E_WEB_TASK_SCHEMA，直达开发页 ERR_FILE_NOT_FOUND，前后执行、结果、测试标记均 0。[导航](../../../artifacts/webflow-01a26a37-PYPHai/developer-release.json) · [焦点](../../../artifacts/webflow-01a26a37-PYPHai/developer-release-after-help.png) · [边界记录](../../../artifacts/webflow-01a26a37-PYPHai/developer-release-boundary.json) · [直达现场](../../../artifacts/webflow-01a26a37-PYPHai/developer-boot-restart-direct.png)
+
+设计评审历史最低分为 96/100。当前候选实机评分待验。
+
+### 2026-12-12 续接实施 · 01a26a37
+
+用户已确认实施。当前可安装指定版本、搜索收藏、独立开关消息监听、从 Developer 诊断预览 V2。原工作树基线为 main `341a2f900`。历史设计评分最低 96/100 单列。[逐项前置、操作、预期、失败判据、计数、四组原引用、候选身份及证据索引](../evidence/webflow-ui-20261212-01a26a37.json)
+
+**官网首阻**　上海时间 21:33，独占 Standard 测试窗口已安装 `chatgpt.conversation.create@0.2.3`。官网 HTTP 200，显示登录，输入框不可用，`siteReady=false`。首缺可核验账号、会话、本轮提交与官方双消息。真实 A 已发起 0/4，批准、创建 B、A 写入和自动发送均为 0，真实重投待验。[登录现场](../../../artifacts/webflow-01a26a37-PYPHai/standard-login.png) · [实际就绪记录](../../../artifacts/webflow-01a26a37-PYPHai/standard.json)
+
+**下一步**　用户在该 Google Chrome for Testing 的 ChatGPT 窗口登录后，先核对同一安装、站点就绪和账号。用户在同一 A 分四轮提交，前两轮不同多行文本，后两轮相同参数且候选 ID 各异。每轮保持 `send=false` 和 `returnMode=none`，逐次核对只批一次、同窗后台新标签、草稿读回、原账及 A 焦点，再重投末轮。真实自动发送及回填另需授权。
+
+**开发候选**　独立静态 development，Chrome for Testing 154.0.8037.92。Standard 实机使用 13755d88，Developer 先后使用 8a5e9e9a、96daf152、c3557496、868da5a2。最新 Standard 03a1de42 和 Developer 16ad18a7 已构建，包含云控更新，实机记录对应各自操作时的包。完整摘要和时间见索引。[Standard 构建](../../../artifacts/webflow-01a26a37-PYPHai/current-standard.log) · [Developer 构建](../../../artifacts/webflow-01a26a37-PYPHai/current-developer.log)
+
+#### 本轮 UI01–UI24 实测
+
+表中执行/发送次数按各行环境计算。夹具、受控站点和 Node 原记录见日志，缺截图项仅有对应的数据证据。
+
+| 编号 | 状态 | 实测与缺证 | 证据 |
+|---|---|---|---|
+| UI01 | 部分通过 | 实机启用 1.1.6，Foundation、Content 和 Observer 已就绪。登录后热启动待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/standard.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/standard-overview.png) |
+| UI02 | 部分通过 | 实机关闭后刷新仍停用，恢复后只挂一个 Observer。真实撤销站点权限后的新轮次待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/standard.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/standard-switch.png) |
+| UI03 | 部分通过 | 标准版三页，三次开发接口均拒绝且无数据。开发版四页。production 静态包直达与注入待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/standard-navigation.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/standard-overview.png) |
+| UI04 | 部分通过 | 实机安装 0.2.3，搜索和收藏跨页保留。冲突、越权和版本错误有模块证据，实机逐态待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/standard-review.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/standard-review.png) |
+| UI05 | 部分通过 | 组件和调试页核多行、空格、来源与待批标识。官网待批卡待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/four-rounds.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/pending.png) |
+| UI06 | 部分通过 | 组件核切换来源、双击和到期拒绝。实机拒绝与截止竞争待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/checks-final.log) |
+| UI07 | 部分通过 | 夹具首轮 1/0，原文逐字读回。真实焦点、关闭侧栏与 B 留存待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/four-rounds.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/pending.png) |
+| UI08 | 部分通过 | 夹具累计 4/0，四组引用互异，重投新增 0/0。真实四轮待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/four-rounds.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/receipt.png) |
+| UI09 | 部分通过 | 模块只激活原受控标签，导航和失权拒绝。实机待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/checks-final.log) |
+| UI10 | 部分通过 | 夹具历史 1→4，模块拒绝失权回读。实际重启、撤权和迟到响应待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/four-rounds.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/replay.png) |
+| UI11 | 部分通过 | 已验证单批无继承与范围撤权。持续授权的实机命中待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/standard.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/standard-bindings.png) |
+| UI12 | 受控通过 | 领取前、停止先胜、提交先胜、撤权丢回执依次 0/0、1/0、1/1、1/1，后两项效果未知。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/stop.log) |
+| UI13 | 受控通过 | B 1/1，双消息、结果和释放可核，A 零写。真实发送另需授权。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/controlled.log) |
+| UI14 | 部分通过 | 组件区分首缺证和首拒绝，回调未知可与结果已存同时呈现。实机故障注入待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/diagnostic-snapshot.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/diag.png) |
+| UI15 | 部分通过 | 持久诊断重建 3→3，检查容量、超龄、披露与存储降级。实机断电待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/checks-final.log) |
+| UI16 | 部分通过 | 初版清空确认缺少 Host 转发，修复后实机取消和确认正常。非空日志、系统导出竞态待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/developer.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/developer-clear-failed.png) |
+| UI17 | 通过 | 开发版实机完整参数匹配百度 1.1.6，缺参数在匹配阶段拒绝，坏 JSON 在解析阶段拒绝。编辑即清空旧结果。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/developer-final.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/developer-final-preview-match.png) |
+| UI18 | 隔离通过 | 本地两段生成中 0，最终一次模拟准入，六负例执行 0。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/preview-stream.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/stream.png) |
+| UI19 | 部分通过 | 四次中断执行 0/1/1/1，发送及恢复新增均 0。物理断电和正式域互访待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/restart.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/before-persist.png) |
+| UI20 | 受控通过 | 四例 B 各发 1，A 分别发 0/1/0/0。草稿已读回，改稿后保留，未授权超限拒写。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/controlled-readback.log) |
+| UI21 | 受控通过 | B 提交一次，C 独立批准后仅拟稿，同一流程两组原账，累计 2/1，A 零写。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/edge.log) |
+| UI22 | 受控通过 | 回填产生的命令被 E_WORKFLOW_FEEDBACK 拒绝。另测重启与换会话，新增 0/0。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/controlled-readback.log) |
+| UI23 | 部分通过 | 实机订阅 2→1→0，观察器 1→1→0。中途加入水位与唯一消费在模块验证。官网提交和撤权待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/developer-counts.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/developer-counts-review-x.png) |
+| UI24 | 部分通过 | 真实面板四宽度和明暗、CDP 页面比例、键盘与中文合成已核。物理缩放、输入法候选和长列表待验。 | [原记录](../../../artifacts/webflow-01a26a37-PYPHai/standard-widths.json) · [截图](../../../artifacts/webflow-01a26a37-PYPHai/standard-light320.png) |
+
+**关键操作**　调试页模拟窗口 7 内 B 5–8 分别写一次，四次读回准确，第三、四轮同参不同候选。第四条重投回原请求。四个重启点中仅最后一个具备已持久化读回证据。[四轮原记录](../../../artifacts/webflow-01a26a37-PYPHai/four-rounds.json) · [重投](../../../artifacts/webflow-01a26a37-PYPHai/replay.png) · [读回未存](../../../artifacts/webflow-01a26a37-PYPHai/before-persist.png) · [读回已存](../../../artifacts/webflow-01a26a37-PYPHai/after-persist.png) · [确认修复后](../../../artifacts/webflow-01a26a37-PYPHai/developer-fixed-confirm.png) · [解析拒绝](../../../artifacts/webflow-01a26a37-PYPHai/developer-final-preview-error.png) · [停用 X](../../../artifacts/webflow-01a26a37-PYPHai/developer-counts-x-off.png)
+
+**生产接线**　沿用原 SW、订阅租约、Gate、Runner、Authority 和 Controller。按真实安装、逻辑 ID、版本、代次与 Schema 匹配。新 ChatGPT 调用显式指定发送与回填，历史四字段按原语义核对。受审 B→C 在原账事务核父双消息、账号、正文、结果与释放，C 单独批准。X 仅接收当前文档完成事实。订阅表的多消费者持久事实幂等与只读查询有模块证据，官网原记录的跨消费者读取仍待验。[受控回执](../../../artifacts/webflow-01a26a37-PYPHai/controlled-readback.log) · [流程原账](../../../artifacts/webflow-01a26a37-PYPHai/edge.log) · [共享观察](../../../artifacts/webflow-01a26a37-PYPHai/subscriptions.json)
+
+**云控**　同一个 job 只有旧派发未签发、未启动、无效果且由管理员明确封闭，才能在原绑定和有效租约内递增代次。两个本地 Provider 同一 PostgreSQL 17.11 竞争换派，1 个赢家、1 个执行槽，旧尝试不能领取许可。换代后的客户端按原声明和封闭历史复核。过租、未知效果、改参数、丢回执均沿用原账保护。真实多设备网络、真实网页已发后断联与远端部署待验。[PostgreSQL 24/24](../../../artifacts/webflow-01a26a37-PYPHai/pg-current.log) · [云控最终 108/108](../../../artifacts/webflow-01a26a37-PYPHai/cloud-advance.log) · [回执补报](../../../artifacts/webflow-01a26a37-PYPHai/cloud.log)
+
+**验证与范围**　最新定向 Node 621/621，通过组有重叠。确认转发 2/2。侧栏视图扩展检查 19/23，另四项在修复前已失败，涉及两处 chrome 测试全局和两处 SSR 审阅及预览结构。[定向日志](../../../artifacts/webflow-01a26a37-PYPHai/current-tests.log) · [修前](../../../artifacts/webflow-01a26a37-PYPHai/confirm-before.log) · [修后](../../../artifacts/webflow-01a26a37-PYPHai/confirm-after.log) · [视图日志](../../../artifacts/webflow-01a26a37-PYPHai/view-full.log) · [本轮文件归属](../../../docs/framework/workstreams/webflow-ui-20261212-01a26a37.md)
+
+### 上次实施记录 · 01a269ba
+
+**2026-12-12 实施更新 · 部分完成**　用户已确认实施。基线为 main `341a2f900` 加本工作树增量。设计评审取最低 96/100。定向 Node 测试 1,507 项通过，失败、跳过、取消均为 0。Standard 与 Developer 的 development 独立构建均通过。实机验收仍有阻塞。[构建身份、测试命令、四轮原引用与恢复记录](../evidence/webflow-ui-20261212-01a269ba.json)
+
+**首个确定阻断**　Chrome for Testing 154.0.8037.92 两个独立临时 Profile 在关闭侧栏时均已注册并启用 WebFlow 1.1.6，有站点权限，Content 与 Observer 已挂载。全局 bootstrap 为 `pending`。两版均 `siteReady=false`，Developer 官网首页返回 HTTP 403 验证页，缺可用输入框。临时实例与 Profile 均已释放。
+
+**首个缺证**　需可操作的原 A 会话、可核对的账号、本轮提交及其官方用户和助手消息 ID。5 个已登记的登录测试 Profile 均有其他 owner。恢复条件为可独占的验收窗口、用户完成官网验证，核对同一候选和脚本安装后由用户发起四轮。官网自动发送与真实回填另需明确许可。
+
+### 开发调试与复验
+
+在仓库根目录执行 `node projects/webflow/dev/server.mjs`，打开终端打印的本地地址。测试会话有效 15 分钟，每次拟稿票有效 120 秒。正式 Developer 的解析预览沿用原诊断入口。
+
+1. 按「多行草稿」「多行草稿乙」「风险清单」「同参新任务」依次操作。每轮点「校验并预览」，核对生成的 V2 JSON、空格和换行，再点「发送模拟」。此时只到模拟准入。点一次「仅批准本次夹具拟稿」，展开回执核对四种 ID。最后选「重投」重新预览和模拟，核原请求与批准按钮状态。
+2. 「流式改稿」可观察两次生成中和一次终稿。负例在 JSON 或原始回复格式点「注入负例」。选任一「夹具重启时点」后重新校验、模拟和单次批准。中断会使原会话失效，刷新开始下一例。
+3. `node projects/webflow/tests/auto-trigger-ui-server.mjs --diagnostics` 提供侧栏组件和模拟数据。进入「诊断 → 阶段、时间线与回执」筛选阶段。另用 `node projects/webflow/tests/webflow-ui-server.mjs` 核脚本搜索和收藏。各服务只监听本地，按 Ctrl+C 停止。
+
+### UI01–UI24 本轮记录
+
+下表对应下方原验收条件。执行和发送次数限于所在证据层。实机未触达的步骤保留待验。
+
+| 编号 | 已核对的行为 | 仍缺的证据或实现 |
+|---|---|---|
+| UI01、02 | 两版关闭侧栏启动及观察器挂载有实机证据。组件切换监听时自动仍关闭。模块覆盖关闭缓存、撤权和重建水位 | 旧配置热启、实机停用与恢复后仅处理新轮次 |
+| UI03、04 | 组件核两版导航和开发访问边界。沙箱搜索「百度」、空格收藏、切记录再回脚本，搜索与收藏保留，模拟派发 0。模块核安装冲突 | 两版原生侧栏直达测试、无效绑定各状态和完整绑定管理 |
+| UI05、06 | 可信组件核来源、原文、安装、过期、切换和双击。夹具审批前零运行，原页面自行审批被拒 | 真实 A 的待批卡与两来源切换、拒绝和截止竞争 |
+| UI07、08 | 同一个离线 A、安装、账本和模拟窗口。四轮单批，B 5–8 各写一次，逐字读回，四组独立 job/request/run/result，历史 1→4，A 零写，执行 4、发送 0。重投指回第四条，新增 0 | 真实同窗四个后台标签、焦点、草稿留存与关侧栏后的原记录 |
+| UI09、10 | 模块核原目标和失权清除。夹具逐轮通过原历史查已存结果及释放，重启后归属待核时隐藏正文 | 真实目标激活、导航失效、SW 重启与撤权迟到响应 |
+| UI11–13 | 模块覆盖一次许可、持续授权、撤销、停止及未知态恢复。夹具拒绝重复审批、重投 | 持续授权真实命中、提交竞争、真实的提交与直接回复阶段。受控 true + none 全链待验 |
+| UI14–16 | 组件观察到首缺证为回调 UNKNOWN 且结果已存，切换持久 Result、脚本匹配和全部阶段。自动化核首拒绝、重建 3→3、超龄、容量、故障降级与失权清除 | 原生面板重开、系统复制下载及 Console 与撤权竞争 |
+| UI17、18 | 开发页 10 个预设。YAML 和 JSON 回解、编辑失效、真实流式 DOM、共用 discovery、测试路由和模拟准入。半段候选 0，终稿准入 1，普通、引用、双围栏、重复键、错类型和未知脚本止于对应阶段。模拟执行和外发 0 | 正式 Developer 原生预览入口与测试域隔离的实机互访 |
+| UI19 | 四个独立夹具会话在启动前、未读回、读回未存、已存后冻结传输并重建宿主。执行与写入各为 0、1、1、1，发送和恢复新增均 0。启动前由测试域显式撤销，最后一项凭原 Authority 解码确认读回。旧会话失效 | 真实断电、正式域和独立测试 Profile 的双向隔离。跨会话 B 归属未证时历史面板正文不可用 |
+| UI20 | 沿用 0.2.2 回填、人工改稿、上限和原回执模块回归 | 受控 B 提交和四种 A 交付的目标侧计数 |
+| UI21、22 | 协调器模块核排他领取、缺执行器零建页、父结果 valueWire、同实例续步独立许可、停止先胜和回填来源阻断 | SW 当前只接 onStartup。需受审流程、原 Gate 同事务子步准入、生产入队与结算、真实 B 双消息和跨重启防循环 |
+| UI23 | 注册表模块核两方 2→1→0、单观察器 1→1→0、唯一消费、事实幂等与只读查询。实际文档租约已接 WebFlow | 独立扩展 X 按安装声明接入及实机共享，云控仅本机模块回归，待云端原子账和多设备核验 |
+| UI24 | 组件 320/360/380/400 CSS px × 明暗 × CSS zoom 1/2 共 16 组，文档和抽屉横向溢出 0，按钮右越界 0。核 Space、方向键、Home/End、Escape 与焦点归还 | 原生侧栏物理缩放、真实输入法、长列表与遮挡。共享环境曾有阅读目录浮层 |
+
+### 本轮写入范围
+
+- 浏览器框架沿用原入口、账本、Controller 及安装器。公开沙箱无法证明真实消息、文档代次或审批手势。联调复现一次拟稿发往旧桥接协议，改由原 Web Task 通道发送。通用订阅和诊断读取分别核安装、权限与原来源。
+- `src/page-events/` 的 document-subscriptions、subscription-registry、chatgpt-runtime、web-task-contract、web-task-ingress，`src/entrypoints/chatgpt-fixed-bridge.js`，`src/native-agent/` 的 chatgpt-background-adapter、chatgpt-bridge-trigger-gate、chatgpt-fixed-bridge-host、webflow-v2-entry、workspace-chatgpt-core、workspace-chatgpt，`src/ui/tool-shell.js`，`src/cloud-control/service.js` 和 `scripts/bundle-provenance.mjs` 对应源码校验值。
+- WebFlow 的 `trusted/` 下 AutoSettings、CurrentTask、Diagnostics、RuntimePanel、useDiagnostics、host.css、chatgpt-bridge-page、chatgpt-trigger-diagnostics、core-runtime-health、workflow-coordinator，`src/task-intent-editor.js`，`dev/` 下 index.html、page.js、simulation.js、server.mjs，本执行计划及本轮脱敏证据。
+- 项目测试涉及 auto-host、auto-settings-ui、auto-trigger-ui-server、chatgpt-background-ingress、chatgpt-invocation-gate、controlled-draft-runtime、controlled-draft-restart、fixtures/controlled-draft、dev-simulation、diagnostic-controller-fixture、diagnostic-ledger、diagnostic-recovery、diagnostic-reply-reader、listener-events、sidebar-bridge、task-v2-live-ledger、workflow-coordinator。公共回归涉及 tests/environment 下 chatgpt-independent-task-intent、page-subscription-registry 和 tests/cloud-control 下 result-revocation-r14。
+
+### 原设计确认记录
+
+**当前阶段为设计确认。** [三方架构、字段、调用样例和恢复规则](product-contract.zh-CN.md#webflow-三方架构与调用合同2026-12-12)。OD-AI-WORKFLOW-BRIDGE 当前仅保存两份文档，保留以下历史执行卡。上次源码观察为 main `341a2f900`。本候选的代码实施、模块测试、真实侧栏、官网、云端多设备均为 **NOT_TESTED**。用户确认实施后按下表推进。新任务先只读核当前源码、工作树及并行归属，盘点已有证据。
+
+### 功能完成的顺序和证据
+
+| 次序 | 从用户操作出发 | 完成证据 |
+|---|---|---|
+| 1. F1–F3 注册与就绪 | 启动 Browser，不开侧栏，打开已授权 A，提交全新一轮 | 同一 boot 的应用注册、启停缓存、Foundation、Content、Observer、见证及唯一消费者实据。用干净环境与旧设置分别核对 |
+| 2. F4–F5 最小闭环 | 在同一真实安装上先后给出两条不同的多行 prompt，再给两条相同参数的新调用。每轮仅批准拟稿，关闭侧栏再查 | UI05–UI10。四个独立 job、原请求、运行、结果与原样草稿，A 零写、B 零发送；重投新增零。首拒绝或首缺证能定位 |
+| 3. 背景和诊断 | 断开与恢复原 SW，依次撤权和关闭；从诊断追查丢失阶段 | 导航、权限和审批不会串任务。重建后可查有权历史，清诊断不清账。三种模拟边界可观察 |
+| 4. 受控动作与编排 | 先在隔离夹具核授权发送、A 回填、B 接 C 及故障恢复 | 逐个核提交、回复、持久化、资源、交付和原身份恢复。官网发送及写回须另有明确授权才能进行 |
+| 5. 复用与发布前验证 | 独立扩展 X、新脚本、旧消息、云控重投及两种 Edition | 独立安装和声明即可接入。原消费者无回归，实机与云端证据按实际取得范围单列。未验证项不标通过 |
+
+### 真实入口与待补差距
+
+| 文件与可定位入口 | 已有依据 | 需要补证或完善 |
+|---|---|---|
+| [chatgpt-bridge-page.js](../trusted/chatgpt-bridge-page.js) → [sw.js](../../../src/sw.js) → [web-task-ingress.js](../../../src/page-events/web-task-ingress.js) 的 handleChatGPT | 固定桥接、DOM 观察、来源与原领取链 | 共享租约、水位、受控来源证明、关闭侧栏和真实重启 |
+| [site-profiles.js](../../../src/page-events/site-profiles.js) 与 [chatgpt-background-adapter.js](../../../src/native-agent/chatgpt-background-adapter.js) | 站点、适配器、候选与安装匹配 | 注册冲突、唯一 owner、独立扩展实证，避免把业务分支写进通用宿主 |
+| [task-intent-contract.js](../src/task-intent-contract.js) 与 [contract.js](../../../src/platform/tasks/contract.js) | JSON V1/V2、installedKey、taskScriptId、validateManifestTaskParams | 无版本表单和单向转换、规范值回解校验，保留历史缺省与安装政策 |
+| [Gate](../../../src/native-agent/chatgpt-bridge-trigger-gate.js)、[RunHost](../../../src/run-host.js)、[脚本包](../../../task-packs/chatgpt.conversation.create/README.md) | 请求及重放保护、claim 取 scope.args、paramsWire、原 Authority 和持久结果 | 双索引、逐动作复验、实际安装与参数逐字核对；结果格式按[回填适配](../trusted/chatgpt-result-adapter.js)和[结果定义](../src/chatgpt-conversation-result.js)的交集 |
+| [workflow-coordinator.js](../trusted/workflow-coordinator.js) 与 [installed-result.js](../../../task-packs/chatgpt.conversation.create/contracts/installed-result.js) | SW 接线查见 onStartup。队列、恢复及部分 outcome.value 读取已有代码 | 入队、结算和释放生产接线待核。复查旧推演的双领取、缺依赖却记建页、同实例子步被拒。统一按原 valueWire 核真父证据 |
+| [cloud-control/service.js](../../../src/cloud-control/service.js) | assignmentIdentity、next、绑定和原回报路径 | 验证业务域、跨派发排他、撤权与补报，需要云端原子账及多设备实证 |
+| [AutoSettings](../trusted/AutoSettings.tsx)、[CurrentTask](../trusted/CurrentTask.tsx)、[Diagnostics](../trusted/Diagnostics.tsx)、[诊断服务](../trusted/chatgpt-trigger-diagnostics.js) | 主导航、授权抽屉、诊断和解析预览 | 核版本隔离、上游模拟和历史投影。此前推演出现持久层 3 条、重建后面板 0 条，按 UI15 复核，未在本候选实测 |
+
+### 共用测试条件
+
+- 预设受信来源 A、独立受控执行页 B、可选后继 C，应用启用、站点有权限，安装已核的 `chatgpt.conversation.create@0.2.3`，无持续授权，原 A 有可核焦点及输入基线。默认用产品合同多行例，`send=false`、显式 `none`。正例通过原可信入口仅批准一次；需回填的正例切换到明确支持的 0.2.2 和对应许可。拒绝例在标明的环节注入差异。
+- `执行/发送` 计 Controller 业务实际启动次数和自动向网页提交次数，含 B、A、C，不计人为发起的 A 消息。`+0` 表示相对原记录无新增。拟稿另计建页、写入和逐字读回。用原账与 Authority 关联原身份，用独立目标观察核实际动作，丢 ACK 时也按目标计。模拟单列测试域和正式域。所有表中事件名表示要核对的语义，落地时映射真实事件名。
+- 按动作显式覆盖默认值。C07、C09 使用原云控已许可的一次发送。D02、D04、D06–D09 中 B 已批 true + none，C 仅在满足条件并另批后 false + none。D10 为已受审 0.2.2 的 B true 与 A send。所有发送故障变体须先具备相应受控许可。
+- 每项保存候选版本、构建/安装身份、环境、入口与操作、前后状态、原关联引用、次数和首拒绝或缺证，证据按最小权限脱敏。任一参数、次数、状态、日志或来源不符即失败。缺证记未验证，UNKNOWN 有证可核时可判定该故障用例符合预期，业务效果仍记未知。
+- 证据分静态核对、组件/预览、隔离 DOM、受控脚本、真实扩展与侧栏、真实站点和云端。不同候选、环境和层级分别记录。实施确认后遵循项目默认 ego(lite) 入口与既有专项环境合同。共享 Profile 的 TaskSpace 无法提供 Profile 隔离，需隔离的测试仅在可证隔离环境执行。
+
+### 关键 UI 条件
+
+以下均为验收设计，按真实路径验证。每一行的观察项及共用计数均为必查条件。
+
+| 编号 | 前置与用户操作 | 预期 UI 与目标状态 | 执行/发送 | 日志与明确失败判据 |
+|---|---|---|---|---|
+| UI01 | 清洁环境冷启、旧环境热启，关侧栏先打开 A，再打开概览 | 逐层显示实际注册、Foundation、目标、Content 与 Observer。缓存关闭重启仍关闭 | 0/0 | boot 与文档代次匹配。仅凭随包或脚本目录显示就绪失败 |
+| UI02 | 无目标、缺站点权限、主动关闭监听，依次恢复 | 显示无目标、缺权限、已停用和可用下一步，恢复后从新一轮开始 | 0/0 | 观察器计数 0→1；旧消息触发或无页显示正常失败 |
+| UI03 | Standard 和 Developer 从扩展进入主导航，再尝试直达诊断 | 前者三页并拒绝开发接口，后者第四页诊断。正式 Developer 直达模拟页及调用注入接口均拒绝，测试会话数零。抽屉和帮助可返回原页 | 0/0 | 核宿主 Edition、产物和响应，隐藏按钮仍能读开发数据失败 |
+| UI04 | 脚本页搜索并收藏，依次给出未装、未绑定、冲突、已停用、版本不符 | 各自显示原因和合法入口，搜索收藏保留。禁止批准无效绑定 | 0/0 | 匹配阶段能定位到首个阻断，目录当安装失败 |
+| UI05 | 监听开启，自动关闭。A 本轮完整多行命令到达，打开运行与授权 → 当前任务 | 待批仅一项，显示来源、固定 ID、实际版本、任务引用、空行、空格、send、回填、默认来源和期限 | 0/0 | 候选→准入持久 ACK。批准前出现 B、变更参数或历史误入失败 |
+| UI06 | 两个来源依次待批，先切换选项再点旧按钮；分别拒绝、等待超时、截止瞬间点击 | 旧引用无权批准新项，拒绝和过期只可查，倒计时重开不重置 | 0/0 | 逐项核 Request、原来源和期限；批准错误任务或旧项复活失败 |
+| UI07 | 新一轮用示例多行，点击仅批准本次 B 执行，快速双击并关闭侧栏 | A 保持当前窗口与输入，原窗口新增一个后台 B，写一次、原样读回、保留可见草稿。记录为已准备、结果已存、移交已证、A 无需交付 | 1/0 | 原许可一次、claim 一次、draft.verified。空白变动、B 消失、抢焦点或显示已发送失败 |
+| UI08 | 同脚本在下一轮换第二份多行文本，再在两轮用相同 prompt，不同候选分别审批；重投最后一条 | 连同 UI07 共四个独立 job 和四份准确草稿，重投仅指原记录 | 累计4/0 | 四组请求、run、result、四次读回，合并、串用或重投新增失败 |
+| UI09 | B 仍在执行时点击查看执行页面；原 B 关闭、导航或移交后再点 | 仅主动操作可激活原受控 B，失效显示原因；无替代页 | +0/0 | 对照原窗口、文档和所有权；按 URL 误选其他标签失败 |
+| UI10 | 完成后重开侧栏和 SW，从记录进入可信历史，展开原结果，挂起下一次查询再撤权，迟到返回 | 可核四条任务、步骤和结果，失权瞬间收起、清空正文，旧响应作废，新增披露为零。手动列表与可信历史有清晰入口 | +0/0 | 记录按原身份读取，沙箱看到自动任务正文、误判未执行或触发重跑失败 |
+| UI11 | 单次批准后再给相同范围新任务；另用声明允许变量的脚本，在任务授权单独批准、关自动、撤范围 | 单次无继承。持续批准明确期限、可变键和次数。仅开启且命中的新调用运行 | 命中1/0，其余0/0 | 核许可范围和代次。只监听或开启开关即授权、改固定键仍放行失败 |
+| UI12 | 0.2.3 已批 true + none，分别在领取前、填后提交前停止本次；另在已发未回执时撤权 | 前两例确认停止或待退场，末例显示未知并只查。关自动不能显示在途已停 | 0/0、1/0、1/1 | 另用提交与停止竞争，核原 Host 串行裁定及独立网页回执。停令先胜零提交，发送先胜累计一次且不再发，无法证实标未知。伪报停止失败 |
+| UI13 | 隔离站点夹具已许可 true + none 提交，分离发送、生成中、完成、结果落库、资源释放 | 分阶段展示，一次真实提交证据对应一条直接回复。none 时 A 零写入 | 1/1 | 独立提交与结果记录，提前宣告完成或无完整回复显示成功失败 |
+| UI14 | 真实来源见证缺失、bridge 只发未收、安装匹配拒绝、结果 ACK 丢失分别注入，打开诊断 | 提交见证缺失标未观测；bridge 无接收标首缺证；安装拒绝标首拒绝并跳过执行；结果 ACK 丢失先待核，原持久结果已证则转已存，查无证据维持未知 | 前三0/0，末例1/0 | 核因果与阶段，缺 ACK 直接显示未执行或提供重发失败 |
+| UI15 | 持久化三个有权事件，重建服务、重开诊断并刷新；另测超龄、容量和存储故障 | 无淘汰时原三条各一次，旧健康标过期。越界显示淘汰，故障显示降级 | +0/0 | 对照原存储、读取接口和列表；3→0、重复、用缓存冒充当前健康失败 |
+| UI16 | 搜索筛选、复制、下载、可选 Console、取消清理再确认，注入迟到旧事件 | 脱敏一致，取消保留，确认仅清诊断；旧记录和授权仍可查，重复调用仍受阻 | +0/0 | 另将复制、下载和 Console 输出挂起后先撤权，系统交付及打印各零次，丢弃迟到响应。泄露、旧事件复活或清掉原账失败 |
+| UI17 | 原解析预览输入合法和错误 V2；开发模拟页点预设、编辑 YAML、预览再切换 JSON | 预设只填充，改稿使旧预览失效；正确值回解一致。非法 YAML 定位错误 | 0/0 | 原预览只标 parse/match，出现模拟观察成功或点击预设即派发失败 |
+| UI18 | 隔离页发送流式改稿，插入普通文本、引用、多围栏和重复键 | 实际生成 DOM，半段零候选，唯一终稿一次模拟准入，负例在对应阶段止 | 0/0 | 普通文本与引用止于发现，多围栏止于唯一性检查，重复键止于解析。核 DOM→观察→路由；跳过上游或产生正式效果失败 |
+| UI19 | 四个测试会话各批夹具一次，分别在 Controller 启动前、启动后未读回、已读回未持久、读回已持久后重启。用原会话访问正式域 | 未启动项终止、未读回待核、已读回未持久仍待原证据、已证项显示准确读回，均标测试，过期会话拒绝 | 测试依次0/0、1/0、1/0、1/0；正式及恢复新增均0/0 | 查两域安装、额度、授权和结果；互读、外发或重启自动再跑失败 |
+| UI20 | 0.2.2 已批 B true 和 A 对应模式，依次验证 draft、send、send 填后人工改字、send 超长且无引用许可 | 每例 B 提交 1。A 依次保留草稿、发送、保留人稿、拒写，A 提交 0/1/0/0 | 1/1、1/2、1/1，未批超限1/1 | 核交付键及真实 A 消息；覆盖人稿、静默截断、错误回填或发送两次失败 |
+| UI21 | 0.2.3 已批 B true + none，受审流程产生 C，候选先于结果，释放前后查步骤并独立批准 C false + none | 等待父证据→待独立审批→同一流程新增一步；父子可双向查，B 发一次，A、C 零发送 | 累计2/1 | 核双消息、父 run/result 与步骤槽。提前执行、另起根或拒绝合法同实例失败 |
+| UI22 | 0.2.2 许可 B true + A send，A 回填触发含命令的回复，换会话或重启；再由用户独立发起新轮次 | 自动来源被阻断，有可靠新见证才重新待批 | 原1/2，新增0/0 | 查效果与来源因果；同文被认作回执、回填自循环失败 |
+| UI23 | 两个扩展共享文档，加入中途订阅、关闭侧栏、依次停用和撤权 | 当前轮不补发，下一轮只命中唯一扩展。订阅 2→1→0，观察器 1→1→0 | 合法1/0 | 对照水位、实际观察器和撤权，残留扫描或双消费失败 |
+| UI24 | 320/360/380/400 CSS px、明暗主题、100%/200% 缩放，长文本、长列表、输入法和纯键盘操作 | 无整页横向溢出或操作被遮挡，换行可核；方向键、Home/End、Tab、Enter/Space、Escape 与焦点归还正确 | 0/0 | 检查可访问名称、焦点和截图。输入法回车误批、抽屉遮挡或焦点跳到其他任务失败 |
+
+### 原有 50 项反例及新增边界
+
+五组各十项。UI 条件是用户视角的交叉验收，案例总数与评审轮次分别统计。
+
+#### A. 身份与迁移，10 项
+
+| # | 前置与输入 | 预期状态 | 执行/发送 | 必查日志及失败判据 |
+|---|---|---|---|---|
+| A01 | 同脚本，两条新消息，不同 prompt | 两个独立任务 | 2/0 | `job.created` 两次，参数串用失败 |
+| A02 | 同脚本，两条新消息，完全相同参数 | 两个独立任务 | 2/0 | 两个 job，合并失败 |
+| A03 | 已接收候选，更换 eventId 重投 | 命中原记录 | 1/0 | `candidate.duplicate`，新增 Run 失败 |
+| A04 | 原候选改参数、脚本或模式 | 冲突拒绝 | +0/0 | `candidate.conflict`，覆盖原记录失败 |
+| A05 | 同轮原 V2 与表单生成的 V2 并发，或换候选、换已支持的协议重投 | 唯一赢家 | 1/0 | `invocation.duplicate` 或来源拒绝，双执行失败 |
+| A06 | 不同账号、扩展或来源同名候选，各有新轮次和独立授权 | 分别隔离 | 2/0 | `owner.resolved`，跨域读写失败 |
+| A07 | 切换前已存四字段 V2、原见证和原合法拟稿许可 | 按原缺省，仅原请求 | 1/0 | `legacy.scope`，变成显式 none 失败 |
+| A08 | 旧许可套新意图、未知协议、旧墓碑或在途重投 | 拒绝或查原记录 | +0/0 | `grant.mismatch` 或原状态、协议拒绝，继承授权失败 |
+| A09 | 已批准后升级或同版本重装 | 原请求停止 | 0/0 | `installation.changed`，旧批执行失败 |
+| A10 | 迁移断电、历史回复重新生成、索引冲突 | 拒绝新准入 | 0/0 | `migration.fenced`，历史重放失败 |
+
+补充边界包括同源切换账号、旧授权查询的信息隔离，以及 0.3.0 双 SUBMIT 并发和断电恢复。两阶段正常累计两次执行、一次提交。
+
+#### B. 参数准确性，10 项
+
+| # | 前置与输入 | 预期状态 | 执行/发送 | 必查日志及失败判据 |
+|---|---|---|---|---|
+| B01 | 多行、空行、空格、中文和 emoji | 原文逐字一致 | 1/0 | `params.verified`，任一字符变化失败 |
+| B02 | YAML `\|` 和 `\|-` | 末尾换行语义准确 | 各1/0 | `text.preserved`，错误 trim 失败 |
+| B03 | 顶层或参数重复键、转义重名 | 解析拒绝 | 0/0 | `format.duplicate`，最后值覆盖失败 |
+| B04 | 字符串 false、null、非法数值 | 类型拒绝 | 0/0 | `params.type`，自动转换失败 |
+| B05 | 原已存合法 V2 缺 send、新 ChatGPT 缺 send 或模式 | 存量按原许可补 false，新入站拒绝 | 1/0、0/0 | `params.default`，错误补值失败 |
+| B06 | 已授权变量变化、固定 send 被改变 | 合法新调用通过，固定项拒绝 | 2/0，违规+0 | `policy.fixed`，越权变化失败 |
+| B07 | 4096、3000、16 键及深度临界值 | 边界内准入、超界拒绝 | 合法1/0，非法0/0 | `params.limit`，规范化后溢出失败 |
+| B08 | YAML 多文档、别名、锚点、折叠、合并 | 输入拒绝 | 0/0 | `yaml.unsupported`，隐式解释失败 |
+| B09 | 伪造目标、安装、篡改 paramsWire | 提交前拒绝 | 0/0 | `snapshot.mismatch`，篡改生效失败 |
+| B10 | 不支持的模式、模型设置、直接 SUBMIT | 能力拒绝 | 0/0 | `capability.denied`，错误放行失败 |
+
+发送动作还须覆盖以下变体。
+
+| 输入 | 预期 |
+|---|---|
+| 已授权 `send=true + none` | 执行 1，发送 1 |
+| 发送前末尾换行丢失或用户改稿 | 执行 1，发送 0 |
+| 拟稿脚本尝试通过 Enter 提交 | 执行 1，发送 0，动作被拒绝 |
+| 已占效果槽、提交前断电 | 执行 1，发送 0，等待原记录核对 |
+| 实际已发送、ACK 丢失 | 执行 1，发送 1，禁止重复提交 |
+
+#### C. 云控幂等，10 项
+
+| # | 前置与输入 | 预期状态 | 执行/发送 | 必查日志及失败判据 |
+|---|---|---|---|---|
+| C01 | 同一 assignment 重复领取 | 复用原等待请求 | 1/0 | `assignment.duplicate`，重复执行失败 |
+| C02 | 同派发改参数或目标 | 冲突拒绝 | +0/0 | `request.conflict`，覆盖失败 |
+| C03 | 同 job 换派发并修改业务内容 | 拒绝内容变化 | +0/0 | `job.digest-mismatch` |
+| C04 | 旧尝试已明确未开始且封闭 | 合法新派发 | 1/0 | `attempt.advanced`，两次执行失败 |
+| C05 | 两台设备并发争领 | 仅一台获得有效执行权 | 1/0 | `permit.exclusive`，双赢家失败 |
+| C06 | 准入前租约过期 | 停止准入 | 0/0 | `lease.expired` |
+| C07 | 已发送后租约过期并换派 | 只核对原结果 | 1/1 | `effect.unknown`，重发失败 |
+| C08 | 设备重配、配对代次变化 | 隔离旧记录 | +0/0 | `pairing.changed`，旧身份复活失败 |
+| C09 | 云端已收结果，本机丢失 ACK | 原结果幂等补报 | 1/1 | `receipt.reconciled`，重跑失败 |
+| C10 | 重启后错 runRef、结果冲突或撤披露 | 拒绝错误回报 | +0/0 | `receipt.conflict`，重复披露失败 |
+
+补充验证许可落账后断电、旧许可迟到、取消与许可同时提交，以及同一调用者相同 `requestKey` 携带不同请求摘要。
+
+取消先取得事务所有权时执行次数为零。许可先落账时禁止再次换派。
+
+#### D. 编排与恢复，10 项
+
+这里的累计发送次数包含自动发送 B 和自动回填 A。
+
+| # | 前置与输入 | 预期状态 | 执行/发送 | 必查日志及失败判据 |
+|---|---|---|---|---|
+| D01 | 流式半成品已合法，最终修改后重复渲染 | 仅执行最终内容 | 1/0 | `reply.complete`，半成品执行失败 |
+| D02 | 已批准 B send=true、none，正常调度与启动恢复并发领取 B | 一次领取、一次扣额 | 1/1 | `claim.won/lost`，重复执行失败 |
+| D03 | 已排队，执行依赖缺失 | `BLOCKED_DEPENDENCY` | 0/0 | `dependency.missing`，提前记建页失败 |
+| D04 | B 已发送，回复未完成时崩溃 | 原效果待核对 | 1/1 | `reconcile.original`，再次创建 B 失败 |
+| D05 | B 拟稿完成，随后用户手工发送同文 | 原拟稿任务结束 | 自动1/0 | `draft.verified`，自动晋升失败 |
+| D06 | C 先到，B 结果和释放后到 | 等结果、等释放、独立批准 | 2/1 | `continuation.deferred`，提前运行失败 |
+| D07 | 同文其他流程的父结果，或伪造布尔见证 | 拒绝错误父步骤 | 1/1 | `parent.mismatch`，误接 C 失败 |
+| D08 | 候选要求跳步，或沿用 B 许可 | 非法边拒绝，合法边待批准 | 1/1 | `edge.denied`，越权续步失败 |
+| D09 | 同流程合法 C 重复到达 | 追加唯一 C 步骤 | 2/1 | `step.appended`，拒绝合法 C 或双执行失败 |
+| D10 | A 已收到回填，ACK 丢失并切换会话 | 原交付待核对 | 1/2 | `delivery.unknown`，补发或串会话失败 |
+
+必须额外覆盖以下组合。
+
+- A 填入结果后用户改稿，A 自动发送次数为零。
+- B 发送后用户插入同文消息，无法证明直接父子关系时 C 执行次数为零。
+- C 候选超时后重启，保持终态。
+- C 截止瞬间与批准并发，以事务内截止校验为准。
+- 自动回填产生新调用命令，新增执行次数为零。
+- 已提交但消息 ID 尚未绑定时断电，跨扩展监听仍不得重放，后续独立新用户任务允许正常执行一次。
+
+#### E. 框架解耦与监听，10 项
+
+| # | 前置与输入 | 预期状态 | 执行/发送 | 必查日志及失败判据 |
+|---|---|---|---|---|
+| E01 | 零订阅，页面大量 DOM 变化 | 无业务观察及轮询 | 0/0 | `listener.idle`，残留扫描失败 |
+| E02 | 第二个扩展 X 独立注册并接收合法命令 | 仅 X 消费 | 1/0 | `route.selected`，WebFlow 误消费失败 |
+| E03 | 两个扩展声明冲突路由 | 拒绝冲突，原合法消费者运行 | 1/0 | `registration.conflict`，抢占失败 |
+| E04 | 安装符合通用合同的新动态脚本 | 按 ID 精确执行 | 1/0 | `binding.resolved`，需要新增框架业务分支失败 |
+| E05 | 双订阅共享观察器、流式反复变化 | 一个观察器，一个最终命令 | 1/0 | `reply.deduplicated` |
+| E06 | 关闭侧栏并恢复 SW，产生新回复 | 恢复监听并正常调用 | 1/0 | `subscription.reconciled`，历史补跑失败 |
+| E07 | 双订阅依次停用和撤销权限 | 订阅数 2→1→0 | 0/0 | `listener.disposed`，迟到回调生效失败 |
+| E08 | 同 Tab 会话切换后再返回 | 原批准失效 | 0/0 | `source.changed`，旧来源提交失败 |
+| E09 | 重复发布完成事实并查询原记录 | 各消费者逻辑消费一次 | +0/0 | `fact.deduplicated`，查询触发执行失败 |
+| E10 | 解析预览、DOM 模拟、受控联调 | 三个来源独立可辨 | 0/0、0/0、1/0 | `simulation.*`，借用正式授权失败 |
+
+另核以下情形。
+
+- 流式生成中途加入订阅，新消费者对当前轮次执行零次。
+- 多适配器无法确定唯一命令归属，全部拒绝。
+- 适配器升级时旧流式内容不能触发新调用。
+- 旧租约实例迟到恢复时不得产生第二个观察器。
+- 模拟候选和正式候选同名，防重、额度、授权和结果分别隔离。
+- 清空诊断后重新投递旧候选，仍然不能重复执行。
+
+### 修订后必须追测的并发边界
+
+| 对应用例 | 额外输入与先后次序 | 预期及独立观察 |
+|---|---|---|
+| A05–A10 | 同账号新轮换候选、跨账号用同名、无账号旧行、迁移断电后重启 | 独立新候选可各执行一次；同一旧轮及无法证新的轮次新增 0/0。跨账号不能由响应探知占用。核冻结范围和水位，重启不能解除。分别丢一个索引，并发解冻和新轮准入，同主证据齐时只补原索引，异主保留原行且冻结，新增 0/0 |
+| 双重未命中（A05、A10） | 已执行 c1，重启后分别丢消息索引再同轮改 c2、丢候选索引再新轮复用 c1、两索引全丢后命中已完成行或墓碑，持续许可仍有效 | 独立查原账，新增请求、执行、发送全部零。诊断显示防重冲突或覆盖不完整时的冻结原因，恢复索引也不自动执行。对照完整账上独立新轮和新候选只有批准后 1/0 |
+| 核对超限（A10） | 令原账核对预算耗尽，重启后恢复核对能力 | UI 指明防重核对未完成，冻结持久有效。完成核对后仅更新覆盖证据，原项新增请求、执行、发送均零 |
+| 跨批修订（A10） | 第一批查无命中，第二批前有并发请求占用同一消息槽，原账修订改变 | 旧核对作废，日志显示重查和原行冲突，旧候选新增请求、执行、发送均零，唯一赢家累计至多 1/0 |
+| A07、B05 | 分别送已有合法旧请求、今天新生成的四字段、用同样字节冒充旧记录的网页消息 | 原请求仅按原见证复核。新建 ChatGPT 缺显式动作或模式 0/0，缺省不得改为 none。可用的新 V2 显式原文和转换产物各在独立新轮 1/0 |
+| B01–B10 | 对原文、转义膨胀后的 JSON、补值后规范信封各做 4095/4096/4097；解码 prompt 2999/3000/3001，含代理对、尾 LF 和两种规范等价但字面不同的 Unicode | 其余约束均合格时边界内 1/0，超界或非法 Unicode 0/0。核首拒绝位置和完整码元。审批后篡改与未声明变量套用均 0/0 |
+| C01–C10 | 旧许可落账后断电、发生过效果但换设备、结算换 resultId、申请多阶段、首报前与补报前分别撤披露 | 已有尝试仅查账，新增执行与发送 0/0。撤权先胜两种正文均 0 次；首次已发后撤权累计 1 次。多阶段零派发，原生单 Run 准备不晋升。独立计本机传输交付和云端接收，两者分开。注入外发后丢包再撤权，正文累计外发 1、云端收到 0、补发 0。查云端排他账、接收回执和本机原记录 |
+| D02–D04 | 领取后提交围栏前断电、围栏后未发与已发未确认分别断电；同份准备并发提交 | 可证未越界仅原请求换代扣一次；越界只对账，实测 1/0 与 1/1，新增 0/0。两阶段含准备累计 2/1，核 retainedFrom 与唯一提交行 |
+| D06–D09 | 父流程停止与 C 入账同时竞争，先后各一次 | 停止先胜零 C 请求；C 先胜且未派发则行失效，另在已领取但未派发时先停止。三种均 C 零启动，只见 B 1/1，核父修订和子槽代次，出现 C Run 即失败 |
+| 回填恢复（D10） | A 写围栏后、读回前、提交围栏后、真实发送后分别断电，恢复时用户改后恢复同文 | A 写和提交各至多一次。围栏内效果未知只查原记录，重启新增写入和提交均 0。核写入、读回、提交、消息四段证据；旧 ACK 不复活。另做正例，已证读回、原独占修订连续可证、许可有效、提交围栏未占时可首次提交一次，恢复重填 0，累积 B 和 A 各发送 1 |
+| E01–E10 | 同时启用 X，旧租约延迟，自动 A 消息已发尚未绑 ID 时断电，新订阅中途加入 | 观察器峰值一，旧轮、归属不明及新加入者新增 0/0。正常独立提交按唯一处理者 1/0。统计真实回调、消息基线和所有环境域的账 |
+
+### 评审口径与证据范围
+
+上一稿五组共 50 个桌面反例，五轮设计活动中三位审阅者承担独立评分，另两位补充反例。上次五项专项复评为身份 96、参数 97、云控 97、编排 95、解耦 96。整体 92→98，修订阻断自动回填循环并限定云控单 Run。上次包含新增 V3 的提议，本稿改为无版本编辑表单生成已有 V2，并补充 24 项独立编号的 UI 条件。
+
+本稿按正确性 30、边界隔离 25、恢复 25、可测试性 20 独立评分。采用各评审最终分的最低值，目标 ≥95，误执行、跨域披露、重复副作用或关键路径不可判定均否决。首轮三位反方分别就三方与参数、编排与云控、UI 验收给出 89、87、86。修订已加入可信历史判定、账号隔离、原文与规范值分别计量、父流程停止竞争、分段交付围栏和首报前撤权，明确 UI 失权清屏、拒绝迟到披露、模拟中断分段计数及首拒绝与首缺证的不同终态。
+
+本次由三位原生子代理分别独立评审，编排审阅者另做跨领域整合终审。按专项初评、专项复评、整合初评、整合复评共四个阶段统计。下表分项为各自复评结果。
+
+| 评审范围 | 初评 → 复评 | 正确性 | 隔离 | 恢复 | 可测试性 | 主要修订 |
+|---|---|---:|---:|---:|---:|---|
+| 三方、身份与参数 | 89 → 96 | 29 | 25 | 24 | 18 | 切换前原请求认定、稳定账号域、长度计量、单侧索引修复和解冻竞争 |
+| 编排与云控 | 87 → 97 | 30 | 25 | 25 | 17 | 父停止与子入账串行、交付分段和外发边界、已领取未派发时停止 |
+| UI 与验收 | 86 → 96 | 29 | 25 | 24 | 18 | 撤权清屏、迟到响应、模拟中断、负例首拒绝与停止竞争 |
+| 跨领域整合 | 93 → 98 | 30 | 25 | 25 | 18 | 双键均未命中仍核原账和墓碑，明确各发送动作的许可前提 |
+
+**按最低复评分计 96/100，整合终审 98/100，设计通过，无剩余否决项。** 终审的两个扣分点是核对预算耗尽和跨批修订变更的独立判据，已作为追加变体列入上表，保留原评分。实施确认与实测结果单独登记。当前仍须证明真实安装与参数读回、后台连续性、原权威并发与恢复、真实 UI 及云端排他。
+
+---
+
 ## Web Flow 事件链核心交付（2026-12-03）
 
 评审候选 **WF-20261203-R4**。产品操作与决策见 [同版 PRD](product-contract.zh-CN.md#web-flow-协议调度与开发验收2026-12-03)。写入仅限这两份文档的本日章节。原对话独立初稿、旧请求及在途工作保留。

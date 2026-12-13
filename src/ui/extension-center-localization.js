@@ -19,7 +19,7 @@ const catalog={
       "companion_waiting": "网页功能待开启",
       "companionSettings": "打开 Chrome 扩展设置",
       "companionCheck": "检查网页功能",
-      "companionConfigure": "配置网页功能",
+      "companionConfigure": "配置",
       "companionSwitchOff": "Chrome 已关闭「允许用户脚本」",
       "companionChromeUnknown": "Chrome 开关状态未确认",
       "companionChecking": "正在检查网页功能…",

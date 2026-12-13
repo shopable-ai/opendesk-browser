@@ -2,6 +2,8 @@
 import {readFileSync,realpathSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
+import {isPrivateMarketOrigin,MAX_MARKET_CHANNEL_BYTES} from '../src/marketplace/lan-origin.js';
+import {validateMarketSubject} from '../src/marketplace/intent.js';
 export const MARKET_CHANNEL_PATH='marketplace/channel.json';
 export const MARKET_PROTOCOL='opendesk.market.intent.v1';
 const keys=(v,list)=>v&&typeof v==='object'&&!Array.isArray(v)&&
@@ -51,11 +53,37 @@ export function resolveMarketChannel({mode='production',env=process.env,
     return {schema:'opendesk.market.channel.v1',mode,protocol:MARKET_PROTOCOL,enabled:Boolean(present),
       origin:selected.origin,extensionId:selected.extensionId,acquireUrl:selected.acquireUrl,verifiedAt:selected.verifiedAt};
   }
-  const origin=marketOrigin(env.OPENDESK_MARKET_DEV_ORIGIN||selected.origin,mode);
+  let origin;
+  if(env.OPENDESK_MARKET_LAN_ORIGIN){
+    const value=env.OPENDESK_MARKET_LAN_ORIGIN,url=new URL(value);
+    if(env.OPENDESK_MARKET_DEV_ORIGIN||url.origin!==value||!isPrivateMarketOrigin(url))
+      throw Error('LAN market requires one exact private IPv4 HTTP origin with an explicit port');
+    origin=value;
+  }else origin=marketOrigin(env.OPENDESK_MARKET_DEV_ORIGIN||selected.origin,mode);
   const id=env.OPENDESK_MARKET_DEV_EXTENSION_ID||selected.extensionId||unpackedExtensionId(unpackedPath);
   if(!extensionId(id))throw Error('Invalid actual development extension ID');
   return {schema:'opendesk.market.channel.v1',mode,protocol:MARKET_PROTOCOL,enabled:true,
     origin,extensionId:id,acquireUrl:null,verifiedAt:null};
+}
+export function resolvePackagedMarketChannel(options={}){
+  const channel=resolveMarketChannel(options),env=options.env||process.env;
+  if(!channel.origin||!isPrivateMarketOrigin(new URL(channel.origin)))return channel;
+  if(!env.OPENDESK_MARKET_LAN_CATALOG)throw Error('LAN extension build requires the locally built market catalog');
+  const catalog=JSON.parse(readFileSync(env.OPENDESK_MARKET_LAN_CATALOG,'utf8'));
+  if(catalog.format!=='opendesk.market.public.v1'||!Array.isArray(catalog.downloads)||!catalog.downloads.length)
+    throw Error('Invalid LAN market release catalog');
+  const lanReleases=Object.create(null);
+  for(const {marketId,version,bytes,sha256} of catalog.downloads){
+    validateMarketSubject({kind:'app',marketId,version});
+    const key=marketId+'@'+version;
+    if(Object.hasOwn(lanReleases,key)||!Number.isSafeInteger(bytes)||bytes<1||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))
+      throw Error('Invalid or duplicate LAN market release: '+key);
+    lanReleases[key]={bytes,sha256};
+  }
+  const packaged={...channel,lanReleases};
+  if(Buffer.byteLength(JSON.stringify(packaged,null,2)+'\n')>MAX_MARKET_CHANNEL_BYTES)
+    throw Error('LAN market release catalog exceeds the packaged budget');
+  return packaged;
 }
 export function marketExternalConnectable(channel){
   if(!channel.enabled)return undefined;

@@ -9,7 +9,7 @@ import {resolveBrowserEdition,BROWSER_EDITION_RECORD,editionRecordText} from './
 import {compileWorkspaceStyle} from './build-workspace-style.mjs';
 import {buildOfficialTools} from './build-official-tools.mjs';
 import {buildOfficialPages} from './build-official-pages.mjs';
-import {resolveMarketChannel,MARKET_CHANNEL_PATH} from './market-channel.mjs';
+import {resolvePackagedMarketChannel,MARKET_CHANNEL_PATH} from './market-channel.mjs';
 import {OFFICIAL_STORE_WEBSITE} from '../src/marketplace/store-website.js';
 import {trustedToolShellStyle,trustedAIProxyStyle,TRUSTED_AI_PROXY_STYLE} from './bundle-provenance.mjs';
 import {PACKAGED_TASK_RESOURCES,preparePackagedTaskResources} from './packaged-task-resources.mjs';
@@ -94,7 +94,7 @@ export async function preparePublic() {
   await mkdir(publicRoot,{recursive:true});
   await mkdir(dirname(resolve(publicRoot,BROWSER_EDITION_RECORD)),{recursive:true});
   await writeFile(resolve(publicRoot,BROWSER_EDITION_RECORD),editionRecordText(edition));
-  const marketChannel=resolveMarketChannel({mode:process.env.OPENDESK_BUILD_MODE||'development'});
+  const marketChannel=resolvePackagedMarketChannel({mode:process.env.OPENDESK_BUILD_MODE||'development'});
   await mkdir(dirname(resolve(publicRoot,MARKET_CHANNEL_PATH)),{recursive:true});
   await writeFile(resolve(publicRoot,MARKET_CHANNEL_PATH),JSON.stringify(marketChannel,null,2)+'\n');
   for(const [src,dest] of Object.entries(STATIC_RESOURCES)){

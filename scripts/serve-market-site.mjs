@@ -30,7 +30,7 @@ const server=createServer(async(req,res)=>{
   }catch{res.writeHead(400,MARKET_HEADERS);res.end('请求地址无效');}
 });
 // Binding is the port-ownership check. EADDRINUSE never kills another process.
-await new Promise((ok,fail)=>{server.once('error',fail);server.listen(Number(url.port),'127.0.0.1',ok);});
+await new Promise((ok,fail)=>{server.once('error',fail);server.listen(Number(url.port),url.hostname,ok);});
 try{const built=await buildMarketSite({env:{...process.env,OPENDESK_MARKET_BUILD_MODE:'development'},
   projects:JSON.parse(process.env.OPENDESK_MARKET_PROJECTS||'[]')});output=built.output;
   console.log(JSON.stringify({...built,url:channel.origin,extension:'dist/development',note:'先构建并加载开发扩展；Ctrl+C 停止本服务。'}));

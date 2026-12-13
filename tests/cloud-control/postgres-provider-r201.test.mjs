@@ -55,6 +55,60 @@ function post(provider,path,body,credential,ca){
   });
 }
 
+test('C04 PostgreSQL keeps the slot while two providers race to replace a closed unstarted attempt',
+  {skip:!url&&'CLOUD_CONTROL_TEST_DATABASE_URL required',timeout:30000},async t=>{
+    const {Pool}=require('pg');
+    const directory=await mkdtemp(join(tmpdir(),'od-pg-attempt-'));
+    const ledgerId='attempt-test:'+randomUUID();
+    const pools=[new Pool({connectionString:url}),new Pool({connectionString:url})];
+    const providers=[];
+    t.after(async()=>{
+      await Promise.all(providers.map(provider=>provider.close()));
+      await cleanupLedger(pools[0],ledgerId);
+      await Promise.all(pools.map(pool=>pool.end()));
+      await rm(directory,{recursive:true,force:true});
+    });
+    for(const [index,pool] of pools.entries()){
+      const ledger=await openPostgresLedger({pool,ledgerId});
+      providers.push(await openProvider({directory:join(directory,String(index)),port:0,ledger}));
+    }
+    const [a,b]=providers;
+    const admin=JSON.parse(await readFile(a.credentialFile,'utf8'));
+    const executorId=randomUUID(),grantId=randomUUID();
+    const {credential}=await post(a,'/v1/pair',{executorId,pairingCode:admin.pairingCode});
+    const approved={grantId,tasks:[pin]};
+    await post(b,'/v1/capabilities',{...approved,controlProtocol:2},credential);
+    const {jobId}=await post(a,'/admin/seed',{requestKey:randomUUID(),controlProtocol:2,params:{},
+      target:{mode:'owned',url:'http://127.0.0.1:43111/demo-form.html'}},admin.adminToken);
+    const {sessionId}=await post(b,'/v1/pull-open',approved,credential);
+    const claim=(provider,extra={})=>post(provider,'/v1/claim',{
+      ...approved,claimId:randomUUID(),pullSessionId:sessionId,...extra},credential);
+    const {assignment:original}=await claim(a);
+    const bindingFor=assignment=>Object.fromEntries(bindingKeys.map(key=>[key,assignment[key]]));
+    const binding=bindingFor(original);
+    assert.equal(binding.jobId,jobId);
+    await post(b,'/admin/close-attempt',{binding,grantId},admin.adminToken);
+    const advanceFrom=original.assignmentId;
+    const race=await Promise.allSettled(providers.map(provider=>claim(provider,{advanceFrom})));
+    const winners=race.filter(r=>r.status==='fulfilled');
+    assert.equal(winners.length,1,JSON.stringify(race.map(r=>r.reason?.code)));
+    const {assignment}=winners[0].value;
+    assert.equal(assignment.jobId,jobId);
+    assert.equal(assignment.attemptEpoch,2);
+    assert.deepEqual(assignment.closure.assignment.assignmentId,advanceFrom);
+    const admit=(provider,binding)=>post(provider,'/v1/admission',{binding,assignmentId:binding.assignmentId,
+      runRef:{runId:randomUUID(),resultId:randomUUID(),requestId:'cloud:'+binding.assignmentId,
+        sourceHash:pin.sourceHash,manifestHash:pin.manifestHash,grantId}},credential);
+    await assert.rejects(admit(a,binding),{code:'E_ASSIGNMENT'});
+    const permit=await admit(b,bindingFor(assignment));
+    assert.equal(permit.attemptEpoch,2);
+    await assert.rejects(admit(a,bindingFor(assignment)),{code:'E_REQUEST_CONFLICT'});
+    const {rows}=await pools[0].query('SELECT key,dispatch_slot FROM opendesk_cc_assignments WHERE ledger_id=$1',[ledgerId]);
+    assert.deepEqual(rows,[{key:jobId,dispatch_slot:executorId}]);
+    t.diagnostic(JSON.stringify({jobId,advanceFrom,assignmentId:assignment.assignmentId,claimId:assignment.claimId,
+      attemptEpoch:permit.attemptEpoch,runRef:permit.runRef,slots:rows.length,winners:winners.length}));
+  });
+
 test('R20.1 real PostgreSQL: two Provider instances share Claim/capacity, sessions, Outbox and immutable receipts',
   {skip:!url&&'CLOUD_CONTROL_TEST_DATABASE_URL is required; no database PASS without PostgreSQL',timeout:30000},async t=>{
     const {Pool}=require('pg'),directory=await mkdtemp(join(tmpdir(),'od-pg-provider-'));

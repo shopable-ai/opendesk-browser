@@ -2009,6 +2009,10 @@ export function controllerMethods({storage, api, session, clock, assertHost, cur
           EFFECT_UNKNOWN, 'Web task request already admitted');
         invariant(webRequest.status === 'consumed' && webRequest.claimAttempted === true,
           CONTROLLER_PERMISSION_ERROR, 'Web task request claim missing before Controller admission');
+        if (webRequest.webClaim) {
+          invariant(webRequest.webHostDocumentId === host.hostDocumentId && webRequest.webClaim.registrationId === host.registrationId,
+            CONTROLLER_OWNER_ERROR, 'Web task claim belongs to another Host');
+        }
         if (webRequest.admissionMode === 'auto' && webRequest.autoPolicyRevision !== undefined && liveAutoEpoch !== undefined) {
           invariant(webRequest.autoPolicyRevision === liveAutoEpoch, 'E_REVISION', 'Auto policy revision changed before admission');
         }

@@ -1,0 +1,20 @@
+{
+  "format": "opendesk.sidebar-tool.v2",
+  "id": "reply-meter",
+  "version": "1.0.0",
+  "title": "命令计数示例",
+  "description": "在已获网站许可的 ChatGPT 文档中，每个新回复里的独立 increment 命令只计数一次。关闭或离开页面时清除。",
+  "capabilities": [],
+  "requires": {"browserSdk": "1.0.0"},
+  "contributes": {"contextMenus": []},
+  "initialData": {
+    "documentCommand": {
+      "kind": "command", "site": "https://chatgpt.com", "adapter": "chatgpt",
+      "event": "assistant.reply.completed", "protocol": "reply-meter.increment.v1"
+    },
+    "documentAction": "counter.increment.v1"
+  },
+  "html": "<p>只统计完整回复的计数命令。每个文档单独计数。</p>",
+  "css": "",
+  "js": "void 0;"
+}

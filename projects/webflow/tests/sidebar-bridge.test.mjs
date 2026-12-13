@@ -43,9 +43,9 @@ function fixture({active=false,adoptError=false,adoptErrorCode='E_BUILTIN_VERSIO
   const response=listener({protocol,sourceUrl:win.location.href,...message},from,resolve);
   if(response===false)queueMicrotask(()=>resolve(undefined));
  });
- return {page,receive,sends,hostReads,sender,win,snapshot,poll:()=>poll(),elements,prepared,api,document,reloads,afterMessages,
+ return {page,receive,sends,hostReads,sender,win,snapshot,poll:()=>poll(),elements,prepared,intent,api,document,reloads,afterMessages,
   navigationEvent:type=>{for(const fn of navigationListeners.get(type)||[])fn({type});},
-  compose:()=>events.get('compositionstart')(),
+  compose:()=>events.get('compositionstart')({type:'compositionstart',isTrusted:true,target:snapshot.editor}),
   receiveSync:(message,reply)=>listener({protocol,sourceUrl:win.location.href,...message},sender,reply),
   submit:()=>events.get('click')({type:'click',isTrusted:true,button:0,target:snapshot.sendButton}),
   stop:trusted=>events.get('click')({type:'click',isTrusted:trusted,button:0,target:snapshot.stopButton})};
@@ -213,6 +213,9 @@ test('cancelled pending candidate cannot be revived by a late approval command',
  const h=fixture({active:true,persistentPending:true});try{
   const view=(await h.receive({kind:'sidebar-control',requestId:null,action:'adopt'})).data;
   await h.receive({kind:'sidebar-control',requestId:view.requestId,action:'cancel'});
+  const cancelled=(await h.receive({kind:'sidebar-read'})).data;
+  assert.equal(cancelled.pendingAuto,null);
+  assert.doesNotMatch(cancelled.selection,/待任务范围批准/);
   assert.equal((await h.receive({kind:'sidebar-control',requestId:view.requestId,action:'approve-range'})).ok,false);
   h.poll();assert.equal(h.sends.filter(m=>m.kind==='execute').length,0);
  }finally{h.page.dispose();}
@@ -294,6 +297,25 @@ test('an already admitted or unknown candidate stays unexecuted and points to th
 });
 
 
+test('a rejected V2 draft keeps its fixed-target explanation after a sidebar refresh',async()=>{
+ const h=fixture({active:true,sendHook:message=>message.kind==='auto-task'?
+  {ok:false,error:{code:'E_BRIDGE_CONTEXT',message:'缺少可信账号或本轮官方消息身份'}}:undefined});
+ try{
+  delete h.intent.targetUrl;
+  Object.assign(h.intent,{protocol:'webflow.task.intent.v2',taskId:'chatgpt.conversation.create',
+   args:{prompt:'逐字保留  🌱',send:false},returnMode:'none'});
+  h.snapshot.draft='只拟稿';h.submit();h.snapshot.draft='';
+  const node=textContent=>({textContent,getAttribute:()=>null,compareDocumentPosition:()=>4});
+  h.snapshot.users=[node('只拟稿')];h.snapshot.assistants=[node(JSON.stringify(h.intent))];
+  h.poll();await new Promise(setImmediate);h.poll();
+  const {data}=await h.receive({kind:'sidebar-read'});
+  assert.match(data.status,/E_BRIDGE_CONTEXT/);
+  assert.equal(data.requestId,null);
+  assert.match(data.selection,/目标：由可信层绑定固定入口/);
+  assert.ok(data.selection.includes(JSON.stringify(h.intent.args)));
+  assert.ok(!h.sends.some(message=>message.kind==='execute'));
+ }finally{h.page.dispose();}
+});
 test('a complete ordinary reply records no candidate without dispatching or retaining an old success',async()=>{
  const h=fixture({active:true,readError:true});try{
   h.snapshot.draft='只解释一下，不执行';h.submit();h.snapshot.draft='';
@@ -337,7 +359,8 @@ test('listener probe is a harmless authenticated read bound to source and Host c
    assert.equal((await h.receive({kind:'sidebar-probe',nonce})).ok,false);
   assert.equal((await h.receive({kind:'sidebar-probe',nonce:'host-challenge-1',sourceUrl:url+'/other'})).ok,false);
   const response=await probe(h);
-  assert.deepEqual(response,{ok:true,data:{url,nonce:'host-challenge-1',runtimeId:'extension',session:before,recovery:{allowed:true,reason:'idle'}}});
+  assert.deepEqual(response,{ok:true,data:{url,nonce:'host-challenge-1',runtimeId:'extension',
+    contentReady:true,observerAttached:false,siteReady:true,session:before,recovery:{allowed:true,reason:'idle'}}});
   assert.deepEqual((await h.receive({kind:'sidebar-read'})).data,before);
   assert.equal(h.sends.length,0);assert.equal(h.reloads.length,0);
  }finally{h.page.dispose();}

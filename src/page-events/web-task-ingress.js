@@ -6,18 +6,22 @@ import {validateWebFlowTaskIntent,WEBFLOW_TASK_INTENT_V2_PROTOCOL} from '../nati
 import {verifyChatGPTTaskDurableResult} from '../native-agent/chatgpt-fixed-bridge-host.js';
 import {assertAutoGrant} from '../../projects/webflow/src/auto-grants.js';
 import {registeredSiteRegistry,loadSiteProfiles} from './site-catalog.js';
-import {SITE_PROFILES_KEY,WEB_TASK_PROTOCOL,validWebTaskSource} from './web-task-contract.js';
+import {SITE_PROFILES_KEY,WEB_TASK_PROTOCOL,WEBFLOW_LISTENING_KEY,validWebTaskSource} from './web-task-contract.js';
 import {CHATGPT_TASK_PROFILE} from './web-task-contract.js';
 import {createChatGPTBackgroundAdapter,verifyChatGPTBackgroundTask} from '../native-agent/chatgpt-background-adapter.js';
 import {activateWebFlowExecutionTarget} from '../native-agent/webflow-execution-view.js';
-import {assertWebFlowV2NoReturn,isWebFlowV2DraftOnceScope} from '../native-agent/webflow-v2-entry.js';
+import {assertWebFlowV2NoReturn,isWebFlowV2DraftOnceScope,isWebFlowV2SendOnceScope} from '../native-agent/webflow-v2-entry.js';
 import {CHATGPT_BRIDGE_PROTOCOL} from '../native-agent/chatgpt-bridge-trigger-gate.js';
+import {readChatGPTAccountScope} from '../native-agent/workspace-chatgpt.js';
 import {isReviewedBPrepare,attestReviewedBPrepare} from '../../projects/webflow/trusted/chatgpt-b-prepare-stage.js';
 import {reviewedChatGPTResultAdapter,reviewedTaskReturnModes,requiresChatGPTOriginalAProof,originalAReadbackRequest,originalADispatchIntent,prepareOriginalARecovery,
   originalAReceiptConfirmed,normalizeOriginalADeliveryProof}
   from '../../projects/webflow/trusted/chatgpt-result-adapter.js';
 import {readWebFlowApplication,WEBFLOW_REGISTRATION_KEYS} from '../../projects/webflow/trusted/core-runtime-health.js';
+import {bindReleasedRecord} from '../../projects/webflow/trusted/task-records.js';
 import {enforceChatPayloadByteLimit} from '../../projects/webflow/src/chatgpt-conversation-result.js';
+import {readDocumentSubscriptions} from './installation-subscriptions.js';
+import {bridgeSubscription} from './document-handlers.js';
 
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const sameSource=(a,b)=>a?.tabId===b?.tabId&&a?.documentId===b?.documentId&&a?.url===b?.url;
@@ -36,20 +40,39 @@ const deliveryConfirmed=row=>{
 
 // Routes reviewed website candidates to the ORIGINAL trigger ledger and
 // Offscreen RunHost. This module neither creates Runs nor executes scripts.
-export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,verifyChatGPTCandidate,verifyTaskScope,
+export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,verifyChatGPTCandidate,verifyTaskScope,coordinator,readScriptBindings,
   diagnostics=null,clock=()=>Date.now()}={}){
-  let epoch=0,webFlowEpoch=0,profileWrites=Promise.resolve();
+  let epoch=0,webFlowEpoch=0,listenerEpoch=0,profileWrites=Promise.resolve();
   const sourceEpochs=new Map();
   const sourceChanged=tabId=>sourceEpochs.set(tabId,(sourceEpochs.get(tabId)??0)+1);
   for(const event of [api.webNavigation.onCommitted,api.webNavigation.onHistoryStateUpdated,
-    api.webNavigation.onReferenceFragmentUpdated])event?.addListener(info=>{if(info.frameId===0)sourceChanged(info.tabId);});
+    api.webNavigation.onReferenceFragmentUpdated])event?.addListener(info=>{
+      if(info.frameId!==0)return;
+      sourceChanged(info.tabId);
+      if(coordinator&&event===api.webNavigation.onHistoryStateUpdated)
+        void observeWorkflowRoute(info).catch(()=>{/* Settlement still verifies the released document. */});
+    });
   api.tabs.onRemoved?.addListener(sourceChanged);
   const changed=()=>{epoch++;};
   api.permissions.onRemoved.addListener(changed);
+  const refreshListeners=async change=>{
+    if(change?.origins&&!change.origins.some(origin=>origin.includes('chatgpt.com')||origin.includes('*://*')||origin==='<all_urls>'))return;
+    listenerEpoch++;
+    if(!api.tabs.query)return;
+    try{
+      const tabs=await api.tabs.query({url:CHATGPT_TASK_PROFILE.origin+'/*'});
+      await Promise.allSettled(tabs.filter(tab=>!tab.incognito).map(tab=>api.tabs.sendMessage(tab.id,
+        {protocol:WEB_TASK_PROTOCOL,kind:'listening-refresh'},{frameId:0})));
+    }catch{/* A disconnected observer also loses its bounded lease. */}
+  };
+  api.permissions.onAdded?.addListener(refreshListeners);
+  api.permissions.onRemoved.addListener(refreshListeners);
   api.storage.onChanged?.addListener((changes,area)=>{
     if(area!=='local')return;
     if(changes[SITE_PROFILES_KEY])changed();
-    if(WEBFLOW_REGISTRATION_KEYS.some(key=>Object.hasOwn(changes,key)))webFlowEpoch++;
+    const registrationChanged=WEBFLOW_REGISTRATION_KEYS.some(key=>Object.hasOwn(changes,key));
+    if(registrationChanged)webFlowEpoch++;
+    if(registrationChanged||Object.hasOwn(changes,WEBFLOW_LISTENING_KEY))void refreshListeners();
   });
   const profileFor=async url=>registeredSiteRegistry(await loadSiteProfiles(api)).select(url);
   if(diagnostics?.dropTab)api.tabs.onRemoved?.addListener(diagnostics.dropTab);
@@ -76,20 +99,69 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     await assertSource(source);return source;
   }
   const chatgpt=createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
-    captureApplication,verifyDraftOnceReady:verifySite,verifyCandidate:verifyChatGPTCandidate,verifyTaskScope,
-    resolveReturnModes:reviewedTaskReturnModes,diagnostics});
-  async function captureApplication(){
+    captureApplication,captureListening,verifyDraftOnceReady:verifySite,verifyCandidate:verifyChatGPTCandidate,verifyTaskScope,
+    readScriptBindings,resolveReturnModes:reviewedTaskReturnModes,diagnostics});
+  async function captureApplication(expectedEpoch){
     const ticket=webFlowEpoch;
-    const registered=await readWebFlowApplication(api);
+    const registered=await readWebFlowApplication(api,{includeInstallation:true});
     if(registered.state!=='registered'){
       const error=fail(registered.code??'E_WEBFLOW_NOT_REGISTERED','Web Flow 尚未有效注册或已停用，请检查扩展中心');
       if(['missing','disabled','removal-pending'].includes(registered.state))error.webTaskInvalid=true;
       throw error;
     }
     const final=()=>{
-      if(ticket!==webFlowEpoch)throw fail('E_WEB_TASK_REVOKED','验证期间 Web Flow 的安装状态已改变');
+      if(ticket!==webFlowEpoch||expectedEpoch!==undefined&&registered.installEpoch!==expectedEpoch)
+        throw fail('E_WEB_TASK_REVOKED','Web Flow 的安装代次已改变');
     };
-    final();return final;
+    final();return Object.assign(final,{installEpoch:registered.installEpoch});
+  }
+  async function readListening(){
+    const saved=await api.storage.local.get(WEBFLOW_LISTENING_KEY);
+    const enabled=saved[WEBFLOW_LISTENING_KEY];
+    return {enabled:enabled===undefined||enabled===true};
+  }
+  async function captureListening(){
+    const ticket=listenerEpoch;
+    const {enabled}=await readListening();
+    const verify=()=>{
+      if(!enabled||ticket!==listenerEpoch)throw fail('E_WEBFLOW_LISTENING_DISABLED','监听已关闭或订阅已改变，请从新一轮开始');
+    };
+    verify();return verify;
+  }
+  async function listenerLease(sender,round){
+    const source=await captureSource(sender,{resolveChatGPTRoute:true});
+    if(new URL(source.url).origin!==CHATGPT_TASK_PROFILE.origin)throw fail('E_WEB_TASK_SOURCE','监听来源无效');
+    const ticket=listenerEpoch;
+    const registrations=await readDocumentSubscriptions(api);
+    let verifyListening,verifyApplication;
+    try{
+      verifyListening=await captureListening();
+      verifyApplication=await captureApplication();
+      if(!verifyApplication.installEpoch)throw fail('E_WEBFLOW_INSTALL_HISTORY_UNKNOWN','缺少应用安装代次，请核对实际安装');
+    }catch(error){
+      if(!registrations.length)throw error;
+      verifyApplication=null;
+    }
+    await loadFoundation();
+    const roundProof=round&&await coordinator?.reviewDocumentRound(source,round);
+    const review=roundProof?{roundProof}:{};
+    await assertSource(source);
+    if(ticket!==listenerEpoch)throw fail('E_WEB_TASK_REVOKED','监听期间订阅已改变');
+    if(!verifyApplication)return {enabled:true,source,...review,registrations,expiresAt:clock()+60000};
+    const generation=verifyApplication.installEpoch;
+    const migration=await chatgpt.migrationLease(source,generation);
+    verifyApplication();verifyListening();
+    const registration={...bridgeSubscription,enabled:true,
+      installationId:api.runtime.id+':'+bridgeSubscription.consumerId,generation};
+    return {enabled:true,source,...migration,...review,registration,registrations:[registration,...registrations],expiresAt:clock()+60000};
+  }
+  async function saveListening(message,sender){
+    await settingsSender(sender);
+    if(typeof message.enabled!=='boolean')throw fail('E_WEBFLOW_LISTENING','监听设置必须为布尔值');
+    await api.storage.local.set({[WEBFLOW_LISTENING_KEY]:message.enabled});
+    const saved=await readListening();
+    if(saved.enabled!==message.enabled)throw fail('E_WEBFLOW_LISTENING','监听设置写入未确认');
+    return saved;
   }
   async function assertSource(source){
     if(!validWebTaskSource(source))throw fail('E_WEB_TASK_SOURCE','网页文档身份无效');
@@ -118,8 +190,12 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     await assertSource(row.source);
     const current=row.site.adapter==='chatgpt'?CHATGPT_TASK_PROFILE:await profileFor(row.source.url);
     if(!current||!sameProfile(row.site,current))throw fail('E_WEB_TASK_PROFILE','网站配置已停用、升级或不匹配');
-    const appFinal=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL?await captureApplication():null;
+    const appFinal=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL?await captureApplication(row.subscriptionEpoch):null;
     if(row.site.adapter==='chatgpt')await chatgpt.verify(row);
+    if(row.workflow?.step==='C'){
+      if(!coordinator)throw fail('E_WORKFLOW_WITNESS','续步缺少父任务核验');
+      await coordinator.verifyStep(row);
+    }
     const final=()=>{if(ticket!==epoch||sourceTicket!==(sourceEpochs.get(row.source.tabId)??0))
       throw fail('E_WEB_TASK_REVOKED','验证期间网站配置、权限或来源文档已改变');appFinal?.();taskFinal?.();};
     final();return final;
@@ -142,43 +218,49 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     ?ledger.isRowSubmitted(row)
     :((row?.controllerAdmitted===true||row?.controllerSubmitted===true||row?.claimAttempted===true)&&
       row?.diagnosticSubmission?.submitted!==false&&row?.admissionFenceOutcome!=='not-admitted');
-  const policyEpochFor=row=>row?.v2Authorization?.kind==='draft-once'&&typeof ledger.captureOneShotPermitEpoch==='function'
+  const policyEpochFor=row=>['draft-once','send-once'].includes(row?.v2Authorization?.kind)&&typeof ledger.captureOneShotPermitEpoch==='function'
     ?ledger.captureOneShotPermitEpoch()
     :ledger.captureAutoPolicyEpoch();
   const redactScope=scope=>({
     taskId:typeof scope?.taskId==='string'?scope.taskId:'',
     ...(typeof scope?.returnMode==='string'?{returnMode:scope.returnMode}:{})
   });
-  async function approveDraftOnce({source,requestId,cardRevision},sender){
+  async function approveOnce({kind,source,requestId,cardRevision},sender){
+    const sendOnce=kind==='approve-send-once';
+    const matchesAction=sendOnce?isWebFlowV2SendOnceScope:isWebFlowV2DraftOnceScope;
     const expectedPolicyRevision=typeof ledger.captureOneShotPermitEpoch==='function'
       ?ledger.captureOneShotPermitEpoch()
       :ledger.captureAutoPolicyEpoch();
     const panel=await settingsSender(sender);
     if(!validWebTaskSource(source)||typeof cardRevision!=='string')
-      throw fail('E_WEBFLOW_V2_DENIED','缺少本次拟稿的原审阅身份');
+      throw fail('E_WEBFLOW_V2_DENIED','缺少本次操作的原审阅身份');
     const row=await ledger.inspectWebTask(requestId);
     if(row?.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||row.site?.adapter!=='chatgpt'||
-      !sameSource(source,row.source)||!isWebFlowV2DraftOnceScope(row.scope)||row.cardRevision!==cardRevision)
-      throw fail('E_WEBFLOW_V2_DENIED','本次拟稿已处理或审阅已失效，请查询原请求');
+      !sameSource(source,row.source)||!matchesAction(row.scope)||row.cardRevision!==cardRevision)
+      throw fail('E_WEBFLOW_V2_DENIED','本次操作已处理或审阅已失效，请查询原请求');
     const requestFinal=ledger.captureWebTaskReadFence(requestId,source);
     const reviewFinal=await verifySite(row);
     await settingsSender(panel);
-    const permit=await ledger.approveV2DraftOnce({source,requestId,cardRevision,
+    const review={source,requestId,cardRevision,
       candidate:row.candidate,scope:row.scope,expectedPolicyRevision,expectedOneShotRevision:expectedPolicyRevision,
-      assertCurrent:()=>{reviewFinal();requestFinal();}});
+      assertCurrent:()=>{reviewFinal();requestFinal();}};
+    const permit=sendOnce?await ledger.approveV2SendOnce(review):await ledger.approveV2DraftOnce(review);
     // A persisted permit by itself cannot start a Run. Recheck the same
     // panel, document, installed task and original response before handoff.
     const handoffFinal=await verifySite(row);
     await settingsSender(panel);
-    await ledger.dispatchV2DraftOnceHandoff({source,requestId,grantId:permit.grantId,
+    const delivery={source,requestId,grantId:permit.grantId,
       expectedPolicyRevision,expectedOneShotRevision:expectedPolicyRevision,
       assertCurrent:()=>{handoffFinal();requestFinal();},
       dispatch:async handoff=>{
         const reply=await api.tabs.sendMessage(source.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,
-          kind:'draft-once-handoff',sourceUrl:source.url,...handoff},{documentId:source.documentId});
-        if(reply?.ok!==true||reply.data?.requestId!==requestId||reply.data?.ready!==true||reply.data?.draftOnce!==true)
-          throw fail('E_WEBFLOW_HANDOFF_UNKNOWN','本次拟稿交接回执不明，请查询原请求');
-      }});
+          kind:sendOnce?'send-once-handoff':'draft-once-handoff',sourceUrl:source.url,...handoff},{documentId:source.documentId});
+        if(reply?.ok!==true||reply.data?.requestId!==requestId||reply.data?.ready!==true||
+          reply.data[sendOnce?'sendOnce':'draftOnce']!==true||reply.data[sendOnce?'draftOnce':'sendOnce']!==undefined)
+          throw fail('E_WEBFLOW_HANDOFF_UNKNOWN','本次操作交接回执不明，请查询原请求');
+      }};
+    if(sendOnce)await ledger.dispatchV2SendOnceHandoff(delivery);
+    else await ledger.dispatchV2DraftOnceHandoff(delivery);
     return {requestId,ready:true};
   }
   // Sending advances A's current turn. Receipt reads validate the original
@@ -223,7 +305,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const after=await receiptContext({...row,requestId},broker);
     final();after();
     await ledger.confirmWebTaskDelivery(requestId,{source:row.source,runId:durable.runId,resultId:durable.resultId,
-      ...proof,
+      ...proof,readOnlyRecovery:true,
       assertCurrent:()=>{final();after();}});
     return true;
   }
@@ -324,20 +406,79 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       assertAuthorized,reserveActivation:()=>ledger.reserveWebTaskActivation({
         requestId:message.requestId,source:row.source,runId:message.runId})});
   }
+  // A terminal Controller can still have a dispatched action with no page ACK.
+  const unresolvedEffect=run=>run?.outcomeUncertain===true&&['failed','stopped','interrupted'].includes(run.state);
   async function query(message,sender){
-    const source=await captureSource(sender,{resolveChatGPTRoute:true}),{row,run}=await observation(message.requestId);
+    const source=await captureSource(sender,{resolveChatGPTRoute:true}),{row,run,broker}=await observation(message.requestId);
+    const assertAccount=async()=>{
+      if(!row.invocation)return;
+      const account=await readChatGPTAccountScope(api,source);
+      if(!account||account!==row.invocation.accountScope)throw fail('E_WEB_TASK_REQUEST','未知网页请求');
+    };
+    await assertAccount();
     const approval=policyEpochFor(row);
     if(!sameSource(row.source,source))throw fail('E_WEB_TASK_SOURCE','不能查询其他网页文档的请求');
     const final=row.site.adapter==='chatgpt'&&row.webDelivery&&requiresChatGPTOriginalAProof(row.scope)?
       await receiptContext({...row,requestId:message.requestId},await loadFoundation()):await verifySite(row);
     await assertTaskApproval(row,message.requestId,source);
+    if(row.releasedFact)await bindReleasedRecord({runtimeId:api.runtime.id,storage:broker.storage,
+      row,requestId:message.requestId,run,assertCurrent:final,kind:'query'});
+    await assertAccount();
     if(approval!==policyEpochFor(row))throw fail('E_WEBFLOW_AUTO_DENIED','查询期间持续批准已改变');
     final();
     return {requestId:message.requestId,state:row.webBPrepared&&isReviewedBPrepare(row)?'prepared-account-unverified':
-      run?.state??(row.status==='consumed'?'UNKNOWN':row.status),
+      unresolvedEffect(run)?'UNKNOWN':run?.state??(row.status==='consumed'?'UNKNOWN':row.status),
       runId:run?.runId??null,resultId:run?.resultId??null,
       delivery:row.webObservation?.delivery==='refused'?'refused':
         (row.webDelivery==='delivered'&&!deliveryConfirmed(row)||row.webDelivery==='drafted'&&!draftConfirmed(row))?'unknown':row.webDelivery??'not-sent'};
+  }
+  // Bind the existing observer to the submitted conversation. A late or
+  // missed route still uses the independent verification at settlement.
+  async function observeWorkflowRoute(info){
+    if(!info.documentId||!info.url?.startsWith(CHATGPT_TASK_PROFILE.origin+'/c/'))return;
+    const broker=await loadFoundation();
+    const run=await broker.storage.transaction(['runs'],'readonly',async tx=>{
+      const slot=await tx.get('runs','@slot');
+      if(slot?.state==='held'&&slot.currentRunId)return tx.get('runs',slot.currentRunId);
+    });
+    if(run?.target?.tabId!==info.tabId||run.target.documentId!==info.documentId||!run.requestId)return;
+    const original=await ledger.inspectWebTask(run.requestId);
+    if(original?.workflow?.step!=='B'||original.runId!==run.runId)return;
+    const row={...original,requestId:run.requestId};
+    const listening=await captureListening();
+    const final=await historyReadFence(row,broker,policyEpochFor(row));
+    // The route can precede both message IDs. Arm the original owned
+    // document here and verify the submission when it reports a final reply.
+    const target=await chatgpt.submissionTarget(row,run);
+    if(target?.url!==info.url)return;
+    const flow=await coordinator.readWorkflow(row.workflow.id);
+    if(flow?.status!=='B_CREATING'||flow.rootRequestId!==row.requestId||flow.early)return;
+    listening();final();
+    await api.tabs.sendMessage(info.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'observe-continuation',
+      parentRequestId:row.requestId,sourceUrl:info.url,subscriptionEpoch:row.subscriptionEpoch},
+      {documentId:info.documentId});
+  }
+  // A released B may have finished before its content observer attached.
+  // Only ask the original document to inspect its current reply. The adapter
+  // must independently resolve the candidate, account and both message IDs.
+  async function reviewContinuation(requestId){
+    const {row,run}=await observation(requestId);
+    if(row?.workflow?.step!=='B'||row.status!=='consumed'||row.webDelivery!=='not-required'||
+      run?.state!=='completed'||run.retirementState!=='released'||run.runId!==row.runId||
+      !run.retainedTarget||clock()>=row.expiresAt)return;
+    const flow=await coordinator.readWorkflow(row.workflow.id);
+    if(flow?.status!=='WAITING_PARENT'||flow.bRunId!==run.runId||flow.resultId!==run.resultId)return;
+    const target={...run.retainedTarget};
+    const verifyListening=await captureListening(),verifyApplication=await captureApplication(row.subscriptionEpoch);
+    await assertTaskApproval(row,requestId);
+    await assertSource({tabId:target.tabId,documentId:target.documentId,url:target.url});
+    verifyListening();verifyApplication();
+    const response=await api.tabs.sendMessage(target.tabId,{protocol:CHATGPT_BRIDGE_PROTOCOL,
+      kind:'review-continuation',parentRequestId:requestId,sourceUrl:target.url,subscriptionEpoch:verifyApplication.installEpoch},
+      {documentId:target.documentId});
+    const current=await coordinator.readWorkflow(row.workflow.id);
+    if(!response?.ok||!current?.childRequestId||current.childRequestId!==response.requestId)
+      throw fail('E_WORKFLOW_WITNESS','未确认原执行页产生了可独立审阅的续步');
   }
   async function settle(message,sender){
     const actual=await runner(sender),{row,broker,run}=await observation(message.requestId);
@@ -365,8 +506,27 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       const durable=run.state==='completed'?verifyChatGPTTaskDurableResult(snapshot,run.runId,row.scope.installation,request):
         {runId:run.runId,resultId:run.resultId};
       const error=run.state==='completed'?undefined:terminalError(snapshot,run,row.scope.installation);
+      let publish;
+      if(row.subscriptionEpoch&&!row.webDelivery&&row.status==='consumed'){
+        const requestId=message.requestId;
+        // A denial stops the projection, but cannot erase the Host's verified
+        // terminal state. Storage failures and conflicting receipts still abort.
+        let assertCurrent;
+        try{assertCurrent=await historyReadFence({...row,requestId},broker,policyEpochFor(row));}
+        catch(error){
+          if(!error.webTaskInvalid&&!['E_WEB_TASK_REVOKED','E_WEB_TASK_HISTORY_EXPIRED',
+            'E_BRIDGE_REVOKED','E_WEBFLOW_AUTO_DENIED','E_WEBFLOW_V2_DENIED'].includes(error.code))throw error;
+        }
+        if(assertCurrent)publish=await bindReleasedRecord({runtimeId:api.runtime.id,storage:broker.storage,
+          row,requestId,run,assertCurrent,kind:'fact'});
+      }
       await ledger.recordWebTaskNoReturn(message.requestId,{runId:durable.runId,resultId:durable.resultId,
-        hostDocumentId:actual.documentId,execution:run.state,...(error?{error}:{})});
+        hostDocumentId:actual.documentId,execution:run.state,...(error?{error}:{})},publish);
+      if(row.workflow?.step==='B'&&run.state==='completed'){
+        try{await reviewContinuation(message.requestId);}
+        catch(error){return {requestId:message.requestId,state:run.state,runId:durable.runId,resultId:durable.resultId,
+          delivery:'not-required',continuation:error.code||'E_WORKFLOW_WITNESS'};}
+      }
       return {requestId:message.requestId,state:run.state,runId:durable.runId,resultId:durable.resultId,
         delivery:'not-required'};
     }
@@ -441,7 +601,8 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
         throw error;
       }
     }
-    await ledger.markWebTaskDelivery(message.requestId,'dispatching',dispatchIntent);
+    const dispatch=await ledger.markWebTaskDelivery(message.requestId,'dispatching',dispatchIntent);
+    if(dispatch.staged)outgoing={...outgoing,staged:true};
     let reply,observedMessageProof=null;
     try{
       // The dispatch fence already exists. Retain final-check failures too,
@@ -469,6 +630,9 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       let assertCurrent;
       if(strictProof){
         const current=await receiptContext({...row,requestId:message.requestId},broker);
+        // A reply from a retired offscreen document cannot complete its slot.
+        if(dispatch.staged&&(await runner(sender)).documentId!==row.webHostDocumentId)
+          throw fail('E_WEB_TASK_OWNER','原交付宿主已更换，禁止使用迟到回执');
         assertCurrent=()=>{
           current();
           if(approval!==policyEpochFor(row))
@@ -501,15 +665,19 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   function receiptFor(row,run){
     // Absence of a Run is only proof of no execution before any durable
     // ownership/submission/observation evidence. A lost claim or ACK stays unknown.
+    // A received handoff only armed the request. Revocation before claim is
+    // decisive, whereas a missing handoff ACK still requires reconciliation.
+    const cancelledBeforeClaim=row.status==='revoked'&&row.webDraftOnceHandoff?.state==='received'&&row.webReady===true;
     const notStarted=!run&&['prepared','approved','revoked'].includes(row.status)&&
-      !Object.hasOwn(row,'consumedAt')&&!row.controllerSubmitted&&!row.webHostDocumentId&&
-      !row.webDelivery&&!row.webObservation&&!row.webDraftOnceHandoff;
+      !Object.hasOwn(row,'consumedAt')&&!row.claimAttempted&&!row.controllerAdmitted&&!row.controllerSubmitted&&!row.webHostDocumentId&&
+      !row.webDelivery&&!row.webObservation&&(!row.webDraftOnceHandoff||cancelledBeforeClaim);
     return {...row.webObservation,execution:row.webBPrepared&&isReviewedBPrepare(row)?'prepared-account-unverified':
-      run?.state==='completed'?'completed':
+      unresolvedEffect(run)?'unknown':run?.state==='completed'?'completed':
       ['preparing','running','stopping','paused_unknown','failed','stopped','interrupted'].includes(run?.state)?run.state:notStarted?'not-started':'unknown',
     persistence:row.webObservation?.persistence??'not-confirmed',release:run?.retirementState??(notStarted?'not-started':'unknown'),
     delivery:row.webDelivery==='not-required'?'not-required':draftConfirmed(row)?'drafted':deliveryConfirmed(row)?'confirmed':row.webDelivery?'unknown':
-      row.webObservation?.delivery??'not-sent',runId:run?run.runId??null:row.webObservation?.runId??null,
+      unresolvedEffect(run)&&row.scope.returnMode==='none'?'not-required':row.webObservation?.delivery??'not-sent',
+    runId:run?run.runId??null:row.webObservation?.runId??null,
     resultId:run?run.resultId??null:row.webObservation?.resultId??null};
   }
   // Failure diagnostics are a read projection only. The Host validator remains
@@ -540,11 +708,15 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const closed=row.status==='revoked'&&row.webSourceClosed===true&&row.webDelivery==='not-required';
     const v2=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
     const siteTicket=epoch;
+    const appFinal=row.subscriptionEpoch?await captureApplication(row.subscriptionEpoch):null;
+    if(appFinal&&!await api.permissions.contains({origins:[permissionPattern(row.source.url)]}))
+      throw fail('E_WEB_TASK_REVOKED','历史读取缺少网站权限');
     const assertPolicy=()=>{
+      appFinal?.();
       if(v2&&(!Number.isSafeInteger(row.expiresAt)||clock()>=row.expiresAt))
         throw fail('E_WEB_TASK_HISTORY_EXPIRED','原请求正文的回看期限已到');
       if(approval!==policyEpochFor(row))throw fail('E_WEBFLOW_AUTO_DENIED','历史读取期间持续批准改变');
-      if(closed&&siteTicket!==epoch)throw fail('E_WEB_TASK_REVOKED','历史读取期间网站权限改变');
+      if((closed||appFinal)&&siteTicket!==epoch)throw fail('E_WEB_TASK_REVOKED','历史读取期间网站权限改变');
       final();requestFinal();
     };
     assertPolicy();
@@ -565,6 +737,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if((row.status!=='consumed'&&!closed)||!isSubmittedRow(row)||current?.status!==row.status||
       (closed&&(current.webSourceClosed!==true||current.webDelivery!=='not-required'))||
       current.webHostDocumentId!==row.webHostDocumentId||current.autoGrantId!==row.autoGrantId||
+      current.subscriptionEpoch!==row.subscriptionEpoch||current.jobId!==row.jobId||
       current.autoEpoch!==row.autoEpoch||!sameSource(current.source,row.source)||
       (v2&&current.expiresAt!==row.expiresAt)||
       JSON.stringify(current.scope)!==JSON.stringify(row.scope))
@@ -584,8 +757,24 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const reviewSource=message.reviewSource;
     if(reviewSource!==undefined&&(!validWebTaskSource(reviewSource)||reviewSource.url!==sourceUrl))
       throw fail('E_WEB_TASK_SOURCE','本次拟稿审阅来源无效');
+    const reads=new Map();
+    const accountSource=row=>reviewSource??message.source??row.source;
+    const keyFor=row=>{
+      const {tabId,documentId,url}=accountSource(row);
+      return JSON.stringify([tabId,documentId,url]);
+    };
+    for(const row of rows){
+      if(row.invocation)reads.set(keyFor(row),accountSource(row));
+    }
+    const visibleRows=async candidates=>{
+      const accounts=new Map(await Promise.all([...reads].map(async([key,target])=>
+        [key,await readChatGPTAccountScope(api,target)])));
+      return candidates.filter(row=>!row.invocation||
+        row.invocation.accountScope&&row.invocation.accountScope===accounts.get(keyFor(row)));
+    };
+    const owned=await visibleRows(rows);
     const disclosures=[];
-    const history=await Promise.all(rows.map(async row=>{
+    const history=await Promise.all(owned.map(async row=>{
       if(!row.site){
         // Old Side Panel/manual requests did not record the original execution
         // host document. Request ID alone cannot correlate a Run or its bytes.
@@ -600,10 +789,23 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       let verifiedFinal=null;
       // Cached observations carry no authority to disclose Result bytes/errors.
       delete receipt.value;delete receipt.error;delete receipt.deliveryError;receipt.persistence='not-confirmed';
+      if(run?.state==='running'&&row.workflow?.step==='B'&&sameSource(row.source,reviewSource)){
+        try{
+          const final=await historyReadFence(row,broker,policyEpochFor(row));
+          const progress=await chatgpt.submissionProgress(row,run);
+          if(progress){
+            final();
+            receipt.targetStage=progress.stage;
+            disclosures.push({receipt,row,final});
+          }
+        }catch{/* A missing page witness leaves the original running status. */}
+      }
       if(['completed','failed','stopped'].includes(run?.state)&&run.retirementState==='released'){
         try{
           const approval=policyEpochFor(row);
           const final=await historyReadFence(row,broker,approval);
+          if(row.releasedFact)await bindReleasedRecord({runtimeId:api.runtime.id,storage:broker.storage,
+            row,requestId:row.requestId,run,assertCurrent:final,kind:'query'});
           const snapshot=await broker.authority.snapshotControllerRun({runId:run.runId},actual);
           const durable=run.state==='completed'?verifyChatGPTTaskDurableResult(snapshot,run.runId,
             row.scope.installation,{...row.scope,requestId:row.requestId}):null;
@@ -654,10 +856,23 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
           ?{scope:{taskId:row.scope.taskId,installation:row.scope.installation,returnMode:row.scope.returnMode}}
           :{scope:row.scope,candidate:row.candidate};
       const projected={requestId:row.requestId,source:row.source,...scopeProjection,status:row.status,
+        ...(!revokedOrDenied&&row.jobId?{jobId:row.jobId}:{}),
         createdAt:row.createdAt,pendingAuto:row.pendingAuto===true,receipt};
+      if(!revokedOrDenied&&row.workflow&&coordinator){
+        const flow=await coordinator.readWorkflow(row.workflow.id);
+        if(flow&&[flow.rootRequestId,flow.childRequestId].includes(row.requestId))
+          projected.workflow={...row.workflow,status:flow.status,childRequestId:flow.childRequestId};
+      }
       if(verifiedFinal)disclosures.push({projected,receipt,row,final:verifiedFinal});
 
-      if(row.cardRevision&&sameSource(row.source,reviewSource)&&row.status==='prepared'){
+      // The ledger drops the short-lived card at expiry or worker restart.
+      // Use the original request deadline for the read-only status only.
+      const reviewing=!revokedOrDenied&&sameSource(row.source,reviewSource)&&row.status==='prepared';
+      if(reviewing&&row.pendingAuto&&row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL&&
+        (isWebFlowV2DraftOnceScope(row.scope)||isWebFlowV2SendOnceScope(row.scope))){
+        projected.reviewExpiresAt=row.expiresAt;
+      }
+      if(reviewing&&row.cardRevision){
         try{
           const requestFinal=ledger.captureWebTaskReadFence(row.requestId,row.source);
           const policyRevision=typeof ledger.captureOneShotPermitEpoch==='function'
@@ -669,11 +884,13 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
             const currentPolicyRevision=typeof ledger.captureOneShotPermitEpoch==='function'
               ?ledger.captureOneShotPermitEpoch():ledger.captureAutoPolicyEpoch();
             if(clock()>=row.expiresAt||policyRevision!==currentPolicyRevision||current?.cardRevision!==row.cardRevision)
-              throw fail('E_WEBFLOW_V2_DENIED','本次拟稿审阅已失效');
+              throw fail('E_WEBFLOW_V2_DENIED','本次审阅已失效');
           };
           final();
-          projected.draftOnceReview={cardRevision:row.cardRevision,expiresAt:row.expiresAt,
+          const review={cardRevision:row.cardRevision,expiresAt:row.expiresAt,
             candidateId:row.candidate.candidateId,prompt:row.scope.args.prompt};
+          if(isWebFlowV2SendOnceScope(row.scope))projected.sendOnceReview={...review,send:true};
+          else if(isWebFlowV2DraftOnceScope(row.scope))projected.draftOnceReview=review;
           disclosures.push({review:projected,row,final});
         }catch{/* Keep only the original read-only receipt. */}
       }
@@ -681,19 +898,24 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     }));
     // One row can finish before another awaits. Recheck every disclosure at
     // the batch return boundary so a later revocation removes earlier bytes.
+    const retained=new Set((await visibleRows(owned)).map(row=>row.requestId));
     for(const {projected,receipt,review,row,final} of disclosures){
       try{final();}catch(error){
-        if(review){delete review.draftOnceReview;continue;}
-        if(projected){projected.scope=redactScope(row.scope);delete projected.candidate;}
-        delete receipt.value;delete receipt.preparedB;delete receipt.deliveryError;receipt.persistence='not-available';
+        if(review){delete review.draftOnceReview;delete review.sendOnceReview;continue;}
+        if(projected){projected.scope=redactScope(row.scope);delete projected.candidate;delete projected.jobId;delete projected.workflow;}
+        delete receipt.targetStage;delete receipt.value;delete receipt.preparedB;delete receipt.deliveryError;receipt.persistence='not-available';
         receipt.error={code:error.code||'E_WEB_TASK_UNKNOWN',message:String(error.message).slice(0,2048)};
       }
     }
-    return history;
+    return history.filter(row=>retained.has(row.requestId));
   }
   async function reconcile(sender){
     const actual=await runner(sender),rows=await ledger.listWebTasks();
     for(const row of rows){
+      // A replacement runner can check the original Authority journal even
+      // when only the owning document may settle or disclose the Result.
+      if(coordinator&&row.workflow&&row.status==='consumed'&&!row.webDelivery&&
+        (row.claimAttempted||row.controllerSubmitted))await coordinator.reconcileStep(row.workflow.id);
       if(row.site.adapter!=='chatgpt'||(row.status!=='consumed'&&!(row.scope.returnMode==='none'&&row.status==='revoked'&&isSubmittedRow(row)))||row.webHostDocumentId!==actual.documentId||
         row.webObservation?.delivery==='refused'||
         row.webDelivery&&!(row.webDelivery==='dispatching'&&originalAReadbackRequest(row)))continue;
@@ -703,6 +925,19 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     return {reconciled:true};
   }
   async function handleChatGPT(message,sender){
+    if(message.kind==='auto-task'&&message.parentRequestId){
+      const source=await captureSource(sender,{resolveChatGPTRoute:true});
+      const {row,run,broker}=await observation(message.parentRequestId);
+      if(run?.state==='running'){
+        const parent={...row,requestId:message.parentRequestId};
+        const listening=await captureListening();
+        const final=await historyReadFence(parent,broker,policyEpochFor(parent));
+        const progress=await chatgpt.submissionProgress(parent,run);
+        if(progress?.stage!=='reply-observed'||!sameSource(progress.source,source))
+          throw fail('E_WORKFLOW_WITNESS','无法核对原执行页的完整消息对');
+        listening();final();
+      }
+    }
     if(message.kind==='background-stop'){
       const source=await captureSource({...sender,url:(await api.webNavigation.getFrame({tabId:sender?.tab?.id,frameId:0}))?.url});
       const {row,run}=await observation(message.requestId);
@@ -738,7 +973,16 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if(approval!==policyEpochFor(row))throw fail('E_WEBFLOW_AUTO_DENIED','交付核验期间持续批准改变');
     const deliveryFinal=await ledger.assertWebTaskDelivery(message.requestId,source);
     if(approval!==policyEpochFor(row))throw fail('E_WEBFLOW_AUTO_DENIED','交付核验期间持续批准改变');
-    final();deliveryFinal();return {allowed:true};
+    const assertCurrent=()=>{
+      final();deliveryFinal();
+      if(approval!==policyEpochFor(row))throw fail('E_WEBFLOW_AUTO_DENIED','交付期间持续批准已改变');
+    };
+    assertCurrent();
+    if(!row.webDeliveryStages)return {allowed:true};
+    const stage=await ledger.advanceWebTaskDelivery(message.requestId,{source,runId:run.runId,resultId:run.resultId,
+      stage:message.stage,revision:message.revision,contentSha256:message.contentSha256,assertCurrent});
+    assertCurrent();
+    return {allowed:true,...stage};
   }
   async function saveProfiles(message,sender){
     await settingsSender(sender);
@@ -757,6 +1001,12 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   }
   async function handle(message,sender){
     if(message?.protocol!==WEB_TASK_PROTOCOL)throw fail('E_WEB_TASK_PROTOCOL','未知网页任务协议');
+    if(message.kind==='listening-lease')return listenerLease(sender,message.round);
+    if(message.kind==='listening-read'){await settingsSender(sender);return readListening();}
+    if(message.kind==='listening-set'){
+      const result=profileWrites.then(()=>saveListening(message,sender));
+      profileWrites=result.catch(()=>{});return result;
+    }
     if(message.kind==='site-profile'){
       const source=await captureSource(sender);return {profile:await profileFor(source.url)};
     }
@@ -766,7 +1016,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     if(message.kind==='settle')return settle(message,sender);
     if(message.kind==='reconcile')return reconcile(sender);
     if(message.kind==='history')return history(message,sender);
-    if(message.kind==='approve-draft-once')return approveDraftOnce(message,sender);
+    if(message.kind==='approve-draft-once'||message.kind==='approve-send-once')return approveOnce(message,sender);
     if(message.kind==='activate-run')return activateRun(message,sender);
     if(message.kind==='profiles-read'){await settingsSender(sender);return {profiles:await loadSiteProfiles(api)};}
     if(message.kind==='profiles-save'){
@@ -777,7 +1027,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   // Exposed only to the statically composed first-party business adapter.
   // It verifies the SAME trusted Side Panel sender used by profile management;
   // it does not expose Authority, Controller or a sandbox-callable capability.
-  return Object.freeze({handle,handleChatGPT,verifySubmission,verifyOffscreenAdmissionFence,
+  return Object.freeze({handle,handleChatGPT,reviewContinuation,verifySubmission,verifyOffscreenAdmissionFence,
     verifySettingsSender:settingsSender,verifyDiagnosticSource:assertSource,
     captureDiagnosticScope,simulateChatGPT:input=>chatgpt.simulate(input)});
 }

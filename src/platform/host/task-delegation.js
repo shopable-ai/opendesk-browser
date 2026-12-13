@@ -3,6 +3,7 @@ import {canonical,digest,invariant} from '../protocol.js';
 import {normalizeTaskDelegationRequest,sameTaskPin,normalizeDelegatedTask} from '../tasks/delegation-contract.js';
 import {readTaskDelegationApp,assertTaskDelegationApp} from '../tasks/delegation-installation.js';
 import {readAppControllerInstallation} from '../tasks/app-controller-installation.js';
+import {readDocumentCommand, reviewsDocumentCommand} from '../../page-events/document-command.js';
 
 // One object per original opaque iframe. Inject the EXISTING visible RunHost
 // and current-page observer; this module never constructs a runner or UI.
@@ -37,14 +38,15 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
       await row.pending;
       // A recovered result may outlive its Task authorization. Re-read through
       // Authority rather than disclosing the previously resolved promise.
-      return request('tasks.read',{clientRequestId:payload.clientRequestId});
+      return request(controller?'controllers.read':'tasks.read',{clientRequestId:payload.clientRequestId});
     }
     row.fingerprint=fingerprint;
     // Register synchronously so stop wins even before the first async read.
     row.pending=(async()=>{
-      let resolved;
+      let resolved, documentController;
       if(controller){
         const installed=await readControllerApp();live();
+        if(reviewsDocumentCommand(installed.tool))documentController=installed;
         row.binding={...installed.binding,instanceId};
         resolved={manifest:installed.tool.controller};
       }else{
@@ -64,6 +66,13 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
           resolved.generation===payload.task.generation,'E_REVISION');
       }
       let runTarget;
+      let documentTarget;
+      async function checkCommand(){
+        const latest = await readDocumentCommand(api, currentPageTarget, documentTarget, documentController);
+        invariant(latest && canonical(latest) === fingerprintPayload, 'E_DOCUMENT_COMMAND_STALE');
+        live();
+      }
+      const fingerprintPayload = documentController && canonical(payload);
       if(payload.target){
         invariant(!controller&&payload.target.mode==='owned','E_PERMISSION');
         if(resolved.manifest.execution?.targetModes!==undefined){
@@ -80,6 +89,10 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
         }
         const target=currentPageTarget.capture();
         await currentPageTarget.revalidate(target);await authorize(row);
+        if(documentController){
+          documentTarget=target;
+          await checkCommand();
+        }
         invariant(!row.cancelled,'E_CANCELLED');
         runTarget={mode:'borrowed',tabId:target.tabId,frameId:target.frameId,documentId:target.documentId,
           expectedUrl:target.url,expectedWindowId:target.windowId};
@@ -102,6 +115,7 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
         return project(row);
       }
       invariant(prepared.state==='prepared','E_CANCELLED');
+      if(documentController)await checkCommand();
       await authorize(row);invariant(!row.cancelled,'E_CANCELLED');
       row.admissionRequestId=crypto.randomUUID();
       const source=controller?{kind:'app-controller',appId,packageHash:row.binding.packageHash,generation:row.binding.generation}:
@@ -125,8 +139,11 @@ export function createTaskDelegationHost({api,client,host,currentPageTarget,appI
     const controller=operation.startsWith('controllers.');
     if(controller&&operation==='controllers.read'&&!payload.clientRequestId){
       live();const installed=await readControllerApp();live();
+      const metadata={controller:{sourceHash:installed.tool.controller.sourceHash}};
+      if(reviewsDocumentCommand(installed.tool))
+        metadata.documentCommand=await readDocumentCommand(api,currentPageTarget,currentPageTarget.capture(),installed);
       await assertApp({...installed.binding,instanceId});live();
-      return {controller:{sourceHash:installed.tool.controller.sourceHash}};
+      return metadata;
     }
     if(operation==='tasks.list'){
       live();const app=await readApp();live();

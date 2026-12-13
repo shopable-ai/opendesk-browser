@@ -1,8 +1,8 @@
 import {CHATGPT_BRIDGE_PROTOCOL,validChatGPTBridgeSource} from './chatgpt-bridge-trigger-gate.js';
-import {assertWebFlowReplyCandidate} from './workspace-chatgpt.js';
+import {assertWebFlowReplyCandidate,readChatGPTEdit} from './workspace-chatgpt.js';
 import {validateWebFlowTaskIntent,validateWebFlowTaskIntentV2,WEBFLOW_TASK_INTENT_V2_PROTOCOL} from './chatgpt-task-request.js';
-import {webFlowV2ReviewedEntry,webFlowV2ReviewedArgs,resolveWebFlowV2FixedTarget} from './webflow-v2-target.js';
-import {isWebFlowV2DraftOnceScope} from './webflow-v2-entry.js';
+import {resolveWebFlowV2FixedTarget} from './webflow-v2-target.js';
+import {assertNewWebFlowV2Intent,assertWebFlowV2Binding,isWebFlowV2DraftOnceScope,isWebFlowV2SendOnceScope} from './webflow-v2-entry.js';
 import {CHATGPT_TASK_PROFILE} from '../page-events/web-task-contract.js';
 import {formatChatGPTInstalledResult} from './chatgpt-fixed-bridge-host.js';
 import {assertInstalledTask,initializeWorkerTaskCatalog} from '../platform/tasks/service.js';
@@ -10,7 +10,7 @@ import {taskRemovalKey} from '../platform/tasks/builtin-releases.js';
 import {installedKey,requireLegacyTaskParams,taskKey,taskScriptId,validateManifestTaskParams,validateTaskParams} from '../platform/tasks/contract.js';
 import {loadBuiltinWorkerSource} from '../libs/loader.js';
 import {builtinIdentity} from '../libs/identity.js';
-import {FoundationError} from '../platform/protocol.js';
+import {FoundationError,digestUtf8} from '../platform/protocol.js';
 import {requiresChatGPTOriginalAProof} from '../../projects/webflow/trusted/chatgpt-result-adapter.js';
 
 const fail=(code,message)=>new FoundationError(code,message);
@@ -26,9 +26,10 @@ const invalidTaskCodes=new Set(['E_BRIDGE_INSTALL','E_BRIDGE_UNSUPPORTED_SCOPE',
   'E_TASK_NOT_INSTALLED','E_TASK_NOT_AVAILABLE','E_TASK_REMOVED','E_TASK_DISABLED',
   'E_PERMISSION','E_REVISION','E_PARAMS','E_SCHEMA','E_OWNER','E_HASH','E_VERIFICATION','E_BUILTIN_VERSION_UNAVAILABLE',
   'E_WEBFLOW_TARGET_UNBOUND','E_WEBFLOW_TARGET_BINDING','E_WEBFLOW_TARGET_AMBIGUOUS','E_WEBFLOW_V2_SCHEMA',
-  'E_WEBFLOW_RETURN_MODE_SCOPE','E_WEBFLOW_RETURN_MODE_UNSUPPORTED']);
+  'E_WEBFLOW_RETURN_MODE_SCOPE','E_WEBFLOW_RETURN_MODE_UNSUPPORTED','E_BRIDGE_LIMIT']);
 const deniedRegistration=new Set(['E_TOOL_DISABLED','E_TOOL_CLEANUP_PENDING','E_WEBFLOW_NOT_REGISTERED']);
 const deniedAdmission=new Set([...invalidCandidateCodes,'E_BRIDGE_ANSWER','E_BRIDGE_LIMIT','E_BRIDGE_SCHEMA',
+  'E_WEBFLOW_COVERAGE_PENDING',
   'E_BRIDGE_SOURCE','E_WEB_TASK_SOURCE','E_WEBFLOW_AUTO_DENIED','E_WEBFLOW_V2_DENIED','E_CHAT_DELIVERY_PROOF']);
 
 // Read the existing installed Task through its original integrity/permission
@@ -85,13 +86,23 @@ export async function verifyChatGPTBackgroundTask({api,broker,scope,initializeCa
 }
 
 export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
-  captureApplication,verifyDraftOnceReady,verifyCandidate=assertWebFlowReplyCandidate,verifyTaskScope,
-  resolveReturnModes=null,diagnostics}={}){
+  captureApplication,captureListening,verifyDraftOnceReady,verifyCandidate=assertWebFlowReplyCandidate,verifyTaskScope,
+  readScriptBindings,resolveReturnModes=null,diagnostics}={}){
   const task=async (scope,initializeCatalog)=>verifyTaskScope?verifyTaskScope(scope):
     verifyChatGPTBackgroundTask({api,broker:await loadFoundation(),scope,initializeCatalog});
   const observe=(...args)=>diagnostics?.receipt(...args).catch(()=>{});
+  // The page receives only the lease for its own document and installation.
+  // A value copied from another source cannot establish a new submission.
+  const leaseDigest=(epoch,source,generation)=>digestUtf8(JSON.stringify([
+    epoch,source.tabId,source.documentId,source.url,generation]));
+  async function migrationLease(source,generation){
+    const epoch=await ledger?.captureMigrationEpoch?.();
+    return epoch?{migrationEpoch:await leaseDigest(epoch,source,generation)}:{};
+  }
   async function matchV2(intent,{installation,initializeCatalog}={}){
     const manifest=await task({...intent,args:intent.args,installation,preResolveTarget:true},initializeCatalog);
+    if(readScriptBindings!==undefined)
+      assertWebFlowV2Binding(await readScriptBindings(manifest),intent.taskId,manifest.version,manifest);
     const allowedReturnModes=resolveReturnModes?.(manifest,manifest.installation)??null;
     const bound=resolveWebFlowV2FixedTarget({intent,manifest,installation:manifest.installation,allowedReturnModes});
     return {manifest,bound,allowedReturnModes};
@@ -104,6 +115,7 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       const text=input.trim();
       const fence=/^\x60{3}opendesk-task[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/u.exec(text);
       intent=validateWebFlowTaskIntentV2(fence?.[1]??text);
+      assertNewWebFlowV2Intent(intent);
       stages.push({stage:'parse',status:'confirmed'});
     }catch(error){
       return {source:'simulation',stages:[{stage:'parse',status:'rejected',code:error.code??'E_BRIDGE_FORMAT'}]};
@@ -127,9 +139,18 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     if(!validChatGPTBridgeSource(source))throw fail('E_BRIDGE_SOURCE','必须是官方 ChatGPT 原对话');
     return source;
   }
+  function verifyWitness(expected,observed){
+    if(expected.accountScope!==observed?.accountScope||
+      expected.officialAssistantMessageId!==observed?.officialAssistantMessageId||
+      expected.officialUserMessageId!==observed?.officialUserMessageId)
+      throw fail('E_BRIDGE_CONTEXT','可信账号或原轮次消息已改变');
+  }
   async function verify(row){
     try{
       const observed=await verifyCandidate(api,row.source,row.candidate);
+      if(row.invocation)verifyWitness(row.invocation,observed);
+      if(row.workflow?.step==='C'&&(!observed?.completeReply||await digestUtf8(observed.completeReply)!==row.parentReplySha256))
+        throw fail('E_WORKFLOW_WITNESS','父步骤的完整回复已改变');
       if(row.originalAAnchorMessageId&&observed?.officialUserMessageId!==row.originalAAnchorMessageId)
         throw fail('E_BRIDGE_CONTEXT','原用户消息的官方身份已改变');
     }
@@ -140,6 +161,10 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     try{
       if(row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL){
         const intent=validateWebFlowTaskIntentV2(row.candidate.text);
+        if(pinKeys.some(key=>row.scope?.installation?.[key]==null))
+          throw fail('E_BRIDGE_STORAGE','原 V2 安装快照不完整，无法复核');
+        if(row.scope.taskId!==intent.taskId||row.candidate.candidateId!==intent.candidateId)
+          throw fail('E_WEBFLOW_TARGET_BINDING','原 V2 候选或脚本身份不一致');
         const {manifest,bound:target}=await matchV2(intent,{installation:row.scope.installation});
         if(row.scope.targetUrl!==target.targetUrl||row.scope.returnMode!==target.returnMode||canonical(row.scope.args)!==canonical(target.args))
           throw fail('E_WEBFLOW_TARGET_BINDING','原 V2 执行目标或参数在验收期间改变');
@@ -153,6 +178,7 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     }
   }
   async function admit(message,sender,source,report){
+      const listeningFinal=await captureListening?.();
       if(message.persistentAuto!==true)throw fail('E_BRIDGE_SCHEMA','持续授权仅接受新固定协议');
       const text=message.candidateText;
       if(typeof text!=='string'||text.length>4096)throw fail('E_BRIDGE_LIMIT','任务意图超出长度限制');
@@ -160,16 +186,24 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       try{envelope=JSON.parse(text);}catch{throw fail('E_BRIDGE_FORMAT','任务意图必须是完整 JSON');}
       const v2=envelope?.protocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
       const intent=(v2?validateWebFlowTaskIntentV2:validateWebFlowTaskIntent)(message.candidateText);
+      if(v2)assertNewWebFlowV2Intent(intent);
       await report('parse','confirmed');
       let applicationFinal;
       if(v2){
         await report('registration');
         applicationFinal=await captureApplication();
+        if(message.subscriptionEpoch!==undefined&&message.subscriptionEpoch!==applicationFinal.installEpoch)
+          throw fail('E_WEB_TASK_REVOKED','监听期间应用安装代次已改变');
         await report('registration','confirmed');
       }
       await report('admission');
       const candidate={candidateId:intent.candidateId,text:message.candidateText,turnKey:message.turnKey,answerKey:message.answerKey};
       const observed=await verifyCandidate(api,source,candidate);
+      // Identity comes exclusively from the trusted document verifier.
+      const requiresWitness=v2&&intent.taskId==='chatgpt.conversation.create';
+      const invocation=requiresWitness||observed?.accountScope!==undefined?
+        {accountScope:observed?.accountScope,officialUserMessageId:observed?.officialUserMessageId,
+          officialAssistantMessageId:observed?.officialAssistantMessageId}:undefined;
       await report('match');
       const manifestAndBinding=v2?await matchV2(intent):{manifest:await task(intent)};
       const {manifest}=manifestAndBinding;
@@ -178,31 +212,47 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       await report('match','confirmed',v2?{taskId:bound.taskId,taskVersion:bound.installation.version}:undefined);
       await report('admission');
       const checked=await verifyCandidate(api,source,candidate);
+      if(invocation)verifyWitness(invocation,checked);
+      if(checked?.completeReply!==observed?.completeReply)throw fail('E_WORKFLOW_WITNESS','准入期间完整回复已改变');
       if(observed?.officialUserMessageId!==checked?.officialUserMessageId)
         throw fail('E_BRIDGE_CONTEXT','准入期间原用户消息的官方身份已改变');
       if(requiresChatGPTOriginalAProof(bound)&&
         (typeof checked?.officialUserMessageId!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/u.test(checked.officialUserMessageId)))
         throw fail('E_CHAT_DELIVERY_PROOF','新自动任务缺少原用户消息的官方身份');
       applicationFinal?.();
+      listeningFinal?.();
       const diagnosticLink=v2?diagnostics?.link(message):undefined;
+      let migrationEpoch;
+      if(invocation&&message.migrationEpoch&&message.subscriptionEpoch&&applicationFinal?.installEpoch===message.subscriptionEpoch){
+        const epoch=await ledger.captureMigrationEpoch?.();
+        if(epoch&&message.migrationEpoch===await leaseDigest(epoch,source,message.subscriptionEpoch))migrationEpoch=epoch;
+      }
       const admitted=await ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,candidate,allowPending:true,manifest,
+        migrationEpoch,roundProof:message.roundProof,
+        subscriptionEpoch:applicationFinal?.installEpoch,
+        completeReply:checked?.completeReply,parentRequestId:message.parentRequestId,
         ...(manifestAndBinding.allowedReturnModes?{allowedReturnModes:manifestAndBinding.allowedReturnModes}:{}),
         ...bound,sourceOrigin:CHATGPT_TASK_PROFILE.origin,
         ...(diagnosticLink?{diagnosticLink}:{}),
+        ...(invocation?{invocation}:{}),
         ...(checked?.officialUserMessageId?{originalAAnchorMessageId:checked.officialUserMessageId}:{})});
       await report('admission',admitted.pendingApproval===true?'pending':'approved');
       await report('admission-recheck');
       const final=await verifyCandidate(api,source,candidate);
+      if(invocation)verifyWitness(invocation,final);
       if(checked?.officialUserMessageId!==final?.officialUserMessageId)
         throw fail('E_BRIDGE_CONTEXT','准入后原用户消息的官方身份已改变');
       if(!sameSource(source,await sourceFor(sender)))
         throw fail('E_BRIDGE_SOURCE','准入后原对话文档已改变');
       applicationFinal?.();
-      if(v2&&admitted.pendingApproval&&isWebFlowV2DraftOnceScope(bound)&&typeof verifyDraftOnceReady==='function'){
+      const sendOnce=isWebFlowV2SendOnceScope(bound);
+      if(v2&&admitted.pendingApproval&&(sendOnce||isWebFlowV2DraftOnceScope(bound))&&typeof verifyDraftOnceReady==='function'){
         try{
           const row=await ledger.inspectWebTask(admitted.requestId);
           const assertCurrent=await verifyDraftOnceReady(row);
-          await ledger.markV2DraftOnceReviewable({source,requestId:admitted.requestId,candidate,scope:row.scope,assertCurrent});
+          const review={source,requestId:admitted.requestId,candidate,scope:row.scope,assertCurrent};
+          if(sendOnce)await ledger.markV2SendOnceReviewable(review);
+          else await ledger.markV2DraftOnceReviewable(review);
         }catch(error){
           // The original pending row still exists. Keep it queryable without
           // publishing a review card when final verification or readback failed.
@@ -240,16 +290,19 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     if(row?.site?.adapter!=='chatgpt'||!sameSource(row.source,source))throw fail('E_BRIDGE_SOURCE','不是此原对话的后台请求');
     if(message.kind==='background-ready'){
       const draftOnce=row.v2Authorization?.kind==='draft-once';
+      const sendOnce=row.v2Authorization?.kind==='send-once';
       try{
         const v2=row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
         if(v2&&row.status==='prepared')throw fail('E_WEBFLOW_V2_DENIED','原请求尚未取得本次批准');
-        if(draftOnce){
+        if(draftOnce||sendOnce){
           if(typeof message.handoffKey!=='string'||typeof verifyDraftOnceReady!=='function')
             throw fail('E_WEBFLOW_V2_DENIED','缺少原文档的一次性交接回执');
           const assertCurrent=await verifyDraftOnceReady(row);
-          await ledger.armV2DraftOnce({requestId:message.requestId,source,handoffKey:message.handoffKey,assertCurrent});
+          const handoff={requestId:message.requestId,source,handoffKey:message.handoffKey,assertCurrent};
+          if(sendOnce)await ledger.armV2SendOnce(handoff);
+          else await ledger.armV2DraftOnce(handoff);
         }else{
-          if(Object.hasOwn(message,'handoffKey'))throw fail('E_WEBFLOW_V2_DENIED','本请求没有一次拟稿交接');
+          if(Object.hasOwn(message,'handoffKey'))throw fail('E_WEBFLOW_V2_DENIED','本请求没有单次批准交接');
           const applicationFinal=v2?await captureApplication():null;
           await verify(row);applicationFinal?.();
           await ledger.armWebTask(message.requestId,source);
@@ -266,7 +319,7 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
         throw error;
       }
       if(row.diagnosticLink)await observe(source,row.diagnosticLink,'dispatch','armed');
-      return {requestId:message.requestId,ready:true,...(draftOnce?{draftOnce:true}:{})};
+      return {requestId:message.requestId,ready:true,...(draftOnce?{draftOnce:true}:{}),...(sendOnce?{sendOnce:true}:{})};
     }
     throw fail('E_BRIDGE_SCHEMA','未知后台操作');
   }
@@ -277,5 +330,26 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       ...(row.scope.returnMode!==undefined?{returnMode:row.scope.returnMode}:{}),
       text:formatChatGPTInstalledResult({requestId,...row.scope},durable)};
   }
-  return Object.freeze({handle,verify,delivery,simulate});
+  // A target observation never proves a durable result or approves a step.
+  async function submissionTarget(row,run){
+    const target=run?.target,pin=row?.scope?.installation;
+    if(!isWebFlowV2SendOnceScope(row?.scope)||row.status!=='consumed'||!row.controllerSubmitted||
+      !row.invocation?.accountScope||!row.subscriptionEpoch||run?.state!=='running'||run.cancelSeq||run.retirementId||
+      run.runId!==row.runId||run.requestId!==row.requestId||run.hostDocumentId!==row.webHostDocumentId||
+      run.namespace!=='tool:'+api.runtime.id||run.scriptId!==pin.scriptId||run.contentHash!==pin.contentHash||
+      target?.mode!=='owned'||target.frameId!==0||target.allowedOrigin!==CHATGPT_TASK_PROFILE.origin||
+      !target.documentId||target.tabId===row.source.tabId)return null;
+    const frame=await api.webNavigation.getFrame({tabId:target.tabId,frameId:0});
+    if(frame?.documentId!==target.documentId||!frame.url?.startsWith(CHATGPT_TASK_PROFILE.origin+'/c/'))return null;
+    return {tabId:target.tabId,documentId:target.documentId,url:frame.url};
+  }
+  async function submissionProgress(row,run){
+    const source=await submissionTarget(row,run);
+    if(!source)return null;
+    const observed=await readChatGPTEdit(api,source,undefined,{identityOnly:true,submissionProgress:true});
+    if(observed.userText!==row.scope.args.prompt||!observed.accountIdentity||
+      await digestUtf8(JSON.stringify(observed.accountIdentity))!==row.invocation.accountScope)return null;
+    return {source,stage:observed.targetStage};
+  }
+  return Object.freeze({handle,verify,delivery,simulate,migrationLease,submissionTarget,submissionProgress});
 }

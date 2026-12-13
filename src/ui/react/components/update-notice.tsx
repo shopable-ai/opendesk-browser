@@ -62,8 +62,9 @@ export function useUpdateNoticeController(onOpenRequested=()=>{},{enabled=true}=
     const listener=(changes,area)=>{
       if(area==='local'&&changes[STORE])void refresh();
     };
-    chrome?.storage?.onChanged?.addListener(listener);
-    return ()=>{mounted.current=false;chrome?.storage?.onChanged?.removeListener(listener);};
+    const changes=globalThis.chrome?.storage?.onChanged;
+    changes?.addListener(listener);
+    return ()=>{mounted.current=false;changes?.removeListener(listener);};
   },[enabled,refresh]);
   React.useEffect(()=>{
     if(!enabled||!state.verified||!state.expiresAt)return;

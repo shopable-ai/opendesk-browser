@@ -1,0 +1,1780 @@
+{
+  "commands": {
+    "targeted": "node --test --test-concurrency=4 projects/webflow/tests/{chatgpt-invocation-gate,chatgpt-background-ingress,workflow-coordinator,task-v2-live-ledger,listener-events,auto-settings-ui,sidebar-bridge,diagnostic-recovery,dev-simulation,diagnostic-ledger,diagnostic-reply-reader,diagnostic-controller-fixture,controlled-draft-restart}.test.mjs tests/environment/{page-subscription-registry,chatgpt-independent-task-intent}.test.mjs projects/webflow/tests/{controlled-submit,stop-competition,background-execution-view,background-task-verification,auto-host,chatgpt-create-result,chatgpt-v3-result,reply-admission,trigger-diagnostics}.test.mjs tests/environment/webflow-safety-recovery-r11-idb.test.mjs tests/cloud-control/{result-revocation-r14,receipt-digest-r201}.test.mjs",
+    "database": "node --test --test-reporter=tap tests/cloud-control/postgres-{provider,ledger}-r201.test.mjs（本任务独占临时库）",
+    "development": [
+      "node scripts/build.mjs development",
+      "node scripts/build-page-edition-r245.mjs development"
+    ]
+  },
+  "thread": "01a26a37-64a0-7cd2-8557-ae52b81f211c",
+  "status": "部分完成，真实 A 四轮与跨设备待验",
+  "branch": "main",
+  "baseCommit": "341a2f9008c157aefa6a987d62ccad171163a24e",
+  "generatedAt": "2026-12-12T13:35:14.673Z",
+  "timezone": "时间戳 UTC，上海为 UTC+8",
+  "designReviewHistoricalMinimum": 96,
+  "previous": "projects/webflow/evidence/webflow-ui-20261212-01a269ba.json",
+  "official": {
+    "script": "chatgpt.conversation.create@0.2.3",
+    "appliedTo": "standard",
+    "state": "用户需登录并手动发起四轮，每轮单独批准。自动发送和回填需另行授权。",
+    "readiness": [
+      {
+        "time": "2026-12-12T13:33:51.010Z",
+        "name": "site-report",
+        "data": {
+          "title": "ChatGPT: Chat, Work, Create & Code with AI",
+          "url": "https://chatgpt.com",
+          "composer": false,
+          "login": true,
+          "account": false,
+          "challenge": false,
+          "visibility": "visible"
+        }
+      },
+      {
+        "time": "2026-12-12T13:33:51.465Z",
+        "name": "final-readiness",
+        "data": {
+          "active": true,
+          "documentId": "5DEC55B865EE44282257A844C0FCD287",
+          "registration": {
+            "contentReady": true,
+            "observerAttached": true,
+            "siteReady": false
+          }
+        }
+      }
+    ],
+    "realRounds": 0,
+    "realApprovals": 0,
+    "writesToA": 0,
+    "realB": 0,
+    "automaticSends": 0,
+    "verifiedReplay": null
+  },
+  "evidenceGuide": "records 和 screenshots 用文件名查 evidence 字典。path 相对仓库根目录，modifiedAt 是文件落盘时刻，操作时刻见对应 JSON。各组日志可覆盖相同测试。未截图的 Node 项只留原始日志。",
+  "nativeDevelopment": {
+    "standard": {
+      "mode": "development",
+      "edition": "standard",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "13755d8856f457f79d2c64e3e504f3712d7971298093ce1260f7c2eb67e3aea3",
+      "assets": 203,
+      "extensionId": "phikpfdaglfjpaofdeekkkaljbkllkmb",
+      "browser": "Chrome/154.0.8037.92",
+      "started": "2026-12-12T12:55:46.156Z",
+      "buildLog": "build-standard.log",
+      "record": "standard.json"
+    },
+    "developer": {
+      "mode": "development",
+      "edition": "developer",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "8a5e9e9a018b27f2b10a550df5554aadad8c74ccba859a224f0dbfd18ef6b016",
+      "assets": 203,
+      "extensionId": "aknnjpmohbjhdligjgkflcbjomcckimg",
+      "browser": "Chrome/154.0.8037.92",
+      "started": "2026-12-12T13:01:09.640Z",
+      "buildLog": "build-developer.log",
+      "record": "developer.json"
+    },
+    "developer-fixed": {
+      "mode": "development",
+      "edition": "developer",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "96daf152dcb71b6904c7a2dff22f4e35318a6d1ea13f67ad4a5a7bcaf52b7169",
+      "assets": 203,
+      "extensionId": "aknnjpmohbjhdligjgkflcbjomcckimg",
+      "browser": "Chrome/154.0.8037.92",
+      "started": "2026-12-12T13:08:55.195Z",
+      "buildLog": "build-developer-fixed.log",
+      "record": "developer-fixed.json"
+    },
+    "developer-final": {
+      "mode": "development",
+      "edition": "developer",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "c35574965723f146cb58e416f0d33c2d51167e287a3e9f7fb0d49caa78308fc4",
+      "assets": 203,
+      "extensionId": "aknnjpmohbjhdligjgkflcbjomcckimg",
+      "browser": "Chrome/154.0.8037.92",
+      "started": "2026-12-12T13:16:14.403Z",
+      "buildLog": "build-developer-final.log",
+      "record": "developer-final.json"
+    },
+    "developer-counts": {
+      "mode": "development",
+      "edition": "developer",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "868da5a22a8234f65d084dde6e9330cb25126b1fae3f348dc54886533c8a0d07",
+      "assets": 203,
+      "extensionId": "aknnjpmohbjhdligjgkflcbjomcckimg",
+      "browser": "Chrome/154.0.8037.92",
+      "started": "2026-12-12T13:25:30.581Z",
+      "buildLog": "build-developer-counts.log",
+      "record": "developer-counts.json"
+    }
+  },
+  "latestDevelopmentBuilds": {
+    "standard": {
+      "mode": "development",
+      "edition": "standard",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "03a1de42aea45cdaf6e8ccdf52553c18bb968bd6777305e7a9fec757f9d8db0c",
+      "assets": 203,
+      "log": "current-standard.log",
+      "folder": "candidate-current/dist/development"
+    },
+    "developer": {
+      "mode": "development",
+      "edition": "developer",
+      "builder": "wxt",
+      "status": "passed",
+      "packageHash": "16ad18a7ac525e787b4b93c6fa52e9a49c905cc3ece0e2d457449190cb64241b",
+      "assets": 203,
+      "log": "current-developer.log",
+      "folder": "candidate-current/dist/development-developer"
+    }
+  },
+  "latestSourceHashes": {
+    "src/sw.js": "c88f31a2595a856e43ddf3a02fb5e43e9f8d5ed17a1fee0c2dbc3c2e563a3c04",
+    "src/page-events/web-task-ingress.js": "d8c9dc1904dd851374b1930ab76adc47fabd0382a4ef9008495151650cd195f4",
+    "src/page-events/document-subscriptions.js": "c77da39b8d7dace70ee075107660a5eb912e3088cd8537956f2c4bb0839e5166",
+    "src/page-events/installation-subscriptions.js": "d94bd85dae44a8256cb374162c2865f3efc677194243b14da3a2097b09f8b0d8",
+    "src/page-events/subscription-registry.js": "bf4f8ad53cda056b6ade74d045841665f5a083944ee63aadfd085a869a1a72f9",
+    "src/native-agent/chatgpt-background-adapter.js": "6b3ff344aa29baa437fdb01c4bebdd090a674eff9c38b0092c5c8ffb56e8959c",
+    "src/native-agent/chatgpt-bridge-trigger-gate.js": "5c2d1ea31052e3ab55336c85483bdda9b6e2f8f2762115ad07531c3e9310160d",
+    "src/native-agent/chatgpt-fixed-bridge-host.js": "96258e59d0036abb5a4cd36cd2ca51bf741135a6f6b675ca383a58e8ee1c4987",
+    "src/native-agent/workspace-chatgpt.js": "725343377f35c631ff50d2e6547fd9147d127d71095487a971ddbb1eddb5878a",
+    "src/native-agent/workspace-chatgpt-core.js": "a988b0088c15f8b6a9d8925bb4d9209aaaf25074515f49680f10cf1586846855",
+    "src/native-agent/webflow-v2-entry.js": "837f5ce980aa8fa8b9dd19855c6bd92405d6a0a32a3edb5d7ff7ec7a97926f09",
+    "src/ui/sidebar-tools-view.js": "765638f60ecc29c57e65b987d11b62d57940fda5ef376d2d8a3a1ffe2afa44d8",
+    "src/ui/tool-shell.js": "b843331e2689651c40846148949d72da2d19e021fc5435cde5d9e56aab7e9bd8",
+    "projects/webflow/trusted/chatgpt-bridge-page.js": "7c3f575313480f15245a073f98c1162010bd8f0bb2c10e8d74402cc423b7de43",
+    "projects/webflow/trusted/workflow-coordinator.js": "1698f358608b78c849028b64d1470b82ea3fe24563f9071fa675992bb7381a99",
+    "projects/webflow/trusted/Diagnostics.tsx": "653bab73006001a9fc1b53ba0ed09057a8604886534aa05989a02570923c2a8e",
+    "projects/webflow/trusted/CurrentTask.tsx": "cff65cbc715f383e1717f183fee4a0e04e41ff23d5e70b4b657933f2731b681a",
+    "projects/webflow/trusted/useDiagnostics.ts": "687e74f222e7983c9c18bc3b1f5993d0df15fa306a2026a8de17d3b95ad9c820",
+    "projects/webflow/trusted/AutoSettings.tsx": "605bb0d56c32201d4bcd8c562166e60145e161c3da1784646e5e16ccf177a3e4",
+    "projects/webflow/src/chatgpt-conversation-result.js": "ed7543eb85e7f8a00a144f16913fcb6964476e7c17e115530f802a03019b4bb6",
+    "scripts/bundle-provenance.mjs": "945745cedef476955c94d379781714662f142c514b5ce77f065f77c5b08a5953",
+    "src/cloud-control/service.js": "86d400ffb5872751033eda98175a1225b01527044f552557ef995de9cc51080a",
+    "scripts/cloud-control/provider.mjs": "115d18c102719f08cbc77ffd44860050f5de322319415aa0ae62034624239e59",
+    "scripts/cloud-control/postgres-ledger.mjs": "a3da6672d445de688eef85feca2bff9c6d35c6a98b48bec4f8feedcd4209dc96",
+    "scripts/cloud-control/postgres-schema.sql": "295c814a6edb355ad951b90f1e509744afda4552878d51a0511726dc46435ad2"
+  },
+  "environment": "Chrome for Testing 154 独立静态 development，实际侧栏上下文见各版本记录中的 panel。最新两版构建未替换原实机候选。调试页使用 ego(lite) 本地页面和模拟文档。",
+  "isolated": {
+    "scope": "本地服务，控制脚本 0.2.3，同一模拟 A、安装与执行账本，模拟标签。",
+    "rounds": [
+      {
+        "name": "多行草稿",
+        "at": "2026-12-12T12:44:59.939Z",
+        "candidateId": "wf-c41d2f3e-18f7-4b0d-bf17-50c069264d5e",
+        "prompt": "请核对这两行。\n\n第二行保留  两个空格 🌱",
+        "send": false,
+        "returnMode": "none",
+        "readbackConfirmed": true,
+        "jobId": "24e3e569-e9d1-46a2-b8fa-666e8a801014",
+        "requestId": "84cd087d-8a8c-4d96-812d-3e91653649b4",
+        "runId": "fb637f1f-4efb-41d5-9efc-0bd4de50348d",
+        "resultId": "e2ba8c4a-8d04-4ebc-b07c-7ab1963ef808",
+        "windowId": 7,
+        "tabId": 5,
+        "historyCount": 1,
+        "writes": 1
+      },
+      {
+        "name": "多行草稿乙",
+        "at": "2026-12-12T12:45:00.986Z",
+        "candidateId": "wf-18a20e84-0f1c-4b86-8335-7ec4a8f1cacf",
+        "prompt": "核对乙\n只列差异",
+        "send": false,
+        "returnMode": "none",
+        "readbackConfirmed": true,
+        "jobId": "e5c83e11-4acb-43bd-b28d-c901f4924dbc",
+        "requestId": "65352f24-4ab8-4f89-9961-74836b4e68a6",
+        "runId": "07cd8daa-6bf8-4efa-82a0-3cfbff196abe",
+        "resultId": "e0a43040-ab90-4086-a26f-03914333af4e",
+        "windowId": 7,
+        "tabId": 6,
+        "historyCount": 2,
+        "writes": 1
+      },
+      {
+        "name": "风险清单",
+        "at": "2026-12-12T12:45:02.361Z",
+        "candidateId": "wf-4a2166b9-4d40-4f2b-af44-05e0f1e54ee9",
+        "prompt": "只列风险",
+        "send": false,
+        "returnMode": "none",
+        "readbackConfirmed": true,
+        "jobId": "b788f13c-c078-403d-8c68-f972fccf1a00",
+        "requestId": "64862010-0298-45fd-9c5d-da8807ded5fd",
+        "runId": "7b6b10a0-b8f2-4f88-ab13-bf50830e6f53",
+        "resultId": "fddf5bbc-1490-4929-a888-defaa85008b2",
+        "windowId": 7,
+        "tabId": 7,
+        "historyCount": 3,
+        "writes": 1
+      },
+      {
+        "name": "同参新任务",
+        "at": "2026-12-12T12:45:04.144Z",
+        "candidateId": "wf-7cb3c835-7726-44c8-956f-9343f2ad2256",
+        "prompt": "只列风险",
+        "send": false,
+        "returnMode": "none",
+        "readbackConfirmed": true,
+        "jobId": "264ab0ab-e656-4b03-b4e4-93633c70a32b",
+        "requestId": "44c9f314-69fb-4527-95f7-688775931b4b",
+        "runId": "1ba1c28a-39fc-4b95-8077-e452733159d4",
+        "resultId": "ece67f1c-b027-48a8-9f15-e24df07ba587",
+        "windowId": 7,
+        "tabId": 8,
+        "historyCount": 4,
+        "writes": 1
+      }
+    ],
+    "replay": {
+      "at": "2026-12-12T12:45:04.241Z",
+      "receipt": "原请求 44c9f314-69fb-4527-95f7-688775931b4b · 新增执行 0 次",
+      "additionalRuns": 0
+    },
+    "restart": [
+      {
+        "point": "before-start",
+        "at": "2026-12-12T12:45:13.228Z",
+        "restartAt": "before-start",
+        "jobId": "ac8bd717-74f4-460c-aa33-55ff2a76b9b3",
+        "requestId": "08df9ba0-5175-4d8d-9001-28ad218045aa",
+        "runId": null,
+        "resultId": null,
+        "status": "写入 0 次 · 发送 0 次 · 启动前已终止",
+        "execution": "unknown",
+        "writes": 0,
+        "historyPersistence": "not-confirmed",
+        "workerReadback": null,
+        "readbackConfirmed": null
+      },
+      {
+        "point": "before-readback",
+        "at": "2026-12-12T12:45:14.749Z",
+        "restartAt": "before-readback",
+        "jobId": "0200187e-f874-4cac-ae3f-da9abe6f32d7",
+        "requestId": "a32079a3-72c6-4be5-89d7-7e953aaf1c30",
+        "runId": "c8fa8e4e-ddf6-47bd-b5cd-caae20b3545b",
+        "resultId": "7b6e64c8-833a-4f5e-b1e9-95cf763603d4",
+        "status": "写入 1 次 · 发送 0 次 · 待读回证据",
+        "execution": "interrupted",
+        "writes": 1,
+        "historyPersistence": "not-confirmed",
+        "workerReadback": null,
+        "readbackConfirmed": null
+      },
+      {
+        "point": "before-persist",
+        "at": "2026-12-12T12:45:16.318Z",
+        "restartAt": "before-persist",
+        "jobId": "f7ef8e9a-b881-4326-a3db-56cc1fdd4c19",
+        "requestId": "a363e35e-80d5-4649-8617-2520c5fb962b",
+        "runId": "39488323-933f-4a3a-bee5-1ac69c6ac1aa",
+        "resultId": "bfca8146-eee7-4ba9-bedd-928b33e16ea5",
+        "status": "写入 1 次 · 发送 0 次 · 待读回证据",
+        "execution": "interrupted",
+        "writes": 1,
+        "historyPersistence": "not-confirmed",
+        "workerReadback": true,
+        "readbackConfirmed": null
+      },
+      {
+        "point": "after-persist",
+        "at": "2026-12-12T12:45:17.916Z",
+        "restartAt": "after-persist",
+        "jobId": "042cf419-8851-4ab0-b2b6-605f7fe2abf5",
+        "requestId": "4dc4c94b-fa63-47e6-9927-bd7542313ca8",
+        "runId": "7bbee311-b919-4676-b6bc-a7b9b56125b6",
+        "resultId": "1937b686-edaa-46c2-ab14-031cef16bf1d",
+        "status": "写入 1 次 · 发送 0 次 · 逐字读回已确认",
+        "execution": "completed",
+        "writes": 1,
+        "historyPersistence": "not-available",
+        "workerReadback": true,
+        "readbackConfirmed": true
+      }
+    ],
+    "stop": [
+      {
+        "phase": "before-claim",
+        "requestId": "8b1731bf-a51f-47c7-ad4d-7b546ea1347c",
+        "jobId": "cf80c5ed-e98d-42e1-a2a7-2b2ba6171254",
+        "status": "revoked",
+        "runs": 0,
+        "fills": 0,
+        "submits": 0
+      },
+      {
+        "phase": "stop-first",
+        "requestId": "f1b27e61-8add-4c3b-910b-3ac6b6f31fe2",
+        "jobId": "120b8574-24b2-4bf7-ba31-8463c5f48cef",
+        "runId": "ed4afd99-d1ed-4d6d-8d55-49ff8572b2d1",
+        "reservedResultId": "d50a756e-8733-4566-856c-9fd4b64d2bc6",
+        "runs": 1,
+        "results": 0,
+        "afterAutoOff": "running",
+        "runState": "stopping",
+        "terminalReason": "E_CANCELLED",
+        "error": "E_CANCELLED",
+        "clicks": [],
+        "fills": 1,
+        "submits": 0
+      },
+      {
+        "phase": "submit-first",
+        "requestId": "4a8b9ef4-b34c-4f5b-8483-c92b68aa8a98",
+        "jobId": "c145d7f4-5ce5-47ac-ab96-dfa036832008",
+        "runId": "8b492175-7f80-41be-a139-040bfe3c29a5",
+        "reservedResultId": "352e8cfa-5a74-47e4-b9cb-0a26e593cf56",
+        "runs": 1,
+        "results": 0,
+        "runState": "stopping",
+        "terminalReason": "E_CANCELLED",
+        "error": "E_CANCELLED",
+        "clicks": [
+          {
+            "state": "effect_unknown",
+            "submissionCount": 1
+          }
+        ],
+        "fills": 1,
+        "submits": 1
+      },
+      {
+        "phase": "revoke-before-ack",
+        "requestId": "f4726ecc-ebd2-4f22-9320-4e7634e2ba63",
+        "jobId": "ae062797-71d8-4913-947d-912f4157f524",
+        "runId": "eceabda6-0794-4073-ac6d-9edbcebcb72f",
+        "reservedResultId": "26e43ed4-d1c6-4bed-bd41-ea51fc7ae410",
+        "runs": 1,
+        "results": 0,
+        "runState": "stopping",
+        "terminalReason": "E_PERMISSION",
+        "error": "E_PERMISSION",
+        "clicks": [
+          {
+            "state": "effect_unknown",
+            "submissionCount": 1
+          }
+        ],
+        "fills": 1,
+        "submits": 1
+      }
+    ],
+    "workflow": {
+      "workflowId": "3dabbfc7-5457-416c-879d-96dc78999aa8",
+      "status": "COMPLETED",
+      "receipts": [
+        {
+          "jobId": "29800285-bf65-4b8e-9a05-3927e5bd63ee",
+          "requestId": "df6f75a9-f241-4354-96bd-93c2bcdb79bf",
+          "runId": "d66e149e-e3b9-43ed-b411-2e0d3ab42eee",
+          "resultId": "15ca4959-4a73-42a6-87e2-bfce3626a06d",
+          "execution": "completed",
+          "persistence": "verified",
+          "release": "released",
+          "delivery": "not-required"
+        },
+        {
+          "jobId": "fbf88dfb-3fd7-4475-9afc-403f1ee9137b",
+          "requestId": "2d0169f8-52ba-4fe8-b600-2a1897a56a4a",
+          "runId": "2d4349e4-c601-48fe-94e0-9fe3927e6a39",
+          "resultId": "f9c7fdc2-9aa9-4e94-bbd3-108852f89a8b",
+          "execution": "completed",
+          "persistence": "verified",
+          "release": "released",
+          "delivery": "not-required"
+        }
+      ],
+      "a": {
+        "writes": 0,
+        "sends": 0
+      },
+      "b": {
+        "writes": 1,
+        "sends": 1
+      },
+      "c": {
+        "writes": 1,
+        "sends": 0,
+        "readback": true
+      }
+    },
+    "controlledReadback": [
+      {
+        "jobId": "b25199d8-7a0a-4ea6-9fa3-8966149def06",
+        "requestId": "f5178819-3d5c-4143-8d97-92aed62f0205",
+        "runId": "0332b663-363c-49fd-8c62-5c5fadb9ca8f",
+        "resultId": "33348210-aa37-45e7-9ea5-8d7e082e24d8",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 0,
+          "sends": 0
+        },
+        "delivery": "not-required",
+        "continuation": "E_WORKFLOW_WITNESS",
+        "reviews": 1,
+        "writes": 1,
+        "userMessageRef": "3e373139-f3aa-46e1-9c82-6983578bbb26",
+        "assistantMessageRef": "68df5856-b757-4980-88f1-46b4b788c365",
+        "replyBytes": 40,
+        "dispatchedToA": false
+      },
+      {
+        "workflowId": "6d65b872-3322-4c4d-9805-874c3f637a18",
+        "status": "COMPLETED",
+        "receipts": [
+          {
+            "jobId": "4c2611b9-4b2a-47a4-aad9-28b72ea584f5",
+            "requestId": "729acb56-9ef6-4330-86b4-9ea87264f37a",
+            "runId": "5b56a6bd-4abf-4e4e-b7da-b56cde051c6a",
+            "resultId": "88a4992d-0cb9-4147-80ee-df55a41bd55d",
+            "execution": "completed",
+            "persistence": "verified",
+            "release": "released",
+            "delivery": "not-required"
+          },
+          {
+            "jobId": "ee268099-ceb3-4fdd-a7f6-6615039595da",
+            "requestId": "f83cca64-a372-460b-9ed8-04944f1756e3",
+            "runId": "d31171df-8d21-48cb-9509-dac9dec91209",
+            "resultId": "d2db7430-677a-43dc-b408-40d248229aaf",
+            "execution": "completed",
+            "persistence": "verified",
+            "release": "released",
+            "delivery": "not-required"
+          }
+        ],
+        "a": {
+          "writes": 0,
+          "sends": 0
+        },
+        "b": {
+          "writes": 1,
+          "sends": 1
+        },
+        "c": {
+          "writes": 1,
+          "sends": 0,
+          "readback": true
+        }
+      },
+      {
+        "jobId": "fead8fc5-2274-4a53-b201-60fbd16571ed",
+        "requestId": "fe96e5c8-95e7-4365-8d22-f68362e3469f",
+        "runId": "82b50541-c19a-463b-aa8e-176b167e67e0",
+        "resultId": "9287755c-b2d2-4708-b00c-9a48b209d4ce",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 1,
+          "sends": 0,
+          "pageReceipt": {
+            "ok": true,
+            "data": {
+              "drafted": true,
+              "sent": false,
+              "draftSha256": "3800013b614c5c509d3f818ed511507b4d96a5c66e1ccb98200b22e01605b299"
+            }
+          }
+        },
+        "delivery": "drafted",
+        "historyDelivery": "drafted",
+        "draftSha256": "3800013b614c5c509d3f818ed511507b4d96a5c66e1ccb98200b22e01605b299",
+        "userMessageRef": "b02e1b73-1f4a-467a-9f21-1ad2688b3a25",
+        "assistantMessageRef": "313001e9-bbe0-4c83-8ca9-853ed6dc3455",
+        "replyBytes": 40,
+        "dispatchedToA": true
+      },
+      {
+        "jobId": "1d57cecc-0981-484f-ab54-5cd14a8e752b",
+        "requestId": "48a49735-5d58-422f-a269-1251f7cd5b44",
+        "runId": "0208ddce-f8ba-4702-846c-6db5aa6c94b5",
+        "resultId": "c16006cd-1b31-4227-99c7-ec3c71b9140a",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 1,
+          "sends": 0,
+          "pageReceipt": {
+            "ok": true,
+            "data": {
+              "drafted": true,
+              "sent": false,
+              "draftSha256": "4ebc00908bb7161fbec9a44667feeaa5b079fe01218900541f6aa835ef8f8911"
+            }
+          }
+        },
+        "delivery": "unknown",
+        "historyDelivery": "unknown",
+        "userMessageRef": "06cd1b81-e86b-4899-9ca5-08a993ef8ff3",
+        "assistantMessageRef": "ca8631df-455f-4f34-8a77-83e3161570a4",
+        "replyBytes": 40,
+        "dispatchedToA": true
+      },
+      {
+        "jobId": "3bf7b4c4-7ed2-4491-91c4-c06c736c1b1c",
+        "requestId": "0defde05-6a3c-4b21-a460-dee4b055244b",
+        "runId": "44e5afdd-4a98-41b3-83f2-60455a3a4a05",
+        "resultId": "3c63a09b-e82e-4347-a402-6c4f4b7be35d",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 1,
+          "sends": 0,
+          "pageReceipt": {
+            "ok": false,
+            "error": {
+              "code": "E_CHAT_DRAFT",
+              "message": "草稿读回或输入框身份已改变；不会重填",
+              "outcome": "OUTCOME_UNKNOWN"
+            }
+          }
+        },
+        "delivery": "unknown",
+        "historyDelivery": "unknown",
+        "userMessageRef": "c129e3ab-6895-46c9-a695-2e33b8756ab0",
+        "assistantMessageRef": "c4813f11-f31c-4acf-a6a1-c859a3abc5c0",
+        "replyBytes": 40,
+        "dispatchedToA": true
+      },
+      {
+        "jobId": "0a347d79-cc1c-41e1-a3d1-17e4160fd7f8",
+        "requestId": "d5d60ee3-3c28-4ebd-8a4e-cd3bd25afb68",
+        "runId": "745b9208-b3c0-41c9-860e-25c6529ea44e",
+        "resultId": "2d1a0f21-0c1b-4a41-8739-4ed87cb9601d",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 1,
+          "sends": 1,
+          "messageId": "abeaa5f1-a9ec-46ed-be13-c970b0b7f9c5",
+          "pageReceipt": {
+            "ok": true,
+            "data": {
+              "sent": true,
+              "userObserved": true,
+              "aiReplyObserved": true,
+              "messageId": "abeaa5f1-a9ec-46ed-be13-c970b0b7f9c5",
+              "contentSha256": "9bfb3a1d718cceb376a1cc70220d492120877d58255889d471eb80a3d90b7be7"
+            }
+          }
+        },
+        "delivery": "confirmed",
+        "historyDelivery": "confirmed",
+        "feedback": "E_WORKFLOW_FEEDBACK",
+        "userMessageRef": "130ba568-53ee-4f84-b1f8-b9db92cd0f2a",
+        "assistantMessageRef": "9681a490-f4ec-415b-9347-cdd06b5d0de3",
+        "replyBytes": 40,
+        "dispatchedToA": true
+      },
+      {
+        "jobId": "47e8c45a-28d9-4368-b52f-206b622772ef",
+        "requestId": "4311d2bf-9bbb-44fb-a4dd-7cc12d12d815",
+        "runId": "b24747e6-36e4-4312-9810-cc14549c6992",
+        "resultId": "73880dfd-f62c-443b-a2c4-185eb357e37c",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 1,
+          "sends": 1,
+          "messageId": "1984270e-9389-4603-bd67-81fb24d848d1",
+          "pageReceipt": {
+            "ok": true,
+            "data": {
+              "sent": true,
+              "userObserved": true,
+              "aiReplyObserved": true,
+              "messageId": "1984270e-9389-4603-bd67-81fb24d848d1",
+              "contentSha256": "bff149acf56648c8504761e8db2eeb0edd0e8b68d490499c255aaed571286593"
+            }
+          }
+        },
+        "delivery": "confirmed",
+        "historyDelivery": "confirmed",
+        "userMessageRef": "d3c018a5-cd86-4d22-8fb2-6d291495a29d",
+        "assistantMessageRef": "4013d597-0d22-4e2b-9fca-5c4d17c391be",
+        "replyBytes": 40,
+        "dispatchedToA": true
+      },
+      {
+        "jobId": "4ed80e04-619e-433e-a500-fe13aaa90510",
+        "requestId": "3e99695f-5d35-482e-a059-60122e82ec0c",
+        "runId": "79bf834e-2b71-470f-9222-98788eef4fa5",
+        "resultId": "d361f1cf-399b-4a5f-9991-db8e5cecc9c7",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 1,
+          "sends": 0,
+          "pageReceipt": {
+            "ok": false,
+            "error": {
+              "code": "E_CHAT_DELIVERY_UNKNOWN",
+              "message": "准备发送期间原生草稿与待发结果不一致；未点击发送",
+              "outcome": "OUTCOME_UNKNOWN"
+            }
+          }
+        },
+        "delivery": "unknown",
+        "historyDelivery": "unknown",
+        "userMessageRef": "054c3314-93f1-46d5-bb22-ca068ef88c25",
+        "assistantMessageRef": "a5ef7334-1c23-4aa8-b09c-e0393efaadd8",
+        "replyBytes": 40,
+        "dispatchedToA": true
+      },
+      {
+        "jobId": "ecfd2824-581d-4688-8556-2a2dd4a43025",
+        "requestId": "92cdc5c8-9d08-42d5-81ba-6e1ea34eb83a",
+        "runId": "c903cf84-2a88-41af-beeb-daadc059b8e3",
+        "resultId": "ae453304-9997-4c68-841b-7aa47fa0ccbe",
+        "stages": [
+          "submitted",
+          "generating",
+          "reply-complete",
+          "persisted",
+          "released"
+        ],
+        "submissions": 1,
+        "a": {
+          "writes": 0,
+          "sends": 0
+        },
+        "delivery": "refused",
+        "historyDelivery": "refused",
+        "userMessageRef": "10acd2b3-6ac7-49b7-bdd3-7e4eb324b0a6",
+        "assistantMessageRef": "44fd9dea-c2d2-4ba8-b956-b806560144fb",
+        "replyBytes": 9000,
+        "dispatchedToA": false
+      }
+    ]
+  },
+  "subscriptions": [
+    {
+      "time": "2026-12-12T13:25:43.088Z",
+      "name": "webflow-only",
+      "data": {
+        "active": true,
+        "documentId": "AD8856573D827306C2C1D9BD77955282",
+        "registration": {
+          "contentReady": true,
+          "observerAttached": true,
+          "subscriptions": 1,
+          "observers": 1,
+          "siteReady": false
+        }
+      }
+    },
+    {
+      "time": "2026-12-12T13:26:04.762Z",
+      "name": "both",
+      "data": {
+        "active": true,
+        "documentId": "AD8856573D827306C2C1D9BD77955282",
+        "registration": {
+          "contentReady": true,
+          "observerAttached": true,
+          "subscriptions": 2,
+          "observers": 1,
+          "siteReady": false
+        }
+      }
+    },
+    {
+      "time": "2026-12-12T13:26:12.686Z",
+      "name": "x-only",
+      "data": {
+        "active": true,
+        "documentId": "AD8856573D827306C2C1D9BD77955282",
+        "registration": {
+          "contentReady": true,
+          "observerAttached": true,
+          "subscriptions": 1,
+          "observers": 1,
+          "siteReady": false
+        }
+      }
+    },
+    {
+      "time": "2026-12-12T13:26:36.431Z",
+      "name": "none",
+      "data": {
+        "active": true,
+        "documentId": "AD8856573D827306C2C1D9BD77955282",
+        "registration": {
+          "contentReady": true,
+          "observerAttached": false,
+          "subscriptions": 0,
+          "observers": 0,
+          "siteReady": false
+        }
+      }
+    },
+    {
+      "time": "2026-12-12T13:27:00.654Z",
+      "name": "reload-none",
+      "data": {
+        "active": true,
+        "documentId": "72E753900A4BA141B9062D8E72840EF0",
+        "registration": {
+          "contentReady": true,
+          "observerAttached": false,
+          "subscriptions": 0,
+          "observers": 0,
+          "siteReady": false
+        }
+      }
+    },
+    {
+      "time": "2026-12-12T13:27:02.334Z",
+      "name": "restored",
+      "data": {
+        "active": true,
+        "documentId": "72E753900A4BA141B9062D8E72840EF0",
+        "registration": {
+          "contentReady": true,
+          "observerAttached": true,
+          "subscriptions": 1,
+          "observers": 1,
+          "siteReady": false
+        }
+      }
+    }
+  ],
+  "cloud": {
+    "scope": "回环 Provider、控制脚本、隔离 PostgreSQL 17.11、两个本地 Provider 进程内实例。未连外部服务或物理多设备。",
+    "results": [
+      [
+        "C01",
+        "原 claim 幂等，旧派发与重复入账受保护。"
+      ],
+      [
+        "C02",
+        "相同键改内容冲突，禁止覆盖。"
+      ],
+      [
+        "C03",
+        "既有工作摘要与新派发及原历史逐项复验。"
+      ],
+      [
+        "C04",
+        "管理员显式封闭未签发的原尝试，仅同绑定在有效租约内递增。原派发标识不可重用。新旧协议及第三代回归。"
+      ],
+      [
+        "C05",
+        "两个独立客户端受控争领，1 个激活。两个 Provider 共库并发，1 个赢家，许可和槽各 1。"
+      ],
+      [
+        "C06",
+        "过租拒绝准入。"
+      ],
+      [
+        "C07",
+        "已许可与未知效果冻结。真实网页已发后跨机器断租流程待验。"
+      ],
+      [
+        "C08",
+        "更换配对不能复活原 job。"
+      ],
+      [
+        "C09",
+        "本地 Provider 先入账后断 ACK，同文两次上传仅 1 个回执，改文冲突。未在真实设备发送。"
+      ],
+      [
+        "C10",
+        "错 runRef、撤披露、过期和冲突均受保护。"
+      ]
+    ],
+    "localDatabaseRace": {
+      "jobId": "50621e4b-a0f5-4a8c-9144-f6527f1307d0",
+      "advanceFrom": "94e168a4-d65e-4c16-b5d5-c2da6b17f908",
+      "assignmentId": "e3471627-2710-4828-8db7-37ab2116865d",
+      "claimId": "44fd7d5a-b315-43ac-af94-55beff5d50e6",
+      "attemptEpoch": 2,
+      "runRef": {
+        "runId": "3c7fabfe-11ff-4415-9ed1-caabe6a20bb2",
+        "resultId": "e8869634-e5cb-48fd-95d8-45d1f9b0e530",
+        "requestId": "cloud:e3471627-2710-4828-8db7-37ab2116865d",
+        "sourceHash": "1f72cf17aa04e8a8597ef43e554ae5507f9da58b73e46d731373cd318f6dcf63",
+        "manifestHash": "57598844f11f75d7566c5adeab283a3aaed0614d151590a6f34124e7abf3632a",
+        "grantId": "10bfe7d6-8d9d-4ec8-aeca-f7c5cefeec22"
+      },
+      "slots": 1,
+      "winners": 1
+    },
+    "counts": "真实网页执行/发送 0/0。PostgreSQL 24/24，最新云控定向 108/108。各组有重叠。",
+    "records": [
+      "cloud.log",
+      "cloud-attempt.log",
+      "cloud-advance.log",
+      "pg-current.log"
+    ],
+    "note": "cloud-advance.log 早期一项旧代次回归失败，最终区段自 C04 final 起修复通过。"
+  },
+  "verification": {
+    "node": "v24.16.0",
+    "targeted": {
+      "pass": 621,
+      "fail": 0,
+      "skipped": 0,
+      "log": "current-tests.log"
+    },
+    "view": {
+      "pass": 19,
+      "fail": 4,
+      "log": "view-full.log",
+      "note": "修前存在的两项 chrome 全局依赖和两项 SSR 展示断言仍失败。新增确认回归 2/2 通过。"
+    }
+  },
+  "cases": [
+    {
+      "id": "UI01",
+      "state": "部分通过",
+      "scope": "真实 Standard / Developer development，Node",
+      "preconditionsAndSteps": "清洁环境冷启、旧环境热启，关侧栏先打开 A，再打开概览",
+      "expected": "逐层显示实际注册、Foundation、目标、Content 与 Observer。缓存关闭重启仍关闭",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "boot 与文档代次匹配。仅凭随包或脚本目录显示就绪失败",
+      "operations": "侧栏关闭时启动并打开官网，进入扩展 → Web Flow → 重新核对。",
+      "actual": "Standard 有站点权限，应用 1.1.6 已启用，Foundation 已就绪，Content 与 Observer 挂载。登录页 HTTP 200，siteReady=false。",
+      "counts": "0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "热启、关闭缓存及官网新一轮。",
+      "records": [
+        "standard.json",
+        "standard-login.json",
+        "developer-counts.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "standard-overview.png",
+        "standard-login.png"
+      ]
+    },
+    {
+      "id": "UI02",
+      "state": "部分通过",
+      "scope": "真实扩展，模块",
+      "preconditionsAndSteps": "无目标、缺站点权限、主动关闭监听，依次恢复",
+      "expected": "显示无目标、缺权限、已停用和可用下一步，恢复后从新一轮开始",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "观察器计数 0→1；旧消息触发或无页显示正常失败",
+      "operations": "在非会话页查看提示，关闭消息监听，返回再打开，恢复开关。模块撤销权限。",
+      "actual": "无目标时提示切回原会话。关后重开仍关闭，最后恢复观察。",
+      "counts": "0/0",
+      "firstBlocker": null,
+      "missing": "实机撤销并重新授予 Chrome 权限后仅接收新一轮。",
+      "records": [
+        "standard.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "standard-switch.png",
+        "standard-restored.png"
+      ]
+    },
+    {
+      "id": "UI03",
+      "state": "部分通过",
+      "scope": "真实侧栏与运行时",
+      "preconditionsAndSteps": "Standard 和 Developer 从扩展进入主导航，再尝试直达诊断",
+      "expected": "前者三页并拒绝开发接口，后者第四页诊断。正式 Developer 直达模拟页及调用注入接口均拒绝，测试会话数零。抽屉和帮助可返回原页",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "核宿主 Edition、产物和响应，隐藏按钮仍能读开发数据失败",
+      "operations": "分别从扩展中心进入，点击开发版诊断。标准版从真实侧栏发起读取、解析预览及导出。",
+      "actual": "Standard 三页，三次均返回 E_WEBFLOW_DEVELOPER_REQUIRED，无数据。Developer 第四页可打开诊断。",
+      "counts": "0/0",
+      "firstBlocker": null,
+      "missing": "production 静态包直达测试页与注入拒绝。",
+      "records": [
+        "standard-navigation.json",
+        "standard.json",
+        "developer-navigation.json",
+        "developer.json",
+        "developer-final.json"
+      ],
+      "screenshots": [
+        "standard-overview.png",
+        "developer-diagnostic.png"
+      ]
+    },
+    {
+      "id": "UI04",
+      "state": "部分通过",
+      "scope": "真实 Standard，组件与安装服务",
+      "preconditionsAndSteps": "脚本页搜索并收藏，依次给出未装、未绑定、冲突、已停用、版本不符",
+      "expected": "各自显示原因和合法入口，搜索收藏保留。禁止批准无效绑定",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "匹配阶段能定位到首个阻断，目录当安装失败",
+      "operations": "我的 → 添加任务 → 浏览任务目录 → 安装确定版本。脚本页搜索 ChatGPT、收藏、切到记录再返回。",
+      "actual": "实际安装 0.2.3，重新核对显示已核验安装。保留搜索与收藏。模块拒绝无效绑定、重复、停用、版本及参数错误。",
+      "counts": "安装 1 次，执行和发送 0/0",
+      "firstBlocker": null,
+      "missing": "各类无效安装的实机逐项呈现。",
+      "records": [
+        "standard-review.json",
+        "standard-install.json",
+        "standard.json",
+        "standard-favorite.json",
+        "standard-reopen.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "standard-review.png",
+        "standard-installed.png",
+        "standard-favorite.png"
+      ]
+    },
+    {
+      "id": "UI05",
+      "state": "部分通过",
+      "scope": "受信组件，本地调试页，官网阻塞",
+      "preconditionsAndSteps": "监听开启，自动关闭。A 本轮完整多行命令到达，打开运行与授权 → 当前任务",
+      "expected": "待批仅一项，显示来源、固定 ID、实际版本、任务引用、空行、空格、send、回填、默认来源和期限",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "候选→准入持久 ACK。批准前出现 B、变更参数或历史误入失败",
+      "operations": "在调试页选择多行草稿，校验预览后发送模拟，展开待批。组件核固定参数、任务和身份。",
+      "actual": "空行及连续空格可核，send=false，returnMode=none，单次批准前无 B。",
+      "counts": "批准前 0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "官网原消息到待批卡的持久 ACK 与剩余期限。",
+      "records": [
+        "four-rounds.json",
+        "checks-final.log",
+        "standard.json"
+      ],
+      "screenshots": [
+        "pending.png"
+      ]
+    },
+    {
+      "id": "UI06",
+      "state": "部分通过",
+      "scope": "组件及 Gate",
+      "preconditionsAndSteps": "两个来源依次待批，先切换选项再点旧按钮；分别拒绝、等待超时、截止瞬间点击",
+      "expected": "旧引用无权批准新项，拒绝和过期只可查，倒计时重开不重置",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "逐项核 Request、原来源和期限；批准错误任务或旧项复活失败",
+      "operations": "切换来源、旧引用、双击及原截止时间到达时尝试批准。",
+      "actual": "旧来源和过期批准拒绝。组件覆盖多次点击与变更安装。",
+      "counts": "失效批准 0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "双来源在真实面板的拒绝、重新打开和截止瞬间。",
+      "records": [
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI07",
+      "state": "部分通过",
+      "scope": "本地调试页，原执行链及模拟站点",
+      "preconditionsAndSteps": "新一轮用示例多行，点击仅批准本次 B 执行，快速双击并关闭侧栏",
+      "expected": "A 保持当前窗口与输入，原窗口新增一个后台 B，写一次、原样读回、保留可见草稿。记录为已准备、结果已存、移交已证、A 无需交付",
+      "expectedRunsAndSends": "1/0",
+      "failIf": "原许可一次、claim 一次、draft.verified。空白变动、B 消失、抢焦点或显示已发送失败",
+      "operations": "多行草稿点仅批准本次夹具拟稿，展开回执。",
+      "actual": "模拟窗口 7 的 B 5 写入一次，逐字核对通过，首个结果已保存。",
+      "counts": "本地 1/0，官网 0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "真实 A 焦点、批准后立即关闭侧栏与保留 B。",
+      "records": [
+        "four-rounds.json",
+        "controlled.log",
+        "standard.json"
+      ],
+      "screenshots": [
+        "pending.png",
+        "receipt.png"
+      ]
+    },
+    {
+      "id": "UI08",
+      "state": "部分通过",
+      "scope": "本地调试页，原执行链及模拟站点",
+      "preconditionsAndSteps": "同脚本在下一轮换第二份多行文本，再在两轮用相同 prompt，不同候选分别审批；重投最后一条",
+      "expected": "连同 UI07 共四个独立 job 和四份准确草稿，重投仅指原记录",
+      "expectedRunsAndSends": "累计4/0",
+      "failIf": "四组请求、run、result、四次读回，合并、串用或重投新增失败",
+      "operations": "依次批准多行草稿乙、风险清单、同参新任务，再选重投、预览并模拟。",
+      "actual": "模拟同窗 B 5–8 各一次。四种原引用各四个。第 3、4 轮同参不同候选。重投无批准按钮可用，回原第四条。",
+      "counts": "累计本地 4/0，A 写 0，重投 +0/0，官网 0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "同一真实安装四轮、四个标签及原账。",
+      "records": [
+        "four-rounds.json",
+        "controlled.log",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "receipt.png",
+        "replay.png"
+      ]
+    },
+    {
+      "id": "UI09",
+      "state": "部分通过",
+      "scope": "原 Host 与模拟标签",
+      "preconditionsAndSteps": "B 仍在执行时点击查看执行页面；原 B 关闭、导航或移交后再点",
+      "expected": "仅主动操作可激活原受控 B，失效显示原因；无替代页",
+      "expectedRunsAndSends": "+0/0",
+      "failIf": "对照原窗口、文档和所有权；按 URL 误选其他标签失败",
+      "operations": "执行中点查看执行页面，再核同 URL 其他标签、导航和撤权。",
+      "actual": "只激活原受控 B，旧身份、缺活动槽和权限失效拒绝。",
+      "counts": "新增 0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "实机激活原 B 和移交后再点。",
+      "records": [
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI10",
+      "state": "部分通过",
+      "scope": "原历史、组件与模拟站点",
+      "preconditionsAndSteps": "完成后重开侧栏和 SW，从记录进入可信历史，展开原结果，挂起下一次查询再撤权，迟到返回",
+      "expected": "可核四条任务、步骤和结果，失权瞬间收起、清空正文，旧响应作废，新增披露为零。手动列表与可信历史有清晰入口",
+      "expectedRunsAndSends": "+0/0",
+      "failIf": "记录按原身份读取，沙箱看到自动任务正文、误判未执行或触发重跑失败",
+      "operations": "每次批准后展开回执，重投后重查，模拟失权和迟到返回。",
+      "actual": "历史 1→4，四组结果可回查。迟到读取、权限丢失和原请求错配按保护回归。",
+      "counts": "新增 0/0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "实机重启后可信历史的四条结果、正文撤权清除及跨会话不可见。",
+      "records": [
+        "four-rounds.json",
+        "restart.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "replay.png"
+      ]
+    },
+    {
+      "id": "UI11",
+      "state": "部分通过",
+      "scope": "真实侧栏只读，模块授权",
+      "preconditionsAndSteps": "单次批准后再给相同范围新任务；另用声明允许变量的脚本，在任务授权单独批准、关自动、撤范围",
+      "expected": "单次无继承。持续批准明确期限、可变键和次数。仅开启且命中的新调用运行",
+      "expectedRunsAndSends": "命中1/0，其余0/0",
+      "failIf": "核许可范围和代次。只监听或开启开关即授权、改固定键仍放行失败",
+      "operations": "进入运行与授权 → 任务授权，模块检查可变关键词、固定参数漂移、关自动、撤权与重开。",
+      "actual": "初始仅监听且自动关闭。模块单次无继承，已审范围沿用，参数越界或撤权后不再准入。",
+      "counts": "实机 0/0，模块拒绝新增 0/0",
+      "firstBlocker": null,
+      "missing": "持续授权命中的真实运行和撤权后的下一轮。",
+      "records": [
+        "standard.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "standard-bindings.png"
+      ]
+    },
+    {
+      "id": "UI12",
+      "state": "受控通过",
+      "scope": "受控站点，真实 Gate / Controller",
+      "preconditionsAndSteps": "0.2.3 已批 true + none，分别在领取前、填后提交前停止本次；另在已发未回执时撤权",
+      "expected": "前两例确认停止或待退场，末例显示未知并只查。关自动不能显示在途已停",
+      "expectedRunsAndSends": "0/0、1/0、1/1",
+      "failIf": "另用提交与停止竞争，核原 Host 串行裁定及独立网页回执。停令先胜零提交，发送先胜累计一次且不再发，无法证实标未知。伪报停止失败",
+      "operations": "分别在领取前、填后提交前停止、提交先胜、提交后 ACK 前撤权。",
+      "actual": "前两项零提交。后两项只提交一次，未获回执标 effect_unknown。",
+      "counts": "依次 0/0、1/0、1/1、1/1",
+      "firstBlocker": null,
+      "missing": "真实站点发送另需许可。",
+      "records": [
+        "stop.log",
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI13",
+      "state": "受控通过",
+      "scope": "受控 0.2.3",
+      "preconditionsAndSteps": "隔离站点夹具已许可 true + none 提交，分离发送、生成中、完成、结果落库、资源释放",
+      "expected": "分阶段展示，一次真实提交证据对应一条直接回复。none 时 A 零写入",
+      "expectedRunsAndSends": "1/1",
+      "failIf": "独立提交与结果记录，提前宣告完成或无完整回复显示成功失败",
+      "operations": "单次许可 true + none，依次观察提交、生成、直接回复、落账和释放。",
+      "actual": "原双消息和持久结果齐，A 写入零，无续步候选，续步检查 E_WORKFLOW_WITNESS。",
+      "counts": "受控 B 1/1，A 0/0",
+      "firstBlocker": null,
+      "missing": "真实面板各阶段截图。",
+      "records": [
+        "controlled.log",
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI14",
+      "state": "部分通过",
+      "scope": "组件与 Node",
+      "preconditionsAndSteps": "真实来源见证缺失、bridge 只发未收、安装匹配拒绝、结果 ACK 丢失分别注入，打开诊断",
+      "expected": "提交见证缺失标未观测；bridge 无接收标首缺证；安装拒绝标首拒绝并跳过执行；结果 ACK 丢失先待核，原持久结果已证则转已存，查无证据维持未知",
+      "expectedRunsAndSends": "前三0/0，末例1/0",
+      "failIf": "核因果与阶段，缺 ACK 直接显示未执行或提供重发失败",
+      "operations": "组件诊断展开阶段与回执，筛选脚本匹配、持久化和全部。核缺见证、拒绝与丢 ACK。",
+      "actual": "缺回调时标未知，独立显示持久结果。拒绝与未知均无自动重发。",
+      "counts": "组件 0/0，缺 ACK 无新增",
+      "firstBlocker": null,
+      "missing": "四个故障逐项在真实面板核计数。",
+      "records": [
+        "diagnostic-snapshot.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "diag.png"
+      ]
+    },
+    {
+      "id": "UI15",
+      "state": "部分通过",
+      "scope": "原诊断服务，IDB 测试",
+      "preconditionsAndSteps": "持久化三个有权事件，重建服务、重开诊断并刷新；另测超龄、容量和存储故障",
+      "expected": "无淘汰时原三条各一次，旧健康标过期。越界显示淘汰，故障显示降级",
+      "expectedRunsAndSends": "+0/0",
+      "failIf": "对照原存储、读取接口和列表；3→0、重复、用缓存冒充当前健康失败",
+      "operations": "写入三条，重建服务、面板刷新，检查过期、淘汰和降级。",
+      "actual": "3→3，撤权后拒绝披露。另测容量、丢弃及存储异常。",
+      "counts": "新增 0/0",
+      "firstBlocker": null,
+      "missing": "原生重启和真实断电。",
+      "records": [
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI16",
+      "state": "部分通过",
+      "scope": "真实 Developer，组件与 IDB",
+      "preconditionsAndSteps": "搜索筛选、复制、下载、可选 Console、取消清理再确认，注入迟到旧事件",
+      "expected": "脱敏一致，取消保留，确认仅清诊断；旧记录和授权仍可查，重复调用仍受阻",
+      "expectedRunsAndSends": "+0/0",
+      "failIf": "另将复制、下载和 Console 输出挂起后先撤权，系统交付及打印各零次，丢弃迟到响应。泄露、旧事件复活或清掉原账失败",
+      "operations": "在事件日志点清空诊断，取消一次，重开确认一次。",
+      "actual": "初版报 facade.confirmAction is not a function。补原 Host 转发后，两次确认均可见，取消和确认分别生效。实机为空日志。",
+      "counts": "新增 0/0",
+      "firstBlocker": "初版确认函数缺失，复验已修复。",
+      "missing": "非空实机日志、系统复制、下载、Console 的撤权竞争与原账保留。",
+      "records": [
+        "developer.json",
+        "developer-fixed.json",
+        "confirm-before.log",
+        "confirm-after.log",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "developer-clear-failed.png",
+        "developer-fixed-confirm.png",
+        "developer-fixed-cleared.png"
+      ]
+    },
+    {
+      "id": "UI17",
+      "state": "通过",
+      "scope": "真实 Developer 诊断与本地调试页",
+      "preconditionsAndSteps": "原解析预览输入合法和错误 V2；开发模拟页点预设、编辑 YAML、预览再切换 JSON",
+      "expected": "预设只填充，改稿使旧预览失效；正确值回解一致。非法 YAML 定位错误",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "原预览只标 parse/match，出现模拟观察成功或点击预设即派发失败",
+      "operations": "展开 V2 解析预览，分别输入缺完整参数、完整参数和非法 JSON，逐次点解析并匹配脚本。调试页改 YAML、切 JSON。",
+      "actual": "解析成功但缺 showExecutionTab 时 E_WEBFLOW_V2_SCHEMA，补齐后匹配 baidu.search.top3@1.1.6，编辑清空旧结果。多余 ] 返回 E_BRIDGE_FORMAT。非法 YAML 定位第 1 行。",
+      "counts": "0/0",
+      "firstBlocker": null,
+      "missing": null,
+      "records": [
+        "developer-final.json",
+        "preview-stream.json"
+      ],
+      "screenshots": [
+        "developer-final-preview-match.png",
+        "developer-final-preview-error.png",
+        "invalid-yaml.png"
+      ]
+    },
+    {
+      "id": "UI18",
+      "state": "隔离通过",
+      "scope": "本地调试页，隔离 DOM",
+      "preconditionsAndSteps": "隔离页发送流式改稿，插入普通文本、引用、多围栏和重复键",
+      "expected": "实际生成 DOM，半段零候选，唯一终稿一次模拟准入，负例在对应阶段止",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "普通文本与引用止于发现，多围栏止于唯一性检查，重复键止于解析。核 DOM→观察→路由；跳过上游或产生正式效果失败",
+      "operations": "选择流式改稿、发送模拟。对普通文本、引用、多围栏、重复键、错类型和未知脚本分别注入负例。",
+      "actual": "两段生成中无候选。终稿一次模拟准入。负例依次止于发现、发现、唯一性、解析、参数和绑定。",
+      "counts": "0/0，正式写入 0",
+      "firstBlocker": null,
+      "missing": null,
+      "records": [
+        "preview-stream.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "stream.png",
+        "negative.png"
+      ]
+    },
+    {
+      "id": "UI19",
+      "state": "部分通过",
+      "scope": "本地四个独立测试会话",
+      "preconditionsAndSteps": "四个测试会话各批夹具一次，分别在 Controller 启动前、启动后未读回、已读回未持久、读回已持久后重启。用原会话访问正式域",
+      "expected": "未启动项终止、未读回待核、已读回未持久仍待原证据、已证项显示准确读回，均标测试，过期会话拒绝",
+      "expectedRunsAndSends": "测试依次0/0、1/0、1/0、1/0；正式及恢复新增均0/0",
+      "failIf": "查两域安装、额度、授权和结果；互读、外发或重启自动再跑失败",
+      "operations": "各选一个重启时点，重新预览、模拟、单批并查原记录。",
+      "actual": "启动前终止，未读回与读回未存均待核，持久化后可证明逐字读回。旧会话失效。",
+      "counts": "依次 0/0、1/0、1/0、1/0，恢复 +0/0",
+      "firstBlocker": null,
+      "missing": "实机断电、正式与测试 Profile 双向隔离、跨会话原 B 身份。",
+      "records": [
+        "restart.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "before-persist.png",
+        "after-persist.png"
+      ]
+    },
+    {
+      "id": "UI20",
+      "state": "受控通过",
+      "scope": "受控 0.2.2，替代站点 DOM",
+      "preconditionsAndSteps": "0.2.2 已批 B true 和 A 对应模式，依次验证 draft、send、send 填后人工改字、send 超长且无引用许可",
+      "expected": "每例 B 提交 1。A 依次保留草稿、发送、保留人稿、拒写，A 提交 0/1/0/0",
+      "expectedRunsAndSends": "1/1、1/2、1/1，未批超限1/1",
+      "failIf": "核交付键及真实 A 消息；覆盖人稿、静默截断、错误回填或发送两次失败",
+      "operations": "原回填桥依次覆盖草稿、发送、写后改字、超长未批准，并断开草稿或发送 ACK。",
+      "actual": "实测 drafted、confirmed、unknown、refused。编辑未覆盖，超长拒写，草稿回执丢失仅待核，发送回执丢失由独立消息证实。",
+      "counts": "四例 B 各 1/1，A 写/发 1/0、1/1、1/0、0/0。官网 0/0",
+      "firstBlocker": "官网真实回填另需明确授权。",
+      "missing": "官网回填。",
+      "records": [
+        "controlled-readback.log",
+        "controlled.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI21",
+      "state": "受控通过",
+      "scope": "受控 0.2.3，原 Gate 与 Controller",
+      "preconditionsAndSteps": "0.2.3 已批 B true + none，受审流程产生 C，候选先于结果，释放前后查步骤并独立批准 C false + none",
+      "expected": "等待父证据→待独立审批→同一流程新增一步；父子可双向查，B 发一次，A、C 零发送",
+      "expectedRunsAndSends": "累计2/1",
+      "failIf": "核双消息、父 run/result 与步骤槽。提前执行、另起根或拒绝合法同实例失败",
+      "operations": "B 以 true + none 执行，父结果落库并释放后查看 C，另批 C false + none。",
+      "actual": "同一 workflowId，两组独立原记录，B 的双消息可查，C 逐字读回，均持久化并释放。",
+      "counts": "累计 2/1，B 写/发 1/1，C 1/0，A 0/0",
+      "firstBlocker": "官网自动提交另需明确授权。",
+      "missing": "原生侧栏两步与官网父子会话。",
+      "records": [
+        "edge.log",
+        "controlled-readback.log",
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI22",
+      "state": "受控通过",
+      "scope": "受控 0.2.2，Gate 重建",
+      "preconditionsAndSteps": "0.2.2 许可 B true + A send，A 回填触发含命令的回复，换会话或重启；再由用户独立发起新轮次",
+      "expected": "自动来源被阻断，有可靠新见证才重新待批",
+      "expectedRunsAndSends": "原1/2，新增0/0",
+      "failIf": "查效果与来源因果；同文被认作回执、回填自循环失败",
+      "operations": "用已观察的自动消息继续申请任务，另在 Gate 换会话、重启后重用原锚点并独立发起新轮次。",
+      "actual": "受控原账返回 E_WORKFLOW_FEEDBACK，独立锚点可重新待批。",
+      "counts": "复用 UI20 发送例 1/2，新增 0/0",
+      "firstBlocker": "真实发送和回填另需明确授权。",
+      "missing": "实机重启后的自动回填链。",
+      "records": [
+        "controlled-readback.log",
+        "checks-final.log"
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "UI23",
+      "state": "部分通过",
+      "scope": "真实 Standard 和 Developer、Node 注册及文档租约",
+      "preconditionsAndSteps": "两个扩展共享文档，加入中途订阅、关闭侧栏、依次停用和撤权",
+      "expected": "当前轮不补发，下一轮只命中唯一扩展。订阅 2→1→0，观察器 1→1→0",
+      "expectedRunsAndSends": "合法1/0",
+      "failIf": "对照水位、实际观察器和撤权，残留扫描或双消费失败",
+      "operations": "导入回复计数示例 X → 确认安装，关闭 Web Flow 消息监听，悬停 X 点更多 → 停用，刷新网页，恢复 Web Flow。另在模块中途新增订阅。",
+      "actual": "实机同一文档 subscriptions 2→1→0，observers 1→1→0。刷新保持 0/0，恢复 1/1。中途加入未收旧轮，模块唯一命令和去重查询通过。",
+      "counts": "实机 0/0，模块命令 1，外发 0",
+      "firstBlocker": "登录页，缺可输入的 A、可核验账号和本轮官方双消息。",
+      "missing": "两扩展在同一真实提交时唯一消费、站点撤权。",
+      "records": [
+        "developer-counts.json",
+        "standard.json",
+        "subscriptions.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "developer-counts-review-x.png",
+        "developer-counts-webflow-off.png",
+        "developer-counts-x-off.png",
+        "developer-counts-restored.png"
+      ]
+    },
+    {
+      "id": "UI24",
+      "state": "部分通过",
+      "scope": "真实侧栏 CDP 仿真，键盘和组件",
+      "preconditionsAndSteps": "320/360/380/400 CSS px、明暗主题、100%/200% 缩放，长文本、长列表、输入法和纯键盘操作",
+      "expected": "无整页横向溢出或操作被遮挡，换行可核；方向键、Home/End、Tab、Enter/Space、Escape 与焦点归还正确",
+      "expectedRunsAndSends": "0/0",
+      "failIf": "检查可访问名称、焦点和截图。输入法回车误批、抽屉遮挡或焦点跳到其他任务失败",
+      "operations": "宽度 320/360/380/400，各用明暗。开发版试页面比例 1、2，点击预览。Home、右、右、End 切页。输入法合成中文。",
+      "actual": "标准版 8 组和开发版 16 组整页横向溢出为零。开发版按钮中心命中，四次焦点与所选页一致，输入法合成后仍聚焦文本框，预览未提交。",
+      "counts": "0/0",
+      "firstBlocker": null,
+      "missing": "原生浏览器 200% 缩放、实体输入法候选回车、长列表与完整遮挡矩阵。",
+      "records": [
+        "standard-widths.json",
+        "developer-final-zoom.json",
+        "developer-final-keynav.json",
+        "developer-final-composition.json",
+        "diagnostic-snapshot.json",
+        "scripts.json",
+        "checks-final.log"
+      ],
+      "screenshots": [
+        "standard-light320.png",
+        "standard-dark400.png",
+        "developer-final-zoom2dark320.png"
+      ]
+    }
+  ],
+  "evidence": {
+    "after-persist.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/after-persist.png",
+      "modifiedAt": "2026-12-12T12:45:17.963Z",
+      "sha256": "b55185d717c0e97b841343f2862c869e5bc3c2bbefcfff3fd98db14b6fc6869e"
+    },
+    "before-persist.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/before-persist.png",
+      "modifiedAt": "2026-12-12T12:45:16.374Z",
+      "sha256": "2825a94165d4cbf469f8bbc56d203214aa8875cb830465d071f17e234730a821"
+    },
+    "build-developer-counts.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/build-developer-counts.log",
+      "modifiedAt": "2026-12-12T13:25:01.184Z",
+      "sha256": "03faf4a89daf240f15aca7cdb3168587cb4d46981d1166142369ccbe51a13fe5"
+    },
+    "build-developer-final.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/build-developer-final.log",
+      "modifiedAt": "2026-12-12T13:14:28.187Z",
+      "sha256": "2bf8ea263034cd4b3beb9c2304129e32548c96af3e410fb9e8d5ca51af010869"
+    },
+    "build-developer-fixed.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/build-developer-fixed.log",
+      "modifiedAt": "2026-12-12T13:07:20.040Z",
+      "sha256": "9eee78dce5cdabb07b88d4b0be0a8bece2396721829463b34c2c66bbe1db5ecb"
+    },
+    "build-developer.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/build-developer.log",
+      "modifiedAt": "2026-12-12T12:56:37.691Z",
+      "sha256": "996d66ae63865c024a311165c7b2b5cd1d691562b41b8e626c13ed6d13a1ff0a"
+    },
+    "build-standard.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/build-standard.log",
+      "modifiedAt": "2026-12-12T12:54:45.734Z",
+      "sha256": "3a479ad4146a916d37cd45ee1ee5d2c267398e2135bb11483fe6c117ad73aa6b"
+    },
+    "checks-final.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/checks-final.log",
+      "modifiedAt": "2026-12-12T13:12:44.943Z",
+      "sha256": "9e93247fb1a8d76e999092ee2545f30a6483484e02c536c3cd4855c511a35c52"
+    },
+    "cloud-advance.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/cloud-advance.log",
+      "modifiedAt": "2026-12-12T13:29:51.792Z",
+      "sha256": "5671be13f475300d16c3658d24067fd8cf3270d1c7dd1e6861ececc21c3230a7"
+    },
+    "cloud-attempt.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/cloud-attempt.log",
+      "modifiedAt": "2026-12-12T13:15:15.839Z",
+      "sha256": "844a3f0cd3d69b792cb7b8cb834ebef9c9a86c9347cc384850ee05f7eb4d423b"
+    },
+    "cloud.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/cloud.log",
+      "modifiedAt": "2026-12-12T13:09:10.646Z",
+      "sha256": "2ed75ac8d95d7935cc6165d64ae8132dc769d9f5fec6d181c136eaca4c1061d0"
+    },
+    "confirm-after.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/confirm-after.log",
+      "modifiedAt": "2026-12-12T13:04:55.254Z",
+      "sha256": "efba6f1030a7464f25139e515db90cf4d8f6a73c616e656164f7e170f4843d16"
+    },
+    "confirm-before.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/confirm-before.log",
+      "modifiedAt": "2026-12-12T13:03:57.833Z",
+      "sha256": "ac6f10db56492c08c31f36611b790313b5a458d055bb83cbec9244d603670f50"
+    },
+    "controlled-readback.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/controlled-readback.log",
+      "modifiedAt": "2026-12-12T13:26:16.212Z",
+      "sha256": "627be4032c21ad710ea53f6388dd0e3fff0941e3b3626d1508cbc8c97be353ea"
+    },
+    "controlled.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/controlled.log",
+      "modifiedAt": "2026-12-12T12:58:04.978Z",
+      "sha256": "1cb36c50e2931569b736c241338eb13accda8e821dd18333370ef80a16f5f64f"
+    },
+    "current-developer.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/current-developer.log",
+      "modifiedAt": "2026-12-12T13:33:45.000Z",
+      "sha256": "0daa21eb0f7531450ac449f661028b7906b80169dec890f473353713ca4b799c"
+    },
+    "current-standard.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/current-standard.log",
+      "modifiedAt": "2026-12-12T13:31:52.646Z",
+      "sha256": "2c86f33e9767f569a7173b4e6a0ade60bc6e14fb1b8b2d78f5aac1afce1caee6"
+    },
+    "current-tests.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/current-tests.log",
+      "modifiedAt": "2026-12-12T13:33:11.394Z",
+      "sha256": "2842fda5bcb76374635083d1271d066ee874348d5a4f970a744506f172394032"
+    },
+    "developer-clear-failed.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-clear-failed.png",
+      "modifiedAt": "2026-12-12T13:02:19.326Z",
+      "sha256": "0c72e41413cb6c385a103001ad8b51ec37de7df5f4337872ebe949253df99183"
+    },
+    "developer-counts-restored.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-counts-restored.png",
+      "modifiedAt": "2026-12-12T13:27:02.934Z",
+      "sha256": "0f5782c59d2636d7fd19e3d39893fe0588526317cb82dd0360611eac7428dc33"
+    },
+    "developer-counts-review-x.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-counts-review-x.png",
+      "modifiedAt": "2026-12-12T13:26:03.213Z",
+      "sha256": "f71a5ed8c20d95869ff37f05c7d5761c8a5284d4fb3a61ddae7577cc569cd1a3"
+    },
+    "developer-counts-webflow-off.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-counts-webflow-off.png",
+      "modifiedAt": "2026-12-12T13:26:13.297Z",
+      "sha256": "b34fbcbf91f4c9900cc70678801810194d198c7d0e3f6e62e58de11432318cff"
+    },
+    "developer-counts-x-off.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-counts-x-off.png",
+      "modifiedAt": "2026-12-12T13:26:37.048Z",
+      "sha256": "ad4449085b8ec01c6f8abf50cdcd8e3d3b30bee0c947e176d7a45654a2bcece7"
+    },
+    "developer-counts.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-counts.json",
+      "modifiedAt": "2026-12-12T13:27:02.897Z",
+      "sha256": "32b95febed5a36209e8158c315241b97d6c0b3310473e1b41b74d62449f466bc"
+    },
+    "developer-diagnostic.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-diagnostic.png",
+      "modifiedAt": "2026-12-12T13:01:41.765Z",
+      "sha256": "8c1c1b38e95eec0ad7f779476add2856bbdc4b31a255ac058ef920274eb6baef"
+    },
+    "developer-final-composition.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final-composition.json",
+      "modifiedAt": "2026-12-12T13:19:15.576Z",
+      "sha256": "7f1c86d9e81238ebcf4859ca3c5b918bbac2a5402a3a75e026dd43966831f2c0"
+    },
+    "developer-final-keynav.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final-keynav.json",
+      "modifiedAt": "2026-12-12T13:19:25.851Z",
+      "sha256": "1662b613bf6876a809a0a59ad6fc46e22b19b92f9302ac72e2cec85449811525"
+    },
+    "developer-final-preview-error.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final-preview-error.png",
+      "modifiedAt": "2026-12-12T13:17:51.734Z",
+      "sha256": "6e1b793edddd8f879c1c36a61e0fb9ddd58c7ef6afaff19771f01a64345c6334"
+    },
+    "developer-final-preview-match.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final-preview-match.png",
+      "modifiedAt": "2026-12-12T13:17:39.147Z",
+      "sha256": "e159662f8067a3cd7e44719151d4ce9124a63b8dfd7b5c1865d754929f01d974"
+    },
+    "developer-final-zoom.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final-zoom.json",
+      "modifiedAt": "2026-12-12T13:20:18.430Z",
+      "sha256": "6736f67fe60aeaae7440c12e836ec09093fc3f375a839b7aa20b12ca3701ba17"
+    },
+    "developer-final-zoom2dark320.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final-zoom2dark320.png",
+      "modifiedAt": "2026-12-12T13:20:17.835Z",
+      "sha256": "b209a0905f32a644f07d5b554f677ff1e525b92a4dc7d30fd52d7fac96369379"
+    },
+    "developer-final.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-final.json",
+      "modifiedAt": "2026-12-12T13:20:15.759Z",
+      "sha256": "f74bbfeda04487b71c6cbcf95535c862f6c60450888d910195f041dfef170eca"
+    },
+    "developer-fixed-cleared.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-fixed-cleared.png",
+      "modifiedAt": "2026-12-12T13:09:32.212Z",
+      "sha256": "045f1eb5cfd5144e9e016397375d2eb5356d16c14a8861f5d2e0c37c69a2b6ff"
+    },
+    "developer-fixed-confirm.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-fixed-confirm.png",
+      "modifiedAt": "2026-12-12T13:09:11.835Z",
+      "sha256": "33cfab2af6aa8585eec38b814dea72e1e583ea4b62212aece4abe38ff86a57f0"
+    },
+    "developer-fixed.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-fixed.json",
+      "modifiedAt": "2026-12-12T13:09:32.838Z",
+      "sha256": "2450cbac6e2b00cdb32127a35562c823f41c37a9ed8ac809fd4eea0bf2575707"
+    },
+    "developer-navigation.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer-navigation.json",
+      "modifiedAt": "2026-12-12T13:01:30.157Z",
+      "sha256": "07925469be1f1aebc288e0dce39e08714a67957a407900190468b8bd8296b2d6"
+    },
+    "developer.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/developer.json",
+      "modifiedAt": "2026-12-12T13:02:19.262Z",
+      "sha256": "7322055e906b057c7948041a163d98202a943fea345714f8d50858179e7fff7c"
+    },
+    "diag.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/diag.png",
+      "modifiedAt": "2026-12-12T12:51:01.569Z",
+      "sha256": "8e469c50558fd00e972eb9ade14fd9cf34c64f5d04959ce5fdce70ab4baa0b74"
+    },
+    "diagnostic-snapshot.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/diagnostic-snapshot.json",
+      "modifiedAt": "2026-12-12T12:51:15.514Z",
+      "sha256": "36e1a159f68587b89523f178c2609848aaa7fc6974abca8518d94cf24c24fbe5"
+    },
+    "edge.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/edge.log",
+      "modifiedAt": "2026-12-12T13:09:36.154Z",
+      "sha256": "aa95a45eef70c7efe314bafd86d6dd1fca898ef9d6582c57c65e447fc97d4fa6"
+    },
+    "four-rounds.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/four-rounds.json",
+      "modifiedAt": "2026-12-12T12:45:04.242Z",
+      "sha256": "10776917ac37688363f35847faf44ae2c473c8c020286f1993242ce16fddbbe9"
+    },
+    "invalid-yaml.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/invalid-yaml.png",
+      "modifiedAt": "2026-12-12T12:46:52.342Z",
+      "sha256": "6f7e6401f4ff70478193bfaed371bf2931183dae6887bb941886866c5161f273"
+    },
+    "negative.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/negative.png",
+      "modifiedAt": "2026-12-12T12:46:53.013Z",
+      "sha256": "175b0bb092e8fee52b9c3b795368261df0cba58c17d656245fcaedb2a09ddb0a"
+    },
+    "pending.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/pending.png",
+      "modifiedAt": "2026-12-12T12:44:58.767Z",
+      "sha256": "6650e047f705f2fcd2c411e43dcf1f520292210eaa08071fd1d873a12761a0dd"
+    },
+    "pg-current.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/pg-current.log",
+      "modifiedAt": "2026-12-12T13:31:33.628Z",
+      "sha256": "ee23266bb8316b027ffed5ca5da4f167d5e241216ff707d366f2efddceea3112"
+    },
+    "preview-stream.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/preview-stream.json",
+      "modifiedAt": "2026-12-12T12:46:54.048Z",
+      "sha256": "5b9aa69325af745680c5d234e53ff26e10eab7bf8ca269d34b413fff2a110399"
+    },
+    "receipt.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/receipt.png",
+      "modifiedAt": "2026-12-12T12:45:04.484Z",
+      "sha256": "b463b0268eac1249da79725235477d3f1a90f8df4dad19f76d3c0834555640d9"
+    },
+    "replay.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/replay.png",
+      "modifiedAt": "2026-12-12T12:45:04.295Z",
+      "sha256": "f989ea71d2e87240fcae95fdeca260717a9accf351619f71d6784511aaa9d565"
+    },
+    "restart.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/restart.json",
+      "modifiedAt": "2026-12-12T12:45:17.916Z",
+      "sha256": "e7cf15af10220df5265027c0fca30f968c1dc25bdc258865295cf6dce03ccc78"
+    },
+    "scripts.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/scripts.json",
+      "modifiedAt": "2026-12-12T12:52:46.981Z",
+      "sha256": "f9bc767f92d13b38910617a3449f9542257a26e9c15800676340ce7c1efa2f4b"
+    },
+    "standard-bindings.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-bindings.png",
+      "modifiedAt": "2026-12-12T12:58:11.460Z",
+      "sha256": "1d9f421324975b86e59bc740ed26d841a8581fdd9a6e49bdc50eca37e587cef4"
+    },
+    "standard-dark400.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-dark400.png",
+      "modifiedAt": "2026-12-12T13:00:49.128Z",
+      "sha256": "41099a53d3175ca871526ac80587b5953bad4a18eff8cbba4f6aee614e4f8e2e"
+    },
+    "standard-favorite.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-favorite.json",
+      "modifiedAt": "2026-12-12T13:00:20.298Z",
+      "sha256": "60362ce7f9761d2b5b31b113c24a2b0db432139a2d03e5d643695dce3e68fe8b"
+    },
+    "standard-favorite.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-favorite.png",
+      "modifiedAt": "2026-12-12T13:00:20.352Z",
+      "sha256": "134ca28a5fe794586a7e1aef7728b211030856f0c31f51d2e995d39706577a25"
+    },
+    "standard-install.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-install.json",
+      "modifiedAt": "2026-12-12T12:59:26.273Z",
+      "sha256": "4f9d7acb0925a68b3f0975299bf4b32d9001f5706e49272239b92db877a60188"
+    },
+    "standard-installed.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-installed.png",
+      "modifiedAt": "2026-12-12T12:59:45.965Z",
+      "sha256": "6cb3145ed94977587b6157d8c2257bb6512d2aede3a0d784a0166bac467c3e6c"
+    },
+    "standard-light320.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-light320.png",
+      "modifiedAt": "2026-12-12T13:00:47.188Z",
+      "sha256": "70f55fa34ee7bacc99d8054686faad82cf941ef2ebd1ec1267ed59f273f641ed"
+    },
+    "standard-login.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-login.json",
+      "modifiedAt": "2026-12-12T13:34:41.295Z",
+      "sha256": "7015ef102c1f9c6b33d39337afdac277a80e77fba4592b476ebfd0944ff6ec9c"
+    },
+    "standard-login.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-login.png",
+      "modifiedAt": "2026-12-12T13:34:41.294Z",
+      "sha256": "a02db9a6e41ffe160c03ffe55d5dc1ff7bed7cfc3f26cb740a0f18a36548a7e2"
+    },
+    "standard-navigation.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-navigation.json",
+      "modifiedAt": "2026-12-12T12:59:46.937Z",
+      "sha256": "72aa67328ce1e7a4ae24fd630c6c7bad8d9bdf55032ba79ee1c46da2b8770353"
+    },
+    "standard-overview.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-overview.png",
+      "modifiedAt": "2026-12-12T12:57:28.192Z",
+      "sha256": "966b996d27696646af74477305daf9f73a6407122a823dd8655910aaf1804d9f"
+    },
+    "standard-reopen.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-reopen.json",
+      "modifiedAt": "2026-12-12T13:00:35.666Z",
+      "sha256": "c37a171d9f3497b3f7ef38194f6c715971a76bcf90d85664d6487d2f07f1313b"
+    },
+    "standard-restored.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-restored.png",
+      "modifiedAt": "2026-12-12T13:08:44.672Z",
+      "sha256": "f1e32f6ae98addaf230049e22250e1f1442f674f9e8a2b11c911bea850271c63"
+    },
+    "standard-review.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-review.json",
+      "modifiedAt": "2026-12-12T12:59:19.046Z",
+      "sha256": "c7edbb2b6efcd4c805d8920f9d29420e5c69a9aaa51b592d465cf4599169ecaa"
+    },
+    "standard-review.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-review.png",
+      "modifiedAt": "2026-12-12T12:59:19.121Z",
+      "sha256": "f01bd5dae3dcf11d6ee84912590438739321770118e2f52a4936208cc05f2276"
+    },
+    "standard-switch.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-switch.png",
+      "modifiedAt": "2026-12-12T13:07:55.071Z",
+      "sha256": "ebd7cb007cf99ec0930ada7043f4b8ecb94592f6b9b17b3c0b66e2aa8a46fc0f"
+    },
+    "standard-widths.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard-widths.json",
+      "modifiedAt": "2026-12-12T13:00:49.139Z",
+      "sha256": "1f3d1a300548496faecbc50b84d87a8a672759ddc89909466675ac8b9d5ec15b"
+    },
+    "standard.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/standard.json",
+      "modifiedAt": "2026-12-12T13:33:51.466Z",
+      "sha256": "875cf8f2bfabee2faa3c69bdabbd8bc5f2b04615e6a8525fdfc7f749c8fac728"
+    },
+    "stop.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/stop.log",
+      "modifiedAt": "2026-12-12T12:55:29.813Z",
+      "sha256": "21bcb5d4d202c3e0a9ea9eb9e6b8658da923edeba581d554a9a7573ee217a23a"
+    },
+    "stream.png": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/stream.png",
+      "modifiedAt": "2026-12-12T12:46:54.095Z",
+      "sha256": "b81f3cdff44fd4dc51d5172a471179d076bb726d5c20c6d333bd2cff3129a7ec"
+    },
+    "subscriptions.json": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/subscriptions.json",
+      "modifiedAt": "2026-12-12T12:40:56.214Z",
+      "sha256": "25be80ec590e47a0f436f67569565272408d5ceb31f4cb9456b7f1a2714b4d61"
+    },
+    "view-full.log": {
+      "path": "artifacts/webflow-01a26a37-PYPHai/view-full.log",
+      "modifiedAt": "2026-12-12T13:13:06.980Z",
+      "sha256": "65a089027a54a8a1d109a1738f766297f35534b87a52f3db46a3f5898a9555a8"
+    }
+  }
+}

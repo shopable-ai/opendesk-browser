@@ -21,6 +21,10 @@ const candidateFor=n=>{
   return {candidateId,turnKey:`turn-${n}`,answerKey:`answer-${n}`,
     text:JSON.stringify({protocol:'webflow.task.intent.v2',candidateId,taskId:scope.taskId,args:scope.args})};
 };
+function trustedTurn(officialUserMessageId){
+  return {originalAAnchorMessageId:officialUserMessageId,invocation:{officialUserMessageId,
+    accountScope:'fixture-account-01',officialAssistantMessageId:'assistant-'+officialUserMessageId}};
+}
 function harness(){
   const state={},session={},writes={local:[],session:[]};let id=0,now=Date.now();
   const storage={get:async key=>h.readLocal({[key]:structuredClone(state[key])},key),
@@ -38,7 +42,8 @@ function harness(){
     advance(ms){now+=ms;},
     restart(){ledger=create();},
     admit(candidate,review=scope,from=source){return ledger.admitWebTask({source:from,site:CHATGPT_TASK_PROFILE,
-      ...structuredClone(review),candidate,allowPending:true});}
+      ...structuredClone(review),candidate,allowPending:true,
+      ...(review.taskId==='chatgpt.conversation.create'?trustedTurn('official-user-'+candidate.turnKey):{})});}
   };
   return h;
 }
@@ -198,7 +203,7 @@ test('V2 refuses a changed approved target, stale page identity, and unsupported
     code:'E_WEBFLOW_V2_DENIED'});
 });
 
-test('ChatGPT omitted send is persistently bound as false before one-use V2 approval',async()=>{
+test('only an existing V2 request retains the historical omitted send default at approval',async()=>{
   const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>row.taskId==='chatgpt.conversation.create'&&row.version==='0.2.0');
   assert.ok(release);
   const draftScope={taskId:'chatgpt.conversation.create',targetUrl:'https://chatgpt.com/',
@@ -211,9 +216,12 @@ test('ChatGPT omitted send is persistently bound as false before one-use V2 appr
     text:JSON.stringify({protocol:'webflow.task.intent.v2',candidateId:id,
       taskId:'chatgpt.conversation.create',args:{prompt:'Prepare this B draft'}})};
   const h=harness();
-  const admitted=await h.ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,
-    ...draftScope,manifest:release020.manifest,candidate,allowPending:true});
-  assert.equal(admitted.pendingApproval,true);
+  assert.throws(()=>h.ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,
+    ...draftScope,manifest:release020.manifest,candidate,allowPending:true}),{code:'E_WEBFLOW_V2_SCHEMA'});
+  const admitted={requestId:crypto.randomUUID()};
+  h.state[CHATGPT_BRIDGE_LEDGER_KEY]={[admitted.requestId]:{source,site:CHATGPT_TASK_PROFILE,
+    scope:draftScope,candidate,createdAt:h.now,expiresAt:h.now+600000,intentProtocol:'webflow.task.intent.v2',
+    status:'prepared',pendingAuto:true,webReady:false}};
   assert.equal(h.state[CHATGPT_BRIDGE_LEDGER_KEY][admitted.requestId].scope.args.send,false);
   const reviewed=await h.ledger.approveV2Pending({source,requestId:admitted.requestId,candidate,
     scope:draftScope,manifest:release020.manifest});
@@ -331,6 +339,42 @@ test('E15 writes only the exact original request and cannot arm it, including af
   }
 });
 
+test('D02 one-shot submission binds the reviewed action without enabling or inheriting a standing grant',async()=>{
+  const h=harness(),scope={...onceScope,args:{...onceScope.args,send:true}};
+  const candidate=onceCandidate(110,scope),request=await h.admit(candidate,scope);
+  const review={source,requestId:request.requestId,candidate,scope,assertCurrent:()=>{}};
+  const deny={code:'E_WEBFLOW_V2_DENIED'};
+  await assert.rejects(markOnce(h,request,candidate,{scope}),deny);
+  const {cardRevision}=await h.ledger.markV2SendOnceReviewable(review);
+  const confirm=()=>h.ledger.approveV2SendOnce({...review,cardRevision});
+  await assert.rejects(approveOnce(h,request,candidate,{scope,cardRevision}),deny);
+  await assert.rejects(h.ledger.approveV2SendOnce({...review,cardRevision:crypto.randomUUID()}),deny);
+  const [first,second]=await Promise.allSettled([confirm(),confirm()]);
+  assert.equal(first.status,'fulfilled');
+  assert.equal(second.reason.code,deny.code);
+  const permit=first.value;
+  const row=await h.ledger.inspectWebTask(request.requestId);
+  assert.equal(row.v2Authorization.kind,'send-once');
+  assert.equal(row.oneShotPermit.permitId,permit.permitId);
+  assert.equal(row.oneShotPermit.jobId,request.jobId);
+  assert.equal(h.state[WEBFLOW_AUTO_GRANTS_KEY],undefined);
+  assert.equal(await claim(h),null);
+  await assert.rejects(dispatchOnce(h,permit,()=>assert.fail('draft handoff on a send')),deny);
+  let transfers=0;
+  await h.ledger.dispatchV2SendOnceHandoff({...review,grantId:permit.grantId,dispatch:async message=>{
+    transfers++;
+    await assert.rejects(armOnce(h,message),deny);
+    await h.ledger.armV2SendOnce({...message,source,assertCurrent:()=>{}});
+  }});
+  assert.equal(transfers,1);
+  assert.equal((await claim(h)).requestId,request.requestId);
+  assert.equal(await claim(h),null);
+  const next=await h.admit(onceCandidate(111,scope),scope);
+  assert.equal(next.pendingApproval,true);
+  assert.equal(h.state[WEBFLOW_AUTO_GRANTS_KEY],undefined);
+  await assert.rejects(async()=>h.ledger.markV2SendOnceReviewable({...review,scope:onceScope}),deny);
+});
+
 test('E15 rejects stale, prearmed, expired, ambiguous and mismatched pending requests',async()=>{
   const h=harness(),candidate=onceCandidate(104),request=await h.admit(candidate,onceScope);
   const deny={code:'E_WEBFLOW_V2_DENIED'};
@@ -358,7 +402,7 @@ test('E15 rejects stale, prearmed, expired, ambiguous and mismatched pending req
 test('E15 OneShotRequestPermit stays independent of AutoSettings pause/restart and rejects source/anchor/revocation drift',async()=>{
   const h=harness(),candidate=onceCandidate(111);
   const request=await h.ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,...structuredClone(onceScope),
-    candidate,originalAAnchorMessageId:'official-anchor-a-111',allowPending:true});
+    candidate,...trustedTurn('official-anchor-a-111'),allowPending:true});
   const {grantId,epoch}=await approveMarkedOnce(h,request,candidate);
   const permit={requestId:request.requestId,source,scope:onceScope,grantId,epoch};
   await h.ledger.setAutoEnabled(false);
@@ -406,7 +450,9 @@ test('E15 respects the original deadline, policy changes and recovery markers ac
   h.session[WEBFLOW_AUTO_GRANTS_KEY]={denied:true,revokedTaskIds:[]};
   h.restart();
   const autoIndependentWrites=structuredClone(h.writes);
-  assert.deepEqual(Object.keys(await markOnce(h,freshRequest,fresh)).sort(),['cardRevision','requestId']);
+  const review=await markOnce(h,freshRequest,fresh);
+  assert.deepEqual(Object.keys(review).sort(),['cardRevision','jobId','requestId']);
+  assert.equal(review.jobId,freshRequest.jobId);
   assert.deepEqual(h.writes,{local:[...autoIndependentWrites.local,CHATGPT_BRIDGE_LEDGER_KEY],session:autoIndependentWrites.session});
   // Pending Bridge revocation fence blocks markOnce without new writes.
   const second=onceCandidate(199),secondRequest=await h.admit(second,onceScope,{...source,documentId:'doc-199'});
@@ -456,6 +502,19 @@ test('E15 directed handoff can await same-queue arm before its transport ACK', {
   assert.deepEqual(h.writes,{local:[...writes.local,CHATGPT_BRIDGE_LEDGER_KEY,CHATGPT_BRIDGE_LEDGER_KEY],session:writes.session});
   await assert.rejects(armOnce(h,directed),{code:'E_BRIDGE_REPLAY'});
   await assert.rejects(dispatchOnce(h,permit,()=>assert.fail('duplicate dispatch')),{code:'E_BRIDGE_REPLAY'});
+  assert.equal(await h.ledger.hasPendingWebTasks(),true);
+  assert.equal((await claim(h)).requestId,request.requestId);
+  assert.equal(await claim(h),null);
+});
+
+test('E15 navigation and close on other tabs preserve the exact draft approval and claim',async()=>{
+  const h=harness(),candidate=onceCandidate(115),request=await h.admit(candidate,onceScope);
+  const {cardRevision}=await markOnce(h,request,candidate);
+  await h.ledger.revokeSource(source.tabId+1);
+  const permit=await approveOnce(h,request,candidate,{cardRevision});
+  await h.ledger.closeSource(source.tabId+2);
+  await dispatchOnce(h,permit,message=>armOnce(h,message));
+  await h.ledger.revokeSource(source.tabId+3);
   assert.equal(await h.ledger.hasPendingWebTasks(),true);
   assert.equal((await claim(h)).requestId,request.requestId);
   assert.equal(await claim(h),null);

@@ -4,7 +4,7 @@ import {SIDEBAR_TOOL_FORMAT, SIDEBAR_TOOL_STORE, sidebarToolPackageHash} from '.
 import {TOOL_REVOCATION_EPOCHS_STORE} from '../../../src/ui/sidebar-tools/lifecycle.js';
 import {panelToolIntentKey} from '../../../src/ui/sidebar-tools/panel-tool-intent.js';
 import {FOLDER_NAME_LIMIT, RECENT_LIMIT, TAB_SHELF_CAPABILITY, TAB_SHELF_CLOSE_RECEIPT, TAB_SHELF_ID,
-  TAB_SHELF_PROTOCOL, TAB_SHELF_STORE} from '../trusted/contract.js';
+  TAB_SHELF_PROTOCOL, TAB_SHELF_STORE, folderName} from '../trusted/contract.js';
 import {createTabShelfService} from '../trusted/service.js';
 
 const windowId = 7;
@@ -13,6 +13,7 @@ const now = 1796000000000;
 const menuId = 'opendesk.tab-shelf';
 const windowMenu = [menuId + '.window', {title: '收纳当前窗口所有标签页', contexts: ['tab']}];
 const menuArchive = {batches: [], menuEpoch: epoch};
+const keepTabsArchive = {...menuArchive, autoCloseAfterCollect: false};
 const workWindowId = 90;
 const workTabId = 901;
 const getURL = path => 'chrome-extension://tab-shelf-test/' + path;
@@ -88,6 +89,7 @@ function mockEvent() {
 }
 
 function fixture({tabs = tabStrip, archive, granted = true, supportsTabContext, contextWindowId = windowId, permissionError,
+  clock = () => now,
   writeMode, removeHook, sessionFault, openPanel = async () => {}, openTab = (_options, count) => ({id: count, windowId}),
   createMenuTab, afterCreate, afterRemove, windowOverrides = {}} = {}) {
   const store = new Map([
@@ -229,7 +231,7 @@ function fixture({tabs = tabStrip, archive, granted = true, supportsTabContext, 
     locks.set(name, result.catch(() => {}));
     return result;
   }};
-  const start = () => createTabShelfService({api, lockManager, now: () => now});
+  const start = () => createTabShelfService({api, lockManager, now: clock});
   const service = start();
   const dispatch = (operation, payload, {from = sender, installationEpoch = epoch, target = service, hostWindowId} = {}) =>
     target.dispatch({protocol: TAB_SHELF_PROTOCOL, operation, payload, packageHash, epoch: installationEpoch, hostWindowId}, from);
@@ -414,27 +416,30 @@ test('a menu click without current permission leaves the archive untouched', asy
   assert.equal(session.size, 0);
 });
 
-test('collection saves only fully loaded web pages in the current normal window', async () => {
+test('collection saves committed web URLs in the current normal window regardless of load state', async () => {
   const f = fixture({tabs: [
     tab(1, 0), tab(2, 1, {windowId: windowId + 1}), tab(3, 2, {incognito: true}),
     tab(4, 3, {url: 'chrome://settings/'}), tab(5, 4, {pendingUrl: 'https://example.test/pending'}),
     tab(6, 5, {url: 'http://example.test/restorable'}), tab(7, 6, {status: 'loading'}),
-    tab(8, 7, {discarded: true}), tab(9, 8, {status: 'unloaded'}),
-  ]});
+    tab(8, 7, {status: 'unloaded', discarded: true}), tab(9, 8, {status: 'unloaded'}),
+    tab(10, 9, {url: undefined, pendingUrl: 'https://example.test/initial-load', status: 'loading'}),
+  ], archive: keepTabsArchive});
   const result = await f.dispatch('collect');
   assert.deepEqual(f.queries, [{windowId}]);
   assert.deepEqual(creations(f), []);
   assert.deepEqual(removals(f), []);
-  assert.deepEqual(result.batches[0].pages.map(page => page.url), [urlFor(1), 'http://example.test/restorable']);
-  assert.deepEqual({saved: result.saved, skipped: result.skipped}, {saved: 2, skipped: 5});
+  assert.deepEqual(result.batches[0].pages.map(page => page.url),
+    [urlFor(1), 'http://example.test/restorable', ...[7, 8, 9].map(urlFor)]);
+  assert.deepEqual({saved: result.saved, skipped: result.skipped}, {saved: 5, skipped: 3});
+  assert.equal(result.pendingNotice, '网页打开后再收纳。');
 });
 
 test('scoped collection uses the live active tab of the bound window and preserves tab order', async () => {
   const other = windowId + 1;
   const tabs = [tab(25, 5), tab(12, 1, {url: 'chrome://newtab/'}), tab(13, 2, {active: true}),
-    tab(10, 0), tab(24, 4, {status: 'loading'}), tab(23, 3), tab(30, 0, {windowId: other, active: true}),
+    tab(10, 0), tab(24, 4, {status: 'loading', pendingUrl: urlFor(240)}), tab(23, 3), tab(30, 0, {windowId: other, active: true}),
     tab(31, 1, {windowId: other}), tab(32, 0, {incognito: true})];
-  const f = fixture({tabs});
+  const f = fixture({tabs, archive: keepTabsArchive});
   const left = await f.dispatch('collect', {scope: 'left'});
   const right = await f.dispatch('collect', {scope: 'right'});
   const all = await f.dispatch('collect', {scope: 'window'});
@@ -444,6 +449,7 @@ test('scoped collection uses the live active tab of the bound window and preserv
     ['right', 2, 1, [urlFor(23), urlFor(25)]],
     ['window', 4, 2, [10, 13, 23, 25].map(urlFor)],
   ]);
+  assert.deepEqual([left, right, all].map(result => result.batches[0].autoName), ['Tab 10', 'Tab 23', 'Tab 13']);
 
   f.browser.liveTabs.get(13).active = false;
   f.browser.liveTabs.get(10).active = true;
@@ -461,7 +467,8 @@ test('scoped collection uses the live active tab of the bound window and preserv
 });
 
 test('including the active tab extends side collection in strip order while preserving eligibility and window scope', async () => {
-  const f = fixture({tabs: [tab(30, 3), tab(10, 0), tab(20, 2, {active: true}), tab(15, 1, {url: 'chrome://settings/'})]});
+  const f = fixture({archive: keepTabsArchive, tabs: [tab(30, 3), tab(10, 0), tab(20, 2, {active: true}),
+    tab(15, 1, {url: 'chrome://settings/'})]});
   const selection = async (scope, includeCurrent) => {
     const result = await f.dispatch('collect', {scope, includeCurrent});
     return [result.batches[0].pages.map(page => page.url), result.skipped];
@@ -479,11 +486,97 @@ test('including the active tab extends side collection in strip order while pres
   activate(30);
   assert.deepEqual(await selection('right', true), [[urlFor(30)], 0]);
   f.browser.liveTabs.get(30).status = 'loading';
+  assert.deepEqual(await selection('right', true), [[urlFor(30)], 0]);
+  f.browser.liveTabs.get(30).pendingUrl = urlFor(300);
   const before = f.store.get(TAB_SHELF_STORE).batches;
-  await assert.rejects(selection('right', true), {code: 'E_TAB_SHELF_EMPTY', message: '当前标签页及其右侧没有可收纳的网页。'});
+  await assert.rejects(selection('right', true), {code: 'E_TAB_SHELF_PENDING', message: '网页打开后再收纳。'});
   assert.deepEqual(f.store.get(TAB_SHELF_STORE).batches, before);
   activate(15);
   assert.deepEqual(await selection('right', true), [[urlFor(20)], 2]);
+  assert.deepEqual(creations(f), []);
+  assert.deepEqual(removals(f), []);
+});
+
+test('sidebar auto-close defaults on and closes just the saved pages in the chosen scope', async () => {
+  const f = fixture({archive: menuArchive, granted: false, tabs: [tab(1, 0, {pinned: true}), tab(2, 1),
+    tab(3, 2, {url: urlFor(2)}), tab(4, 3, {active: true}), tab(5, 4), tab(6, 0, {windowId: windowId + 1})]});
+  assert.equal((await f.dispatch('read')).autoCloseAfterCollect, true);
+  const result = await f.dispatch('collect', {scope: 'left', includeCurrent: true});
+  assert.deepEqual(result.batches[0].pages.map(page => page.url), [1, 2, 2, 4].map(urlFor));
+  assert.equal(result.batches[0].autoName, 'Tab 4');
+  assert.deepEqual([result.closeReceipt.closed, result.closeReceipt.retained], [2, 2]);
+  assert.deepEqual(removals(f), [2, 4]);
+  assert.deepEqual(creations(f), []);
+  assert.deepEqual([...f.browser.liveTabs.keys()], [1, 3, 5, 6]);
+});
+
+test('sidebar saves discarded and loading tabs and closes only stable originals', async () => {
+  const f = fixture({tabs: [tab(1, 0, {status: 'unloaded', discarded: true}), tab(2, 1, {status: 'loading'}),
+    tab(3, 2, {pendingUrl: urlFor(30)}), tab(4, 3, {active: true}), tab(5, 4)]});
+  const {batches, saved, skipped, closeReceipt, pendingNotice} = await f.dispatch('collect', {scope: 'left', includeCurrent: true});
+  assert.deepEqual(batches[0].pages.map(page => page.url), [1, 2, 4].map(urlFor));
+  assert.deepEqual([saved, skipped, closeReceipt.closed, closeReceipt.retained], [3, 1, 2, 2]);
+  assert.equal(pendingNotice, '网页打开后再收纳。');
+  assert.deepEqual(removals(f), [1, 4]);
+  assert.deepEqual([...f.browser.liveTabs.keys()], [2, 3, 5]);
+});
+
+test('native menu reports a pending web navigation until the page can be collected', async () => {
+  const anchor = tab(1, 0, {url: 'chrome://newtab/', pendingUrl: urlFor(10), status: 'loading'});
+  const system = tab(2, 1, {url: 'chrome://settings/', pendingUrl: 'chrome://extensions/'});
+  let time = now;
+  const f = fixture({tabs: [anchor, system], archive: keepTabsArchive, clock: () => time, contextWindowId: -1});
+  await f.click('window', anchor);
+  const read = hostWindowId => f.dispatch('read', undefined, {hostWindowId});
+  const waiting = await read(windowId);
+  assert.deepEqual(waiting.batches, []);
+  assert.equal(waiting.closeReceipt.pendingNotice, '网页打开后再收纳。');
+  assert.equal((await read(windowId + 1)).closeReceipt.pendingNotice, undefined);
+  assert.deepEqual(effects(f), []);
+  const liveAnchor = f.browser.liveTabs.get(anchor.id);
+  Object.assign(liveAnchor, {url: anchor.pendingUrl, pendingUrl: undefined, status: 'complete'});
+  time += 1000;
+  await f.click('window', liveAnchor);
+  const collected = await read(windowId);
+  assert.deepEqual(collected.batches[0].pages.map(page => page.url), [anchor.pendingUrl]);
+  assert.equal(collected.closeReceipt.pendingNotice, undefined);
+  assert.deepEqual(creations(f), []);
+  assert.deepEqual(removals(f), []);
+});
+
+test('an archived discarded tab that wakes up during collection stays open', async () => {
+  const f = fixture({tabs: [tab(1, 0, {active: true}), tab(7, 1, {status: 'unloaded', discarded: true})],
+    afterCreate: ({liveTabs, tabEvents}) => {
+      Object.assign(liveTabs.get(7), {status: 'complete', discarded: false});
+      tabEvents.onUpdated.emit(7, {discarded: false});
+    }});
+  await f.click('window', tab(1, 0));
+  const {batches, closeReceipt} = await f.dispatch('read');
+  assert.deepEqual(batches[0].pages.map(page => page.url), [1, 7].map(urlFor));
+  assert.deepEqual([closeReceipt.saved, closeReceipt.closed, closeReceipt.retained], [2, 1, 1]);
+  assert.deepEqual(removals(f), [1]);
+});
+
+test('sidebar collection keeps the window available when every original tab closes', async () => {
+  const f = fixture({tabs: [tab(1, 0, {active: true})]});
+  const {closeReceipt} = await f.dispatch('collect');
+  assert.equal(closeReceipt.closed, 1);
+  assert.deepEqual(menuTabCreations(f), [menuTabOptions]);
+  assert.deepEqual([...f.browser.liveTabs.keys()], [workTabId]);
+});
+
+test('the saved auto-close opt-out survives a worker restart and applies to both collection entry points', async () => {
+  const f = fixture({tabs: [tab(1, 0, {active: true})]});
+  assert.deepEqual(await f.dispatch('setAutoCloseAfterCollect', {enabled: false}), {autoCloseAfterCollect: false});
+  const target = f.start();
+  assert.equal((await f.dispatch('read', undefined, {target})).autoCloseAfterCollect, false);
+  const sidebar = await f.dispatch('collect', {scope: 'window'}, {target});
+  await target.syncMenu();
+  await f.click('window', f.browser.liveTabs.get(1), target);
+  const {batches, closeReceipt} = await f.dispatch('read', undefined, {target});
+  assert.equal(batches.length, 2);
+  assert.deepEqual(batches[0].pages, sidebar.batches[0].pages);
+  assert.deepEqual([closeReceipt.saved, closeReceipt.closed, closeReceipt.unknown], [1, 0, false]);
   assert.deepEqual(creations(f), []);
   assert.deepEqual(removals(f), []);
 });
@@ -800,9 +893,13 @@ test('collection confirms a lost storage acknowledgement by reading the persiste
 });
 
 test('collection reports an unknown outcome when an acknowledged write fails read-back', async () => {
-  const {dispatch, store} = fixture({writeMode: 'drop'});
-  await assert.rejects(dispatch('collect'), {code: 'E_OUTCOME_UNKNOWN'});
-  assert.equal(store.has(TAB_SHELF_STORE), false);
+  const f = fixture({writeMode: 'drop'});
+  const result = await f.dispatch('collect');
+  assert.equal(result.batchId, null);
+  assert.equal(result.closeReceipt.unknown, true);
+  assert.deepEqual(removals(f), []);
+  assert.deepEqual(creations(f), []);
+  assert.equal(f.store.has(TAB_SHELF_STORE), false);
 });
 
 test('collection rejects a stale installation epoch before querying tabs', async () => {
@@ -896,7 +993,8 @@ for (const failedOperation of ['set', 'get']) {
 
 test('collection creates its own directory and leaves legacy empty records renameable and removable', async () => {
   const empty = {id: 'old-empty', revision: 'old-revision', at: now - 1, scope: 'window', name: 'Chrome 开发', pages: []};
-  const {dispatch, store, opens, browser} = fixture({archive: {...storedArchive, batches: [empty, storedBatch]}});
+  const {dispatch, store, opens, browser} = fixture({archive: {...storedArchive, autoCloseAfterCollect: false,
+    batches: [empty, storedBatch]}});
   await assert.rejects(dispatch('createFolder', {name: 'Chrome 开发'}), {code: 'E_TAB_SHELF'});
   const target = {batchId: empty.id, revision: empty.revision};
   const collected = await dispatch('collect', {scope: 'window'});
@@ -918,36 +1016,63 @@ test('collection creates its own directory and leaves legacy empty records renam
 });
 
 test('collection ignores a retired name field and leaves source tabs intact', async () => {
-  const f = fixture({archive: storedArchive});
+  const archive = {...storedArchive, autoCloseAfterCollect: false};
+  const f = fixture({archive});
   const sourceTabs = structuredClone(f.browser.liveTabs);
   const {batchId, batches, saved, skipped} = await f.dispatch('collect',
     {scope: 'left', includeCurrent: true, name: '  研究资料  '});
   assert.notEqual(batchId, storedBatch.id);
   assert.deepEqual({saved, skipped}, {saved: 2, skipped: 0});
-  assert.deepEqual(batches, [{id: batchId, at: now, scope: 'left',
+  assert.deepEqual(batches, [{id: batchId, at: now, scope: 'left', autoName: 'Tab 11',
     pages: [10, 11].map(id => ({title: 'Tab ' + id, url: urlFor(id)}))}, storedBatch]);
-  assert.deepEqual(f.store.get(TAB_SHELF_STORE), {...storedArchive, batches, menuError: null});
+  assert.deepEqual(f.store.get(TAB_SHELF_STORE), {...archive, batches, menuError: null});
   assert.deepEqual(effects(f), [['write archive'], ['read archive']]);
   assert.deepEqual(f.browser.liveTabs, sourceTabs);
   assert.deepEqual(f.opens, []);
 });
 
 test('each collection creates a distinct automatically named directory', async () => {
-  const {dispatch, store} = fixture();
+  const {dispatch, store} = fixture({archive: keepTabsArchive});
   const first = await dispatch('collect', {scope: 'window'});
   const second = await dispatch('collect', {scope: 'window'});
   assert.notEqual(first.batchId, second.batchId);
   const {batches} = store.get(TAB_SHELF_STORE);
   assert.deepEqual(batches.map(batch => batch.id), [second.batchId, first.batchId]);
   assert.ok(batches.every(batch => !Object.hasOwn(batch, 'name')));
+  assert.ok(batches.every(batch => folderName(batch) === 'Tab 11'));
+});
+
+test('collection normalizes and saves an eligible title, with legacy naming when titles are unavailable', async () => {
+  const prefix = '查'.repeat(FOLDER_NAME_LIMIT - 1);
+  const f = fixture({archive: keepTabsArchive, tabs: [tab(1, 0, {title: '  项目\n  资料  '}),
+    tab(2, 1, {active: true, title: prefix + '🗂️ 完整标题'})]});
+  const collectName = async () => folderName((await f.dispatch('collect')).batches[0]);
+  assert.equal(await collectName(), prefix);
+  f.browser.liveTabs.get(2).title = '  ';
+  assert.equal(await collectName(), '项目 资料');
+  f.browser.liveTabs.get(2).url = 'chrome://settings/';
+  f.browser.liveTabs.get(2).title = 'Chrome 设置';
+  assert.equal(await collectName(), '项目 资料');
+  f.browser.liveTabs.get(1).title = '';
+  assert.equal(await collectName(), 'example.test');
+  assert.deepEqual((await f.dispatch('read', undefined, {target: f.start()})).batches.map(row => folderName(row)),
+    ['example.test', '项目 资料', '项目 资料', prefix]);
+});
+
+test('tab menu collection uses the included active page title rather than the right-clicked tab title', async () => {
+  const tabs = [tab(1, 0), tab(2, 1), tab(3, 2, {active: true})];
+  const f = fixture({archive: keepTabsArchive, tabs});
+  await f.service.syncMenu();
+  await f.click('window', tabs[1]);
+  assert.equal(folderName((await f.dispatch('read')).batches[0]), 'Tab 3');
 });
 
 test('renaming rejects invalid names and duplicates of manual and automatic names before writing', async () => {
   const named = {...storedBatch, id: 'named-batch', name: 'Projects'};
   const target = {...storedBatch, id: 'rename-target', name: 'Before'};
-  const archive = {...storedArchive, batches: [named, storedBatch, target]};
+  const archive = {...storedArchive, batches: [named, storedBatch, target, {...storedBatch, id: 'title-based', autoName: '网页标题'}]};
   const f = fixture({archive});
-  for (const name of [null, false, 0, {}, [], ' ', 'a'.repeat(FOLDER_NAME_LIMIT + 1), ' projects ', 'EXAMPLE.TEST']) {
+  for (const name of [null, false, 0, {}, [], ' ', 'a'.repeat(FOLDER_NAME_LIMIT + 1), ' projects ', 'EXAMPLE.TEST', '网页标题']) {
     await assert.rejects(f.dispatch('renameFolder', {batchId: target.id, revision: null, name}), {code: 'E_FOLDER_NAME'});
   }
   assert.deepEqual(f.store.get(TAB_SHELF_STORE), archive);
@@ -957,14 +1082,18 @@ test('renaming rejects invalid names and duplicates of manual and automatic name
 test('collection at capacity evicts an automatic directory and protects named directories', async () => {
   const named = Array.from({length: RECENT_LIMIT - 1}, (_, index) =>
     ({...storedBatch, id: 'named-' + index, name: '目录 ' + index}));
-  const archive = {...storedArchive, batches: [...named.slice(0, -1), storedBatch, named.at(-1)]};
+  const archive = {...storedArchive, batches: [...named.slice(0, -1), {...storedBatch, autoName: '网页标题'}, named.at(-1)]};
   const f = fixture({archive});
   const {batches, batchId} = await f.dispatch('collect');
   assert.equal(batches[0].id, batchId);
   assert.deepEqual(batches.slice(1), named);
-  assert.deepEqual(effects(f), [['write archive'], ['read archive']]);
+  assert.deepEqual(effects(f).slice(0, 2), [['write archive'], ['read archive']]);
+  assert.deepEqual(removals(f), [10, 11, 22, 33]);
   const renamed = await f.dispatch('renameFolder', {batchId, revision: null, name: '工作资料'});
+  const tabToKeep = tab(100, 1);
+  f.browser.liveTabs.set(tabToKeep.id, tabToKeep);
   await assert.rejects(f.dispatch('collect'), {code: 'E_TAB_SHELF_LIMIT'});
+  assert.equal(f.browser.liveTabs.has(tabToKeep.id), true);
   assert.deepEqual(f.store.get(TAB_SHELF_STORE).batches, renamed.batches);
 });
 

@@ -20,6 +20,15 @@ export function toolDocumentIdentity(baseAddress,address){
        url.protocol!==base.protocol||url.host!==base.host||url.pathname!==base.pathname||
        url.hash||url.username||url.password)return null;
     const pairs=[...url.searchParams],keys=new Set(pairs.map(([key])=>key));
+    if(!app&&keys.has('detail')){
+      const hostInstanceId=url.searchParams.get('hostInstanceId'),id=url.searchParams.get('detail');
+      const version=url.searchParams.get('version'),sha256=url.searchParams.get('sha256');
+      if(pairs.length!==4||keys.size!==4||!validHostInstanceId(hostInstanceId)||!validToolId(id)||
+        !/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(version||'')||
+        !/^[a-f0-9]{64}$/.test(sha256||''))return null;
+      return {hostInstanceId,toolId:null,previewId:null,scheduledRunner:false,hasLocator:true,
+        marketDetail:{id,marketId:'opendesk/'+id,version,sha256}};
+    }
     const allowed=app?['hostInstanceId','toolId','view','section']:
       ['hostInstanceId','toolId','previewId','scheduledRunner','view','section'];
     if(pairs.length!==keys.size||[...keys].some(key=>!allowed.includes(key)))return null;

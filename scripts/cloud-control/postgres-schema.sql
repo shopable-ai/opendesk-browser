@@ -108,9 +108,34 @@ BEGIN
       RAISE EXCEPTION 'E_RECEIPT_IMMUTABLE';
     END IF;
   ELSIF TG_TABLE_NAME = 'opendesk_cc_assignments' THEN
-    IF TG_OP = 'DELETE' OR NEW.ledger_id <> OLD.ledger_id OR NEW.key <> OLD.key
-      OR (NEW.body - 'leaseUntil') IS DISTINCT FROM (OLD.body - 'leaseUntil') THEN
+    IF TG_OP = 'DELETE' OR NEW.ledger_id <> OLD.ledger_id OR NEW.key <> OLD.key THEN
       RAISE EXCEPTION 'E_ASSIGNMENT_IMMUTABLE';
+    END IF;
+    -- An immutable closure must archive the exact old row. Rotation never
+    -- releases the executor slot, even briefly, and cannot change its owner.
+    IF (NEW.body - 'leaseUntil') IS DISTINCT FROM (OLD.body - 'leaseUntil') THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM opendesk_cc_requests c
+        JOIN opendesk_cc_jobs j ON j.ledger_id = c.ledger_id AND j.key = OLD.key
+        JOIN opendesk_cc_requests n ON n.ledger_id = c.ledger_id AND n.key = concat_ws(':',
+          NEW.body->>'executorId',NEW.body->>'pairingId',NEW.body->>'pairingGeneration','claim',NEW.body->>'claimId')
+        WHERE c.ledger_id = OLD.ledger_id AND c.key = 'closed:' || (OLD.body->>'assignmentId')
+          AND c.body #>> '{answer,kind}' = 'closed-unstarted'
+          AND c.body #> '{answer,assignment}' = OLD.body
+          AND c.body #> '{answer,grantId}' = j.body->'targetGrantId'
+          AND c.body #> '{answer,nextEpoch}' = NEW.body->'attemptEpoch'
+          AND j.body->'attemptEpoch' = NEW.body->'attemptEpoch'
+          AND j.body->>'state' = 'assigned' AND NOT (j.body ?| ARRAY['cancelled','permit','runRef','startTicket','effect'])
+          AND NEW.dispatch_slot = OLD.dispatch_slot AND OLD.key = OLD.body->>'jobId'
+          AND NEW.body->>'previousAssignmentId' = OLD.body->>'assignmentId'
+          AND NEW.body->>'claimId' <> OLD.body->>'claimId'
+          AND NEW.body->>'assignmentId' <> OLD.body->>'assignmentId'
+          AND (NEW.body->>'attemptEpoch')::bigint = (OLD.body->>'attemptEpoch')::bigint + 1
+          AND (NEW.body - ARRAY['assignmentId','claimId','previousAssignmentId','attemptEpoch','leaseUntil']) =
+              (OLD.body - ARRAY['assignmentId','claimId','previousAssignmentId','attemptEpoch','leaseUntil'])
+          AND n.body #> '{answer,assignment}' = (NEW.body || jsonb_build_object(
+            'task',j.body->'task','params',j.body->'params','target',j.body->'target'))
+      ) THEN RAISE EXCEPTION 'E_ASSIGNMENT_IMMUTABLE'; END IF;
     END IF;
     IF (NEW.dispatch_slot IS NULL) <> EXISTS
       (SELECT 1 FROM opendesk_cc_receipts WHERE ledger_id = NEW.ledger_id AND key = NEW.key

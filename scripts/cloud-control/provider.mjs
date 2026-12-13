@@ -162,7 +162,7 @@ const notify=(executorId,jobId)=>{for(const [ws,p]of sockets)if((!executorId||(p
 }};
 function identity(j){const a=j.assignment,e=state.executors[a.executorId],legacy=!Object.hasOwn(a,'pairingId')&&!Object.hasOwn(a,'pairingGeneration');if(!nonempty(a.assignmentId)||!nonempty(a.claimId)||!nonempty(j.jobId)||(!legacy&&bindingKeys.some(k=>!Object.hasOwn(a,k)))||(Object.hasOwn(a,'jobId')&&a.jobId!==j.jobId))fail('E_BINDING');return {providerId:legacy&&!Object.hasOwn(a,'providerId')?state.providerId:a.providerId,executorId:a.executorId,pairingId:legacy?e?.legacyPairingId:a.pairingId,pairingGeneration:legacy?e?.legacyPairingGeneration:a.pairingGeneration,attemptEpoch:Object.hasOwn(a,'attemptEpoch')?a.attemptEpoch:1,claimId:a.claimId,jobId:j.jobId,assignmentId:a.assignmentId};}
 const bindingFor=identity;
-function owned(b,id){if(!nonempty(b.assignmentId))fail('E_SCHEMA');const j=Object.values(state.jobs).find(j=>j.assignment?.assignmentId===b.assignmentId&&j.assignment.executorId===id);if(!j)fail('E_ASSIGNMENT');const bound=identity(j);if(!activePairing(bound))fail('E_PAIRING');if(bound.attemptEpoch!==1||(Object.hasOwn(j,'attemptEpoch')?j.attemptEpoch:1)!==bound.attemptEpoch)fail('E_ATTEMPT');if(!Number.isFinite(j.assignment.leaseUntil))fail('E_LEASE');if(b.binding){exact(b.binding,bindingKeys);for(const k of bindingKeys)if(b.binding[k]!==bound[k])fail(k==='attemptEpoch'?'E_ATTEMPT':'E_BINDING');}else if(Object.hasOwn(b,'binding'))fail('E_SCHEMA');for(const k of bindingKeys)if(Object.hasOwn(b,k)&&b[k]!==bound[k])fail(k==='attemptEpoch'?'E_ATTEMPT':'E_BINDING');return j;}
+function owned(b,id){if(!nonempty(b.assignmentId))fail('E_SCHEMA');const j=Object.values(state.jobs).find(j=>j.assignment?.assignmentId===b.assignmentId&&j.assignment.executorId===id);if(!j)fail('E_ASSIGNMENT');const bound=identity(j);if(!activePairing(bound))fail('E_PAIRING');if(!validAttempt(j,bound)||(Object.hasOwn(j,'attemptEpoch')?j.attemptEpoch:1)!==bound.attemptEpoch)fail('E_ATTEMPT');if(!Number.isFinite(j.assignment.leaseUntil))fail('E_LEASE');if(b.binding){exact(b.binding,bindingKeys);for(const k of bindingKeys)if(b.binding[k]!==bound[k])fail(k==='attemptEpoch'?'E_ATTEMPT':'E_BINDING');}else if(Object.hasOwn(b,'binding'))fail('E_SCHEMA');for(const k of bindingKeys)if(Object.hasOwn(b,k)&&b[k]!==bound[k])fail(k==='attemptEpoch'?'E_ATTEMPT':'E_BINDING');return j;}
 const assertBinding=(j,b)=>{if(!Object.hasOwn(b,'binding'))return;const expected=identity(j);exact(b.binding,bindingKeys);for(const k of bindingKeys)if(b.binding[k]!==expected[k])fail(k==='attemptEpoch'?'E_ATTEMPT':'E_BINDING');};
 function validRunRef(ref,j){exact(ref,runRefKeys);if(runRefKeys.some(k=>!nonempty(ref[k])))fail('E_RUN_REF');if(ref.requestId!=='cloud:'+j.assignment.assignmentId)fail('E_RUN_REF');if(ref.sourceHash!==j.task.sourceHash||ref.manifestHash!==j.task.manifestHash)fail('E_TASK');}
 const liveLease=j=>{if(j.cancelled||!Number.isFinite(j.assignment.leaseUntil)||j.assignment.leaseUntil<=clock())fail('E_LEASE');};
@@ -186,6 +186,63 @@ function currentControl(j){
   liveLease(j);
   if(j.receipt)fail('E_CONTROL_FINISHED');
   return controlFields(j);
+}
+// A closure is a separate immutable request. Keep the slot occupied until the
+// same executor presents a new claim referencing that exact decision.
+const closureFor=id=>state.requests['closed:'+id]?.answer;
+const jobDigest=j=>hash({jobId:j.jobId,grantId:j.targetGrantId,task:j.task,params:j.params,target:j.target});
+function originalClaimDigest(j,a){
+  const record=state.requests[[a.executorId,a.pairingId,a.pairingGeneration,'claim',a.claimId].join(':')];
+  if(!record?.answer?.assignment||!nonempty(record.digest)||
+    canonical(record.answer.assignment)!==canonical({...a,task:j.task,params:j.params,target:j.target}))fail('E_ATTEMPT');
+  return record.digest;
+}
+function validAttempt(j,bound){
+  let current=j.assignment;
+  if(bound.attemptEpoch===1)return !Object.hasOwn(current,'previousAssignmentId');
+  if(!Number.isSafeInteger(bound.attemptEpoch)||bound.attemptEpoch<2||
+    !uuid(current.previousAssignmentId)||!uuid(j.targetGrantId))return false;
+  const digest=jobDigest(j);
+  const stable=['providerId','executorId','pairingId','pairingGeneration','jobId','controlProtocol','controlGeneration'];
+  while(current.attemptEpoch>1){
+    const proof=closureFor(current.previousAssignmentId),old=proof?.assignment;
+    if(!old||proof.kind!=='closed-unstarted'||proof.nextEpoch!==current.attemptEpoch||
+      proof.jobDigest!==digest||proof.grantId!==j.targetGrantId||
+      !Number.isSafeInteger(old.attemptEpoch)||old.attemptEpoch!==current.attemptEpoch-1||
+      !uuid(old.assignmentId)||old.assignmentId!==current.previousAssignmentId||
+      old.assignmentId===current.assignmentId||old.claimId===current.claimId||
+      !stable.every(key=>old[key]===current[key])||state.requests['admission:'+old.assignmentId]||
+      !Number.isFinite(proof.closedAt)||!(proof.closedAt<old.leaseUntil)||
+      proof.claimDigest!==originalClaimDigest(j,old))return false;
+    current=old;
+  }
+  return !Object.hasOwn(current,'previousAssignmentId');
+}
+function requireAttemptAuthority(j){
+  const a=j.assignment,e=state.executors[a.executorId];
+  if(j.targetExecutorId!==a.executorId||j.targetPairingId!==a.pairingId||
+    !uuid(j.targetGrantId)||j.targetGrantId!==e.grantId||e.suspendedAt)fail('E_GRANT');
+  if(j.controlProtocol===2)currentControl(j);
+  else if(e.controlProtocol||a.controlProtocol||a.controlGeneration)fail('E_CONTROL_PROTOCOL');
+  if(!e.capabilities?.some(t=>canonical(t)===canonical(j.task))||
+    canonical(taskPin(state.taskRegistry[taskRegistryKey(j.task)]))!==canonical(j.task))fail('E_GRANT');
+  if(j.submittedBy){
+    const client=state.clients[j.submittedBy];
+    if(!client||client.revokedAt||client.executorId!==a.executorId||client.pairingId!==a.pairingId||
+      client.grantId!==j.targetGrantId||!client.tasks?.some(t=>canonical(t)===canonical(j.task)))fail('E_GRANT');
+  }
+}
+function requireUnstarted(j){
+  const a=j.assignment;
+  // Unknown facts, including effect, permit, cancellation or receipt, fail closed.
+  exact(j,['jobId','state','createdAt','task','params','target','targetExecutorId','targetPairingId',
+    'targetGrantId','assignment','attemptEpoch'],['submittedBy','controlProtocol']);
+  exact(a,[...bindingKeys,'leaseUntil'],['controlProtocol','controlGeneration','previousAssignmentId']);
+  if(j.state!=='assigned'||!Number.isSafeInteger(j.attemptEpoch+1)||!uuid(a.assignmentId)||
+    !nonempty(a.claimId)||state.requests['admission:'+a.assignmentId])fail('E_ATTEMPT');
+  liveLease(j);
+  requireAttemptAuthority(j);
+  return originalClaimDigest(j,a);
 }
 function freshControl(b,executorId){
   const j=owned({assignmentId:b.binding?.assignmentId,binding:b.binding},executorId);
@@ -343,8 +400,17 @@ function freshControl(b,executorId){
             out={...pairing(executorId),sessionId:session.sessionId,
               expiresAt:session.expiresAt,grantId:session.grantId};break;
           }
+          case '/admin/close-attempt':{
+            exact(b,['binding','grantId']);exact(b.binding,bindingKeys);
+            const j=owned({assignmentId:b.binding.assignmentId,binding:b.binding},b.binding.executorId);
+            if(b.grantId!==j.targetGrantId)fail('E_GRANT');
+            const claimDigest=requireUnstarted(j);
+            out=once('closed',j.assignment.assignmentId,b,()=>({kind:'closed-unstarted',
+              assignment:structuredClone(j.assignment),grantId:b.grantId,claimDigest,
+              jobDigest:jobDigest(j),closedAt:clock(),nextEpoch:j.attemptEpoch+1}));
+            break;}
           case '/v1/claim':{
-            exact(b,['claimId','tasks'],['grantId','pullSessionId']);if(!Array.isArray(b.tasks)||b.tasks.length>32)fail('E_SCHEMA');for(const t of b.tasks){exact(t,['taskId','manifestHash','sourceHash'],['version']);if(Object.values(t).some(v=>!nonempty(v)))fail('E_SCHEMA');}
+            exact(b,['claimId','tasks'],['grantId','pullSessionId','advanceFrom']);if(!Array.isArray(b.tasks)||b.tasks.length>32)fail('E_SCHEMA');for(const t of b.tasks){exact(t,['taskId','manifestHash','sourceHash'],['version']);if(Object.values(t).some(v=>!nonempty(v)))fail('E_SCHEMA');}
             const e=state.executors[executorId];if(Object.hasOwn(b,'grantId')&&(!e.grantId||b.grantId!==e.grantId))fail('E_GRANT');if(e.suspendedAt)fail('E_CLOUD_STOPPED');
             const s=pullSessions.get(executorId);
             const pullValid=nonempty(b.pullSessionId)&&s?.sessionId===b.pullSessionId&&
@@ -354,6 +420,7 @@ function freshControl(b,executorId){
             if(Object.hasOwn(b,'pullSessionId')&&!pullValid)fail('E_PULL_SESSION');
             // Transport proof is excluded from durable Claim idempotency.
             const claimBody={claimId:b.claimId,tasks:b.tasks,
+              ...(Object.hasOwn(b,'advanceFrom')?{advanceFrom:b.advanceFrom}:{}),
               ...(Object.hasOwn(b,'grantId')?{grantId:b.grantId}:{})};
             const legacy=e.pairingId===e.legacyPairingId&&e.pairingGeneration===e.legacyPairingGeneration;
             const scope=legacy&&state.requests[executorId+':claim:'+b.claimId]?executorId+':claim':executorId+':'+e.pairingId+':'+e.pairingGeneration+':claim';
@@ -361,7 +428,7 @@ function freshControl(b,executorId){
             // Only byte-identical old body plus the SAME currently approved grant
             // can reuse it. Never silently create another assignment.
             const cached=state.requests[scope+':'+b.claimId];
-            if(cached&&Object.hasOwn(b,'grantId')&&cached.digest===hash({claimId:b.claimId,tasks:b.tasks})){
+            if(cached&&!Object.hasOwn(b,'advanceFrom')&&Object.hasOwn(b,'grantId')&&cached.digest===hash({claimId:b.claimId,tasks:b.tasks})){
               if(cached.answer?.assignment){
                 const priorJob=owned(cached.answer.assignment,executorId);
                 if(priorJob.targetGrantId!==b.grantId)fail('E_GRANT');
@@ -371,6 +438,18 @@ function freshControl(b,executorId){
               const connected=[...sockets.values()].some(p=>(p.executorId??p)===executorId&&activePairing(p))||
                 ledger&&[...connections.values()].some(p=>p.executorId===executorId&&p.expiresAt>clock()&&activePairing(p));
               if(!connected&&!pullValid)fail('E_CONNECTION');
+              if(Object.hasOwn(b,'advanceFrom')){
+                const j=owned({assignmentId:b.advanceFrom},executorId),proof=closureFor(b.advanceFrom);
+                if(!proof||proof.kind!=='closed-unstarted'||proof.grantId!==b.grantId||
+                  proof.claimDigest!==requireUnstarted(j)||proof.jobDigest!==jobDigest(j)||
+                  canonical(proof.assignment)!==canonical(j.assignment)||proof.nextEpoch!==j.attemptEpoch+1||
+                  !nonempty(b.claimId)||b.claimId===j.assignment.claimId||
+                  !b.tasks.some(t=>canonical({...t,version:t.version??j.task.version})===canonical(j.task)))fail('E_ATTEMPT');
+                j.attemptEpoch=proof.nextEpoch;
+                j.assignment={...j.assignment,previousAssignmentId:b.advanceFrom,attemptEpoch:j.attemptEpoch,
+                  assignmentId:randomUUID(),claimId:b.claimId,leaseUntil:clock()+90000};
+                return {assignment:{...j.assignment,task:j.task,params:j.params,target:j.target}};
+              }
               // Capacity and Claim are one database transaction. Expiry and
               // Stop do not prove retirement or absence of webpage effects.
               if(ledger&&Object.values(state.jobs).some(j=>j.assignment?.executorId===executorId&&!j.receipt))return {assignment:null};
@@ -380,12 +459,19 @@ function freshControl(b,executorId){
                 b.tasks.some(t=>t.taskId===j.task.taskId&&t.manifestHash===j.task.manifestHash&&t.sourceHash===j.task.sourceHash&&(!Object.hasOwn(t,'version')||t.version===j.task.version))&&
                 canonical(taskPin(state.taskRegistry[taskRegistryKey(j.task)]??j.task))===canonical(j.task));
               if(!j)return {assignment:null};j.state='assigned';j.attemptEpoch=1;j.assignment={...pairing(executorId),assignmentId:randomUUID(),attemptEpoch:1,jobId:j.jobId,claimId:b.claimId,leaseUntil:clock()+90000,...(j.controlProtocol===2?{controlProtocol:2,controlGeneration:e.controlGeneration}:{})};return {assignment:{...j.assignment,task:j.task,params:j.params,target:j.target}};});
-            if(out.assignment){const j=owned(out.assignment,executorId);if(j.controlProtocol===2)currentControl(j);out.assignment={...out.assignment,...identity(j)};}break;}
+            if(out.assignment){const j=owned(out.assignment,executorId);if(closureFor(j.assignment.assignmentId))fail('E_ATTEMPT');
+              if(j.controlProtocol===2)currentControl(j);
+              out.assignment={...out.assignment,...identity(j)};
+              if(j.assignment.previousAssignmentId)out.assignment.closure=closureFor(j.assignment.previousAssignmentId);}break;}
           case '/v1/admission':{
             exact(b,['assignmentId','runRef'],[...bindingKeys,'binding','resultAllowed']);const j=owned(b,executorId);assertBinding(j,b);
+            if(closureFor(j.assignment.assignmentId))fail('E_ATTEMPT');
             if(Object.hasOwn(b,'resultAllowed')&&typeof b.resultAllowed!=='boolean')fail('E_SCHEMA');
             const e=state.executors[executorId];if(j.targetGrantId&&j.targetGrantId!==e.grantId)fail('E_GRANT');if(e.suspendedAt)fail('E_CLOUD_STOPPED');
-            if(j.controlProtocol===2)currentControl(j);
+            if(j.assignment.previousAssignmentId){
+              if(!b.binding)fail('E_BINDING');
+              requireAttemptAuthority(j);
+            }else if(j.controlProtocol===2)currentControl(j);
             validRunRef(b.runRef,j);if(j.targetGrantId&&b.runRef.grantId!==j.targetGrantId)fail('E_RUN_REF');liveLease(j);if(j.permit)currentPermit(j);
             out=once('admission',b.assignmentId,b,()=>{j.runRef=b.runRef;j.resultAllowed=b.resultAllowed===true;j.state='admitted';j.permit={...identity(j),...controlFields(j),permitId:randomUUID(),assignmentId:b.assignmentId,runRef:b.runRef,leaseUntil:j.assignment.leaseUntil};return j.permit;});out={...out,...identity(j)};break;}
           case '/v1/start-ticket':{
@@ -441,7 +527,10 @@ function freshControl(b,executorId){
               else if(visibility==='full'&&j.resultAllowed===true){exact(b.result,['visibility','runId','resultId','revision','state','sourceHash','retirementState'],['valueWire','error']);if(b.result.runId!==j.runRef.runId||b.result.resultId!==j.runRef.resultId||b.result.sourceHash!==j.runRef.sourceHash||b.result.revision?.sourceHash!==j.runRef.sourceHash||!['completed','failed','stopped','interrupted'].includes(b.result.state)||b.result.retirementState!=='released')fail('E_RESULT_SCOPE');}
               else fail('E_RESULT_SCOPE');
               j.receipt={receiptId:randomUUID(),receivedAt:clock(),digest,result:b.result};j.state='received';return {receiptId:j.receipt.receiptId,digest:j.receipt.digest};});break;}
-          case '/v1/reconcile':exact(b,[]);out={...pairing(executorId),assignments:Object.values(state.jobs).filter(j=>j.assignment?.executorId===executorId&&activePairing(identity(j))).map(j=>{owned({assignmentId:j.assignment.assignmentId},executorId);return {...identity(j),...controlFields(j),runRef:j.runRef??null,permit:j.permit?currentPermit(j):null,cancelled:!!j.cancelled,leaseUntil:j.assignment.leaseUntil,receipt:j.receipt?{receiptId:j.receipt.receiptId,digest:j.receipt.digest}:null};})};break;
+          case '/v1/reconcile':exact(b,[]);out={...pairing(executorId),assignments:Object.values(state.jobs).filter(j=>j.assignment?.executorId===executorId&&activePairing(identity(j))).map(j=>{owned({assignmentId:j.assignment.assignmentId},executorId);return {...identity(j),...controlFields(j),
+              ...(closureFor(j.assignment.assignmentId)?{closed:closureFor(j.assignment.assignmentId)}:{}),
+              ...(j.assignment.previousAssignmentId?{closure:closureFor(j.assignment.previousAssignmentId)}:{}),
+              runRef:j.runRef??null,permit:j.permit?currentPermit(j):null,cancelled:!!j.cancelled,leaseUntil:j.assignment.leaseUntil,receipt:j.receipt?{receiptId:j.receipt.receiptId,digest:j.receipt.digest}:null};})};break;
           case '/admin/program-deliver':{
             // Durable, immutable delivery is NOT a Run or installation.
             exact(b,['requestKey','targetExecutorId','package']);
@@ -723,8 +812,11 @@ function freshControl(b,executorId){
         if(drop&&readOnly)fail('E_SCHEMA');
         if(!readOnly){if(drop)state.faults[path]--;await save();}
         return {out,drop};
-      },readOnly,()=>({kind:path,...(['/v1/suspend','/v1/revoke'].includes(path)?{executorId}:{})}));
+      },readOnly,()=>({kind:path,
+        ...(path==='/admin/close-attempt'?{executorId:b.binding.executorId,jobId:b.binding.jobId}:{}),
+        ...(['/v1/suspend','/v1/revoke'].includes(path)?{executorId}:{})}));
       if(afterCommit)afterCommit();
+      if(path==='/admin/close-attempt')notify(b.binding.executorId);
       if(path==='/admin/seed')notify(b.targetExecutorId,answer.out?.jobId);
       if(path==='/v1/submit')notify(client.executorId,answer.out?.jobId);
       if(path==='/v1/job-cancel')notify(client.executorId);

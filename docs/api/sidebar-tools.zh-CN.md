@@ -473,7 +473,7 @@ Host→app 复用 `navigation-action`，root 的 `opendesk-tool-navigation` 新 
 
 | `OpenDeskTool.request` operation | 精确 payload | 返回 |
 | --- | --- | --- |
-| `controllers.read` | `{}` | `{controller:{sourceHash}}`；核验当前安装包，供开始前预检 |
+| `controllers.read` | `{}` | `{controller:{sourceHash}}` 核验当前安装包。启用下述文档命令审阅的工具同时收到 `documentCommand` |
 | `controllers.start` | `{clientRequestId,params}` | 与下节固定 Task 相同的原 Controller 运行快照 |
 | `controllers.read` | `{clientRequestId}` | 原请求结果；未知不自动重放 |
 | `controllers.stop` | `{clientRequestId}` | 提前取消或停止原请求；`result/value` 为 `null` |
@@ -481,6 +481,27 @@ Host→app 复用 `navigation-action`，root 的 `opendesk-tool-navigation` 新 
 start 必须来自可信父宿主采样的真实用户动作。Authority 从已安装 App 取固定字节，绑定包 hash/撤权代次、原 iframe、原 Host 和捕获的当前精确文档，再复用原 durable prepare/admission、Controller Worker、RunHost、页面 Authority 和结果存储。独立 Task 不参与这条入口；`tasks.*` 仍用于明确选择的独立 Task。services、Cookie、上传、额外网络、定时和云控在此入口拒绝；普通页面操作仍受原来源、文档、Chrome 授权、撤权和未知效果围栏约束。安装更新、停用和撤权后，旧页面效果及结果拒绝，重新授权不复用旧运行。新 iframe 可读取/取消同包同代次的旧逻辑请求，但不能消费旧 Host 尚未提交的 admission 或再执行一次。
 
 **SDK Gap 记录（2026-11-02）**：ScrapyJS 普通 DOM 采集在 `tasks.read` 预检遭遇固定 Task 运行时过期；它只是 App 业务入口，不应要求用户到「我的」管理另一个 Task。现有沙箱没有受控 DOM/Locator，工具内部不能合法加载原 Worker 或伪造安装身份。通用价值是任意受审 App 随包拥有固定 Controller；最小扩展为现有 v2 包/安装审阅、委托 Host 和 Authority 的来源变体，不新增安装器、Runner、Registry 或业务专用 Host。组件证据见 `tests/environment/app-controller-package.test.mjs`、`native-installed-tasks.test.mjs` 与 `task-delegation-recovery.test.mjs`；Chrome 结果独立记录，不由组件 PASS 推定。
+
+**回复完成事实**　受审 v2 包可在 `initialData` 中声明以下字段。安装时选择一个文档路由。事实与命令互斥，事实计数只保留在当前网页的隔离环境。
+
+```json
+{
+  "documentAction": "counter.increment.v1",
+  "documentFact": {
+    "kind": "fact",
+    "site": "https://chatgpt.com",
+    "adapter": "chatgpt",
+    "event": "assistant.reply.completed",
+    "protocol": "reply.completed.v1"
+  }
+}
+```
+
+启用且获得站点权限后，同一文档中的多个扩展共享观察器。每个扩展按自己的安装代次计数，只接收从提交到完整回复都在场的轮次，每轮一次。停用时释放该扩展的计数，最后一项停用时释放观察器。诊断中的 `completions` 为当前各接收者计数之和。事实仅投递事件名，控制器委派只适用于命令。
+
+**受审文档命令**　已审阅的 v2 包同时声明 `controllers.run` 和 `currentPage.read`，固定 Controller 的 `siteOrigins` 包含订阅网站。在包的 `initialData` 中声明 `documentAction: "counter.increment.v1"`、`documentDelivery: "controller.review.v1"` 和 `documentCommand: {kind:"command",site:"https://chatgpt.com",adapter:"chatgpt",event:"assistant.reply.completed",protocol:"<工具 ID>.increment.v1"}`。对应完整回复中唯一任务块为 `{"protocol":"<工具 ID>.increment.v1","action":"increment"}`。每个文档独立计数，从 1 开始。
+
+工具在侧栏用 `controllers.read({})` 只读预检。当前轮有回执时 `documentCommand` 为 `{clientRequestId,params:{count}}`，否则为 `null`。展示该计数，用户点击后经原 `controllers.start` 传入完整回执。宿主在准备和启动时复核文档、授权代次、原请求 ID 和参数。换轮、停用、撤权或导航会使旧命令失效。查结果和停止沿用原请求 ID。
 
 ### 固定已安装 Controller Task 委托（v2）
 

@@ -1303,20 +1303,24 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
     if(!restore&&row.kind==='page'&&row.installed&&!busy&&!pendingKey&&!pendingPageReads)void refresh();
     if(row.installed)void readDetailPreference(row.key);
   }
-  async function openInstalledAppDetail({marketId,id,version,sha256}={}){
+  async function openInstalledAppDetail({marketId,id,version,sha256}={},{verifyPackage=false}={}){
     if(disposed||busy||pendingKey||typeof id!=='string'||!id||
       marketId!=='opendesk/'+id||typeof version!=='string'||!version||
       typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))return false;
-    // Fresh installed registry and pinned market provenance, never the market page.
-    if(!await refresh({appReadback:true})||disposed)return false;
+    // Read the installed registry and check the pinned package identity.
+    await waitSidebarToolsReady();
+    if(disposed||!await refresh({appReadback:true})||disposed)return false;
     const row=find('app:'+id),source=sources[id];
-    if(!row||row.kind!=='app'||row.installed!==true||row.stateKnown!==true||
-      row.version!==version||source?.kind!=='market'||source.sha256!==sha256){
+    if(!row||row.kind!=='app'||row.installed!==true||row.stateKnown!==true||row.version!==version||
+      !(verifyPackage?await sidebarToolPackageHash(row.record)===sha256:source?.kind==='market'&&source.sha256===sha256)){
       message('当前已安装应用的版本或发行身份已变化，请核对原安装结果。','error');
       return false;
     }
-    await waitSidebarToolsReady();
-    if(disposed)return false;
+    if(disposed||busy||pendingKey)return false;
+    if(verifyPackage){
+      const latest=find(row.key);
+      if(!latest?.stateKnown||latest.installEpoch!==row.installEpoch||!sameSidebarToolPackage(latest.record,row.record))return false;
+    }
     if(activeAppUse&&(!sidebarTools.canPresentMarketReview?.()||!sidebarTools.closeTool()))return false;
     // Return navigation must reveal the newly installed row, despite older filters.
     if(!filterExtensionEntries(all(),{query,kind,scope}).some(item=>item.key===row.key)){

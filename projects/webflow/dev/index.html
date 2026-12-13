@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="test-session" content="SESSION_ID">
+<title>WebFlow · 隔离模拟</title>
+<style>
+* {box-sizing:border-box}
+body {background:#f5f7fa;color:#172739;font:16px/1.55 system-ui;margin:auto;max-width:1160px;padding:clamp(12px,3vw,36px)}
+h1 {font-size:26px;margin:0} h2 {font-size:17px;margin:0 0 10px}
+main {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px}
+fieldset,section {min-width:0;background:white;border:1px solid #d4dde6;border-radius:12px;padding:16px;margin:0 0 16px}
+button,select,textarea {font:inherit;color:inherit;border-radius:6px;background:white;border:1px solid #9bacc1;padding:6px 10px;margin:3px 0}
+button:enabled {cursor:pointer} button:enabled:hover {border-color:#006d61;box-shadow:0 0 0 1px #006d61}
+button:disabled {opacity:.5} #send {background:#006457;color:white} #inject {color:#963c10}
+textarea,pre,ol {font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea {width:100%;resize:vertical} ol {padding-left:32px;max-height:400px;overflow:auto}
+article,output {display:block;background:#f1f5fa;padding:10px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+article:before {content:attr(data-message-author-role) ' ' attr(data-state);display:block;color:#245c7c;font-weight:bold}
+#messages {max-height:360px;overflow:auto} #status {color:#813a14} label {display:inline-block;margin:6px 0}
+select {max-width:100%} summary {cursor:pointer;color:#006457;padding:6px 0} details {border-top:1px solid #d4dde6}
+</style>
+<h1>WebFlow · 隔离模拟</h1>
+<p>本地会话有效 15 分钟。正常拟稿共用同一测试窗口和原账，重启测试各用独立环境。每次拟稿须单独批准。</p>
+<main>
+<fieldset id="controls">
+<h2>任务编辑器</h2>
+<div id="presets"></div>
+<label>输入格式 <select id="format"><option value="yaml">受限 YAML</option><option value="json">V2 JSON</option><option value="raw">原始回复（负例）</option></select></label>
+<label><input type="checkbox" id="stream"> 流式改稿</label>
+<label>夹具重启时点
+<select id="restart">
+<option value="">正常完成</option>
+<option value="before-start">Controller 启动前</option>
+<option value="before-readback">已启动，尚未读回</option>
+<option value="before-persist">已读回，尚未持久化</option>
+<option value="after-persist">读回已持久化</option>
+</select></label>
+<textarea id="source" rows="11" aria-label="任务原文" spellcheck="false"></textarea>
+<button id="preview">校验并预览</button> <button id="send" disabled>发送模拟</button> <button id="inject" disabled>注入负例</button>
+<output id="status"></output>
+<pre id="wire"></pre><pre id="decoded"></pre>
+</fieldset>
+<div>
+<section><h2>测试时间线</h2>
+<button id="copy-log" disabled>复制脱敏日志</button> <button id="clear-log">清理日志与审阅</button>
+<div id="log-status" role="status"></div>
+<textarea id="manual-log" rows="5" aria-label="手动复制脱敏日志" readonly hidden></textarea>
+<ol id="timeline" role="log"></ol>
+<button id="fixture" disabled>仅批准本次夹具拟稿</button>
+<output id="receipt">send=false · returnMode=none</output>
+<div id="records"></div></section>
+<section><h2>模拟对话 DOM</h2><div id="messages"></div></section>
+</div>
+</main>
+<script type="module" src="/page.js"></script>
+</html>

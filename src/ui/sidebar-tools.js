@@ -44,11 +44,11 @@ import {describeSidebarToolBackgroundPolicyChange} from './sidebar-tools/backgro
 import {toolPageHref,normalizeOwnPageTarget,webFeaturesHelpHref} from './sidebar-tools/navigation.js';
 import {loadOfficialCatalog,loadOfficialTool,verifyReviewedOfficialTool} from '../sidebar-tools/official-catalog.js';
 import {onlineUpdateSource} from '../marketplace/update-client.js';
-import {canonicalSha256,recoverMarketOperation} from './sidebar-tools/installation.js';
+import {canonicalSha256,recoverMarketOperation,sidebarToolInstallChromePermissions} from './sidebar-tools/installation.js';
 import {normalizeToolNavigation} from '../sidebar-tools/navigation-state.js';
 import {normalizeToolUiNotice,createToolUiNoticeRateGate,
   TOOL_UI_NOTICE_HANDLE_TTL_MS,TOOL_UI_NOTICE_HANDLE_MAX_UPDATES} from '../sidebar-tools/ui-notice.js';
-import {formatSidebarToolHeading} from './sidebar-tools/title-path.js';
+import {formatSidebarToolHeading,sidebarToolDisplayName} from './sidebar-tools/title-path.js';
 import {createCookieImportIntentGate,createCookieImportAdmission,COOKIE_IMPORT_BATCH_BUDGET_MS,
   COOKIE_IMPORT_BEGIN_BUDGET_MS} from './sidebar-tools/cookie-import-intent.js';
 import {createCookieWriteIntentGate} from './sidebar-tools/cookie-write-intent.js';
@@ -556,7 +556,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     'page.capture':'安装后在支持的 ChatGPT 网站显示保存按钮，按点击保存回答、选区或下载图片',
     'knowledge.store':'管理此工具的本机知识收件箱（200 条 / 4 MiB）',
     'time.review':'明确开始后在后台记录聚焦、非空闲网站的域名与时长（仅本机）',
-    'tabs.shelf':'主动保存普通窗口的网页标题及地址到本机，恢复标签页，可选启用 Chrome 标签栏右键菜单',
+    'tabs.shelf':'保存普通窗口的网页标题及地址到本机，恢复标签页，安装时授权启用 Chrome 标签栏右键菜单',
     'focus.control':'按单独批准的网站执行每日额度、时段与专注限制，Chrome DNR 拦截（仅本机）',
     'adblock.control':'经可信 Chrome 授权启停第三方广告过滤，仅管理本工具规则',
     'ai.access':'仅由可信按钮管理 AI 网站自动代理，需要 Chrome 代理权限；其余网站直连',
@@ -1114,7 +1114,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     old?.cancel?.(reason);
   }
   function requestActionReview({message,button='继续',run,toolId=null,cancel=null,
-    title='确认操作',cancelLabel='取消',tone='neutral',kind='review',requestId=null,hidden=false,inline=false}){
+    title='确认操作',cancelLabel='取消',tone='neutral',kind='review',requestId=null,hidden=false,inline=false,source}){
     if(disposed||busy)return false;
     if(pendingAction||pendingUninstallId||importPanel.hidden===false||view.getSnapshot().market?.review)return false;
     const choice={run,toolId,cancel,kind,requestId,id:++confirmationSequence};
@@ -1124,8 +1124,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     patchToolField(view, actionSummary, {textContent: message});
     patchToolField(view, actionContinue, {textContent: button});
     patchToolField(view, actionReview, {hidden,data:{title,cancelLabel,tone,inline,id:choice.id,
-      source:kind==='confirmation'?'应用请求 · '+(active?.title||toolId)+' ('+toolId+')':
-        toolId?(active?.title||toolId):'OpenDesk'}});
+      source:source??(toolId?(active?.title||toolId):'OpenDesk')}});
     return choice;
   }
   async function applyActionReview(event){
@@ -1172,7 +1171,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     editRevision++;
     if(pendingAction?.kind==='navigation'||pendingAction?.confirmationNavigation)cancelActionReview('invalidated');
   }
-  function requestToolConfirmation(tool,token,epoch,options,{signal,requestId=null,navigation=null}={}){
+  function requestToolConfirmation(tool,token,epoch,options,{signal,requestId=null,navigation=null,displayName}={}){
     const checked=normalizeToolUiConfirmOptions(options);
     if(!checked)return Promise.reject(Object.assign(new Error('确认内容无效'),{code:'E_UI_CONFIRM_INPUT'}));
     if(signal?.aborted||requestId&&cancelledConfirmations.has(requestId))
@@ -1194,8 +1193,9 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       };
       const abort=()=>{if(pendingAction===choice)cancelActionReview('aborted');};
       const cancelLabel=checked.cancelLabel||({'zh-CN':'取消','zh-TW':'取消',en:'Cancel',ja:'キャンセル'}[toolLocaleContext(tool).locale]||'取消');
+      const source='应用请求 · '+(displayName??tool.title+' ('+tool.id+')');
       const choice=requestActionReview({...checked,cancelLabel,message:checked.message,button:checked.confirmLabel,
-        toolId:tool.id,requestId,kind:'confirmation',hidden:true,
+        toolId:tool.id,requestId,kind:'confirmation',hidden:true,source,
         run:()=>finish(current()?{action:'confirm'}:{action:'cancel',reason:'invalidated'}),
         cancel:reason=>finish({action:'cancel',reason})});
       if(!choice){finish(null,Object.assign(new Error('已有待决确认或审阅'),{code:'E_UI_CONFIRM_BUSY'}));return;}
@@ -1875,7 +1875,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       active?.title===readingTocCatalog.messages['zh-CN'].title;
     const currentTocLocale=toolLocaleContext(active).locale;
     const visibleTitle=trustedTocTitle?
-      uiMessage(toolLocaleContext(active).localization||readingTocCatalog,currentTocLocale,'title'):active?.title;
+      uiMessage(toolLocaleContext(active).localization||readingTocCatalog,currentTocLocale,'title'):
+      readOnlyPreview?active?.title:sidebarToolDisplayName(active);
     const clipNavigation=hasCurrentNavigation()&&active?.id==='web-markdown-clipper'&&!!frame&&clipPage!==null;
     const navigation=hasCurrentNavigation()&&(frame||nativeUI?.kind==='ai-proxy')&&toolNavigation?toolNavigation:null;
     const nativeBookmarkNavigation=active?.id===TRUSTED_BOOKMARK_ID&&
@@ -2044,14 +2045,17 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         if(!current())return;
         if(!admitted){mountTool(tool,{forceSandbox:true});return;}
         const adapter=nativeTabShelf.mount({api,container:frameRoot,packageHash,epoch,current,
-          confirm:(options,client)=>requestToolConfirmation(tool,token,epoch,options,client),
+          confirm:(options,client)=>requestToolConfirmation(tool,token,epoch,options,
+            {...client,displayName:nativeTabShelf.displayName}),
+          notify:message=>current()&&visible&&
+            view.addToolToast(message,{type:'warning',position:'bottom-center'},token)!==null,
           onSettingsBack:()=>{if(current())closePromptSettings();}});
         nativeUI={...adapter,kind:'tab-shelf'};nativePending=false;
         render();reportReadyOpen(token);
       })().catch(()=>{
         if(!current())return;
         mountTool(tool,{forceSandbox:true});
-        notice('「'+tool.title+'」固定界面启动失败。',true);
+        notice('「'+sidebarToolDisplayName(tool)+'」固定界面启动失败。',true);
       });
       return;
     }
@@ -2312,8 +2316,9 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     }
     function mountSandbox(target=frameRoot){
     let initialized=false;
+    const displayName=readOnly?tool.title:sidebarToolDisplayName(tool);
     frame=doc.createElement('iframe');
-    frame.title=tool.title+'（独立受限界面）';
+    frame.title=displayName+'（独立受限界面）';
     frame.className='sidebar-tool-iframe';
     frame.referrerPolicy='no-referrer';
     frame.src=api.runtime.getURL('sidebar-tools/sandbox.html');
@@ -2398,8 +2403,10 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         };
         transferred=[channel.port2];
       }
+      const fallbackHtml=!readOnly&&nativeTabShelf?.fallbackHtml&&nativeTabShelf.matches(tool)?nativeTabShelf.fallbackHtml:null;
       frame.contentWindow.postMessage({
-        protocol:SIDEBAR_TOOL_PROTOCOL,kind:'load',instance:token,tool,
+        protocol:SIDEBAR_TOOL_PROTOCOL,kind:'load',instance:token,
+        tool:fallbackHtml?{...tool,html:fallbackHtml}:tool,
         navigationAllowed:approvedNavigation,
         headerActionsAllowed:approvedNavigation&&headerActionsEnabled===true,
         workspaceSectionsAllowed:!readOnly&&approvedNavigation&&headerActionsEnabled===true&&Boolean(workspaceSections(tool.id,tool)),
@@ -2415,7 +2422,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     frameRoot.dataset.sandboxWorkspace='true';
     target.append(frame);frameLayoutObserver?.observe(frame);
     render();syncFrameLayout();requestToolFieldEffect(view, backButton, 'focus', {preventScroll:true});
-    notice(readOnly?'正在加载隔离只读预览（不会安装或保存）…':'正在打开「'+tool.title+'」…');
+    notice(readOnly?'正在加载隔离只读预览（不会安装或保存）…':'正在打开「'+displayName+'」…');
     }
     mountSandbox(frameRoot);
   }
@@ -5400,13 +5407,14 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const runtimeIdentity=await assertSidebarToolRuntime(api);
     if(disposed||selection!==fileSelection)return;
     requireToolRuntime(candidate);
-    if(candidate.pageModule){
-      if(!foundationClient?.request)throw new Error('应用网页安装服务未连接，请重新打开 OpenDesk。');
-      if(candidate.pageModule.siteAccess!=='per-document'){
-        if(!pageConsent)throw new Error('应用网页安装服务未连接，请重新打开 OpenDesk。');
-        await pageConsent.prepare({origins:pageHostPermissionOrigins(candidate.pageModule.pageRules.matches)});
-        if(disposed||selection!==fileSelection)return;
-      }
+    if(candidate.pageModule&&!foundationClient?.request)
+      throw new Error('应用网页安装服务未连接，请重新打开 OpenDesk。');
+    const chromePermissions=sidebarToolInstallChromePermissions(candidate);
+    if(chromePermissions){
+      if(!pageConsent)throw new Error('浏览器权限服务未连接，请重新打开 OpenDesk。');
+      const prepared=await pageConsent.prepare(chromePermissions);
+      if(disposed||selection!==fileSelection)return;
+      if(!prepared)throw Object.assign(new Error('浏览器权限状态已变化，请重新加载审阅。'),{code:'E_PERMISSION_CHECK_REQUIRED'});
     }
     // Selecting a local file is an explicit local installation intent. Catalog
     // discovery must not turn it into a restricted official update or require
@@ -6073,7 +6081,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(!confirmed){
       pendingUninstallId=id;pendingUninstallBaseline=structuredClone(item);
       patchToolField(view, removeReviewText, {textContent: '卸载后将移除该工具，并清理其本地数据和网站授权。此操作无法撤销。'});
-      patchToolField(view, removeReview, {hidden:false,data:{title:item.title}});
+      patchToolField(view, removeReview, {hidden:false,data:{title:sidebarToolDisplayName(item)}});
       patchToolField(view, removeReviewConfirm, {disabled: false});
       notice('');
       requestToolFieldEffect(view, removeReview, 'scrollIntoView', {block:'nearest'});
@@ -6174,10 +6182,11 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     }
     if(cleanupReview){void recheckCleanupReview(event);return;}
     if(pendingPage){void installPagePackage(event);return;}
+    if(!canCommitReview())return;
     const page=pending?.pageModule,perDocument=page?.siteAccess==='per-document';
     if(perDocument&&event?.isTrusted!==true){notice('E_GESTURE：请在 OpenDesk 审阅页点击确认。',true);return;}
-    const permission=page&&!perDocument?pageConsent?.confirm(event,{
-      origins:pageHostPermissionOrigins(page.pageRules.matches)}):null;
+    const chromePermissions=sidebarToolInstallChromePermissions(pending);
+    const permission=chromePermissions?pageConsent.confirm(event,chromePermissions):null;
     // Claim this review in the click stack before another confirmation can
     // start a permission request. The storage baseline still fences other hosts.
     void install({permission}).catch(error=>notice(

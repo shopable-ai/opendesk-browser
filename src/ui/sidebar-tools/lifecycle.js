@@ -2,8 +2,25 @@
 export const SIDEBAR_TOOL_ENABLE_STORE='opendesk.sidebar-tools.enabled.v1';
 export const TOOL_REVOCATION_EPOCHS_STORE='opendesk.sidebar-tools.revocation-epochs.v1';
 export const TOOL_CLEANUP_STORE='opendesk.sidebar-tools.uninstall-cleanup.v1';
+export const TOOL_UNINSTALL_RECEIPTS_STORE='opendesk.sidebar-tools.uninstalled.v1';
 export const sidebarToolStopLock=(id,epoch)=>'opendesk.sidebar-tools:stopping:'+JSON.stringify([id,epoch??null]);
 const toolIdPattern=/^[a-z][a-z0-9-]{1,39}$/;
+function validUninstallReceipt(row){
+  return row&&typeof row==='object'&&!Array.isArray(row)&&
+    Object.keys(row).length===5&&
+    (row.installEpoch===null||typeof row.installEpoch==='string'&&row.installEpoch.length>0)&&
+    typeof row.uninstallEpoch==='string'&&row.uninstallEpoch.length>0&&
+    typeof row.version==='string'&&/^\d+\.\d+\.\d+$/.test(row.version)&&
+    typeof row.sha256==='string'&&/^[a-f0-9]{64}$/.test(row.sha256)&&
+    (row.provenance===null||typeof row.provenance==='object'&&!Array.isArray(row.provenance));
+}
+export function requireToolUninstallReceipts(value){
+  if(value===undefined)return {};
+  if(!value||typeof value!=='object'||Array.isArray(value)||
+    Object.entries(value).some(([id,row])=>!toolIdPattern.test(id)||!validUninstallReceipt(row)))
+    throw Object.assign(new Error('工具卸载完成记录损坏；请核对原始安装状态'),{code:'E_STORAGE_CORRUPT'});
+  return value;
+}
 // Shared by the original Installer and Scheduler; corruption never authorizes cleanup.
 export function requirePendingToolCleanups(value){
   if(value===undefined)return {};
@@ -11,6 +28,7 @@ export function requirePendingToolCleanups(value){
     Object.entries(value).some(([id,row])=>
       !toolIdPattern.test(id)||!row||typeof row!=='object'||Array.isArray(row)||
       typeof row.version!=='string'||!/^\d+\.\d+\.\d+$/.test(row.version)||
+      (Object.hasOwn(row,'removedInstallation')&&!validUninstallReceipt(row.removedInstallation))||
       (Object.hasOwn(row,'pageModule')&&row.pageModule!==true)||
       (Object.hasOwn(row,'createdAt')&&(!Number.isSafeInteger(row.createdAt)||row.createdAt<0))))
     throw Object.assign(new Error('工具卸载恢复记录损坏；已停止安装与卸载清理以保护原始数据'),{code:'E_STORAGE_CORRUPT'});

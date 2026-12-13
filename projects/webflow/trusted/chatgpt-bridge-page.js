@@ -50,6 +50,17 @@ const sameRequestScope=(a,b)=>a.taskId===b.taskId&&sameFields(a.args,b.args)&&
   a.targetUrl===b.targetUrl&&sameFields(a.installation,b.installation);
 const isUserTurn=(snapshot,id)=>snapshot.ok&&snapshot.users.at(-1)?.textContent?.includes(id);
 
+function nativeEditIntent(event){
+  const shortcut=event.ctrlKey||event.metaKey;
+  if(event.key==='Backspace')return {type:/^delete(?:Content|Word|SoftLine)Backward$/};
+  if(event.key==='Delete')return {type:/^delete(?:Content|Word|SoftLine)Forward$/};
+  if(shortcut&&event.key?.toLowerCase()==='v')return {type:/^insertFromPaste$/};
+  if(shortcut&&event.key?.toLowerCase()==='x')return {type:/^deleteByCut$/};
+  if(shortcut&&event.key?.toLowerCase()==='z')return {type:/^history(?:Undo|Redo)$/};
+  if(!shortcut&&!event.altKey&&event.key?.length===1)return {type:/^insertText$/,data:event.key};
+  return null;
+}
+
 // Focus may synchronously restore a website draft. Inspect after focusing and
 // before calling the fixed bridge adapter, so that draft is never replaced.
 export function prepareChatGPTBridgeDraft(site,text,initial){
@@ -105,14 +116,7 @@ export function claimChatGPTBridgeComposer({site,doc,win,snapshot,text}){
     clearIntent();
     const current=currentComposer();
     if(writing||composing||event.isComposing||event.defaultPrevented||!event.isTrusted||!inEditor(event)||doc.activeElement!==editor||!current)return;
-    const shortcut=event.ctrlKey||event.metaKey;
-    if(event.key==='Backspace')editIntent={type:/^delete(?:Content|Word|SoftLine)Backward$/};
-    else if(event.key==='Delete')editIntent={type:/^delete(?:Content|Word|SoftLine)Forward$/};
-    else if(shortcut&&event.key?.toLowerCase()==='v')editIntent={type:/^insertFromPaste$/};
-    else if(shortcut&&event.key?.toLowerCase()==='x')editIntent={type:/^deleteByCut$/};
-    else if(shortcut&&event.key?.toLowerCase()==='z')editIntent={type:/^history(?:Undo|Redo)$/};
-    else if(!shortcut&&!event.altKey&&event.key?.length===1)
-      editIntent={type:/^insertText$/,data:event.key};
+    editIntent=nativeEditIntent(event);
     if(editIntent){editIntent.before=current.draft;editIntent.keyEvent=event;editTimer=setTimeout(clearIntent,0);}
   };
   const onCompositionStart=event=>{
@@ -226,7 +230,7 @@ export function bridgePrompt(requestId,taskId=FIXED_PAGE_TASK_ID,args={},selecti
 // Fixed, first-party, isolated extension content script. No page-provided
 // event, model text, site JS or USER_SCRIPT receives a Chrome authority object.
 export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
-  site=createChatGPTBridgeSite({doc,win}),readPage=inspectChatGPTEditsOnPage,showLegacyPanel=false,createConversationAdapter}={}){
+  site=createChatGPTBridgeSite({doc,win}),readPage=inspectChatGPTEditsOnPage,showLegacyPanel=false,createConversationAdapter,watchSubscription}={}){
   if(win!==win.top||win.location.origin!=='https://chatgpt.com')return null;
   if(activeBridgeDocuments.has(doc)||doc.getElementById('opendesk-fixed-bridge-r12'))return null;
   // Presentation failure must never interrupt the Headless Task/file bridge.
@@ -257,9 +261,10 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   let conversationReady=null,loadingTasks=false;
   let conversationGrant=null,approvalUnknown=false,deferredDiscovery=null,deliveredTurn=null;
   let collector=null,witnessedRound=null,generation=null;
+  let watchedParent=null,observingParent=null,earlyParentId=null;
   const reportDiagnostic=(stage,status,{sourceUrl=win.location.href,roundKey=null,attemptKey=null,code,sequence,coveredFrom,
     observedAt=Date.now()}={})=>{
-    if(closed||!discoveryObserver||sourceUrl!==win.location.href||!chatGPTConversationId(sourceUrl))return;
+    if(closed||!commandActive()||!discoveryObserver||sourceUrl!==win.location.href||!chatGPTConversationId(sourceUrl))return;
     const collectorKey=collector?.sourceUrl===sourceUrl?collector.key:null;
     try{
       Promise.resolve(api.runtime.sendMessage({protocol:CHATGPT_BRIDGE_PROTOCOL,kind:'diagnostic-observation',sourceUrl,
@@ -271,21 +276,46 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   const installedTasks=new Map(),installedOptions=[];
   // Diagnostics never participate in admission. No prompt/result bytes.
   const discovery=createChatGPTTaskDiscovery({onStatus:value=>root.setAttribute('data-webflow-discovery',JSON.stringify(value))});
-  discovery.reset(site.inspect());
+  let subscription,listening=false;
+  const observing=()=>!closed&&listening&&(!subscription||subscription.valid());
+  const commandActive=()=>observing()&&(!subscription||subscription.commandActive());
   let conversationAdapter;
   try{conversationAdapter=createConversationAdapter?.({api,doc,win,site,
-    retireObservation:()=>{discovery.reset(site.inspect());deferredDiscovery=null;witnessedRound=null;}});}
+    retireObservation:()=>{discovery.reset(site.inspect());deferredDiscovery=null;witnessedRound=null;watchedParent=null;}});}
   catch(error){console.warn('Web Flow file intent did not initialize',error?.code||'E_CHAT_FILE_INIT');}
   // Native form submissions are witnessed by their initiating click/Enter.
   // requestSubmit() can create a trusted SubmitEvent without either gesture;
   // never let that event alone create or re-arm a consumed witness.
+  let editStart=null,edited=null;
+  const endEdit=()=>{editStart=null;};
+  const beginEdit=event=>{
+    endEdit();
+    if(!event.isTrusted||event.defaultPrevented||event.isComposing||!observing())return;
+    const intent=event.type==='compositionstart'?{type:/^insertCompositionText$/}:nativeEditIntent(event);
+    if(!intent)return;
+    const current=site.inspect();
+    if(current.ok&&doc.activeElement===current.editor&&
+      (event.target===current.editor||current.editor.contains?.(event.target)))
+      editStart={...intent,event,editor:current.editor,route:current.route,before:current.draft};
+  };
+  const observeEdit=event=>{
+    edited=null;
+    if(!event.isTrusted||!editStart||editStart.event.defaultPrevented||!editStart.type.test(event.inputType)||
+      (editStart.data!==undefined&&editStart.data!==event.data))return;
+    const {editor,route,before}=editStart;
+    if(doc.activeElement!==editor||event.target!==editor&&!editor.contains?.(event.target))return;
+    const current=site.inspect();
+    if(current.ok&&current.editor===editor&&current.route===route&&current.draft!==before)
+      edited={editor,route,draft:current.draft,event:editStart.event,data:event.data};
+    if(!event.isComposing)endEdit();
+  };
   const onComposerSubmission=event=>{
-    if(closed||event.isTrusted!==true||event.defaultPrevented||composition||event.isComposing)return;
+    if(!observing()||event.isTrusted!==true||event.defaultPrevented||composition||event.isComposing)return;
     const snapshot=site.inspect();
     if(!snapshot.ok)return;
     if(event.type==='click'&&event.button===0&&snapshot.stopButton&&
       (event.target===snapshot.stopButton||snapshot.stopButton.contains?.(event.target))){
-      conversationAdapter?.cancellation();
+      if(commandActive())conversationAdapter?.cancellation();
       if(discovery.witnessCancellation(snapshot)){
         if(witnessedRound)reportDiagnostic('reply','unknown',{roundKey:witnessedRound.key,code:'native-stop-witnessed'});
         witnessedRound=null;
@@ -306,8 +336,14 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     }else return;
     refreshProbe=null; // a new native submission invalidates Host recovery intent
     if(discovery.witnessSubmission(snapshot)){
+      witnessedRound={key:diagnosticKey(),waitingSource:null,navigationEpoch:diagnosticNavigationEpoch,
+        edited:edited?.editor===editor&&edited.route===snapshot.route&&edited.draft===snapshot.draft&&
+          !edited.event.defaultPrevented,
+        migrationEpoch:subscription?.migrationEpoch?.(),
+        subscriptionToken:subscription?.beginRound?.()};
+      edited=null;endEdit();
+      if(!commandActive())return;
       collectDiagnostic(snapshot);
-      witnessedRound={key:diagnosticKey(),waitingSource:null,navigationEpoch:diagnosticNavigationEpoch};
       reportWaitingRound();
       conversationAdapter?.submission(snapshot);
       proposal=null;messageNotice=null;
@@ -322,8 +358,6 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       if(!state)note('已观察本次原生发送，尚未触发新请求。正在等待同一新消息及完整任务协议。');
     }
   };
-  doc.addEventListener('click',onComposerSubmission,true);
-  doc.addEventListener('keydown',onComposerSubmission,true);
   const selectedTask=()=>installedTasks.get(taskSelect.value);
   const taskLabel=owner=>owner?.taskId||selectedTask()?.taskId||taskSelect.value;
   const targetLabel=owner=>owner?.targetUrl||(owner?.taskId===BAIDU_TASK_ID?
@@ -395,12 +429,14 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     queryField.hidden=taskSelect.value!==BAIDU_TASK_ID;
     targetField.hidden=!selectedTask()&&!state?.candidate;argsField.hidden=targetField.hidden;
     if(!state&&proposal?.url===win.location.href){
-      selection.textContent='当前候选（尚无任务请求）：'+proposal.candidateId+'\n脚本：'+proposal.taskId+
-        '\n目标：'+proposal.targetUrl+'\n参数：'+JSON.stringify(proposal.args);
+      selection.textContent='当前候选（尚无任务请求）：'+describeProposal(proposal);
     }else if(state?.candidate){
       const name=state.taskName||installedTasks.get('installed:'+state.taskId)?.name||state.taskId;
+      const trigger=state.cancelled?'本页已取消后续操作':state.pendingAuto?'待任务范围批准':
+        state.onceApproved?'仅批准本次':
+        state.persistentAuto?'按已授权规则自动执行':state.mode==='auto'?'授权自动执行':'手动执行';
       selection.textContent='本次任务：'+name+' @ '+state.installation.version+
-        '\n触发：'+(state.pendingAuto?'待任务范围批准':state.persistentAuto?'按已授权规则自动执行':state.mode==='auto'?'授权自动执行':'手动执行')+
+        '\n触发：'+trigger+
         '\n目标：'+state.targetUrl+'\n参数：'+JSON.stringify(state.args);
     }else if(!state||state.attempted){
       const task=selectedTask();
@@ -572,7 +608,11 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     snapshot.ok&&snapshot.idle&&!snapshot.busy&&snapshot.answerComplete&&
     snapshot.users.at(-1)===event.user&&snapshot.assistants.at(-1)===event.answer&&
     event.user.textContent===event.userText&&event.answer.textContent===event.answerText;
-  const adoptLatest=async({automatic=false,grant=null,discovered=null}={})=>{
+  function describeProposal(intent){
+    const target=intent.protocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL?'由可信层绑定固定入口':intent.targetUrl;
+    return intent.candidateId+'\n脚本：'+intent.taskId+'\n目标：'+target+'\n参数：'+JSON.stringify(intent.args);
+  }
+  const adoptLatest=async({automatic=false,grant=null,discovered=null,continuation=null}={})=>{
     if(pending||cancelPending||deliveryPending||closed)return;
     const epoch=lifecycleEpoch;
     let activeGrant=null,grantSubmitted=false,adoptAck=false;
@@ -584,7 +624,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         throw fail('E_CHAT_STREAMING','等待官网完整回复后才可准备任务');
       if(automatic&&!matchesDiscovery(discovered,snap))
         throw fail('E_BRIDGE_CONTEXT','发现的完整命令或聊天已改变，未采用');
-      const page=readPage({expectedUrl:url,protocols:automatic&&!grant?
+      const page=readPage({expectedUrl:url,protocols:continuation?[WEBFLOW_TASK_INTENT_V2_PROTOCOL]:automatic&&!grant?
         [CHATGPT_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_V2_PROTOCOL]:
         [CHATGPT_TASK_INTENT_PROTOCOL],taskIntent:true,requireComplete:true});
       if(!page.ok){
@@ -619,6 +659,12 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         throw error;
       }
       if(discovered?.roundKey)reportDiagnostic('protocol','recognized',{sourceUrl:url,roundKey:discovered.roundKey});
+      if(continuation&&(!commandActive()||!v2||intent.taskId!=='chatgpt.conversation.create'||
+        intent.args.send!==false||intent.returnMode!=='none'||url!==continuation.sourceUrl))
+        throw fail('E_WORKFLOW_EDGE','续步只允许独立审阅一次拟稿');
+      const subscriptionEpoch=continuation?continuation.subscriptionEpoch:v2&&automatic&&subscription?
+        await subscription.consume(discovered?.subscriptionToken,intentProtocol):undefined;
+      const roundProof=discovered&&await subscription?.roundProof?.(discovered.subscriptionToken);
       if(grant){
         assertActive(grant);
         if(!grant.future||grant.bindingAttempted||Date.now()>=grant.expiresAt||
@@ -629,10 +675,17 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       activeGrant=!persistentAuto&&automatic&&discovered&&!grant&&!approvalUnknown&&conversationGrant&&conversationGrant.url===url&&Date.now()<conversationGrant.expiresAt&&
         conversationGrant.remainingRuns>0&&conversationGrant.taskId===intent.taskId&&conversationGrant.targetUrl===intent.targetUrl?conversationGrant:null;
       grantSubmitted=!!activeGrant;
-      if(!grant){state=null;proposal={...intent,url};clearReceipt();selection.textContent='待核验候选：'+intent.candidateId+'\n脚本：'+intent.taskId+'\n目标：'+(v2?'由可信层绑定固定入口':intent.targetUrl)+'\n参数：'+JSON.stringify(intent.args);}
+      if(!grant){
+        state=null;proposal={...intent,url};clearReceipt();
+        selection.textContent='待核验候选：'+describeProposal(intent);
+      }
       const attemptKey=v2?diagnosticKey():null,roundKey=discovered?.roundKey;
       const attempt=attemptKey&&{sourceUrl:url,roundKey,attemptKey,navigationEpoch:diagnosticNavigationEpoch};
       const prepared=await send({kind:persistentAuto?'auto-task':grant?'bind-preapproved-task':'adopt-task',persistentAuto,
+        ...(subscriptionEpoch?{subscriptionEpoch}:{}),
+        ...(subscriptionEpoch&&roundProof?{roundProof}:{}),
+        ...(subscriptionEpoch&&discovered?.migrationEpoch?{migrationEpoch:discovered.migrationEpoch}:{}),
+        ...(continuation?{parentRequestId:continuation.parentRequestId}:{}),
         ...(attempt?{sourceUrl:url,attemptKey,...(roundKey?{roundKey}:{})}:{}),
         ...(grant?{requestId:grant.requestId}:{}),...(activeGrant?{conversationGrantId:activeGrant.grantId}:{}),candidateText:page.blocks[0],turnKey:page.turnKey,answerKey:page.answerKey},attempt);
       adoptAck=true;
@@ -695,6 +748,12 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         '已采用对话任务，尚未执行。请核对脚本、网址和参数，点击“执行”或批准本次自动执行。');
     }catch(error){
       if(closed||epoch!==lifecycleEpoch)return;
+      if(continuation&&error.code==='E_WORKFLOW_WAITING_PARENT'){
+        earlyParentId=continuation.parentRequestId;
+        proposal=null;
+        note('已收到续步候选，等待父任务结果和资源释放。');
+        return;
+      }
       if(grantSubmitted&&(adoptAck||!error.code||
         ['E_BRIDGE_TRANSPORT','E_BRIDGE_OUTCOME_UNKNOWN','E_BRIDGE_CONTEXT'].includes(error.code))){
         approvalUnknown=true;deferredDiscovery=null;
@@ -912,7 +971,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       reportDiagnostic('reply','waiting',{sourceUrl,roundKey:witnessedRound.key});
     }
   };
-  const collectorAttached=()=>!closed&&discoveryObserver!==null&&win.document===doc&&
+  const collectorAttached=()=>observing()&&discoveryObserver!==null&&win.document===doc&&
     observedRoot!==null&&doc.documentElement===observedRoot;
   const interruptCollector=(code,observedAt=Date.now())=>{
     if(collector)reportDiagnostic('collector','interrupted',{sourceUrl:collector.sourceUrl,
@@ -940,7 +999,32 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     }
     return true;
   };
+  function dispatchDocumentCommand(observed){
+    const token=witnessedRound?.subscriptionToken;
+    const officialId=node=>node.getAttribute?.('data-message-id')||node.getAttribute?.('data-chatgpt-search-message-ids');
+    void subscription?.complete(token,{edited:witnessedRound?.edited===true,
+      userId:officialId(observed.user),assistantId:officialId(observed.answer)});
+    const routes=subscription?.protocols?.(token);
+    if(!routes?.length)return false;
+    const page=readPage({expectedUrl:win.location.href,protocols:[],documentProtocols:routes,
+      taskIntent:true,requireComplete:true});
+    if(!page.ok)return false;
+    const text=page.blocks[0],{protocol}=JSON.parse(text);
+    if(!routes.includes(protocol))return false;
+    if(chatGPTConversationRoute({userText:observed.user.textContent,answerText:text})==='task'){
+      void subscription.dispatch(token,protocol,text).catch(error=>{
+        console.warn('Document command rejected',error.code||'E_SUBSCRIPTION');
+      });
+    }
+    return true;
+  }
   const observeDiscovery=snapshot=>{
+    if(!commandActive()){
+      const observed=discovery.observe(snapshot);
+      if(observed&&!isDeliveredUser(observed.user))dispatchDocumentCommand(observed);
+      if(observed||discovery.status().stage==='cancelled')witnessedRound=null;
+      return;
+    }
     const continuous=collectDiagnostic(snapshot);
     if(witnessedRound?.waitingSource===win.location.href&&witnessedRound.navigationEpoch!==diagnosticNavigationEpoch)
       witnessedRound=null;
@@ -965,8 +1049,14 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     if(observed){
       const roundKey=witnessedRound?.key;
       if(!isDeliveredUser(observed.user)){
+        if(dispatchDocumentCommand(observed)||subscription&&!subscription.commandActive(witnessedRound?.subscriptionToken)){
+          witnessedRound=null;
+          return;
+        }
         if(roundKey)reportDiagnostic('reply','complete',{roundKey});
         deferredDiscovery={...observed,url:win.location.href,route:snapshot.route,roundKey,diagnosticNavigationEpoch,
+          migrationEpoch:witnessedRound?.migrationEpoch,
+          subscriptionToken:witnessedRound?.subscriptionToken,
           userText:observed.user.textContent||'',answerText:observed.answer.textContent||''};
       }
       witnessedRound=null;
@@ -994,22 +1084,22 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   // Coalesce a DOM batch without waiting for a throttled background interval.
   let checkQueued=false;
   const scheduleCheck=()=>{
-    if(closed||checkQueued)return;
+    if(!observing()||checkQueued)return;
     checkQueued=true;
     queueMicrotask(()=>{checkQueued=false;if(!closed)checkPage();});
   };
-  const discoveryObserver=win.MutationObserver?new win.MutationObserver(records=>{
-    if(closed)return;
+  const onMutation=records=>{
+    if(!observing())return;
     const replaced=observedRoot!==doc.documentElement;
     if(replaced)observeCurrentRoot();
     if(!replaced&&!records.some(record=>record.target!==doc&&record.target!==root&&!root.contains(record.target)))return;
     // Capture the optimistic first user immediately, before its formal /c/
     // route can replace the provisional one. Delayed checks revalidate it.
     observeDiscovery(site.inspect());scheduleCheck();
-  }):null;
+  };
   // Observe document children for root replacement and the current root for
   // native composer and message mutations. Both belong to the same observer.
-  let observedRoot=null;
+  let observedRoot=null,discoveryObserver=null,poll;
   function observeCurrentRoot(){
     if(!discoveryObserver)return;
     discoveryObserver.disconnect();
@@ -1022,9 +1112,8 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       'data-message-author-role','data-message-role','data-chatgpt-search-unit-key','data-content-search-unit-key',
       'disabled','readonly','contenteditable']});
   }
-  observeCurrentRoot();
   const checkPage=()=>{
-    if(closed)return;
+    if(!observing())return;
     const snapshot=site.inspect();
     if(viewUrl!==win.location.href){
       invalidateRefreshNavigation();
@@ -1033,6 +1122,14 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       // Clearing UI here must not erase that observation.
     }
     observeDiscovery(snapshot);
+    if(!commandActive())return;
+    if(watchedParent&&(watchedParent.sourceUrl!==win.location.href||state||witnessedRound))watchedParent=null;
+    if(watchedParent&&!pending&&snapshot.ok&&snapshot.idle&&snapshot.answerComplete){
+      const continuation=watchedParent;
+      watchedParent=null;
+      observingParent=adoptLatest({continuation}).finally(()=>{observingParent=null;});
+      return;
+    }
     // Retain one complete observation while its earlier execution is settling.
     // Recheck the exact current DOM before adopting it; this is not a run queue.
     if(deferredDiscovery&&(deferredDiscovery.url!==win.location.href||
@@ -1057,21 +1154,26 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       conversationGrant=null;update();
     }
     // Read-only original request status; never retries a Run or fills A.
-    if(state?.returnMode==='none'&&state.backgroundOwner&&state.attempted&&!state.settled&&!state.cancelled&&
-      !state.noReturnRead&&Date.now()>=(state.noReturnReadAfter??0)){
-      const owner=state;owner.noReturnRead=true;owner.noReturnReadAfter=Date.now()+RECONCILE_INTERVAL_MS;
+    if(['none','draft','send'].includes(state?.returnMode)&&state.backgroundOwner&&state.attempted&&!state.settled&&!state.cancelled&&
+      !state.terminalRead&&Date.now()>=(state.terminalReadAfter??0)){
+      const owner=state;owner.terminalRead=true;owner.terminalReadAfter=Date.now()+RECONCILE_INTERVAL_MS;
       Promise.resolve().then(()=>api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'query',requestId:owner.requestId}))
         .then(reply=>{
           const data=reply?.data;
-          if(closed||owner!==state||owner.cancelled||win.location.href!==owner.url||reply?.ok!==true||
-            data?.requestId!==owner.requestId||!['completed','failed','stopped'].includes(data.state)||data.delivery!=='not-required'||
+          // A refusal before dispatch never sends a delivery message to this document.
+          const terminal=owner.returnMode==='none'?
+            data?.delivery==='not-required'&&['completed','failed','stopped'].includes(data.state):
+            data?.delivery==='refused'&&data.state==='completed'&&!owner.deliveryStarted;
+          if(!terminal||closed||owner!==state||owner.cancelled||owner.settled||win.location.href!==owner.url||
+            reply?.ok!==true||data.requestId!==owner.requestId||
             typeof data.runId!=='string'||!data.runId||typeof data.resultId!=='string'||!data.resultId||
             (owner.runId&&owner.runId!==data.runId)||(owner.resultId&&owner.resultId!==data.resultId))return;
           owner.runId=data.runId;owner.resultId=data.resultId;owner.executionFinished=true;owner.settled=true;
-          note(data.state==='failed'?'新对话任务执行失败 · 不需要回填':data.state==='stopped'?'新对话任务已停止 · 不需要回填':
+          if(data.delivery==='refused')note('结果回传已拒绝，原对话未写入。请从记录查看原结果。',true);
+          else note(data.state==='failed'?'新对话任务执行失败 · 不需要回填':data.state==='stopped'?'新对话任务已停止 · 不需要回填':
             owner.args.send?'新对话任务已完成 · 不需要回填':'新对话草稿已准备 · 未发送 · 不需要回填',data.state==='failed');
           update();scheduleCheck();
-        }).catch(()=>{}).finally(()=>{owner.noReturnRead=false;});
+        }).catch(()=>{}).finally(()=>{owner.terminalRead=false;});
     }
     if(deferredDiscovery&&!approvalUnknown&&!pending&&!cancelPending&&!deliveryPending&&
       (!state||state.cancelled||state.settled||state.future&&!state.attempted)){
@@ -1119,13 +1221,41 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     finally{autoPollBusy=false;}
   };
   // Safety net for route/property changes that have no observable DOM event.
-  const poll=win.setInterval(checkPage,RECONCILE_INTERVAL_MS);
   const wakeEvents=[[doc,'input'],[doc,'change'],[doc,'visibilitychange'],
     [win,'focus'],[win,'popstate'],[win,'hashchange']];
-  for(const [target,type] of wakeEvents)target.addEventListener(type,scheduleCheck,true);
-  const beginComposition=()=>{composition=true;},endComposition=()=>{composition=false;scheduleCheck();};
-  doc.addEventListener('compositionstart',beginComposition,true);
-  doc.addEventListener('compositionend',endComposition,true);
+  const beginComposition=event=>{composition=true;beginEdit(event);};
+  const endComposition=event=>{
+    if(!event.isTrusted||!event.data||event.data!==edited?.data)edited=null;
+    composition=false;endEdit();scheduleCheck();
+  };
+  const listenerEvents=[...wakeEvents.map(([target,type])=>[target,type,scheduleCheck]),
+    [doc,'compositionstart',beginComposition],[doc,'compositionend',endComposition],
+    [doc,'keydown',beginEdit],[doc,'keyup',endEdit],[doc,'input',observeEdit],[win,'blur',endEdit],
+    [doc,'click',onComposerSubmission],[doc,'keydown',onComposerSubmission]];
+  function setActive(enabled){
+    if(listening===enabled||closed)return;
+    listening=enabled;
+    if(!enabled){
+      interruptCollector('collector-unavailable');
+      discoveryObserver?.disconnect();discoveryObserver=null;observedRoot=null;
+      win.clearInterval(poll);
+      for(const [target,type,handler] of listenerEvents)target.removeEventListener(type,handler,true);
+      composition=false;edited=null;endEdit();deferredDiscovery=null;witnessedRound=null;watchedParent=null;
+      discovery.reset(null);
+      return;
+    }
+    const baseline=site.inspect();
+    discovery.reset(baseline);
+    if(win.MutationObserver)discoveryObserver=new win.MutationObserver(onMutation);
+    observeCurrentRoot();
+    for(const [target,type,handler] of listenerEvents)target.addEventListener(type,handler,true);
+    poll=win.setInterval(checkPage,RECONCILE_INTERVAL_MS);
+    if(discoveryObserver)observeDiscovery(baseline);
+  }
+  function retireCommand(){
+    deferredDiscovery=null;collector=null;generation=null;watchedParent=null;
+    conversationGrant=null;proposal=null;
+  }
   // The only sender of this message is the existing trusted Sidebar extension
   // context after durable Controller result verification. This script cannot
   // inspect or forge the Foundation ledger and never authorizes another Run.
@@ -1143,10 +1273,15 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     if(typeof message.text!=='string'||!message.text||new TextEncoder().encode(message.text).byteLength>MAX_DELIVERY_BYTES)
       throw fail('E_BRIDGE_LIMIT','结果回传过长或无内容');
     let deliveryClaim=null; // loss permanently fences this delivery, never a later request
-    const checkDelivery=async()=>{
+    const staged=message.staged===true&&owner.backgroundOwner;
+    const revision=staged?crypto.randomUUID():null;
+    const checkDelivery=async(stage,contentSha256)=>{
       const permission=await send({kind:'check-delivery',requestId:state.requestId,mode:state.mode,
+        ...(staged?{stage,revision,...(contentSha256?{contentSha256}:{})}:{}),
         runId:message.runId,resultId:message.resultId,...(state.returnMode!==undefined?{returnMode:state.returnMode}:{}),...(state.backgroundOwner?{backgroundOwner:true}:{})});
       assertActive(owner);
+      if(staged&&(permission?.stage!==stage||permission?.revision!==revision))
+        throw fail('E_CHAT_DELIVERY_UNKNOWN','原交付阶段或修订未确认');
       if(permission?.allowed!==true)throw fail('E_BRIDGE_DELIVERY','发送前未获得确定的交付许可');
       if(closed||win.location.href!==state.url||composition)
         throw fail('E_CHAT_DELIVERY_UNKNOWN','交付核验期间会话或输入法已变化');
@@ -1156,7 +1291,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       if(!still.ok||still.turnKey!==message.turnKey||still.answerKey!==message.answerKey)
         throw fail('E_CHAT_DELIVERY_UNKNOWN','交付前官方 AI 轮次发生变化');
     };
-    await checkDelivery();
+    await checkDelivery('write');
     assertActive(owner); // no result bytes enter the website before admission
     const snap=site.inspect();
     if(!snap.ok||snap.busy||!snap.idle||snap.rich||snap.draft!=='')
@@ -1168,31 +1303,39 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     try{prepared=prepareChatGPTBridgeDraft(site,message.text,snap);}
     finally{deliveryClaim.written();} // browser insertText may emit trusted input synchronously
     if(!prepared?.ok)throw fail('E_CHAT_FILL',prepared?.reason||'原生输入框未接受真实结果');
-    if(owner.returnMode==='draft'){
-      // Never enter the sending loop. Keep the composer claim until a real
-      // user edit/manual submission or navigation releases it, so another
-      // automatic sender cannot treat this draft as its own.
-      await checkDelivery();
+    if(staged||owner.returnMode==='draft'){
+      if(!staged)await checkDelivery();
       const exact=site.verifyPreparedDraft(prepared.token);
       if(exact!==message.text)throw fail('E_CHAT_DRAFT','草稿读回或输入框身份已改变；不会重填');
       const draftSha256=await digestUtf8(exact);
       assertActive(owner);
+      if(staged)await checkDelivery('readback',draftSha256);
       if(composition||!deliveryClaim.isHeld()||site.verifyPreparedDraft(prepared.token)!==exact)
-        throw fail('E_CHAT_DRAFT','草稿确认期间输入框已改变；不会重填');
-      acknowledgedDraft={url:owner.url,claim:deliveryClaim,token:prepared.token};
-      note('原对话结果草稿已填入，未发送；可手动编辑、删除或发送。');
-      return {drafted:true,sent:false,draftSha256};
+        throw fail(owner.returnMode==='draft'?'E_CHAT_DRAFT':'E_CHAT_DELIVERY_UNKNOWN','草稿确认期间输入框已改变；不会重填');
+      if(owner.returnMode==='draft'){
+        // Retain the claim until a real edit, manual submission or navigation.
+        acknowledgedDraft={url:owner.url,claim:deliveryClaim,token:prepared.token};
+        note('原对话结果草稿已填入，未发送；可手动编辑、删除或发送。');
+        return {drafted:true,sent:false,draftSha256};
+      }
     }
     let committed=false;
     for(let n=0;n<18;n++){
       await delay(250);
       assertActive(owner);
-      await checkDelivery();
+      if(staged){
+        if(!deliveryClaim.isHeld()||site.verifyPreparedDraft(prepared.token)!==message.text)
+          throw fail('E_CHAT_DELIVERY_UNKNOWN','提交前原草稿已改变');
+        // Wait for native readiness before consuming the single submit fence.
+        const button=site.inspect().sendButton;
+        if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')continue;
+      }
+      await checkDelivery('submit');
       assertActive(owner);
       state.sendSubmitted=true;update();
       const outcome=site.commit(prepared.token);
       if(outcome.ok===true){committed=true;break;}
-      if(outcome.retry===true){state.sendSubmitted=false;update();continue;} // no native click was attempted
+      if(outcome.retry===true&&!staged){state.sendSubmitted=false;update();continue;} // no native click was attempted
       // A precise preflight rejection attempted no click. Keep the delivery
       // UNKNOWN/no-retry fence, but allow stopping the original request.
       // An after-click failure must retain the submitted-send barrier.
@@ -1315,44 +1458,75 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     return {allowed:true,reason:'idle'};
   };
   const onMessage=(message,sender,reply)=>{
-    if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&message.kind==='draft-once-handoff'){
+    if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&['observe-continuation','review-continuation'].includes(message.kind)){
       if(sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js'))return false;
+      const current=()=>commandActive()&&subscription&&message.parentRequestId&&message.subscriptionEpoch&&
+        win===win.top&&win.document===doc&&win.location.href===message.sourceUrl&&!deliveryPending&&!cancelPending;
+      if(!current()||state||pending&&!observingParent){
+        reply({ok:false});return false;
+      }
+      if(message.kind==='observe-continuation'){
+        // ChatGPT can replace the same history entry repeatedly. Only the
+        // trusted post-release review may retry a recorded early candidate.
+        if(!observingParent&&earlyParentId!==message.parentRequestId){
+          watchedParent=message;scheduleCheck();
+        }
+        reply({ok:true});return false;
+      }
+      watchedParent=null;
+      // No synthetic submit witness. The worker rechecks this document and
+      // joins both official message IDs to the released parent in the Gate.
+      void Promise.resolve(observingParent).then(async()=>{
+        if(!current())return reply({ok:false});
+        if(!state)await adoptLatest({continuation:message});
+        reply({ok:!!current()&&state?.pendingAuto===true,requestId:state?.requestId});
+      }).catch(()=>reply({ok:false}));
+      return true;
+    }
+    if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&['draft-once-handoff','send-once-handoff'].includes(message.kind)){
+      if(sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js'))return false;
+      const sendOnce=message.kind==='send-once-handoff';
+      const receiptField=sendOnce?'sendOnce':'draftOnce';
       const owner=state,now=Date.now();
       if(closed||win.document!==doc||win!==win.top||win.location.href!==message.sourceUrl||
         owner?.requestId!==message.requestId||owner?.url!==message.sourceUrl||!owner?.backgroundOwner||
         !owner.pendingAuto||owner.cancelled||owner.attempted||pending||cancelPending||deliveryPending||
         owner.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||owner.taskId!=='chatgpt.conversation.create'||
-        owner.installation?.version!=='0.2.3'||owner.args?.send!==false||owner.returnMode!=='none'||
+        owner.installation?.version!=='0.2.3'||owner.args?.send!==sendOnce||owner.returnMode!=='none'||
+        Object.hasOwn(owner.args,'phase')||
         typeof message.handoffKey!=='string'||!DRAFT_HANDOFF_KEY.test(message.handoffKey)||
         !Number.isSafeInteger(owner.expiresAt)||!Number.isSafeInteger(message.expiresAt)||
         now>=message.expiresAt||message.expiresAt>Math.min(owner.expiresAt,now+120000)){
-        reply({ok:false,error:{code:'E_BRIDGE_CONTEXT',message:'原文档、本次拟稿或交接期限已改变'}});
+        reply({ok:false,error:{code:'E_BRIDGE_CONTEXT',message:'原文档、本次动作或交接期限已改变'}});
         return false;
       }
       const confirm=async()=>{
         observe();
-        owner.attempted=true;owner.pendingAuto=false;owner.mode='auto';
+        owner.attempted=true;owner.pendingAuto=false;owner.mode='auto';owner.onceApproved=true;
         update();
         try{
           const data=await send({kind:'background-ready',requestId:owner.requestId,handoffKey:message.handoffKey});
           assertActive(owner);
-          if(data?.requestId!==owner.requestId||data.ready!==true||data.draftOnce!==true)
-            throw fail('E_BRIDGE_OUTCOME_UNKNOWN','原拟稿启动回执未确认，请核对原请求');
-          return {requestId:owner.requestId,ready:true,draftOnce:true};
+          if(data?.requestId!==owner.requestId||data.ready!==true||data[receiptField]!==true||
+            data[sendOnce?'draftOnce':'sendOnce']!==undefined)
+            throw fail('E_BRIDGE_OUTCOME_UNKNOWN','原操作启动回执未确认，请核对原请求');
+          return {requestId:owner.requestId,ready:true,[receiptField]:true};
         }catch(error){
           if(owner===state&&!owner.cancelled&&!owner.settled)
-            note('原拟稿未确认启动，请查询原请求。',true);
+            note('原操作未确认启动，请查询原请求。',true);
           throw error;
         }
       };
       void confirm().then(data=>reply({ok:true,data}),error=>reply({ok:false,error:{
-        code:error?.code||'E_BRIDGE_OUTCOME_UNKNOWN',message:'原拟稿未确认启动，请查询原请求。'}}));
+        code:error?.code||'E_BRIDGE_OUTCOME_UNKNOWN',message:'原操作未确认启动，请查询原请求。'}}));
       return true;
     }
     if(message?.protocol===CHATGPT_BRIDGE_PROTOCOL&&message.kind==='runtime-readiness'){
       if(closed||sender?.tab||sender?.id!==currentRuntimeId()||sender.url!==api.runtime.getURL('sw.js')||
         message.sourceUrl!==win.location.href)return false;
+      const counts=subscription?.snapshot?.();
       reply({ok:true,data:{contentReady:true,observerAttached:collectorAttached(),
+        ...(counts?{subscriptions:counts.subscriptions,observers:counts.observers}:{}),
         siteReady:site.inspect()?.ok===true}});
       return false;
     }
@@ -1410,10 +1584,10 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
           };
           if(Object.hasOwn(disconnected,recovery.reason))
             return reject('E_BRIDGE_CONTEXT',disconnected[recovery.reason]);
+          const observerAttached=collectorAttached();
+          let siteReady=false;
+          try{siteReady=site.inspect()?.ok===true;}catch{/* Site binding could not be read. */}
           if(diagnosticOnly){
-            const observerAttached=collectorAttached();
-            let siteReady=false;
-            try{siteReady=site.inspect()?.ok===true;}catch{/* Site binding could not be read. */}
             const current=observerAttached&&siteReady&&collector?.sourceUrl===message.sourceUrl&&
               collector.navigationEpoch===diagnosticNavigationEpoch?collector:null;
             reply({ok:true,data:{url:win.location.href,nonce:message.nonce,runtimeId:currentRuntimeId(),
@@ -1423,7 +1597,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
           }
           if(recovery.allowed)refreshProbe={nonce:message.nonce,url:message.sourceUrl,senderURL:sender.url,createdAt:Date.now(),navigationEpoch:refreshNavigationEpoch,navigationKey:refreshNavigation.currentEntry.key};
           reply({ok:true,data:{url:win.location.href,nonce:message.nonce,runtimeId:currentRuntimeId(),
-            session:projection(),recovery}});return false;
+            contentReady:true,observerAttached,siteReady,session:projection(),recovery}});return false;
         }
         const challenge=refreshProbe;refreshProbe=null; // one attempt; no replay
         const now=Date.now();
@@ -1518,24 +1692,19 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     return true;
   };
   api.runtime.onMessage.addListener(onMessage);
-  const restoreFromCache=event=>{if(event.persisted)initChatGPTFixedBridgePage({api,doc,win,site,readPage,showLegacyPanel,createConversationAdapter});};
+  const restoreFromCache=event=>{if(event.persisted)initChatGPTFixedBridgePage({api,doc,win,site,readPage,showLegacyPanel,createConversationAdapter,watchSubscription});};
   const onPageHide=event=>{
     dispose();
     if(event.persisted)win.addEventListener('pageshow',restoreFromCache,{once:true});
   };
   const dispose=()=>{win.removeEventListener('pageshow',restoreFromCache);if(closed)return;
-    interruptCollector('collector-unavailable');closed=true;activeBridgeDocuments.delete(doc);lifecycleEpoch++;
-    discovery.reset(null);
+    subscription?.dispose();setActive(false);closed=true;activeBridgeDocuments.delete(doc);lifecycleEpoch++;
     conversationAdapter?.dispose();pagePanel?.dispose();
-    if(state){state.cancelled=true;state.attempted=true;}deferredDiscovery=null;discoveryObserver?.disconnect();win.clearInterval(poll);
-    for(const [target,type] of wakeEvents)target.removeEventListener(type,scheduleCheck,true);
+    if(state){state.cancelled=true;state.attempted=true;}
     for(const type of refreshNavigationEvents)refreshNavigation?.removeEventListener(type,onNativeNavigation);
     win.removeEventListener('pagehide',onPageHide);
     api.runtime.onMessage.removeListener(onMessage);
-    doc.removeEventListener('compositionstart',beginComposition,true);
-    doc.removeEventListener('compositionend',endComposition,true);
-    doc.removeEventListener('click',onComposerSubmission,true);
-    doc.removeEventListener('keydown',onComposerSubmission,true);root.remove();};
+    root.remove();};
   win.addEventListener('pagehide',onPageHide,{once:true});
   const changeTask=async()=>{
     if(pending||cancelPending||deliveryPending||loadingTasks)return;
@@ -1578,6 +1747,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   targetInput.addEventListener('input',update);
   update();
   activeBridgeDocuments.add(doc);
-  if(discoveryObserver)observeDiscovery(site.inspect());
+  if(watchSubscription)subscription=watchSubscription({api,win,setActive,retireCommand});
+  else setActive(true);
   return {dispose};
 }

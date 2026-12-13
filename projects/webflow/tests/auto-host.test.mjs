@@ -71,7 +71,8 @@ function harness({profiles=[],requestPermission=true,saveError=null,grantError=n
     assert.equal(tab,source.tabId);assert.equal(options.documentId,source.documentId);
     if(msg.kind==='sidebar-probe'&&msg.diagnosticOnly===true)return diagnosticProbe({url:source.url,nonce:msg.nonce,
       runtimeId:'extension',contentReady:true,observerAttached:true,siteReady:true,recovery:{allowed:true}});
-    if(msg.kind==='sidebar-probe')return {ok:true,data:{url:source.url,nonce:msg.nonce,runtimeId:'extension',session:session(),recovery:{allowed:true,reason:'当前对话空闲且没有草稿'}}};
+    if(msg.kind==='sidebar-probe')return {ok:true,data:{url:source.url,nonce:msg.nonce,runtimeId:'extension',
+      contentReady:true,observerAttached:true,siteReady:true,session:session(),recovery:{allowed:true,reason:'当前对话空闲且没有草稿'}}};
     if(msg.kind==='sidebar-refresh'){events.controls.push(msg);return {ok:true,data:{refreshing:true,nonce:msg.nonce}};}
     if(msg.kind==='sidebar-read')return {ok:true,data:session()};
     if(msg.kind==='sidebar-control'){events.controls.push(msg);return {ok:true,data:session()};}
@@ -679,6 +680,12 @@ test('a known running background task is running and incomplete delivery remains
  for(const [receipt,status,expected] of [
   [{execution:'running',release:'retiring',delivery:'not-sent'},'consumed','running'],
   [{execution:'completed',release:'released',delivery:'not-sent'},'consumed','unknown'],
+  [{execution:'completed',release:'released',delivery:'drafted',persistence:'verified'},'consumed','idle'],
+  [{execution:'completed',release:'released',delivery:'refused',persistence:'verified'},'consumed','idle'],
+  [{execution:'completed',release:'released',delivery:'drafted',persistence:'not-confirmed'},'consumed','unknown'],
+  [{execution:'completed',release:'released',delivery:'refused',persistence:'not-confirmed'},'consumed','unknown'],
+  [{execution:'completed',release:'retiring',delivery:'drafted',persistence:'verified'},'consumed','unknown'],
+  [{execution:'completed',release:'released',delivery:'unknown',persistence:'verified'},'consumed','unknown'],
   [{execution:'not-started',release:'not-started',delivery:'not-sent'},'prepared','idle']]){
   const h=harness({history:[{requestId:'original',source,scope:{taskId:'baidu.search.top3'},status,receipt}]});
   const view=await h.bridge.readBridgeState();assert.equal(view.work.state,expected);

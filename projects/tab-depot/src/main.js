@@ -1,20 +1,32 @@
 import {FOLDER_NAME_LIMIT, RECENT_LIMIT, SCOPE_LABELS, folderName, folderTime} from '../trusted/contract.js';
 
 const PAGES_PER_VIEW = 100;
+const markdownLabel = text => text.replace(/\s+/g, ' ').trim().replace(/[\\`*_~[\]<>&#]/g, '\\$&');
+
+function folderMarkdown(name, pages) {
+  const links = pages.map(page => {
+    const url = new URL(page.url);
+    const label = markdownLabel(page.title) || markdownLabel(url.hostname);
+    const destination = url.href.replace(/[\\()&]/g, '\\$&');
+    return '- [' + label + '](' + destination + ')';
+  });
+  return ['## ' + markdownLabel(name), '', ...links, ''].join('\n');
+}
+
 const icons = {
   folder: ['M3 6.5h7l2 2H21v10H3z'],
   edit: ['m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM14.5 6l3.5 3.5'],
   save: ['m5 12 4 4L19 6'],
   cancel: ['m6 6 12 12M18 6 6 18'],
-  open: ['M3 7.5h7l2 2H21l-2 9H4l-1-11Z', 'M3 7.5V5a1 1 0 0 1 1-1h5l2 2h4'],
   openTab: ['M13 5h6v6m0-6-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5'],
   delete: ['M4 7h16', 'M10 11v6M14 11v6', 'm6 7 1 13h10l1-13M9 7V4h6v3'],
+  copy: ['M9 9h11v12H9z', 'M15 9V3H3v12h6'],
   chevron: ['m9 18 6-6-6-6'],
   back: ['m15 18-6-6 6-6'],
   settings: ['M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z', 'M9.5 3h5l.6 2.6 2 .9 2.4-.9 2 3.5-1.9 1.8v2.2l1.9 1.8-2 3.5-2.4-.9-2 .9-.6 2.6h-5l-.6-2.6-2-.9-2.4.9-2-3.5 1.9-1.8v-2.2L2.5 9.1l2-3.5 2.4.9 2-.9z'],
 };
 
-export function mountTabShelf({root, request, requestMenuPermission, subscribe, confirm, onSettingsBack}) {
+export function mountTabShelf({root, request, requestMenuPermission, subscribe, confirm, notify, onSettingsBack}) {
   const doc = root.ownerDocument;
   const element = (tag, label, className) => {
     const node = doc.createElement(tag);
@@ -94,7 +106,7 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   settings.hidden = back.hidden = true;
   const menu = element('div', null, 'menu-settings');
   const {row: menuRow, input: menuSwitch} = switchRow('标签栏右键菜单', 'menu-setting-row');
-  const menuHint = element('p', '右键收纳会关闭本次已保存且可关闭的标签页。');
+  const menuHint = element('p', '从浏览器标签栏右键收纳当前窗口。');
   menuHint.id = 'tab-shelf-menu-hint';
   const menuStatus = element('span');
   menuStatus.id = 'tab-shelf-menu-status';
@@ -104,7 +116,8 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   const readMenuAgain = element('button', '重新读取菜单设置');
   menu.append(menuRow, menuHint, menuStatus, grantMenu, readMenuAgain);
   const {row: blankSetting, input: blankSwitch} = switchRow('右键收纳后打开空白标签页', 'blank-setting');
-  settings.append(menu, blankSetting);
+  const {row: autoCloseSetting, input: autoCloseSwitch} = switchRow('收纳后自动关闭标签页', 'blank-setting auto-close-setting');
+  settings.append(autoCloseSetting, menu, blankSetting);
   const status = element('p', null, 'status');
   status.setAttribute('role', 'status');
   const error = element('p', null, 'error');
@@ -129,14 +142,14 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
   root.append(app);
 
   let batches = [], menuEnabled = false, menuState = 'disabled', disposed = false;
-  let openBlankAfterMenu = true;
+  let openBlankAfterMenu = true, autoCloseAfterCollect = true;
   let loaded = false, busy = false, pendingRead = false, explicitRead = false, skipReadResult = false;
   let suspended = false, queued = false;
   let expanded = null, pageStart = 0, menuError = null, restoreReceiptId = null;
   let closeReceipt = null, recoverError = false;
   let changingMenu = false, checkingMenu = false, menuRevision = 0;
   let menuReadRequired = false;
-  let editing = null, renameDraft = '', statusTimer;
+  let editing = null, renameDraft = '', statusTimer, copying = false;
   const lifetime = new AbortController();
   const folderPayload = folder => ({batchId: folder.id, revision: folder.revision ?? null});
 
@@ -144,6 +157,19 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     clearTimeout(statusTimer);
     status.textContent = message;
     if (transient) statusTimer = setTimeout(() => { status.textContent = ''; }, 2400);
+  }
+
+  async function copyMarkdown(event, name, pages) {
+    if (!event.isTrusted || disposed || copying) return;
+    copying = true;
+    try {
+      await doc.defaultView.navigator.clipboard.writeText(folderMarkdown(name, pages));
+      if (!disposed) announce('已复制 ' + pages.length + ' 个网页的 Markdown。');
+    } catch {
+      if (!disposed) announce('复制失败，请再试一次。', false);
+    } finally {
+      copying = false;
+    }
   }
 
   function closeNeedsRead() {
@@ -156,13 +182,14 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     const blocked = !loaded || suspended;
     const awaitingCloseRead = closeNeedsRead();
     const controlsBlocked = busy || pendingRead || blocked;
-    const collectBlocked = busy || blocked || explicitRead;
+    const collectBlocked = busy || blocked || explicitRead || awaitingCloseRead;
     for (const button of collectButtons.values()) button.setAttribute('aria-disabled', String(collectBlocked));
     includeSwitch.disabled = collectBlocked;
     menuSwitch.setAttribute('aria-disabled', String(controlsBlocked || changingMenu || menuReadRequired || (!menuEnabled && awaitingCloseRead)));
     grantMenu.setAttribute('aria-disabled', String(controlsBlocked || changingMenu || menuReadRequired || awaitingCloseRead));
     readMenuAgain.setAttribute('aria-disabled', String(controlsBlocked || checkingMenu));
-    blankSwitch.disabled = controlsBlocked;
+    autoCloseSwitch.disabled = controlsBlocked;
+    blankSwitch.disabled = controlsBlocked || !autoCloseAfterCollect;
     refresh.disabled = busy || pendingRead;
     refresh.hidden = !recoverError && !awaitingCloseRead;
     settingsRecovery.hidden = settings.hidden || !awaitingCloseRead;
@@ -189,6 +216,8 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     if (closeReceipt?.unknown || closeReceipt?.status === 'pending') {
       details.push(element('p', closeReceipt.acknowledged ? '已核对，部分操作结果仍未确认。'
         : '操作结果尚未确认。请先核对浏览器窗口和标签页，再点「重新读取」。'));
+    } else if (closeReceipt?.pendingNotice) {
+      details.push(element('p', closeReceipt.pendingNotice));
     }
     receipt.hidden = details.length === 0;
     receiptText.replaceChildren(...details);
@@ -325,16 +354,19 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     const showFeedback = formFeedback(form, input);
     input.addEventListener('input', () => { renameDraft = input.value; });
     cancel.addEventListener('click', () => finishRename(folder.id));
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
       if (save.disabled) return;
-      void run(async () => {
+      let renamed = false;
+      await run(async () => {
         const result = await request('renameFolder', {...editing, name: input.value});
         if (disposed) return;
         batches = result.batches;
         finishRename(folder.id);
+        renamed = true;
         announce('名称已更新');
       }, {onError: showFeedback});
+      if (renamed && !disposed) focusFolder(folder.id, '.rename-folder');
     });
     return form;
   }
@@ -343,7 +375,7 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
     const atCapacity = batches.length >= RECENT_LIMIT;
     capacityHint.hidden = !atCapacity;
     capacityHint.textContent = !atCapacity ? '' : batches.some(folder => !Object.hasOwn(folder, 'name'))
-      ? '已达 ' + RECENT_LIMIT + ' 个目录。继续收纳会替换最早的未命名目录。'
+      ? '已达 ' + RECENT_LIMIT + ' 个目录。继续收纳会替换最早的自动命名目录。'
       : '已达 ' + RECENT_LIMIT + ' 个目录。请先整理现有目录。';
     if (expanded && !batches.some(folder => folder.id === expanded)) {
       expanded = null;
@@ -406,23 +438,28 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
         title.append(toggle, edit);
         info.append(title);
       }
-      info.append(meta);
+      meta.title = meta.textContent;
       summary.append(mark, info);
       if (!isEditing) {
         const chevron = element('span', null, 'chevron');
         chevron.append(icon('chevron'));
         summary.append(chevron);
       }
-      head.append(summary);
+      head.append(summary, meta);
       if (!isEditing) {
         const actions = element('div', null, 'folder-actions');
         if (opened) {
           const remove = writeButton(iconButton('delete', '删除目录', 'delete'));
           remove.addEventListener('click', () => void deleteFolder(folder, remove));
           actions.append(remove);
+          if (pages.length) {
+            const copy = iconButton('copy', '复制 Markdown', 'copy-markdown');
+            copy.addEventListener('click', event => void copyMarkdown(event, name, pages));
+            actions.append(copy);
+          }
         }
-        const open = writeButton(iconButton('open', '打开整个目录：' + name + '（' + pages.length + ' 个网页）', 'open-folder'));
-        open.title = pages.length ? '打开全部网页，完成后移除目录' : '空目录，没有可打开的网页';
+        const open = writeButton(iconButton('openTab', '打开整个目录：' + name + '（' + pages.length + ' 个网页）', 'open-folder'));
+        open.title = pages.length ? '打开整个目录 · ' + pages.length + ' 个网页，完成后移除目录' : '打开整个目录 · 空目录，没有可打开的网页';
         open.dataset.empty = String(!pages.length);
         open.addEventListener('click', () => void restorePages(folder, undefined));
         actions.append(open);
@@ -450,7 +487,7 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
           line.append(button);
           links.append(line);
         }
-        contents.append(links);
+        const tools = element('div', null, 'folder-tools');
         if (pages.length > PAGES_PER_VIEW) {
           const paging = element('div', null, 'folder-paging');
           const previous = element('button', '上一页');
@@ -466,8 +503,10 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
           }
           const range = element('span', (pageStart + 1) + '–' + pageEnd + ' / ' + pages.length);
           paging.append(previous, range, next);
-          contents.prepend(paging);
+          tools.append(paging);
         }
+        if (tools.childElementCount) contents.append(tools);
+        contents.append(links);
       } else if (opened) {
         contents.append(element('p', '此目录没有网页', 'folder-empty'));
       }
@@ -522,10 +561,10 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
       if (disposed || skipReadResult) return;
       const changed = !loaded || JSON.stringify(batches) !== JSON.stringify(result.batches);
       const receiptChanged = JSON.stringify(closeReceipt) !== JSON.stringify(result.closeReceipt ?? null);
-      const savedByMenu = result.closeReceipt;
-      const showMenuBatch = loaded && savedByMenu?.batchId && savedByMenu.saved > 0 &&
-        (savedByMenu.batchId !== closeReceipt?.batchId || !(closeReceipt?.saved > 0)) &&
-        result.batches.some(batch => batch.id === savedByMenu.batchId);
+      const savedByClose = result.closeReceipt;
+      const showCloseBatch = loaded && savedByClose?.batchId && savedByClose.saved > 0 &&
+        (savedByClose.batchId !== closeReceipt?.batchId || !(closeReceipt?.saved > 0)) &&
+        result.batches.some(batch => batch.id === savedByClose.batchId);
       if (!loaded) expanded = result.batches.toSorted((a, b) => b.at - a.at)[0]?.id ?? null;
       loaded = true;
       suspended = false;
@@ -535,14 +574,16 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
       if (!changingMenu && !menuReadRequired && menuReadRevision === menuRevision) menuEnabled = result.menuEnabled;
       openBlankAfterMenu = result.openBlankAfterMenu;
       blankSwitch.checked = openBlankAfterMenu;
+      autoCloseAfterCollect = result.autoCloseAfterCollect ?? true;
+      autoCloseSwitch.checked = autoCloseAfterCollect;
       if (explicit || result.menuError !== menuError) showError(result.menuError);
       menuError = result.menuError;
       if (result.restoreReceipt) {
         const {opened, total, id} = result.restoreReceipt;
         showRestoreReceipt(opened, total, id);
       }
-      if (showMenuBatch) {
-        setExpanded(savedByMenu.batchId);
+      if (showCloseBatch) {
+        setExpanded(savedByClose.batchId);
         main.scrollTop = 0;
       } else if (changed) renderList();
       if (receiptChanged) renderCloseReceipt();
@@ -633,11 +674,24 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
       const result = await request('collect', payload);
       if (disposed) return;
       batches = result.batches;
-      setExpanded(result.batchId);
-      main.scrollTop = 0;
-      announce('已收纳 ' + result.saved + ' 个网页 · ' + folderName(batches.find(folder => folder.id === result.batchId)) +
-        (result.skipped ? '，跳过 ' + result.skipped + ' 个标签页。' : ''), false);
-    }, {collecting: true});
+      if (result.closeReceipt) {
+        closeReceipt = result.closeReceipt;
+        renderCloseReceipt();
+      }
+      if (result.batchId) {
+        setExpanded(result.batchId);
+        main.scrollTop = 0;
+        const pendingHint = result.pendingNotice && !notify?.(result.pendingNotice) ? ' ' + result.pendingNotice : '';
+        announce('已收纳 ' + result.saved + ' 个网页 · ' + folderName(batches.find(folder => folder.id === result.batchId)) +
+          (result.closeReceipt ? '，已关闭 ' + result.closeReceipt.closed + ' 个标签页' : '') +
+          (result.skipped ? '，跳过 ' + result.skipped + ' 个标签页（无可收纳的网址或正在跳转）' : '') + '。' + pendingHint, false);
+      } else {
+        announce('', false);
+      }
+    }, {collecting: true, onError(message, code) {
+      showError(message);
+      if (code === 'E_TAB_SHELF_PENDING') notify?.(message);
+    }});
     if (!disposed && recoverError && headerActions.contains(root.activeElement ?? doc.activeElement)) refresh.focus();
   }
   settingsButton.addEventListener('click', () => showSettings(true));
@@ -689,6 +743,14 @@ export function mountTabShelf({root, request, requestMenuPermission, subscribe, 
       if (!disposed) announce('已保存设置。');
     } finally {
       blankSwitch.checked = openBlankAfterMenu;
+    }
+  }));
+  autoCloseSwitch.addEventListener('change', () => void run(async () => {
+    try {
+      ({autoCloseAfterCollect} = await request('setAutoCloseAfterCollect', {enabled: autoCloseSwitch.checked}));
+      if (!disposed) announce('已保存设置。');
+    } finally {
+      autoCloseSwitch.checked = autoCloseAfterCollect;
     }
   }));
   refresh.addEventListener('click', async () => {

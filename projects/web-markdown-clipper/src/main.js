@@ -19,6 +19,12 @@ if(formatSettings){
  });
 }
 const modes=Array.from(root.querySelectorAll('[data-clip-mode]'));
+const selectionButton=q('clip-selection'),quote=q('clip-quote'),linkButton=q('clip-make-link');
+const returnButton=q('clip-link-output');
+const isSelection=value=>value==='selection'||value==='quote';
+const tabFor=value=>value==='region'||isSelection(value)?'fragment':value;
+const activeTab=()=>modes.find(button=>button.dataset.clipMode===tabFor(mode));
+const conversationSummary=q('clip-conversation-summary');
 const help=q('clip-context-help');
 if(help){
  const home=q('clip-home');
@@ -38,34 +44,37 @@ if(help){
  root.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!help.open)return;
   event.preventDefault();event.stopPropagation();help.open=false;
-  const target=hasHeaderHelp()?modes.find(button=>button.dataset.clipMode===mode):help.querySelector('summary');
+  const target=hasHeaderHelp()?(activeTab()||returnButton):help.querySelector('summary');
   target?.focus();
  });
 }
-let mode=modes.find(button=>button.getAttribute?.('aria-pressed')==='true')?.dataset.clipMode||'region',version=0,draftRevision=0,pageEpoch=0,pageKey='',pageInfo=null;
+const initialTab=modes.find(button=>button.getAttribute('aria-pressed')==='true')?.dataset.clipMode||'fragment';
+let fragmentMode='region',mode=initialTab==='fragment'?'region':initialTab,returnMode=mode;
+let version=0,draftRevision=0,pageEpoch=0,pageKey='',pageInfo=null;
 let modeIntent=0,preferenceWrite=null,storedMode=null,preferenceUnknown=false;
 let sourceLoading=true,sourceEdited=false,sourceWriting=false,sourceQueued=null,sourceUnknown=false;
 let results=Object.create(null),drafts=Object.create(null),record=null,markdown='',exportBusy=false,extracting=false,saving=false;
-let activePickId=null,detachedRegionDraft=false;
+let activePickId=null,previousRegionPickId=null,detachedRegionDraft=false;
 const newPickId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,15);
+const regionFinished='点选完成，已保留追加的内容';
 function stopRegionPick(){
  const pickId=activePickId;activePickId=null;
+ previousRegionPickId=null;
  if(pickId)void request('clip.region.cancel',{pickId}).catch(()=>{});
 }
 const emptyHints=Object.freeze({
+ conversation:'提取的 ChatGPT 对话会显示在这里',
  article:'点击「提取当前文章」',
  selection:'请先在网页选中文字',
- quote:'先选择文字，再生成 Markdown 引用',
- link:'生成当前网页链接',region:'选中的网页内容会显示在这里'
+ quote:'请先在网页选中文字',
+ link:'当前网页链接',region:'选中的网页内容会显示在这里'
 });
-const actions=Object.freeze({article:'提取当前文章',selection:'提取选中文字',
- quote:'生成引用',link:'生成链接',region:'点选网页区域'});
+const actions=Object.freeze({conversation:'提取当前对话',article:'提取当前文章',fragment:'点选网页区域'});
 const helpHints=Object.freeze({
+ conversation:'在 ChatGPT 中向上滚动，等需要的消息加载后，点击「提取当前对话」。切换到 Markdown 可编辑。',
  article:'在要剪藏的网页点击「提取当前文章」，将文章正文转换为 Markdown。',
- selection:'先在网页选中文字，再点击「提取选中文字」。也可在网页右键选择「保存选中内容到我的摘录」。',
- quote:'先在网页选中文字，再点击「生成引用」，为所选内容加上引用格式。',
- link:'点击「生成链接」，将当前页面的标题和地址组合成 Markdown 链接。',
- region:'点击「点选网页区域」后，在网页移动鼠标高亮内容，点击正文替换；点击左侧「＋ 追加」可连续剪藏；↑/↓ 调整范围，Esc 结束。'
+ link:'网页链接由标题和地址组成。点击「返回剪藏」可回到原草稿。',
+ fragment:'首次点正文完成点选；已有草稿时会替换。点左侧「＋ 追加」连续剪藏，再点正文追加最后一段并完成。网页内用 ←/→ 切换区域，↑/↓ 调整范围，Shift+Enter 追加，Enter 完成。Esc 保留已追加内容。也可直接提取网页上选中的文字，按需开启引用格式。网页右键菜单也能保存选中内容。'
 });
 const say=(value,error=false)=>{state.textContent=String(value);state.dataset.error=String(error);};
 const setExportBusy=busy=>{exportBusy=busy;updateExportButtons();};
@@ -99,12 +108,13 @@ function previewUrl(value,image=false){
  }catch{return null;}
 }
 function previewInline(text,parent){
- const tokens=/(!?\[[^\]\n]{0,160}\]\([^\)\n]{1,2048}\)|\x60[^\x60\n]*\x60|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
+ const tokens=/(\\[\\*_[\]\x60<>]|!?\[[^\]\n]{0,160}\]\([^\)\n]{1,2048}\)|\x60[^\x60\n]*\x60|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
  let last=0,match;
  while((match=tokens.exec(text))){
   if(match.index>last)parent.append(previewNode('span',text.slice(last,match.index)));
   const token=match[0];
-  if(token.startsWith('[')||token.startsWith('![')){
+  if(token.startsWith('\\'))parent.append(previewNode('span',token.slice(1)));
+  else if(token.startsWith('[')||token.startsWith('![')){
    const link=token.match(/^(!?)\[([^\]]*)\]\(([^)]+)\)$/);
    const href=link&&previewUrl(link[3],link[1]==='!');
    if(!href)parent.append(previewNode('span',token));
@@ -187,25 +197,60 @@ function updateExportButtons(){
  includeSource.disabled=sourceStyle.disabled=saving||exportBusy;
  if(saving&&formatSettings)formatSettings.open=false;
 }
+function conversationFeedback({rounds,messages,warning}){
+ const count=rounds?rounds+' 轮，共 ':'';
+ return '已提取 '+count+messages+' 条消息'+(warning?'。'+warning:'');
+}
 function updateFetchButton(){
  const button=q('clip-fetch');
  const isRegion=mode==='region';
- const label=isRegion?(extracting?'取消点选':results.region?'重新选择区域':'点选网页区域'):actions[mode];
+ const textSelected=isSelection(mode);
+ const tab=tabFor(mode);
+ const linkOnly=mode==='link';
+ selectionButton.hidden=tab!=='fragment';
+ selectionButton.disabled=saving||extracting;
+ selectionButton.className=textSelected?'primary':'clip-outline';
+ selectionButton.textContent=isRegion&&results.selection?'查看选文草稿':'提取选中文字';
+ q('clip-quote-option').hidden=!textSelected||!record;
+ quote.disabled=saving||extracting;
+ linkButton.disabled=saving;
+ returnButton.disabled=saving;
+ const isConversation=mode==='conversation';
+ const summary=isConversation&&record?.conversation;
+ q('clip-conversation-hint').hidden=!isConversation;
+ conversationSummary.hidden=!summary;
+ conversationSummary.textContent=summary?conversationFeedback(summary):'';
+ button.hidden=linkOnly;
+ button.className=textSelected?'clip-outline clip-fetch':'primary clip-fetch';
+ let label=actions[tab]||'';
+ if(textSelected&&results.region)label='查看区域草稿';
+ if(isRegion&&results.region)label='重新选择区域';
+ if(isRegion&&extracting)label=previousRegionPickId?'完成点选':'取消点选';
+ if(isConversation&&extracting)label='取消提取';
  button.textContent=label;button.setAttribute('aria-label',label);
- button.disabled=saving||(extracting&&!isRegion);
- q('clip-region-instructions').hidden=!isRegion;
- if(isRegion)button.setAttribute('aria-describedby','clip-region-instructions');
+ button.disabled=saving||(extracting&&!isRegion&&!isConversation);
+ const regionInstructions=q('clip-region-instructions');
+ regionInstructions.hidden=!isRegion;
+ q('clip-region-keys').hidden=!isRegion||!extracting;
+ if(isRegion){
+  q('clip-region-action-hint').textContent=previousRegionPickId
+   ?'点正文追加并完成，点「＋ 追加」继续，Esc 保留。'
+   :results.region?'点正文替换草稿，点「＋ 追加」可连续剪藏。':'点正文完成点选，点「＋ 追加」可连续剪藏。';
+  button.setAttribute('aria-describedby','clip-region-instructions');
+ }
+ else if(isConversation)button.setAttribute('aria-describedby','clip-conversation-hint');
  else button.removeAttribute('aria-describedby');
  for(const item of modes){
-  item.setAttribute('aria-pressed',String(item.dataset.clipMode===mode));
+  item.setAttribute('aria-pressed',String(item.dataset.clipMode===tab));
   item.disabled=saving;
  }
- const linkOnly=mode==='link';
  q('clip-source-options').hidden=linkOnly;
- q('clip-link-output').hidden=!linkOnly;
+ linkButton.hidden=linkOnly;
+ if(!linkOnly&&document.activeElement===returnButton)activeTab()?.focus();
+ returnButton.hidden=!linkOnly;
  if(linkOnly&&formatSettings)formatSettings.open=false;
  const hint=q('clip-selection-hint');
- if(hint)hint.textContent=helpHints[mode];
+ if(hint)hint.textContent=helpHints[tab];
 }
 function onSaveBusyChange(busy){
  saving=Boolean(busy);updateFetchButton();updateExportButtons();
@@ -215,7 +260,7 @@ function cacheFor(target){
  if(target==='quote'&&results.selection)return results.quote=results.selection;
  if(target==='selection'&&results.quote)return results.selection=results.quote;
  if(target==='link'){
-  const base=results.article||results.selection||results.quote||(!detachedRegionDraft&&results.region);
+  const base=results.article||results.selection||results.quote||results.conversation||(!detachedRegionDraft&&results.region);
   if(base)return results.link={...base,markdown:'['+escapeLabel(base.title)+']('+base.source+')\n',
     mode:'clip.link'};
  }
@@ -298,6 +343,7 @@ function metaParts(raw,format,target=mode){
  detachedRegionDraft=Boolean(region);
  if(region)results.region=region;
  if(regionDraft)drafts.region=regionDraft;
+ if(mode==='link')mode=returnMode;
  extracting=false;refresh();say(region?'网页已变化，已保留上一页的区域草稿':text);
 }
 async function rememberMode(next){
@@ -327,25 +373,51 @@ async function rememberMode(next){
   report(preferenceUnknown?'剪藏范围保存结果未知；再次点选时会先核对。':'未能保存剪藏范围；可再点选当前范围重试。');
  }finally{if(preferenceWrite===write)preferenceWrite=null;}
 }
-function selectMode(next){
-  if(saving||!Object.hasOwn(actions,next))return;
-  modeIntent++;
-  void rememberMode(next);
-  if(next===mode)return;
-  stopRegionPick();
- mode=next;version++;extracting=false;refresh();
- say(record?'已恢复本页'+(next==='link'?'链接':next==='quote'?'引用':next==='selection'?'选区':next==='region'?'区域':'文章')+' Markdown':emptyHints[next]);
+function showMode(next){
+ mode=next;
+ if(tabFor(mode)==='fragment')fragmentMode=mode;
+ if(isSelection(mode))quote.checked=mode==='quote';
+ refresh();
+ if(mode==='conversation'||isSelection(mode))return say('');
+ if(mode==='link')return say(record?'已生成网页链接':'');
+ say(record?'已恢复本页'+activeTab().textContent+' Markdown':'');
 }
-modes.forEach(button=>button.addEventListener('click',()=>selectMode(button.dataset.clipMode)));
+function selectMode(next,{remember=true}={}){
+ if(saving||!Object.hasOwn(emptyHints,next))return;
+ modeIntent++;
+ if(remember)void rememberMode(next);
+ if(next===mode)return;
+ stopRegionPick();
+ version++;extracting=false;showMode(next);
+}
+for(const button of modes){
+ const tab=button.dataset.clipMode;
+ button.title=button.textContent;
+ button.addEventListener('click',()=>selectMode(tab==='fragment'?fragmentMode:tab));
+}
+quote.addEventListener('change',()=>{
+ if(isSelection(mode)&&!extracting)selectMode(quote.checked?'quote':'selection');
+});
+linkButton.addEventListener('click',()=>{
+ if(saving||mode==='link')return;
+ returnMode=mode;
+ selectMode('link',{remember:false});
+ returnButton.focus();
+ if(!record)return extract();
+});
+returnButton.addEventListener('click',()=>{
+ if(saving||mode!=='link')return;
+ selectMode(returnMode,{remember:false});
+});
  async function restoreMode(){
   const ticket=version,intent=modeIntent;
   try{
    const result=await request('clipNotes.getPreference');
-   if(ticket===version&&intent===modeIntent&&!saving&&Object.hasOwn(actions,result?.mode)){
+   if(ticket===version&&intent===modeIntent&&!saving&&Object.hasOwn(emptyHints,result?.mode)){
     storedMode=result.mode;
-    mode=result.mode;refresh();say(record?'已恢复本页 Markdown':emptyHints[mode]);
+    showMode(result.mode==='link'?'region':result.mode);
    }
-  }catch{/* Default to the first (region) tab when preferences are unavailable. */}
+  }catch{/* Default to region picking in the fragment tab when preferences are unavailable. */}
  }
 function showSourceError(message){
  q('clip-source-message').textContent=message;
@@ -390,26 +462,40 @@ function changeSourceOptions(){
 includeSource.addEventListener('change',changeSourceOptions);
 sourceStyle.addEventListener('change',changeSourceOptions);
 q('clip-retry-source').addEventListener('click',rememberSourceOptions);
-function cancelRegionSelection(){
- version++;stopRegionPick();extracting=false;refresh();say('已取消区域点选');
+function cancelExtraction(){
+ const message=mode==='region'?(previousRegionPickId?regionFinished:'已取消区域点选'):'已取消对话提取';
+ version++;stopRegionPick();extracting=false;refresh();
+ say(message);
 }
 root.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&mode==='region'&&extracting){
-  event.preventDefault();cancelRegionSelection();
+ if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing&&extracting&&(mode==='region'||mode==='conversation')){
+  event.preventDefault();cancelExtraction();
  }
 });
-q('clip-fetch').addEventListener('click',async()=>{
+function captureFragment(next){
  if(saving)return;
- if(mode==='region'&&extracting){cancelRegionSelection();return;}
+ if(mode!==next){
+  selectMode(next);
+  // Return to a previous draft before allowing a new read to replace it.
+  if(record)return;
+ }
+ return extract();
+}
+q('clip-fetch').addEventListener('click',()=>isSelection(mode)?captureFragment('region'):extract());
+selectionButton.addEventListener('click',()=>{
+ if(tabFor(mode)==='fragment'&&!extracting)return captureFragment(quote.checked?'quote':'selection');
+});
+async function extract(){
+ if(saving)return;
+ if(extracting&&(mode==='region'||mode==='conversation')){cancelExtraction();return;}
  const token=++version,selectedMode=mode;
  const region=selectedMode==='region';
- const operation=region?'clip.region':selectedMode==='article'?'clip.article':selectedMode==='link'?'clip.link':'clip.selection';
- let previousPickId=null;
- extracting=true;refresh();say(region
-  ?'点击正文替换 · 点击左侧「＋ 追加」连续剪藏 · Esc 结束'
-  :'正在读取授权网页…');
+ const conversation=selectedMode==='conversation';
+ const operation=selectedMode==='quote'?'clip.selection':'clip.'+selectedMode;
+ extracting=true;refresh();say(region?'正在点选网页区域':'正在读取授权网页…');
  try{
   do{
+   const previousPickId=previousRegionPickId;
    const pickId=region?newPickId():null;
    activePickId=pickId;
    const result=await request(operation,region?{pickId,...(previousPickId?{previousPickId}:{})}:{});
@@ -420,9 +506,16 @@ q('clip-fetch').addEventListener('click',async()=>{
       (result.mode&&result.mode!==operation))
     throw Error('剪藏结果无效');
    if(pageKey&&pageKey!==source)throw Error('网页已变化，请重新剪藏');
+   if(conversation){
+    const info=result.conversation;
+    if(result.mode!==operation||info?.scope!=='all'||!Number.isSafeInteger(info.rounds)||info.rounds<0||
+       !Number.isSafeInteger(info.messages)||info.messages<1||info.rounds>info.messages||typeof info.warning!=='string')
+     throw Error('无法核对提取结果，请刷新 ChatGPT 页面后重试');
+   }
    if(region&&exceedsMarkdownLimit(result.markdown))
     throw Error('所选区域超过单条摘录限制，请选择较小范围；内容未截断');
-   const appendMode=region&&result.append===true;
+   const keepPicking=region&&result.append===true;
+   const appendMode=keepPicking||Boolean(previousPickId);
    if(appendMode&&detachedRegionDraft)
     throw Error('已保留上一网页的草稿。要剪藏当前网页，请重新点选并点击正文替换。');
    const previous=appendMode?results.region:null;
@@ -435,32 +528,39 @@ q('clip-fetch').addEventListener('click',async()=>{
     raw={...previous,markdown:joinMarkdown(body,result.markdown),streaming:previous.streaming===true||result.streaming===true};
     if(draft)nextDraft={...draft,text:head+raw.markdown+tail};
    }
-   if(region&&exceedsMarkdownLimit(nextDraft?.text??composeMarkdown(raw,sourceFormat(),'region')))
+   if((region||conversation)&&exceedsMarkdownLimit(nextDraft?.text??composeMarkdown(raw)))
     throw Error((previous?'追加后':'完整 Markdown')+'超过 160,000 字节，已保留原内容，请缩小范围');
    pageKey=source;
    if(selectedMode==='link')raw.markdown='['+escapeLabel(raw.title)+']('+source+')\n';
    results[selectedMode]=raw;
    if(region)detachedRegionDraft=false;
    if(nextDraft)drafts[selectedMode]=nextDraft;else delete drafts[selectedMode];
-   if(selectedMode==='selection'||selectedMode==='quote'){
+   if(isSelection(selectedMode)){
     const companion=selectedMode==='selection'?'quote':'selection';
     if(!drafts[companion])results[companion]=raw;
    }
-   previousPickId=appendMode?pickId:null;
-   extracting=appendMode;refresh();
-   say(region
-    ?(appendMode?'已追加。可继续点选或按 Esc 结束'+(result.streaming?'（本次内容仍在生成）':''):
+   previousRegionPickId=keepPicking?pickId:null;
+   extracting=keepPicking;refresh();
+   if(conversation)say('');
+   else if(selectedMode==='link')say('已生成网页链接');
+   else say(region
+    ?(appendMode?(keepPicking?'已追加到草稿':'已追加最后一段，点选完成')+(raw.streaming?'（含生成中的内容）':''):
       result.streaming?'已提取正在生成的回答快照，内容可能未完整生成；可稍后重新选择':
       '已提取所选区域当前已加载的 Markdown（DOM 快照；虚拟化未加载内容不在其中）')
     :'已提取完整 Markdown，可保存到「我的摘录」、复制或下载');
-  }while(previousPickId);
+  }while(previousRegionPickId);
  }catch(error){
   if(token!==version)return;
-  activePickId=null;extracting=false;refresh();
   const message=error?.message||'剪藏失败';
-  say(message,message!=='已取消区域点选');
+  const cancelled=region&&message==='已取消区域点选';
+  const finished=cancelled&&previousRegionPickId;
+  previousRegionPickId=null;
+  activePickId=null;extracting=false;
+  if(selectedMode==='link')mode=returnMode;
+  refresh();
+  say(finished?regionFinished:message,!cancelled);
  }
-});
+}
 q('clip-show-source').addEventListener('click',()=>{
  input.hidden=false;display.hidden=true;
  q('clip-show-source').setAttribute('aria-pressed','true');
@@ -475,7 +575,7 @@ q('clip-show-preview').addEventListener('click',()=>{
 q('clip-copy').addEventListener('click',async()=>{
  if(sourceLoading||exportBusy||saving||extracting)return;
   if(!markdown.trim())return say('请先剪藏',true);
- if(mode==='region'&&exceedsMarkdownLimit(markdown))return say('完整 Markdown 超过 160,000 字节，请缩减草稿后复制',true);
+ if((mode==='region'||mode==='conversation')&&exceedsMarkdownLimit(markdown))return say('完整 Markdown 超过 160,000 字节，请缩减草稿后复制',true);
  const ticket=version,revision=draftRevision,content=markdown;
  const current=()=>ticket===version&&revision===draftRevision&&content===markdown;
  setExportBusy(true);
@@ -497,7 +597,7 @@ q('clip-copy').addEventListener('click',async()=>{
 q('clip-download').addEventListener('click',async()=>{
  if(sourceLoading||exportBusy||saving||extracting)return;
   if(!markdown.trim())return say('请先剪藏',true);
- if(mode==='region'&&exceedsMarkdownLimit(markdown))return say('完整 Markdown 超过 160,000 字节，请缩减草稿后下载',true);
+ if((mode==='region'||mode==='conversation')&&exceedsMarkdownLimit(markdown))return say('完整 Markdown 超过 160,000 字节，请缩减草稿后下载',true);
  const ticket=version,revision=draftRevision,content=markdown;
  setExportBusy(true);
  const filename=(clean(record?.title).replace(/[\/\\:*?"<>|]/g,'-').replace(/^\.+/,'').trim().slice(0,60)||'web-clip')+'.md';
@@ -540,13 +640,13 @@ async function receiveRightClick(){
   if(!source||(pageKey&&pageKey!==source))return;
   const host=new URL(source).hostname;
   pageKey=source;
-  version++;modeIntent++;mode='selection';extracting=false;
+  version++;modeIntent++;extracting=false;
    delete drafts.selection;
   const rich=typeof launch.selectionMarkdown==='string'&&launch.selectionMarkdown.trim();
   const raw={markdown:rich?launch.selectionMarkdown:launch.selection,title:host,site:host,source,
    capturedAt:new Date().toISOString(),mode:'clip.selection'};
   results.selection=raw;if(!drafts.quote)results.quote=raw;
-  refresh();
+  showMode('selection');
   say(rich?'已载入右键选区及格式，点击「保存摘录」即可保存。':
    '已载入右键文字（未取得格式，可尝试「提取选中文字」），点击「保存摘录」即可保存。');
  }catch{/* Ordinary opening has no trusted right-click launch ticket. */}

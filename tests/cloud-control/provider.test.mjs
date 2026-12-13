@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {WebSocket} from 'ws';
+import {openPostgresLedger} from '../../scripts/cloud-control/postgres-ledger.mjs';
 import {openProvider} from '../../scripts/cloud-control/provider.mjs';
 const pkg=JSON.parse(await readFile(new URL('../../examples/tasks/form-fill.v1.opendesk-task.json',import.meta.url),'utf8'));
 test('real HTTP/native WebSocket provider: durable claim, empty retry, permit response loss, restart and receipt identity',async()=>{
@@ -174,6 +175,136 @@ test('renew commits assignment/current permit together while admission keeps the
   now=renew.leaseUntil+1;await assert.rejects(h.post('/v1/renew',{assignmentId:a.assignmentId,permitId:issued.permitId}),{code:'E_LEASE'});
   // A completed result remains receiptable after expiry; this is not another admission.
   await h.post('/v1/receipt',{assignmentId:a.assignmentId,receiptKey:ref.resultId,runRef:ref,result:{state:'completed',retirementState:'released'}});
+});
+
+for(const protocol of [1,2]){
+  test('C04 protocol '+protocol+': an unadmitted assignment stays bound without authoritative closure',async t=>{
+    let now=1000;
+    const h=await fixture(t,{clock:()=>now});
+    await h.pair();
+    await h.connect();
+    const grantId=randomUUID(),control=protocol===2?{controlProtocol:2}:{};
+    await h.post('/v1/capabilities',{tasks,grantId,...control});
+    const seed={requestKey:randomUUID(),params:{},...control,
+      target:{mode:'owned',url:'http://127.0.0.1:43111/demo-form.html'}};
+    const job=await h.post('/admin/seed',seed,h.admin.adminToken);
+    const claim={claimId:randomUUID(),tasks,grantId};
+    const {assignment}=await h.post('/v1/claim',claim);
+    assert.equal(assignment.jobId,job.jobId);
+    assert.equal(assignment.attemptEpoch,1);
+    assert.equal(assignment.controlProtocol,control.controlProtocol);
+    const original=(await h.disk()).jobs[job.jobId];
+    assert.equal(original.state,'assigned');
+    assert.equal(original.permit,undefined);
+    assert.equal(original.runRef,undefined);
+    const freshClaim=()=>h.post('/v1/claim',{...claim,claimId:randomUUID()});
+    await assert.rejects(h.post('/v1/claim',{...claim,claimId:randomUUID(),
+      previousAssignmentId:assignment.assignmentId,notStarted:true,closed:true}),{code:'E_SCHEMA'});
+    await h.restart();
+    await h.connect();
+    assert.deepEqual(await freshClaim(),{assignment:null});
+    const close=()=>h.post('/admin/close-attempt',{binding:bindingFor(assignment),grantId},h.admin.adminToken);
+    now=assignment.leaseUntil+1;
+    await assert.rejects(close(),{code:'E_LEASE'});
+    assert.deepEqual(await freshClaim(),{assignment:null});
+    assert.deepEqual((await h.disk()).jobs[job.jobId],original);
+    await h.post('/v1/cancel',{assignmentId:assignment.assignmentId,binding:bindingFor(assignment)});
+    now=assignment.leaseUntil-1;
+    await assert.rejects(close());
+    assert.deepEqual(await h.post('/admin/seed',seed,h.admin.adminToken),job);
+    assert.deepEqual(await freshClaim(),{assignment:null});
+    const saved=await h.disk();
+    assert.deepEqual(saved.jobs,{[job.jobId]:{...original,cancelled:true,cancelledAt:assignment.leaseUntil+1}});
+    assert.ok(Object.values(saved.requests).some(r=>r.answer?.assignment?.claimId===claim.claimId));
+    t.diagnostic(JSON.stringify({protocol,...bindingFor(assignment),state:saved.jobs[job.jobId].state,
+      cancelled:saved.jobs[job.jobId].cancelled,assignments:Object.keys(saved.jobs).length,
+      permits:Object.values(saved.jobs).filter(j=>j.permit).length}));
+  });
+}
+
+test('C04 closure survives restart and only one fresh claim can consume it',async t=>{
+  const h=await fixture(t);
+  await h.pair();await h.connect();
+  const grantId=randomUUID();
+  await h.post('/v1/capabilities',{tasks,grantId,controlProtocol:2});
+  const {jobId}=await h.post('/admin/seed',{requestKey:randomUUID(),controlProtocol:2,params:{},
+    target:{mode:'owned',url:'http://127.0.0.1:43111/demo-form.html'}},h.admin.adminToken);
+  const claim={claimId:randomUUID(),tasks,grantId};
+  const {assignment}=await h.post('/v1/claim',claim);
+  const binding=bindingFor(assignment);
+  const fresh=()=>h.post('/v1/claim',{...claim,claimId:randomUUID(),advanceFrom:assignment.assignmentId});
+  await assert.rejects(fresh(),{code:'E_ATTEMPT'});
+  const initial=await h.disk();
+  const close=()=>h.post('/admin/close-attempt',{binding,grantId},h.admin.adminToken);
+  await close();
+  const closed=await h.disk();
+  await h.restart();await h.connect();
+  await assert.rejects(h.post('/v1/claim',claim),{code:'E_ATTEMPT'});
+  const results=await Promise.allSettled([fresh(),fresh()]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(results.find(r=>r.status==='rejected').reason.code,'E_ASSIGNMENT');
+  await assert.rejects(close(),{code:'E_ASSIGNMENT'});
+  const advanced=await h.disk();
+  assert.equal(advanced.jobs[jobId].attemptEpoch,2);
+  for(const [key,row] of Object.entries(closed.requests))assert.deepEqual(advanced.requests[key],row);
+
+  // Drive the real adapter with snapshots from this Provider. No database I/O.
+  const statements=[];
+  let snapshot=initial;
+  const client={release(){},async query(sql){
+    statements.push(sql);
+    if(sql.startsWith('SELECT metadata'))return {rows:[{metadata:{version:1,providerId:snapshot.providerId}}]};
+    const table=sql.match(/^SELECT key, body FROM opendesk_cc_(\w+)/)?.[1];
+    const {assignment:slot,...job}=snapshot.jobs[jobId];
+    const tables={jobs:{[jobId]:job},assignments:{[jobId]:slot},requests:snapshot.requests};
+    return {rows:Object.entries(tables[table]??{}).map(([key,body])=>({key,body:structuredClone(body)}))};
+  }};
+  const ledger=await openPostgresLedger({pool:{connect:async()=>client},ledgerId:'fixture'});
+  const rotate=state=>{state.jobs=advanced.jobs;state.requests=advanced.requests;};
+  await assert.rejects(ledger.transaction(rotate,{event:{kind:'/v1/claim'}}),{code:'E_ATTEMPT'});
+  await ledger.transaction(state=>{state.requests=closed.requests;},{event:{kind:'/admin/close-attempt'}});
+  snapshot=closed;
+  await assert.rejects(ledger.transaction(rotate),{code:'E_ASSIGNMENT_IMMUTABLE'});
+  await ledger.transaction(rotate,{event:{kind:'/v1/claim'}});
+  assert.equal(statements.filter(sql=>sql.startsWith('UPDATE opendesk_cc_assignments SET body')).length,1);
+  assert.ok(!statements.some(sql=>sql.includes('SET dispatch_slot = NULL')));
+  assert.equal(statements.at(-1),'COMMIT');
+  await ledger.close();
+});
+
+test('C04 third attempt requires intact closure history and current authorization after restart',async t=>{
+  const h=await fixture(t);
+  await h.pair();await h.connect();
+  const grantId=randomUUID();
+  await h.post('/v1/capabilities',{tasks,grantId,controlProtocol:2});
+  const {jobId}=await h.post('/admin/seed',{requestKey:randomUUID(),controlProtocol:2,params:{},
+    target:{mode:'owned',url:'http://127.0.0.1:43111/demo-form.html'}},h.admin.adminToken);
+  const claim=async previous=>(await h.post('/v1/claim',{tasks,grantId,claimId:randomUUID(),
+    ...(previous?{advanceFrom:previous.assignmentId}:{})})).assignment;
+  const close=a=>h.post('/admin/close-attempt',{binding:bindingFor(a),grantId},h.admin.adminToken);
+  const first=await claim();
+  await close(first);
+  const second=await claim(first);
+  await close(second);
+  const third=await claim(second);
+  assert.equal(third.attemptEpoch,3);
+  const saved=await h.disk();
+  const admit=()=>h.post('/v1/admission',{binding:bindingFor(third),assignmentId:third.assignmentId,
+    runRef:{...runRefFor(third),grantId}});
+  for(const change of [
+    state=>{delete state.requests['closed:'+first.assignmentId];},
+    state=>{state.requests['closed:'+second.assignmentId].answer.claimDigest='changed';},
+    state=>{state.requests['admission:'+first.assignmentId]={digest:'unknown',answer:{}};}
+  ]){
+    const damaged=structuredClone(saved);change(damaged);await h.restart(damaged);
+    await assert.rejects(admit(),{code:'E_ATTEMPT'});
+    assert.equal((await h.disk()).jobs[jobId].permit,undefined);
+  }
+  await h.restart(saved);
+  await h.post('/v1/capabilities',{tasks:[],grantId,controlProtocol:2});
+  await assert.rejects(admit(),{code:'E_CONTROL_GENERATION'});
+  await h.restart(saved);
+  assert.equal((await admit()).attemptEpoch,3);
 });
 
 test('Provider cancels exactly one assignment and preserves next authorized Job',async t=>{

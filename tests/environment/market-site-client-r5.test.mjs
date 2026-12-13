@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,webcrypto} from 'node:crypto';
 import {readMarketInstallStatus} from '../../src/marketplace/status.js';
 import {MARKET_OPERATIONS_STORE} from '../../src/ui/sidebar-tools/installation.js';
 const script=await readFile('src/market-site/client.js','utf8');
@@ -14,15 +14,16 @@ const runnable=script.replace(
   'const vipActivationLanding=()=>null;const vipResumeProof=async()=>null;');
 const templates=await readFile('src/market-site/templates.mjs','utf8');
 const protocol='opendesk.market.intent.v1',origin='http://127.0.0.1:43132';
-const config={schema:'opendesk.market.channel.v1',protocol,enabled:true,extensionId:'a'.repeat(32),origin};
+const config={schema:'opendesk.market.channel.v1',mode:'development',protocol,enabled:true,extensionId:'a'.repeat(32),origin};
 const app={kind:'app',marketId:'opendesk/markdown-workbench',version:'1.0.1'};
 const key=subject=>'opendesk.market.intent:'+JSON.stringify(subject);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const current=(state='not-installed',extra={})=>({currentInstallation:state,
   installedVersion:state==='not-installed'?null:state==='installed'?app.version:'1.0.0',
   enabled:state==='not-installed'?null:true,...extra});
-function client({receiver=true,configuration=config,fetchError=null,subjects=[app],storage=new Map()}={}){
-  const nodes=new Map(),sent=[],posted=[],timers=new Map(),listeners=new Map();let sequence=0,time=1000000;
+function client({receiver=true,configuration=config,fetchError=null,subjects=[app],storage=new Map(),
+  pageOrigin=origin,pageCrypto={randomUUID},quickInstall=null,reviewPermissions='',fallbackOrigin=null}={}){
+  const nodes=new Map(),sent=[],posted=[],timers=new Map(),listeners=new Map(),navigations=[];let sequence=0,time=1000000;
   function node(){return {textContent:'',disabled:false,hidden:false,dataset:{},listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}};}
   for(const name of ['#connection-state','#connect-button','#handoff-state','#handoff-details','#handoff-code'])nodes.set(name,node());
   const controls=subjects.map(subject=>{
@@ -32,13 +33,24 @@ function client({receiver=true,configuration=config,fetchError=null,subjects=[ap
     return {button,status,back};
   });
   nodes.set('#open-review',controls[0].button);
+  const reviewControls=node(),quickLink=node(),quickStatus=node(),checkQuick=node(),openQuick=node();
+  const detailLink={dataset:{sha256:'a'.repeat(64),reviewPermissions},querySelector:selector=>({
+    '[data-quick-install]':quickLink,'[data-market-link-status]':quickStatus,
+    '[data-check-quick-install]':checkQuick,'[data-open-quick-install]':openQuick})[selector]||null};
+  nodes.set('[data-install-review-controls]',reviewControls);
+  if(fallbackOrigin)nodes.set('meta[name="opendesk-dev-market-fallback"]',{content:fallbackOrigin});
+  checkQuick.hidden=true;
+  openQuick.hidden=true;
   const window={addEventListener(name,fn){if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(fn);},
     postMessage(...args){posted.push(args);}};
   const chrome={runtime:{...(receiver?{sendMessage(id,message,callback){sent.push({id,message,callback});}}:{})}};
   runInNewContext(runnable,{document:{querySelector:selector=>nodes.get(selector)||null,
-    querySelectorAll:selector=>selector==='[data-open-review]'?controls.map(row=>row.button):[]},chrome,window,
+    querySelectorAll:selector=>selector==='[data-open-review]'?controls.map(row=>row.button):
+      selector==='[data-market-link]'&&quickInstall!==null?[detailLink]:[]},chrome,window,
     addEventListener:window.addEventListener,
-    fetch:async()=>{if(fetchError)throw fetchError;return {ok:true,json:async()=>configuration};},location:{origin},crypto:{randomUUID},
+    fetch:async()=>{if(fetchError)throw fetchError;return {ok:true,json:async()=>configuration};},
+    location:{origin:pageOrigin,pathname:'/apps/'+app.marketId+'/versions/'+app.version+'/',search:quickInstall||'',hash:'',
+      replace:url=>navigations.push(url)},crypto:pageCrypto,
     sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     setTimeout:(fn,delay)=>{const id=++sequence;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),URL,JSON,
     Date:class extends Date{static now(){return time;}}},
@@ -51,12 +63,21 @@ function client({receiver=true,configuration=config,fetchError=null,subjects=[ap
     ...({PROBE:{status:'CONNECTED'},
       GET_INSTALL_STATUS:{status:'INSTALL_STATUS',intentId:request.message.intentId,installation:'unknown',progress:null,...current()},
       OPEN_INSTALL_REVIEW:{status:'REVIEW_OPENED',intentId:request.message.intentId}}[request.message.action]),...extra});
-  return {nodes,sent,posted,timers,listeners,storage,controls,answer,reply,
+  return {nodes,sent,posted,timers,listeners,storage,controls,answer,reply,reviewControls,quickLink,quickStatus,checkQuick,openQuick,navigations,
     advance:milliseconds=>time+=milliseconds,
     act:(index=0)=>controls[index].button.listeners.click(),back:(index=0)=>controls[index].back.listeners.click(),
     emit:name=>Promise.all([...(listeners.get(name)||[])].map(fn=>fn())),
     expire(){for(const [id,timer] of [...timers]){timers.delete(id);timer.fn();}}};
 }
+test('a private HTTP page can request review without the secure-context randomUUID API',async()=>{
+  const pageOrigin='http://192.168.28.244:43134';
+  const h=client({pageOrigin,configuration:{...config,origin:pageOrigin},
+    pageCrypto:{getRandomValues:bytes=>webcrypto.getRandomValues(bytes)}});
+  await ready(h);
+  const request=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
+  assert.match(request.message.intentId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(JSON.parse(h.storage.get(key(app))).id,request.message.intentId);
+});
 async function ready(h){
   // Complete connection probes and original transaction receipt recovery only.
   for(let turn=0;turn<64;turn++){
@@ -208,11 +229,40 @@ test('missing receiver and channel errors never claim installation or send fallb
   const absent=client({receiver:false});await tick();await absent.act();
   assert.match(absent.controls[0].status.textContent,/OpenDesk Browser.*扩展/);assert.equal(absent.sent.length,0);
   assert.match(absent.controls[0].status.textContent,/Chrome|浏览器/);
+  assert.equal(absent.storage.has(key(app)),false);
+  assert.equal(absent.controls[0].button.textContent,'安装到浏览器');
   for(const options of [{fetchError:new TypeError('Failed to fetch')},{configuration:null},
     {configuration:{...config,origin:'http://127.0.0.1:43133'}},{configuration:{...config,enabled:false}}]){
     const h=client(options);await tick();await h.act();assert.equal(h.sent.length,0);assert.equal(h.posted.length,0);
     assert.equal(h.controls[0].status.dataset.state,'error');assert.doesNotMatch(h.controls[0].status.textContent,/TypeError|SyntaxError/);
   }
+});
+test('a definite missing receiver allows a new click after the browser pairing is restored',async()=>{
+  const pageOrigin='http://192.168.28.244:43134';
+  const h=client({pageOrigin,configuration:{...config,mode:'development',origin:pageOrigin}});
+  const firstClick=h.act();await tick();
+  const firstRequest=h.sent.at(-1);
+  h.answer(firstRequest,undefined,'Could not establish connection. Receiving end does not exist.');
+  await firstClick;
+  assert.match(h.controls[0].status.textContent,/局域网市场.*配套/);
+  assert.match(h.nodes.get('#handoff-code').textContent,/E_NO_RECEIVER.*市场目标扩展 ID/);
+  assert.equal(h.storage.has(key(app)),false);
+  assert.equal(h.controls[0].back.hidden,true);
+  const secondRequest=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
+  assert.notEqual(secondRequest.message.intentId,firstRequest.message.intentId);
+  assert.equal(h.nodes.get('#handoff-details').hidden,true);
+});
+test('a closed message port keeps the original review intent and queries it on the next click',async()=>{
+  const h=client();
+  const click=h.act();await tick();
+  const first=h.sent.at(-1);
+  h.answer(first,undefined,'The message port closed before a response was received.');
+  await click;
+  assert.match(h.controls[0].status.textContent,/当前结果无法确认/);
+  assert.equal(JSON.parse(h.storage.get(key(app))).id,first.message.intentId);
+  assert.equal(h.controls[0].button.textContent,'核对安装结果');
+  const next=await respond(h,h.act(),'GET_INSTALL_STATUS');
+  assert.equal(next.message.intentId,first.message.intentId);
 });
 test('backend recovered intent replaces the proposed ID for session, queries, return and refresh',async()=>{
   const h=client();await ready(h);const recovered=randomUUID();
@@ -432,7 +482,8 @@ test('original receipts never project installed, disabled or other-version state
 
 test('receiver disconnect preserves the original uncertain intent and never resubmits it',async()=>{
   const h=client();await ready(h);const first=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
-  const checking=h.act();await tick();h.answer(h.sent.at(-1),undefined,'No receiver');await checking;
+  const checking=h.act();await tick();
+  h.answer(h.sent.at(-1),undefined,'Could not establish connection. Receiving end does not exist.');await checking;
   assert.equal(h.controls[0].button.textContent,'核对安装结果');
   assert.equal(JSON.parse(h.storage.get(key(app))).id,first.message.intentId);
   assert.match(h.controls[0].status.textContent,/OpenDesk Browser.*扩展/);
@@ -446,7 +497,6 @@ test('receiver disconnect preserves the original uncertain intent and never resu
 test('public templates direct app use to Side Panel and describe only original transaction recovery',()=>{
   assert.doesNotMatch(templates,/data-open-installed|或「更新」/);
   assert.match(templates,/安装后请在 OpenDesk 侧边栏打开使用/);
-  assert.match(templates,/网页仅展示本次安装事务回执，不同步当前安装状态/);
   assert.match(templates,/仅恢复未结束的原事务回执/);
 });
 
@@ -458,4 +508,114 @@ test('market public install chain does not require native desktop messaging',asy
     assert.doesNotMatch(src,/chrome\.runtime\.(?:connectNative|sendNativeMessage)\s*\(/);
     assert.doesNotMatch(src,/nativeMessaging|127\.0\.0\.1:43132\/desktop/);
   }
+});
+
+test('automatic install hides the entire ordinary review path while pending and after success',async()=>{
+  const h=client({quickInstall:'?install=1'});await tick();
+  assert.equal(h.reviewControls.hidden,true);
+  assert.equal(h.nodes.get('#handoff-state').hidden,true);
+  assert.equal(h.controls[0].button.hidden,true);
+  assert.equal(h.quickStatus.dataset.state,'pending');
+  const request=h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP');
+  assert.ok(request);
+  assert.equal(h.sent.filter(row=>row.message.action==='OPEN_INSTALL_REVIEW').length,0);
+  h.answer(request,{ok:true,protocol,status:'INSTALLED',presentation:'PANEL_REQUIRED'});await tick();
+  assert.equal(h.reviewControls.hidden,true);
+  assert.equal(h.quickStatus.dataset.state,'success');
+  assert.match(h.quickStatus.textContent,/安装完成/);
+  assert.match(h.quickStatus.textContent,/在侧边栏打开/);
+  assert.equal(h.openQuick.hidden,false);
+  assert.equal(h.checkQuick.hidden,true);
+});
+
+test('automatic install preserves uncertain outcomes and restores review only for definite rejection',async()=>{
+  for(const [code,uncertain] of [['E_CONNECT_TIMEOUT',true],['E_REVIEW_REQUIRED',false]]){
+    const h=client({quickInstall:'?install=1',fallbackOrigin:'http://127.0.0.1:49366'});await tick();
+    h.answer(h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP'),
+      {ok:false,protocol,error:{code,message:'Test outcome'}});await tick();
+    assert.equal(h.reviewControls.hidden,uncertain);
+    assert.equal(h.checkQuick.hidden,!uncertain);
+    assert.equal(h.quickStatus.dataset.state,'error');
+    assert.deepEqual(h.navigations,[]);
+    assert.equal(h.sent.filter(row=>row.message.action==='OPEN_INSTALL_REVIEW').length,0);
+  }
+});
+
+test('quick install allows time for the receipt and clears a timeout diagnostic after checking',async()=>{
+  const h=client({quickInstall:'?install=1'});await tick();
+  const request=h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP');
+  const timeout=[...h.timers.values()].find(timer=>timer.delay===15000);
+  assert.ok(request&&timeout);
+  timeout.fn();await tick();
+  assert.equal(h.nodes.get('#handoff-details').hidden,false);
+  const checking=h.checkQuick.listeners.click({isTrusted:true});await tick();
+  h.answer(h.sent.find(row=>row.message.action==='CHECK_BUNDLED_INSTALL'),{ok:true,protocol,status:'INSTALLED'});
+  await checking;
+  assert.equal(h.nodes.get('#handoff-details').hidden,true);
+  assert.equal(h.quickStatus.dataset.state,'success');
+  assert.equal(h.sent.filter(row=>row.message.action==='INSTALL_BUNDLED_APP').length,1);
+});
+
+test('the configured loopback alternate receives the same fixed release only after a definite missing receiver',async()=>{
+  const fallbackOrigin='http://127.0.0.1:49366';
+  for(const receiver of [false,true]){
+    const h=client({receiver,quickInstall:'?install=1&open=0',fallbackOrigin});await tick();
+    if(receiver){
+      h.answer(h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP'),undefined,
+        'Could not establish connection. Receiving end does not exist.');
+      await tick();
+    }
+    assert.deepEqual(h.navigations,[fallbackOrigin+'/apps/'+app.marketId+'/versions/'+app.version+'/?install=1&open=0']);
+    assert.equal(h.reviewControls.hidden,true);
+  }
+  for(const options of [{configuration:{...config,mode:'production'}},{fallbackOrigin:origin},
+    {fallbackOrigin:'https://example.com'},{quickInstall:''}]){
+    const h=client({receiver:false,quickInstall:'?install=1',fallbackOrigin,...options});await tick();
+    assert.deepEqual(h.navigations,[]);
+  }
+});
+
+test('quick install accepts explicit open modes and reports a confirmed native panel',async()=>{
+  for(const open of [0,1]){
+    const h=client({quickInstall:'?install=1&open='+open});await tick();
+    h.answer(h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP'),
+      {ok:true,protocol,status:'INSTALLED',...(open?{presentation:'APP_OPENED'}:{})});await tick();
+    assert.equal(h.quickStatus.dataset.state,'success');
+    assert.equal(h.quickStatus.textContent.includes('已在 OpenDesk 侧边栏打开'),open===1);
+    assert.equal(h.openQuick.hidden,open===1);
+  }
+});
+
+test('installed quick link uses a trusted click to open the pinned app without another installation',async()=>{
+  const h=client({quickInstall:'?install=1'});await tick();
+  h.answer(h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP'),
+    {ok:true,protocol,status:'ALREADY_INSTALLED',presentation:'PANEL_REQUIRED'});await tick();
+  await h.openQuick.listeners.click({isTrusted:false});
+  assert.equal(h.sent.some(row=>row.message.action==='OPEN_INSTALLED_APP'),false);
+  const clicked=h.openQuick.listeners.click({isTrusted:true});
+  const request=h.sent.at(-1);
+  assert.equal(request.message.action,'OPEN_INSTALLED_APP');
+  assert.deepEqual(JSON.parse(JSON.stringify(request.message.subject)),app);
+  h.answer(request,{ok:true,protocol,status:'APP_OPENED'});await clicked;
+  assert.equal(h.sent.filter(row=>row.message.action==='INSTALL_BUNDLED_APP').length,1);
+  assert.match(h.quickStatus.textContent,/应用已安装.*已在 OpenDesk 侧边栏打开/);
+  assert.equal(h.openQuick.hidden,true);
+});
+
+test('a plain fixed-version detail keeps review visible and never sends an automatic install',async()=>{
+  const h=client({quickInstall:''});await ready(h);
+  assert.equal(h.reviewControls.hidden,false);
+  assert.equal(h.sent.filter(row=>row.message.action==='INSTALL_BUNDLED_APP').length,0);
+  await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
+});
+
+test('a permission rejection explains the selected package capabilities and keeps review actionable',async()=>{
+  const h=client({quickInstall:'?install=1',reviewPermissions:'全部书签管理、当前页元信息'});await tick();
+  h.answer(h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP'),
+    {ok:false,protocol,error:{code:'E_REVIEW_REQUIRED',message:'此版本需要权限审核。'}});await tick();
+  assert.equal(h.reviewControls.hidden,false);
+  assert.equal(h.controls[0].button.disabled,false);
+  assert.match(h.quickStatus.textContent,/此版本需要权限审核.*全部书签管理、当前页元信息/);
+  assert.equal(h.sent.filter(row=>row.message.action==='OPEN_INSTALL_REVIEW').length,0);
+  await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
 });

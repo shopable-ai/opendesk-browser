@@ -1,0 +1,28 @@
+{
+  "format": "opendesk.sidebar-tool.v2",
+  "id": "reply-counter-x",
+  "version": "1.0.0",
+  "title": "回复计数示例 X",
+  "description": "在已授权的 https://chatgpt.com 页面监听本次提交后的回复完成事件。仅在当前文档内计数，停用即清除。",
+  "capabilities": [],
+  "requires": {
+    "browserSdk": "1.0.0"
+  },
+  "contributes": {
+    "contextMenus": []
+  },
+  "initialData": {
+    "documentFact": {
+      "kind": "fact",
+      "site": "https://chatgpt.com",
+      "adapter": "chatgpt",
+      "event": "assistant.reply.completed",
+      "protocol": "reply.completed.v1"
+    }
+  },
+  "files": {
+    "html": "index.html",
+    "css": "style.css",
+    "js": "main.js"
+  }
+}
