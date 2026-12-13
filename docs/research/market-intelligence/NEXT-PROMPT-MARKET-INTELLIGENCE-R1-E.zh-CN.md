@@ -31,15 +31,16 @@
 1. `docs/research/market-intelligence/README.md`
 2. `RESEARCH-STATE.zh-CN.md`
 3. `R1-D-EXECUTION.zh-CN.md`
-4. `R1-D-DECISION-BASELINE.zh-CN.md`
+4. `R1-E-DECISION-BASELINE.zh-CN.md`
 5. `extension-tracker-r1d.py`
 6. `test-extension-tracker-r1d.py`
 7. `snapshot-db.py`、`test-snapshot-db.py`
 8. `DATA-SOURCES.zh-CN.md`、`DATA-DICTIONARY.zh-CN.md`、`MARKET-RANKINGS.zh-CN.md)
 9. `opportunities.json`、`opportunities.schema.json`
-10. `growth-intelligence/data/product-cases.csv`
-11. `docs/product/browser-extension-ecosystem/opportunity-register.json`
-12. `docs/product/browser-extension-ecosystem/commercial-experiments.json`
+10. `growth-intelligence/README.md`（只读，确认与商业获客研究的职责边界）
+11. `growth-intelligence/data/product-cases.csv`
+12. `docs/product/browser-extension-ecosystem/opportunity-register.json`
+13. `docs/product/browser-extension-ecosystem/commercial-experiments.json`
 
 先形成一张“已有资产 / 已实测 / 未实测 / 当前缺口”表。R1-D 的7项测试仅为合成数据测试；此前真实 Parquet 实际取得0字节、0行入库、0次SHA验证。不得把这些测试写成全量数据验收。
 
