@@ -35,7 +35,7 @@
 5. `extension-tracker-r1d.py`
 6. `test-extension-tracker-r1d.py`
 7. `snapshot-db.py`、`test-snapshot-db.py`
-8. `DATA-SOURCES.zh-CN.md`、`DATA-DICTIONARY.zh-CN.md`、`MARKET-RANKINGS.zh-CN.md)
+8. `DATA-SOURCES.zh-CN.md`、`DATA-DICTIONARY.zh-CN.md`、`MARKET-RANKINGS.zh-CN.md`
 9. `opportunities.json`、`opportunities.schema.json`
 10. `growth-intelligence/README.md`（只读，确认与商业获客研究的职责边界）
 11. `growth-intelligence/data/product-cases.csv`
@@ -98,7 +98,7 @@ Extmap 免费网页可以人工查询市场、增长和关键词；不得爬取/
 3. **当前值核验：** users、rating、rating_count 分别与同 ID + data_as_of 的 history 记录核对；不要只检查 users 却将同一个 current_match 用于全部指标。
 4. **增长计算分层：**
    - exact 7/30/90：只有精确基期存在才计算；
-   - at-least 7/30/90：选择不晚于 current_date-N 的最近有效观测，输出真实 elapsed_days，不伪装成精确N天；
+   - at-least 7/30/90：对每条扩展选择不晚于其当前 data_as_of-N 的最近有效观测，输出真实 elapsed_days，不伪装成精确N天；
    - provider-reported users_gained_7d/30d：独立保存，明确它是供应商口径。
    三类数据分开字段和榜单。基期为0时百分比为null；缺失为null。Chrome 用户数可能舍入，所有变化称“商店显示用户数变化”，不推断精确新增/流失人数。
 5. **状态与范围：** 主用户榜仅对 status=live；hidden/missing/unlisted/removed/pending 单独统计。Google flags 是 Google 的标记，不是本研究安全判决。
