@@ -1,7 +1,7 @@
 {
   "schemaVersion": "opendesk.app-factory.research-view.v1",
-  "taskId": "OD-APP-OPPORTUNITY-FACTORY-R1",
-  "asOf": "2026-11-29",
+  "taskId": "OD-APP-OPPORTUNITY-FACTORY-R2",
+  "asOf": "2026-12-13",
   "architectureCommit": "0a4f2c998f7a96a32c2188566fded8f029896f63",
   "marketCommit": "261d8a1f64d0277cbf6c4b195a8e6d0c2c2a88bd",
   "authority": "Derived research view only; legacy OPP remains authority, AF provisional.",
@@ -1321,6 +1321,17 @@
         "business": "免费导出/同步批量",
         "validation": "10研究员7天，80%完整结果",
         "stop": "不足3复用或完整性失败"
+      },
+      "r2Assessment": {
+        "r2Status": "EVIDENCE_STRENGTHENED_NOT_PAID_VALIDATED",
+        "marketSignal": "Obsidian Web Clipper 1M users; Glasp 500K users; Notion Web Clipper 1M users (public store rounded counts; not MAU)",
+        "evidenceUrls": [
+          "https://chromewebstore.google.com/detail/obsidian-web-clipper/cnjifjpddelmedmihgijeibhnjfabmlf",
+          "https://chromewebstore.google.com/detail/glasp-web-highlighter-pdf/blillmbchncajnhkjfdnincfndboieik",
+          "https://chromewebstore.google.com/detail/notion-web-clipper/knheggckgoiihginacbkhaalnibhilkk"
+        ],
+        "gap": "Do not compete as another generic clipper; prove citation-preserving capture, image/offline fidelity, export interoperability and duplicate detection.",
+        "nextGate": "10 target users; at least 5 repeat weekly and 3 explicitly prefer OpenDesk workflow; verify image completeness and source metadata."
       }
     },
     {
@@ -1494,6 +1505,17 @@
         "business": "免费/可选同步",
         "validation": "双端保存关闭恢复，10人至少5复用",
         "stop": "误关丢页否决"
+      },
+      "r2Assessment": {
+        "r2Status": "DEMAND_SIGNAL_CONFIRMED_COMPETITION_HIGH",
+        "marketSignal": "OneTab 2M users; Session Buddy 1M users; Tab Session Manager 100K users. Public rounded store counts, not active users.",
+        "evidenceUrls": [
+          "https://chromewebstore.google.com/detail/onetab/chphlpgkkbolifaimnlloiipkdnihall",
+          "https://chromewebstore.google.com/detail/session-buddy-tab-bookmar/edacconmaakjimmfgnblocblbcdcpbko",
+          "https://chromewebstore.google.com/detail/tab-session-manager/iaiomicjabeggjcfkbimgmglanimpnae"
+        ],
+        "gap": "Differentiate on reliable project/workspace recovery, local-first data portability and verified restore; avoid a generic OneTab clone.",
+        "nextGate": "10 users, 7 days; 5 weekly restores; zero data loss/incorrect destructive close; restore integrity 100% in test matrix."
       }
     },
     {
@@ -1716,6 +1738,17 @@
         "business": "免费少量/付费量",
         "validation": "100变化误报<5%，10用户",
         "stop": "无3复用或合规源"
+      },
+      "r2Assessment": {
+        "r2Status": "CATEGORY_AND_PRICING_VALIDATED_NOT_OPENING",
+        "marketSignal": "Distill publicly states 2M+ users and paid plans from $15/month; Visualping free 150 checks/5 pages, Personal $14/month monthly; paid usage is check/page/frequency based.",
+        "evidenceUrls": [
+          "https://site.distillweb.dev/",
+          "https://site.distillweb.dev/pricing/",
+          "https://visualping.io/pricing"
+        ],
+        "gap": "Do not build another generic monitor. Need a narrow buyer workflow such as supplier/listing/price changes with low false positives and usable structured export.",
+        "nextGate": "10 target users; 3 recurring weekly workflows; replay 100 labeled changes with false positive rate below 5%; confirm 2 paid intents."
       }
     },
     {
@@ -4490,6 +4523,17 @@
         "business": "项目/团队",
         "validation": "3合法样本、2买家、1付费或意向",
         "stop": "无合法样本不开发"
+      },
+      "r2Assessment": {
+        "r2Status": "BUYER_SPEND_SIGNAL_NOT_PRODUCT_VALIDATION",
+        "marketSignal": "Link My Books pricing scales by order volume and sales channels; US public help-center examples start around $20/month for 15 orders/one channel and scale upward. A2X plans similarly vary by order volume and merchant IDs.",
+        "evidenceUrls": [
+          "https://linkmybooks.com/pricing",
+          "https://help.linkmybooks.com/en/articles/11875486-link-my-books-pricing-us-usd",
+          "https://support.a2xaccounting.com/en/articles/5937286-individual-plans-and-pricing"
+        ],
+        "gap": "CSV reconciliation is only a wedge; actual value requires correct marketplace fee/refund/tax mapping, explainable variance and source provenance. Avoid accounting/tax claims.",
+        "nextGate": "3 legally obtained anonymized CSV pairs, 2 seller/accountant interviews, one paid reconciliation pilot; no sample means stop."
       }
     },
     {
@@ -4649,7 +4693,16 @@
         "fit": null,
         "overall": null
       },
-      "priority": "UNRANKED_PENDING_EVIDENCE"
+      "priority": "UNRANKED_PENDING_EVIDENCE",
+      "r2Assessment": {
+        "r2Status": "EXISTING_PRODUCT_MAINTENANCE",
+        "marketSignal": "Adjacent bookmark/session market is established; R2 source does not show a distinct paid wedge for a separate bookmark product.",
+        "evidenceUrls": [
+          "https://taboverview.com/compare/best-tab-managers-for-chrome"
+        ],
+        "gap": "Do not split TabShelf and bookmark manager into competing products without evidence of separate job-to-be-done.",
+        "nextGate": "Only invest where import/dedup/migration pain is observed in 5+ interviews."
+      }
     },
     {
       "opportunityId": "AF-GESTURE",
@@ -4781,6 +4834,15 @@
         "business": "免费规则",
         "validation": "双端两站撤权SPA恢复",
         "stop": "撤权失败不得发行"
+      },
+      "r2Assessment": {
+        "r2Status": "EXISTING_PRODUCT_IMPROVEMENT_ONLY",
+        "marketSignal": "MI adjacent Search and Replace extension reported 60K users; independent review cases describe form repetition and compatibility, not broad demand proof.",
+        "evidenceUrls": [
+          "https://chromewebstore.google.com/detail/search-and-replace/bldchfkhmnkoimaciljpilanilmbnofo"
+        ],
+        "gap": "Existing Page Modifier is more valuable than a new product. Key differentiator is preview/undo, site scoping, permission revocation and SPA cleanup.",
+        "nextGate": "Two sites, SPA navigation, pause/resume and revoke/restore all pass; revoke failure blocks release."
       }
     },
     {
@@ -4920,6 +4982,15 @@
         "business": "本地免费/团队模板",
         "validation": "10用户每周3次、5团队访谈",
         "stop": "不足3复用或无团队意愿"
+      },
+      "r2Assessment": {
+        "r2Status": "ADJACENT_WTP_SIGNAL_NOT_AI_SPECIFIC",
+        "marketSignal": "Text Blaze Pro $2.99/month annual or $3.49 monthly; Business $6.99/user/month annual or $8.39 monthly. This validates snippet/team-template spend, not AI prompt-manager demand.",
+        "evidenceUrls": [
+          "https://blaze.today/plans/"
+        ],
+        "gap": "Must solve prompt invocation inside AI workflows and user-authored action scripts; generic snippets are commoditized.",
+        "nextGate": "10 AI-heavy users; 5 weekly use; 3 teams confirm budget owner and paid pilot range."
       }
     },
     {
@@ -4979,6 +5050,13 @@
         "business": "免费/高级组织",
         "validation": "10重度用户5天，0误投",
         "stop": "误投否决或不足3复用"
+      },
+      "r2Assessment": {
+        "r2Status": "EXISTING_PRODUCT_IMPROVEMENT_NO_DEMAND_PROOF",
+        "marketSignal": "No strong independent demand or paid evidence identified in current R2 sources.",
+        "evidenceUrls": [],
+        "gap": "Validate repeated queue use and zero mis-send before monetization; don't infer from AI adoption.",
+        "nextGate": "10 heavy users for 5 days; zero wrong-recipient/wrong-thread sends; at least 3 repeat users."
       }
     },
     {
@@ -5416,6 +5494,13 @@
         "business": "免费",
         "validation": "10开发者原件操作",
         "stop": "原件不支持或不足3复用"
+      },
+      "r2Assessment": {
+        "r2Status": "EXISTING_PRODUCT_MAINTENANCE_NOT_NEW_INVESTMENT",
+        "marketSignal": "Existing project and R1 native file workflow are stronger evidence than a new market entry; no paid signal identified.",
+        "evidenceUrls": [],
+        "gap": "Keep as low-cost utility; do not build cloud sync or broad document platform without user pull.",
+        "nextGate": "Verify original file handling, reload, anchor and permission behavior in current Chrome/Edge builds."
       }
     },
     {
@@ -5876,6 +5961,16 @@
         "business": "付费试点/团队",
         "validation": "5预算买家、2试点意向、1授权验收",
         "stop": "无预算或授权不成立"
+      },
+      "r2Assessment": {
+        "r2Status": "PAID_CATEGORY_SIGNAL_HIGH_EXECUTION_RISK",
+        "marketSignal": "Bardeen lists Basic $10/month and Premium $50/month with credit-metered automation; Dassi MI evidence reports 200K store users but not verified revenue.",
+        "evidenceUrls": [
+          "https://www.bardeen.ai/pricing",
+          "https://chromewebstore.google.com/detail/bjcngahpcjeililljmfegmlanlpgibdi"
+        ],
+        "gap": "Buyer wants reliable governed outcomes, audit, approvals and transparent consumption; generic browser automation is crowded.",
+        "nextGate": "5 budget-owning buyers, 2 written pilot intents, 1 authorized workflow acceptance; no production automation before permission/rollback audit."
       }
     },
     {
@@ -6672,5 +6767,15 @@
       },
       "priority": "UNRANKED_PENDING_EVIDENCE"
     }
-  ]
+  ],
+  "r2Update": {
+    "sourceCommit": "main latest tree observed 3d2a3bca8efd9d5d07c2b615a47b840af2d7eaff",
+    "marketEvidence": "17 market-intelligence opportunity rows; R2 web spot-checks added for named product families",
+    "stableIdsPreserved": true,
+    "countsUnchanged": {
+      "candidateRows": 134,
+      "distinctProductFamilies": 76
+    },
+    "scorePolicy": "No numeric scores upgraded; public user counts and competitor pricing are demand/category signals, not OpenDesk conversion or willingness-to-pay."
+  }
 }
