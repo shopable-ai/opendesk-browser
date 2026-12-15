@@ -1,5 +1,7 @@
 # OpenDesk 应用市场网站与可信安装交接 · R5
 
+日常发行使用 [管理员发版手册](app-market-admin-release.zh-CN.md) 和 [发行验收表](app-market-release-acceptance.zh-CN.md)。应用作者从 [作者提交与发布指南](../../product/app-market-author-release.zh-CN.md) 开始。
+
 ## 2026-11-20：签名发行索引与 Payload 接入（OD-MARKET-UPDATE-PAYLOAD-CONTRACT）
 
 **原始目标：** 用户从原扩展列表打开独立外站；维护者发布固定工具版本后，用户仍在原列表检查、查看说明和权限变化，经原审阅与 Installer 原位更新，保留数据，并读回真实版本、来源和 SHA。下面是对既有网站、下载器和更新链的增量，不是第二个市场或安装器。

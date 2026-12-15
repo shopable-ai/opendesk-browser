@@ -4,7 +4,7 @@
 
 ## 一、为什么需要统一宇宙
 
-初建时有 4 个技能负责脚本、发布、沙箱应用和第一方可信业务；之后新增 UI、Runtime。本次根据可复用的独立 JSON 构建/校验/交付合同，增加一个打包 Skill，**当前八个活跃 Skill（含 Preview Contract R1）**，保留原有稳定 slug；另外仅预留一个不参与路由的市场发布目录。历史缺口是两类**扩展维护者**的稳定工作流：
+初建时有 4 个技能负责脚本、发布、沙箱应用和第一方可信业务；之后新增 UI、Runtime。本次根据可复用的独立 JSON 构建/校验/交付合同，增加一个打包 Skill，**当前八个扩展开发 Skill（含 Preview Contract R1）**，另有一个市场发行候选 Skill。保留原有稳定 slug，在线发行保留不参与路由的预留目录。历史缺口是两类**扩展维护者**的稳定工作流：
 
 - **扩展内置界面开发**：创建/修改“我的、扩展、工作流、开发、云控”五个正式 Tab 的列表、详情、表单、折叠内容与返回，不应每次重新发明样式。
 - **Chrome MV3 多世界工程**：分清 Background / Content Script / MAIN / Page USER_SCRIPT / Controller Worker / trusted Side Panel / Native Go，避免业务/权限/生命周期混写。
@@ -25,7 +25,7 @@
 
 准入门槛：`≥95` 且边界清楚、有真实入口/测试、不会造第二套权威，允许本轮新增；`85–94` 先增强对应既有 Skill 或等待新的重复失败证据；`<85` 默认不新增。**门槛不是机械批准**：如果候选与已有核心 Skill 重复，即使 ≥95 也合并而非创建；已存在的 Skill 不再重复创建。新增后还要完成静态检查及后续真实变更的原生验收。
 
-## 三、已有八项（保持原 slug，不重复建）
+## 三、现行工程 Skill
 
 | Skill | 主要用户意图 | 当前决策 |
 | --- | --- | --- |
@@ -37,11 +37,13 @@
 | `opendesk-extension-ui` | 五 Tab、扩展中心统一列表/详情/安装管理 UI | 已存在，保留 |
 | `opendesk-extension-runtime` | MV3、WXT、SDK/Host/Authority 多世界工程 | 已存在，保留 |
 | `opendesk-ui-preview` | ChatGPT 设计预览套件与已安装工具同源 HTML/Mock/新鲜度合同 | 已存在，扩展正式源码通道；不新增第二套 UI Skill、CSS 或运行权限 |
+| `opendesk-marketplace-release-candidate` | 复用原市场构建器，隔离构建、保留固定历史及公开读取验证 | 市场管理员候选交接 |
 
 ## 四、历史候选评分与当前处理
 
 | 候选 Skill / 能力域 | F/25 | I/25 | B/20 | T/20 | C/10 | 独立得分 | 结论 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `opendesk-marketplace-release-candidate`：隔离构建和发行读回 | 24 | 25 | 20 | 19 | 8 | **96（准入预评估）** | 正式包到站点的独立职责；1.0.11 候选、固定下载和失败重试已复跑，正式渠道另行验收 |
 | `opendesk-ui-preview`：设计稿和正式同源工具的两级 HTML 预览、样式漂移防护 | 25 | 25 | 19 | 20 | 8 | **97（准入价值，非产品验收）** | 复用现有 Preview Kit，新增生产包同源入口与契约；真实 Chrome 仍需单独验收 |
 | `opendesk-sidebar-tool-package`：独立 JSON 构建/同步/版本/原生安装验收 | 25 | 25 | 19 | 19 | 8 | **96** | **本轮新增**；实际单一打包器、版本保护与测试合同，和源码创作明确分离；静态规划评分不是实测成功率 |
 | `opendesk-extension-ui`：内置 Tab/列表/详情/表单/排版 | 25 | 25 | 20 | 19 | 9 | **98** | **已创建**（初建评分） |
@@ -68,9 +70,9 @@
 
 ### 市场发布预留：未激活，不参与正式 Skill 路由
 
-- 未来预留名称：`opendesk-marketplace-publish`，文件只存在于 [RESERVED.md](opendesk-marketplace-publish/RESERVED.md)；**当前不创建 `SKILL.md`**，不计入七个活跃 Skill。独立发布流程将涉及作者身份、包上传、审查、线上分发、签名、撤销、正式 HTTPS 与可证明的服务器回执，现有 Catalog/R5 网页有限交接不满足上线前置条件。
+- 未来预留名称：`opendesk-marketplace-publish`，文件只存在于 [RESERVED.md](opendesk-marketplace-publish/RESERVED.md)；**当前不创建 `SKILL.md`**，不计入可用 Skill。独立发布流程将涉及作者身份、包上传、审查、线上分发、签名、撤销、正式 HTTPS 与可证明的服务器回执，现有 Catalog/R5 网页有限交接不满足上线前置条件。
 - 这是 **FUTURE_SCOPE / BLOCKED** 的职责占位，不是声称当前产品已完成、发布功能 96/100 或可被 Agent 执行的能力。真正开发时按本页 95+ 准入重新评分并完成源码测试，不能以预留名直接启用发布。
-- UI 的市场列表/详情继续由 `opendesk-extension-ui` 负责；官方离线来源与本地包由 `opendesk-sidebar-tool-package` 负责；可信安装与权限由已有 Runtime/Host 负责，避免市场形成第二条执行授权链。
+- UI 的市场列表/详情继续由 `opendesk-extension-ui` 负责；官方离线来源与本地包由 `opendesk-sidebar-tool-package` 负责；本地网页候选由 `opendesk-marketplace-release-candidate` 负责；可信安装与权限由已有 Runtime/Host 负责，避免市场形成第二条执行授权链。
 
 ### Extension Center R4 的唯一触发边界
 
@@ -110,7 +112,7 @@ OpenDesk 工程 Skills 与第三方商业营销 Skills 是两类不同资产：
 
 采用来源：[coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills)，当前核查 commit `b985a4d730746020a35e0cc5b40b41ce09b296d4`，包含 53 个 Skill 目录。官方项目级安装命令：`npx skills add coreyhaines31/marketingskills`，目标位置为 `.agents/skills/`。
 
-安装前后必须保留现有 8 个第一方 Skill；第三方 slug 不与 `opendesk-*` 冲突。保留上游 MIT LICENSE 和来源版本。未实际执行安装命令前标记 `LOCAL_INSTALL_PENDING`，不得把安装计划写成安装成功。
+安装前后必须保留现有第一方 Skill；第三方 slug 不与 `opendesk-*` 冲突。保留上游 MIT LICENSE 和来源版本。未实际执行安装命令前标记 `LOCAL_INSTALL_PENDING`，不得把安装计划写成安装成功。
 
 第三方 Skills 按当前任务自动选择和使用，不要求每次加载全部 53 项。缺少付费 API、账号或权限时，使用现有公开来源继续完成研究并标明限制；不得因 Skill 推荐而自动采购工具、联系客户、发送邮件、发布内容或花费预算。
 

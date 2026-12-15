@@ -10,7 +10,7 @@ const skillsRoot=path.join(root,'.agents/skills');
 const file=relative=>path.join(root,relative);
 const read=relative=>readFile(file(relative),'utf8');
 const CANONICAL_SKILLS=[
-  'opendesk-extension-runtime','opendesk-extension-ui','opendesk-program-publish',
+  'opendesk-extension-runtime','opendesk-extension-ui','opendesk-marketplace-release-candidate','opendesk-program-publish',
   'opendesk-script-authoring','opendesk-sidebar-tool-dev',
   'opendesk-sidebar-tool-package','opendesk-trusted-sidebar-feature',
   'opendesk-ui-preview'
@@ -23,7 +23,7 @@ test('Skills directory routes every canonical Skill exactly once with valid fron
   ]);
   const dirs=entries.filter(entry=>entry.isDirectory()).map(entry=>entry.name).sort();
   const active=dirs.filter(name=>CANONICAL_SKILLS.includes(name));
-  assert.deepEqual(active,CANONICAL_SKILLS,'all eight active Skills have distinct responsibilities and routes');
+  assert.deepEqual(active,CANONICAL_SKILLS,'active Skills have distinct responsibilities and routes');
   const reserved=dirs.filter(name=>!CANONICAL_SKILLS.includes(name));
   assert.deepEqual(reserved,['opendesk-marketplace-publish'],'only one explicitly reserved inactive directory');
   await access(file('.agents/skills/opendesk-marketplace-publish/RESERVED.md'));
@@ -148,6 +148,7 @@ test('R4 common user requests map to one principal Skill each',async()=>{
   const index=await read('.agents/skills/README.md');
   for(const [phrase,slug] of [
     ['在扩展里开发一个小应用','opendesk-sidebar-tool-dev'],
+    ['构建并核对网页市场发行候选','opendesk-marketplace-release-candidate'],
     ['编译 Cookie Editor 并生成可导入 JSON','opendesk-sidebar-tool-package'],
     ['为网页安装一个增强脚本','opendesk-program-publish'],
     ['修改扩展列表和安装管理界面','opendesk-extension-ui'],

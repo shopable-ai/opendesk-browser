@@ -30,3 +30,7 @@
 ## 当前遇到“发布到插件市场”的请求怎么办？
 
 先把它拆成两个真实结果：**本地生成可导入包** → 走 [Sidebar Tool 打包 Skill](../opendesk-sidebar-tool-package/SKILL.md)；**线上作者上传/审核/正式上架** → 明确标记 `BLOCKED` 并引用上方缺口，不得模拟上传成功、自动声明已上架，亦不创建一个假 API。修改市场列表、搜索或详情 UI 才交给 `opendesk-extension-ui`；页面、运行时安全由已有相应 Skill 负责。
+
+## 作者技能何时单独评估
+
+准备、校验和本地试装继续走打包 Skill，作者提交资料与核对结果使用 [作者指南](../../../docs/product/app-market-author-release.zh-CN.md)。只有真实的作者身份及命名空间授权、稳定上传与幂等回执、作者可查的审核状态/拒绝原因、已上架版本核验和权限拒绝用例全部可用，并发现可被重复自动化的独立作者任务时，才按上面的激活检查评估作者 Skill。审核、正式签名和上架仍由各自有权角色完成。具体测试见 [发行验收表](../../../docs/architecture/browser-framework/app-market-release-acceptance.zh-CN.md)。市场管理员的本地候选流程有 [独立候选 Skill](../opendesk-marketplace-release-candidate/SKILL.md)。

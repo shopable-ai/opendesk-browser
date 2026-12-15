@@ -8,7 +8,10 @@
 | --- | --- | --- |
 | **普通用户**：创建、修改、预览、更新「扩展」中的应用 | 用自然语言描述需求 → 审阅预览 → 在 OpenDesk「扩展」确认安装/更新 → 复验 | `opendesk-sidebar-tool-dev` 串联需求与交付；打包阶段转 `opendesk-sidebar-tool-package` |
 | **普通用户**：开发「网页增强」脚本 | OpenDesk「开发」试运行 → 「扩展 → 网页增强」审阅安装 | `opendesk-script-authoring` → `opendesk-program-publish`，不可当作 Sidebar JSON |
+| **市场管理员**：构建、验真和交接网页发行候选 | [管理员发版手册](../../docs/architecture/browser-framework/app-market-admin-release.zh-CN.md) | `opendesk-marketplace-release-candidate` |
 | **Browser 开发者/管理员**：修改 WXT/MV3、Host、可信页面代码并编译/重载插件本体 | 本地 Git/main + `npm run dev` + 已加载 `dist/development`，正式包另走独立验收 | `opendesk-extension-runtime`；第一方可信业务按 `opendesk-trusted-sidebar-feature` 分工 |
+
+市场管理员用 [网页市场发行候选 Skill](opendesk-marketplace-release-candidate/SKILL.md) 构建及核对固定发行。作者可用 [独立提交指南](../../docs/product/app-market-author-release.zh-CN.md) 准备材料。
 
 **对普通用户不暴露 Browser 编译命令。** AI 负责调用当前已有编译器与打包器；常规应用更新不重新安装 Chrome 插件。可读流程见 [普通用户：扩展应用开发与更新](../../docs/product/extension-app-user-workflow.zh-CN.md)。要准备同 ID 应用更新时，AI 在本地可运行 `npm run app:update -- <id>`；它只生成经过测试的唯一正式 JSON，**不自行更新已安装实例**，安装仍由可信界面审阅确认。若 `trusted/` 或 SW/Content 等静态入口确实变化，AI 必须把 Browser 内置更新交给维护者，而不是谎称 JSON 可更换这些代码。
 
@@ -76,11 +79,13 @@
 | 「导入已有 Sidebar Tool JSON」 | `opendesk-sidebar-tool-package` | 校验、审阅与本地安装；只改导入入口视觉则 extension-ui 协作 |
 | 「更新已经发布的 Page Program」 | `opendesk-program-publish` | 版本冻结/验证/升级，保留 Page Authority 和网页增强类型 |
 
-**市场发布占位（尚未启用）**：已保留 [`opendesk-marketplace-publish/RESERVED.md`](opendesk-marketplace-publish/RESERVED.md) 和未来 `SKILL.md` 的稳定名称。现有官方离线市场、网站展示和有限交接**不等于**第三方作者在线上传、审核或生产发布能力。预留目录没有正式 `SKILL.md`，不可被当成第八个活跃 Skill；相关未实现动作必须报告 `BLOCKED`。源码编写、JSON 打包、本地安装及市场 UI 分别按上表现行 Skill 路由。
+| 「构建并核对网页市场发行候选」 | `opendesk-marketplace-release-candidate` | 使用批准的官方正式包和独立网站输出，按固定发行读回 |
+
+**市场发布占位（尚未启用）**：已保留 [`opendesk-marketplace-publish/RESERVED.md`](opendesk-marketplace-publish/RESERVED.md) 和未来 `SKILL.md` 的稳定名称。现有官方离线市场、网站展示和有限交接**不等于**第三方作者在线上传、审核或生产发布能力。预留目录没有正式 `SKILL.md`，线上动作状态为 `BLOCKED`。源码编写、JSON 打包、本地安装及市场 UI 分别按上表现行 Skill 路由。
 
 **产品与底层分离**：OpenDesk Browser 是一款 Chrome Extension；五个正式 Tab 是「我的 / 扩展 / 工作流 / 开发 / 云控」。「扩展」是管理入口；「应用」是 Sidebar Tool 的列表类型标签，「网页增强」是已安装 Page Program 的类型标签；Controller Task 仍属「我的」，一方可信功能与动态安装包必须安全隔离。Agent Skill 不是安装包。不要因为用户称“扩展”就互换包格式、运行世界或权限。
 
-新建 Skill 前读 [Skill 宇宙与评分](UNIVERSE.zh-CN.md)。**现有八个活跃 Skill + 一个市场占位目录**；一个职责对应一个 Skill，绝不为具体工具、JS 框架或一次测试创建重复 Skill。仅静态文档核验标为 `DOC_STATIC_PASS`；Chrome 原生未实测记 `NOT_TESTED`。
+新建 Skill 前读 [Skill 宇宙与评分](UNIVERSE.zh-CN.md)。**八个扩展开发 Skill、一个市场候选 Skill、一个在线发布占位目录**；一个职责对应一个 Skill，绝不为具体工具、JS 框架或一次测试创建重复 Skill。仅静态文档核验标为 `DOC_STATIC_PASS`；Chrome 原生未实测记 `NOT_TESTED`。
 
 ## R2.2 真实 Codex 触发验收（本机手动运行）
 
@@ -105,13 +110,13 @@ node scripts/agent-skills-r22-eval.mjs --repo "$PWD" --mode all
 
 ## 第三方 Marketing Skills：完整上游直接采用（2026-12-08）
 
-本目录继续保留 OpenDesk 自有的 8 个 `opendesk-*` 工程 Skills。商业营销研究另直接采用上游完整技能库：
+本目录继续保留 OpenDesk 自有的 9 个可用 `opendesk-*` 工程 Skills。商业营销研究另直接采用上游完整技能库：
 - 上游：[coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills)
 - 当前核查版本：`b985a4d730746020a35e0cc5b40b41ce09b296d4`
 - 当前上游包含 53 个 Marketing Skill 目录。
 - 官方项目安装命令：`npx skills add coreyhaines31/marketingskills`
 - 官方 CLI 将通用 Agent Skills 安装到项目 `.agents/skills/`。
 
-**状态：LOCAL_INSTALL_PENDING。** 本文档和 GitHub 记录已决定采用，但必须等本地 Codex 在仓库根目录执行安装并核对结果后，才能标记已安装。安装时保留原有 8 个 OpenDesk Skills、README、UNIVERSE 和上游 MIT LICENSE；不得删除或覆盖第一方 Skill。
+**状态：LOCAL_INSTALL_PENDING。** 本文档和 GitHub 记录已决定采用，但必须等本地 Codex 在仓库根目录执行安装并核对结果后，才能标记已安装。安装时保留现有 OpenDesk Skills、README、UNIVERSE 和上游 MIT LICENSE；不得删除或覆盖第一方 Skill。
 
 Marketing Skills 是第三方商业方法库，不属于 OpenDesk 自有工程 Skill 的新增准入评分流程。不要对 53 项重复做逐个质量审计；按任务触发，读取对应 SKILL.md 和必要 references 后直接使用。历史 13 项 CSV 是旧子集记录，不是本地安装清单。

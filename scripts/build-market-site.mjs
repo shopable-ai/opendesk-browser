@@ -3,6 +3,7 @@ import {mkdir,writeFile,readFile,rename,rm,readdir,lstat} from 'node:fs/promises
 import {resolve,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {OFFICIAL_COLLECTIONS,officialMarketApps} from '../src/marketplace/catalog.js';
 import {createOfficialToolResources,officialToolInputs} from './build-official-tools.mjs';
 import {createSidebarToolPackage,encodeSidebarToolPackage} from './build-sidebar-tool.mjs';
@@ -10,6 +11,7 @@ import {officialPackagePath,validateOfficialReleaseCatalog,OFFICIAL_RELEASE_SCHE
 import {validateSidebarToolPackage} from '../src/ui/sidebar-tools/package.js';
 import {compareToolVersions} from '../src/ui/sidebar-tools/installation.js';
 import {resolveMarketChannel,marketOrigin} from './market-channel.mjs';
+import {isPrivateMarketOrigin} from '../src/marketplace/lan-origin.js';
 import {loadMarketSnapshots,mergeMarketReleases} from './market-release-snapshots.mjs';
 import {marketScreenshots} from '../src/market-site/media.mjs';
 import {verifySignedUpdateIndex,sameUpdateRelease,parseUpdateIndexJSON,decodeUpdateIndexBase64,
@@ -44,6 +46,24 @@ export const MARKET_HEADERS={
 };
 const releaseKey=row=>row.id+'@'+row.version;
 const releaseBase=row=>'/releases/'+row.id+'/'+row.version+'/';
+function verifyLanExtensionZip(file,channel,downloads){
+  const read=path=>JSON.parse(execFileSync('unzip',['-p',file,'extension/'+path],{encoding:'utf8',maxBuffer:256*1024}));
+  const packaged=read('marketplace/channel.json'),manifest=read('manifest.json');
+  const id=manifest.key&&hash(Buffer.from(manifest.key,'base64')).slice(0,32)
+    .replace(/[0-9a-f]/g,digit=>String.fromCharCode(97+parseInt(digit,16)));
+  if(id!==channel.extensionId||packaged.extensionId!==id||packaged.origin!==channel.origin||
+    packaged.protocol!==channel.protocol||packaged.mode!==channel.mode||packaged.enabled!==true||
+    !manifest.externally_connectable?.matches?.includes(channel.origin+'/*'))
+    throw Error('GrayDove companion ZIP does not match the LAN market channel');
+  const pins=packaged.lanReleases;
+  if(!pins||typeof pins!=='object'||Array.isArray(pins)||!Object.keys(pins).length)
+    throw Error('GrayDove companion ZIP has no fixed LAN releases');
+  for(const [key,pin] of Object.entries(pins)){
+    const release=downloads.get(key);
+    if(!release||release.bytes!==pin?.bytes||release.sha256!==pin?.sha256)
+      throw Error('GrayDove companion ZIP has a stale LAN release pin: '+key);
+  }
+}
 // Previous public releases use the same snapshot/descriptor contracts as current
 // inputs. A format marker alone is not evidence of immutable executable bytes.
 async function previousMarketRelease(dest){
@@ -95,7 +115,8 @@ async function previousMarketRelease(dest){
     const unavailable=catalog.unavailableReleases.some(item=>item.id===row.id&&item.version===row.version);
     if(unavailable===packages.has(releaseKey(row)))throw Error('Invalid previous market release availability');
   }
-  return {exists:true,identity:buildId,snapshots,packages,indexBytes:verified.get(MARKET_INDEX_FILE)||null};
+  const withdrawals=catalog.unavailableReleases.filter(row=>row.state==='withdrawn').map(releaseKey);
+  return {exists:true,identity:buildId,snapshots,packages,withdrawals,indexBytes:verified.get(MARKET_INDEX_FILE)||null};
 }
 async function marketUpdateInput({env,signedUpdateIndex,updatePublicKeys}){
   let supplied=signedUpdateIndex;
@@ -115,9 +136,10 @@ const sameJSON=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
 async function verifyMarketUpdate(input,previous,now){
   if(!input.bytes){
     if(previous.indexBytes)throw Error('A signed channel cannot be removed by an unsigned market rebuild');
-    return null;
+    return {signedIndex:null,withdrawn:new Set()};
   }
   const verified=await verifySignedUpdateIndex(input.bytes,{publicKeys:input.publicKeys,now});
+  const withdrawn=new Set(previous.withdrawals);
   if(previous.indexBytes){
     // A previous expired snapshot is history, never a valid HTTP cache. Its
     // signed issuedAt supplies a historical verification instant only; keys
@@ -130,9 +152,15 @@ async function verifyMarketUpdate(input,previous,now){
     for(const before of prior.payload.releases){
       const after=verified.payload.releases.find(row=>row.kind===before.kind&&row.marketId===before.marketId&&row.version===before.version);
       if(after&&!sameUpdateRelease(before,after))throw Error('Immutable signed release conflict: '+releaseKey({id:before.marketId,version:before.version}));
+      if(before.state==='withdrawn')withdrawn.add(before.marketId+'@'+before.version);
     }
   }
-  return verified;
+  for(const row of verified.payload.releases){
+    const key=row.marketId+'@'+row.version;
+    if(row.state==='withdrawn')withdrawn.add(key);
+    else withdrawn.delete(key);
+  }
+  return {signedIndex:verified,withdrawn};
 }
 function verifyUpdateArtifacts(index,downloads,packages){
   if(!index)return;
@@ -167,6 +195,15 @@ async function projectPackages(projects){
 export async function buildMarketSite({env=process.env,projects=[],signedUpdateIndex=null,updatePublicKeys=null,now=Date.now}={}){
   const mode=env.OPENDESK_MARKET_BUILD_MODE||'development';
   const channel=resolveMarketChannel({mode,env});
+  const lanExtensionFile=env.OPENDESK_MARKET_LAN_EXTENSION_ZIP;
+  let lanExtension=null;
+  if(lanExtensionFile){
+    const url=channel.origin&&new URL(channel.origin);
+    if(!url||!isPrivateMarketOrigin(url))throw Error('A companion ZIP requires a private LAN market');
+    const bytes=await readFile(lanExtensionFile);
+    if(bytes.subarray(0,4).toString('hex')!=='504b0304')throw Error('Expected a GrayDove companion ZIP');
+    lanExtension={path:'/downloads/GrayDove-LAN-Quick-'+url.port+'.zip',bytes};
+  }
   const alternateDevOrigin=mode==='development'&&env.OPENDESK_MARKET_DEV_FALLBACK_ORIGIN?
     marketOrigin(env.OPENDESK_MARKET_DEV_FALLBACK_ORIGIN,mode):null;
   if(alternateDevOrigin&&marketOrigin(channel.origin,mode)===alternateDevOrigin)
@@ -185,7 +222,7 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
   // version, including multiple versions of the same independent project.
   const previous=await previousMarketRelease(dest),snapshots=await loadMarketSnapshots();
   const updateInput=await marketUpdateInput({env,signedUpdateIndex,updatePublicKeys});
-  const signedIndex=await verifyMarketUpdate(updateInput,previous,now);
+  const {signedIndex,withdrawn}=await verifyMarketUpdate(updateInput,previous,now);
   for(const {project,row} of external)snapshots.push({schema:'opendesk.market.release-snapshot.v1',
     source:{kind:'official-builder',identity:'sha256:'+hash(project)},
     catalog:{...official.catalog,apps:[row]},collections:[]});
@@ -194,8 +231,9 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
   const packages=new Map(previous.packages);
   for(const row of official.catalog.apps)packages.set(releaseKey(row),official.resources.get(row.packagePath));
   for(const {row,bytes} of external)packages.set(releaseKey(row),bytes);
-  const latest=new Map(official.catalog.apps.map(row=>[row.id,row]));
-  for(const row of archived.releases.filter(row=>packages.has(releaseKey(row)))){
+  const available=row=>packages.has(releaseKey(row))&&!withdrawn.has(releaseKey(row));
+  const latest=new Map(official.catalog.apps.filter(available).map(row=>[row.id,row]));
+  for(const row of archived.releases.filter(available)){
     const prior=latest.get(row.id);
     if(!prior||compareToolVersions(row.version,prior.version)>0)latest.set(row.id,row);
   }
@@ -205,7 +243,7 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
   if(JSON.stringify(before.filter(row=>row.path.startsWith('src/market-site/media/')).map(row=>row.path).sort())!==JSON.stringify(expectedMedia))
     throw Error('Every screenshot must have exactly one reviewed provenance entry');
   const current=officialMarketApps({apps:[...latest.values()]}).map(row=>({...row,downloadable:true})),releases=archived.releases.map(row=>{
-    const app={...officialMarketApps({apps:[row]})[0],downloadable:packages.has(releaseKey(row))};
+    const app={...officialMarketApps({apps:[row]})[0],downloadable:available(row),withdrawn:withdrawn.has(releaseKey(row))};
     return current.some(r=>r.id===row.id&&r.version===row.version)?app:{...app,summary:row.description};
   });
   const stage=dest+'.building-'+randomUUID(),outputFiles=[];
@@ -228,10 +266,10 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
     for(const row of before.filter(item=>item.path.startsWith('src/market-site/assets/')))
       await write(row.path.slice('src/market-site/'.length),await readFile(row.path));
     await write('channel.json',JSON.stringify(channel,null,2)+'\n');
-    const downloads=[],quickSettingsByRelease=new Map();
+    const downloads=new Map(),quickSettingsByRelease=new Map();
     for(const row of archived.releases){
+      if(!available(row))continue;
       const bytes=packages.get(releaseKey(row));
-      if(!bytes)continue; // Metadata-only snapshots never acquire invented bytes.
       if(bytes.length!==row.bytes||hash(bytes)!==row.sha256)throw Error('Market package identity mismatch: '+releaseKey(row));
       const tool=JSON.parse(bytes);
       if(tool.quickSettings!==undefined){
@@ -244,23 +282,31 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
         version:row.version,bytes:row.bytes,sha256:row.sha256,packagePath:base+'package.opendesk-tool.json'};
       await write(base.slice(1)+'descriptor.json',JSON.stringify(descriptor,null,2)+'\n');
       await write(descriptor.packagePath.slice(1),bytes);
-      downloads.push(descriptor);
+      downloads.set(releaseKey(row),descriptor);
     }
-    verifyUpdateArtifacts(signedIndex,downloads,packages);
+    if(lanExtension){
+      const zipPath=lanExtension.path.slice(1);
+      await write(zipPath,lanExtension.bytes);
+      verifyLanExtensionZip(resolve(stage,zipPath),channel,downloads);
+    }
+    verifyUpdateArtifacts(signedIndex,[...downloads.values()],packages);
     if(signedIndex)await write(MARKET_INDEX_FILE,updateInput.bytes);
     await write('catalog.json',JSON.stringify({format:'opendesk.market.public.v1',releases:archived.releases,
-      downloads,unavailableReleases:releases.filter(row=>!row.downloadable).map(({id,version})=>({id,version})),
+      downloads:[...downloads.values()],unavailableReleases:releases.filter(row=>!row.downloadable)
+        .map(({id,version,withdrawn})=>({id,version,...(withdrawn?{state:'withdrawn'}:{})})),
       recommended:[...latest.values()].map(({id,version})=>({id,version})),collections:archived.collections},null,2)+'\n');
     for(const file of media)await write('media/'+file.filename,file.bytes);
     await page('/','应用','发现 OpenDesk 应用，查看用途、运行位置与固定版本，在 OpenDesk 通用可信页确认安装。',home(current));
     for(const app of releases){
       const live=current.find(row=>row.id===app.id),versions=releases.filter(row=>row.id===app.id).sort((a,b)=>b.version.localeCompare(a.version,undefined,{numeric:true}));
-      const options={current:live,versions,quickSettings:quickSettingsByRelease.get(releaseKey(app)),
+      const release=downloads.get(releaseKey(app));
+      const options={current:live,versions,release,quickSettings:quickSettingsByRelease.get(releaseKey(app)),
         media:media.find(row=>row.toolId===app.toolId&&row.version===app.version)||null};
       const subject={kind:'app',marketId:app.id,version:app.version};
-      await page(appPath(app),app.title+' v'+app.version,app.description,appDetail(app,options),'apps',subject,true);
+      await page(appPath(app),app.title+' v'+app.version,app.description,appDetail(app,options),'apps',release?subject:null,true);
       if(app.version===live?.version)await page(appPath(app,false),app.title,app.summary,appDetail(app,{...options,fixed:false}),'apps',subject);
-      await page(installPath(subject),'安装 '+app.title+' v'+app.version,'在 OpenDesk 通用可信页审阅此固定应用版本。',installPage(subject,app.title),'apps',subject);
+      await page(installPath(subject),'安装 '+app.title+' v'+app.version,'在 OpenDesk 通用可信页审阅此固定应用版本。',
+        installPage(subject,app.title,{release,unavailable:!release,withdrawn:app.withdrawn}),'apps',release?subject:null);
     }
     // A historically pinned collection can outlive available release evidence.
     // Preserve its share route as an explicit missing-evidence page, never invent
@@ -273,13 +319,14 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
       const subject={kind:'app',marketId:member.id,version:member.version};
       await page(appPath(member),title+' v'+member.version+' · 发行记录待核对','此固定版本来自历史套装引用，缺少完整发行快照。',
         '<section class="hero"><p class="eyebrow">历史套装引用 · 固定版本</p><h1>'+escapeHTML(title)+' v'+escapeHTML(member.version)+'</h1><p class="lead">此版本记录在官方固定套装中，但当前归档缺少可核验的完整发行快照。</p><p>不会用当前版本代替，也不会编造摘要或发行说明。OpenDesk 会核对该固定版本的实际可用性。</p><div class="actions"><a class="button primary" href="'+installPath(subject)+'">查看此版本安装说明</a><a href="/collections/">查看套装记录</a></div></section>');
-      await page(installPath(subject),'核对 '+title+' v'+member.version,'核对历史套装引用中的固定版本；不保证当前扩展包含该包。',installPage(subject,title));
+      await page(installPath(subject),'核对 '+title+' v'+member.version,'此固定版本暂无可下载的应用包。',installPage(subject,title,{unavailable:true}));
     }
     await page('/collections/','官方套装','固定应用组合与不可变 revision。',collectionList(archived.collections,{apps:current}),'collections');
+    const members=archived.releases.map(row=>({...row,withdrawn:withdrawn.has(releaseKey(row))}));
     for(const col of archived.collections){
-      await page(collectionPath(col),col.title+' · revision '+col.revision,col.description,collectionDetail(col,{releases:archived.releases,current:official.catalog.apps}),'collections');
+      await page(collectionPath(col),col.title+' · revision '+col.revision,col.description,collectionDetail(col,{releases:members,current:official.catalog.apps}),'collections');
     }
-    await page('/how-to-install/','安装帮助','在浏览器中审阅安装应用，无需 OpenDesk 桌面应用。',helpPage(channel),'help');
+    await page('/how-to-install/','安装帮助','获取 GrayDove，审阅安装或导入应用包。',helpPage(channel,lanExtension),'help');
     await write('404.html',layout({title:'页面不存在',description:'请检查应用与固定版本地址。',body:'<section class="hero"><h1>找不到这个页面</h1><p class="lead">请检查链接。已有固定版本不会自动改为其他版本。</p><p><a href="/">返回应用市场</a></p></section>',path:'/404.html',channel,origin,clientRevision}));
     await write('_headers','/*\n'+Object.entries({...MARKET_HEADERS,...(mode==='production'?{'Strict-Transport-Security':'max-age=31536000'}:{})}).map(([key,value])=>'  '+key+': '+value).join('\n')+'\n'+
       '/api/market/v1/channels/stable/index\n  Content-Type: application/json; charset=utf-8\n  Cache-Control: public, max-age=0, must-revalidate\n');

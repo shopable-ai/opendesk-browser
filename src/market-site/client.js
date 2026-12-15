@@ -99,7 +99,14 @@ function handoffDetails(target){
   return target?.closest?.('.app-card')?.querySelector('[data-handoff-details]')||$('#handoff-details');
 }
 function showError(error,target=status){
-  if(target){target.hidden=false;target.textContent=error.message||'无法打开安装审阅。';target.dataset.state='error';}
+  if(target){
+    const downloadAvailable=target.closest?.('.card')?.querySelector('[data-package-download]');
+    const canDownload=['E_NO_RECEIVER','E_ORIGIN','E_CHANNEL_DISABLED','E_PROTOCOL'].includes(error.code);
+    target.hidden=false;
+    target.textContent=(error.message||'无法打开安装审阅。')+
+      (downloadAvailable&&canDownload?' 也可点击「下载此版本应用包」，之后在 GrayDove 中导入。':'');
+    target.dataset.state='error';
+  }
   const details=handoffDetails(target);
   if(details){
     details.hidden=false;

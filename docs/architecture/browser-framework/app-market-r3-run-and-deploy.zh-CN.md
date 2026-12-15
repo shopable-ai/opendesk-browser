@@ -1,5 +1,7 @@
 # R3 市场运行、构建和部署
 
+隔离发行候选与正式渠道交接请按 [管理员发版手册](app-market-admin-release.zh-CN.md) 执行。
+
 ## 扩展内安装（用户不运行 localhost）
 
 在仓库根目录执行：npm ci --ignore-scripts --no-audit --no-fund；npm run check；npm test；npm run build；npm run build:dev；npm run verify；npm run pack。构建并安装 dist/production：chrome://extensions → 开发者模式 → 加载已解压的扩展程序。记录实际扩展 ID，再从 Side Panel「工具」点击「应用市场」，打开已随包交付的固定版本详情、审阅能力、确认安装、我的应用并主动打开使用。

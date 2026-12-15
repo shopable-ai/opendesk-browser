@@ -1,9 +1,10 @@
 // COMPONENT evidence only. Mock sender/storage faults never count as native Chrome acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,mkdtemp,writeFile,rm,access} from 'node:fs/promises';
+import {readFile,mkdir,mkdtemp,writeFile,rm,access} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,marketOrigin} from '../../scripts/market-channel.mjs';
 import {createMarketHandoff,validateMarketSender} from '../../src/marketplace/external.js';
@@ -414,6 +415,8 @@ test('R5 independent website build is reproducible, self-contained and replaces 
     const fixed=await readFile(join(dest,'apps/opendesk/quick-notes/versions/1.1.1/index.html'),'utf8');
     assert.match(fixed,/canonical/);assert.match(fixed,/1\.1\.1/);
     const manifest=JSON.parse(await readFile(join(dest,'site-build.json'),'utf8'));
+    const help=await readFile(join(dest,'how-to-install/index.html'),'utf8');
+    assert.match(help,/扩展 → 更多 → 导入扩展…/);
     const catalog=JSON.parse(await readFile(join(dest,'catalog.json'),'utf8'));
     assert(catalog.downloads.length>0,'the market distributes fixed packages independently of the host build');
     for(const release of catalog.downloads){
@@ -421,8 +424,48 @@ test('R5 independent website build is reproducible, self-contained and replaces 
       assert.equal(bytes.length,release.bytes);
       assert.equal(createHash('sha256').update(bytes).digest('hex'),release.sha256);
       assert(manifest.files.some(row=>row.path===path&&row.sha256===release.sha256));
+      const filename=release.marketId.split('/').at(-1)+'-'+release.version+'.opendesk-tool.json';
+      for(const prefix of ['apps','install']){
+        const html=await readFile(join(dest,prefix,release.marketId,'versions',release.version,'index.html'),'utf8');
+        assert(html.includes('data-package-download href="'+release.packagePath+'" download="'+filename+'"'));
+        assert(html.includes('/how-to-install/#import-package'));
+      }
+    }
+    for(const {id,version} of catalog.unavailableReleases){
+      for(const prefix of ['apps','install']){
+        const html=await readFile(join(dest,prefix,id,'versions',version,'index.html'),'utf8');
+        assert.doesNotMatch(html,/data-package-download|id="open-review"/);
+        assert.match(html,/此固定版本暂无可下载的应用包/);
+      }
     }
     await assert.rejects(buildMarketSite({env:{...env,OPENDESK_MARKET_SITE_OUTPUT:'src'}}),/may not replace/);
+  }finally{await rm(tmp,{recursive:true,force:true});}
+});
+
+test('LAN help publishes only a companion ZIP with matching release pins',async()=>{
+  const tmp=await mkdtemp(join(tmpdir(),'opendesk-lan-companion-'));
+  try{
+    const origin='http://192.168.1.10:43136',versioned=(await officialFixtures()).catalog.apps[0];
+    const key=Buffer.from('LAN companion verification fixture');
+    const id=createHash('sha256').update(key).digest('hex').slice(0,32)
+      .replace(/[0-9a-f]/g,digit=>String.fromCharCode(97+parseInt(digit,16)));
+    const env={OPENDESK_MARKET_LAN_ORIGIN:origin,OPENDESK_MARKET_DEV_EXTENSION_ID:id,
+      OPENDESK_MARKET_SITE_OUTPUT:join(tmp,'site'),OPENDESK_MARKET_LAN_EXTENSION_ZIP:join(tmp,'companion.zip')};
+    const channel=resolveMarketChannel({mode:'development',env});
+    const writeArchive=async sha256=>{
+      const lanReleases={[versioned.id+'@'+versioned.version]:{bytes:versioned.bytes,sha256}};
+      await writeFile(join(tmp,'extension/marketplace/channel.json'),JSON.stringify({...channel,lanReleases}));
+      await rm(env.OPENDESK_MARKET_LAN_EXTENSION_ZIP,{force:true});
+      execFileSync('zip',['-q',env.OPENDESK_MARKET_LAN_EXTENSION_ZIP,'extension/manifest.json','extension/marketplace/channel.json'],{cwd:tmp});
+    };
+    await mkdir(join(tmp,'extension/marketplace'),{recursive:true});
+    await writeFile(join(tmp,'extension/manifest.json'),JSON.stringify({key:key.toString('base64'),externally_connectable:{matches:[origin+'/*']}}));
+    await writeArchive(versioned.sha256);
+    const {buildId,output}=await buildMarketSite({env});
+    assert.match(await readFile(join(output,'how-to-install/index.html'),'utf8'),/href="\/downloads\/GrayDove-LAN-Quick-43136\.zip" download/);
+    await writeArchive('0'.repeat(64));
+    await assert.rejects(buildMarketSite({env}),/stale LAN release pin/);
+    assert.equal(JSON.parse(await readFile(join(output,'site-build.json'),'utf8')).buildId,buildId);
   }finally{await rm(tmp,{recursive:true,force:true});}
 });
 

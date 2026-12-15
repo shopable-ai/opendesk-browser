@@ -144,6 +144,18 @@ test('original market builder publishes exact signed bytes beside compatible fix
     const later=fixedTime+172800000;
     await buildMarketSite({...options,signedUpdateIndex:signed(payload([release],later,2)),now:later});
     await assert.rejects(buildMarketSite({...options,signedUpdateIndex:signed(payload([release],later,1)),now:later}),/sequence rollback/);
+    await buildMarketSite({...options,signedUpdateIndex:signed(payload([{...release,state:'withdrawn'}],later,3)),now:later});
+    for(const prefix of ['apps','install']){
+      const html=await readFile(join(output,prefix,release.marketId,'versions',release.version,'index.html'),'utf8');
+      assert.match(html,/此固定版本已撤回/);
+      assert.doesNotMatch(html,/data-package-download|id="open-review"|data-quick-install/);
+    }
+    await assert.rejects(readFile(join(output,release.descriptor.packagePath)),{code:'ENOENT'});
+    await buildMarketSite({...options,signedUpdateIndex:signed(payload([],later,4)),now:later});
+    await buildMarketSite({...options,signedUpdateIndex:signed(payload([],later,5)),now:later});
+    await assert.rejects(readFile(join(output,release.descriptor.packagePath)),{code:'ENOENT'});
+    await buildMarketSite({...options,signedUpdateIndex:signed(payload([release],later,6)),now:later});
+    assert.deepEqual(await readFile(join(output,release.descriptor.packagePath)),bytes);
   }finally{await rm(root,{recursive:true,force:true});}
 });
 

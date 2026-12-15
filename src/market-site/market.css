@@ -514,6 +514,9 @@ main{padding-block:22px 52px;min-height:calc(100vh - 180px)}
 .install-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .primary-action{display:grid;gap:10px}
 .primary-action .button{width:100%}
+.package-download{margin-block-start:8px;padding-block-start:12px;border-top:1px solid var(--od-line)}
+.package-download p{margin:0}
+#import-package{scroll-margin-top:80px}
 .install-action-panel .button.primary{box-shadow:0 4px 14px color-mix(in srgb,var(--od-brand) 30%,transparent)}
 #handoff-state{padding:8px 0 2px;font-weight:500;font-size:12.5px;line-height:1.5}
 .meta-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;font-size:12.5px}

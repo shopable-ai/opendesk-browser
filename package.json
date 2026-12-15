@@ -33,6 +33,7 @@
     "libs:hash": "node scripts/libs.mjs hash",
     "libs:doctor": "node scripts/libs-doctor.mjs",
     "build:market-site": "node scripts/build-market-site.mjs",
+    "verify:market-entry": "node scripts/verify-market-entry.mjs",
     "cloud:provider": "node scripts/cloud-control/cli.mjs provider",
     "cloud:seed:form": "node scripts/cloud-control/cli.mjs seed:form",
     "cloud:inspect": "node scripts/cloud-control/cli.mjs inspect",

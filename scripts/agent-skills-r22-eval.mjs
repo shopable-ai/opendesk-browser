@@ -24,10 +24,12 @@ const SKILLS = [
   'opendesk-trusted-sidebar-feature',
   'opendesk-script-authoring',
   'opendesk-program-publish',
+  'opendesk-marketplace-release-candidate',
   'opendesk-ui-preview'
 ];
 
 const CORE = [
+  ['用已经批准的官方应用包构建一个隔离的网页市场候选并核对固定下载','opendesk-marketplace-release-candidate'],
   ['在扩展里开发一个小应用','opendesk-sidebar-tool-dev'],
   ['请帮我修改阅读目录并更新当前已安装的应用，不想编译 Chrome 插件','opendesk-sidebar-tool-dev'],
   ['我是管理员，需要重新编译和更新 OpenDesk Browser 本体','opendesk-extension-runtime'],
@@ -306,7 +308,7 @@ function selfTest(){
   if(score({kind:'negative',expected:null},read)!=='FAIL')throw new Error('negative false positive');
   if(score({kind:'negative',expected:null},analyzeTrace(done,{status:0}))!=='TRIGGER_NOT_OBSERVABLE')throw new Error('unobservable negative wrongly passed');
   if(score({kind:'implicit',expected:'opendesk-extension-ui'},analyzeTrace(completeRead+'\n'+done,{status:1}))!=='RUN_FAILED')throw new Error('failed command wrongly passed');
-  if(casesFor('all').length!==43||casesFor('reasoning').length!==12||casesFor('ownership').length!==6)throw new Error('fixture count regression');
+  if(casesFor('all').length!==50||casesFor('reasoning').length!==12||casesFor('ownership').length!==6)throw new Error('fixture count regression');
   const fakeAnswer=JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'本地保存并持久化；删除确认；失败时恢复'}});
   const review=reviewReasoning(REASONING[0].input,fakeAnswer);
   if(review.status!=='CHECKLIST_VISIBLE_REVIEW_REQUIRED'||review.matched!==4)throw new Error('reasoning review triage failed');
@@ -315,7 +317,7 @@ function selfTest(){
   if(SKILLS.includes('opendesk-marketplace-publish'))throw new Error('unimplemented remote publisher must not be routed as an active Skill');
   if(reviewOwnership(OWNERSHIP[0].input,done).status!=='MODEL_OUTPUT_NOT_OBSERVABLE')throw new Error('absent ownership model text accepted');
   if(OWNERSHIP.some(x=>!SKILLS.includes(x.expected)))throw new Error('unknown ownership Skill');
-  console.log('SELF_TEST_PASS: 43 routing fixtures, 6 requirement pairs and 6 opt-in ownership cases; semantic review required');
+  console.log('SELF_TEST_PASS: 50 routing fixtures, 6 requirement pairs and 6 opt-in ownership cases; semantic review required');
 }
 
 if(process.argv.includes('--self-test')){

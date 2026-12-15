@@ -54,7 +54,19 @@ function iconTile(toolId, size = '') {
 const appControls = () =>
   '<button type="button" class="button" data-return-review hidden>返回同一审阅</button>';
 
-function detailLinkActions(app,quickSettings){
+const missingPackage = '<p class="notice">此固定版本暂无可下载的应用包。</p>';
+const withdrawnPackage = '<p class="notice">此固定版本已撤回，安装和下载已停止。</p>';
+
+function packageDownload(subject, release) {
+  if (!release || release.marketId !== subject.marketId || release.version !== subject.version) return missingPackage;
+  const filename = subject.marketId.split('/').at(-1) + '-' + subject.version + '.opendesk-tool.json';
+  return '<div class="primary-action package-download">' +
+    '<a class="button" data-package-download href="' + e(release.packagePath) + '" download="' + e(filename) + '">下载此版本应用包</a>' +
+    '<p class="minor">应用包 · v' + e(subject.version) + ' · ' + formatBytes(release.bytes) + '</p>' +
+    '<a href="/how-to-install/#import-package">安装帮助：获取 GrayDove 并导入应用包</a></div>';
+}
+
+function detailLinkActions(app,quickSettings,release){
   if(app.downloadable===false||!/^[a-f0-9]{64}$/.test(app.sha256))return '';
   const path=appPath(app);
   const reviewPermissions=(app.capabilities||[]).filter(code=>!['storage.local','user.export'].includes(code))
@@ -74,7 +86,8 @@ function detailLinkActions(app,quickSettings){
     optionLink(setting.id+':'+option.id,setting.label,option.label)).join(''))).join('');
   if(app.id===SOURCE_FORMAT_APP)links+=group('Markdown 来源格式',Object.entries(SOURCE_FORMAT_OPTIONS).map(([choice,label])=>
     optionLink(choice,'Markdown 来源格式',label)).join(''));
-  return install+(links?block('configure',links+'<button type="button" class="button" data-apply-configuration hidden></button>'):'');
+  return install+packageDownload(appSubject(app),release)+
+    (links?block('configure',links+'<button type="button" class="button" data-apply-configuration hidden></button>'):'');
 }
 
 const handoffDiagnostics = (card = false) =>
@@ -396,7 +409,7 @@ function renderStageCard(app, previews) {
     '</section>';
 }
 
-export function appDetail(app, { current, versions = [], media = null, fixed = true, quickSettings = [] } = {}) {
+export function appDetail(app, { current, versions = [], media = null, fixed = true, quickSettings = [], release = null } = {}) {
   const subject = appSubject(app);
   const archived = !current || current.version !== app.version;
   const cat = marketCategory(app);
@@ -476,8 +489,8 @@ export function appDetail(app, { current, versions = [], media = null, fixed = t
     '<span class="badge ' + (archived ? 'badge-warn' : 'badge-good') + '">' + (archived ? '历史固定版本' : '当前推荐') + '</span></div>' +
     '<div class="primary-action">' +
     (app.downloadable === false
-      ? '<p class="notice">此历史版本仅保留发行记录，暂无可下载包。</p>'
-      : handoffAction(subject, '安装到浏览器') + detailLinkActions(app,quickSettings)) +
+      ? (app.withdrawn ? withdrawnPackage : missingPackage)
+      : handoffAction(subject, '安装到浏览器') + detailLinkActions(app,quickSettings,release)) +
     '</div></section>' +
     '<section class="card version-panel"><h2>应用信息</h2><dl class="meta-kv">' +
     '<dt>运行位置</dt><dd>' + e(surfaces.join('、')) + '</dd>' +
@@ -564,7 +577,7 @@ export function collectionDetail(col, { releases, current }) {
         '<div><h2>' + (release ? '<a href="' + appPath(release) + '">' + e(release.packageTitle) + '</a>' : e(member.id)) + '</h2>' +
         '<p class="minor">固定版本 v' + e(member.version) + '</p></div></div>' +
         '<p class="minor">' + (live ? '本次扩展源码提供该发行。实际安装状态只在扩展中核对。' : '当前扩展源码未提供此固定版本；不会用其他版本代替。') + '</p>' +
-        (release
+        (release?.withdrawn ? withdrawnPackage : release
           ? '<div class="primary-action">' +
             '<button type="button" class="button primary app-install-button" data-open-review data-subject="' +
             e(JSON.stringify(appSubject(release))) + '">安装到浏览器</button>' +
@@ -576,7 +589,7 @@ export function collectionDetail(col, { releases, current }) {
     '<p class="notice">请在各成员卡片或详情页逐个点击「安装到浏览器」，在 OpenDesk 侧边栏安装面板 中核对并确认安装。</p>';
 }
 
-export function installPage(subject, title) {
+export function installPage(subject, title, { release = null, unavailable = false, withdrawn = false } = {}) {
   const isApp = subject.kind === 'app';
   const backHref = isApp
     ? appPath({ id: subject.marketId, version: subject.version })
@@ -588,7 +601,8 @@ export function installPage(subject, title) {
     '<ol class="steps step-grid"><li class="step-card"><div class="step-num" aria-hidden="true">1</div><h3>网站发起请求</h3><p>传递应用标识与固定版本信息。</p></li>' +
     '<li class="step-card"><div class="step-num" aria-hidden="true">2</div><h3>OpenDesk 审阅并确认</h3><p>核对来源（Origin）、摘要与能力后批准或取消。</p></li>' +
     '<li class="step-card"><div class="step-num" aria-hidden="true">3</div><h3>在 OpenDesk 侧边栏打开使用</h3><p>按需打开使用，不自动扩权运行。</p></li></ol>' +
-    '<section class="card"><h2>在 OpenDesk 中确认安装</h2><p>' +
+    '<section class="card"><h2>在 OpenDesk 中确认安装</h2>' +
+    (unavailable ? (withdrawn ? withdrawnPackage : missingPackage) : '<p>' +
     (isApp
       ? '网页只发起审阅。请在 OpenDesk 侧边栏安装面板 中核对版本、来源（Origin）和能力，确认或取消安装；返回网页可核对原安装事务的进度与结果。如面板未打开，点击 OpenDesk Browser 浏览器扩展的工具栏图标继续安装；打开面板不表示已批准。网站不会批准权限，也不会自动运行应用。'
       : '你可以在可信安装小窗核对来源、版本和能力。网站不会批准权限，也不会自动运行应用。') +
@@ -599,10 +613,10 @@ export function installPage(subject, title) {
     '<p id="handoff-state" role="status">准备好后点击上方按钮。</p>' +
     '<a href="/how-to-install/">安装帮助</a>' +
     '<details id="handoff-details" hidden><summary>技术信息</summary><p id="handoff-code" class="digest"></p></details>' +
-    '</div></section></section>';
+    '</div>') + (isApp && !unavailable ? packageDownload(subject, release) : '') + '</section></section>';
 }
 
-export function helpPage(channel) {
+export function helpPage(channel, lanExtension = null) {
   const lan = channel.origin && isPrivateMarketOrigin(new URL(channel.origin));
   const art = MARKET_ARTWORK.install;
   return '<section class="page-hero-banner hero"><div class="page-hero-copy">' +
@@ -617,7 +631,7 @@ export function helpPage(channel) {
     '<li class="step-card"><div class="step-num" aria-hidden="true">2</div><h3>网页发起安装审阅</h3><p>点击「安装到浏览器」仅向扩展传递选定版本与来源信息。</p></li>' +
     '<li class="step-card"><div class="step-num" aria-hidden="true">3</div><h3>侧边栏核对后打开使用</h3><p>核对能力与版本后确认，在 OpenDesk 侧边栏按需打开。</p></li>' +
     '</ol>' +
-    '<div class="help-grid"><section class="card"><h2>1. 准备浏览器扩展</h2>' +
+    '<div class="help-grid"><section class="card" id="import-package"><h2>获取 GrayDove 并导入应用包</h2>' +
     '<p>请使用支持扩展安装交接的桌面版 Chrome，在访问市场的同一个人资料中安装并启用 OpenDesk Browser。已安装的用户直接选择应用即可，无需连接或配对。</p>' +
     (channel.mode === 'production'
       ? (channel.enabled && channel.acquireUrl
@@ -625,13 +639,20 @@ export function helpPage(channel) {
           '<p class="minor">市场地址 <code>' + e(channel.origin) + '</code>。请在 <code>chrome://extensions</code> 核对 GrayDove 已启用，扩展 ID 为 <code class="digest">' + e(channel.extensionId) + '</code>。</p>'
         : '<p class="minor">此市场尚未启用商店版网页安装。请联系市场维护者核对正式市场地址和配套 GrayDove 版本。</p>')
       : '') +
-    (channel.mode === 'development'
-      ? '<details' + (lan ? ' open' : '') + '><summary>' + (lan ? '局域网扩展构建' : '本地开发诊断') + '</summary><p>' +
-        (lan ? '请从维护者处获取本局域网市场的配套构建，在测试用 Chrome 个人资料中加载。市场地址为 <code>' + e(channel.origin) + '</code>。Chrome Web Store 版 GrayDove 请使用与它配对的正式 HTTPS 市场。' :
-          '本地测试：在已加载 <code>dist/development</code> 的 Chrome 窗口中访问本市场。独立 CFT 与其他个人资料中的扩展互不通用。') +
-        '</p><p>本市场指定的扩展 ID：<code class="digest">' + e(channel.extensionId) + '</code>。请在对应个人资料的 <code>chrome://extensions</code> 核对该 ID 和启用状态。</p></details>'
+    (lan && lanExtension
+      ? '<p><a class="button primary" href="' + e(lanExtension.path) + '" download>下载局域网配套 GrayDove（ZIP）</a></p>' +
+        '<p>向市场维护者核对 ZIP 的 SHA-256，然后解压。在用于本市场的桌面版 Chrome 个人资料中打开 <code>chrome://extensions</code>，启用开发者模式，选择「加载已解压的扩展程序」，打开含 <code>manifest.json</code> 的 <code>extension</code> 文件夹。</p>'
       : '') +
-    '</section>' +
+    (channel.mode === 'development'
+      ? (lan
+        ? (lanExtension ? '' : '<p>请向市场维护者获取局域网配套 GrayDove，在测试用 Chrome 个人资料中加载。</p>') +
+          '<p class="minor">适用地址 <code>' + e(channel.origin) + '</code>。在 <code>chrome://extensions</code> 核对扩展已启用。本市场指定的扩展 ID 为 <code class="digest">' + e(channel.extensionId) + '</code>。</p>'
+        : '<details><summary>本地开发诊断</summary><p>在已加载 <code>dist/development</code> 的 Chrome 窗口打开市场。在 <code>chrome://extensions</code> 核对扩展已启用。本市场指定的扩展 ID 为 <code class="digest">' + e(channel.extensionId) + '</code>。</p></details>')
+      : '') +
+    '<ol><li>在应用详情或安装页点「下载此版本应用包」，保存 <code>.opendesk-tool.json</code> 文件。</li>' +
+    '<li>从 Chrome 工具栏打开 GrayDove 侧边栏，进入「扩展 → 更多 → 导入扩展…」，选择保存的 JSON 文件。</li>' +
+    '<li>核对应用名称、版本和权限，点击「确认安装」。完成后回到「扩展」打开该应用。</li></ol>' +
+    '<p class="minor">如果网页仍在等待安装回执，先点「核对安装结果」。已安装的应用可直接从侧边栏打开。</p></section>' +
     '<section class="card"><h2>2. 从网页发起安装</h2>' +
     '<p>从本网站选择应用，点击「安装到浏览器」。网页仅发起审阅；在 OpenDesk 侧边栏安装面板 中核对版本、来源（Origin）与能力后确认或取消。如面板未打开，点击 OpenDesk Browser 浏览器扩展的工具栏图标继续安装；打开面板不表示已批准。返回网页可核对原安装事务的进度与结果；请在 OpenDesk 侧边栏打开使用。</p>' +
     '<p>OpenDesk 从已配置的市场来源下载固定版本，核对来源、摘要、身份与能力，再调用原安装器。' +

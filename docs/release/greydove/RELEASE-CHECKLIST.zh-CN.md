@@ -196,6 +196,19 @@ Developer 构建由现有脚本设置 Developer edition；它不是 Standard 包
 
 Node 测试、构建成功或 ZIP 校验通过，都不能替代真实 Chrome 安装验收。
 
+### 网页安装入口交付
+
+用实际访问地址和本次配套 Chrome 扩展的解包目录运行检查。商店版用「production」，局域网配套构建用「development」。
+
+```bash
+npm run verify:market-entry -- "$market_mode" "$fixed_release_url" "$extension_dir"
+```
+
+- 普通固定版本详情应通过「review」检查，并在配套浏览器中点「安装到浏览器」，确认直接打开原生审阅。
+- 交付打开后自动安装的链接时，使用完整的「?install=1」地址。检查输出应为「quick-install」，再用空白验收资料打开链接并读回安装结果。
+- 局域网快装验收通过后，停用已替换的市场服务及其自动启动配置。从另一台局域网设备复查快装页和配套包共用同一个对外端口，并确认旧端口已关闭。
+- 记录通过的地址、模式、扩展 ID、版本与验收结果。下载页、通道关闭的站点、与配套扩展来源或 ID 不一致的地址，均无法通过对应的链接交付检查。
+
 ## 6. Chrome Web Store 后台
 
 - [ ] 用 §0 的 `cws:package -- --verify` 核对即将上传的 ZIP，再记录 Draft 上传及安装测试回执。

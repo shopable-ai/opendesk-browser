@@ -254,10 +254,11 @@ test('a result check refreshes the configured browser receiver without replaying
   assert.equal(h.sent.length,0,'browsing has no connection prerequisite');
   const installing=h.first.button.listeners.click();await tick();
   const original=h.sent[0].message.intentId;
-  h.context.chrome.runtime.lastError={message:'Could not establish connection. Receiving end does not exist.'};
+  h.context.chrome.runtime.lastError={message:'The message port closed before a response was received.'};
   h.sent[0].callback();delete h.context.chrome.runtime.lastError;await installing;
-  assert.match(h.first.state.textContent,/OpenDesk Browser 浏览器扩展/);
-  assert.match(h.nodes.get('#handoff-code').textContent,new RegExp('E_NO_RECEIVER.*'+ 'a'.repeat(32)));
+  assert.match(h.first.state.textContent,/当前结果无法确认/);
+  assert.match(h.nodes.get('#handoff-code').textContent,/E_CONNECT/);
+  assert.equal(h.first.button.textContent,'核对安装结果');
   assert.equal(h.nodes.get('#handoff-details').hidden,false);
   h.setChannel({extensionId:'b'.repeat(32)});
   const checking=h.first.button.listeners.click();await tick();
