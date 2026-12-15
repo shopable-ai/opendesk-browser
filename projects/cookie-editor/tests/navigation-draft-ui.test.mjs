@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
 import {createCookieController} from '../app/controller/cookie-controller.js';
+import {createCookieSdkAdapter} from '../app/adapters/browser-sdk.js';
 import {warnCookieFailure} from '../app/controller/cookie-diagnostics.js';
 import {parseTarget} from '../app/domain/cookie-model.js';
 import {localExpirationText,parseLocalExpiration} from '../app/domain/cookie-expiration.js';
 import {applyCookieAttributePatch,cookieAttributePatch,cookieDraftBinding} from '../app/domain/cookie-editor-draft.js';
+import {createMockSdk} from '../preview/react/src/mock-sdk.js';
 
 const appSource=readFileSync(new URL('../app/CookieEditorApp.jsx',import.meta.url),'utf8');
 const editorSource=readFileSync(new URL('../app/components/CookieInlineEditor.jsx',import.meta.url),'utf8');
 const importSource=readFileSync(new URL('../app/components/CookieImport.jsx',import.meta.url),'utf8');
+const permissionsSource=readFileSync(new URL('../app/components/CookiePermissions.jsx',import.meta.url),'utf8');
 function compile(source,React,extra={}){
   const names=[...source.matchAll(/^import (?:\{([^}]+)\}|(\w+)) from /gm)]
     .flatMap(m=>m[1]?m[1].split(',').map(x=>x.trim()):[m[2]]);
@@ -44,7 +47,7 @@ function runtime(){
     dispose(){for(const slot of slots)slot?.cleanup?.();}};
 }
 const cookie={name:'sid',domain:'example.com',path:'/',hostOnly:true,storeId:'0',session:true};
-function mount({notify}={}){
+function mount({notify,sdk}={}){
   const rt=runtime(),events=new Map(),secrets=[{value:'pasted secret'}],outputs=[{textContent:'secret',hidden:false}];
   let controller,url='https://example.com/start',permission=true,resolveTarget=null,tree;
   let rows=[cookie],storeId='0',partitionKey={topLevelSite:'https://example.com'};
@@ -67,8 +70,9 @@ function mount({notify}={}){
       focus.push(selector);document.activeElement=null;
     }}),addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)};
   const Component=compile(appSource,rt.React,{window,document,globalThis:{OpenDeskTool:notify?{ui:{notify}}:undefined},
-    cookieDraftBinding,warnCookieFailure,createCookieSdkAdapter:()=>adapter,
+    cookieDraftBinding,warnCookieFailure,createCookieSdkAdapter:()=>sdk?createCookieSdkAdapter(sdk):adapter,
     createCookieController:options=>(controller=createCookieController({...options,navigationIntervalMs:0}))});
+  const Permissions=compile(permissionsSource,rt.React);
   function render(){rt.render(Component,{hostRoot,request(){}});tree=rt.tree;}
   async function flush(){for(let i=0;i<45;i++){if(rt.changed)render();await Promise.resolve();}}
   render();
@@ -78,6 +82,10 @@ function mount({notify}={}){
     selectTab:key=>nodes(tree).find(n=>n.props.id==='cookie-product-tab-'+key).props.onClick(),
     elapse(){for(const [id,fn] of timers){timers.delete(id);fn();}},
     view:()=>find('CookieEditorView'),
+    permissionPanel:()=>{
+      const props=find('CookiePermissions');
+      return props?nodes(Permissions(props)):[];
+    },
     editor:()=>{const view=find('CookieEditorView');return view.selected==='new'?view.newEditor:
       view.selected?view.editor(controller.getRow(view.selected)):null;},
     event(name='opendesk-cookie-path-changed'){events.get(name)();},
@@ -94,6 +102,62 @@ function mount({notify}={}){
     setRows:value=>{rows=value;},setStore:value=>{storeId=value;},setPartition:value=>{partitionKey=value;},
     dispose(){rt.dispose();}};
 }
+
+test('restricted destinations show switch guidance and ordinary sites resume permission checks',async t=>{
+  const mock=createMockSdk({scenario:'first'});
+  let page,permissionChecks=0;
+  const getStatus=mock.browser.capabilities.getStatus;
+  mock.browser.capabilities.getStatus=(...args)=>{permissionChecks++;return getStatus(...args);};
+  const app=mount({sdk:{getBrowser:()=>mock.browser,request:(operation,...args)=>
+    operation==='currentPage.info'?Promise.resolve(page):mock.request(operation,...args)}});
+  t.after(()=>{app.dispose();mock.dispose();});
+  const available=url=>({status:'available',url});
+  const unavailable=reasonCode=>({status:'unavailable',reasonCode});
+  const move=async next=>{page=next;app.event('opendesk-page-changed');await app.flush();};
+  for(const [destination,title] of [
+    [available('https://chromewebstore.google.com/'),'Chrome 网上应用店无法管理 Cookie'],
+    [available('https://chromewebstore.google.com/detail/example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),'Chrome 网上应用店无法管理 Cookie'],
+    [available('https://chrome.google.com/webstore/category/extensions'),'Chrome 网上应用店无法管理 Cookie'],
+    [unavailable('E_UNSUPPORTED_SCHEME'),'当前页面无法管理 Cookie'],
+    [unavailable('E_INCOGNITO'),'隐身窗口无法管理 Cookie']
+  ]){
+    await move(destination);
+    const panel=app.permissionPanel();
+    assert.equal(panel.find(node=>node.type==='strong').children[0],title);
+    assert.match(panel.find(node=>node.type==='p').children[0],/打开.*网站/);
+    assert.equal(panel.some(node=>node.type==='Button'),false);
+    assert.equal(app.find('CookieSiteBar'),undefined);
+    assert.equal(app.view(),undefined);
+    assert.equal(app.controller.snapshot().target,null);
+  }
+  assert.equal(permissionChecks,0);
+  await move(available('http://shop.example.com/'));
+  assert.equal(app.controller.snapshot().problem,'E_SITE_GRANT_REQUIRED');
+  assert.equal(permissionChecks,1);
+  mock.grantAllSites();app.event('opendesk-cookie-grants-changed');await app.flush();
+  assert.equal(app.controller.snapshot().phase,'ready');
+  assert.ok(app.view().rows.length>0);
+  assert.deepEqual(app.permissionPanel(),[]);
+  assert.equal(permissionChecks,2);
+});
+
+test('a normal website read failure offers a working retry without technical details',async t=>{
+  const mock=createMockSdk();
+  mock.setFailure('read');
+  const app=mount({sdk:{getBrowser:()=>mock.browser,request:mock.request}});
+  t.after(()=>{app.dispose();mock.dispose();});
+  await app.flush();
+  assert.equal(app.controller.snapshot().problem,'E_COOKIE_READ');
+  const panel=app.permissionPanel();
+  assert.equal(panel.find(node=>node.type==='strong').children[0],'暂时无法读取 Cookie');
+  assert.match(panel.find(node=>node.type==='p').children[0],/网页加载完成.*重新检查.*设置/);
+  assert.doesNotMatch(panel.flatMap(node=>node.children.filter(child=>typeof child==='string')).join(' '),/Store|Partition|E_COOKIE_READ/);
+  const retry=panel.find(node=>node.type==='Button'&&node.children[0]==='重新检查');
+  assert.equal(retry.props.disabled,false);
+  retry.props.onClick();await app.flush();
+  assert.ok(app.view().rows.length>0);
+  assert.deepEqual(app.permissionPanel(),[]);
+});
 function mountEditor(props){
   const rt=runtime(),value={value:'',focus(){}},name={focus(){}};
   const timers=new Map();let nextTimer=0;

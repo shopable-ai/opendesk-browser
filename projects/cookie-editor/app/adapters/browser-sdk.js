@@ -50,14 +50,17 @@ export function createCookieSdkAdapter({getBrowser,request,version='development'
   async function targetFor(input=''){
     // Keep the target and reason in this request's result; an invalidated
     // request may finish after a newer current-page lookup.
-    if(input)return {target:parseTarget(input),reasonCode:null};
-    const page=await request('currentPage.info');
+    const page=input?{status:'available',url:input}:await request('currentPage.info');
     if(page?.status!=='available'||typeof page.url!=='string'){
       return {target:null,
         reasonCode:typeof page?.reasonCode==='string'?page.reasonCode:'E_NO_ACTIVE_TAB'};
     }
     try{
-      return {target:parseTarget(page.url),reasonCode:null};
+      const target=parseTarget(page.url);
+      if(target.hostname==='chromewebstore.google.com'||
+         (target.hostname==='chrome.google.com'&&/^\/webstore(?:\/|$)/.test(new URL(target.url).pathname)))
+        return {target:null,reasonCode:'E_CHROME_WEB_STORE'};
+      return {target,reasonCode:null};
     }catch{
       // Restricted/invalid tab URLs are not granted a substitute Origin.
       return {target:null,reasonCode:'E_UNSUPPORTED_SCHEME'};

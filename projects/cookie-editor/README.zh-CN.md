@@ -9,7 +9,9 @@ npm run build --prefix projects/cookie-editor
 node scripts/build-sidebar-tool.mjs projects/cookie-editor --check-project
 ```
 
-当前[正式安装包](cookie-editor.opendesk-tool.json)为 **Cookie Editor 2.0.96**，SHA-256 `0a3f44d532f2f4b7a49e4212fdecdfba014b10bfa302d200b799059941cf5b04`。此包在隔离 Chrome for Testing 155.0.8059.39 的真实侧栏完成安装和专项验证。首次清理与到期精度修复还需要包含对应修复的 OpenDesk Browser 构建；导入界面随工具包更新。
+当前[正式安装包](cookie-editor.opendesk-tool.json)为 **Cookie Editor 2.0.97**，SHA-256 `ec97c9afd4a4e1e0a86cf949d45aa2de082d29fc8356706d24a0c35519f3900f`。Chrome 网上应用店和浏览器受限页面会提示切换到要管理的网站。普通网页读取失败时可在提示中点击「重新检查」。ego 的 320 px 同源预览用模拟 SDK 验证了切站、首次授权和重试。2.0.97 的真实 Chrome 安装待验证。
+
+2.0.96 在隔离 Chrome for Testing 155.0.8059.39 的真实侧栏完成安装和专项验证。首次清理与到期精度修复需要包含对应修复的 OpenDesk Browser 构建，导入界面随工具包更新。
 
 2026-11-08 迁移仅修正目录及有效引用，当时保留 `cookie-editor` / `2.0.68` 安装包（387842 字节，SHA-256 `94a5fc20b4ad4ffc329834d5504f9b2e9ad177a374db2b18043b590804c8f1b6`）。历史验收、账本及 evidence 中的原路径仍表示当时位置，不作为当前命令入口。
 

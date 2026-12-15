@@ -48,6 +48,8 @@ export function createMockSdk({scenario='ready',onFailureConsumed=()=>{},isolate
  let rows=scenario==='empty'?[]:parity?approvedParityCookies():fictionalCookies(),failure='',clearPlan=null,releaseLoading;
  if(isolated)rows=rows.filter(row=>!row.partitionKey);
  let currentSite=initialSite,globalGrant=scenario!=='first';
+ let pageUrl={webStore:'https://chromewebstore.google.com/',
+  webStoreDetail:'https://chromewebstore.google.com/detail/example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}[scenario];
  const siteRows=new Map([[initialSite,rows]]);
  const storedItems=new Map(isolated ? Object.entries(JSON.parse(storage.getItem(storageKey)||'{}')) : []);
  // Only this explicit preview scene seeds fictional saved configurations.
@@ -120,7 +122,7 @@ export function createMockSdk({scenario='ready',onFailureConsumed=()=>{},isolate
   const unknown=(failure==='unknown'||scenario==='unknown')&&['save','import','clear','remove'].includes(operation);
   if(failure===operation||failure==='import'&&operation==='save'||persistent===operation||unknown){
    failure='';onFailureConsumed();
-   throw error(unknown?'E_OUTCOME_UNKNOWN':({save:'E_COOKIE_SET',import:'E_COOKIE_IMPORT',copy:'E_CLIPBOARD',download:'E_DOWNLOAD',clear:'E_COOKIE_CLEAR',remove:'E_COOKIE_REMOVE'}[operation]));
+   throw error(unknown?'E_OUTCOME_UNKNOWN':({read:'E_COOKIE_READ',save:'E_COOKIE_SET',import:'E_COOKIE_IMPORT',copy:'E_CLIPBOARD',download:'E_DOWNLOAD',clear:'E_COOKIE_CLEAR',remove:'E_COOKIE_REMOVE'}[operation]));
   }
  };
  const samePartition=(a,b)=>JSON.stringify(a||null)===JSON.stringify(b||null);
@@ -142,7 +144,7 @@ export function createMockSdk({scenario='ready',onFailureConsumed=()=>{},isolate
  const cookies={
   getAll:async args=>{
    record('getAll',args);if(!globalGrant)throw error('E_SITE_GRANT_REQUIRED');
-   if(loading)await loading;if(args.includeValues)fail('values');
+   if(loading)await loading;fail(args.includeValues?'values':'read');
    return rows.filter(row=>matches(row,args)).map(row=>{
     if(args.includeValues)return clone(row);
     const {value,...metadata}=row;return {...clone(metadata),valueRedacted:true};
@@ -342,7 +344,7 @@ export function createMockSdk({scenario='ready',onFailureConsumed=()=>{},isolate
       return {status:'unavailable',reasonCode:scenario==='noPage'?'E_NO_ACTIVE_TAB':
         scenario==='restricted'?'E_UNSUPPORTED_SCHEME':'E_DOCUMENT_UNRESOLVED'};
     if(scenario==='hostClosed')throw error('E_HOST_CLOSED');
-    return {status:'available',url:'https://'+currentSite+'/'};
+    return {status:'available',url:pageUrl||'https://'+currentSite+'/'};
    }
    if(operation==='cookieEditor.export.begin'){
     if(!globalGrant)throw error('E_SITE_GRANT_REQUIRED');
@@ -383,7 +385,7 @@ export function createMockSdk({scenario='ready',onFailureConsumed=()=>{},isolate
   revokeAllSites:()=>{globalGrant=false;record('globalRevoke',{scope:'http-https-all'});return {revoked:true};},
   switchSite:hostname=>{
    if(![...demoSites,initialSite].includes(hostname))throw error('E_COOKIE_SCOPE');
-   siteRows.set(currentSite,rows);currentSite=hostname;
+   siteRows.set(currentSite,rows);currentSite=hostname;pageUrl=undefined;
    rows=siteRows.get(hostname)||seedRows(hostname);
    siteRows.set(hostname,rows);clearPlan=null;
    record('pageChanged',{hostname});

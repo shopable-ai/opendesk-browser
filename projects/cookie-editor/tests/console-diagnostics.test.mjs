@@ -112,7 +112,7 @@ test('a failed read identifies the stage without logging the reply and can be re
   a.list=async()=>{throw fault('E_COOKIE_READ');};
   assert.equal(await c.load(),undefined);
   assert.equal(c.snapshot().phase,'error');
-  assert.match(c.snapshot().message,/手动刷新/);
+  assert.match(c.snapshot().message,/网页加载完成后重新检查/);
   a.list=list;
   assert.equal(await c.load(),true);
   assert.equal(c.snapshot().phase,'ready');

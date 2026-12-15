@@ -207,7 +207,9 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
       if(replaceRead){
         stage='target-after';const latest=await adapter.targetFor();
         if(!live())return;
-        if(!latest.target)throw failure(latest.reasonCode||'E_DOCUMENT_CHANGED');
+        if(!latest.target){
+          target=null;phase='blocked';problem=latest.reasonCode||'E_NO_ACTIVE_TAB';notify();return false;
+        }
         if(latest.target.url!==at.url)throw failure('E_DOCUMENT_CHANGED');
       }
       // SDK Adapter already strips values. Never copy the returned raw payload
@@ -239,8 +241,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
           return load(input,{automatic:true,preserveMessage,replaceRead,reconcileClear});
         }
         phase='error';problem=safeCode(error,'E_COOKIE_READ');rows=[];
-        report('读取未确认'+formatCode(error,'E_COOKIE_READ')+
-          '；检查权限与 Store/Partition 后手动刷新。','error');
+        report('暂时无法读取 Cookie，请等网页加载完成后重新检查。','error');
       }
     }finally{if(ticket===epoch&&!closed){busy=false;notify();}}
   }

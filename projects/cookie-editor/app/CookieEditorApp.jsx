@@ -445,7 +445,7 @@ export default function CookieEditorApp({request,hostRoot,setState,previewMode=f
       item.version===displayedAccount.version&&item.origin===target?.origin)
     ?displayedAccount.alias:null;
   const pageUnavailable=snapshot.phase==='blocked'&&[
-    'E_UNSUPPORTED_SCHEME','E_INCOGNITO','E_NO_ACTIVE_TAB','E_WINDOW_UNAVAILABLE'
+    'E_CHROME_WEB_STORE','E_UNSUPPORTED_SCHEME','E_INCOGNITO','E_NO_ACTIVE_TAB','E_WINDOW_UNAVAILABLE'
   ].includes(snapshot.problem);
   const acceptAccountState=(result,readApplied=false)=>{
     const recent=appliedAccount.current;
@@ -1090,7 +1090,7 @@ export default function CookieEditorApp({request,hostRoot,setState,previewMode=f
     }
   };
   return <main className="cookie-editor-react od-page" onKeyDown={onKeyDown}>
-    {mode==='browser'&&<CookieSiteBar
+    {mode==='browser'&&!pageUnavailable&&<CookieSiteBar
       site={showCookieData?target?.hostname:''} syncStale={snapshot.syncStale&&!checkingPage}
       pageStatus={checkingPage?(pageCheckOverdue?'等待确认当前网页':'正在确认当前网页…'):''}
       loading={snapshot.navigationPending&&!checkingPage} busy={locked||!cookieReady} onRefresh={()=>guarded(refresh)}/>}
