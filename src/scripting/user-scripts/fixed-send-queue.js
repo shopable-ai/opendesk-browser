@@ -87,7 +87,19 @@ const reviewedThreeSiteAndHomeSources=new Set([
   // 1.0.3 / revision 63: scope ChatGPT history and copy the current first-send error.
   '233219ec74f3bed29e4230bd3b80098866036fa3224b37e899348b6d5bec809d',
   // 1.0.4 / revision 64: notification-based recovery and bounded background wakeups.
-  '0e184bcac5fd9a387585f503c4c7258fece490f8e01fc086182ad9b6c8dc4b00'
+  '0e184bcac5fd9a387585f503c4c7258fece490f8e01fc086182ad9b6c8dc4b00',
+  // 1.0.6 / revision 66: native message identities across transcript remounts.
+  '2a1630751509f8d3564fd10d0f2d077f6608bf58e13c0dceadeb526be0ed99c6',
+  // 1.0.7 / revision 67: paused ChatGPT handoff and localized Gemini Send.
+  '96fec15bb2291d5d34a7c519f252a7ec6799bcd93e2dad7462a25a42118249c8',
+  // 1.0.8 / revision 68: accept the confirmed DeepSeek CSS Copy reply action.
+  '5e69a9bc4b965378b2dbdb899f048cecc76899f651c9c59c2d5837c731efc1a7',
+  // 1.0.9 / revision 69: follow Gemini's pending and persisted turns.
+  '071de7a2bfd25ed96ad9f0e23360c97c8f47fc41a25afe9bf16fb0412e75467e',
+  // 1.0.10 / revision 70: settle verified DeepSeek draft handoffs while busy.
+  'e17f19841914b730fb10fb338fc44638ce396f9622e7b9cbc5598516825d2b2f',
+  // 1.0.11 / revision 71: update the embedded header and reported Page version.
+  'ce80e48e0eb6b352f1babfd25599e2fc8d0a4ba8e27d3fc71323d1a0149d64ed'
 ]);
 
 export function fixedSendQueueOrigin(href){

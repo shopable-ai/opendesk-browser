@@ -10,7 +10,8 @@ const ID='app.ai-send-queue';
 const POLL_MS=650, WATCHDOG_MS=5000, STALL_MS=30000, DIRECT_ACK_MS=15000;
 const OWNED_UI='[data-opendesk-ui-owner]';
 const WAKE_ATTRIBUTES=['disabled','aria-disabled','aria-busy','data-is-streaming','data-talvt-turn-state',
-  'data-testid','aria-label','aria-hidden','hidden','inert','class','id','d'];
+  'data-testid','data-message-id','data-content-search-unit-key','data-final-response',
+  'aria-label','aria-hidden','hidden','inert','class','id','d'];
 // Never take over the legacy queue.
 const LEGACY_LIFECYCLES=['opendesk.chatgpt-send-queue','opendesk.ai-send-queue']
   .map(id=>'[data-opendesk-ui-owner][data-od-id="'+id+'.lifecycle"]');
@@ -138,6 +139,8 @@ export async function runQueue({assets,fixed,createRemote}={}) {
   }
   const sameComposer=(before,snap)=>snap.ok&&snap.route===before.route&&
     snap.form===before.form&&snap.editor===before.editor;
+  const sameEnqueueComposer=(transfer,snap)=>!transfer.edited&&transfer.kind==='enqueue'?
+    site.sameQueueComposer(transfer.before,snap,transfer.confirmedQueueUser):sameComposer(transfer.before,snap);
   const remember=snap=>({...snap,users:[...snap.users],assistants:[...snap.assistants],
     history:snap.history?.slice()});
   function write(fn){editing=null;writing=true;try{return fn();}finally{writing=false;}}
@@ -202,6 +205,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
       const transfer=provenance;
       const flight=engine.view().inFlight;
       if(flight){if(flight.id===transfer.id)provenance=null;return;}
+      if(!transfer.edited&&site.awaitingQueueDOM(transfer.before,snap))return;
       if(transfer.edited&&transfer.draft!==''&&
         site.confirm?.(transfer.before,transfer.draft,snap)===true){
         if(snap.draft===''&&!snap.rich&&
@@ -217,13 +221,14 @@ export async function runQueue({assets,fixed,createRemote}={}) {
         provenance=null;
         return;
       }
-      if(!sameComposer(transfer.before,snap)||!site.sameHistory(transfer.before,snap,transfer.confirmedQueueUser)||
+      if(!sameEnqueueComposer(transfer,snap)||!site.sameHistory(transfer.before,snap,transfer.confirmedQueueUser)||
         (snap.rich||snap.draft!==transfer.draft)){
         recover(transfer,'入队后原生草稿或历史发生未确认变化，已保留原文；请核对输入框与队列');
         provenance=null;
       }else{
+        const user=snap.history?.at(-1);
+        transfer.confirmedQueueUser=site.sameMessage(transfer.before,transfer.confirmedQueueUser,snap,user)?user:null;
         transfer.before=remember(snap);
-        if(snap.history?.at(-1)!==transfer.confirmedQueueUser)transfer.confirmedQueueUser=null;
       }
     }
     function reconcile(snap){
@@ -231,13 +236,14 @@ export async function runQueue({assets,fixed,createRemote}={}) {
         const transfer=pending;
         const present=transfer.kind==='restore'||!!transfer.id&&engine.view().items.some(x=>x.id===transfer.id&&x.text===transfer.text);
         const expected=transfer.kind==='enqueue'?'':transfer.text;
+        if(transfer.kind==='enqueue'&&present&&!transfer.veto&&site.awaitingQueueDOM(transfer.before,snap))return;
         if(transfer.kind==='enqueue' && present &&
           site.confirm?.(transfer.before,transfer.text,snap)===true){
           if(snap.draft!==''||snap.rich)recover(transfer,'消息已入站但原生草稿仍有内容，已保留原文；请核对');
           engine.uncertain(transfer.id,'检测到原生消息入站，等待核对回复',transfer.before);
           pending=null;return;
         }
-        if(!present||transfer.veto||!sameComposer(transfer.before,snap)||snap.rich||snap.composing||snap.draft!==expected||
+        if(!present||transfer.veto||!sameEnqueueComposer(transfer,snap)||snap.rich||snap.composing||snap.draft!==expected||
           transfer.kind==='enqueue'&&!site.sameHistory(transfer.before,snap)){
           recover(transfer,'草稿交接结果未确认，已保留原文；请核对输入框与队列');
           pending=null;return;
@@ -268,10 +274,11 @@ export async function runQueue({assets,fixed,createRemote}={}) {
       }
     }
     function canAcknowledgeEnqueueOnEdit(transfer){
-      if(deepseek||transfer?.kind!=='enqueue')return false;
+      if(transfer?.kind!=='enqueue')return false;
       const state=engine.view();
       return state.route===transfer.before.route&&!state.inFlight&&state.items.some(item=>
-        item.id===transfer.id&&item.text===transfer.text&&item.state===(chatgpt?'queued':'paused'));
+        item.id===transfer.id&&item.text===transfer.text&&
+        (item.state==='paused'&&!deepseek||item.state==='queued'&&(chatgpt||transfer.before.busy)));
     }
     owner.on(document,'beforeinput',event=>{
       if(!owner.active()||writing)return;
@@ -280,7 +287,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
       // Trusted input into the verified empty composer can settle the prior enqueue
       // before the next poll. Keep tracking the new draft and leave dispatch to poll.
       const handoff=event.isTrusted===true&&!event.isComposing&&pending&&!pending.veto&&canAcknowledgeEnqueueOnEdit(pending)&&
-        sameComposer(pending.before,snap)&&snap.draft===''&&!snap.rich&&!snap.composing&&
+        sameEnqueueComposer(pending,snap)&&snap.draft===''&&!snap.rich&&!snap.composing&&
         site.sameHistory(pending.before,snap)?pending:null;
       if(pending)pending.veto=true;
       if(!handoff)observeProvenance(snap);
@@ -547,7 +554,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
     });
     remote=createRemote?.({owner,site,engine,actions,retireForLegacy})??null;
     const bridge=fixed?.bridge??globalThis.OpenDeskAppPage;
-    if(bridge)registerPageStatus({bridge,owner,site,view,version:'1.0.5'});
+    if(bridge)registerPageStatus({bridge,owner,site,view,version:'1.0.11'});
     owner.on(document,'click',event=>{
       if(event.isTrusted!==true||!owner.active()||!engine.view().inFlight)return;
       const snap=site.inspect(),target=event.composedPath?.()[0]||event.target;
@@ -690,7 +697,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
         let nextCheckIn;
         const ticked=attempt(()=>{
           const canSubmit=dispatchAllowed&&!checkFailed&&placed&&(!deepseek||!!snap?.route)&&!pending&&!directSend&&!recovery&&
-            engine.view().phase!=='unknown'&&checkpoint();
+            (!provenance||!site.awaitingQueueDOM(provenance.before,snap))&&engine.view().phase!=='unknown'&&checkpoint();
           const submitBlockReason=!dispatchAllowed?'本轮没有发送授权':checkFailed?'本轮队列检查异常':!placed?'队列控件尚未安全显示':
             pending?'草稿交接尚未确认':recovery?'恢复草稿尚待核对':'队列缓存未保存';
           nextCheckIn=engine.tick({canSubmit,submitBlockReason});
@@ -704,11 +711,10 @@ export async function runQueue({assets,fixed,createRemote}={}) {
           const after=engine.view();
           if(provenance&&after.inFlight?.id===provenance.id)provenance=null;
           else if(provenance&&flight&&after.lastConfirmed===flight.id&&!after.inFlight){
-            provenance.before={...provenance.before,users:[...snap.users],
-              assistants:[...snap.assistants],history:snap.history?.slice(),busy:snap.busy};
+            const admitted=after.answerGate.admitted;
+            provenance.before=remember(admitted);
             const user=after.answerGate?.confirmedUser;
-            provenance.confirmedQueueUser=user&&snap.history?.at(-1)===user?user:null;
-            observeProvenance(snap);
+            provenance.confirmedQueueUser=user&&admitted.history?.at(-1)===user?user:null;
           }
         },'provenance');
         if(needsRender)attempt(()=>view.render(snap),'render-change');

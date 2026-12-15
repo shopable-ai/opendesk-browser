@@ -42,6 +42,9 @@ function fixture({preflight={ok:true},clear={ok:false,needsRecovery:true,text:'p
     busy:true,sendButton:null};
   const state={items:reclaim||queued?[{id:'q1',text:'private draft',state:'queued'}]:[],route:snap.route,phase:'waiting',inFlight:null};
   const site={inspect(){calls.inspects++;calls.onInspect?.();return {...snap};},clearForQueue(){calls.clear++;calls.onClear?.();if(clear.ok)snap.draft='';return clear;},
+    awaitingQueueDOM:()=>false,
+    sameQueueComposer:(before,after)=>after.ok&&before.route===after.route&&before.form===after.form&&before.editor===after.editor,
+    sameMessage:(_before,node,_after,current)=>!!node&&node===current,
     sameHistory(before,after){return before.users.length===after.users.length&&before.users.every((node,i)=>node===after.users[i]);},
     reclaimToComposer(){if(reclaim?.ok)snap.draft='private draft';calls.onWrite?.();return reclaim;},
     restore(){calls.restores++;if(restore)snap.draft='private draft';return restore;}};
@@ -211,6 +214,20 @@ test('a verified paused Gemini handoff stays paused across committed SPA routes'
   assert.equal(h.state.items[0].state,'paused');
   assert.equal(h.state.route,'app/1234567890abcdef');
   assert.equal(h.snap.draft,'');
+});
+
+test('DeepSeek accepts rapid trusted input after a busy enqueue settles the original composer',async()=>{
+  const clear={ok:true,text:'private draft'};
+  const h=fixture({deepseek:true,clear});
+  await h.runFixed(async()=>true);
+  assert.equal(await h.enqueue(),true);
+  h.beforeinput();h.snap.draft='next intended draft';h.input();
+  clear.text=h.snap.draft;
+  assert.equal(await h.enqueue(),true);
+  assert.deepEqual(h.state.items.map(({state,text})=>[state,text]),
+    [['queued','private draft'],['queued','next intended draft']]);
+  assert.equal(h.calls.uncertain,null);
+  assert.equal(h.calls.ticks,0);
 });
 
 test('DeepSeek masks paused rows on route commit and restores them without making them uncertain',async()=>{
@@ -672,11 +689,12 @@ test('pending enqueue vetoes independent engine submission and protects removed 
   assert.equal(h.calls.recovery.text,'private draft');assert.equal(h.calls.canSubmit,false);
 });
 
-for(const outcome of ['trusted edit','canceled','untrusted input','replaced composer','changed history','unverified clear','IME composition','missing row']){
+for(const outcome of ['trusted edit','trusted edit after pause','canceled','untrusted input','replaced composer','changed history','unverified clear','IME composition','missing row']){
   test('ChatGPT busy FIFO handoff during rapid input: '+outcome,async()=>{
     const clear={ok:true,text:'private draft'};
     const h=fixture({clear});await h.runFixed(async()=>true);
-    assert.equal(await h.enqueue(),true);
+    const paused=outcome==='trusted edit after pause';
+    assert.equal(await h.enqueue({paused}),true);
     const original=h.state.items[0];
     if(outcome==='unverified clear')h.snap.draft=original.text;
     const event=h.beforeinput();
@@ -688,12 +706,12 @@ for(const outcome of ['trusted edit','canceled','untrusted input','replaced comp
     h.snap.draft='next intended draft';
     h.input({isTrusted:outcome!=='untrusted input'});
     assert.equal(h.calls.ticks,0,'typing cannot advance the sender');
-    if(outcome==='trusted edit'){
+    if(outcome==='trusted edit'||paused){
       clear.text=h.snap.draft;
       assert.equal(await h.enqueue(),true,'B can join A before the scheduled poll');
       await h.poll();
       assert.deepEqual(h.state.items.map(({state,text})=>[state,text]),
-        [['queued','private draft'],['queued','next intended draft']]);
+        [[paused?'paused':'queued','private draft'],['queued','next intended draft']]);
       assert.equal(h.calls.uncertain,null);
     }else{
       assert.equal(await h.enqueue(),false,'an unverified handoff cannot consume B');
@@ -706,11 +724,13 @@ for(const outcome of ['trusted edit','canceled','untrusted input','replaced comp
   });
 }
 
-for(const outcome of ['trusted edit','canceled','untrusted input','replaced composer','changed history','not paused']){
+for(const outcome of ['trusted edit','queued while busy','queued while idle','canceled','untrusted input','replaced composer','changed history']){
   test('Gemini pending handoff during rapid input: '+outcome,async()=>{
     const clear={ok:true,text:'private draft'};
     const h=fixture({gemini:true,clear});await h.run();
-    assert.equal(h.enqueue({paused:outcome!=='not paused'}),true);
+    const paused=!outcome.startsWith('queued');
+    if(outcome==='queued while idle')h.snap.busy=false;
+    assert.equal(h.enqueue({paused}),true);
     const event=h.beforeinput();
     if(outcome==='canceled')event.defaultPrevented=true;
     if(outcome==='replaced composer')h.snap.editor={contains:()=>false};
@@ -718,12 +738,12 @@ for(const outcome of ['trusted edit','canceled','untrusted input','replaced comp
     h.snap.draft='next intended draft';
     h.input({isTrusted:outcome!=='untrusted input'});
     assert.equal(h.calls.ticks,0,'typing cannot advance the sender');
-    if(outcome==='trusted edit'){
+    if(outcome==='trusted edit'||outcome==='queued while busy'){
       clear.text=h.snap.draft;
       assert.equal(h.enqueue({paused:true}),true,'the next crown click need not wait for the poll');
       h.poll();
       assert.deepEqual(h.state.items.map(({state,text})=>[state,text]),
-        [['paused','private draft'],['paused','next intended draft']]);
+        [[paused?'paused':'queued','private draft'],['paused','next intended draft']]);
       assert.equal(h.calls.uncertain,null);
     }else{
       h.poll();

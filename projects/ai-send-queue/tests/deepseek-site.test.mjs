@@ -78,6 +78,25 @@ test('DeepSeek receipts survive virtual eviction of the prior user if its reply 
   assert.equal(site.replyComplete(before,confirmed,site.inspect(),gate),true);
 });
 
+test('DeepSeek accepts the live CSS Copy glyph only on a unique, enabled reply action',()=>{
+  const {site,list,control}=fixture();
+  const icon='<div class="ds-button__icon"><div class="ds-cross-fade">'+
+    '<span class="_3ec07d9 ea97c74a" aria-hidden="true"></span></div></div>';
+  const copy='<div class="ds-button" role="button">'+icon+'</div>';
+  const row=list.querySelector('div.ds-flex._0a3d93b');
+  row.innerHTML=copy;
+  assert.equal(site.inspect().idle,true);
+  row.firstElementChild.setAttribute('aria-disabled','true');
+  assert.equal(site.inspect().idle,false);
+  row.innerHTML=copy+copy;
+  assert.equal(site.inspect().idle,false);
+  row.innerHTML=copy.replace('ea97c74a','e996ff6d');
+  assert.equal(site.inspect().idle,false);
+  row.innerHTML=copy;
+  control.innerHTML=svg(stop);
+  assert.equal(site.inspect().idle,false);
+});
+
 test('DeepSeek rejects receipts with no old anchor, extra users, or the reply before the user',()=>{
   const detached=fixture(),before=detached.site.inspect();
   detached.list.innerHTML=user('queued once')+reply(actions);

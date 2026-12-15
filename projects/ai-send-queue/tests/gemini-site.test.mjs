@@ -44,6 +44,18 @@ test('Gemini uses the unique editor, and attachment, whitespace, IME and quota v
   assert.equal(clicks,0);
 });
 
+test('Gemini recognizes the localized send button inside gem-icon-button',()=>{
+  const {site,editor,form}=fixture();
+  form.querySelector('button').outerHTML='<gem-icon-button><button aria-label="发送"></button></gem-icon-button>';
+  const button=form.querySelector('gem-icon-button button');
+  let clicks=0;button.onclick=()=>{clicks++;};
+  editor.textContent='queued message';
+  const snapshot=site.inspect();
+  assert.equal(snapshot.sendButton,button);
+  assert.equal(site.submitDraft(snapshot).ok,true);
+  assert.equal(clicks,1);
+});
+
 test('Gemini requires a new exact user turn and its own completed assistant successor',()=>{
   const {site,history,win}=fixture(),before=site.inspect();
   const query=user('<h5 class="cdk-visually-hidden screen-reader-user-query-label">You said <span>Q1</span></h5>'+
@@ -81,6 +93,34 @@ test('Gemini requires a new exact user turn and its own completed assistant succ
   assert.equal(site.inspect().ok,false);
 });
 
+test('Gemini handoffs recognize an optimistic turn replacement only with exact text and a stable anchor',()=>{
+  const {site,history,form,win}=fixture();
+  const prefix=history.innerHTML;
+  form.insertAdjacentHTML('beforeend','<button aria-label="Stop response"></button>');
+  const baseline=site.inspect();
+  const query=text=>user('<h5 class="cdk-visually-hidden screen-reader-user-query-label">You said '+text+'</h5>'+
+    '<p class="query-text-line" aria-hidden="true"><!-- -->'+
+    '<span class="ng-star-inserted">'+text+'</span><!-- --></p>');
+  history.insertAdjacentHTML('beforeend','<pending-request class="conversation-container">'+
+    query('native seed')+'<thinking-dots-animation></thinking-dots-animation></pending-request>');
+  const optimistic=site.inspect();
+  assert.equal(site.confirm(baseline,'native seed',optimistic),false);
+  const suffix=turn('b123456789abcdef',query('native seed')+assistant);
+  history.innerHTML=prefix+suffix;
+  const persisted=site.inspect();
+  assert.equal(site.sameHistory(optimistic,persisted),true);
+  assert.equal(site.confirm(baseline,'native seed',persisted),true);
+  assert.equal(site.confirm(optimistic,'native seed',persisted),false);
+  for(const html of [suffix, prefix+turn('b123456789abcdef',query('other seed')+assistant),
+    prefix+suffix+turn('c123456789abcdef',user('extra'))]){
+    history.innerHTML=html;
+    assert.equal(site.sameHistory(optimistic,site.inspect()),false);
+  }
+  history.innerHTML=prefix+suffix;
+  win.history.replaceState({},'', '/app/other-chat');
+  assert.equal(site.sameHistory(optimistic,site.inspect()),false);
+});
+
 test('Gemini releases the queue after a native Stop receipt for the current persisted turn',()=>{
   const {site,history,form}=fixture();
   history.insertAdjacentHTML('beforeend',turn('b123456789abcdef',user('stopped')+stoppedAssistant));
@@ -94,6 +134,20 @@ test('Gemini releases the queue after a native Stop receipt for the current pers
   reply.removeAttribute('aria-busy');
   reply.querySelector('.markdown').classList.add('result-streaming');
   assert.equal(site.inspect().idle,false,'another marker on the markdown still vetoes');
+});
+
+test('Gemini accepts an unchanged reply when Stop disappears before its Copy control',()=>{
+  const {site,history}=fixture();
+  history.insertAdjacentHTML('beforeend',turn('b123456789abcdef',user('native seed')+assistant));
+  const copy=history.lastElementChild.querySelector('button');
+  copy.disabled=true;
+  const before=site.inspect();
+  assert.equal(before.busy,false);
+  assert.equal(before.answerComplete,false);
+  copy.disabled=false;
+  const completed=site.inspect();
+  assert.equal(completed.answerComplete,true);
+  assert.equal(site.sameHistory(before,completed),true);
 });
 
 test('Gemini rejects absent, hidden, model-authored or mismatched Stop receipts',()=>{

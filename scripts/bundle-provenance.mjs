@@ -46,13 +46,18 @@ const packagedTaskInputs=Object.freeze({
 // Background wakeups reuse the current document grant and stable composer checks.
 // 2026-11-29 review: retain unknown send records, restore drafts to the native composer, and reuse Page Toast.
 // 2026-12-06 review: use Page Toast for recovery reasons and receipts; keep explicit backup and acknowledgement controls.
+// 2026-12-14 review: verify same-conversation receipts across transcript and composer remounts.
+// 2026-12-14 review: preserve verified paused handoffs and recognize Gemini's localized Send.
+// 2026-12-14 review: recognize DeepSeek's live CSS Copy action within the completed reply.
+// 2026-12-14 review: preserve verified Gemini handoffs from pending request through reply completion.
+// 2026-12-14 review: settle DeepSeek busy handoffs from trusted input in the same empty editor.
 const compiledSendQueueInputs=Object.freeze({
-  'projects/ai-send-queue/assets/crown-premium.webp':'46ea350497498f7854fcecc9c31b0593081c7e68',
+  'projects/ai-send-queue/assets/crown-premium.webp':'429987e8be9819b105afdd64f11bd10cc6173531',
   'projects/ai-send-queue/assets/queue.css':'ba7d667126f22432655bf614f2b60a09509c4691',
   'projects/ai-send-queue/src/page/cache.js':'6b3845894d3de10a31d525236ae6d060613cc035',
-  'projects/ai-send-queue/src/page/engine.js':'b4c46fa21ff766f3471912cd0459c616bb9c1db9',
-  'projects/ai-send-queue/src/page/main.js':'dbab94b1d75692b9f687e274d76891e073e1346d',
-  'projects/ai-send-queue/src/page/site.js':'e4d7f85afcf38aba4c68a8f58002a67273408ba7',
+  'projects/ai-send-queue/src/page/engine.js':'470e1a8adc81e76cac2fb983d2aec5455c4989cc',
+  'projects/ai-send-queue/src/page/main.js':'ab920e951df9117c59b678e21d8a97f977e3c308',
+  'projects/ai-send-queue/src/page/site.js':'b0d157b85c551c8662034986230b87b7e1c457ce',
   'projects/ai-send-queue/src/page/status.js':'29eeba3dca2fe26aaae0e2e9cb0dca00b8f4bd92',
   'projects/ai-send-queue/src/page/view.js':'741879eeb4b91a9a14d9249a151cdd8749487cd7',
   'projects/ai-send-queue/trusted/fixed-page.js':'dc758bbc7d6cdfa65fd78d559943a78b8da814d9'

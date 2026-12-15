@@ -1,5 +1,102 @@
 # AI 消息发送队列 UI 验证
 
+## 2026-12-14 · r70 真实站点与实装回归
+
+当前候选为 **1.0.10/r70**。Ego TaskSpace 264 的日常固定桥为 **1.0.4/r64**。真实站点的专用标签隔离运行候选工具包的原样 Page 字节。正式扩展中心、站点权限及已安装候选的固定桥通过 Browser 2.0.10 / CFT 155.0.8059.39 专用 Profile 复验。
+
+| 对象 | SHA-256 |
+| --- | --- |
+| Tool JSON | `308b19ffbbe7a3c93577ad8663fbe6d3c161687b7e34ecf412bdf282344e44ae` |
+| 内嵌 Page | `e17f19841914b730fb10fb338fc44638ce396f9622e7b9cbc5598516825d2b2f` |
+| 隔离 Browser 构建包 | `1b876094c93c990345f2dcb8d6efe50e6bd546cb9f487e5293199f2bbffab9e7` |
+| ChatGPT 实际固定桥 | `bfb089a4aab98edb6eb202d13f29abf328730363ab740dde7d510d0b338f15cd` |
+| Gemini 实际固定桥 | `9423ba9a8c01d2aa82ddf29863c0074fa64799f416fd1e0ba3670ede7cd66d48` |
+
+[隔离构建、实装版本与固定桥读回](artifacts/candidate-r70-20261214/cft-identity.json)
+
+- **Gemini 回归。** r68 在生成中的真实会话里把 A 置为待核对，A 原生点击为零，B 留在编辑器。r69 要求同路由及保留的历史锚点，同时识别带精确原文的临时用户行过渡到持久用户行及回复。临时行仍不能作为发送回执。修复实际站点的精确文本 span 与 Stop 消失到 Copy 就绪的间隔，r70 复验通过。 [r68 失败](artifacts/installed-r68-20261214/ego-r68-gemini-ODQ-G68-72DC8879-continued.json) · [r70 时间线](artifacts/candidate-r70-20261214/ego-r70-gemini-ODQ-G70-54148D0A.json)
+- **DeepSeek 回归。** r69 在生成中将 A 入队后，B 留在编辑器。r70 在已确认同一空编辑器的可信新输入到来时结束忙时交接，暂停路径仍接续原有行为。r70 从精确首页用站点原生按钮建会话，再用皇冠执行 A/B/C。原驱动在末次读取把虚拟化卸载的旧行记为零条。逐事件复核了建会话及 A/B/C 各一次原生点击、各一次精确可见入站及各自回复完成，最终队列与草稿为空。运行使用本地测试授权回调。 [复核](artifacts/candidate-r70-20261214/ego-deepseek-verified.json) · [含初始驱动判断的事件](artifacts/candidate-r70-20261214/ego-deepseek-ODQ-D70-7FB2551C.json)
+
+| 场景 | 结果与证据 |
+| --- | --- |
+| Ego 真站 ChatGPT 首页首答及已有会话 | **通过。** 每次皇冠点击后立即见独立精确原文，按 1、2、3 条递增。忙时原生 Send 和 Stop 零次。上一答完成且原生控件就绪后，A/B/C 按 FIFO 各点击一次、各精确入站一次。C 答完队列及编辑器为空。 [首页](artifacts/candidate-r70-20261214/ego-r70-chatgpt-home-ODQ-R70-D9474944.json) · [已有会话](artifacts/candidate-r70-20261214/ego-r70-chatgpt-established-ODQ-R70-E87B5B00.json) |
+| Ego 真站 ChatGPT Shift 快速暂停 | **通过。** Shift 皇冠暂停 A 后 127.8 ms 录入 B，A 保留全文与暂停状态，B 独立，原生 Send 和 Stop 零次。实装合成站点按同一条件复验，间隔 20.9 ms。 [Ego](artifacts/candidate-r70-20261214/ego-r70-chatgpt-rapid-pause-ODQ-R70-87B9DA3B.json) · [实装](artifacts/candidate-r70-20261214/continuation-installed-rapid.json) |
+| Ego 真站 Gemini 与 DeepSeek | **Page 验证通过。** 两站均按优先顺序在独立会话达到忙时即时独立入队、原生 Send/Stop 零次、A/B/C 逐条一次点击和一次精确入站，C 答完清队清草稿。 [Gemini](artifacts/candidate-r70-20261214/ego-r70-gemini-ODQ-G70-54148D0A.json) · [DeepSeek](artifacts/candidate-r70-20261214/ego-deepseek-verified.json) |
+| 正式安装及已审阅升级 | **通过。** 正式扩展中心新装 r70，再从已审阅 r69 升级到 r70。核对注册表与实际固定桥。同会话草稿、暂停及待核对原文和归属保留，另一会话为空，升级新增原生 Send 零次。 [安装审阅](artifacts/candidate-r70-20261214/package-review-fresh.png) · [升级审阅](artifacts/candidate-r70-20261214/package-review-upgrade.png) · [注册表和队列状态](artifacts/candidate-r70-20261214/cft-state-preservation.json) |
+| 正式站点授权 | **通过。** 授权时皇冠及空队列可见，「重新检查」返回 1.0.10 已就绪。Chrome 撤权后皇冠消失，侧栏报告 E_PERMISSION。移除站点阻止后皇冠、空队列和就绪状态恢复，三个阶段原生发送均为零。 [初始](artifacts/candidate-r70-20261214/cft-permission-before.json) · [撤权](artifacts/candidate-r70-20261214/cft-permission-block.json) · [恢复](artifacts/candidate-r70-20261214/cft-permission-restored.json) |
+| DOM、会话及回执 | **通过。** Ego 合成页 6 项，实装固定桥合成页 5 项。覆盖历史与编辑器重挂、重叠锚点虚拟化、控件短暂缺席、仅旧同文且缺回执、全部锚点消失及换会话。可靠证据恢复后自动续发。证据不足时保留全文及待核对状态，后续项等待且原生尝试最多一次。 [Ego 事件](artifacts/candidate-r70-20261214/ego-chatgpt-fixture.jsonl) · [实装事件](artifacts/candidate-r70-20261214/continuation-installed-dom.jsonl) |
+| 候选固定桥真实会话 | **等待登录。** 12:54（UTC+8）的专用窗口预检读回 ChatGPT 和 Gemini 实际桥哈希。ChatGPT 首页显示登录且皇冠为零。Gemini /app 停在有皇冠的访客页。DeepSeek 精确首页跳转 /sign_in。三站在此窗口发送均为零。登录后先复验 ChatGPT 首页、已有会话及快速暂停，再走 Gemini 与 DeepSeek 的实装皇冠。 [ChatGPT](artifacts/candidate-r70-20261214/live-chatgpt-preflight.json) · [Gemini](artifacts/candidate-r70-20261214/live-gemini-preflight.json) · [DeepSeek](artifacts/candidate-r70-20261214/live-deepseek-preflight.json) |
+
+608 项队列测试、56 项定向平台测试通过，原打包器返回 PROJECT_PACKAGE_MATCH。较宽测试的上次基线为 22 项旧安装夹具失败和 1 项 AI Proxy 语言校验失败。Ego TaskSpace 264 已释放。 [队列测试](artifacts/candidate-r70-20261214/queue-node.log) · [定向平台](artifacts/candidate-r70-20261214/fixed-authorization-node.log) · [打包检查](artifacts/candidate-r70-20261214/package-check.log) · [原生 goal 验收条件](GOAL.md)
+
+## 2026-12-14 · r68 Ego 真实站点续验
+
+Ego TaskSpace 264 的日常固定桥为 **1.0.4/r64**。专用标签在 CDP 隔离执行环境运行正式 **1.0.8/r68** 工具包的原样 Page 字节，启动后确认只有一个队列和一个可见皇冠。实装授权、扩展中心和候选固定桥见下节的隔离 CFT 证据。
+
+| 真实站点场景 | 结果与证据 |
+| --- | --- |
+| ChatGPT 首页首答生成中 | **通过。** 每次皇冠点击后分别见 1、2、3 条原文，编辑器已清空，忙时 Send 和 Stop 零次。上一答结束且原生 Send 就绪后，A/B/C 依序各点击一次、各精确入站一次，C 答完清队并清空草稿。 [时间线](artifacts/installed-r68-20261214/ego-r68-chatgpt-home-ODQ-R68-DA652F81.json) |
+| ChatGPT 已有专用会话生成中 | **通过。** 已有一轮完整对话时启动新回复，A/B/C 忙时即时按序独立入队，原生 Send 和 Stop 零次。每项上一答完成后各点击一次、各精确入站一次，C 答完队列和草稿为空。 [时间线](artifacts/installed-r68-20261214/ego-r68-chatgpt-established-ODQ-R68-CCCAD485.json) |
+| ChatGPT Shift 暂停后快速录入 | **通过。** A 收到可信 Shift 皇冠点击，111.1 ms 后收到 B 的可信输入。A 保留完整原文和暂停状态，B 独立入队，编辑器为空，原生 Send 和 Stop 零次。 [时间线](artifacts/installed-r68-20261214/ego-r68-chatgpt-rapid-pause-ODQ-R68-08D83531.json) |
+
+## 2026-12-14 · r68 续验、快速暂停与实站登录交接
+
+| 验收范围 | 结果与证据 |
+| --- | --- |
+| 日常 Ego 与正式候选身份 | **读回通过。** Ego TaskSpace 263 的真实 ChatGPT 首页显示皇冠，调试器读回桥 SHA-256 `b2f3925b522cf7c76293fd5caaf220b3c0f94e9df03c22bd03f6645a16908f83`，与日常 `1.0.4/r64` 构建匹配。Chrome for Testing 155.0.8059.39 专用 Profile 的实体侧栏读回 Browser 2.0.10、正式 Tool 1.0.8/r68，Tool SHA-256 `8f681aed147c24b96a7517b4b01c4116eeaa9849261b6ffe988f67b8c1a425d9`，Page SHA-256 `5e69a9bc4b965378b2dbdb899f048cecc76899f651c9c59c2d5837c731efc1a7`。 [Ego 读回](artifacts/installed-r68-20261214/continuation-ego.json) · [隔离候选读回](artifacts/installed-r68-20261214/continuation-cft.json) |
+| 安装、r67 审阅升级与权限 | **沿用 r68 通过证据。** 全新安装及审阅升级通过。同会话草稿、暂停和待核对原文保留，另一会话为空。正常授权可见皇冠与空队列；撤回显示 `E_PERMISSION`，恢复后侧栏「重新检查」就绪，两个阶段原生 Send 点击均为零。 [全新安装](artifacts/installed-r68-20261214/package-fresh.json) · [升级](artifacts/installed-r68-20261214/package-upgrade.json) · [会话状态](artifacts/installed-r68-20261214/cft-state-preservation.json) · [撤权](artifacts/installed-r68-20261214/chrome-site-block-status.json) · [恢复](artifacts/installed-r68-20261214/chrome-site-restored-status.json) |
+| 实装 r68 合成 ChatGPT 快速暂停 | **通过。** 可信 Shift 点击后第一份采样仍见原草稿，17.2 ms 见暂停行 A 并清空编辑器。25.7 ms 后收到 B 的可信输入。普通皇冠点击 B 后 16.7 ms 见两条独立原文、A 保持暂停，编辑器为空，原生点击为零。测试等待首条授权及草稿交接的可观察结果后录入下一条。 [上次未过的即时探针](artifacts/installed-r68-20261214/installed-chatgpt-rapid-pause.json) · [续验事件](artifacts/installed-r68-20261214/continuation-installed-rapid.json) |
+| DOM 重挂、虚拟化与回执保护 | **Ego 复跑 6 项通过。** 框架模拟站点的 DOM，操作走皇冠和原生控件。覆盖编辑器重挂及控件短暂缺失、重叠历史锚点、旧同文和缺回执、全部锚点消失以及会话切换。缺证据时一次原生尝试，B/C 等待；可靠证据恢复后按用例继续。 [续验事件](artifacts/installed-r68-20261214/continuation-ego-fixture.jsonl) |
+| 正式 r68 实装路径的 DOM 与回执 | **隔离 CFT 合成站点 5 项通过。** 每项通过当前正式扩展的皇冠，调试器均读回同一候选固定桥。覆盖回执前与回复中的历史和编辑器重挂、控件缺席、有重叠锚点的虚拟化、仅旧同文且缺回执、全部锚点消失及切换会话。证据不足时 A 仅点击一次并保留全文及待核对，B/C 等待。恢复证据的四项最终各三次精确原生点击、各一次精确入站，队列和草稿为空。 [逐项事件](artifacts/installed-r68-20261214/continuation-installed-dom.jsonl) |
+| 正式候选真实 ChatGPT | **等待在专用窗口登录。** 精确首页显示登录，皇冠 0。调试器读回实际执行的桥 `69fff3258dfe6334bf3344a52c60e3dff5bb6a25e600591fd6dc55c848513ba4`，与隔离构建一致。待验收首页首答及已有会话的 A/B/C，以及实站 Shift 暂停后快速输入。 [实站预检](artifacts/installed-r68-20261214/continuation-cft.json) |
+| 正式候选真实 Gemini 与 DeepSeek | **等待在专用窗口登录。** Gemini `/app` 的访客页显示一个皇冠及空队列，实际执行桥 `60ae8e927aae19d018d3cd0f4b2405c3fd085b36a2383c4d2347694a27f56ae1`。DeepSeek 从精确首页跳到 `/sign_in`，原生编辑器缺席。两站实站发送均未开始，按 Gemini、DeepSeek 顺序续验。 [实站预检](artifacts/installed-r68-20261214/continuation-cft.json) |
+
+本轮 604 项队列测试通过，原打包器 `--check-project` 返回 `PROJECT_PACKAGE_MATCH`。续验沿用 r68 源码及套件，Ego TaskSpace 已释放，专用 CFT 窗口保留在 ChatGPT 首页供登录。 [队列测试](artifacts/installed-r68-20261214/continuation-node.log) · [目标条件](GOAL.md)
+
+04:35（UTC+8）对专用 CFT 窗口的三站登录标签做只读复核，均仍处于登录前状态。实站发送验收从 ChatGPT 首页继续。 [最后一次登录预检](artifacts/installed-r68-20261214/continuation-login-blocked.json)
+
+## 2026-12-14 · 真实网站复现与修复候选（1.0.8/r68）
+
+| 验收范围 | 结果与证据 |
+| --- | --- |
+| 真实 ChatGPT，日常实装 r64 | 实际固定桥 SHA-256 `b2f3925b522cf7c76293fd5caaf220b3c0f94e9df03c22bd03f6645a16908f83`，与磁盘构建相符。首页首答生成期间三次点击皇冠，首击后 A 尚未显示，下一次输入后 A/B 作为一条原生入站，C 单独一次。原生自动发送均发生在回复结束后，Stop 零次，最后队列与草稿为空。已建成会话复测 A/B/C 各点击和入站一次，C 延后可见，最终为空。 [首页串稿时间线](artifacts/installed-r66-20261214/ego-chatgpt-development-live.json) · [已有会话时间线](artifacts/installed-r66-20261214/ego-chatgpt-development-established.json) |
+| ChatGPT 暂停入队后快速输入 | 隔离 r66 升级初试复现第一条暂停项进入待核对。r68 允许同一编辑器的可信输入确认已经清空的交接，保留 A 的暂停状态并独立保存 B。无可靠历史、原生草稿未清空及输入法未完成仍受原有保护。 [旧实装初试](artifacts/installed-r66-20261214/cft-state-rapid-fill.json) · [回归](tests/main-recovery.test.mjs) |
+| 真实 Gemini，日常实装 r64 | 实际固定桥 SHA-256 `5baec172bf5779ef6ffa8ea0c32d1734306e2d1a250dbd98ea6557e123891108`。独立会话的建会话消息和种子各入站一次。生成中点皇冠后 A 原文留为待核对，A 原生点击和入站均为零，未继续填入 B/C。另在隔离访客页看到原生按钮的中文标签为「发送」，不匹配旧选择器。r68 补齐中文标签，定向测试核对只点击一次。 [真实时间线](artifacts/installed-r66-20261214/ego-gemini-development-live.json) · [控件回归](tests/gemini-site.test.mjs) |
+| 真实 DeepSeek | 日常环境从精确首页用原生按钮建立独立会话，单次点击及单次入站。真实回复完成后，原生「复制」动作使用 CSS 图标，悬浮提示为「复制」。r68 适配器在同一真实页面只读识别该回合为已完成，编辑器空。定向回归覆盖停用、重复、相邻其他图标及 Stop 仍在。正式工具包的 A/B/C 发送待测。 [原生建会话时间线](artifacts/installed-r66-20261214/ego-deepseek-development-live.json) · [r68 DOM 读回](artifacts/installed-r68-20261214/deepseek-live-adapter.json) · [控件回归](tests/deepseek-site.test.mjs) |
+| r68 正式包 | 原打包器逐字节匹配。Tool SHA-256 `8f681aed147c24b96a7517b4b01c4116eeaa9849261b6ffe988f67b8c1a425d9`，内嵌 Page SHA-256 `5e69a9bc4b965378b2dbdb899f048cecc76899f651c9c59c2d5837c731efc1a7`，129,824 字节。604 项队列测试、68 项定向平台测试、6 项 Ego 浏览器回归通过。 [打包](artifacts/installed-r68-20261214/package-check.log) · [队列](artifacts/installed-r68-20261214/queue-node.log) · [平台](artifacts/installed-r68-20261214/fixed-authorization-node.log) · [浏览器](artifacts/installed-r68-20261214/chatgpt-fixture-r68.jsonl) |
+| r68 隔离实装 | **通过。** 仓库 WXT 静态 Browser 2.0.10，只在 CFT 155.0.8059.39 专用 Profile 使用，构建 SHA-256 `f95aa19bb168197a905f424c8b402ad03b67f83024784f9bd02fa62ec056df5b`。真实 SIDE_PANEL 扩展中心完成 r68 全新安装，以及已审阅 r67 → r68；注册表的包哈希和 Page 哈希均匹配。合成对话草稿、暂停项和待核对项在升级后逐字保留，原生点击总数维持一次。其他会话为空，返回后原队列和草稿备份仍在。 [构建指纹](artifacts/installed-r68-20261214/build-identity.json) · [全新安装审阅](artifacts/installed-r68-20261214/package-review-fresh.png) · [全新安装回执](artifacts/installed-r68-20261214/package-fresh.json) · [升级审阅](artifacts/installed-r68-20261214/package-review-upgrade.png) · [升级回执](artifacts/installed-r68-20261214/package-upgrade.json) · [状态和原文](artifacts/installed-r68-20261214/cft-state-preservation.json) |
+| r68 正常授权、撤回与固定桥 | **通过。** 侧栏「重新检查」读回「队列已就绪」、网页版本 1.0.8。在原生 Chrome 网站权限添加禁止规则后，皇冠 0、原生点击 0，侧栏显示 `E_PERMISSION`。移除规则后，皇冠 1、原生点击 0，重新检查就绪。真实 ChatGPT 固定脚本指纹 `69fff3258dfe6334bf3344a52c60e3dff5bb6a25e600591fd6dc55c848513ba4`，Gemini `60ae8e927aae19d018d3cd0f4b2405c3fd085b36a2383c4d2347694a27f56ae1`，与构建匹配。 [撤权侧栏](artifacts/installed-r68-20261214/chrome-site-block-status.json) · [撤权网页](artifacts/installed-r68-20261214/chrome-site-block-page.json) · [恢复侧栏](artifacts/installed-r68-20261214/chrome-site-restored-status.json) · [恢复网页](artifacts/installed-r68-20261214/chrome-site-restored-page.json) |
+| r68 三站实装实送 | **等待专用窗口登录。** ChatGPT 首页仍有登录入口、皇冠 0。Gemini `/app` 仍有登录入口、皇冠 1。DeepSeek 精确首页跳转 `/sign_in`，无输入框。专用窗口三站发送均为 0，当前交接优先 ChatGPT，再 Gemini、DeepSeek。 [ChatGPT](artifacts/installed-r68-20261214/live-chatgpt-preflight.json) · [Gemini](artifacts/installed-r68-20261214/live-gemini-preflight.json) · [DeepSeek](artifacts/installed-r68-20261214/live-deepseek-preflight.json) |
+
+r68 隔离 ChatGPT 合成页已证明升级保留暂停项。额外的快速连按浏览器尝试在首个 Shift 点击后草稿仍在、入队 0，停止了后续输入，实装快速交接待复验。定向交接测试通过。日常 ChatGPT 首页串稿和 Gemini A 待核对两个真实场景也保留为候选复测项。较宽的旧安装夹具重跑仍有 22 项基线失败。 [快速交接尝试](artifacts/installed-r68-20261214/installed-chatgpt-rapid-pause.json) · [旧安装夹具日志](artifacts/installed-r67-20261214/fixed-authorization-node.log)
+
+## 2026-12-14 · 正式工具包安装与三站实装验收（1.0.6/r66）
+
+| 验收范围 | 本轮结果与证据 |
+| --- | --- |
+| 正式包与隔离 Browser | 原打包器返回 `PROJECT_PACKAGE_MATCH`。工具包 SHA-256 `d15204ca07b8f6e5756472c714aad0d8088bd0ed52574ac877167930c268a1e0`，Page SHA-256 `2a1630751509f8d3564fd10d0f2d077f6608bf58e13c0dceadeb526be0ed99c6`。使用仓库 WXT 构建的静态 Browser 2.0.10，包指纹 `6f7f83576d70ac524023e818e3492247ed31d883ec2d684d3fe23038bfca987d`。CFT 155.0.8059.39 使用专用临时 Profile；日常 `dist/development` 预检仍为 1.0.4/r64。 [打包校验](artifacts/installed-r66-20261214/package-check.log) · [隔离构建指纹](artifacts/installed-r66-20261214/build-identity.json) |
+| 扩展中心全新安装 | **通过。** 在专用 Profile 卸载尚未使用的默认预装，随后从实体侧栏「扩展 → 筛选和管理扩展 → 导入扩展」选择正式 JSON，完成审阅并点「确认安装」。安装前没有队列应用，安装后实际注册表的版本、包和 Page 哈希均与正式文件一致。随后通过同一审阅入口安装 1.0.4/r64 作为升级起点。 [安装审阅截图](artifacts/installed-r66-20261214/package-review-fresh.png) · [安装回执](artifacts/installed-r66-20261214/package-fresh.json) · [旧版审阅回执](artifacts/installed-r66-20261214/package-old.json) |
+| 已审阅版升级与会话隔离 | **通过。** 在合成同源对话中，升级前通过皇冠加入暂停项及缺回执的待核对项，再输入独立草稿。待核对项触发原生发送一次。审阅页从 v1.0.4 更新至 v1.0.6，实际注册表与正式包一致。升级后原文档的皇冠未自行恢复，打开应用并点「重新检查」后恢复。三段原文以及两条队列状态保持，升级没有增加发送点击。另一对话为空，返回原地址后两条原项仍在，原生编辑器为空且草稿原文出现在该会话的恢复备份。 [升级审阅](artifacts/installed-r66-20261214/package-review-upgrade.png) · [升级回执](artifacts/installed-r66-20261214/package-upgrade.json) · [会话状态记录](artifacts/installed-r66-20261214/cft-state-preservation.json) · [原页面升级后](artifacts/installed-r66-20261214/upgrade-original-after.png) · [返回原会话的备份](artifacts/installed-r66-20261214/upgrade-returned-state.json) |
+| 真实授权入口、重新检查及实际桥 | **通过。** 实体侧栏「重新检查」返回「队列已就绪」，同一接口报告网页模块 1.0.6。Chrome 的「网站权限 → 不允许使用扩展程序」添加 `https://chatgpt.com` 后，原合成文档的皇冠消失，侧栏报告 `E_PERMISSION`，原生发送零次。移除本次规则后，重新检查回到就绪，皇冠、待核对项、暂停项和草稿备份恢复可见，原生发送仍为零。调试器从实际网页读取 ChatGPT 固定桥 SHA-256 `d6f5fd9dd9072769a990c880dda451efe528e6e8ca30c3cfd8f5c4bb9416db94`，与隔离构建一致。 [运行回执](artifacts/installed-r66-20261214/runtime-status.json) · [撤权侧栏](artifacts/installed-r66-20261214/chrome-site-block-status.json) · [撤权网页](artifacts/installed-r66-20261214/chrome-site-block-page.json) · [恢复网页](artifacts/installed-r66-20261214/chrome-site-restored-page.json) |
+| DOM 重挂、虚拟化与回执保护 | **6 项通过。** 原有 FIFO、回复期间重挂和旧同文负例通过。新增重叠历史、全部锚点消失和会话切换。重叠 ID 支持核对和续发；全无锚点时保留完整 A 及待核对状态，且 A 只点击一次，B/C 不越过。另一会话显示空队列且没有原生点击；返回原会话并恢复可靠证据后才继续。 [浏览器事件](artifacts/installed-r66-20261214/chatgpt-fixture-r66.jsonl) · [浏览器驱动](tests/chatgpt-remount-ego.js) |
+| 实装 ChatGPT 实站 | **等待登录。** 精确首页显示登录入口，最终访客页无可用的 ChatGPT 对话编辑器和皇冠。网页已执行的固定桥与隔离构建匹配，实站未发送。 [实站预检](artifacts/installed-r66-20261214/live-chatgpt-preflight.json) |
+| Gemini 实站 | **等待登录。** `/app` 访客首页显示一个皇冠，调试器读到固定桥指纹 `431708f2f3d1c4931be700cd0b492b24319bddb9e5dbac675d255202f557f4aa`。录入独立种子后，原探针未识别站点标为「发送」的按钮。随后按实际按钮做一次定向点击，草稿仍在，观察到 0 次入站、0 次回复和 0 个会话地址变化。登录后的原生控件和队列续发待验证。 [实站预检](artifacts/installed-r66-20261214/live-gemini-preflight.json) · [种子探针](artifacts/installed-r66-20261214/gemini-seed.json) |
+| DeepSeek 实站 | **等待登录。** 精确首页 `https://chat.deepseek.com/` 跳转到 `/sign_in`，未进入原生输入区。首页建会话及队列发送都未开始。 [实站预检](artifacts/installed-r66-20261214/live-deepseek-preflight.json) |
+
+合成升级夹具的快速连续输入初试未观察到预期的原生发送，暂停项进入了待核对，原因待用真实会话核实。升级采样在暂停项稳定后准备待核对项。601 项队列测试和 48 项固定授权、内容脚本边界及体积测试均通过。真实三站仍需在同一专用 CFT 窗口登录，再分别建立新测试会话并采集 A/B/C 的原生点击、入站和完成时间线。 [初试记录](artifacts/installed-r66-20261214/cft-state-rapid-fill.json) · [队列测试](artifacts/installed-r66-20261214/queue-node.log) · [定向平台测试](artifacts/installed-r66-20261214/fixed-authorization-node.log)
+
+## 2026-12-14 · 回复期间 DOM 重建后自动续发（1.0.6/r66）
+
+| 验收范围 | 实测结果 |
+| --- | --- |
+| Ego 本地浏览器回归，走网页皇冠和原生发送控件 | **3 项通过。** 生成中连续加入 A、B、C，按 FIFO 各发送一次。在确认 A 入站前和 B 回复期间替换历史节点与输入区，用原生消息 ID 延续原会话。输入区或发送控件暂不可用期间不点击，恢复后继续，C 回复结束显示空队列。缺回执用例只保留旧历史同文，A 原文和未知状态仍在，A 总共只点击一次，B、C 不发送。 [运行脚本](tests/chatgpt-remount-ego.js) · [浏览器记录](artifacts/dom-remount-20261214/chatgpt-fixture-r66.jsonl) |
+| Ego 独立真实 ChatGPT 会话，在隔离的网页执行环境运行正式包 Page 模块 | **通过。** 初始回复生成中通过皇冠加入 A、B、C。三条均在上一轮完成后按顺序点击一次原生发送、入站一次，Stop 点击为 0。C 的回复完成后，队列和草稿均为空。 [真实会话记录](artifacts/dom-remount-20261214/chatgpt-live-r66.json) |
+| 源码与正式工具包 | **通过。** 601 项队列测试、48 项定向平台检查通过，包含固定来源和编译体积检查。`--check-project` 逐字节匹配正式包，SHA-256 `d15204ca07b8f6e5756472c714aad0d8088bd0ed52574ac877167930c268a1e0`。已执行的 Page 模块为 129,695 字节，SHA-256 `2a1630751509f8d3564fd10d0f2d077f6608bf58e13c0dceadeb526be0ed99c6`。 [正式工具包](ai-send-queue.opendesk-tool.json) |
+
+Page 项目的 ESM 输入上限设为 144 KiB，编译后的 Page 执行上限为 128 KiB。为使正式模块符合执行上限，缩小了皇冠 WebP，并同步更新单文件预览。较宽测试中的 22 项旧安装夹具失败已在基线 `32f003c03` 复现，另有一项 AI Proxy 语言文件来源校验失败。
+
+本轮实站范围为 ChatGPT 的已有会话。Gemini、DeepSeek 实站发送，虚拟化后无可信历史锚点的情形，以及 Browser 扩展安装、升级和授权链路未实测。本轮未发布新的 Browser 开发构建。
+
 ## 2026-11-27 · 切换到其他标签后的连续发送
 
 后台回复结束后，即使站点不再更新 DOM，队列也会在确认输入框稳定后再检查一次；原生发送按钮在限频窗口内变为可用时，也保留一次补查。每次都走原授权、原对话和原生发送回执；离开原对话或销毁队列时，已安排的补查不能触发发送。

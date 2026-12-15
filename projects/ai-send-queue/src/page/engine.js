@@ -45,13 +45,14 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
   }
   function newAnswerGate(before,snap) {
     return {before,confirmedUser:snap.users.at(-1),started:clock(),sawBusy:snap.busy,
-      observed:{users:[...snap.users],assistants:[...snap.assistants],history:snap.history?.slice()}};
+      admitted:snap,observed:snap};
   }
   function answerReady(snap) {
-    const previous=state.answerGate.observed?.history?.at(-1);
+    const tail=observation=>observation?.historyKeys?.at(-1)??observation?.history?.at(-1);
+    const previous=tail(state.answerGate.observed);
     const verified=typeof site.replyComplete==='function' &&
       site.replyComplete(state.answerGate.before,state.answerGate.confirmedUser,snap,state.answerGate)===true;
-    if(previous && previous!==state.answerGate.observed?.history?.at(-1))idleSince=null;
+    if(previous && previous!==tail(state.answerGate.observed))idleSince=null;
     return !snap.busy && snap.idle && snap.answerComplete && verified;
   }
   function replyPending(snap) {
@@ -62,9 +63,7 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
   function uncertain(id,reason,before) {
     const item=items.find(v=>v.id===id);
     if(!item||state.inFlight)return false;
-    state.inFlight={item,phase:'unknown',before:before?.ok?{
-      route:before.route,users:before.users,assistants:before.assistants,history:before.history,
-      assistantCount:before.assistants.length}:undefined};
+    state.inFlight={item,phase:'unknown',before:before?.ok?before:undefined};
     markUnknown(reason);return true;
   }
   function checkEnqueue(text,route) {
@@ -141,7 +140,8 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
   function observeNativeAttempt(snap) {
     const flight=state.inFlight,token=flight?.token;
     if(!token||flight.clickAttempted||!['await-native-ready','unknown'].includes(flight.phase)||
-      !snap?.ok||snap.route!==state.route||snap.form!==token.form||snap.editor!==token.editor)return false;
+      !snap?.ok||snap.route!==state.route||
+      ((snap.form!==token.form||snap.editor!==token.editor)&&token.editor?.isConnected!==false))return false;
     flight.clickAttempted=true;
     if(flight.phase==='await-native-ready')
       state.inFlight={item:flight.item,phase:'await-confirm',started:clock(),before:token.before,clickAttempted:true};
@@ -206,7 +206,10 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
   }
   function beginForceStop(item,snap) {
     if(!snap.busy || !snap.stopButton)return false;
-    if(state.answerGate && snap.users.at(-1)!==state.answerGate.confirmedUser)return false;
+    if(state.answerGate){
+      const {admitted,confirmedUser}=state.answerGate, latest=snap.users.at(-1);
+      if(latest!==confirmedUser&&!site.sameMessage?.(admitted,confirmedUser,snap,latest))return false;
+    }
     const flight={item,phase:'await-stop',started:clock(),sawBusy:true};
     state.inFlight=flight;
     if(!saved()){
@@ -229,8 +232,7 @@ export function createQueueEngine({site, clock=()=>Date.now(), change=()=>{}, ch
       failBeforeClick(item,'原生草稿、附件、输入法或回复状态不允许准备待发内容');return;
     }
     item.state='sending';state.phase='sending';
-    state.inFlight={item,phase:'preparing',started:clock(),before:{
-      route:snap.route,users:snap.users,assistants:snap.assistants,history:snap.history,assistantCount:snap.assistants.length}};
+    state.inFlight={item,phase:'preparing',started:clock(),before:snap};
     emit();
     if(!saved()){failBeforeClick(item,STORAGE_ERROR);return;}
     let prepared;

@@ -47,6 +47,38 @@ function matchesReplyHistory(before,snapshot,requireRoleAnchor) {
     matchesHistoryTail(before.assistants,snapshot.assistants,assistantsAdded,requireRoleAnchor) &&
     matchesConversationTail(before,snapshot,usersAdded+assistantsAdded);
 }
+function hasMessageKeys(snapshot) {
+  return snapshot.historyKeys?.length>0 && snapshot.historyKeys.every(Boolean);
+}
+// Align the transcript by site-issued IDs. The current window can drop or
+// restore an older prefix, but it must retain an ordered overlap at the tail.
+function keyedAppend(before,snapshot) {
+  if(!hasMessageKeys(before)||!hasMessageKeys(snapshot))return null;
+  const old=before.historyKeys, current=snapshot.historyKeys;
+  const anchor=current.indexOf(old.at(-1));
+  if(anchor<0)return null;
+  const overlap=Math.min(old.length,anchor+1);
+  for(let i=0;i<overlap;i++)if(old[old.length-1-i]!==current[anchor-i])return null;
+  if(before.history.slice(0,old.length-overlap).some(node=>node.isConnected!==false))return null;
+  const restored=current.slice(0,anchor+1-overlap);
+  const added=current.slice(anchor+1);
+  if([...restored,...added].some(id=>old.includes(id)))return null;
+  return snapshot.history.slice(anchor+1);
+}
+function messageKey(snapshot,node) {
+  return snapshot?.historyKeys?.[snapshot.history.indexOf(node)];
+}
+function sameMessage(before,node,snapshot,current) {
+  if(!node||!current)return false;
+  const key=messageKey(before,node);
+  return key?key===messageKey(snapshot,current):node===current;
+}
+function beforeStreamingReply(snapshot) {
+  const last=snapshot.history.at(-1);
+  if(snapshot.answerComplete!==false||last!==snapshot.assistants.at(-1)||
+    !snapshot.users.includes(snapshot.history.at(-2)))return snapshot;
+  return {...snapshot,history:snapshot.history.slice(0,-1),historyKeys:snapshot.historyKeys.slice(0,-1)};
+}
 function editorText(editor) {
   if(typeof editor?.value==='string')return editor.value;
   if(editor?.isContentEditable && editor.childNodes){
@@ -82,8 +114,15 @@ function messageText(root) {
   const content = root.querySelector('[data-testid="message-content"],[data-message-content],.whitespace-pre-wrap') || root;
   return content.innerText ?? content.textContent ?? '';
 }
+function searchUnitKey(node) {
+  const key=node.getAttribute?.('data-content-search-unit-key');
+  return /^[a-f0-9-]{36}:[0-9]+:(user|assistant)$/i.test(key||'')?key:null;
+}
+const searchResponse=root=>searchUnitKey(root)&&root.hasAttribute('data-chatgpt-assistant-response');
 function assistantCompleted(root) {
   if (!root) return false;
+  if(searchResponse(root))
+    return root.hasAttribute('data-final-response')&&!!root.textContent.trim();
   const turn = root.closest('[data-talvt-turn-state]') || root;
   if (turn.getAttribute('data-talvt-turn-state') === 'complete') return true;
   if (turn.getAttribute('data-talvt-turn-state') && turn.getAttribute('data-talvt-turn-state') !== 'complete') return false;
@@ -92,6 +131,7 @@ function assistantCompleted(root) {
 }
 function streaming(root) {
   if (!root) return false;
+  if(searchResponse(root)&&!root.hasAttribute('data-final-response'))return true;
   const turn = root.closest('[data-talvt-turn-state]') || root;
   return (turn.hasAttribute('data-talvt-turn-state') && turn.getAttribute('data-talvt-turn-state') !== 'complete') || explicitStreaming(root);
 }
@@ -102,6 +142,17 @@ function explicitStreaming(root) {
 const chatgpt = Object.freeze({
   routeFor, editors:EDITOR, users:USER, assistants:ASSISTANT, attachments:ATTACHMENTS,
   composer:editor=>editor.closest('form'), controlRole:role, messageText, assistantCompleted, streaming,
+  messageKey(node){
+    return node.getAttribute?.('data-message-id')||searchUnitKey(node);
+  },
+  admissionIssue(node){
+    const unit=searchUnitKey(node);
+    if(!unit||node.getAttribute('data-message-id'))return null;
+    const host=node.closest('[data-accepted-prompt-id]');
+    const id=host?.getAttribute('data-accepted-prompt-id');
+    return id&&host.getAttribute('data-chatgpt-search-unit-key')===unit&&
+      host.getAttribute('data-chatgpt-search-message-ids')?.split(/\s+/).includes(id)?null:'等待 ChatGPT 确认新消息';
+  },
   ownsHistoryNode(node,win){
     // Scope out only the known hidden transcript left by New Chat.
     const transcript=node.closest?.('[data-rail-chat-transcript]');
@@ -155,12 +206,17 @@ const gemini=Object.freeze({
   routeFor:win=>geminiRoute(win.location),
   editors:'rich-textarea .ql-editor[role="textbox"][contenteditable="true"]',
   users:'user-query',assistants:'model-response',attachments:geminiAttachments,
+  messageKey(node){
+    const turn=node.parentElement;
+    return turn?.matches('div.conversation-container')&&/^[a-f0-9]{16}$/i.test(turn.id)?
+      node.localName+':'+turn.id:null;
+  },
   historyRoot:(doc,win)=>one([...doc.querySelectorAll('chat-window')].filter(el=>visible(el,win))),
   composer:editor=>editor.closest('input-area-v2,input-area'),
   controlRole(button){
     const label=button.getAttribute('aria-label')?.trim()||'';
     if(button.matches('button.stop-button,send-button.stop button')||/^(Stop response|Stop generating|停止回复|停止生成)$/i.test(label))return 'stop';
-    if(button.matches('button.send-button,send-button button:has(mat-icon[data-mat-icon-name="send"])')||/^(Send message|发送消息)$/i.test(label))return 'send';
+    if(button.matches('button.send-button,send-button button:has(mat-icon[data-mat-icon-name="send"])')||/^(Send message|发送消息|发送)$/i.test(label))return 'send';
     return null;
   },
   idleControls:'.speech_dictation_mic_button button,button.speech-button,button[aria-label="Use microphone"],button[aria-label="使用麦克风"]',
@@ -189,8 +245,12 @@ const gemini=Object.freeze({
     const lines=padded?children.slice(1):children;
     if(padded&&!lines.length)return null;
     if(!lines.length)return text.textContent;
-    if(lines.some(line=>!line.matches('p.query-text-line')||line.childElementCount>0)||
-      [...text.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))return null;
+    if([...text.childNodes].some(node=>node.nodeType===3&&node.textContent.trim()))return null;
+    if(padded&&lines.every(line=>line.matches('p.query-text-line[aria-hidden="true"]')&&
+      line.children.length===1&&line.firstElementChild.matches('span')&&!line.firstElementChild.childElementCount&&
+      ![...line.childNodes].some(node=>node.nodeType===3&&node.textContent)))
+      return lines.map(line=>line.firstElementChild.textContent).join('\n');
+    if(lines.some(line=>!line.matches('p.query-text-line')||line.childElementCount>0))return null;
     const values=lines.map(line=>line.textContent);
     if(padded&&values.some(value=>value.length<2||!value.startsWith(' ')||!value.endsWith(' ')))return null;
     return values.map(value=>padded?value.slice(1,-1):value).join('\n');
@@ -277,7 +337,8 @@ const deepSeek=Object.freeze({
       .filter(el=>visible(el,win)));
     if(!row)return false;
     const copy=one([...row.querySelectorAll('div.ds-button[role="button"]')]
-      .filter(el=>visible(el,win)&&deepSeekPath(el,'0 0 16 16','M6.14929 4.02032')));
+      .filter(el=>visible(el,win)&&(deepSeekPath(el,'0 0 16 16','M6.14929 4.02032')||
+        el.querySelector(':scope > .ds-button__icon > .ds-cross-fade > span._3ec07d9.ea97c74a[aria-hidden="true"]'))));
     return !!copy&&!copy.classList.contains('ds-button--disabled')&&copy.getAttribute('aria-disabled')!=='true';
   },
   streaming(body){
@@ -330,6 +391,8 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
     const assistants = findHistory(assistantSelector).filter(el=>!el.parentElement?.closest(assistantSelector));
     const history = findHistory(historySelector)
       .filter(el=>!el.parentElement?.closest(historySelector));
+    const historyKeys=profile.messageKey&&history.map(node=>profile.messageKey(node));
+    const duplicateMessageKeys=historyKeys&&historyKeys.filter(Boolean).length!==new Set(historyKeys.filter(Boolean)).size;
     const last = assistants.at(-1) || null;
     // Require the local Stop receipt and unchanged history.
     const nativeIdle=!!sendButton || !!profile.stoppedIdleControls &&
@@ -341,11 +404,15 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
       matchesConversationTail(interrupted,{history},0);
     const currentUser=users.at(-1);
     const busy = !!(stopButton||loadingButton) || (!stopped && profile.streaming(last,win,currentUser,historyRoot));
+    const tentativeUserText=profile===gemini&&busy&&history.at(-1)===currentUser&&
+      currentUser?.parentElement?.matches('pending-request.conversation-container:not([id])')?
+      gemini.messageText(currentUser):null;
     const trailingReply=!profile.requiresTrailingReply||(!history.length&&route===null)||
       (history.at(-1)===last&&!!last&&history.at(-2)===currentUser&&!!currentUser);
     const completed = trailingReply && (!profile.requiresSendForIdle||!!sendButton) &&
       (!last || stopped || profile.assistantCompleted(last,win,currentUser,historyRoot));
-    return {ok:true,route,newConversation:route===null,form,editor,sendButton,stopButton,anchorButton,users,assistants,history,
+    return {ok:true,route,newConversation:route===null,form,editor,sendButton,stopButton,anchorButton,users,assistants,history,tentativeUserText,
+      historyKeys:duplicateMessageKeys?null:historyKeys,duplicateMessageKeys,
       placement:profile.placement?.(anchorButton,form,editor),
       busy,idle:!busy && completed,answerComplete:!!last && completed && !busy,
       draft:editorText(editor),composing:isComposing(),
@@ -437,30 +504,40 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
       fresh.form!==initial.form || fresh.editor!==initial.editor ||
       !fresh.idle || fresh.rich || fresh.draft!=='')
       return {ok:false,mayHaveWritten:false,reason:'会话、输入框或原生草稿已改变'};
-    const before={users:fresh.users,assistants:fresh.assistants,history:fresh.history,
-      assistantCount:fresh.assistants.length,route:fresh.route};
+    const before=fresh;
+    let filled;
     try {
       if(!setDraft(fresh.editor,text,fresh))
         return {ok:false,mayHaveWritten:true,reason:'网页编辑器未确认完整接收待发内容'};
-      const filled=inspect();
-      if(!filled.ok || filled.route!==before.route || filled.form!==fresh.form ||
-        filled.editor!==fresh.editor || filled.draft!==text || filled.rich)
+      filled=inspect();
+      if(!filled.ok || filled.route!==before.route || filled.draft!==text || filled.rich ||
+        ((filled.form!==fresh.form||filled.editor!==fresh.editor)&&!sameQueueComposer(before,filled)))
         return {ok:false,mayHaveWritten:true,reason:'填入内容后网页编辑器身份或草稿变化'};
     } catch {
       return {ok:false,mayHaveWritten:true,reason:'准备原生消息时出错，草稿写入结果未知'};
     }
-    return {ok:true,token:{route:before.route,form:fresh.form,editor:fresh.editor,
+    return {ok:true,token:{route:before.route,form:filled.form,editor:filled.editor,
       text,before}};
   }
   function commit(token) {
     const fresh=inspect();
-    if(!token.route || !fresh.ok || fresh.route!==token.route || fresh.form!==token.form ||
-      fresh.editor!==token.editor || fresh.rich || fresh.composing ||
-      fresh.draft!==token.text ||
-      !matchesHistoryTail(token.before.users,fresh.users) ||
-      !matchesConversationTail(token.before,fresh,0))
+    const sameEditor=fresh.form===token.form&&fresh.editor===token.editor;
+    const replacement=!sameEditor&&token.editor.isConnected===false&&hasMessageKeys(token.before);
+    if(!token.route || !fresh.ok || fresh.route!==token.route || (!sameEditor&&!replacement) ||
+      fresh.rich || fresh.composing || (fresh.draft!==token.text&&(!replacement||fresh.draft!=='')))
       return {ok:false,stage:'before-click',reason:'准备发送期间原生编辑器、草稿或消息记录已变化'};
     if(fresh.busy)return {ok:false,stage:'before-click',reason:'网站开始了其他回复'};
+    if(!unchangedHistory(token.before,fresh))return hasMessageKeys(token.before)?
+      {ok:false,retry:true,reason:'等待原对话记录重新显示'}:
+      {ok:false,stage:'before-click',reason:'准备发送期间原生编辑器、草稿或消息记录已变化'};
+    if(replacement&&fresh.draft===''){
+      if(!fresh.idle)return {ok:false,retry:true,reason:'上一条回复尚未确认完成'};
+      if(!setDraft(fresh.editor,token.text,fresh))
+        return {ok:false,stage:'before-click',reason:'替换后的原生输入框未确认完整接收待发内容'};
+      token.form=fresh.form;
+      token.editor=fresh.editor;
+      return {ok:false,retry:true,reason:'等待替换后的原生输入框就绪'};
+    }
     if(!fresh.sendButton)return {ok:false,retry:true,reason:'未找到原生发送按钮'};
     if(!fresh.idle)return {ok:false,retry:true,reason:'上一条回复尚未确认完成'};
     if(disabled(fresh.sendButton))
@@ -507,11 +584,24 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
     return !!token?.route && fresh.ok && fresh.route===token.route &&
       fresh.form===token.form && fresh.editor===token.editor &&
       !fresh.rich && (allowComposing||!fresh.composing) && !fresh.busy && fresh.draft===token.text &&
-      matchesHistoryTail(token.before.users,fresh.users) &&
-      matchesConversationTail(token.before,fresh,0);
+      unchangedHistory(token.before,fresh);
+  }
+  function unchangedHistory(before,snapshot) {
+    if(before.duplicateMessageKeys||snapshot.duplicateMessageKeys)return false;
+    if(hasMessageKeys(before))return keyedAppend(before,snapshot)?.length===0;
+    return matchesHistoryTail(before.users,snapshot.users) && matchesConversationTail(before,snapshot,0);
   }
   function confirmationIssue(before,text,snapshot) {
     if (!before.route || !snapshot.ok || snapshot.route!==before.route) return '原对话或输入框已不可确认';
+    if(before.duplicateMessageKeys||snapshot.duplicateMessageKeys)return '原生消息标识存在歧义';
+    if(hasMessageKeys(before)){
+      const added=keyedAppend(before,snapshot);
+      const user=snapshot.users.at(-1);
+      if(!user||!added?.length||added[0]!==user||added.length>2||
+        (added.length===2&&!snapshot.assistants.includes(added[1])))return '未找到可确认的新增消息回合';
+      if(profile.messageText(user)!==text)return '新增用户消息正文与队列不完全一致';
+      return profile.admissionIssue?.(user,snapshot)??null;
+    }
     if (!matchesHistoryTail(before.users,snapshot.users,1,requireRoleAnchor))
       return snapshot.users.length!==before.users.length+1?
         '用户消息数量与发送前记录不符':'历史用户消息节点已变化';
@@ -527,6 +617,24 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
     return profile.admissionIssue?.(newMessage,snapshot)??null;
   }
   function sameHistory(before,snapshot,confirmedQueueUser) {
+    if(before.duplicateMessageKeys||snapshot.duplicateMessageKeys)return false;
+    // A busy Gemini turn can replace its ID-less user node with a persisted
+    // user and reply. This can settle a composer handoff, never a send receipt.
+    if(before.tentativeUserText&&hasMessageKeys(snapshot)&&snapshot.ok&&snapshot.route===before.route){
+      const prefix={history:before.history.slice(0,-1),historyKeys:before.historyKeys.slice(0,-1)};
+      const added=keyedAppend(prefix,snapshot),user=snapshot.users.at(-1);
+      return added?.[0]===user&&!!user&&gemini.messageText(user)===before.tentativeUserText&&
+        (added.length===1||added.length===2&&snapshot.assistants.includes(added[1])&&
+          geminiOwnReply(added[1],win,user,user.closest('chat-window')));
+    }
+    if(hasMessageKeys(before)){
+      if(keyedAppend(before,snapshot)?.length===0)return true;
+      const reference=beforeStreamingReply(before);
+      const added=keyedAppend(reference,snapshot),user=before.users.at(-1);
+      return !!added&&(added.length===0||(added.length===1&&(before.busy||user===confirmedQueueUser)&&
+        reference.history.at(-1)===user&&snapshot.assistants.includes(added[0])&&
+        sameMessage(before,user,snapshot,snapshot.history.at(-2))));
+    }
     if(!matchesHistoryTail(before.users,snapshot.users,0,false))return false;
     if(matchesHistoryTail(before.assistants,snapshot.assistants,0,false) &&
       matchesConversationTail(before,snapshot,0))return true;
@@ -536,11 +644,37 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
       matchesHistoryTail(before.assistants,snapshot.assistants,1,false)&&
       matchesConversationTail(before,snapshot,1);
   }
+  function sameQueueComposer(before,snapshot,confirmedQueueUser) {
+    return snapshot.ok&&snapshot.route===before.route&&
+      ((before.form===snapshot.form&&before.editor===snapshot.editor)||
+        (before.editor?.isConnected===false&&hasMessageKeys(before)&&sameHistory(before,snapshot,confirmedQueueUser)));
+  }
+  function awaitingQueueDOM(before,snapshot) {
+    return snapshot.route===before.route&&hasMessageKeys(before)&&
+      (!snapshot.ok||(!snapshot.duplicateMessageKeys&&!hasMessageKeys(snapshot)));
+  }
   function confirm(before,text,snapshot) {
     return confirmationIssue(before,text,snapshot)===null;
   }
   function replyComplete(before,confirmedUser,snapshot,gate) {
-    if(gate?.historyInvalid || !confirmedUser || !snapshot.ok || snapshot.route!==before?.route)return false;
+    if(gate?.historyInvalid || !confirmedUser || !snapshot.ok || snapshot.route!==before?.route ||
+      before.duplicateMessageKeys || snapshot.duplicateMessageKeys)return false;
+    const observed=gate?.observed??before;
+    if(hasMessageKeys(observed)){
+      const reference=beforeStreamingReply(observed);
+      const added=keyedAppend(reference,snapshot);
+      if(!added)return false;
+      if(!gate&&(!added.length||profile.messageKey?.(confirmedUser)!==messageKey(snapshot,added[0])))return false;
+      let preceding=reference.history.at(-1);
+      for(const node of added){
+        if(snapshot.assistants.includes(node)&&!reference.users.includes(preceding)&&!snapshot.users.includes(preceding))return false;
+        preceding=node;
+      }
+      if(gate)gate.observed=snapshot;
+      return !snapshot.busy&&snapshot.idle&&snapshot.answerComplete&&
+        snapshot.history.at(-1)===snapshot.assistants.at(-1)&&
+        snapshot.history.at(-2)===snapshot.users.at(-1);
+    }
     const rejectHistory=()=>{
       if(gate)gate.historyInvalid=true;
       return false;
@@ -575,5 +709,5 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
       disabled(fresh.stopButton)) return false;
     try { fresh.stopButton.click(); interrupted=fresh; return true; } catch { return false; }
   }
-  return Object.freeze({inspect,currentRoute:()=>profile.routeFor(win,allowHome),clearForQueue,restore,reclaimToComposer,prepare,commit,draftReady,submitDraft,draftAdmission,canReclaimPrepared,confirm,confirmationIssue,sameHistory,replyComplete,stop,normal});
+  return Object.freeze({inspect,currentRoute:()=>profile.routeFor(win,allowHome),clearForQueue,restore,reclaimToComposer,prepare,commit,draftReady,submitDraft,draftAdmission,canReclaimPrepared,confirm,confirmationIssue,sameHistory,sameQueueComposer,awaitingQueueDOM,sameMessage,replyComplete,stop,normal});
 }

@@ -1,4 +1,4 @@
-import {CONTROLLER_SOURCE_LIMIT,CONTROLLER_AUTHORING_LIMIT} from '../src/platform/source-budgets.js';
+import {CONTROLLER_SOURCE_LIMIT,CONTROLLER_AUTHORING_LIMIT,PAGE_PROJECT_AUTHORING_LIMIT} from '../src/platform/source-budgets.js';
 // Offline authoring check only. This does NOT bundle, install, grant
 // permissions, or run program source.
 import {readFile,realpath,stat} from 'node:fs/promises';
@@ -418,7 +418,7 @@ export async function validateProgramProject(input,{readProjectFile}={}){
 
   const sourceFiles=[...graph.values()].sort((a,b)=>a.path.localeCompare(b.path));
   const sources=sourceFiles.map(({path,bytes,sha256})=>({path,bytes,sha256}));
-  const authoringLimit=p.runtimeKind==='controller'?CONTROLLER_AUTHORING_LIMIT:128*1024;
+  const authoringLimit=p.runtimeKind==='controller'?CONTROLLER_AUTHORING_LIMIT:PAGE_PROJECT_AUTHORING_LIMIT;
   ensure(sources.reduce((n,row)=>n+row.bytes,0)<=authoringLimit,'E_PROJECT_LIMIT',
     `Tracked ESM source exceeds the ${authoringLimit} byte authoring limit`,
     context(projectLabel,'validate',p.entry));

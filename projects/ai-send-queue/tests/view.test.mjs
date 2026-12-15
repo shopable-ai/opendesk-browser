@@ -559,7 +559,9 @@ test('preview bundles the exact official WebP and keeps reset colors neutral',as
   const binary=await readFile(new URL('../assets/crown-premium.webp',import.meta.url));
   const css=await readFile(new URL('../assets/queue.css',import.meta.url),'utf8');
   const data=binary.toString('base64');
-  assert.ok(data.length>10000);
+  assert.equal(binary.toString('ascii',0,4),'RIFF');
+  assert.equal(binary.toString('ascii',8,12),'WEBP');
+  assert.equal(binary.readUInt32LE(4)+8,binary.length);
   assert.match(html,/data:image\/webp;base64,/);
   assert.ok(html.includes('data:image/webp;base64,'+data));
   assert.match(css,/\.sq-panel\.sq-empty\{background:#f7f8fa\}/);

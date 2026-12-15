@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
 import {createChatGPTSite} from '../src/page/site.js';
 import {createQueueEngine} from '../src/page/engine.js';
 
@@ -629,8 +630,7 @@ test('real prepare preflight failure waits and automatically retries after the c
   assert.equal(f.state.clicks,0);
 });
 
-// The live page unmounts only the oldest turns as a conversation grows.
-// Detached prefixes may disappear; the retained tail still uses exact nodes.
+// This legacy DOM has no message IDs, so it needs a surviving node anchor.
 test('handoff history accepts only detached prefixes and the existing native reply append',()=>{
   const f=followUpFixture();
   f.history([f.u0,f.a0,f.u1]);f.state.stopping=true;
@@ -667,6 +667,37 @@ test('confirmation accepts detached oldest turns while retaining the exact histo
   assert.equal(site.confirm(before,'queued',site.inspect()),false,'replacement is not the original tail');
   state.users=[anchor,{...message},message];
   assert.equal(site.confirm(before,'queued',site.inspect()),false,'two new turns stay unknown');
+});
+
+test('ChatGPT uses accepted search-unit prompts and the current final-response marker after remount',()=>{
+  const {window:win}=new JSDOM('<section></section><form><textarea id="prompt-textarea"></textarea>'+
+    '<button type="button" aria-label="发送"></button></form>',{url:'https://chatgpt.com/c/12345678'});
+  win.HTMLElement.prototype.getClientRects=()=>[{}];
+  const doc=win.document,history=doc.querySelector('section'),site=createChatGPTSite({doc,win});
+  const key=(round,role)=>'982151b3-46ce-415c-8265-495b6b53c16'+round+(role==='user'?':0:user':':1:assistant');
+  const user=(round,accepted=true)=>'<div data-chatgpt-search-unit-key="'+key(round,'user')+'"'+
+    (accepted?' data-accepted-prompt-id="native-'+round+'" data-chatgpt-search-message-ids="native-'+round+'"':'')+
+    '><div data-content-search-unit-key="'+key(round,'user')+'"><span class="whitespace-pre-wrap">same text</span></div></div>';
+  const answer=(round,complete)=>'<div data-content-search-unit-key="'+key(round,'assistant')+'"'+
+    ' data-chatgpt-assistant-response'+(complete?' data-final-response':'')+'>Answer</div>';
+  const original=user(0)+answer(0,true)+user(1)+answer(1,true);
+  history.innerHTML=original;
+  const before=site.inspect();
+  assert.equal(before.idle,true);
+  history.innerHTML=original;
+  assert.equal(site.confirm(before,'same text',site.inspect()),false,'a remounted old identical prompt is not new');
+  history.innerHTML=user(1)+answer(1,true)+user(2,false)+answer(2,false);
+  assert.equal(site.confirm(before,'same text',site.inspect()),false,'an optimistic user has no native acceptance');
+  history.innerHTML=user(1)+answer(1,true)+user(2)+answer(2,false);
+  const admitted=site.inspect(),gate={observed:admitted},confirmed=admitted.users.at(-1);
+  assert.equal(site.confirm(before,'same text',admitted),true);
+  assert.equal(site.replyComplete(before,confirmed,admitted,gate),false);
+  history.replaceChildren();
+  assert.equal(site.replyComplete(before,confirmed,site.inspect(),gate),false);
+  history.innerHTML=user(2)+answer(2,true);
+  assert.equal(site.replyComplete(before,confirmed,site.inspect(),gate),true);
+  win.history.replaceState({},'','/c/87654321');
+  assert.equal(site.confirm(before,'same text',site.inspect()),false);
 });
 
 test('commit accepts only a detached history prefix and still clicks at most once',()=>{
