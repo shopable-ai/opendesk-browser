@@ -59,6 +59,7 @@ export default function App(){
      <option value="accountSwitchUnknown">账号切换结果未知</option>
      <option value="ready">Cookie 已授权</option><option value="first">首次全站授权</option>
      <option value="noPage">无活动网页</option><option value="restricted">受限网页</option>
+     <option value="webStore">Chrome 网上应用店首页</option><option value="webStoreDetail">Chrome 网上应用店详情页</option>
      <option value="switching">正在切站</option><option value="chromeDenied">Chrome 权限缺失</option>
      <option value="hostClosed">宿主不可用</option><option value="readonly">写入被拒</option>
      <option value="empty">空列表</option><option value="loading">正在读取</option><option value="valuesDenied">值未授权</option><option value="saveError">保存失败</option><option value="copyError">复制失败</option><option value="downloadError">下载失败</option><option value="unknown">写入结果未知</option>
@@ -71,7 +72,7 @@ export default function App(){
      {(teamRequested?['team.example.test']:demoSites).map(hostname=><option key={hostname} value={hostname}>{hostname}</option>)}
     </select></label>
     <label>下次操作 <select data-testid="failure" value={failure} onChange={e=>{setFailure(e.target.value);mock.setFailure(e.target.value);}}>
-     <option value="">正常</option><option value="save">保存失败</option><option value="import">导入失败</option><option value="copy">复制失败</option><option value="download">下载失败</option><option value="unknown">结果未知</option><option value="clearPartial">清理部分生效，回执未知</option>
+     <option value="">正常</option><option value="read">读取失败</option><option value="save">保存失败</option><option value="import">导入失败</option><option value="copy">复制失败</option><option value="download">下载失败</option><option value="unknown">结果未知</option><option value="clearPartial">清理部分生效，回执未知</option>
     </select></label>
     <button className="lab-button" type="button" onClick={()=>setDark(x=>!x)}>{dark?'浅色':'深色'}</button>
     <button className="lab-button" type="button" onClick={()=>useScene(scene)}>重置</button>
