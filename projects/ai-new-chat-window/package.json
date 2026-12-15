@@ -1,6 +1,6 @@
 {
   "name": "@opendesk/ai-new-chat-window",
-  "version": "1.0.4",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "在新标签页打开 ChatGPT 普通对话或项目对话。",

@@ -182,6 +182,93 @@ with sync_playwright() as pw:
     expect(page.locator(trailing+' > '+mark)).to_have_count(1)
     page.locator('#marked').evaluate("row=>row.closest('[data-sidebar-project-container-id]').remove()")
     print('PASS nested live-layout fixture / native slot / isolated mouse and keyboard activation / ID mismatch and slot replacement')
+    # The project row retains its identity if ChatGPT moves the action wrappers
+    # or drops the separate container marker. Its sibling history is unrelated.
+    page.locator('#sidebar').evaluate("""nav=>{
+      const id='g-p-eabf8a999a548191919851197b47446f';
+      const section=document.createElement('section');
+      section.id='restructured-project';
+      section.innerHTML=`<div id="restructured-row" class="item" role="button" tabindex="0"
+          data-app-action-sidebar-project-row data-app-action-sidebar-project-id="${id}"
+          data-app-action-sidebar-project-collapsed="false">
+          <div><div><span role="presentation"><div><button aria-expanded="true">Toggle</button></div></span></div>
+            <span>Restructured project</span></div>
+          <div><div><div role="presentation" style="display:flex;gap:6px">
+            <span><button aria-haspopup="menu">Menu</button></span>
+          </div></div></div><span></span>
+        </div>
+        <div id="restructured-history" class="item">
+          <a href="/g/${id}/c/existing-conversation">New chat</a>
+          <button aria-haspopup="menu">Menu</button>
+        </div>`;
+      section.setAttribute('data-sidebar-project-container-id','project:'+id);
+      nav.prepend(section);
+    }""")
+    restructured='#restructured-row'
+    actions=restructured+' div[role="presentation"]'
+    mark_row=page.locator(actions+' > '+project)
+    expect(mark_row).to_have_count(1)
+    assert_count('#restructured-history '+mark,0)
+    assert_count(ordinary,1)
+    # Current ChatGPT uses a group with a native disclosure and matching owner.
+    row=page.locator(restructured)
+    row.evaluate("node=>node.setAttribute('role','group')")
+    expect(mark_row).to_have_count(1)
+    container=page.locator('#restructured-project')
+    container.evaluate("node=>node.removeAttribute('data-sidebar-project-container-id')")
+    expect(mark_row).to_have_count(0)
+    container.evaluate("node=>node.setAttribute('data-sidebar-project-container-id','project:g-p-fabf8a999a548191919851197b47446f')")
+    expect(mark_row).to_have_count(0)
+    container.evaluate("node=>node.setAttribute('data-sidebar-project-container-id','project:g-p-eabf8a999a548191919851197b47446f')")
+    expect(mark_row).to_have_count(1)
+    toggle=row.locator('button[aria-expanded]')
+    toggle.evaluate("node=>node.setAttribute('aria-expanded','false')")
+    expect(mark_row).to_have_count(0)
+    row.evaluate("node=>node.setAttribute('data-app-action-sidebar-project-collapsed','true')")
+    expect(mark_row).to_have_count(1)
+    row.hover()
+    expect(button(restructured)).to_be_visible()
+    print('PASS group rows require a matching project container and native disclosure')
+    row.evaluate("node=>node.setAttribute('role','button')")
+    previous_host=mark_row.element_handle()
+    page.locator('#restructured-project').evaluate("section=>section.removeAttribute('data-sidebar-project-container-id')")
+    page.wait_for_function('host=>!host.isConnected',arg=previous_host)
+    expect(mark_row).to_have_count(1)
+    page.locator(restructured).hover()
+    expect(button(restructured)).to_be_visible()
+    assert_count(actions+' > '+project+' + span button[aria-haspopup=menu]',1)
+    # Let Chrome open the exact URL. Fulfil it locally to avoid live site traffic.
+    target_url=expected('e')[0]
+    page.context.route(target_url,lambda route: route.fulfill(body='Synthetic project landing'))
+    page.evaluate("""()=>{
+      window.__sourceDocument=document;
+      window.__fixture.fakeWindow.open=(...args)=>{
+        window.__fixture.calls.push(args);
+        return window.open(...args);
+      };
+    }""")
+    old_count=len(calls()); before=len(page.context.pages); source_url=page.url
+    with page.context.expect_page(timeout=5000) as popup:
+        button(restructured).click()
+        assert calls()[old_count:]==[expected('e')], (calls()[old_count:],page.evaluate('window.__fixture.toasts'))
+    opened=popup.value
+    opened.wait_for_url(target_url)
+    assert len(page.context.pages)==before+1 and opened.evaluate('window.opener===null')
+    def window_id(tab):
+        session=tab.context.new_cdp_session(tab)
+        try:
+            return session.send('Browser.getWindowForTarget')['windowId']
+        finally:
+            session.detach()
+    assert window_id(page)==window_id(opened)
+    assert page.url==source_url and page.evaluate('window.__sourceDocument===document')
+    expect(page.locator('#draft')).to_have_value('preserved synthetic draft')
+    opened.close()
+    page.context.unroute(target_url)
+    page.locator(restructured).evaluate("row=>{const next=row.cloneNode(true);next.querySelector('[data-opendesk-new-chat-window]').remove();row.replaceWith(next)}")
+    expect(mark_row).to_have_count(1)
+    page.locator('#restructured-project').evaluate("section=>section.remove()")
+    print('PASS moved wrappers, standalone project identity, history exclusion, exact new-tab URL and source isolation')
     page.evaluate('window.__fixture.dispose()'); assert_count(mark,0)
     page.evaluate('window.__fixture.reinstall()'); assert_count(mark,4)
     assert errors==[],errors
