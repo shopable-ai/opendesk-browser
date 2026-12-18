@@ -292,6 +292,36 @@ for(const [outcome,expected] of [
   assert.equal(writes,1);
 });
 
+for(const overwrite of [true,false])test('manual import identifies the '+(overwrite?'verified destination':'reason for zero writes'),async t=>{
+  const notifications=[];
+  const app=mount({notify:options=>{notifications.push(options);return true;}});
+  t.after(()=>app.dispose());
+  app.setImportWrite(async(target,batch)=>{
+    assert.equal(target.url,'https://other.example/');
+    assert.equal(batch[0].ifAbsent,overwrite?undefined:true);
+    return overwrite?{saved:1,verified:1,results:[{index:0,saved:true,verified:true}]}:
+      {saved:0,verified:0,results:[{index:0,saved:false,verified:false,skipped:true,code:'E_COOKIE_CONFLICT'}]};
+  });
+  await app.flush();app.view().onImport();await app.flush();
+  const importer=app.find('CookieImport');
+  assert.equal(await importer.onBeginImport(),true);
+  const source=JSON.stringify([{name:'synthetic',value:'test-value',domain:'other.example',path:'/',
+    hostOnly:true,session:true}]);
+  assert.equal(await importer.onImportText(source,{overwrite}),true);
+  await app.flush();
+  assert.equal(notifications.length,1);
+  const [{message,type}]=notifications;
+  if(overwrite){
+    assert.equal(type,'success');
+    assert.match(message,/已确认导入 1 条 Cookie。请切换到 other\.example 查看/);
+  }else{
+    assert.equal(type,'warning');
+    assert.match(message,/本次未写入 Cookie，跳过 1 条。.*1 条已存在，且未启用覆盖/);
+    assert.doesNotMatch(message,/other\.example/);
+  }
+  assert.doesNotMatch(message,/synthetic|test-value/);
+});
+
 for(const [label,code,prefix,role,expected,locked] of [
   ['明确拒绝','E_COOKIE_CONFLICT',0,'status',/本次未导入 Cookie/,false],
   ['部分成功','E_COOKIE_CONFLICT',1,'status',/已确认导入 1 条.*2 条未导入/,true],
@@ -766,6 +796,34 @@ test('confirmed clear reports verified counts once without depending on a Host t
     assert.equal(receipts().length,0);
     assert.equal(clears,1);
   }
+});
+
+test('lost clear receipt on loopback refreshes the list without a manual verification step',async t=>{
+  const app=mount();t.after(()=>app.dispose());
+  app.setUrl('http://127.0.0.1:8765/');app.setPartition({topLevelSite:'http://127.0.0.1'});
+  app.setRows(['first','second'].map(name=>({...cookie,name,domain:'127.0.0.1'})));
+  app.event('opendesk-page-changed');await app.flush();
+  assert.equal(app.view().rows.length,2);
+  let writes=0,resolveRead;
+  app.setClearExecute(async()=>{
+    writes++;
+    app.setList(()=>new Promise(resolve=>{resolveRead=resolve;}));
+    throw Object.assign(Error('lost'),{code:'E_OUTCOME_UNKNOWN'});
+  });
+  app.view().onClear();await app.flush();
+  app.find('CookieClearDialog').onConfirm();await app.flush();
+  const text=()=>app.rendered().flatMap(node=>node.children.filter(child=>typeof child==='string')).join('');
+  assert.doesNotMatch(text(),/核对当前 Cookie|清理结果未确认|已清理|已无 Cookie/);
+  assert.equal(typeof resolveRead,'function');
+  assert.equal(await app.controller.previewClear(),null);
+  resolveRead([]);await app.flush();
+  assert.deepEqual(app.view().rows,[]);
+  assert.equal(app.controller.snapshot().clearRecovery,null);
+  assert.doesNotMatch(text(),/核对当前 Cookie|清理结果未确认|已清理 127/);
+  assert.match(text(),/127.0.0.1.*已无 Cookie/);
+  app.elapse();await app.flush();
+  assert.doesNotMatch(text(),/已无 Cookie/);
+  assert.equal(writes,1);
 });
 
 test('clear opens pending immediately, suppresses repeat clicks, and retires late replies after cancel',async t=>{

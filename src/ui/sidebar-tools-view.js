@@ -254,7 +254,7 @@ export function createSidebarToolsView() {
         },
         dispose() {closeConnection(record);}
       };
-      for (const key of ['openTool', 'openSettings', 'confirmAction', 'toggleEnabled', 'uninstallFromList', 'retryUninstallCleanup',
+      for (const key of ['openTool', 'openCookiePageImport', 'openSettings', 'confirmAction', 'toggleEnabled', 'uninstallFromList', 'retryUninstallCleanup',
         'openOfficialReview', 'openOfficialPageReview', 'openPagePackageReview', 'openImport', 'openImportFiles', 'openReadOnlyPreview', 'stopReadOnlyPreview', 'openInTab', 'closeTool']) {
         facade[key] = (...args) => {
           if (record.closed) throw new Error('E_SIDEBAR_TOOL_VIEW_DISPOSED');

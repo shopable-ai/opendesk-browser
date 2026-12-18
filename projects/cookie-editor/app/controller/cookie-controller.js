@@ -51,7 +51,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
     message='',messageType='info',importPlan=null,clearPlan=null;
   let importRevision=0,clearRevision=0,valueRevision=0,importOutcome=null,importConflicts=0;
   let pendingClear=null;
-  let clearRecovery=null,clearRecoveryPending=false;
+  let clearRecovery=null;
   let syncStale=false,syncPending=null,syncGeneration=0,activeEffect=null,previousReceipt=null;
   let navigationPending=false,navigationQueued=false,navigationRun=null,verifiedScope=null;
   let dispatchRevision=0,retryQueued=null;
@@ -68,9 +68,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
     phase,problem,message,messageType,syncStale,navigationPending,readDiagnostic,verifiedScope,
     settlingPrevious:Boolean(activeEffect&&activeEffect.ticket!==epoch),previousReceipt,
     importOutcome,importConflicts,unknownEffects:[...unknownEffects],importResult,
-    clearRecovery:clearRecovery&&{hostname:clearRecovery.at.hostname,
-      available:phase==='ready'&&target?.url===clearRecovery.at.url&&verifiedScope===clearRecovery.scope,
-      pending:clearRecoveryPending},changes:structuredClone(changes)});
+    clearRecovery:clearRecovery&&{hostname:clearRecovery.at.hostname},changes:structuredClone(changes)});
   const notify=()=>{if(!closed)onChange(snapshot());};
   function publishSuccess(text,notice){
     // Feedback cannot change a verified native outcome or trigger its replay.
@@ -163,8 +161,27 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
     }
     return load('',{replaceRead:true,preserveMessage:true});
   }
-  async function load(input='',{preserveMessage=false,automatic=false,replaceRead=false,reconcileClear=null}={}){
+  function publishRead(recovery,revision){
+    if(!recovery||recovery!==clearRecovery||target.url!==recovery.at.url||
+       verifiedScope!==recovery.scope||dispatchRevision!==revision){notify();return;}
+    // The SDK list covers the exact host, including the current partition.
+    // A narrowed clear targets only unpartitioned host-only cookies.
+    const remaining=recovery.includeShared?rows.length:
+      rows.filter(row=>row.hostOnly&&!row.partitionKey).length;
+    clearRecovery=null;
+    unknownEffects.delete('clear');
+    // A fresh list proves the current state, never the number removed.
+    if(remaining){
+      report(target.hostname+' 的清理范围内仍有 '+remaining+' 条 Cookie，列表已更新。','verification');
+    }else{
+      const text=target.hostname+' 的清理范围内已无 Cookie。';
+      report(text,'success',{message:text});
+    }
+  }
+  async function load(input='',{preserveMessage=false,automatic=false,replaceRead=false}={}){
     if(closed||(busy&&!(replaceRead&&phase==='loading')))return false;
+    // Only a full read started after the missing receipt can settle this clear.
+    const recovery=clearRecovery,revision=dispatchRevision;
     // A manual read can resume checks after an invalidation. Unknown effects
     // remain visible until acknowledged, including clipboard/download effects.
     retireSync();syncStale=false;changes=[];
@@ -204,7 +221,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
       stage='scope-after';const scope=await readScope(at,live);
       if(!live())return;
       if(scope!==beforeScope)throw failure('E_COOKIE_SCOPE');
-      if(replaceRead){
+      if(replaceRead||recovery){
         stage='target-after';const latest=await adapter.targetFor();
         if(!live())return;
         if(!latest.target){
@@ -212,19 +229,15 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
         }
         if(latest.target.url!==at.url)throw failure('E_DOCUMENT_CHANGED');
       }
+      // A clear can settle during the list read or the final page check.
+      if(!recovery&&clearRecovery?.at.url===at.url&&scope===clearRecovery.scope)
+        return load('',{replaceRead:true});
       // SDK Adapter already strips values. Never copy the returned raw payload
       // into a log, diagnostic store or React component state.
       verifiedScope=scope;
       rows=found.map(row=>({...row,id:key(row)}));
       phase='ready';problem=null;readDiagnostic=null;if(!preserveMessage)message='';
-      if(reconcileClear&&clearRecovery===reconcileClear.record&&at.url===clearRecovery.at.url&&
-         scope===clearRecovery.scope&&dispatchRevision===reconcileClear.revision){
-        clearRecovery=null;
-        unknownEffects.delete('clear');
-        report('已重新读取本站 Cookie。列表显示当前记录，上次清理的结果仍无法确认。','verification');
-        return true;
-      }
-      notify();
+      publishRead(recovery,revision);
       return true;
     }catch(error){
       if(ticket===epoch&&!closed){
@@ -238,7 +251,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
           await waitForNavigation();
           if(ticket!==epoch||closed)return;
           busy=false;
-          return load(input,{automatic:true,preserveMessage,replaceRead,reconcileClear});
+          return load(input,{automatic:true,preserveMessage,replaceRead});
         }
         phase='error';problem=safeCode(error,'E_COOKIE_READ');rows=[];
         report('暂时无法读取 Cookie，请等网页加载完成后重新检查。','error');
@@ -464,9 +477,9 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
       if(rejectOperationAccess(guard,error))return false;
       if(!canDispatch(guard)&&!dispatched)return false;
       if(dispatched){
-        clearRecovery={at:guard.at,scope:scopeAtDispatch};
+        warnCookieFailure('clear','execute',error,'E_COOKIE_CLEAR','unknown');
+        clearRecovery={at:guard.at,scope:scopeAtDispatch,includeShared:Boolean(plan.scope)};
         unknownEffects.add('clear');
-        notify();
       }else reportEffect(guard,'清理尚未执行'+formatCode(error,'E_COOKIE_CLEAR')+
         '；请检查授权或网页状态后重新预览。','error');
     }
@@ -476,16 +489,10 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
     }
     if(verified&&current(guard.ticket,guard.at)&&!navigationPending&&!navigationQueued)
       await load(guard.at.url,{preserveMessage:true});
+    else if(dispatched&&clearRecovery&&!busy&&!navigationPending&&phase==='ready'&&
+            target?.url===guard.at.url&&verifiedScope===scopeAtDispatch)
+      await load('',{replaceRead:true});
     return verified;
-  }
-  async function verifyClearCurrentRecords(){
-    if(!clearRecovery||clearRecoveryPending||closed||busy||activeEffect||navigationPending||
-       phase!=='ready'||target?.url!==clearRecovery.at.url||verifiedScope!==clearRecovery.scope)return;
-    const reconcileClear={record:clearRecovery,revision:dispatchRevision};
-    clearRecoveryPending=true;
-    try{
-      return await load('',{replaceRead:true,reconcileClear});
-    }finally{clearRecoveryPending=false;notify();}
   }
   async function exportTo({format='json',metadata=false,method='download'}={}){
     const guard=lock();if(!guard)return false;
@@ -694,11 +701,17 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
     importPlan=null;importOutcome=null;importResult=null;importConflicts=0;
     let verified=0,complete=false,stage='validate',pending=[],knownStop=false;
     const accepted=plan?.accepted.length||0,inputCount=plan?.total||0;
+    const otherHosts=new Set();
+    const confirmWrites=(count,hostname)=>{
+      verified+=count;
+      if(count&&hostname!==guard.at.hostname)otherHosts.add(hostname);
+    };
     const publish=(status,code=null,failed=0,unknown=0)=>{
       importOutcome=status;
       importResult={status,stage,code,total:inputCount,confirmed:verified,
         skipped:inputCount-accepted+importConflicts,failed,unknown,
         notRun:accepted-verified-importConflicts-failed-unknown,
+        ...(otherHosts.size?{otherHosts:[...otherHosts]}:{}),
         skipCounts:{...plan?.skipCounts,conflict:importConflicts}};
       logImportResult(importResult);
       notify();
@@ -753,20 +766,18 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
           if((receipt.saved!==undefined&&receipt.saved!==succeeded)||
             (receipt.verified!==undefined&&receipt.verified!==succeeded))
             throw badReceipt();
+          if(failedCode!==null&&results.length!==succeeded+skipped+1||
+            failedCode===null&&(results.length!==chunk.cookies.length||receipt.stopped===true))
+            throw badReceipt();
+          // Count only writes in a validated receipt, including a known-good
+          // prefix when Chrome reports that a later write stopped the batch.
+          confirmWrites(succeeded,new URL(chunk.url).hostname);
+          importConflicts+=skipped;
           if(failedCode!==null){
-            if(results.length!==succeeded+skipped+1)throw badReceipt();
-            // Commit the known-good prefix only after validating the entire
-            // Host receipt and its counters; malformed receipts stay unknown.
-            verified+=succeeded;
-            importConflicts+=skipped;
             knownStop=true;
             pending=[chunk.slots[succeeded+skipped]];
             throw Object.assign(badReceipt(),{code:failedCode});
           }
-          if(results.length!==chunk.cookies.length||receipt.stopped===true)
-            throw badReceipt();
-          verified+=succeeded;
-          importConflicts+=skipped;
         }else{
           const receipt=await adapter.write(chunk.target,chunk.cookie,{ifAbsent:!plan.overwrite}).catch(error=>{
             if(plan.overwrite||error?.code!=='E_COOKIE_CONFLICT')throw error;
@@ -775,7 +786,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
           if(!ownsOperation(guard))return false;
           stage='receipt';
           if(receipt?.skipped===true&&!plan.overwrite)importConflicts++;
-          else if(isVerified(receipt))verified++;
+          else if(isVerified(receipt))confirmWrites(1,chunk.target.hostname);
           else throw badReceipt();
         }
         guard.effect=false;
@@ -883,7 +894,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
         if(!ownsRun()||phase!=='ready'||busy)return false;
         navigationQueued=false;
         nextAutomaticReadAt=Date.now()+navigationIntervalMs;
-        const at=target,ticket=epoch;
+        const at=target,ticket=epoch,recovery=clearRecovery,revision=dispatchRevision;
         const live=()=>current(ticket,at)&&ownsRun();
         stage='target';const resolved=await adapter.targetFor();
         if(!live())return false;
@@ -924,7 +935,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
         if(navigationQueued)continue;
         if(!latest.target)throw failure(latest.reasonCode||'E_DOCUMENT_CHANGED');
         if(latest.target.origin!==next.origin)throw failure('E_DOCUMENT_CHANGED');
-        if(navigationQueued||latest.target?.url!==next.url){
+        if(navigationQueued||latest.target?.url!==next.url||recovery!==clearRecovery){
           navigationQueued=true;continue;
         }
         // Publish the normalized URL and metadata together. Do not reset
@@ -933,7 +944,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
         const updated=found.map(row=>({...row,id:key(row)}));
         if(JSON.stringify(rows)!==JSON.stringify(updated))rows=updated;
         syncStale=false;problem=null;readDiagnostic=null;unresolvedSince=null;
-        applied=true;notify();
+        applied=true;publishRead(recovery,revision);
       }
     }catch(error){
       if(!ownsRun())return false;
@@ -991,7 +1002,7 @@ export function createCookieController({adapter,onChange=()=>{},onSuccess=()=>{}
   return {snapshot,load,retry,invalidate,getRow,readValue,save,remove,
     dismissPreviousReceipt:()=>{if(previousReceipt){previousReceipt=null;notify();}},
     acknowledgeUnknown:effect=>{if(effect!=='clear'&&unknownEffects.delete(effect))notify();},
-    previewClear,executeClear,discardClear,verifyClearCurrentRecords,previewImport,executeImport,
+    previewClear,executeClear,discardClear,previewImport,executeImport,
     discardImport,dismissImportReport,exportTo,
     syncMetadata,syncNavigation,clearChanges,
     observationAccessLost:rejectLostAccess,dispose};

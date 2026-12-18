@@ -20,6 +20,9 @@ import {createBrowserHistoryHost} from './history.js';
 import {executeBrowserToolStorage,etagFor} from '../../ui/sidebar-tools/storage-state.js';
 import {readAppServiceInstallation,assertAppServiceBinding,APP_SERVICE_OPERATIONS} from '../tasks/app-service-installation.js';
 import {createTrustedCookieHost} from './browser-cookie-host.js';
+import {cookiePageImportReceiptResult,planCookiePageImport} from '../../../projects/cookie-editor/trusted/page-import-plan.js';
+import {COOKIE_PAGE_IMPORT_PANEL_STATUS,cookiePageImportUrl,cookiePageImportBackgroundRoute} from '../../../projects/cookie-editor/trusted/page-import-relay.js';
+import {cookiePageImportPolicy,cookiePageImportGrantBinding,cookiePageImportPermissionRemoved} from '../../../projects/cookie-editor/trusted/page-import-policy.js';
 import {chromeCall} from './tabs.js';
 import {SIDEBAR_TOOL_ENABLE_STORE,requireToolEnableRecords,requireToolRevocationEpochs,sidebarToolEnabled,sidebarToolStopLock} from '../../ui/sidebar-tools/lifecycle.js';
 // Trusted Chrome MV3 context-menu driver. No third-party code executes here.
@@ -299,7 +302,24 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
   // Single-use intents are created only by the trusted extension UI after a user click.
   // They do not survive Worker restart and are never supplied by tool script.
   const browserIntents=new Map(),INTENT_TTL=15000;
+  const pageImportRevocationKey='opendesk.cookie-page-import.revocations.v1';
+  let pageImportRecovery=Promise.resolve(),pageImportJournal=Promise.resolve();
+  const journalPageImport=work=>{
+    const next=pageImportJournal.then(work);pageImportJournal=next.catch(()=>{});return next;
+  };
   let cookieAuthorityEpoch=0;
+  const pageImportGrantEpochs=new Map();
+  const pageGrantEpoch=origin=>JSON.stringify([pageImportGrantEpochs.get('*')??0,pageImportGrantEpochs.get(origin)??0]);
+  const pageImportClaims=new Map(),pageImportSources=new WeakSet(),pageImportStops=new Map();
+  const pageImportPolicyEpochs=new Map();
+  let pageImportRouteRecord=null,readingPageImportRoutes=null,savingPageImportRoutes=null;
+  const updatePageImportRoutes=grants=>{
+    pageImportRouteRecord=grants?.['cookie-editor']??{};
+  };
+  let pageImportPermissionPending=0;
+  const stopEpoch=document=>pageImportStops.get(document?.windowId)??0;
+  const policyEpoch=origin=>pageImportPolicyEpochs.get(origin)??0;
+  const fencePageImport=document=>pageImportStops.set(document.windowId,stopEpoch(document)+1);
   const pendingCookieWriteRevocations=new Set();
   function checkPendingCookieRevocation(identity,sourceOrigin){
     for(const row of pendingCookieWriteRevocations)
@@ -481,9 +501,8 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     if(exactClear)verifyCookieClearTarget(clearTarget);
     return {origin,storeId:grant.storeId,partitionKey,grantEpoch:grant.grantEpoch};
   }
-  // Only the checked Side Panel can mint the exact Host approval following
-  // the official Cookie Editor's real import click. Imported destination
-  // origins use Chrome's actual host permissions, not unrelated site grants.
+  // The panel approval and fixed webpage relay share live Cookie authority.
+  // Imported destinations require their own Chrome host permissions.
   async function authorizedImportedCookie(identity,operation,url,sourceOrigin,options,document,owned){
     const destination=parsedHttp(url),source=parsedHttp(sourceOrigin);
     if(identity.toolId!=='cookie-editor'||operation!=='browser.cookies.setMany'||
@@ -506,8 +525,31 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
       verifyBrowserSitePermission(sourceOrigin),
       ...(destination.origin===sourceOrigin?[]:[verifyBrowserSitePermission(destination.origin)])
     ]);
-    return {origin:destination.origin,storeId:grant.storeId,
+    return {origin:destination.origin,storeId:grant.storeId,allSites,
       partitionKey:options.partitionKey??null,grantEpoch:grant.grantEpoch};
+  }
+  function requirePageImportGrant(expected,grant){
+    if(!expected)return;
+    if(!grant||canonicalJSON(expected)!==canonicalJSON([grant.allSites,grant.storeId,grant.grantEpoch]))
+      throw failure('E_GRANT_REVOKED','Reviewed Cookie write grant changed');
+  }
+  async function requirePageImportFocus(document){
+    if((await api.windows.get(document.windowId))?.focused!==true)
+      throw failure('E_DOCUMENT_CHANGED','Original Cookie window is no longer focused');
+  }
+  async function requireBackgroundImportPanelIdle(windowId){
+    const contexts=await api.runtime.getContexts({contextTypes:['SIDE_PANEL']});
+    await Promise.all(contexts.filter(context=>context.windowId===windowId||context.windowId===-1).map(async context=>{
+      const panel=toolDocumentIdentity(api.runtime.getURL(SIDEPANEL_DOCUMENT_PATH),context.documentUrl);
+      if(!panel||panel.hasLocator||context.contextType!=='SIDE_PANEL'||context.frameId!==0||context.incognito!==false)return;
+      const state=await api.runtime.sendMessage({protocol:COOKIE_PAGE_IMPORT_PANEL_STATUS,documentUrl:context.documentUrl})
+        .catch(()=>null);
+      // Chrome sometimes reports -1 for a panel window. The exact panel can
+      // identify its own window without sending any editor state or values.
+      if(state?.ok!==true||!Number.isSafeInteger(state.windowId)||typeof state.blocked!=='boolean'||
+         context.windowId!==-1&&state.windowId!==context.windowId||state.windowId===windowId&&state.blocked)
+        throw failure('E_CANCELLED','Finish the current Side Panel edit before importing');
+    }));
   }
      // Chrome document binding is checked on approval and before every native write.
    async function verifyCookieDocument(document,origin){
@@ -649,11 +691,58 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     fullBookmarkHost.revokeAll();
     currentPageRefs.revokeAll();
     fingerprintDriver?.revokeAll();
-    browserIntents.clear();
+    browserIntents.clear();pageImportClaims.clear();
     for(const controller of activeNetworkRequests)
       controller.abort(failure('E_GRANT_REVOKED','Installed tool authority changed during HTTP request'));
     activeNetworkRequests.clear();
     tabHost.dispose();
+  }
+
+  function revokePageImportPermissions(removed){
+    revokeBrowserOperations();
+    const change=structuredClone(removed);
+    // Queue behind existing grant writers, but fence sources immediately.
+    // Reject new admission until durable invalidation succeeds, including if
+    // storage fails. Never await a later serial job from an earlier one.
+    ++pageImportPermissionPending;
+    const id=crypto.randomUUID();
+    // Session storage survives MV3 Worker restart even when the grant-store
+    // cleanup fails. Do not remove this marker until cleanup is confirmed.
+    const mark=journalPageImport(async()=>{
+      const records=(await api.storage.session.get(pageImportRevocationKey))[pageImportRevocationKey]??{};
+      await confirmedWrite(api.storage.session,pageImportRevocationKey,{...records,[id]:true});
+    });
+    void mark.catch(()=>{}); // The serial result reports it after any active row.
+    const work=serial(async()=>{
+      try{await mark;}catch(error){
+        // If session storage alone is unavailable, persist the safe default
+        // directly in the grant store. A Worker restart must not revive it.
+        await runLocked('cookie-editor',resetPageImportPolicies);
+        throw error;
+      }
+      return runLocked('cookie-editor',async()=>{
+        const grants=(await api.storage.local.get(BROWSER_MENU_GRANTS_STORE))[BROWSER_MENU_GRANTS_STORE]??{};
+        const row=grants['cookie-editor'];
+        const policies=Object.fromEntries(Object.entries(row?.cookiePageImportOrigins??{})
+          .filter(([origin])=>!cookiePageImportPermissionRemoved(origin,change)));
+        if(Object.keys(policies).length!==Object.keys(row?.cookiePageImportOrigins??{}).length)
+          await confirmedWrite(api.storage.local,BROWSER_MENU_GRANTS_STORE,{
+          ...grants,'cookie-editor':{...row,cookiePageImportOrigins:policies}});
+        await journalPageImport(async()=>{
+          const records={...(await api.storage.session.get(pageImportRevocationKey))[pageImportRevocationKey]};
+          delete records[id];await confirmedWrite(api.storage.session,pageImportRevocationKey,records);
+        });
+      });
+    });
+    return work.then(result=>{--pageImportPermissionPending;return result;});
+  }
+
+  async function resetPageImportPolicies(){
+    const grants=(await api.storage.local.get(BROWSER_MENU_GRANTS_STORE))[BROWSER_MENU_GRANTS_STORE]??{};
+    const row=grants['cookie-editor'];
+    if(Object.keys(row?.cookiePageImportOrigins??{}).length)
+      await confirmedWrite(api.storage.local,BROWSER_MENU_GRANTS_STORE,{
+        ...grants,'cookie-editor':{...row,cookiePageImportOrigins:{}}});
   }
 
   const SOURCE_PROOF_LIFETIME_MS=60000;
@@ -733,6 +822,11 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
         }
     }else{recentSourceContexts.delete(key);pendingSourceContexts.delete(key);}
   }
+  function notePageImportNavigation(tabId,frameId=0){
+    if(frameId!==0)return;
+    const key=epochKey(tabId,0);
+    documentEpochs.set(key,(documentEpochs.get(key)||0)+1);
+  }
   // A deactivated tab must not retain a hidden debugger override while the
   // user works in another page. No new tab receives the old session.
   const noteActiveTab=(tabId,windowId)=>{
@@ -751,14 +845,144 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
        target.navigation!==captureEpoch(target.document.tabId,0))
       throw failure('E_DOCUMENT_CHANGED','Original Cookie document changed during cleanup');
   }
-  function cookieImportGuard(document){
+  let pageImportFocusEpoch=0;
+  function noteWindowFocus(){pageImportFocusEpoch++;}
+  function cookieImportGuard(document,requireFocus){
     const {tabId,windowId}=document??{};
     const authority=cookieAuthorityEpoch,activation=cookieWindowEpochs.get(windowId),navigation=captureEpoch(tabId,0);
-    return ()=>{
+    const focus=pageImportFocusEpoch,stopped=stopEpoch(document),policy=policyEpoch(document?.origin);
+    const sourceEpoch=pageGrantEpoch(document?.origin);
+    return phase=>{
       if(authority!==cookieAuthorityEpoch)throw failure('E_GRANT_REVOKED','Cookie authority changed during import');
-      if(activation!==cookieWindowEpochs.get(windowId)||navigation!==captureEpoch(tabId,0))
+      if(requireFocus&&phase!=='post'&&(stopped!==stopEpoch(document)||policy!==policyEpoch(document?.origin)||
+         sourceEpoch!==pageGrantEpoch(document?.origin)))throw failure('E_CANCELLED','Webpage Cookie import was stopped');
+      if(activation!==cookieWindowEpochs.get(windowId)||navigation!==captureEpoch(tabId,0)||
+         requireFocus&&phase!=='post'&&focus!==pageImportFocusEpoch)
         throw failure('E_DOCUMENT_CHANGED','Original Cookie document changed during import');
     };
+  }
+  async function pageImportInstallation(){
+    await pageImportRecovery;
+    if(pageImportPermissionPending)throw failure('E_GRANT_REVOKED','Native Cookie permission invalidation is pending');
+    const owned=await readInstallation(api,cookiePackageProof),tool=admittedTool(owned.tools,'cookie-editor');
+    if(!sidebarToolEnabled(owned.enabled,tool.id))throw failure('E_TOOL_DISABLED');
+    return {owned,identity:{toolId:tool.id,toolVersion:tool.version,
+      packageHash:await installedPackageHash(owned,tool),epoch:owned.epochs[tool.id]??null}};
+  }
+  async function requirePageImportPolicy(identity,document,expected,mode='panel'){
+    if(pageImportPermissionPending)throw failure('E_GRANT_REVOKED','Native Cookie permission invalidation is pending');
+    const owned=await readInstallation(api,cookiePackageProof);
+    const grant=await authorizedImportedCookie(identity,'browser.cookies.setMany',document.origin+'/',
+      document.origin,{},document,owned);
+    const policy=cookiePageImportPolicy(owned.grants[identity.toolId],identity,document.origin,
+      cookiePageImportGrantBinding(grant));
+    if(!policy||(policy.mode??'panel')!==mode||expected!==undefined&&policy.revision!==expected)
+      throw failure('E_USER_GESTURE_REQUIRED','Review this website import preference again');
+    return {policy,grant};
+  }
+  async function pageImportCaller(sender,hostInstanceId,windowId){
+    const caller=await resolveToolSender(api,sender);
+    const route=toolDocumentIdentity(api.runtime.getURL(SIDEPANEL_DOCUMENT_PATH),caller.url);
+    if(caller.tab||!route||route.hasLocator||route.hostInstanceId!==hostInstanceId)
+      throw failure('E_OWNER','Webpage import requires the original Side Panel');
+    const contexts=await api.runtime.getContexts({contextTypes:['SIDE_PANEL'],documentUrls:[caller.url],
+      documentIds:[caller.documentId]});
+    const [context]=contexts;
+    if(contexts.length!==1||context.contextType!=='SIDE_PANEL'||context.documentUrl!==caller.url||
+       context.documentId!==caller.documentId||context.frameId!==0||context.incognito!==false||
+       context.windowId!==windowId&&context.windowId!==-1)
+      throw failure('E_OWNER','Side Panel context changed');
+    return {url:caller.url,documentId:caller.documentId,hostInstanceId};
+  }
+  // Fixed SW callbacks only. No runtime message may register or refresh proof.
+  // Capture lifecycle epochs synchronously, before any storage/Chrome await.
+  function beginPageImportSource({document,issuedAt,requestId}){
+    const guard=cookieImportGuard(document,true),captured=structuredClone(document);
+    const remaining=30000-(Date.now()-issuedAt),elapsedDeadline=performance.now()+remaining;
+    return (async()=>{
+      if(!cookiePageImportUrl(captured.url)||remaining<=0||remaining>30000)return null;
+      const {owned,identity}=await pageImportInstallation();
+      guard();
+      const grant=await authorizedImportedCookie(identity,'browser.cookies.setMany',captured.origin+'/',
+        captured.origin,{},captured,owned);
+      const policy=cookiePageImportPolicy(owned.grants[identity.toolId],identity,captured.origin,
+        cookiePageImportGrantBinding(grant));
+      await requirePageImportFocus(captured);guard();
+      const source={document:captured,issuedAt,requestId,identity,revision:policy?.revision??null,
+        mode:policy?.mode??'panel',binding:cookiePageImportGrantBinding(grant),guard,elapsedDeadline};
+      pageImportSources.add(source);
+      return source;
+    })().catch(()=>null);
+  }
+  const checkPageImportSource=source=>{
+    if(Date.now()>=source.issuedAt+30000||performance.now()>=source.elapsedDeadline)throw cookieBatchExpired();
+    source.guard();
+  };
+  function readPageImportMode(origin){
+    if(savingPageImportRoutes)return savingPageImportRoutes.then(()=>readPageImportMode(origin));
+    if(pageImportRouteRecord)return cookiePageImportBackgroundRoute(pageImportRouteRecord,origin);
+    readingPageImportRoutes??=api.storage.local.get(BROWSER_MENU_GRANTS_STORE).then(stored=>{
+      if(!pageImportRouteRecord)updatePageImportRoutes(stored[BROWSER_MENU_GRANTS_STORE]);
+    }).finally(()=>{readingPageImportRoutes=null;});
+    return readingPageImportRoutes.then(()=>readPageImportMode(origin));
+  }
+  async function runBackgroundPageImport({source,text}){
+    const failed={outcome:'failed',verified:0,skipped:0};
+    if(!source||!pageImportSources.delete(source)||source.mode!=='background'||!source.revision)return failed;
+    const {identity,document,revision,binding,guard,issuedAt,elapsedDeadline}=source;
+    const deadline={expiresAt:issuedAt+30000,elapsedDeadline};
+    try{
+      checkPageImportSource(source);
+      const plan=planCookiePageImport(text,document.url);
+      if(plan.origin!==document.origin)throw failure('E_OWNER');
+      const admission=cookieBatchAdmission(deadline);
+      const operation='browser.cookies.setMany';
+      try{
+        const receipt=await Promise.race([serial(()=>runLocked(identity.toolId,async()=>{
+          const owned=await admission.wait(()=>readInstallation(api,cookiePackageProof));
+          return executeInstalledCookie({operation,checked:plan.batch,owner:identity,owned,admission,
+            intent:{cookieImportSource:document.origin,cookieImportDocument:document,cookieGrantEpoch:binding[2],
+              cookiePageImportGrant:binding,cookiePageImportRevision:revision,cookiePageImportMode:'background',guardImport:guard}});
+        },admission)),admission.expiry]);
+        return cookiePageImportReceiptResult(receipt,plan.batch.cookies.length);
+      }finally{admission.stop();}
+    }catch(error){
+      return error?.code==='E_OUTCOME_UNKNOWN'?{...failed,outcome:'unknown'}:failed;
+    }
+  }
+  async function registerPageImportClaim({source,text,caller}){
+    if(!source||!pageImportSources.delete(source))return null;
+    checkPageImportSource(source);
+    if(!source.revision)return null;
+    if(source.mode!=='panel')throw failure('E_USER_GESTURE_REQUIRED','Webpage Cookie import mode changed');
+    await requirePageImportPolicy(source.identity,source.document,source.revision);
+    await requirePageImportFocus(source.document);checkPageImportSource(source);
+    let plan;
+    try{plan=planCookiePageImport(text,source.document.url);}
+    catch(error){return {validation:error?.message==='E_COOKIE_PAGE_IMPORT_SCOPE'?'scope':'invalid'};}
+    if(plan.origin!==source.document.origin)throw failure('E_OWNER');
+    for(const [ref,row] of pageImportClaims)if(Date.now()>=row.issuedAt+30000)pageImportClaims.delete(ref);
+    if(pageImportClaims.size>=16)throw failure('E_LIMIT');
+    const claimRef=crypto.randomUUID();
+    pageImportClaims.set(claimRef,{...source,caller:structuredClone(caller),args:canonicalJSON(plan.batch)});
+    return claimRef;
+  }
+  async function consumePageImportClaim(request,sender,actualHost){
+    const caller=await pageImportCaller(sender,actualHost,request.document?.windowId);
+    const claim=pageImportClaims.get(request.cookiePageImportClaim);
+    // Authenticate the claimant before spending; then delete before ANY await.
+    if(!claim||canonicalJSON(claim.caller)!==canonicalJSON(caller))throw failure('E_OWNER','Missing webpage click proof');
+    pageImportClaims.delete(request.cookiePageImportClaim);
+    checkPageImportSource(claim);
+    if(request.toolId!==claim.identity.toolId||request.toolVersion!==claim.identity.toolVersion||
+       request.packageHash!==claim.identity.packageHash||(request.installEpoch??null)!==claim.identity.epoch||
+       canonicalJSON(request.document)!==canonicalJSON(claim.document)||
+       request.cookieImportSource!==claim.document.origin||
+       canonicalJSON(normalizeBrowserOperation('browser.cookies.setMany',request.targetArgs))!==claim.args)
+      throw failure('E_OWNER','Webpage import differs from the captured click');
+    await requirePageImportPolicy(claim.identity,claim.document,claim.revision);
+    await requirePageImportFocus(claim.document);checkPageImportSource(claim);
+    return claim;
   }
   const serial=work=>{const result=chain.catch(()=>{}).then(work);chain=result.catch(()=>{});return result;};
   const runLocked=(id,work,admission)=>{
@@ -994,6 +1218,83 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
       throw failure('E_TOOL_CAPABILITY_REQUIRED','Unapproved menu action ID');
     return actions;
   }
+  async function executeInstalledCookie({operation,checked,owner,owned,intent,admission,packageProof,cookieReadDocument,clearPreviewTarget}){
+    const {toolId,toolVersion,packageHash,toolInstance,hostInstanceId}=owner;
+    const checkAdmission=()=>admission?.check();
+    const readAdmission=read=>admission?admission.wait(read):read();
+    const importSource=intent?.cookieImportSource;
+    const importDocument=intent?.cookieImportDocument;
+    const pageImportGrant=intent?.cookiePageImportGrant;
+    const pageImportRevision=intent?.cookiePageImportRevision;
+    const pageImportMode=intent?.cookiePageImportMode;
+    const exactClear=isExactCookieClear(operation,checked);
+    // Commit uses only the trusted click's stored target. A later tool
+    // request cannot refresh the captured document or its generations.
+    const clearTarget=exactClear?(checked.preview===true?clearPreviewTarget:intent?.cookieClearTarget):null;
+    const readDocument=['browser.cookies.getPartitionKey','browser.cookies.getAllPage',
+      'browser.cookies.getAll','browser.cookies.get'].includes(operation)?cookieReadDocument:undefined;
+    const importOptions={storeId:checked.cookies?.[0]?.storeId,
+      partitionKey:checked.cookies?.[0]?.partitionKey??null};
+    const guardImport=intent?.guardImport;
+    guardImport?.();
+    const allowed=importSource
+      ?await readAdmission(()=>
+        authorizedImportedCookie(owner,operation,checked.url,importSource,importOptions,importDocument,owned))
+      :await authorizedCookie(owner,operation,checked.url,checked,packageProof,readDocument,clearTarget);
+    if(intent&&intent.cookieGrantEpoch!==allowed.grantEpoch)
+      throw failure('E_GRANT_REVOKED','Cookie site consent changed since approval');
+    requirePageImportGrant(pageImportGrant,allowed);
+    if(pageImportRevision)await readAdmission(()=>requirePageImportPolicy(owner,importDocument,pageImportRevision,pageImportMode));
+    const useHttpsCookieLookup=Boolean(importSource&&(!pageImportGrant||pageImportMode==='background')&&
+      allowed.origin.startsWith('https:'));
+    const ownerKey=canonicalJSON([toolId,toolVersion,packageHash,owner.epoch,toolInstance,hostInstanceId,allowed.grantEpoch,
+      // A new approval cannot spend a preview from an earlier document or activation.
+      ...(exactClear?[clearTarget]:[])]);
+    // From here the installed driver owns the deadline and can distinguish
+    // an undispatched row from one whose Chrome receipt is unknown.
+    checkAdmission();
+    guardImport?.();
+    admission?.stop();
+    const startWithStopLock=start=>lockManager.request(sidebarToolStopLock(toolId,owner.epoch),
+      {ifAvailable:true},async lock=>{
+        if(!lock)throw failure('E_TOOL_DISABLED','Tool is being stopped');
+        if(pageImportGrant){
+          await requirePageImportFocus(importDocument);
+          if(pageImportMode==='background')await requireBackgroundImportPanelIdle(importDocument.windowId);
+          guardImport();
+        }
+        return start();
+      });
+    return trustedCookies.executeInstalled(operation,checked,{origin:allowed.origin,
+      storeId:allowed.storeId,partitionKey:allowed.partitionKey,ownerKey,
+      ...(importSource?{deadlineRemaining:admission.remaining,useHttpsCookieLookup,
+        beforeNativeSet:()=>{
+          guardImport();
+          checkPendingCookieRevocation(owner,importSource);
+        },
+        withNativeSet:startWithStopLock}:{}),
+      authorize:async({url,includeValues,phase})=>{
+        // Both install/update and uninstall take the same tool/catalog
+        // Web Locks already held by this dispatch. Package bytes were read
+        // and verified inside those locks, and no package snapshot is
+        // carried to the next batch. Authority and the Chrome document
+        // still need current checks at each native boundary.
+        // A focus change fences new writes. Finish readback for a row
+        // already dispatched while its document and permissions still hold.
+        guardImport?.(phase);
+        const now=importSource
+          ?await authorizedImportedCookie(owner,operation,url,importSource,importOptions,importDocument,{
+            tools:owned.tools,packageHashes:owned.packageHashes,
+            ...installationAuthority(await api.storage.local.get(installationAuthorityKeys))})
+          :await authorizedCookie(owner,operation,url,{...checked,includeValues},packageProof,readDocument,clearTarget);
+        guardImport?.(phase);
+        requirePageImportGrant(pageImportGrant,now);
+        if(pageImportRevision&&phase!=='post')await requirePageImportPolicy(owner,importDocument,pageImportRevision,pageImportMode);
+        if(now.grantEpoch!==allowed.grantEpoch||now.storeId!==allowed.storeId||
+           canonicalJSON(now.partitionKey)!==canonicalJSON(allowed.partitionKey))
+          throw failure('E_GRANT_REVOKED','Cookie site/store/partition grant changed during operation');
+      }});
+  }
   async function handleTool(request,sender){
     // Keep the generation at ingress, before sender checks, queueing or locks.
     if(isExactCookieClear(request.operation,request.args)&&request.args.preview===true)
@@ -1067,61 +1368,12 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
              intent.args!==canonicalJSON(checked))
             throw failure('E_USER_GESTURE_REQUIRED','Exact Cookie change requires a new trusted click');
         }
-        const importSource=intent?.cookieImportSource;
-        const importDocument=intent?.cookieImportDocument;
-        const exactClear=isExactCookieClear(operation,checked);
-        // Commit uses only the trusted click's stored target. A later tool
-        // request cannot refresh the captured document or its generations.
-        const clearTarget=exactClear?(checked.preview===true?clearPreviewTarget:intent?.cookieClearTarget):null;
-        const readDocument=['browser.cookies.getPartitionKey','browser.cookies.getAllPage',
-          'browser.cookies.getAll','browser.cookies.get'].includes(operation)?cookieReadDocument:undefined;
-        const importOptions={storeId:checked.cookies?.[0]?.storeId,
-          partitionKey:checked.cookies?.[0]?.partitionKey??null};
-        const guardImport=intent?.guardImport;
-        guardImport?.();
-        const allowed=importSource
-          ?await readAdmission(()=>
-            authorizedImportedCookie(owner,operation,checked.url,importSource,importOptions,importDocument,owned))
-          :await authorizedCookie(owner,operation,checked.url,checked,packageProof,readDocument,clearTarget);
-        if(intent&&intent.cookieGrantEpoch!==allowed.grantEpoch)
-          throw failure('E_GRANT_REVOKED','Cookie site consent changed since approval');
-        const ownerKey=canonicalJSON([toolId,toolVersion,packageHash,owner.epoch,toolInstance,hostInstanceId,allowed.grantEpoch,
-          // A new approval cannot spend a preview from an earlier document or activation.
-          ...(exactClear?[clearTarget]:[])]);
-        // From here the installed driver owns the deadline and can distinguish
-        // an undispatched row from one whose Chrome receipt is unknown.
-        checkAdmission();
-        guardImport?.();
-        admission?.stop();
-        return trustedCookies.executeInstalled(operation,checked,{origin:allowed.origin,
-          storeId:allowed.storeId,partitionKey:allowed.partitionKey,ownerKey,
-          ...(importSource?{deadlineRemaining:admission.remaining,
-            beforeNativeSet:()=>{
-              guardImport();
-              checkPendingCookieRevocation(owner,importSource);
-            },
-            withNativeSet:start=>lockManager.request(sidebarToolStopLock(toolId,owner.epoch),
-              {ifAvailable:true},lock=>{
-                if(!lock)throw failure('E_TOOL_DISABLED','Tool is being stopped');
-                return start();
-              })}:{}),
-          authorize:async({url,includeValues})=>{
-            // Both install/update and uninstall take the same tool/catalog
-            // Web Locks already held by this dispatch. Package bytes were read
-            // and verified inside those locks, and no package snapshot is
-            // carried to the next batch. Authority and the Chrome document
-            // still need current checks at each native boundary.
-            guardImport?.();
-            const now=importSource
-              ?await authorizedImportedCookie(owner,operation,url,importSource,importOptions,importDocument,{
-                tools:owned.tools,packageHashes:owned.packageHashes,
-                ...installationAuthority(await api.storage.local.get(installationAuthorityKeys))})
-              :await authorizedCookie(owner,operation,url,{...checked,includeValues},packageProof,readDocument,clearTarget);
-            guardImport?.();
-            if(now.grantEpoch!==allowed.grantEpoch||now.storeId!==allowed.storeId||
-               canonicalJSON(now.partitionKey)!==canonicalJSON(allowed.partitionKey))
-              throw failure('E_GRANT_REVOKED','Cookie site/store/partition grant changed during operation');
-          }});
+        if(intent?.cookiePageImportCaller){
+          const caller=await pageImportCaller(sender,hostInstanceId,intent.cookieImportDocument?.windowId);
+          if(canonicalJSON(caller)!==canonicalJSON(intent.cookiePageImportCaller))
+            throw failure('E_OWNER','The claiming Side Panel was replaced');
+        }
+        return executeInstalledCookie({operation,checked,owner,owned,intent,admission,packageProof,cookieReadDocument,clearPreviewTarget});
       }
       if(intentOperations.has(operation)||operation==='browser.sidePanel.openSelf'||operation==='browser.network.request'){
         const checked=normalizeBrowserOperation(operation,args),hash=await digestTool(tool);
@@ -1385,10 +1637,56 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     });
   }
   async function handleHost(request,sender){
+    if(request.toolId==='cookie-editor'&&['browser.cookies.userGrant','browser.cookies.pageImportPolicy'].includes(request.operation))
+      await pageImportRecovery;
+    // Even a delayed storage notification cannot upgrade an earlier page click
+    // into newly granted Cookie authority.
+    if(request.operation==='browser.cookies.userGrant'&&request.toolId==='cookie-editor'&&request.enabled===true){
+      const actualHost=await checkedSender(api,sender);
+      if(actualHost!==request.hostInstanceId)throw failure('E_OWNER');
+      const {owned,identity}=await pageImportInstallation();
+      if(identity.toolVersion!==request.toolVersion||identity.packageHash!==request.packageHash||
+         identity.epoch!==(request.installEpoch??null))throw failure('E_TOOL_CHANGED');
+      const allSites=request.scope==='all-http-sites',cap=request.cookieCapability;
+      const site=request.enabled?parsedHttp(request.document?.url)?.origin:request.origin;
+      if(typeof request.enabled!=='boolean'||!['read','values','write','observe','clear','all'].includes(cap)||
+         request.scope!==undefined&&!allSites||allSites&&!['all','values'].includes(cap)||
+         parsedHttp(site)?.origin!==site)throw failure('E_SCHEMA');
+      const tool=admittedTool(owned.tools,'cookie-editor');
+      if(cap==='all'?!tool.capabilities.some(name=>name.startsWith('browser.cookies.')):
+        !tool.capabilities.includes('browser.cookies.'+cap))throw failure('E_TOOL_CAPABILITY_REQUIRED');
+      await verifyCookieDocument(request.document,site);
+      const key=allSites?'*':site;
+      pageImportGrantEpochs.set(key,(pageImportGrantEpochs.get(key)??0)+1);
+    }
+    if(request.operation==='browser.cookies.pageImportStop'||
+       request.operation==='browser.cookies.pageImportPolicy'&&request.enabled!==undefined){
+      const actualHost=await checkedSender(api,sender);
+      if(actualHost!==request.hostInstanceId||request.toolId!=='cookie-editor')throw failure('E_OWNER');
+      await pageImportCaller(sender,actualHost,request.document?.windowId);
+      if(request.operation==='browser.cookies.pageImportStop'){
+        if(!Number.isSafeInteger(request.document?.windowId))throw failure('E_DOCUMENT_CHANGED');
+        fencePageImport(request.document);
+        return {stopped:true,rollback:false};
+      }
+      if(typeof request.enabled!=='boolean'||cookiePageImportUrl(request.origin)?.origin!==request.origin||
+         request.mode!==undefined&&(!request.enabled||!['panel','background'].includes(request.mode)))
+        throw failure('E_SCHEMA');
+      pageImportPolicyEpochs.set(request.origin,policyEpoch(request.origin)+1);
+      return dispatchHost(request,sender,undefined,actualHost);
+    }
     if(request.operation==='browser.intent.confirm'&&isExactCookieClear(request.targetOperation,request.targetArgs))
       return dispatchHost(request,sender,undefined,undefined,captureCookieClearTarget(request.document));
     const approvingImport=request.operation==='browser.intent.confirm'&&
       request.targetOperation==='browser.cookies.setMany'&&request.cookieImportSource!==undefined;
+    const pageImportGrant=request.cookiePageImportGrant;
+    if(request.cookiePageImportClaim!==undefined&&(!approvingImport||!pageImportGrant||
+       typeof request.cookiePageImportClaim!=='string'))
+      throw failure('E_OWNER','Invalid webpage click proof');
+    if(pageImportGrant!==undefined&&(!approvingImport||
+       !Array.isArray(pageImportGrant)||pageImportGrant.length!==3||typeof pageImportGrant[0]!=='boolean'||
+       typeof pageImportGrant[1]!=='string'||!pageImportGrant[1]||typeof pageImportGrant[2]!=='string'||!pageImportGrant[2]))
+      throw failure('E_OWNER','Invalid webpage Cookie review binding');
     if(!approvingImport){
       const revokingWrite=request.operation==='browser.cookies.userGrant'&&request.enabled===false&&
         ['write','all'].includes(request.cookieCapability)&&validId(request.toolId)&&
@@ -1408,18 +1706,23 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     }
     // The same budget covers approval, queueing and dispatch. Waiting for
     // authority must never renew an old gesture or leave an invisible import.
-    const now=Date.now(),panelDeadline=request.cookieImportDeadlineAt;
+    const claim=request.cookiePageImportClaim===undefined?null:
+      await consumePageImportClaim(request,sender,await checkedSender(api,sender));
+    const now=Date.now(),panelDeadline=Math.min(request.cookieImportDeadlineAt,
+      claim?claim.issuedAt+30000:Infinity);
     if(!Number.isSafeInteger(panelDeadline)||panelDeadline<=now)throw cookieBatchExpired();
     const budget=Math.min(INTENT_TTL,panelDeadline-now);
     const deadline={expiresAt:now+budget,elapsedDeadline:performance.now()+budget};
-    const admission=cookieBatchAdmission(deadline),guardImport=cookieImportGuard(request.document);
+    if(claim)deadline.elapsedDeadline=Math.min(deadline.elapsedDeadline,claim.elapsedDeadline);
+    const admission=cookieBatchAdmission(deadline),guardImport=claim?.guard??cookieImportGuard(request.document,Boolean(pageImportGrant));
     try{return await Promise.race([
-      dispatchHost(request,sender,{...deadline,admission,guardImport}),admission.expiry]);}
+      dispatchHost(request,sender,{...deadline,admission,guardImport,claim}),admission.expiry]);}
     finally{admission.stop();}
   }
   async function dispatchHost(request,sender,importApproval,checkedHost,clearApprovalTarget){
     const {operation,toolId,enabled,scope,origin,document,launchId,toolInstance,hostInstanceId,toolVersion,installEpoch,packageHash,
-      cookieCapability:siteCapability,targetOperation,targetArgs,cookieImportSource,approvalRef,schedulerIntent,proxyConsent,args}=request;
+      cookieCapability:siteCapability,targetOperation,targetArgs,cookieImportSource,
+      cookiePageImportGrant,approvalRef,schedulerIntent,proxyConsent,args}=request;
     const admission=importApproval?.admission;
     const actualHost=checkedHost??await checkedSender(api,sender);
     if(actualHost!==hostInstanceId)
@@ -1546,6 +1849,38 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
         fullBookmarkHost.revokeAll();
         currentPageRefs.revokeAll();
         return {enabled};
+      }
+      if(operation==='browser.cookies.pageImportPolicy'){
+        if(toolId!=='cookie-editor'||cookiePageImportUrl(origin)?.origin!==origin||
+           typeof toolInstance!=='string'||!/^[0-9a-f-]{36}$/i.test(toolInstance))throw failure('E_OWNER');
+        await pageImportCaller(sender,actualHost,document?.windowId);
+        const {owned,identity}=await pageImportInstallation();
+        if(identity.toolVersion!==toolVersion||identity.packageHash!==packageHash||
+           identity.epoch!==(installEpoch??null))throw failure('E_TOOL_CHANGED');
+        const record=owned.grants[toolId];
+        let policy=null,grant;
+        try{
+          grant=await authorizedImportedCookie(identity,'browser.cookies.setMany',origin+'/',origin,{},document,owned);
+          policy=cookiePageImportPolicy(record,identity,origin,cookiePageImportGrantBinding(grant));
+        }catch(error){if(enabled===true)throw error;}
+        if(enabled===undefined)return {enabled:Boolean(policy),...(policy?{revision:policy.revision,mode:policy.mode??'panel'}:{})};
+        if(typeof enabled!=='boolean')throw failure('E_SCHEMA');
+        if(enabled){await verifyCookieDocument(document,origin);await requirePageImportFocus(document);}
+        const policies={...record?.cookiePageImportOrigins};
+        if(enabled){
+          if(Object.keys(policies).length>=64&&!Object.hasOwn(policies,origin))throw failure('E_LIMIT');
+          policies[origin]={revision:crypto.randomUUID(),enableEpoch:String(identity.epoch??'initial-install'),
+            binding:cookiePageImportGrantBinding(grant),...(request.mode?{mode:request.mode}:{})};
+        }else delete policies[origin];
+        // Disabling is permitted after the native grant has gone away.
+        if(record){
+          const grants={...owned.grants,[toolId]:{...record,cookiePageImportOrigins:policies}};
+          savingPageImportRoutes=confirmedWrite(api.storage.local,BROWSER_MENU_GRANTS_STORE,grants)
+            .then(()=>updatePageImportRoutes(grants),error=>{pageImportRouteRecord=null;throw error;})
+            .finally(()=>{savingPageImportRoutes=null;});
+          await savingPageImportRoutes;
+        }
+        return {enabled,...(enabled?{revision:policies[origin].revision,mode:policies[origin].mode??'panel'}:{})};
       }
       if(operation==='browser.cookies.userGrant'){
         const allSites=scope==='all-http-sites';
@@ -1779,6 +2114,14 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
         if(browserIntents.size>=16)throw failure('E_LIMIT','Too many pending approvals');
         if(cookieImportSource!==undefined)
            await verifyCookieDocument(document,cookieImportSource);
+         if(cookiePageImportGrant){
+           requirePageImportGrant(cookiePageImportGrant,cookieGrant);
+           await requirePageImportFocus(document);
+         }
+         if(importApproval?.claim){
+           await requirePageImportPolicy(identity,document,importApproval.claim.revision);
+           checkPageImportSource(importApproval.claim);
+         }
          admission?.check();
          importApproval?.guardImport();
          if(exactClear)verifyCookieClearTarget(clearApprovalTarget);
@@ -1787,6 +2130,9 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
           packageHash:currentPackageHash,epoch:installEpoch??null,toolInstance,hostInstanceId:actualHost,expiresAt,
           ...(proxyGrantId?{proxyGrantId}:{}),
           cookieGrantEpoch:cookieGrant?.grantEpoch??null,
+          ...(cookiePageImportGrant?{cookiePageImportGrant:[...cookiePageImportGrant]}:{}),
+          ...(importApproval?.claim?{cookiePageImportRevision:importApproval.claim.revision,
+            cookiePageImportCaller:importApproval.claim.caller}:{}),
           ...(exactClear?{cookieClearTarget:clearApprovalTarget}:{}),
           ...(importApproval?{cookieImportSource,elapsedDeadline:importApproval.elapsedDeadline,guardImport:importApproval.guardImport,
              cookieImportDocument:Object.fromEntries(['tabId','windowId','documentId','url','origin']
@@ -1960,6 +2306,7 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     // Cookie site changes revoke only Cookie sessions and ephemeral approvals.
     // Never dispose unrelated owned Tabs/Network/Screenshot on a Cookie grant.
     if(area==='local'&&Object.hasOwn(changes,BROWSER_MENU_GRANTS_STORE)){
+      updatePageImportRoutes(changes[BROWSER_MENU_GRANTS_STORE].newValue);
       ++cookieAuthorityEpoch;
       trustedCookies.noteInstalledGrantStorageChanged();
       currentPageRefs.revokeAll();fingerprintDriver?.revokeAll();
@@ -2019,5 +2366,21 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
       }finally{serviceContexts.delete(owner);}
     });
   }
-  return Object.freeze({synchronize:sync,handleTool,handleService,handleHost,onClicked,ensureListener,invalidateTab,revokeLaunches,revokePermission,revokeBrowserOperations,noteNavigation,noteActiveTab,noteSourceContext,receiveSourceContext});
+  // Recovery owns only this feature's settings. An incomplete cleanup cannot
+  // restore old consent on restart; conservatively reset all shortcuts, while
+  // retaining the existing Cookie grants and every unrelated record.
+  pageImportRecovery=journalPageImport(async()=>{
+    const records=(await api.storage.session.get(pageImportRevocationKey))[pageImportRevocationKey]??{};
+    if(!Object.keys(records).length)return;
+    ++pageImportPermissionPending;
+    await runLocked('cookie-editor',async()=>{
+      await resetPageImportPolicies();
+      await confirmedWrite(api.storage.session,pageImportRevocationKey,{});
+    });
+    --pageImportPermissionPending;
+  });
+  void pageImportRecovery.catch(()=>{}); // Admission awaits and reports failure.
+  return Object.freeze({synchronize:sync,handleTool,handleService,handleHost,onClicked,ensureListener,invalidateTab,revokeLaunches,revokePermission,revokeBrowserOperations,revokePageImportPermissions,noteNavigation,noteActiveTab,noteWindowFocus,notePageImportNavigation,noteSourceContext,receiveSourceContext,
+    cookiePageImport:Object.freeze({beginSource:beginPageImportSource,registerClaim:registerPageImportClaim,
+      readMode:readPageImportMode,runBackground:runBackgroundPageImport})});
 }

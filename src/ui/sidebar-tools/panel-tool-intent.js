@@ -5,7 +5,13 @@ import {validToolId} from '../../tool-document-url.js';
 export const PANEL_TOOL_INTENT_PREFIX='opendesk.sidebar.tool-intent.v1.';
 export const PANEL_TOOL_INTENT_TTL_MS=30000;
 const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const DOCUMENT_ID=/^[0-9a-f]{32}$/i;
 const validId=value=>Number.isSafeInteger(value)&&value>=0;
+function validEntry(entry,documentId,urlDigest){
+  if(entry===undefined)return documentId===undefined&&urlDigest===undefined;
+  return validToolId(entry)&&typeof documentId==='string'&&(DOCUMENT_ID.test(documentId)||UUID.test(documentId))&&
+    typeof urlDigest==='string'&&/^[0-9a-f]{64}$/.test(urlDigest);
+}
 
 export function panelToolIntentKey(windowId){
   if(!validId(windowId))throw new TypeError('Invalid window ID');
@@ -13,12 +19,13 @@ export function panelToolIntentKey(windowId){
 }
 
 export function createPanelToolIntent({windowId,tabId,toolId,
-  requestId=globalThis.crypto?.randomUUID?.(),issuedAt=Date.now()}={}){
+  requestId=globalThis.crypto?.randomUUID?.(),issuedAt=Date.now(),entry,documentId,urlDigest}={}){
   if(!validId(windowId)||!validId(tabId)||!validToolId(toolId)||
     typeof requestId!=='string'||!UUID.test(requestId)||
-    !Number.isSafeInteger(issuedAt)||issuedAt<0)
+    !Number.isSafeInteger(issuedAt)||issuedAt<0||!validEntry(entry,documentId,urlDigest))
     throw new TypeError('Invalid Side Panel tool intent');
-  return {version:1,windowId,tabId,toolId,requestId,issuedAt};
+  return {version:1,windowId,tabId,toolId,requestId,issuedAt,
+    ...(entry===undefined?{}:{entry,documentId,urlDigest})};
 }
 
 export function validPanelToolIntent(value,{windowId,now=Date.now()}={}){
@@ -26,7 +33,8 @@ export function validPanelToolIntent(value,{windowId,now=Date.now()}={}){
     validId(value.tabId)&&validToolId(value.toolId)&&
     typeof value.requestId==='string'&&UUID.test(value.requestId)&&
     Number.isSafeInteger(value.issuedAt)&&
-    value.issuedAt<=now&&now-value.issuedAt<=PANEL_TOOL_INTENT_TTL_MS;
+    value.issuedAt<=now&&now-value.issuedAt<=PANEL_TOOL_INTENT_TTL_MS&&
+    validEntry(value.entry,value.documentId,value.urlDigest);
 }
 
 // Register only on the actual native Side Panel, never on an extension tool tab.
@@ -49,13 +57,14 @@ export function createPanelToolIntentReceiver({api,onOpen,now=Date.now,
       if(validPanelToolIntent(record,{windowId,now:now()})&&
          lastRequestId!==record.requestId){
         lastRequestId=record.requestId;
-        try{await onOpen(record.toolId);}
+        try{await onOpen(record.toolId,record);}
         catch(error){if(!disposed)onError(error);}
       }
       // Never clear a newer request written while a previous one was opening.
-      const current=(await api.storage.session.get(key))?.[key];
-      if(!disposed&&current?.requestId===record.requestId)
-        await api.storage.session.remove(key);
+      if(!disposed){
+        const current=(await api.storage.session.get(key))?.[key];
+        if(!disposed&&current?.requestId===record.requestId)await api.storage.session.remove(key);
+      }
     }catch(error){if(!disposed)onError(error);}
     finally{
       running=false;

@@ -1,9 +1,9 @@
 // Shared DOM primitive for Page UI and fixed ISOLATED-world adapters. Keep this
 // function self-contained: Chrome serializes it, never arbitrary caller source.
-export function showPageToast({id='opendesk',title,message,variant='info',duration=2000,position='top',offset=16,dismissible=false,countdown=false,copyable=false}={},action='show'){
+export function showPageToast({id='opendesk',title,message,variant='info',duration=2000,position='top',offset=16,dismissible=false,countdown=false,copyable=false}={},action='show',doc=globalThis.document){
   const fail=()=>{throw Object.assign(new Error('Invalid page toast options'),{code:'E_UI_TOAST'});};
   if(typeof id!=='string'||!/^[A-Za-z0-9][\w.-]{0,79}$/.test(id)||!['show','dismiss'].includes(action))fail();
-  const doc=globalThis.document,win=doc?.defaultView;
+  const win=doc?.defaultView;
   const key='__opendeskPageToastV1';
   let state=doc?.[key];
   if(action==='dismiss'){
