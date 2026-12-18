@@ -96,6 +96,15 @@ test('known WXT IIFEs and lexical entry calls establish registration', async t =
   assert.equal((await verifyReleaseHostCapabilities(f.options)).status, 'passed');
 });
 
+test('literal diagnostic table initialization before the WXT entry preserves registration evidence', async t => {
+  const f = await fixture(t);
+  f.files['sw.js'] = 'var sw=(()=>{const table={ordinary:"E_ORDINARY"}, codes=new Set;' +
+    'for(const code of Object.values(table))codes.add(code);' + sw + '})();';
+  await f.archive();
+  await f.save();
+  assert.equal((await verifyReleaseHostCapabilities(f.options)).status, 'passed');
+});
+
 for (const [name, mutate, error] of [
   ['wrong tool ID', f => { f.tool.id = 'other-tool'; }, /TabDepot/],
   ['wrong capability', f => { f.tool.capabilities = []; }, /expected TabDepot/],
@@ -164,6 +173,9 @@ for (const [name, target, code] of [
   ['SW parameter shadow', 'sw.js', sw.replace('install(chrome);', '(function(install){install(chrome)})(()=>{});')],
   ['SW dead var shadows installer', 'sw.js', sw.replace('install(chrome);', '(function(){if(false){var install}install(chrome)})();')],
   ['SW conditional reassignment', 'sw.js', sw.replace('install(chrome);', 'if(true)install=()=>{};install(chrome);')],
+  ['SW installer only in a table loop', 'sw.js', 'const table={};' + sw.replace('install(chrome);', 'for(const code of Object.values(table))install(chrome);')],
+  ['SW table loop may exit before installer', 'sw.js', '(function(){const table={one:1};for(const code of Object.values(table))return;' + sw + '})();'],
+  ['SW unknown iterable before installer', 'sw.js', 'for(const code of unknown)void code;' + sw],
   ['SW unreachable after return', 'sw.js', '(function(){return;' + sw + '})();'],
   ['SW unreachable after try return', 'sw.js', '(function(){try{return;}catch(e){}' + sw + '})();'],
   ['SW unreachable after conditional return', 'sw.js', '(function(){if(true)return;' + sw + '})();'],

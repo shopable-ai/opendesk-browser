@@ -19,6 +19,7 @@ import {scrollConversationPolicy} from '../../projects/ai-scroll-navigation/trus
 import {createTrustedKnowledgeHost} from '../../projects/ai-knowledge-answers/trusted/host.js';
 import {createSidebarTools} from './sidebar-tools-loader.js';
 import {createPanelToolIntentReceiver} from './sidebar-tools/panel-tool-intent.js';
+import {COOKIE_PAGE_IMPORT_ENTRY} from '../../projects/cookie-editor/trusted/page-import-relay.js';
 import {createMarketPanelNavigationReceiver,verifyMarketPanelNavigationSource,MARKET_PANEL_NAV_PROTOCOL} from '../marketplace/panel-navigation.js';
 import {loadOfficialCatalog} from '../sidebar-tools/official-catalog.js';
 import {UPDATE_NOTICE_PROTOCOL,sameUpdateSource} from '../platform/chrome/update-notice-state.js';
@@ -361,6 +362,7 @@ chrome.runtime.onMessage.addListener(fixedPageChatBridgeListener);
 let workflowView=null,promptConversation=null,bookmarkDisplayCache=null;
 let currentToolSurface=initialToolSurface(hostUrl.pathname,hasToolLocator);
 const sidebarTools=createSidebarTools({displaySurface:()=>currentToolSurface,
+  cookiePageImportUI:globalThis.__opendeskCookiePageImportUI,
   workspaceSections:(id,tool)=>extensionHosts.find(host=>host.toolId===id)?.getWorkspaceSections?.({toolId:id,surface:currentToolSurface,tool})??null,
   onReturnToExtensionList:id=>extensionCenter?.exitAppUse(id),
   validateOwnPageTarget:(id,target)=>resolveAppPageTarget(id,target)!==null,providerRuntime,openAIProviderSettings:()=>extensionList?.openProviderSettings?.(),api:chrome,currentPageTarget,taskWorkbench,foundationClient,runHost:sharedRunHost,localeController,toolLocaleService,view:toolView,
@@ -813,19 +815,26 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
     // The React ToolHost already renders a selected installed app. A trusted,
     // short-lived toolId locator drives its existing Host, not a second router.
     panelToolIntents=createPanelToolIntentReceiver({api:chrome,
-      onOpen:async toolId=>{
+      onOpen:async (toolId,route)=>{
         await sidebarTools.ready;
         if(shellClosed||!sidebarSurface)return;
+        if(route.entry!==undefined&&route.entry!==COOKIE_PAGE_IMPORT_ENTRY)return;
         extensionCenter?.cancelDetailRestore();
         if(taskWorkbench.navigate('tools')===false)return;
+        if(route.entry===COOKIE_PAGE_IMPORT_ENTRY){
+          extensionCenter?.exitDetail();
+          await sidebarTools.openCookiePageImport(route);
+          return;
+        }
         if(sidebarTools.openTool(toolId))extensionCenter?.exitDetail();
       },
       onError:error=>console.warn('Sidebar targeted tool navigation',error)
     });
     try{
       const currentWindow=await chrome.windows.getCurrent();
-      if(!shellClosed&&Number.isSafeInteger(currentWindow?.id))
+      if(!shellClosed&&Number.isSafeInteger(currentWindow?.id)){
         panelToolIntents.start(currentWindow.id);
+      }
     }catch(error){console.warn('Sidebar targeted tool navigation unavailable',error);}
     if(actualSidePanel&&!hasToolLocator)void extensionCenter.restoreLastDetail();
     return;

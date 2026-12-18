@@ -160,10 +160,14 @@ export default function CookieEditorApp({request,hostRoot,setState,previewMode=f
   const noteImport=(text,kind='error',timeout=kind==='success'?3500:0)=>
     setImportNotice(text?{text,kind,timeout}:null);
   const importNoticeSequence=React.useRef(0);
-  const notifyImportResult=({status,code,confirmed,skipped,failed,unknown,notRun})=>{
+  const notifyImportResult=({status,code,confirmed,skipped,failed,unknown,notRun,otherHosts=[],skipCounts})=>{
     const confirmedText='已确认导入 '+confirmed+' 条 Cookie';
     const skippedText=skipped?'，跳过 '+skipped+' 条':'';
-    const message=status==='complete'?confirmedText+skippedText+'。':
+    const conflicts=skipCounts?.conflict||0;
+    const completeText=confirmed?confirmedText+skippedText+'。':
+      '本次未写入 Cookie'+skippedText+'。'+
+        (conflicts?'其中 '+conflicts+' 条已存在，且未启用覆盖。':'');
+    const receiptText=status==='complete'?completeText:
       status==='unknown'?confirmedText+skippedText+'；'+unknown+' 条结果未确认'+
         (notRun?'，'+notRun+' 条未执行':'')+'。':
       status==='partial'?confirmedText+skippedText+'；另有 '+(failed+notRun)+' 条未导入。':
@@ -171,7 +175,11 @@ export default function CookieEditorApp({request,hostRoot,setState,previewMode=f
       code==='E_COOKIE_BATCH_EXPIRED'?'导入已超时，本次未写入。':
       code==='E_COOKIE_EXPIRED'?'待导入的 Cookie 已过期，本次未写入。':
       '本次未导入 Cookie，请检查文件或网站授权。';
-    const type=status==='complete'&&!skipped?'success':'warning';
+    const destinationText=otherHosts.length===1&&otherHosts[0].length<=150?
+      '请切换到 '+otherHosts[0]+' 查看该站的 Cookie。':
+      otherHosts.length?'有 Cookie 写入其他网站，请切换到对应网站查看。':'';
+    const message=receiptText+destinationText;
+    const type=status==='complete'&&confirmed&&!skipped?'success':'warning';
     const options={message,type,position:'bottom-center',timeout:IMPORT_RECEIPT_TIMEOUT_MS};
     const sequence=++importNoticeSequence.current;
     const fallback=()=>{
@@ -1121,16 +1129,10 @@ export default function CookieEditorApp({request,hostRoot,setState,previewMode=f
         <p role="status">操作回执：{snapshot.previousReceipt.text}</p>
         <Button type="button" variant="secondary" onClick={()=>controller.dismissPreviousReceipt()}>关闭回执</Button>
       </div>}
-      {snapshot.clearRecovery&&<div className="cookie-message od-alert od-alert--warning">
-        <p role="alert">{snapshot.clearRecovery.hostname} 的 Cookie 清理结果未确认。请核对当前记录后再决定是否重新清理。</p>
-        {snapshot.clearRecovery.pending?<p role="status">正在读取当前 Cookie…</p>:
-          snapshot.clearRecovery.available?<Button type="button" variant="secondary" disabled={locked}
-            onClick={()=>guarded(()=>{
-              cleanEditor(true);setPage(1);
-              void controller.verifyClearCurrentRecords();
-            })}>核对当前 Cookie</Button>:
-            <p>请回到原网页和存储范围；如页面未就绪，请先重新检查权限或读取 Cookie。</p>}
-      </div>}
+      {snapshot.clearRecovery&&!snapshot.busy&&!snapshot.navigationPending&&working!=='clear'&&
+        <p role="alert" className="cookie-message od-alert od-alert--warning">
+          暂时无法读取 {snapshot.clearRecovery.hostname} 清理后的 Cookie。请回到原网页并检查读取权限。
+        </p>}
       {snapshot.messageType==='verification'&&snapshot.message&&
         <p role="status" className="cookie-message od-alert">{snapshot.message}</p>}
       {snapshot.unknownEffects?.filter(effect=>effect!=='clear').map(effect=><div key={effect} className="cookie-message od-alert od-alert--warning">

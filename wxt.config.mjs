@@ -135,11 +135,13 @@ export default defineConfig({
          // packages still resolve their opt-in global in their own Vite build.
          config.resolve={...config.resolve,alias:{...config.resolve?.alias,
            '@opendesk/ui':resolve('src/ui/react/components/ui/button.tsx')}};
-         // Keep the trusted shell compact within its mode-specific byte budget.
+       }
+       if(target==='ui/tool-shell.js'||(target==='ui/sidebar-tool-host.js'&&config.mode==='production')){
+         // Keep the sidebar host's classic IIFE binding and existing byte limits.
          const options=config.build.terserOptions;
          config.build.terserOptions={...options,
            format:{...options.format,wrap_func_args:false},
-           compress:{...options.compress,passes:6,toplevel:true}};
+           compress:{...options.compress,passes:6,toplevel:target==='ui/tool-shell.js'}};
        }
        if (!target || !config.build?.lib) throw new Error('Expected approved WXT library entry');
       // WXT names classic IIFEs after their entry basename by default.

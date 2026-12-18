@@ -9,6 +9,7 @@ const CHATGPT_ID='data-sidebar-project-container-id';
 const CHATGPT_ROW='[data-app-action-sidebar-project-row]';
 const CHATGPT_ROW_ID='data-app-action-sidebar-project-id';
 const CHATGPT_COLLAPSED='data-app-action-sidebar-project-collapsed';
+const CHATGPT_MENU='button[aria-haspopup="menu"],[role="button"][aria-haspopup="menu"]';
 const TITLE_TOGGLE='button[aria-expanded]:not([aria-haspopup]),[role="button"][aria-expanded]:not([aria-haspopup]),a[href][aria-expanded]:not([aria-haspopup])';
 const STYLE=`:host{all:initial;display:inline-flex;align-items:center;flex:none;margin-inline:4px;vertical-align:middle}
 button{appearance:none;box-sizing:border-box;width:28px;height:28px;display:grid;place-items:center;
@@ -113,29 +114,39 @@ function chatGPTRowDestination(row,container,pageHref){
   return container?chatGPTProjectDestination(container.getAttribute(CHATGPT_ID),pageHref,evidence.href)
     :projectDestination(evidence.href,pageHref);
 }
-function chatGPTMarkedSlot(row,container){
-  const slot=row.lastElementChild?.querySelector(':scope > [role="presentation"]');
-  const leading=row.firstElementChild?.firstElementChild?.querySelector(':scope > span[role="presentation"]');
-  const projectId=container.getAttribute(CHATGPT_ID);
+function chatGPTMarkedProject(row,container,pageHref){
+  const grouped=row.getAttribute('role')==='group';
+  // Current group rows contain a separate disclosure button and have a matching project container.
+  if(!row.isConnected||row.closest(CHATGPT_CONTAINER)!==container||(!container&&(grouped||!inNavigation(row)))||
+     !row.matches(CHATGPT_ROW+':is([role="button"],[role="group"]):not([aria-haspopup])')||row.closest('a[href]')||
+     row.querySelector(`a[href*="/c/"],ul,ol,[role="list"],${CHATGPT_ROW}`))return null;
+  const rowId='project:'+row.getAttribute(CHATGPT_ROW_ID);
+  if(container&&(container.getAttribute(CHATGPT_ID)!==rowId||
+     [...container.querySelectorAll(CHATGPT_ROW)].some(other=>other!==row&&other.closest(CHATGPT_CONTAINER)===container)))return null;
   const collapsed=row.getAttribute(CHATGPT_COLLAPSED);
-  const hasToggle=row.matches('[aria-expanded="true"],[aria-expanded="false"]')||
+  const hasToggle=(!grouped&&row.matches('[aria-expanded="true"],[aria-expanded="false"]'))||
     ((collapsed==='true'||collapsed==='false')&&
-      leading?.querySelector('button[aria-expanded="'+(collapsed==='true'?'false':'true')+'"]:not([aria-haspopup])'));
-  if(!row.isConnected||!row.matches(CHATGPT_ROW+'[role="button"]:not([aria-haspopup])')||!hasToggle||
-     row.closest(CHATGPT_CONTAINER)!==container||row.closest('a[href]')||
-     row.querySelector('a[href*="/c/"],ul,ol,[role="list"]')||
-     'project:'+row.getAttribute(CHATGPT_ROW_ID)!==projectId||!slot)return null;
-  // The native leading toggle and trailing actions may repeat this row's ID.
-  // A different project, or a marker outside those slots, is ambiguous.
-  if([...row.querySelectorAll(CHATGPT_CONTAINER)].some(node=>
-    !node.matches('span')||(!slot.contains(node)&&!leading?.contains(node))||
-    node.getAttribute(CHATGPT_ID)!==projectId))return null;
-  return slot;
-}
-function chatGPTMenuItem(slot){
-  const menus=slot.querySelectorAll('button[aria-haspopup="menu"],[role="button"][aria-haspopup="menu"]');
+      row.querySelector('button[aria-expanded="'+(collapsed==='true'?'false':'true')+'"]:not([aria-haspopup])'));
+  if(!hasToggle)return null;
+
+  // Find the action strip from its unique menu. ChatGPT can wrap the toggle
+  // and actions in extra elements or add siblings before or after the strip.
+  const menus=row.querySelectorAll(CHATGPT_MENU);
   if(menus.length!==1)return null;
-  return [...slot.children].find(item=>item.contains(menus[0]))||null;
+  const [menu]=menus;
+  const slot=menu.parentElement.closest('[role="presentation"]');
+  if(!slot||slot===row||!row.contains(slot))return null;
+  const menuItem=[...slot.children].find(item=>item.contains(menu));
+  if(!menuItem)return null;
+  for(const marker of row.querySelectorAll(CHATGPT_CONTAINER)){
+    const region=marker.parentElement.closest('[role="presentation"]');
+    if(!marker.matches('span')||!row.contains(region)||marker.getAttribute(CHATGPT_ID)!==rowId)return null;
+  }
+  const links=[...row.querySelectorAll(PROJECT_LINK)];
+  const hrefs=new Set(links.map(link=>chatGPTProjectDestination(rowId,pageHref,link.getAttribute('href'))?.url));
+  if(hrefs.has(undefined)||hrefs.size>1)return null;
+  const destination=chatGPTProjectDestination(rowId,pageHref,[...hrefs][0]??null);
+  return destination?{destination,slot,menuItem}:null;
 }
 function discoverChatGPTProjects(doc,navRoots,win,found){
   const pageHref=win.location.href;
@@ -144,26 +155,18 @@ function discoverChatGPTProjects(doc,navRoots,win,found){
     const destination=resolve();
     if(destination)found.set(row,{destination,row,inside:true,resolve,container});
   }
+  for(const row of doc.querySelectorAll(CHATGPT_ROW)){
+    const container=row.closest(CHATGPT_CONTAINER);
+    const entry=chatGPTMarkedProject(row,container,pageHref);
+    if(!entry)continue;
+    const resolve=()=>{
+      const current=chatGPTMarkedProject(row,container,win.location.href);
+      return current?.slot===entry.slot&&current.menuItem===entry.menuItem?current.destination:null;
+    };
+    found.set(row,{...entry,row,inside:true,resolve,container});
+  }
   for(const container of doc.querySelectorAll(CHATGPT_CONTAINER)){
-    const marked=[...container.querySelectorAll(CHATGPT_ROW)].filter(row=>row.closest(CHATGPT_CONTAINER)===container);
-    if(marked.length){
-      if(marked.length!==1)continue;
-      const [row]=marked,slot=chatGPTMarkedSlot(row,container);
-      if(!slot)continue;
-      const menuItem=chatGPTMenuItem(slot);
-      if(!menuItem)continue;
-      const resolve=()=>{
-        if(chatGPTMarkedSlot(row,container)!==slot||
-           [...container.querySelectorAll(CHATGPT_ROW)].some(other=>other!==row&&other.closest(CHATGPT_CONTAINER)===container))return null;
-        const destination=chatGPTProjectDestination(container.getAttribute(CHATGPT_ID),win.location.href);
-        if(!destination||[...row.querySelectorAll(PROJECT_LINK)].some(link=>
-          projectDestination(link.getAttribute('href'),win.location.href)?.url!==destination.url))return null;
-        return destination;
-      };
-      const destination=resolve();
-      if(destination)found.set(row,{destination,row,inside:true,resolve,container,slot,menuItem});
-      continue;
-    }
+    if(container.closest(CHATGPT_ROW)||container.querySelector(CHATGPT_ROW))continue;
     const rows=[...container.children].filter(row=>chatGPTTitleEvidence(row,pageHref));
     if(rows.length===1)add(rows[0],container);
     else if(!rows.length&&[...container.children].some(node=>
@@ -172,11 +175,11 @@ function discoverChatGPTProjects(doc,navRoots,win,found){
   }
   // Preserve older explicit project-link rows without the container attribute.
   for(const {link} of findProjectLinks(navRoots,pageHref)){
-    if(!link.closest(CHATGPT_CONTAINER))add(link.parentElement,null);
+    if(!link.closest(CHATGPT_CONTAINER+','+CHATGPT_ROW))add(link.parentElement,null);
   }
 }
 function isChatGPTProjectAction(node,pageHref){
-  if(node.closest(CHATGPT_CONTAINER))return true;
+  if(node.closest(CHATGPT_CONTAINER+','+CHATGPT_ROW))return true;
   if(['aria-label','title','data-testid','data-test-id'].some(name=>
     /(?:project|项目)/i.test(node.getAttribute(name)||'')))return true;
   // Legacy href-only rows: do not mistake a sibling project action for global New Chat.
@@ -338,7 +341,7 @@ export function installNewChatButtons({doc,win,owner,t}){
   }
   refresh();
   // Follow native hover and keyboard focus without modifying native events.
-  const navScope=providerFor(win.location.href)?.id==='chatgpt'?`${NAV},${CHATGPT_CONTAINER}`:NAV;
+  const navScope=providerFor(win.location.href)?.id==='chatgpt'?`${NAV},${CHATGPT_CONTAINER},${CHATGPT_ROW}`:NAV;
   const relatedToNav=event=>event.target?.closest?.(navScope);
   owner.on(doc,'keydown',event=>{
     if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)){
@@ -359,7 +362,7 @@ export function installNewChatButtons({doc,win,owner,t}){
         .some(node=>node.nodeType===1&&node.matches?.(`${navScope},header,main`)));
     }))schedule();
   },navScope===NAV?{childList:true,subtree:true}:{childList:true,subtree:true,attributes:true,
-    attributeFilter:['href','aria-expanded','aria-haspopup','inert','hidden','aria-hidden','data-initial-home-action',
+    attributeFilter:['href','role','aria-expanded','aria-haspopup','inert','hidden','aria-hidden','data-initial-home-action',
       CHATGPT_ID,CHATGPT_ROW_ID,CHATGPT_COLLAPSED,
       'data-app-action-sidebar-project-row']});
   // Account for SPA routing which can change project identity without a reload.

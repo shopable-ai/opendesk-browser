@@ -20,6 +20,7 @@ import {installCookieAccountService} from '../projects/cookie-editor/trusted/acc
 import {reconcileManagedProxy,MANAGED_PROXY_ALARM} from './platform/chrome/browser-managed-proxy.js';
 import {createCloudRunnerLifecycle} from './cloud-control/runner-lifecycle.js';
 import {handlePromptRailOpen} from '../projects/prompt-shortcuts/trusted/rail-open.js';
+import {createCookiePageImportWorker} from '../projects/cookie-editor/trusted/page-import-relay.js';
 import {installAnalyticsHost} from './analytics/host.js';
 import {readAnalyticsAuthorityProjection} from './analytics/authority-projection.js';
 import {installedKey as taskInstalledKey} from './platform/tasks/contract.js';
@@ -39,6 +40,12 @@ import {WEB_TASK_PROTOCOL,WEB_TASK_INTENT_PROTOCOL,SITE_PROFILES_KEY} from './pa
 
 
 export function initServiceWorker({development=null,attachAcceptance=null}={}) {
+const handleCookiePageImportOpen=createCookiePageImportWorker(chrome,{
+  beginSource:input=>globalThis.__opendeskCookiePageImport?.beginSource(input)??null,
+  registerClaim:input=>globalThis.__opendeskCookiePageImport?.registerClaim(input)??null,
+  readMode:origin=>globalThis.__opendeskCookiePageImport?.readMode(origin),
+  runBackground:input=>globalThis.__opendeskCookiePageImport?.runBackground(input)
+});
 let pendingFoundation=0,readyFoundation,webTaskIngress,foundation,cloudRunnerLifecycle,reconcileSiteContent;
 // Pre-allocate synchronous in-memory fence epochs and register lifecycle/revocation
 // listeners before createFoundationBroker/foundation.then so startup events never bypass guards.
@@ -468,6 +475,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if(handleSidebarToolRuntimeQuery({api:chrome,message,sender,respond:sendResponse,isUpdating:()=>Boolean(development?.held)}))return true;
   if(handlePromptRailOpen({api:chrome,message,sender,respond:sendResponse}))return true;
+  if(handleCookiePageImportOpen({message,sender,respond:sendResponse}))return true;
   // The independent fixed health-host listener owns only the environment
   // protocol. This host continues to own Foundation RPC and its dispatch fence.
   if(message?.protocol!==FOUNDATION_PROTOCOL)return false;

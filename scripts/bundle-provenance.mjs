@@ -508,6 +508,35 @@ const cookieAccountContractTargets=new Set([
   'ui/sidebar-tool-host.js','marketplace/market-host.js',
   'knowledge/knowledge-host.js','platform/context-menus.js','sidebar-tools/preinstall-intent.js'
 ]);
+const compiledCookiePageImportInputs=Object.freeze({
+  'projects/cookie-editor/trusted/page-import-feedback.js':{
+    hash:'ba93217cb0942befa1f7e6815a14e56761ac9bd2',
+    targets:['agents/page-relay.js','sw.js','ui/tool-shell.js','ui/sidebar-tool-host.js','ui/trusted-cookie-ui.js','platform/context-menus.js']
+  },
+  'projects/cookie-editor/trusted/page-import-relay.js':{
+    hash:'1a0b1bca1d77f6ff4110d7c278b9385c5ce72ebe',
+    targets:['agents/page-relay.js','sw.js','ui/tool-shell.js','ui/sidebar-tool-host.js','ui/trusted-cookie-ui.js','platform/context-menus.js']
+  },
+  'projects/cookie-editor/trusted/page-import-policy.js':{
+    hash:'95a81843bc997f119619aba26c6c73472098a168',targets:['platform/context-menus.js']
+  },
+  'projects/cookie-editor/trusted/page-import-plan.js':{
+    hash:'80bd0b056152e4d79d677ee545f25d925dd5c434',targets:['ui/trusted-cookie-ui.js','platform/context-menus.js']
+  },
+  'projects/cookie-editor/app/domain/cookie-model.js':{
+    hash:'c89b717e57138eb06924448f3f1c60f31d4a05e8',targets:['ui/trusted-cookie-ui.js','platform/context-menus.js']
+  }
+});
+function reviewedCompiledCookiePageImport(target,path,root){
+  const input=compiledCookiePageImportInputs[path];
+  if(!input?.targets.includes(target))return null;
+  const file=resolve(root,path);
+  if(realpathSync(file)!==file)throw Error('Cookie webpage import source must not be a symlink: '+path);
+  const bytes=readFileSync(file);
+  const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+  if(hash!==input.hash)throw Error('Cookie webpage import source changed; review and re-pin: '+path);
+  return hash;
+}
 function reviewedCompiledCookieAccounts(target,path,root){
   if(!Object.hasOwn(compiledCookieAccountInputs,path))return null;
   if(path==='projects/cookie-editor/trusted/account-contract.js'
@@ -1127,6 +1156,7 @@ export function describeBundle({chunk,root=process.cwd(),lock}) {
       reviewedCompiledVideoDownloader(chunk.fileName,path,root)||
       reviewedCompiledAdblock(chunk.fileName,path,root)||
       reviewedCompiledCookieAccounts(chunk.fileName,path,root)||
+      reviewedCompiledCookiePageImport(chunk.fileName,path,root)||
       reviewedCompiledPromptShortcuts(chunk.fileName,path,root)||
       reviewedCompiledBookmarkReact(chunk.fileName,path,root)||
       reviewedCompiledKnowledge(chunk.fileName,path,root)||

@@ -1,6 +1,6 @@
 // Restricted Cookie driver for the EXISTING authenticated Browser Host.
 // This is not a public SDK RPC, grant database, or sandbox-accessible handler.
-import {createCookieService} from './cookies.js';
+import {cookieLookupAtExactPath,createCookieService} from './cookies.js';
 import {chromeCall} from './tabs.js';
 import {permissionPattern} from '../../environment.js';
 import {fields,fail,httpUrl} from '../../framework/sdk/registry.js';
@@ -260,7 +260,7 @@ export function createTrustedCookieHost({api=globalThis.chrome,now=Date.now}={})
 
   // This is an alternate identity/scope on the SAME native Cookie Service and
   // Chrome event listener. Tool-provided data can never create authority.
-  async function executeInstalled(op,args,{origin,storeId,partitionKey=null,ownerKey,authorize,deadlineAt,deadlineRemaining,beforeNativeSet,withNativeSet}){
+  async function executeInstalled(op,args,{origin,storeId,partitionKey=null,ownerKey,authorize,deadlineAt,deadlineRemaining,beforeNativeSet,withNativeSet,useHttpsCookieLookup=false}){
     if(op==='browser.cookies.setMany'||op==='browser.cookies.getAllPage')args=normalizeBrowserOperation(op,args);
     if(!TRUSTED_COOKIE_OPERATIONS.includes(op)||typeof authorize!=='function'||
        typeof storeId!=='string'||typeof ownerKey!=='string'||new URL(httpUrl(args.url)).origin!==origin)
@@ -300,7 +300,7 @@ export function createTrustedCookieHost({api=globalThis.chrome,now=Date.now}={})
             checkDeadline();
             let dispatched=false;
             const writing=executeInstalled('browser.cookies.set',{url:args.url,...row},
-              {origin,storeId,partitionKey,ownerKey,authorize:authorizeRow,withNativeSet,beforeNativeSet:()=>{
+              {origin,storeId,partitionKey,ownerKey,authorize:authorizeRow,withNativeSet,useHttpsCookieLookup,beforeNativeSet:()=>{
                 checkDeadline();
                 beforeNativeSet?.();
                 dispatched=true;
@@ -333,14 +333,23 @@ export function createTrustedCookieHost({api=globalThis.chrome,now=Date.now}={})
     const key={storeId,...(args.partitionKey?{partitionKey:args.partitionKey}:{})};
     const check=(phase,url=args.url)=>authorize({operation:op,phase,url,storeId,
       partitionKey:args.partitionKey??null,includeValues:args.includeValues===true});
-    const context={beforeNativeSet,withNativeSet,cookieTool:{authorize:async(url,_method,phase)=>{
+    const context={beforeNativeSet,withNativeSet,useHttpsCookieLookup,cookieTool:{authorize:async(url,_method,phase)=>{
       await check(phase,url);
       if(op==='browser.cookies.set'&&phase==='pre'&&args.ifAbsent===true){
         const domain=(args.domain??new URL(args.url).hostname).replace(/^\./,'').toLowerCase();
         // Cookie Paths are literal identities; URL.pathname would normalize them.
         const rows=await scan({domain,name:args.name,path:args.path,...key});
-        if(rows.some(row=>row.name===args.name&&row.path===args.path&&
-          row.domain.replace(/^\./,'').toLowerCase()===domain))
+        let occupied=rows.some(row=>row.name===args.name&&row.path===args.path&&
+          row.domain.replace(/^\./,'').toLowerCase()===domain);
+        if(!occupied&&useHttpsCookieLookup){
+          // Chrome can hide non-Secure rows from getAll with only HTTPS access.
+          // At the exact Path, a same-length match can mask an existing slot.
+          const lookup=cookieLookupAtExactPath(url,args.path);
+          if(!lookup)throw error('E_COOKIE_SCOPE');
+          const candidate=await chromeCall(api,api.cookies,'get',{url:lookup,name:args.name,...key});
+          occupied=candidate?.path===args.path;
+        }
+        if(occupied)
           throw error('E_COOKIE_CONFLICT','相同域名、路径、存储区和分区的新名称已存在；未覆盖该 Cookie');
         await check('pre',url);
       }

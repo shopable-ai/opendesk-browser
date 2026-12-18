@@ -56,6 +56,8 @@ import {COOKIE_ACCOUNT_PROTOCOL,COOKIE_ACCOUNT_OPERATIONS,COOKIE_ACCOUNT_SHARE_F
   COOKIE_ACCOUNT_SHARE_OPTIONAL_FIELDS,COOKIE_SERVICE_FIELDS,COOKIE_SERVICE_READS}
   from '../../projects/cookie-editor/trusted/account-contract.js';
 import {presentCookieServiceState} from '../../projects/cookie-editor/trusted/service-view.js';
+import {COOKIE_PAGE_IMPORT_ENTRY,COOKIE_PAGE_IMPORT_PANEL_STATUS,cookiePageImportClaimMessage,cookiePageImportResultMessage,cookiePageImportUrlDigest} from '../../projects/cookie-editor/trusted/page-import-relay.js';
+import {validPanelToolIntent} from './sidebar-tools/panel-tool-intent.js';
 import {createCookieClearIntentGate} from './sidebar-tools/cookie-clear-intent.js';
 import {createCookieExportIntentGate} from './sidebar-tools/cookie-export-intent.js';
 import {classifyCookiePageTransition} from './sidebar-tools/cookie-page-transition.js';
@@ -227,7 +229,7 @@ export function createSidebarTools(options={}) {
   });
 }
 
-function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.document,
+function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.document,cookiePageImportUI=null,
   currentPageTarget,taskWorkbench,foundationClient,providerRuntime=null,openAIProviderSettings=null,runHost=null,localeController=null,toolLocaleService=null,lockManager=globalThis.navigator?.locks,fetcher=globalThis.fetch,trustedBookmarkPilot=null,trustedAIProxyPilot=null,trustedPromptPilot=null,trustedKnowledgePilot=null,headerActionsEnabled=true,workspaceSections=()=>null,displaySurface='sidebar',validateOwnPageTarget=()=>true,onReturnToExtensionList=()=>{},view,trustedSettingsUI=view.trustedSettings}) {
   const languageNames={'zh-CN':'简体中文','zh-TW':'繁體中文',en:'English',ja:'日本語'};
   // The exact native surface is classified asynchronously after ToolHost
@@ -340,6 +342,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   const actionContinue=view.fields["sidebar-tool-action-continue"],actionCancel=view.fields["sidebar-tool-action-cancel"];
   let pendingAction=null,pendingPage=null,pendingProduct=null;
   const cookieImportGate=createCookieImportIntentGate();
+  const cookiePageImportGate=createCookieImportIntentGate();
   const cookieWriteGate=createCookieWriteIntentGate();
   const cookieClearGate=createCookieClearIntentGate();
   const cookieExportGate=createCookieExportIntentGate();
@@ -601,26 +604,31 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   patchToolField(view,cookieFirstUse,{className:'sidebar-tool-cookie-first-use'});
   const cookieSiteToggle=view.fields['sidebar-tool-cookie-site-toggle'];patchToolField(view,cookieSiteToggle,{type:'button'});
   patchToolField(view,cookieSiteToggle,{id:'sidebar-tool-cookie-site-toggle'});patchToolField(view,cookieSiteToggle,{className:'od-button'});
+  const cookiePageImportRow=view.fields['sidebar-tool-cookie-page-import-row'];
+  const cookiePageImportLabel=view.fields['sidebar-tool-cookie-page-import-label'];
+  const cookiePageImportPolicy=view.fields['sidebar-tool-cookie-page-import-policy'];
+  const cookiePageImportStop=view.fields['sidebar-tool-cookie-page-import-stop'];
+  let cookiePageImportPolicyPending=false,cookiePageImportExecution=null;
   let cookieGrantPending=false,cookieGrantStatusLoaded=false;
   // Cookie consent follows the actual installation, independently of the
   // current official release. Grants remain bound to its package and epoch.
   let cookieAdmissionTool=null,cookieAdmissionEpoch=null;
-  let cookieAdmissionState=null,cookieAdmissionHash=null,cookieAdmissionTicket=0;
+  let cookieAdmissionState=null,cookieAdmissionHash=null,cookieAdmissionTicket=0,cookieAdmissionPending=null;
   let cookieChromeKey='',cookieChromeState=null;
   let cookiePageRevision=0,lastConfirmedCookieOrigin=null;
   function invalidateCookieAdmission(){
     cookieAdmissionTicket++;cookieAdmissionTool=null;cookieAdmissionState=null;
-    cookieAdmissionHash=null;cookieAdmissionEpoch=null;
+    cookieAdmissionHash=null;cookieAdmissionEpoch=null;cookieAdmissionPending=null;
     cookieChromeKey='';cookieChromeState=null;
   }
   function prepareCookieAdmission(tool){
     if(tool?.id!=='cookie-editor'||readOnlyPreview)return;
     const epoch=revocationEpochs[tool.id]??null;
-    if(cookieAdmissionTool===tool&&cookieAdmissionEpoch===epoch)return;
+    if(cookieAdmissionTool===tool&&cookieAdmissionEpoch===epoch)return cookieAdmissionPending;
     const ticket=++cookieAdmissionTicket;
     cookieAdmissionTool=tool;cookieAdmissionEpoch=epoch;
     cookieAdmissionState=null;cookieAdmissionHash=null;
-    void (async()=>{
+    cookieAdmissionPending=(async()=>{
       const hash=await sidebarToolPackageHash(tool);
       // Settings describe retained grants even while the tool is stopped.
       // Executing Cookie operations still requires the default enabled check.
@@ -632,6 +640,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         cookieAdmissionState=false;cookieAdmissionHash=null;render();
       }
     });
+    return cookieAdmissionPending;
   }
   const cookieChromeRequest=(origin,allSites)=>({
     permissions:['cookies'],
@@ -714,9 +723,75 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   const cookieSiteRecord=(tool,origin)=>cookieHasBaseGrant(tool)
     ?cookieAllSiteRecord(tool):cookieSiteBaseRecord(tool,origin);
   const cookiePermissionOrigin=()=>websiteOrigin(currentPageTarget?.snapshot?.url)||lastConfirmedCookieOrigin;
-  const cookieReadGrantFor=(row,origin,capability,tool)=>
+  const cookieCapabilityGrantFor=(row,origin,capability,tool)=>
     tool.capabilities.includes('browser.cookies.write')&&row?.cookieAllSites?.[capability]===true
       ?row.cookieAllSites:row?.cookieSites?.[origin];
+  function cookiePageImportGrantFor(tool,origin){
+    const row=cookieGrantRow(tool);
+    const grant=cookieCapabilityGrantFor(row,origin,'write',tool);
+    if(grant?.write!==true||!grant.storeId||!grant.grantEpoch)return null;
+    return [grant===row.cookieAllSites,grant.storeId,grant.grantEpoch];
+  }
+  function canImportCookieWrite(tool,origin,expected){
+    return expected
+      ?JSON.stringify(expected)===JSON.stringify(cookiePageImportGrantFor(tool,origin))
+      :cookieSiteRecord(tool,origin)?.write===true;
+  }
+  function cookiePageImportMode(tool,origin){
+    if(tool?.id!=='cookie-editor'||!origin)return null;
+    const policy=cookieGrantRow(tool)?.cookiePageImportOrigins?.[origin];
+    const binding=cookiePageImportGrantFor(tool,origin);
+    return cookieAdmissionState===true&&cookieAdmissionTool===tool&&binding&&
+      typeof policy?.revision==='string'&&policy.revision&&
+      (policy.mode===undefined||policy.mode==='panel'||policy.mode==='background')&&
+      policy.enableEpoch===String(revocationEpochs[tool.id]??'initial-install')&&
+      JSON.stringify(policy.binding)===JSON.stringify(binding)?policy.mode??'panel':null;
+  }
+  async function cookiePageImportControl(operation,tool,token,epoch,document,extra={}){
+    const response=await api.runtime.sendMessage({protocol:BROWSER_HOST_PROTOCOL,kind:'host',operation,
+      toolId:tool.id,toolVersion:tool.version,installEpoch:epoch,toolInstance:token,
+      hostInstanceId:new URL(globalThis.location.href).searchParams.get('hostInstanceId'),
+      packageHash:await sidebarToolPackageHash(tool),document,...extra});
+    if(!response?.ok)throw Object.assign(Error(response?.error?.message||'网页导入设置未确认'),
+      {code:response?.error?.code||'E_BROWSER'});
+    return response.data;
+  }
+  async function stopCookiePageImport(execution=cookiePageImportExecution){
+    if(!execution||execution.stopping)return;
+    execution.stopping=true;render();
+    try{
+      await cookiePageImportControl('browser.cookies.pageImportStop',execution.tool,execution.token,
+        execution.epoch,execution.document);
+      if(cookiePageImportExecution===execution)notice('已停止后续写入；已派发的操作仍将核实，不会回滚。');
+    }catch{
+      if(cookiePageImportExecution===execution)notice('停止回执未确认，请核对实际记录，勿重复导入。',true);
+    }
+  }
+  listen(cookiePageImportStop,'click',event=>{
+    if(event?.isTrusted)void stopCookiePageImport();
+  });
+  listen(cookiePageImportPolicy,'click',event=>{
+    if(!event?.isTrusted||cookiePageImportPolicyPending||readOnlyPreview||active?.id!=='cookie-editor')return;
+    const tool=active,token=instance,epoch=revocationEpochs[tool.id]??null;
+    const origin=websiteOrigin(currentPageTarget?.snapshot?.url);
+    const enabled=cookiePageImportMode(tool,origin)!=='background';
+    const mode=enabled?'background':null;
+    if(!origin||cookieAdmissionState!==true||enableReadError||
+       !sidebarToolEnabled(enableRecords,tool.id)||
+       enabled&&(busy||pageImportPending||!cookiePageImportGrantFor(tool,origin)))return;
+    let document;
+    try{({document}=captureCookieImportDocument());}catch(error){notice(error.message,true);return;}
+    cookiePageImportPolicyPending=true;render();
+    void (async()=>{
+      const result=await cookiePageImportControl('browser.cookies.pageImportPolicy',tool,token,epoch,document,
+        {origin,enabled,...(enabled?{mode}:{})});
+      if(result?.enabled!==enabled)throw Error('网页导入设置回读未确认');
+      const latest=(await api.storage.local.get(BROWSER_MENU_GRANTS_STORE))[BROWSER_MENU_GRANTS_STORE]||{};
+      if(active!==tool||instance!==token)return;
+      menuGrants=latest;
+      if(cookiePageImportMode(tool,origin)!==mode)throw Error('网页导入设置回读未确认');
+    })().catch(error=>notice(error.message,true)).finally(()=>{cookiePageImportPolicyPending=false;render();});
+  });
   function renderCookieSettings(show){
     const tool=active,origin=websiteOrigin(currentPageTarget?.snapshot?.url);
     const installationPending=tool?.id==='cookie-editor'&&cookieAdmissionState===null;
@@ -727,6 +802,19 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const installationBlocked=tool?.id==='cookie-editor'&&cookieAdmissionState===false&&!managed;
     const firstUse=isCookieTool(tool)&&!managed&&!show&&cookieGrantStatusLoaded;
     const app=(show||firstUse)&&isCookieTool(tool)&&!readOnlyPreview;
+    const policyOn=cookiePageImportMode(tool,origin)==='background';
+    const policyVisible=show&&tool?.id==='cookie-editor'&&!readOnlyPreview;
+    const policyDisabled=!policyVisible||cookiePageImportPolicyPending||!origin||cookieAdmissionState!==true||
+      enableReadError||!sidebarToolEnabled(enableRecords,tool?.id);
+    patchToolField(view,cookiePageImportRow,{hidden:!policyVisible});
+    patchToolField(view,cookiePageImportLabel,{textContent:'网页直接导入'});
+    patchToolField(view,cookiePageImportPolicy,{hidden:!policyVisible,type:'button',
+      attributes:{'aria-checked':String(policyOn)},
+      disabled:policyDisabled||
+        (!policyOn&&(busy||pageImportPending||!cookiePageImportGrantFor(tool,origin)))});
+    patchToolField(view,cookiePageImportStop,{hidden:!cookiePageImportExecution,
+      textContent:cookiePageImportExecution?.stopping?'已请求停止后续写入':'停止后续写入',
+      disabled:cookiePageImportExecution?.stopping===true});
     // The original native Chrome grant is prepared even with Settings closed.
     if(isCookieTool(tool))prepareCookieChrome(tool,origin,allSites);
     const needsAuthorization=isCookieTool(tool)&&cookieGrantStatusLoaded&&
@@ -734,6 +822,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       sidebarToolEnabled(enableRecords,tool.id)&&!readOnlyPreview&&
       (!managed||cookieChromeState?.granted===false);
     patchToolField(view,cookiePermissions,{hidden:!app,
+      className:show&&tool?.id==='cookie-editor'?'sidebar-tool-cookie-permissions':'sidebar-tool-cookie-permissions od-surface',
       data:{mode:firstUse?'first-use':'settings',isCookieEditor:tool?.id==='cookie-editor',
         needsAuthorization,hasOrigin:Boolean(origin),settingsOpen:show,
         identity:isCookieTool(tool)?
@@ -745,6 +834,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const requested=cookieCaps.filter(([cap])=>tool.capabilities.includes('browser.cookies.'+cap)&&
       (tool.id==='cookie-editor'||cap!=='values'));
     const allowed=allSites?globalAllowed:siteAllowed;
+    const useAuthorizationSwitch=tool.id==='cookie-editor'&&show;
     const granted=requested.filter(([cap])=>record?.[cap]===true);
     const partial=Boolean(record?.storeId&&record.grantEpoch&&granted.length&&!allowed);
     const scope=allSites?'所有普通 HTTP/HTTPS 网站':origin?'当前网站 '+origin:'明确选择的网站';
@@ -754,7 +844,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     patchToolField(view,cookieHeading,{textContent:firstUse?
       partial?'补全 Cookie 管理授权':'Cookie 访问授权':
       'Cookie 访问'});
-    patchToolField(view,cookieTarget,{hidden:firstUse,textContent:origin?
+    patchToolField(view,cookieTarget,{hidden:firstUse,textContent:useAuthorizationSwitch?'Cookie 授权':origin?
       '当前网站：'+origin+(allowed?' · 已授权':partial?' · 部分授权':' · 未授权'):
       '请选择普通 HTTP(S) 网页'});
     const chromeMissing=allowed&&cookieChromeState?.granted===false;
@@ -771,8 +861,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         '全站授权适用于所有普通 HTTP/HTTPS 网站；单站授权仅适用于明确选择的网站。':'')+
       (tool.id!=='cookie-editor'&&tool.capabilities.includes('browser.cookies.values')?
         ' 敏感值读取仍由原有可信设置单独授权。':'');
-    patchToolField(view,cookieHelp,{hidden:!cookieHelpText,textContent:cookieHelpText});
+    const settingsHelp=!origin?'请先打开普通 HTTP/HTTPS 网站。':
+      installationBlocked||installationPending||chromeMissing?cookieHelpText:'';
+    const helpText=useAuthorizationSwitch?settingsHelp:cookieHelpText;
+    patchToolField(view,cookieHelp,{hidden:!helpText,textContent:helpText});
     patchToolField(view,cookieFirstUse,{hidden:!origin,
+      className:useAuthorizationSwitch?'sidebar-toc-settings-row':'sidebar-tool-cookie-first-use',
       attributes:{'aria-busy':String(cookieGrantPending)}});
     patchToolField(view,cookieSiteToggle,{textContent:cookieGrantPending?'正在处理…':installationBlocked?
       '请重新打开工具':installationPending?
@@ -780,7 +874,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         partial?'补全授权':'授权访问'):chromeMissing?'恢复 Chrome Cookie 网站访问':allowed?
       allSites?'撤销所有网站 Cookie 授权':'撤销本站 Cookie 授权':
       partial?'补全 Cookie 管理授权':allSites?'允许管理所有网站 Cookie':'允许管理本站 Cookie',
-      className:firstUse?'od-button od-button--primary':'od-button',
+      className:useAuthorizationSwitch?'od-tool-management-switch':firstUse?'od-button od-button--primary':'od-button',
+      attributes:{'aria-checked':useAuthorizationSwitch?String(allowed&&cookieChromeState?.granted===true):null},
       disabled:busy||cookieGrantPending||installationPending||installationBlocked||!cookieChromeState||
         enableReadError||!sidebarToolEnabled(enableRecords,tool.id)||
         !origin||requested.length===0});
@@ -793,7 +888,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       disabled:busy||cookieGrantPending||installationPending||!cookieChromeState||
         enableReadError||!sidebarToolEnabled(enableRecords,tool.id)||!origin});
     setToolFieldAttribute(view,cookieValuesToggle,'aria-pressed',String(valueAllowed));
-    const rows=(firstUse||globalAllowed?[]:Object.entries(menuGrants?.[tool.id]?.cookieSites||{}))
+    const rows=(firstUse||useAuthorizationSwitch||globalAllowed?[]:Object.entries(menuGrants?.[tool.id]?.cookieSites||{}))
       .filter(([site,row])=>site!==origin&&Object.values(row||{}).some(v=>v===true))
       .map(([site])=>({id:site,text:site,label:'撤销网站权限',disabled:busy||cookieGrantPending}));
     view.setRows(cookieOtherSites.key,rows,'',(site,event)=>{
@@ -893,13 +988,14 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         // The pre-consent iframe may already have seen a denied read. Replace
         // that hidden instance once, so the first successful grant opens a fresh
         // Cookie list without another manual reload. Keep an in-use editor.
+        const settingsOpen=tocSettingsOpen;
         if(revoke&&tool.id==='cookie-editor'){
           retireUntrustedTool();
           // Erase private state by replacing the authorized iframe.
-          mountTool(tool);
+          mountTool(tool,{settingsOpen});
         }else if(!revoke&&tool.id==='cookie-editor'&&
           ((!frame&&!nativeUI&&!nativePending)||(!wasUsable||restoreChrome)))
-          mountTool(tool);
+          mountTool(tool,{settingsOpen});
         else {tocSettingsOpen=revoke;render();}
         notice(tool.id==='cookie-editor'?'':revoke?'已撤销本站 Cookie 授权':
           '已授权管理本站 Cookie，后续操作复用此次网站授权。');
@@ -1045,9 +1141,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   const trustedBookmarkSource=Symbol('opendesk.trusted.bookmark');
   const trustedPromptSource=Symbol('opendesk.trusted.prompt');
   const trustedKnowledgeSource=Symbol('opendesk.trusted.knowledge');
+  const trustedCookiePageImportSource=Symbol('opendesk.trusted.cookie-page-import');
   let knowledgeDataGeneration=0;
   const sameInstance=(source,token)=>!disposed&&active&&instance===token&&
     ((frame&&frame.contentWindow===source)||
+     (source===trustedCookiePageImportSource&&active.id==='cookie-editor'&&
+      visible&&!readOnlyPreview&&getDisplaySurface()==='sidebar')||
      (source===trustedAIProxySource&&active.id===TRUSTED_AI_PROXY_ID&&
       (nativePending||nativeUI?.kind==='ai-proxy'))||
      (source===trustedBookmarkSource&&active.id===TRUSTED_BOOKMARK_ID&&
@@ -1102,6 +1201,235 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const {tabId,windowId,documentId,url,origin}=captured;
     return {captured,document:{tabId,windowId,documentId,url,origin}};
   };
+  let cancelPageImportReview=null,invalidatePageImportNavigation=null,pageImportPending=false;
+  const isCookiePageImportDocument=(page,route)=>cookiePageImportUI?.isCookiePageImportDocument(page,route)===true;
+  // Cookie Editor also reports busy while loading its list after a page change.
+  // Its writes share the installed native queue used by webpage imports.
+  const pageImportPanelBlocked=()=>Boolean(cookiePageImportPolicyPending||pageImportPending||pendingAction||
+    busy||readOnlyPreview||toolDirty||active?.id!=='cookie-editor'&&isDirty());
+  function onCookiePageImportPanelStatus(message,sender,respond){
+    if(message?.protocol!==COOKIE_PAGE_IMPORT_PANEL_STATUS||disposed||getDisplaySurface()!=='sidebar'||
+       message.documentUrl!==globalThis.location.href||sender?.id!==api.runtime.id||sender.tab!==undefined||
+       sender.url!==api.runtime.getURL('sw.js'))return false;
+    api.windows.getCurrent().then(
+      window=>respond({ok:!disposed,windowId:window?.id,blocked:pageImportPanelBlocked()}),
+      ()=>respond({ok:false})
+    );
+    return true;
+  }
+  async function openCookiePageImport(locator){
+    const route={...locator,url:null};
+    if(disposed||getDisplaySurface()!=='sidebar'||route?.entry!==COOKIE_PAGE_IMPORT_ENTRY||
+       route.toolId!=='cookie-editor'||!validPanelToolIntent(route,{windowId:currentPageTarget?.windowId}))return false;
+    const sameCookieTool=active?.id===route.toolId&&!tocSettingsOpen;
+    const rejectBusy=()=>{
+      notice('请先完成侧栏中的操作或保存草稿，再从网页发起导入。',true);return false;
+    };
+    if(cookiePageImportPolicyPending||pageImportPending||pendingAction||busy||toolDirty||readOnlyPreview||!sameCookieTool&&isDirty()){
+      return rejectBusy();
+    }
+    let tool=toolById(route.toolId);
+    const epoch=revocationEpochs[route.toolId]??null;
+    const source=trustedCookiePageImportSource;
+    pageImportPending=true;
+    let token,plan,reviewGrant,reviewing=false,navigated=false,windowChanged=false,claimed=false,reported=false;
+    function reportPageResult(outcome,verified=0,skipped=0){
+      if(!claimed||reported)return;
+      if(outcome!=='pending')reported=true;
+      // Display-only receipt; all writing still follows the original Authority.
+      // Worker verifies the claiming panel and original native document again.
+      try{Promise.resolve(api.runtime.sendMessage(cookiePageImportResultMessage(
+        route.requestId,route.windowId,{outcome,verified,skipped}))).catch(()=>{});}catch{}
+    }
+    // A newly opened Cookie Editor can be busy loading its read-only list
+    // while the trusted review owns input. Preserve any actual editor draft.
+    const current=()=>!navigated&&!windowChanged&&sameInstance(source,token)&&!toolDirty&&
+      isCookiePageImportDocument(currentPageTarget.snapshot,route);
+    invalidatePageImportNavigation=details=>{
+      if(details.tabId!==route.tabId||details.frameId!==0||details.url===route.url)return;
+      navigated=true;
+      void stopCookiePageImport();
+      cookiePageImportGate.revoke();
+      cancelPageImportReview?.();
+    };
+    const focusEvent=api.windows?.onFocusChanged;
+    function invalidateFocus(windowId){
+      if(windowId===route.windowId)return;
+      windowChanged=true;
+      void stopCookiePageImport();
+      cookiePageImportGate.revoke();
+      cancelPageImportReview?.();
+    }
+    focusEvent?.addListener(invalidateFocus);
+    function clearReview(){
+      focusEvent?.removeListener(invalidateFocus);
+      reportPageResult('failed');
+      plan=null;pageImportPending=false;cancelPageImportReview=null;invalidatePageImportNavigation=null;
+    }
+    const sameGrant=origin=>reviewGrant!==null&&canImportCookieWrite(tool,origin,reviewGrant);
+    const chromeGranted=origin=>api.permissions.contains(cookieChromeRequest(origin,false));
+    const grantRequired=()=>{reportPageResult('failed');notice('请先在 Cookie Editor 中完成 Cookie 写入授权，再从网页重新发起导入。',true);};
+    function assertCurrent(){
+      if(!current())throw Object.assign(Error('请返回原网页，再次发起导入。'),{code:'E_DOCUMENT_CHANGED'});
+    }
+    async function assertFocused(){
+      if(cookiePageImportExecution?.stopping)throw Object.assign(Error('已停止后续写入'),{code:'E_COOKIE_NOT_SUBMITTED'});
+      if((await api.windows.get(route.windowId))?.focused!==true)invalidateFocus(null);
+      assertCurrent();
+    }
+    async function apply(event,claimRef){
+      const verifiedGesture=event?.isTrusted===true&&globalThis.navigator?.userActivation?.isActive===true;
+      let batchAdmission,receiptTimer;
+      const send=async(operation,payload,admission)=>{
+        try{
+          return await Promise.race([admission.expiry,
+            dispatch(operation,payload,tool,source,token,epoch,verifiedGesture,null,null,null,null,null,null,admission)]);
+        }finally{admission.stop();}
+      };
+      try{
+        await assertFocused();
+        if(!sameGrant(plan.origin)||!await chromeGranted(plan.origin)||!sameGrant(plan.origin)){
+          grantRequired();return;
+        }
+        assertCurrent();
+        if(plan.batch.cookies.some(row=>row.expirationDate!==undefined&&row.expirationDate<=Date.now()/1000)){
+          reportPageResult('failed');
+          notice('网页 Cookie 已过期，请更新 JSON 后重新发起导入。',true);return;
+        }
+        if(!claimRef){
+          const beginAdmission=createCookieImportAdmission(COOKIE_IMPORT_BEGIN_BUDGET_MS);
+          beginAdmission.cookiePageImportGrant=reviewGrant;
+          await send('cookieEditor.import.begin',{url:plan.origin+'/'},beginAdmission);
+        }
+        await assertFocused();
+        if(!sameGrant(plan.origin)){grantRequired();return;}
+        batchAdmission=createCookieImportAdmission(COOKIE_IMPORT_BATCH_BUDGET_MS);
+        batchAdmission.assertPageImportCurrent=assertFocused;
+        batchAdmission.cookiePageImportGrant=reviewGrant;
+        if(claimRef)batchAdmission.cookiePageImportClaim=claimRef;
+        const {document}=captureCookieImportDocument();
+        cookiePageImportExecution={tool,token,epoch,document,stopping:false};render();
+        // Admission stops its own timer after dispatch. Keep a separate
+        // deadline for the reply so a lost channel cannot pin the review.
+        const receiptTimeout=new Promise((_,reject)=>{
+          receiptTimer=setTimeout(()=>reject(Error('导入回执未确认')),COOKIE_IMPORT_BATCH_BUDGET_MS+3000);
+        });
+        const receipt=await Promise.race([receiptTimeout,send('browser.cookies.setMany',plan.batch,batchAdmission)]);
+        const result=cookiePageImportUI.cookiePageImportReceiptResult(receipt,plan.batch.cookies.length);
+        const {skipped}=result;
+        const summary='已核实写入 '+receipt.verified+' 条，跳过已有 '+skipped+' 条。';
+        reportPageResult(result.outcome,result.verified,result.skipped);
+        if(result.outcome==='unknown')
+          notice(summary+' 有条目结果无法核实，后续写入已停止；请核对实际记录，勿重复导入。',true);
+        else if(receipt.stopped)notice(summary+' 后续写入已停止，请核对 Cookie Editor 中的实际记录。',true);
+        else if(result.outcome==='failed')notice(summary+' 有条目未完成，请在 Cookie Editor 中核对原因。',true);
+        else successNotice(summary);
+      }catch(error){
+        reportPageResult(batchAdmission?.submitted?'unknown':'failed');
+        if(batchAdmission?.submitted)notice('导入回执未确认，请核对 Cookie Editor 中的实际记录。',true);
+        else if(error?.code==='E_DOCUMENT_CHANGED')notice('网页或工具已变化，本次未提交写入。',true);
+        else notice('本次未提交写入，请检查 Cookie Editor 的授权后重新发起。',true);
+      }finally{
+        clearTimeout(receiptTimer);cookiePageImportGate.revoke();
+        cookiePageImportExecution=null;render();
+      }
+    }
+    try{
+      if(!await admittedInstalledCookieTool(tool,epoch)){
+        notice('请先在「扩展」中安装并启用 Cookie Editor，再从网页发起导入。',true);return false;
+      }
+      await currentPageTarget.refresh({quiet:true,preserveRetry:true});
+      route.url=currentPageTarget.snapshot.url;
+      if(!isCookiePageImportDocument(currentPageTarget.snapshot,route)||
+        await cookiePageImportUrlDigest(route.url)!==route.urlDigest||
+        !isCookiePageImportDocument(currentPageTarget.snapshot,route)){
+        notice('网页已切换，请返回原网页并重新发起导入。',true);return false;
+      }
+      if(disposed||navigated||windowChanged||!isCookiePageImportDocument(currentPageTarget.snapshot,route))return false;
+      if(pendingAction||busy||toolDirty||readOnlyPreview||
+         (!(sameCookieTool&&active?.id===route.toolId&&!tocSettingsOpen)&&isDirty()))return rejectBusy();
+      token=openTool(route.toolId,{expectedPackage:tool,expectedEpoch:epoch});
+      if(!token)return false;
+      // The live instance may retain the previously admitted equivalent
+      // package object after a storage refresh. Its grants are bound to it.
+      tool=active;
+      const {captured}=captureCookieImportDocument();
+      await prepareCookieAdmission(tool);
+      await currentPageTarget.revalidate(captured);
+      assertCurrent();
+      const result=await api.runtime.sendMessage(cookiePageImportClaimMessage(route.requestId,route.windowId)).catch(()=>null);
+      assertCurrent();
+      if(result?.ok!==true){notice('网页导入已过期，请重新点击网页上的导入按钮。',true);return false;}
+      claimed=true;
+      reviewGrant=result.sourceGrant??null;
+      if(!reviewGrant||!await chromeGranted(captured.origin)||!sameGrant(captured.origin)){
+        grantRequired();return false;
+      }
+      assertCurrent();
+      const rejectBatch=scope=>{
+        const hostname=new URL(captured.origin).hostname;
+        notice(scope?
+          '本次整批未写入。网页导入仅支持当前主机（'+hostname+'）。此批 Cookie 的域名或属性超出网页导入范围。':
+          '网页 Cookie JSON 无效，本次整批未写入。请检查格式、条数与过期时间。',true);
+        return false;
+      };
+      if(result.validation!==undefined)return rejectBatch(result.validation==='scope');
+      try{plan=cookiePageImportUI.planCookiePageImport(result.text,route.url);}
+      catch(error){return rejectBatch(error?.message==='E_COOKIE_PAGE_IMPORT_SCOPE');}
+      if(sameCookieTool&&toolSaving){
+        await new Promise(resolve=>{
+          let idleTimer;
+          const stop=view.subscribe(check);
+          // Cookie Editor throttles automatic navigation reads to one every 8 s.
+          const timer=setTimeout(finish,10000);
+          function check(){
+            clearTimeout(idleTimer);
+            if(!current()||pendingAction){finish();return;}
+            // The frame may briefly report idle before starting its metadata read.
+            if(!toolSaving)idleTimer=setTimeout(finish,50);
+          }
+          function finish(){clearTimeout(timer);clearTimeout(idleTimer);stop();resolve();}
+        });
+        assertCurrent();
+        if(toolSaving||pendingAction||busy)return rejectBusy();
+        if(!sameGrant(plan.origin)||!await chromeGranted(plan.origin)||!sameGrant(plan.origin)){
+          grantRequired();return false;
+        }
+        assertCurrent();
+      }
+      await assertFocused();
+      if(result.claimRef!==undefined){
+        if(typeof result.claimRef!=='string'||!result.claimRef){
+          notice('网页导入凭据无效，请重新从网页发起。',true);return false;
+        }
+        await apply(null,result.claimRef);
+        return true;
+      }
+      const count=plan.batch.cookies.length;
+      const reviewController=new AbortController();
+      cancelPageImportReview=(permissionRemoved=false)=>{
+        if(permissionRemoved||!current()||!sameGrant(captured.origin)){
+          reviewController.abort();
+          if(permissionRemoved||!sameGrant(captured.origin))grantRequired();
+          else notice('网页或工具已变化，请返回原网页并重新发起导入。',true);
+        }
+      };
+      const review=requestBrowserClick({toolId:tool.id,title:'导入本页 Cookie',button:'确认导入',
+        message:plan.origin+' 提供了 '+count+' 条 Cookie。写入范围为此主机，Cookie 可跨端口共享。已存在的记录将在写入前检查并跳过。',
+        signal:reviewController.signal,run:event=>{cancelPageImportReview=null;return apply(event);}});
+      reportPageResult('pending');
+      reviewing=true;
+      void review.catch(error=>{
+        reportPageResult(error?.code==='E_CANCELLED'?'cancelled':'failed');
+        if(error?.code!=='E_CANCELLED')notice('侧栏还有待处理的确认，请完成后再从网页发起导入。',true);
+      }).finally(clearReview);
+      return true;
+    }catch(error){
+      if(!disposed&&error?.code!=='E_CANCELLED')notice(error?.code==='E_DOCUMENT_CHANGED'?
+        '网页或工具已变化，请返回原网页并重新发起导入。':'无法打开网页 Cookie 导入，请再试一次。',true);
+      return false;
+    }finally{if(!reviewing)clearReview();}
+  }
   // In-page decisions replace synchronous browser dialogs. Every destructive
   // confirmation is bound to a reviewed action and rechecks identity on commit.
   let editRevision=0,confirmationSequence=0,trustedNavigationDispatch=false;
@@ -2014,7 +2342,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     }
     return true;
   }
-  function mountTool(tool,{readOnly=false,launchGate=null,forceSandbox=false,developmentSession=null,initialPage=null}={}) {
+  function mountTool(tool,{readOnly=false,launchGate=null,forceSandbox=false,developmentSession=null,initialPage=null,settingsOpen=false}={}) {
     listSettingsReturn=null;
     // Native official admission can fall back to a new sandbox session.
     // Preserve only that same verified launch intent across the fallback.
@@ -2026,7 +2354,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const bookmarkGranted=bookmarkGrant?.bookmarkFull===true&&
       bookmarkGrant.version===tool.version&&
       bookmarkGrant.installEpoch===(revocationEpochs[tool.id]??null);
-    tocSettingsOpen=!readOnly&&(
+    tocSettingsOpen=!readOnly&&(settingsOpen||
       tool.id===FOCUS_ID&&tool.capabilities.includes(FOCUS_CAPABILITY)||
       isFullBookmarkTool(tool)&&!bookmarkGranted);
     destroyFrame();active=tool;readOnlyPreview=readOnly;previewDirty=false;knowledgeDirty=false;
@@ -2489,6 +2817,11 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       listSettingsReturn=returnAction?{action:returnAction,park:sameLiveCookie&&toolParked}:null;
       toolParked=false;
       active=tool;readOnlyPreview=false;previewDirty=false;
+      // Cookie policy settings have a trusted session even when management
+      // was opened without mounting the sandbox. Host still validates identity.
+      if(tool.id==='cookie-editor'&&!instance){
+        instance=crypto.randomUUID();frameRevocationEpoch=revocationEpochs[tool.id]??null;
+      }
       tocSettingsOpen=true;render();
       requestToolFieldEffect(view, backButton, 'focus', {preventScroll:true});
     };
@@ -2677,6 +3010,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   }
   async function dispatch(operation,payload,tool,source,token,revocationEpoch,verifiedGesture=false,exportClick=null,directExportPort=null,assertWrite=null,proxyAction=null,observeClick=null,regionRequest=null,importAdmission=null,ownedMediaCapture=null,videoStopEpoch=videoSVIPStopEpoch) {
     importAdmission?.check();
+    const importGate=source===trustedCookiePageImportSource?cookiePageImportGate:cookieImportGate;
     proxyAction??=proxyActionGate.begin(tool.id,operation);
     proxyAction.assertCurrent();
     const videoEnableEpoch=videoShortcutEpoch,regionGeneration=clipRegionGeneration;
@@ -2995,7 +3329,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         throw Object.assign(new Error('无效的 Cookie 导入操作'),{code:'E_SCHEMA'});
       const origin=websiteOrigin(payload.url);
       if(!origin||websiteOrigin(currentPageTarget?.snapshot?.url)!==origin||
-         cookieSiteRecord(tool,origin)?.write!==true)
+         !canImportCookieWrite(tool,origin,importAdmission?.cookiePageImportGrant))
         throw Object.assign(new Error('请先在当前网站授权 Cookie 写入'),
           {code:'E_SITE_GRANT_REQUIRED'});
       if(!await admittedInstalledCookieTool(tool,revocationEpoch))
@@ -3003,7 +3337,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           {code:'E_TOOL_RUNTIME_UNAVAILABLE'});
       assertSession(source,token);
       if(websiteOrigin(currentPageTarget?.snapshot?.url)!==origin||
-         cookieSiteRecord(tool,origin)?.write!==true)
+         !canImportCookieWrite(tool,origin,importAdmission?.cookiePageImportGrant))
         throw Object.assign(new Error('网站或授权已变化'),{code:'E_DOCUMENT_CHANGED'});
       const {captured,document}=captureCookieImportDocument();
       await currentPageTarget.revalidate(captured);
@@ -3011,14 +3345,14 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       if(document.origin!==origin)throw Object.assign(
         new Error('原始 Chrome 页面已变化'),{code:'E_DOCUMENT_CHANGED'});
       importAdmission?.check();
-      return cookieImportGate.start({owner:cookieImportOwner(tool,token,revocationEpoch),
-        origin,document,verifiedUserActivation:verifiedGesture,multiOrigin:true,startedAt:importAdmission?.startedAt});
+      return importGate.start({owner:cookieImportOwner(tool,token,revocationEpoch),
+        origin,document,verifiedUserActivation:verifiedGesture,multiOrigin:importGate===cookieImportGate,startedAt:importAdmission?.startedAt});
     }
     if(operation==='cookieEditor.import.finish'){
       if(!payload||Object.keys(payload).join(',')!=='ref'||
          !Number.isSafeInteger(payload.ref)||payload.ref<1)
         throw Object.assign(new Error('无效的导入会话'),{code:'E_SCHEMA'});
-      return cookieImportGate.close(cookieImportOwner(tool,token,revocationEpoch),payload.ref);
+      return importGate.close(cookieImportOwner(tool,token,revocationEpoch),payload.ref);
     }
     // A single Save click admits one named/path-scoped write, never removal,
     // bulk import, cleanup, or unreviewed tools.
@@ -3594,36 +3928,55 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           assertSession(source,token);
           const owner=cookieImportOwner(tool,token,revocationEpoch);
           const sourceOrigin=websiteOrigin(currentPageTarget?.snapshot?.url);
-          if(!sourceOrigin||cookieSiteRecord(tool,sourceOrigin)?.write!==true)
+          if(!sourceOrigin||!canImportCookieWrite(tool,sourceOrigin,importAdmission?.cookiePageImportGrant))
             throw Object.assign(new Error('当前网站写入授权已改变'),{code:'E_SITE_GRANT_REQUIRED'});
           const {captured,document}=captureCookieImportDocument();
           await currentPageTarget.revalidate(captured);
           assertSession(source,token);
           if(document.origin!==sourceOrigin)
             throw Object.assign(new Error('原始 Chrome 页面已变化'),{code:'E_DOCUMENT_CHANGED'});
-          importBatchRef=cookieImportGate.acquire({owner,origin,count:payload.cookies.length,sourceOrigin,document});
-          if(!importBatchRef)
-            throw Object.assign(new Error('一键导入操作未授权或已结束'),
-              {code:'E_USER_GESTURE_REQUIRED'});
-          {
-            importBatchOwner=owner;
-            try{
-              importAdmission.cap(cookieImportGate.expiresAt(owner,importBatchRef));
-              if(websiteOrigin(currentPageTarget?.snapshot?.url)!==sourceOrigin||
-                 cookieSiteRecord(tool,sourceOrigin)?.write!==true)
-                throw Object.assign(new Error('网站或写入授权已改变'),
-                  {code:'E_DOCUMENT_CHANGED'});
-              const approval=await api.runtime.sendMessage({protocol:BROWSER_HOST_PROTOCOL,kind:'host',
-                operation:'browser.intent.confirm',toolId:tool.id,toolVersion:tool.version,
-                installEpoch:revocationEpoch,toolInstance:token,hostInstanceId,
-                targetOperation:operation,targetArgs:payload||{},cookieImportSource:sourceOrigin,document,
-                cookieImportDeadlineAt:importAdmission.workerDeadline()});
-              if(!approval?.ok||typeof approval.data?.approvalRef!=='string')
-                throw Object.assign(new Error(approval?.error?.message||'可信 Host 拒绝本次写入'),
-                  {code:approval?.error?.code||'E_BROWSER'});
-              assertSession(source,token);
-              envelope.approvalRef=approval.data.approvalRef;
-            }catch(error){cookieImportGate.close(owner,importBatchRef);throw error;}
+          if(source===trustedCookiePageImportSource&&importAdmission?.cookiePageImportClaim){
+            await importAdmission.assertPageImportCurrent();
+            if(origin!==sourceOrigin||!canImportCookieWrite(tool,sourceOrigin,importAdmission.cookiePageImportGrant))
+              throw Object.assign(Error('网站或写入授权已改变'),{code:'E_DOCUMENT_CHANGED'});
+            const approval=await api.runtime.sendMessage({protocol:BROWSER_HOST_PROTOCOL,kind:'host',
+              operation:'browser.intent.confirm',toolId:tool.id,toolVersion:tool.version,
+              installEpoch:revocationEpoch,packageHash:await sidebarToolPackageHash(tool),
+              toolInstance:token,hostInstanceId,targetOperation:operation,targetArgs:payload||{},
+              cookieImportSource:sourceOrigin,document,cookieImportDeadlineAt:importAdmission.workerDeadline(),
+              cookiePageImportGrant:importAdmission.cookiePageImportGrant,
+              cookiePageImportClaim:importAdmission.cookiePageImportClaim});
+            if(!approval?.ok||typeof approval.data?.approvalRef!=='string')
+              throw Object.assign(Error(approval?.error?.message||'可信 Host 拒绝本次写入'),
+                {code:approval?.error?.code||'E_BROWSER'});
+            assertSession(source,token);
+            envelope.approvalRef=approval.data.approvalRef;
+          }else{
+            importBatchRef=importGate.acquire({owner,origin,count:payload.cookies.length,sourceOrigin,document});
+            if(!importBatchRef)
+              throw Object.assign(new Error('一键导入操作未授权或已结束'),
+                {code:'E_USER_GESTURE_REQUIRED'});
+            {
+              importBatchOwner=owner;
+              try{
+                importAdmission.cap(importGate.expiresAt(owner,importBatchRef));
+                if(websiteOrigin(currentPageTarget?.snapshot?.url)!==sourceOrigin||
+                   !canImportCookieWrite(tool,sourceOrigin,importAdmission.cookiePageImportGrant))
+                  throw Object.assign(new Error('网站或写入授权已改变'),
+                    {code:'E_DOCUMENT_CHANGED'});
+                const approval=await api.runtime.sendMessage({protocol:BROWSER_HOST_PROTOCOL,kind:'host',
+                  operation:'browser.intent.confirm',toolId:tool.id,toolVersion:tool.version,
+                  installEpoch:revocationEpoch,toolInstance:token,hostInstanceId,
+                  targetOperation:operation,targetArgs:payload||{},cookieImportSource:sourceOrigin,document,
+                  cookieImportDeadlineAt:importAdmission.workerDeadline(),
+                  ...(importAdmission.cookiePageImportGrant?{cookiePageImportGrant:importAdmission.cookiePageImportGrant}:{})});
+                if(!approval?.ok||typeof approval.data?.approvalRef!=='string')
+                  throw Object.assign(new Error(approval?.error?.message||'可信 Host 拒绝本次写入'),
+                    {code:approval?.error?.code||'E_BROWSER'});
+                assertSession(source,token);
+                envelope.approvalRef=approval.data.approvalRef;
+              }catch(error){importGate.close(owner,importBatchRef);throw error;}
+            }
           }
         }
         if(['browser.cookies.set','browser.cookies.remove'].includes(operation)&&
@@ -3769,6 +4122,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         proxyAction.assertCurrent();
         if((writeIntentOwner||importBatchOwner||clearIntentOwner)&&!cookiePageIsCurrent())
           throw Object.assign(new Error('原网页已经变化，本次操作未提交'),{code:'E_COOKIE_NOT_SUBMITTED'});
+        if(importAdmission?.assertPageImportCurrent)await importAdmission.assertPageImportCurrent();
         importAdmission?.submit();
         try{reply=await api.runtime.sendMessage(envelope);}
         catch(error){
@@ -3799,7 +4153,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
                 row.saved===false&&row.verified===false&&row.code==='E_COOKIE_CONFLICT'));
           const confirmed=valid?results.filter(verifiedRow).length:0;
           if(!valid||saved!==confirmed||verified!==confirmed)throw cookieReceiptUnknown();
-          if(importBatchOwner)cookieImportGate.settle({owner:importBatchOwner,ref:importBatchRef,count,
+          if(importBatchOwner)importGate.settle({owner:importBatchOwner,ref:importBatchRef,count,
             confirmed:!partial&&cookiePageIsCurrent()});
           return {saved,verified,results:results.map(({index,saved,verified,code,skipped})=>
             ({index,saved,verified,...(code===undefined?{}:{code}),...(skipped===true?{skipped:true}:{})})),...(partial?{stopped:true}:{})};
@@ -3816,7 +4170,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           confirmed:operation==='browser.cookies.set'&&reply.data?.saved===true&&cookiePageIsCurrent()&&
             reply.data?.verified===true});
       }catch(error){
-        if(importBatchOwner)cookieImportGate.close(importBatchOwner,importBatchRef);
+        if(importBatchOwner)importGate.close(importBatchOwner,importBatchRef);
         if(writeIntentOwner)cookieWriteGate.close(writeIntentOwner,writeIntentRef);
         throw error;
       }
@@ -4709,7 +5063,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     const cookieReadOrigin=cookieReadCapability&&typeof message.payload?.url==='string'&&websiteOrigin(message.payload.url);
     const cookieReadPage=cookieReadCapability&&currentPageTarget?.snapshot;
     const cookieReadRevision=cookiePageRevision;
-    const cookieReadGrant=cookieReadCapability&&cookieReadGrantFor(cookieGrantRow(tool),
+    const cookieReadGrant=cookieReadCapability&&cookieCapabilityGrantFor(cookieGrantRow(tool),
       cookieReadOrigin,cookieReadCapability,tool)?.grantEpoch;
     const assertCookieReadPage=()=>{
       if(!cookieReadOrigin||cookieReadOrigin!==cookieReadPage?.origin||cookieReadRevision!==cookiePageRevision||
@@ -4914,7 +5268,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           api.storage.local.get(BROWSER_MENU_GRANTS_STORE),
           api.permissions?.contains?.(cookieChromeRequest(cookieReadOrigin,false))]);
         const stored=grants[BROWSER_MENU_GRANTS_STORE]?.[tool.id];
-        const grant=cookieReadGrantFor(stored,cookieReadOrigin,cookieReadCapability,tool);
+        const grant=cookieCapabilityGrantFor(stored,cookieReadOrigin,cookieReadCapability,tool);
         if(stored?.version!==tool.version||stored.packageHash!==hash||stored.installEpoch!==revocationEpoch||
            !cookieReadGrant||grant?.grantEpoch!==cookieReadGrant||grant?.[cookieReadCapability]!==true||
            message.payload?.includeValues===true&&(grant.values!==true||grant===stored.cookieAllSites&&grant.valueConsent!==true)||!permitted)
@@ -4923,7 +5277,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         assertSession(source,token);assertCookieReadPage();
         if(classifyCookiePageTransition(cookieReadPage,observed)!=='ignore')
           throw Object.assign(new Error('网页已切换，请重新读取当前网页'),{code:'E_DOCUMENT_CHANGED'});
-        if(cookieReadGrantFor(cookieGrantRow(tool),cookieReadOrigin,cookieReadCapability,tool)?.grantEpoch!==cookieReadGrant)
+        if(cookieCapabilityGrantFor(cookieGrantRow(tool),cookieReadOrigin,cookieReadCapability,tool)?.grantEpoch!==cookieReadGrant)
           throw Object.assign(new Error('Cookie 权限已变化，请重新检查'),{code:'E_GRANT_REVOKED'});
       }
       if(['browser.launch.consume','browser.page.getSelection'].includes(message.operation)&&
@@ -4995,7 +5349,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       void runDefaultPreinstall();
     if([SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE,SIDEBAR_TOOL_STORE,
       BROWSER_MENU_GRANTS_STORE].some(key=>Object.hasOwn(changes||{},key)))
-      (cookieImportGate.revoke(),cookieWriteGate.revoke(),cookieClearGate.revoke(),cookieExportGate.revoke());
+      (cookieImportGate.revoke(),cookiePageImportGate.revoke(),cookieWriteGate.revoke(),cookieClearGate.revoke(),cookieExportGate.revoke());
     if([SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE,SIDEBAR_TOOL_STORE]
       .some(key=>Object.hasOwn(changes||{},key))){
       invalidateCookieAdmission();
@@ -5018,11 +5372,13 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       const origin=cookiePermissionOrigin();
       const previouslyManaged=active?.id==='cookie-editor'&&cookieHasManageGrant(active,origin);
       menuEpoch++;menuGrants=changes[BROWSER_MENU_GRANTS_STORE]?.newValue||{};
+      cancelPageImportReview?.();
       // Destroy the old decrypted iframe, then retain a nonprivileged app.
       if(active?.id==='cookie-editor'&&!readOnlyPreview&&frame&&previouslyManaged&&
         !cookieHasManageGrant(active,origin)){
+        const settingsOpen=tocSettingsOpen;
         retireUntrustedTool();
-        mountTool(active);
+        mountTool(active,{settingsOpen});
         notice('Cookie 授权已撤销，旧数据已清除。',true);
       }
       if(active?.id===TRUSTED_BOOKMARK_ID&&nativeUI?.kind==='bookmark'){
@@ -6769,7 +7125,9 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   };
   if(api.runtime?.onMessage?.addListener){
     api.runtime.onMessage.addListener(onVideoShortcutMessage);
+    api.runtime.onMessage.addListener(onCookiePageImportPanelStatus);
     listeners.push(()=>api.runtime.onMessage.removeListener(onVideoShortcutMessage));
+    listeners.push(()=>api.runtime.onMessage.removeListener(onCookiePageImportPanelStatus));
   }
   // ISOLATED-world signals only invalidate data; they never supply a title.
   const onVideoSVIPConnect=port=>{
@@ -6870,6 +7228,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
           origin&&['<all_urls>',scheme+'://*/*','*://*/*'].includes(pattern));
       if(affected){
         // Native Chrome revocation also clears already-rendered private values.
+        cookiePageImportGate.revoke();
+        cancelPageImportReview?.(true);
         retireUntrustedTool();
         mountTool(active);
         notice('Chrome Cookie 权限已撤销，旧数据已清除。',true);
@@ -6883,6 +7243,13 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   };
   for(const [event,removed] of [[api.permissions?.onAdded,false],[api.permissions?.onRemoved,true]]){
     const listener=details=>menuPermissionsChanged(details,removed);
+    event?.addListener?.(listener);
+    if(event?.removeListener)listeners.push(()=>event.removeListener(listener));
+  }
+  // A rapid address round trip can collapse into one unchanged page snapshot.
+  // The native navigation events also invalidate the already claimed review.
+  for(const event of [api.webNavigation?.onHistoryStateUpdated,api.webNavigation?.onReferenceFragmentUpdated]){
+    const listener=details=>invalidatePageImportNavigation?.(details);
     event?.addListener?.(listener);
     if(event?.removeListener)listeners.push(()=>event.removeListener(listener));
   }
@@ -6900,6 +7267,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       const nextPage=pageKey(),nextCookiePage={...currentPageTarget.snapshot};
       const priorCookiePage=previousCookiePage;
       const targetChanged=nextPage!==previousPage,title=nextCookiePage.title??null;
+      cancelPageImportReview?.();
+      if(targetChanged)void stopCookiePageImport();
       if(!targetChanged&&title===previousTitle)return;
       if(targetChanged){
         mediaPageRevision++;
@@ -6928,6 +7297,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       // A navigated document must never reuse a previous key capability.
       videoShortcutSession=null;stopVideoSVIPWatch();
        cookieImportGate.revoke();
+       cookiePageImportGate.revoke();
        cookieWriteGate.revoke();
        cookieClearGate.revoke();
        // A same-document path change does not revoke an already admitted
@@ -7011,7 +7381,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         if(!started)done('cancel','busy');
       });
     },
-    openTool,openSettings,toggleEnabled,uninstallFromList,retryUninstallCleanup,openOfficialReview,openOfficialPageReview,openPagePackageReview,openSendQueueProductReview,openImport,openImportFiles,openReadOnlyPreview,
+    openTool,openCookiePageImport,openSettings,toggleEnabled,uninstallFromList,retryUninstallCleanup,openOfficialReview,openOfficialPageReview,openPagePackageReview,openSendQueueProductReview,openImport,openImportFiles,openReadOnlyPreview,
     stopReadOnlyPreview(){if(!readOnlyPreview)return false;suspendTool();return true;},
     isDirty,isPreviewActive:()=>readOnlyPreview&&!!frame&&!!active,isPreviewDirty:()=>readOnlyPreview&&previewDirty,isPreviewEditing:()=>readOnlyPreview&&(toolDirty||toolSaving),openInTab,closeTool,setVisible,dispose(){
     if(disposed)return;

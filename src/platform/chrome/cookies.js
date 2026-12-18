@@ -1,6 +1,13 @@
 import {fail, httpUrl, fields} from '../../framework/sdk/registry.js';
 import {chromeCall} from './tabs.js';
 
+export function cookieLookupAtExactPath(url,path){
+  const lookup=new URL(url);
+  lookup.pathname=path;
+  lookup.search='';lookup.hash='';
+  return lookup.pathname===path?lookup.href:null;
+}
+
 export function extractDomainFromUrl(url) {
   if (typeof url !== 'string') throw fail('E_SCHEMA');
   return new URL(httpUrl(/^https?:\/\//i.test(url) ? url : `http://${url}`)).hostname;
@@ -251,8 +258,15 @@ export function createCookieService({api = globalThis.chrome, authorize, resolve
       if(!Array.isArray(rows)||rows.length>10000)throw Error('Invalid exact Cookie readback');
       const matches=rows.filter(row=>sameIdentity({...row,
         domain:row?.domain?.replace(/^\./,'').toLowerCase()},expected));
-      const check=matches[0];
-      if(matches.length!==1||!matchesWrite(check))throw Error('Cookie readback mismatch');
+      let check=matches[0];
+      // Chrome getAll can hide non-Secure cookies with HTTPS-only host access.
+      // The authorized URL is usable only when it represents the exact Path.
+      if(!matches.length&&context?.useHttpsCookieLookup&&details.secure!==true){
+        const url=cookieLookupAtExactPath(details.url,expected.path);
+        if(url)check=await native('get',{url,name:expected.name,storeId:expected.storeId,
+          ...(expected.partitionKey?{partitionKey:expected.partitionKey}:{})});
+      }
+      if(matches.length>1||!matchesWrite(check))throw Error('Cookie readback mismatch');
       await verified(details.url,'set','post',context);
       return {saved:true,verified:true,cookie:redact(check),
         ...(witness?{verificationBasis:'exact-readback'}:{})};

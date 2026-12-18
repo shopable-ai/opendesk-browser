@@ -355,9 +355,10 @@ for(const operation of ['save','import','clear','remove'])test('unknown '+operat
    assert.deepEqual(after.rows,before.rows,injection);
    const snapshot=f.controller.snapshot();
    if(operation==='clear'){
-    assert.ok(snapshot.unknownEffects.includes('clear'));
-    assert.deepEqual(snapshot.clearRecovery,{hostname:snapshot.target.hostname,available:true,pending:false});
-    assert.equal(await f.controller.previewClear(false),null,'require a readback before a new preview');
+    assert.equal(snapshot.clearRecovery,null);
+    assert.match(snapshot.message,/仍有 6 条 Cookie/);
+    assert.equal(snapshot.messageType,'verification');
+    assert.equal(await f.controller.executeClear(),false,'a fresh preview is required');
    }else if(operation==='import')assert.equal(snapshot.importResult.code,'E_OUTCOME_UNKNOWN');
    else assert.match(snapshot.message,/E_OUTCOME_UNKNOWN/);
   }finally{f.close();}

@@ -212,6 +212,25 @@ function executableCalls(program, visit) {
         const stopped = uncertain(node.consequent, scope);
         return uncertain(node.alternate, scope) || stopped;
       }
+      case 'ForOfStatement': {
+        // A bundled diagnostic table populates a set before WXT's entry call.
+        // Only continue past a synchronous Object.values loop on a literal
+        // table. The loop body cannot itself establish registration.
+        const {left, right} = node;
+        const id = left.declarations?.[0]?.id;
+        const tableName = right.arguments?.[0];
+        const binding = tableName?.type === 'Identifier' && lookup(scope, tableName.name);
+        const table = binding?.initialized && binding.node;
+        if (node.await || left.kind !== 'const' || left.declarations.length !== 1 || id?.type !== 'Identifier' ||
+          right.type !== 'CallExpression' || right.callee.type !== 'MemberExpression' ||
+          !member(right.callee, 'values') || right.callee.object.name !== 'Object' ||
+          lookup(scope, 'Object') || right.arguments.length !== 1 || table?.type !== 'ObjectExpression' ||
+          !table.properties.every(property => property.type === 'Property' && property.kind === 'init' &&
+            !property.computed && property.value.type === 'Literal')) return true;
+        const loop = {parent: scope, bindings: new Map()};
+        bindNames(id, loop);
+        return uncertain(node.body, loop);
+      }
       case 'ForStatement': {
         // Rollup's bundled parser initializes fixed tables with a forward
         // length-bounded loop. Its body is never registration evidence.

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="opendesk" content="opendesk.cookie-import.v1">
+  <title>Cookie 一键导入测试</title>
+  <style>
+    :root { color-scheme: light dark; font: 1rem/1.6 system-ui, sans-serif; }
+    body { max-width: 38rem; margin: 3rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; }
+    fieldset { border: 0; margin: 0; padding: 0; }
+    button { font: inherit; padding: .4rem .7rem; }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    summary { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cookie 一键导入测试</h1>
+    <p>本页提供测试数据，当前浏览器里的 OpenDesk 扩展负责导入。先准备数据，再点一次导入。成功时，已有项保持 <code>before</code>，新增项显示 <code>added</code>。</p>
+    <fieldset id="controls" aria-label="测试操作" disabled>
+      <div class="actions">
+        <button type="button" id="prepare">准备测试数据</button>
+        <button type="button" data-opendesk-cookie-import="valid-sample">导入测试 Cookie</button>
+        <button type="button" id="clear">清除测试数据</button>
+      </div>
+      <p>已有项 <output data-sample="existing">不存在</output> · 新增项 <output data-sample="added">不存在</output></p>
+      <details>
+        <summary>跨主机拒绝</summary>
+        <p><button type="button" data-opendesk-cookie-import="mixed-sample">导入混合测试批次</button></p>
+        <p>批次中的本机项 <output data-sample="local">不存在</output></p>
+      </details>
+    </fieldset>
+    <p role="status" id="extension-status" hidden></p>
+    <p role="status" id="status">打开测试页的本机 HTTP 地址后开始。</p>
+  </main>
+  <script id="valid-sample" type="application/json"></script>
+  <script id="mixed-sample" type="application/json"></script>
+  <script>
+    if (['127.0.0.1', 'localhost'].includes(location.hostname) && ['http:', 'https:'].includes(location.protocol)) {
+      const run = sessionStorage.getItem('odCookieFixtureRun') ?? crypto.randomUUID();
+      sessionStorage.setItem('odCookieFixtureRun', run);
+      const names = {
+        existing: 'od_import_test_' + run + '_existing',
+        added: 'od_import_test_' + run + '_added',
+        local: 'od_import_test_' + run + '_local'
+      };
+      const foreignHost = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+      document.getElementById('valid-sample').textContent = JSON.stringify([
+        {name: names.existing, value: 'after', path: '/'},
+        {name: names.added, value: 'added', path: '/'}
+      ]);
+      document.getElementById('mixed-sample').textContent = JSON.stringify([
+        {name: names.local, value: 'local', path: '/'},
+        {name: 'od_import_test_' + run + '_foreign', value: 'foreign', path: '/', domain: foreignHost}
+      ]);
+
+      const fields = document.querySelectorAll('output[data-sample]');
+      const extensionStatus = document.getElementById('extension-status');
+      const status = document.getElementById('status');
+      const discover = () => window.dispatchEvent(new CustomEvent('opendesk.cookie-import.discover.v1'));
+      const statusText = {
+        opened: '已打开 OpenDesk 侧栏',
+        pending: '请在侧栏继续处理',
+        success: '导入已核实，请核对写入回读',
+        cancelled: '已取消导入',
+        failed: '扩展报告导入失败，请核对下方回读值',
+        unknown: '结果未知，请先在 Cookie Editor 核对实际记录',
+        busy: '已有导入正在处理',
+        invalid: '测试数据无效',
+        loading: '正在读取站点导入设置，请稍后再点',
+        unavailable: 'OpenDesk 本次未接收导入'
+      };
+
+      function readback() {
+        const cookies = document.cookie.split('; ');
+        for (const field of fields) {
+          const prefix = names[field.dataset.sample] + '=';
+          field.value = cookies.find(pair => pair.startsWith(prefix))?.slice(prefix.length) ?? '不存在';
+        }
+      }
+
+      function clearTestCookies() {
+        for (const name of Object.values(names)) {
+          document.cookie = name + '=; Path=/; Max-Age=0';
+        }
+      }
+
+      document.getElementById('prepare').addEventListener('click', () => {
+        clearTestCookies();
+        document.cookie = names.existing + '=before; Path=/; SameSite=Lax';
+        readback();
+        status.textContent = '测试数据已准备';
+        discover();
+      });
+      document.getElementById('clear').addEventListener('click', () => {
+        clearTestCookies();
+        readback();
+        status.textContent = '测试数据已清除';
+      });
+      window.addEventListener('opendesk.cookie-import.status.v1', event => {
+        if (!Object.hasOwn(statusText, event.detail)) return;
+        readback();
+        status.textContent = statusText[event.detail];
+      });
+      window.addEventListener('opendesk.cookie-import.receiver.v1', event => {
+        if (event.detail === 'opendesk.cookie-import.v1') extensionStatus.hidden = true;
+      });
+      window.addEventListener('opendesk.cookie-import.ready.v1', () => {
+        extensionStatus.hidden = true;
+      });
+      window.addEventListener('pageshow', discover);
+      window.addEventListener('focus', readback);
+      readback();
+      status.textContent = '可以准备测试数据';
+      extensionStatus.textContent = '当前浏览器还未响应网页导入检测。请检查 OpenDesk 扩展及其对本页的访问权限。';
+      extensionStatus.hidden = false;
+      document.getElementById('controls').disabled = false;
+      discover();
+    }
+  </script>
+</body>
+</html>

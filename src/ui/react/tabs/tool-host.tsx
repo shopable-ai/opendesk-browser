@@ -768,6 +768,8 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
 
 </div>
 {trustedControls}
+<ToolField as="button" type="button" id="sidebar-tool-cookie-page-import-stop"
+  className="od-button od-button--secondary" hidden={true}/>
 {inlineActionReview&&<Confirmation {...actionReview} inline/>}
 {!appPageHelp?.hidden&&appPageHelp?.data?.href&&<p className="sidebar-tool-status" role="status">
   <a className="od-import-scripts-help" href={appPageHelp.data.href} target="_blank" rel="noopener noreferrer">
@@ -960,6 +962,11 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
 <ToolField as="p" id="sidebar-tool-enable-hint" className="sidebar-toc-settings-hint" role="status">
 
 </ToolField>
+<ToolField id="sidebar-tool-cookie-page-import-row" className="sidebar-toc-settings-row">
+  <ToolField as="strong" id="sidebar-tool-cookie-page-import-label"/>
+  <ToolField as="button" id="sidebar-tool-cookie-page-import-policy" className="od-tool-management-switch"
+    role="switch" aria-labelledby="sidebar-tool-cookie-page-import-label"/>
+</ToolField>
 <ToolField as="button" type="button" id="sidebar-tool-open-tab" className="od-button od-button--secondary sidebar-tool-settings-open-tab" title="在新标签页打开" aria-label="在新标签页打开当前工具">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6"/></svg>
 <ToolLabel name="openTabLabel"/>
@@ -1089,16 +1096,19 @@ function CookieSettings({onRevoke}) {
   const {rows,emptyLabel,disabled} = snapshot.fields['sidebar-tool-cookie-other-sites'];
   const firstUse=snapshot.fields['sidebar-tool-cookie-permissions'].data?.mode==='first-use';
   const isCookieEditor=snapshot.fields['sidebar-tool-cookie-permissions'].data?.isCookieEditor===true;
-  return <ToolField as="section" id="sidebar-tool-cookie-permissions"
-    className="sidebar-tool-cookie-permissions od-surface" aria-label="Cookie 访问授权">
-    <ToolField as="strong" id="sidebar-tool-cookie-heading"/>
-    {!firstUse&&<ToolField as="p" id="sidebar-tool-cookie-target"/>}
+  const compact=isCookieEditor&&!firstUse;
+  return <ToolField as="section" id="sidebar-tool-cookie-permissions" aria-label="Cookie 访问授权">
+    {!compact&&<ToolField as="strong" id="sidebar-tool-cookie-heading"/>}
+    {!firstUse&&!compact&&<ToolField as="p" id="sidebar-tool-cookie-target"/>}
     <ToolField as="p" id="sidebar-tool-cookie-help"/>
-    <ToolField id="sidebar-tool-cookie-first-use"><ToolField as="button"
-      id="sidebar-tool-cookie-site-toggle" className="od-button"/></ToolField>
-    {!firstUse&&<>
-      {!isCookieEditor&&<ToolField as="button" type="button" id="sidebar-tool-cookie-values-toggle"
-        className="od-button od-button--secondary"/>}
+    <ToolField id="sidebar-tool-cookie-first-use">
+      {compact&&<ToolField as="span" id="sidebar-tool-cookie-target"/>}
+      <ToolField as="button" id="sidebar-tool-cookie-site-toggle" className="od-button"
+        role={compact?'switch':undefined} aria-labelledby={compact?'sidebar-tool-cookie-target':undefined}/>
+    </ToolField>
+    {!firstUse&&!compact&&<>
+      <ToolField as="button" type="button" id="sidebar-tool-cookie-values-toggle"
+        className="od-button od-button--secondary"/>
       <ToolGrantRows id="sidebar-tool-cookie-other-sites" rows={rows} emptyLabel={emptyLabel}
         disabled={disabled} rowClassName="sidebar-toc-settings-row" onRevoke={onRevoke}/>
     </>}

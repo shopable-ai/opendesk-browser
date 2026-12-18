@@ -48,7 +48,7 @@ export const PAGE_BROWSER_UI_HELPER=/* @__PURE__ */Object.freeze({
   source:'src/libs/page-frameworks/page-ui-helper-r243.js',
   output:'libs/page-frameworks/page-ui-helper-r243.js',
   bytes:30625,
-  sha256:'82060470606ebb8be839bbe360533c2605851dc8bfc83864bad6c1cfdfe529f5',
+  sha256:'3bbb29f87229c47dd6ee20b2379130aa7771d138e0a65133a8002bc9927e41db',
   sourceGraph:/* @__PURE__ */Object.freeze(['src/scripting/user-scripts/page-ui.js',
     'src/scripting/user-scripts/page-ui-mount.js',
     'src/scripting/user-scripts/page-toast.js',
