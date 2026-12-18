@@ -165,7 +165,7 @@ jobs:
           npm run pack
       - name: Generate deployable public static routes
         run: |
-          npm run build:market-site
+          OPENDESK_MARKET_BUILD_MODE=production npm run build:market-site
           node --input-type=module -e "import {readFile,access} from 'node:fs/promises';const catalog=JSON.parse(await readFile('dist/production/official-tools/catalog.json'));for(const app of catalog.apps)for(const route of ['apps','install'])await access('dist/app-market-public/'+route+'/'+app.id+'/versions/'+app.version+'/index.html')"
           test -f dist/app-market-public/collections/reading-kit/revisions/1/index.html
           test -f dist/app-market-public/catalog.json
@@ -183,12 +183,12 @@ jobs:
           CHROME_BIN: ${{ steps.cft.outputs.chrome-path }}
           OPENDESK_NATIVE_HEADED: '1'
         run: timeout --signal=TERM --kill-after=8s 480s xvfb-run -a node --test --test-concurrency=1 tests/framework/app-market-r3-native.test.mjs
-      - name: Production webpage discovery stays unavailable without a reviewed market channel
+      - name: Production webpage discovery needs a declaration on the active page
         env:
           CHROME_BIN: ${{ steps.cft.outputs.chrome-path }}
           OPENDESK_NATIVE_HEADED: '1'
-          OPENDESK_NATIVE_MARKET_R61_NO_CHANNEL_ONLY: '1'
-          OPENDESK_NATIVE_ARTIFACT_DIR: artifacts/app-market-r3/no-market-channel
+          OPENDESK_NATIVE_MARKET_R61_NO_DECLARATION_ONLY: '1'
+          OPENDESK_NATIVE_ARTIFACT_DIR: artifacts/app-market-r3/no-market-declaration
         run: xvfb-run -a node --test --test-reporter=tap tests/framework/app-market-r3-native.test.mjs
       - name: Full environment regressions against both actual builds
         run: npm test

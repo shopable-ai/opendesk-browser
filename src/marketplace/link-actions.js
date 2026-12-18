@@ -13,12 +13,8 @@ import {SOURCE_FORMAT_APP,SOURCE_FORMAT_OPTIONS} from '../market-site/link-polic
 export const QUICK_INSTALL_LINK='INSTALL_BUNDLED_APP';
 export const CHECK_QUICK_INSTALL_LINK='CHECK_BUNDLED_INSTALL';
 export const CONFIGURE_APP_LINK='APPLY_APP_CONFIGURATION';
-
-const LEGACY_MARKDOWN_RELEASE={
-  id:'opendesk/markdown-workbench',
-  version:'1.0.8',
-  sha256:'5437e732554b4d2840a0906cdb2c57485ea10a61f535f4a27e1cb8abfb96e465'
-};
+const LEGACY_MARKDOWN_RELEASE={id:'opendesk/markdown-workbench',version:'1.0.8',
+  sha256:'5437e732554b4d2840a0906cdb2c57485ea10a61f535f4a27e1cb8abfb96e465'};
 
 export function isMarketLinkAction(action){
   return [QUICK_INSTALL_LINK,CHECK_QUICK_INSTALL_LINK,CONFIGURE_APP_LINK].includes(action);

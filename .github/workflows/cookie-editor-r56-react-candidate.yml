@@ -162,7 +162,6 @@ jobs:
             projects/cookie-editor/dist/
             projects/cookie-editor/preview/cookie-editor.html
             projects/cookie-editor/preview/react/index.html
-            projects/cookie-editor/preview/compare-r34.html
             artifacts/sidebar-tools/cookie-editor/
             artifacts/cookie-editor-r523/
       - name: Promote only Chromium-tested preview and source-bound package to main

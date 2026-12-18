@@ -44,7 +44,9 @@ function setupPage({url=expectedUrl,top=true,marked=true,metaName='opendesk',met
   }
   class Button{
     type='button';
-    getAttribute(name){return name==='type'?this.type:'fixture';}
+    attributes={'data-opendesk-cookie-import':'fixture'};
+    getAttribute(name){return name==='type'?this.type:this.attributes[name]??null;}
+    hasAttribute(name){return Object.hasOwn(this.attributes,name);}
     getRootNode(){return document;}
     matches(){return false;}
     dispatchEvent(event){events.push(event);this.onStatus?.(event);}
@@ -193,7 +195,8 @@ test('discovery is marker-gated and interaction requires a trusted native button
     page.button.type='submit';
     page.click();
     assert.deepEqual(page.messages,[]);
-    assert.deepEqual(page.events.map(({type,detail})=>({type,detail})),[{type:RECEIVER,detail:protocol}]);
+    assert.deepEqual(page.events.map(({type,detail})=>({type,detail})),[
+      {type:RECEIVER,detail:protocol},{type:'opendesk.cookie-import.actions.v1',detail:undefined}]);
     page.button.type='button';
     page.click();
     assert.equal(page.messages.length,1);
@@ -326,7 +329,7 @@ test('opens synchronously, serializes opens per window and stores only the docum
   assert.equal(typeof route.issuedAt,'number');
 });
 
-for(const [action,navigate] of [['background',false],['background',true],['open',false]])test(
+for(const [action,navigate] of [['background',false],['background',true],['open',false],['direct',false]])test(
   action==='open'?'a stale panel request uses the currently enabled background route':
   'background dispatch never opens or routes a panel and '+
   (navigate?'drops the result after navigation':'returns one result to the exact source document'),async()=>{
@@ -352,6 +355,41 @@ for(const [action,navigate] of [['background',false],['background',true],['open'
   assert.deepEqual(opens,[]);
   assert.deepEqual(receipts,[cookiePageImportTakeMessage(ids[0]),
     ...(navigate?[]:[cookiePageImportResultMessage(ids[0],sender.tab.windowId,result)])]);
+});
+
+test('explicit buttons keep their routes while the stored preference loads or changes',async()=>{
+  const page=setupPage({watchMode:true});
+  page.button.attributes={'data-opendesk-cookie-import-panel':'fixture'};
+  page.click(false);
+  page.click();
+  assert.deepEqual(page.messages,[{...request,action:'panel'}]);
+  page.opens[0]({ok:true});await flush();
+  assert.equal(page.events.at(-1).detail,'opened');
+  assert.ok(page.take());
+  assert.ok(page.result({outcome:'cancelled',verified:0,skipped:0}));
+  page.opens[1]({ok:true,background:false});await flush();
+  page.button.attributes={'data-opendesk-cookie-import-direct':'fixture'};
+  page.click();
+  assert.deepEqual(page.messages[2],{...request,requestId:ids[1],action:'direct'});
+  page.opens[2]({ok:false,error:{code:'E_MODE'}});await flush();
+  assert.equal(page.events.at(-1).detail,'direct-disabled');
+  const count=page.messages.length;
+  page.button.attributes['data-opendesk-cookie-import']='fixture';
+  page.click();
+  assert.equal(page.events.at(-1).detail,'invalid');
+  assert.equal(page.messages.length,count);
+  page.dispose();
+});
+
+test('explicit direct refuses disabled and unauthorized sources before taking the payload',async()=>{
+  for(const [source,code] of [[{mode:'panel'},'E_MODE'],[null,'E_ROUTE_UNAVAILABLE']]){
+    const api={runtime:{id:extensionId},sidePanel:{open:()=>assert.fail('unexpected panel')},
+      tabs:{sendMessage:()=>assert.fail('unexpected take')}};
+    const {handle}=setupWorker(api,{beginSource:()=>source,readMode:()=>false,
+      runBackground:()=>assert.fail('unexpected write')});
+    const reply=await new Promise(respond=>handle({message:{...request,action:'direct'},sender,respond}));
+    assert.deepEqual(reply,{ok:false,error:{code}});
+  }
 });
 
 function setupClaims(callbacks){
@@ -614,6 +652,17 @@ test('stored routes cannot recover private source credentials after invalidation
     assert.equal(registrations,0);
     assert.equal(setup.calls.length,0);
   }
+});
+
+test('explicit panel preserves click-time grant and requires confirmation even with background enabled',async()=>{
+  const binding=[false,'0',17];
+  const setup=setupClaims({beginSource:()=>({binding,revision:'policy',mode:'background'}),
+    readMode:()=>true,registerClaim:()=>assert.fail('unexpected automatic claim'),
+    runBackground:()=>assert.fail('unexpected direct write')});
+  assert.deepEqual(await setup.open({...request,action:'panel'}),{ok:true});
+  assert.equal(setup.route().entry,COOKIE_PAGE_IMPORT_ENTRY);
+  assert.deepEqual(await setup.claim(),{ok:true,text:'["fixture"]',sourceGrant:binding});
+  assert.deepEqual(await setup.claim(),{ok:false});
 });
 
 test('policy off preserves the original grant binding for manual confirmation without a claim ref',async()=>{

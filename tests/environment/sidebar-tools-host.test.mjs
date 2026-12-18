@@ -6472,7 +6472,7 @@ test('R-FINAL T2 Cookie direct settings consent disclosure '+scenario,async t=>{
   if(scenario==='official-granted'){
     assert.equal(help.hidden,true,'complete grant keeps settings compact');
     assert.equal(button.textContent,'撤销授权');
-    assert.match(fields['sidebar-tool-cookie-target'].textContent,/已授权/);
+    assert.equal(button.attributes['aria-checked'],'true');
   }else{
     assert.equal(help.hidden,false,'ungranted or partial consent must remain visible in direct settings');
     assert.ok(help.textContent.includes(allSites?'所有普通 HTTP/HTTPS 网站':target.capture().origin),
@@ -6933,7 +6933,7 @@ test('R-FINAL T2 disabled official Cookie direct settings retains all-site conse
   await settle(()=>button.textContent==='撤销授权');
   assert.equal(fields['sidebar-tool-cookie-permissions'].hidden,false);
   assert.equal(fields['sidebar-tool-settings-view'].hidden,false);
-  assert.match(fields['sidebar-tool-cookie-target'].textContent,/已授权/,
+  assert.equal(button.attributes['aria-checked'],'true',
     'preserved all-site consent remains recognized when official app is disabled');
   assert.equal(button.attributes['data-enabled'],'true');
   assert.equal(button.disabled,true,'recognizing consent cannot allow grant or revoke while stopped');

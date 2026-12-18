@@ -28,9 +28,10 @@ function immutable(value){if(value&&typeof value==='object'&&!Object.isFrozen(va
 const UI=fileURLToPath(new URL('../../src/scripting/user-scripts/page-ui.js',import.meta.url));
 const UI_MOUNT=fileURLToPath(new URL('../../src/scripting/user-scripts/page-ui-mount.js',import.meta.url));
 const UI_RULES=fileURLToPath(new URL('../../src/scripting/user-scripts/page-program-rules.js',import.meta.url));
+const UI_TOAST=fileURLToPath(new URL('../../src/scripting/user-scripts/page-toast.js',import.meta.url));
 // Frozen source closure of the trusted Page UI alias; never fall back to disk
 // after snapshot creation. Keep in sync with static imports in page-ui.js.
-const HELPERS=[UI,UI_MOUNT,UI_RULES];
+const HELPERS=[UI,UI_MOUNT,UI_RULES,UI_TOAST];
 // These two trusted compilation adapters must be present in the frozen Webpack
 // input FS. Their source is build-identity checked, never read from a user project.
 const PAGE_JSX_LOADER=fileURLToPath(new URL('../../scripts/page-jsx-loader.cjs',import.meta.url));

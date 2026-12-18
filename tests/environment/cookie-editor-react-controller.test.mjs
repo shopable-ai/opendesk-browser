@@ -352,8 +352,9 @@ test('clear distinguishes incomplete receipts from cookies recreated after remov
       {preview:false,scope:'SITE_EXACT_HOST',matched:1,removed,remaining,excluded:0};
     await f.controller.previewClear();
     assert.equal(await f.controller.executeClear(),expected);
-    assert.equal(Boolean(f.controller.snapshot().clearRecovery),!expected);
-    assert.equal(f.controller.snapshot().messageType,expected?'success':'info');
+    assert.equal(f.controller.snapshot().clearRecovery,null);
+    assert.equal(f.controller.snapshot().messageType,expected?'success':'verification');
+    if(!expected)assert.match(f.controller.snapshot().message,/仍有 1 条 Cookie/);
     assert.deepEqual(f.notices,expected?['已清理 shop.example.com 的 1 条 Cookie，本次清理范围剩余 1 条。']:[]);
     f.controller.dispose();
   }
@@ -362,7 +363,7 @@ test('cleanup distinguishes a stale preview or revoked grant from an uncertain n
   for(const [code,phase,text] of [
     ['E_COOKIE_STALE','ready',/清理尚未执行.*E_COOKIE_STALE/],
     ['E_GRANT_REVOKED','blocked',/授权.*失效/],
-    ['E_OUTCOME_UNKNOWN','ready',/^$/]
+    ['E_OUTCOME_UNKNOWN','ready',/仍有 1 条 Cookie/]
   ]){
     const f=fixture();await f.controller.load();
     let attempts=0;
@@ -374,17 +375,18 @@ test('cleanup distinguishes a stale preview or revoked grant from an uncertain n
     assert.equal(await f.controller.executeClear(),false);
     assert.equal(f.controller.snapshot().phase,phase);
     assert.match(f.controller.snapshot().message,text);
-    assert.equal(Boolean(f.controller.snapshot().clearRecovery),code==='E_OUTCOME_UNKNOWN');
+    assert.equal(f.controller.snapshot().clearRecovery,null);
     assert.equal(f.controller.snapshot().previousReceipt,null);
     assert.deepEqual(f.notices,[]);
     assert.equal(attempts,1);
     f.controller.dispose();
   }
 });
-test('uncertain clear cannot replay across a refresh or another site; only original-scope readback unlocks a new preview',async()=>{
-  let url=site,storeId='0';
+test('uncertain clear stays fenced when a read fails or the page, store or partition changes',async()=>{
+  let url=site,storeId='0',topLevelSite='https://shop.example.com';
   const f=fixture({currentPage:async()=>({status:'available',url})});
   f.cookies.getCurrentStore=async()=>({storeId});
+  f.cookies.getPartitionKey=async()=>({partitionKey:{topLevelSite}});
   let submits=0,previews=0;
   const originalClear=f.adapter.clearPreview;
   f.adapter.clearPreview=(...args)=>{previews++;return originalClear(...args);};
@@ -393,33 +395,36 @@ test('uncertain clear cannot replay across a refresh or another site; only origi
     throw Object.assign(Error('PRIVATE'),{code:'E_OUTCOME_UNKNOWN'});
   };
   await f.controller.load();await f.controller.previewClear();
+  const read=f.adapter.list;
+  f.adapter.list=async()=>{throw Object.assign(Error('PRIVATE'),{code:'E_COOKIE_READ'});};
   assert.equal(await f.controller.executeClear(),false);
+  assert.equal(f.controller.snapshot().phase,'error');
   f.controller.acknowledgeUnknown('clear');
   assert.equal(await f.controller.previewClear(),null);
   assert.equal(await f.controller.executeClear(),false);
-  await f.controller.retry();
-  assert.ok(f.controller.snapshot().clearRecovery?.available);
+  assert.deepEqual(f.controller.snapshot().unknownEffects,['clear']);
+  f.adapter.list=read;
   url='https://other.example.test/account';
   await f.controller.load();
-  assert.equal(f.controller.snapshot().clearRecovery?.available,false);
-  await f.controller.verifyClearCurrentRecords();
   assert.ok(f.controller.snapshot().clearRecovery);
   url=site;storeId='1';await f.controller.load();
-  await f.controller.verifyClearCurrentRecords();
-  assert.equal(f.controller.snapshot().clearRecovery?.available,false);
-  storeId='0';await f.controller.load();
-  const read=f.adapter.list;
+  assert.ok(f.controller.snapshot().clearRecovery);
+  storeId='0';topLevelSite='https://different.example';await f.controller.load();
+  assert.ok(f.controller.snapshot().clearRecovery);
+  topLevelSite='https://shop.example.com';
   f.adapter.list=async()=>{throw Object.assign(Error('PRIVATE'),{code:'E_GRANT_REVOKED'});};
-  assert.equal(await f.controller.verifyClearCurrentRecords(),undefined);
-  assert.equal(f.controller.snapshot().clearRecovery?.available,false);
+  await f.controller.retry();
+  assert.ok(f.controller.snapshot().clearRecovery);
   assert.equal(f.controller.snapshot().phase,'blocked');
-  f.adapter.list=read;await f.controller.load();
-  assert.equal(await f.controller.verifyClearCurrentRecords(),true);
+  assert.deepEqual(f.notices,[]);
+  f.adapter.list=read;
+  assert.equal(await f.controller.retry(),true);
   assert.equal(f.controller.snapshot().clearRecovery,null);
   assert.deepEqual(f.controller.snapshot().unknownEffects,[]);
   assert.deepEqual(f.controller.snapshot().rows,[]);
-  assert.match(f.controller.snapshot().message,/上次清理的结果仍无法确认/);
-  assert.deepEqual(f.notices,[]);
+  assert.match(f.controller.snapshot().message,/已无 Cookie/);
+  assert.deepEqual(f.notices,[f.controller.snapshot().message]);
+  assert.doesNotMatch(JSON.stringify(f.snapshots),/PRIVATE|已清理/);
   assert.equal(submits,1);assert.equal(previews,1);
   assert.equal(await f.controller.executeClear(),false);
   assert.equal(submits,1);
@@ -429,6 +434,59 @@ test('uncertain clear cannot replay across a refresh or another site; only origi
   f.controller.dispose();
 });
 
+test('automatic clear readback counts only the selected scope and never infers a removal count',async t=>{
+  for(const includeShared of [true,false]){
+    const f=fixture();t.after(()=>f.controller.dispose());
+    let writes=0;
+    await f.controller.load();await f.controller.previewClear(includeShared);
+    const retained=[{...base,name:'domain',hostOnly:false,domain:'.shop.example.com'},
+      {...base,name:'partition',partitionKey:{topLevelSite:'https://shop.example.com'}}];
+    f.adapter.clearExecute=async()=>{
+      writes++;
+      f.cookies.getAll=async args=>{
+        assert.equal(args.includeValues,undefined);
+        return retained.filter(row=>Boolean(row.partitionKey)===Boolean(args.partitionKey));
+      };
+      return null;
+    };
+    assert.equal(await f.controller.executeClear(),false);
+    const state=f.controller.snapshot();
+    assert.deepEqual(state.rows.map(r=>r.name),['domain','partition']);
+    assert.match(state.message,includeShared?/仍有 2 条 Cookie/:/已无 Cookie/);
+    assert.equal(f.notices.length,includeShared?0:1);
+    assert.doesNotMatch(JSON.stringify(f.snapshots),/SECRET_FIXTURE|已清理/);
+    assert.equal(await f.controller.executeClear(),false);
+    assert.equal(writes,1);
+  }
+});
+
+for(const stage of ['list','target-after'])test('clear settles during '+stage+' of a same-page reload without publishing stale rows',async t=>{
+  const f=fixture();t.after(()=>f.controller.dispose());
+  const pending=deferred(),started=deferred(),reading=deferred(),stale=deferred();
+  await f.controller.load();await f.controller.previewClear();
+  f.adapter.clearExecute=async()=>{started.resolve();return pending.promise;};
+  const effect=f.controller.executeClear();await started.promise;
+  f.controller.invalidate();
+  const {list,targetFor}=f.adapter;
+  const original=await targetFor();
+  if(stage==='list')f.adapter.list=()=>{reading.resolve();return stale.promise;};
+  else{
+    let calls=0;
+    f.adapter.targetFor=()=>{
+      if(++calls===1)return original;
+      reading.resolve();return stale.promise;
+    };
+  }
+  const reload=f.controller.retry();await reading.promise;
+  Object.assign(f.adapter,{list,targetFor});f.replaceRows([]);
+  pending.reject(Object.assign(Error('Lost receipt'),{code:'E_OUTCOME_UNKNOWN'}));
+  await effect;
+  stale.resolve(stage==='list'?[{...base,value:undefined}]:original);await reload;
+  assert.deepEqual(f.controller.snapshot().rows,[]);
+  assert.equal(f.controller.snapshot().clearRecovery,null);
+  assert.equal(f.notices.length,1);
+});
+
 test('clear recovery survives the metadata backoff without resubmitting the write',async t=>{
   t.mock.timers.enable({apis:['Date','setTimeout']});
   const f=fixture();t.after(()=>f.controller.dispose());
@@ -436,19 +494,19 @@ test('clear recovery survives the metadata backoff without resubmitting the writ
   f.adapter.clearExecute=async()=>{
     writes++;f.replaceRows([]);throw Object.assign(Error('Lost receipt'),{code:'E_OUTCOME_UNKNOWN'});
   };
-  await f.controller.load();await f.controller.previewClear();await f.controller.executeClear();
+  await f.controller.load();await f.controller.previewClear();
   const originalList=f.adapter.list,limited=deferred();
   f.adapter.list=async(...args)=>{
     if(++readAttempts===1){limited.resolve();throw Object.assign(Error('Wait'),{code:'E_RATE_LIMIT'});}
     return originalList(...args);
   };
-  const verification=f.controller.verifyClearCurrentRecords();await limited.promise;await Promise.resolve();
-  assert.ok(f.controller.snapshot().clearRecovery?.pending);
+  const verification=f.controller.executeClear();await limited.promise;await Promise.resolve();
+  assert.ok(f.controller.snapshot().busy&&f.controller.snapshot().clearRecovery);
   assert.equal(await f.controller.previewClear(),null);
   t.mock.timers.tick(60000);
-  assert.equal(await verification,true);
+  assert.equal(await verification,false,'a list read does not create a removal receipt');
   assert.equal(f.controller.snapshot().clearRecovery,null);
-  assert.match(f.controller.snapshot().message,/上次清理的结果仍无法确认/);
+  assert.match(f.controller.snapshot().message,/已无 Cookie/);
   assert.equal(readAttempts,2);assert.equal(writes,1);
 });
 
@@ -464,7 +522,7 @@ test('navigation after clear dispatch retains only one recovery record for the o
   pending.reject(Object.assign(Error('PRIVATE'),{code:'E_OUTCOME_UNKNOWN'}));
   assert.equal(await receipt,false);
   const state=f.controller.snapshot();
-  assert.deepEqual(state.clearRecovery,{hostname:'shop.example.com',available:false,pending:false});
+  assert.deepEqual(state.clearRecovery,{hostname:'shop.example.com'});
   assert.equal(state.previousReceipt,null);
   assert.equal(state.message,'');
   assert.deepEqual(f.notices,[]);

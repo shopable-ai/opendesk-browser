@@ -233,8 +233,10 @@ function marketListingClient(){
       protocol:'opendesk.market.intent.v1',status:'APP_STATUS',
       currentInstallation:'not-installed',installedVersion:null,enabled:null}));
   }}};
+  const window={};
+  window.top=window;
   const context={
-    vipActivationLanding,vipResumeProof,
+    vipActivationLanding,vipResumeProof,window,
     document:{querySelector:sel=>nodes.get(sel)||null,
       querySelectorAll:sel=>sel==='[data-open-review]'?buttons:[]},
     chrome,fetch:async()=>{fetchCount++;return {ok:true,json:async()=>({...configuredChannel})};},
@@ -258,7 +260,7 @@ test('a result check refreshes the configured browser receiver without replaying
   h.sent[0].callback();delete h.context.chrome.runtime.lastError;await installing;
   assert.match(h.first.state.textContent,/当前结果无法确认/);
   assert.match(h.nodes.get('#handoff-code').textContent,/E_CONNECT/);
-  assert.equal(h.first.button.textContent,'核对安装结果');
+  assert.equal(h.first.button.textContent,'安装到浏览器');
   assert.equal(h.nodes.get('#handoff-details').hidden,false);
   h.setChannel({extensionId:'b'.repeat(32)});
   const checking=h.first.button.listeners.click();await tick();
@@ -282,13 +284,14 @@ test('R6.2 a disabled refreshed channel cannot fall back to a cached receiver fo
   assert.match(h.first.state.textContent,/尚未启用安装交接/);
 });
 
-test('R6.2 installation help starts on HTTP and explains the automatic trusted confirmation',()=>{
-  const html=helpPage({...channel,extensionId:'a'.repeat(32)});
-  assert.match(html,/从本网站选择应用/);
-  assert.match(html,/在 OpenDesk 侧边栏安装面板 中核对版本/);
-  assert.match(html,/打开面板不表示已批准/);
-  assert.match(html,/本市场指定的扩展 ID/);
-  assert(html.includes('a'.repeat(32)));
+test('R6.2 development market help explains runtime discovery and sidebar review',()=>{
+  const html=helpPage({...channel,discovery:'runtime-v1',extensionId:null});
+  assert.match(html,/点击「安装到浏览器」仅向扩展传递选定版本与来源信息/);
+  assert.match(html,/在 OpenDesk 侧边栏核对版本、来源和能力后确认/);
+  assert.match(html,/发起审阅不表示已安装/);
+  assert.match(html,/自动发现同资料中已启用的开发版扩展/);
+  assert.match(html,/meta\[name="opendesk"\]/);
+  assert.match(html,/opendesk-id/);
   assert.match(html,/网页成功回执仅说明本次事务完成/);
   assert.match(html,/当前安装与使用请在 OpenDesk 侧边栏核对/);
 });
@@ -309,7 +312,7 @@ test('R6.1 multiple cards use distinct fixed intents; double-click has one in-fl
   opens[0].callback({ok:true,protocol:'opendesk.market.intent.v1',status:'REVIEW_OPENED',
     intentId:opens[0].message.intentId});
   await firstPending;
-  assert.match(h.first.state.textContent,/不表示已安装/);
+  assert.equal(h.first.state.textContent,'请在 OpenDesk 侧边栏确认安装。');
 
   const secondPending=h.second.button.listeners.click();await tick();
   opens=h.sent.filter(row=>row.message.action==='OPEN_INSTALL_REVIEW');

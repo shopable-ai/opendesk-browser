@@ -1,23 +1,26 @@
 // R6.1: a single read-only <link rel="opendesk-install" href="..."> per top document.
 // External webpages cannot approve an install, supply executable code or call a Host.
 import {validateMarketSubject,marketError} from './intent.js';
+import {isApprovedMarketOrigin} from './lan-origin.js';
 
 export const OPENDESK_INSTALL_REL='opendesk-install';
 const fail=(code,message)=>marketError(code,message);
 const fixedPath=/^\/install\/(opendesk\/[a-z][a-z0-9-]{1,39})\/versions\/((?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5}))\/$/;
 
 export function validateDeclaredMarketInstall(href,pageUrl,channel,releases){
-  if(channel?.enabled!==true||typeof channel.origin!=='string')
-    throw fail('E_CHANNEL_DISABLED','当前未配置受信任的网页安装来源。开发版请检查通道，正式版需要 HTTPS 发行来源。');
+  if(channel?.enabled!==true)
+    throw fail('E_CHANNEL_DISABLED','当前 OpenDesk 尚未启用网页安装通道。');
   let page,install;
   try{page=new URL(pageUrl);install=new URL(href,page);}catch{
     throw fail('E_DISCOVERY_URL','当前网页的安装声明地址无效。');
   }
   if(!['http:','https:'].includes(page.protocol)||page.username||page.password)
     throw fail('E_DISCOVERY_PAGE','仅允许识别当前普通 HTTP(S) 网页。');
+  const allowedOrigin=channel.mode==='production'&&channel.discovery==='runtime-v1'
+    ?isApprovedMarketOrigin(install.origin,channel):typeof channel.origin==='string'&&install.origin===channel.origin;
   if(typeof href!=='string'||!href.length||href.length>2048||
     !['http:','https:'].includes(install.protocol)||install.username||install.password||
-    install.hash||install.search||install.origin!==channel.origin)
+    install.hash||install.search||!allowedOrigin)
     throw fail('E_DISCOVERY_ORIGIN','安装声明必须指向已配置的受信任市场来源，不允许查询参数、片段或其他地址。');
   const matched=fixedPath.exec(install.pathname);
   if(!matched)

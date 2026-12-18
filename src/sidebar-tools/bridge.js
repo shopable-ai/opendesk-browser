@@ -868,7 +868,8 @@ export function initSidebarToolSandbox() {
         script.addEventListener('error',()=>{finish();reject(Error('E_TOOL_MAIN_LOAD'));},{once:true});
         document.body.append(script);
       });
-      if(!disposed)report('ready','工具已就绪');
+      if(disposed)return;
+      report('ready','工具已就绪');
     })().catch(cause=>{if(!disposed)report('error',String(cause?.message||cause).slice(0,260));});
   });
   window.addEventListener('pagehide',()=>{

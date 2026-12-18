@@ -126,7 +126,7 @@ node examples/sidebar-tools/cookie-editor/tests/service-preview-interactions.mjs
 
 - **最新经用户交互评审的 HTML 视觉参考：** [cookie-editor.html](./cookie-editor.html)。六个 Tab（Cookie / 账号 / 企业 / 市场 / 定制 / 圈子）、Cookie Expiration、账号分享七档链接有效期、匿名领取 1/3/5/10 次，以及订阅/外部社群入口；这是**原生 HTML/CSS/JavaScript 模拟原型，非 React，不访问真实 Cookie 或可信 Host**。
 - **正式产品同源 React 预览：** [react/index.html](./react/index.html)，必须从 `../app/`、`../src/react.css`、`react/src/` 构建生成，预览虚构数据来自 SDK Mock，不能直接修改生成后的 HTML 代替源码修改。
-- **历史兼容入口：** `index.html` 是 R4.6 旧静态预览；`cookie-editor-r4.3-preview.html` 与 `cookie-editor-r4.9.2-approved.html` 是历史参考。为免破坏历史测试/链接，本轮不覆盖、删除或改名，**均不是新的开发视觉标准**。
+- **回归测试夹具。** `index.html`（R4.6）和 `cookie-editor-r4.3-preview.html` 供定向回归读取。
 - **UI 迁移原则：** 从 `cookie-editor.html` 提取布局/样式/可访问交互转成真正 JSX；仅复用可信 Controller、SDK Adapter、Host、Domain、安全边界和经验证的账号操作。**禁止**把演示账号/Cookie、DOM 内事件代理、伪结果或任意 HTML 脚本直接搬进生产 React。
 - **发布门槛：** 先完成正式 React 同状态视觉和功能，不对安装 JSON、生产身份、Trusted Host 或安全权限做无证据变更；实际构建、CI 和 Mac Chrome 验收分别记录。
 
@@ -167,7 +167,7 @@ node examples/sidebar-tools/cookie-editor/tests/service-preview-interactions.mjs
 ## R4.9.2 · 已确认的 UI 基线（2026-10-16）
 
 - **React JSX/CSS 唯一候选：** `react/src/App.jsx`、`react/src/style.css`；用户确认左右布局、默认含值 JSON 备份、复制/下载两按钮及内联敏感确认。
-- **设计冻结快照：** `cookie-editor-r4.9.2-approved.html`，独立可点击的虚构数据预览；此静态快照由本地 React16 兼容测试环境生成，仅作为用户确认的视觉和行为参考，不是 React19 构建、浏览器授权或正式工具。
+- **设计冻结快照。** React 16 兼容环境生成的虚构数据预览，记录当时确认的视觉和交互。 [R4.9.2 历史文件](https://github.com/shopable-ai/opendesk-browser/blob/5bf70d29693485999292e02afbf296195970ef11/projects/cookie-editor/preview/cookie-editor-r4.9.2-approved.html)
 - **真实 React19 产物：** `react/index.html` 必须从上述 JSX 通过 `npm run build` 生成，经 Chromium E2E 后由现有 `cookie-editor-r49-react-preview.yml` 晋升。旧产物不可自动视为与 R4.9.2 源码一致。
 - **正式扩展保护：** 当前配置版本 2.0.14 的 `src/`、安装包、SDK/Host、本目录 R4.3 与 R4.6 历史预览本轮不变；正式业务迁移下轮才进行。
 - **本地校正证据：** 8 组 Chromium 回归 PASS，320/384/520px 值显示图标中心偏差 0px；React19 构建、最新 CI、真实 Chrome 安装需分别核验。
@@ -175,7 +175,7 @@ node examples/sidebar-tools/cookie-editor/tests/service-preview-interactions.mjs
 ## React 19 离线审核入口 · 380px 侧栏（2026-10-17）
 
 - **当前推荐审核：** `preview/react/index.html`，React 19 与 CSS/JS 均内联的独立 HTML；宽屏打开时 Cookie 面板仍保持 380px，直接双击可用，无须构建或安装开发环境。
-- **历史 R4.9.2 确认版：** `preview/cookie-editor-r4.9.2-approved.html` 已同步调整为 380px，但仍是 React 16 兼容快照，不是 React 19 产物。
+- **历史 R4.9.2 确认版。** React 16 兼容快照的侧栏宽度为 380px。 [R4.9.2 历史文件](https://github.com/shopable-ai/opendesk-browser/blob/5bf70d29693485999292e02afbf296195970ef11/projects/cookie-editor/preview/cookie-editor-r4.9.2-approved.html)
 - **唯一维护路径：** React 源码位于 `preview/react/src/`，修改后使用 `preview/react/package.json` 的 `npm run build` 重新生成并提交 `preview/react/index.html`；`npm run check` 验证源码与 HTML 构建一致性，`npm run test:chromium` 做真实 Chromium UI 回归。仅审核现有 HTML 无须执行这些命令。
 - **历史预览保护：** `preview/index.html` 仍保留 R4.6 版本；此处不改正式工具源码或已安装 JSON 包。
 

@@ -61,9 +61,9 @@ test('installed package binding, original Host approval and existing review surv
   const code=await readFile(new URL('../../src/ui/sidebar-tools.js',import.meta.url),'utf8');
   assert.match(code,/navigator\?\.userActivation\?\.isActive===true/);
   assert.match(code,/cookieSiteRecord\(tool,origin\)\?\.write!==true/);
-  assert.match(code,/cookieImportGate\.acquire/);
+  assert.match(code,/importGate\.acquire/);
   assert.match(code,/operation:'browser\.intent\.confirm'/);
-  assert.match(code,/cookieImportGate\.settle/);
+  assert.match(code,/importGate\.settle/);
   assert.match(code,/if\(!importBatchOwner&&!writeIntentOwner&&!clearIntentOwner\)/);
 });
 
@@ -103,7 +103,7 @@ test('native approval and per-write callback verify original Chrome document',as
   assert.match(panel,/captureCookieImportDocument/);
   assert.match(panel,/cookieImportSource:sourceOrigin,document/);
   assert.match(host,/verifyCookieDocument\(document,cookieImportSource\)/);
-  assert.match(host,/authorize:async\(\{url,includeValues\}\)=>\{[\s\S]*?authorizedImportedCookie\(owner,operation,url,importSource,importOptions,importDocument,/);
+  assert.match(host,/authorize:async\(\{[^}]+\}\)=>\{[\s\S]*?authorizedImportedCookie\(owner,operation,url,importSource,importOptions,importDocument,/);
   assert.match(host,/verifyCookieDocument\(document,sourceOrigin\)/);
 });
 test('an expired Side Panel admission cannot dispatch a late write after an asynchronous precheck',async t=>{

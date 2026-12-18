@@ -3,7 +3,16 @@
 body{font-family:Arial;margin:30px}.item{width:320px;display:flex;align-items:center;gap:4px;margin:8px 0;background:#f5f6f8;border-radius:8px;padding:4px 8px;min-height:34px}.item a,.item .title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#344;text-decoration:none}.native{border:0;background:#e6e9ef;border-radius:5px;width:25px;height:26px;cursor:pointer}
 #project-row .native{opacity:0;pointer-events:none}#project-row:hover .native,#project-row:focus-within .native{opacity:1;pointer-events:auto}
 .history{padding:8px 30px}.history a{display:block}
+.section-header{width:320px;display:flex;justify-content:space-between;align-items:center}
+.section-actions{display:flex;align-items:center;gap:4px;flex:none;overflow:hidden}
+.section-header:not(:hover,:focus-within) .section-actions{width:0;opacity:0;pointer-events:none}
 </style></head><body><nav id="sidebar"><button id="global-new" aria-label="New chat">+ 新聊天</button>
+  <div class="section-header" id="project-header">
+    <div><h2><button data-app-action-sidebar-section-toggle aria-expanded="true">Projects</button></h2></div>
+    <div><div class="section-actions"><button aria-haspopup="menu">Options</button>
+      <div><button data-app-action-sidebar-project-create aria-label="Add new project">+</button></div>
+    </div></div>
+  </div>
   <div id="project-one" data-sidebar-project-kind="local" data-sidebar-project-container-id="project:g-p-6abf8a999a548191919851197b47446f">
     <div class="item" id="project-row"><a id="project-title" href="/g/g-p-6abf8a999a548191919851197b47446f/project">Project One</a>
       <button class="native" id="native-plus" aria-label="New chat in project">+</button><button id="menu" aria-label="More">···</button></div>
@@ -19,6 +28,7 @@ body{font-family:Arial;margin:30px}.item{width:320px;display:flex;align-items:ce
   <div id="invalid-link" data-sidebar-project-container-id="project:g-p-9abf8a999a548191919851197b47446f"><div class="item"><button aria-expanded="true">Invalid explicit link</button><a href="/g/g-p-malformed/project">Bad</a></div></div>
   <div class="item" id="invalid-legacy"><a href="/g/g-p-malformed/project">Invalid legacy row</a><button aria-label="New chat">+</button></div>
 </nav><textarea id="draft">preserved synthetic draft</textarea><p id="outside">Outside navigation</p>
+<dialog aria-label="Create project"><button autofocus>Close</button></dialog>
 <script type="module">
 import {installNewChatButtons} from '../../src/buttons.js';
 import catalog from '../../locales.json' with {type:'json'};
@@ -40,6 +50,10 @@ state.reinstall=()=>{state.mount=installNewChatButtons({doc:document,win:fakeWin
 document.querySelector('#native-plus').addEventListener('click',()=>state.native++);
 document.querySelector('#global-new').addEventListener('click',()=>state.native++);
 document.querySelector('#menu').addEventListener('click',()=>state.menu++);
+document.querySelector('#project-header').addEventListener('click',event=>{
+  if(event.target.matches('[data-app-action-sidebar-project-create]'))document.querySelector('dialog').showModal();
+});
+document.querySelector('dialog button').addEventListener('click',()=>document.querySelector('dialog').close());
 const dynamic=document.querySelector('#project-dynamic');
 dynamic.addEventListener('pointerenter',()=>{
   if(dynamic.querySelector('button'))return;

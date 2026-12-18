@@ -73,12 +73,12 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .clip-editor-actions{justify-content:flex-end}.clip-empty{font-size:12px;color:var(--sub);margin:10px 0}
 [hidden],#clip-source[hidden],.clip-preview[hidden],#clip-notes[hidden],#clip-home[hidden],#clip-note-editor[hidden]{display:none!important}
 @media(max-width:360px){.clip{padding:9px}.clip-head{gap:5px}.clip-brand span{max-width:135px}.clip button{padding:5px 7px}.clip-export{gap:4px}.clip-export button{font-size:11px}.clip-notes-head{gap:5px}}
-@media(max-width:359px){.clip .clip-view-switch .clip-icon{display:none}}
-@media(max-width:319px){
- .clip-actions{column-gap:4px}
+@media(max-width:359px){
+ .clip .clip-view-switch .clip-icon{display:none}
  .clip .clip-view-switch button{padding-inline:4px}
  .clip-source-toggle{padding-inline:3px}
 }
+@media(max-width:319px){.clip-actions{column-gap:4px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 /* My Clippings: full text reader shares the official Markdown preview styles. */
@@ -140,9 +140,11 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .clip-note-card{position:relative;padding:8px 9px;background:var(--paper);border:1px solid var(--edge);border-radius:9px;min-height:74px;cursor:pointer}
 .clip-note-card:hover,.clip-note-card:focus-within{border-color:var(--od-focus)}
 .clip-note-card .clip-note-open{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;border:0;background:transparent;min-height:56px;width:100%;padding:0;text-align:left;white-space:normal;font-weight:400}
-.clip-note-title{font-size:12px;line-height:1.4;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding-right:102px}
+.clip-note-title{font-size:12px;line-height:1.4;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding-inline-end:102px}
 .clip-note-meta{display:block;font-size:10px;margin-top:3px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:100%}
 .clip-note-excerpt{display:-webkit-box;font-size:11px;line-height:1.45;margin:4px 0 0;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.clip-note-summary{display:contents}
+.clip-date-short{display:none}
 .clip-note-buttons{position:absolute;top:5px;right:5px;display:flex;gap:2px;z-index:2;opacity:0;pointer-events:none;transition:opacity .12s ease}
 .clip-note-card:hover .clip-note-buttons,.clip-note-card:focus-within .clip-note-buttons{opacity:1;pointer-events:auto}
 .clip-note-buttons button.clip-icon-button{width:32px;min-width:32px;height:32px;min-height:32px;padding:5px;border:1px solid transparent;background:var(--layer);color:var(--sub)}
@@ -247,6 +249,37 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
  * existing reader/editor retain their content scrolling and tool navigation. */
 #tool-root[data-opendesk-height-mode="workspace"] .clip{
   min-height:var(--opendesk-host-available-height);
+}
+
+.clip:has(#clip-home:not([hidden])){height:var(--opendesk-host-available-height,100dvh)}
+#clip-home{display:flex;flex-direction:column;height:100%;overflow:auto;overscroll-behavior:contain}
+#clip-home>:not(#clip-recent){flex:none}
+#clip-quote-option{align-self:flex-start}
+#clip-status:empty{margin:0}
+#clip-recent{display:flex;flex-direction:column;flex:1;min-width:0;min-height:128px}
+.clip-recent-head,#clip-recent-retry{flex:none}
+#clip-recent-list{flex:1;min-height:0;align-content:start;grid-auto-rows:max-content;overflow:auto}
+#clip-recent-list .clip-remove-confirm{position:static;width:auto;max-width:none;margin-top:6px;box-shadow:none}
+@media(max-height:560px){
+ #clip-source,.clip-preview:not(.clip-note-read-body){height:clamp(85px,23dvh,130px);min-height:85px}
+}
+.clip .clip-density{min-height:32px;font-size:12px;white-space:nowrap}
+.clip .clip-density[aria-pressed=true]{color:var(--brand);border-color:var(--od-focus);background:var(--od-muted)}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-card{min-height:0;padding-block:6px}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-open{min-height:0}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-title{line-height:26px}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-summary{display:flex;align-items:baseline;min-width:0}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-excerpt{
+ display:block;flex:1;min-width:0;margin:0;white-space:nowrap;text-overflow:ellipsis
+}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-summary .clip-note-meta{flex:none;margin:0}
+.clip:has(.clip-density[aria-pressed=true]) :is(.clip-note-kind,.clip-date-full){display:none}
+.clip:has(.clip-density[aria-pressed=true]) .clip-date-short{
+ display:inline;margin-inline-start:6px;font-variant-numeric:tabular-nums
+}
+.clip:has(.clip-density[aria-pressed=true]) .clip-note-buttons{top:1px;transition:none}
+@media(hover:hover) and (pointer:fine){
+ .clip:has(.clip-density[aria-pressed=true]) .clip-note-card:not(:hover,:focus-within) .clip-note-title{padding-inline-end:0}
 }
 
 /* Anchor help to the top of the workspace at both the local and host entry. */

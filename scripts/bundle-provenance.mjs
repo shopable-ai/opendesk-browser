@@ -52,12 +52,12 @@ const packagedTaskInputs=Object.freeze({
 // 2026-12-14 review: preserve verified Gemini handoffs from pending request through reply completion.
 // 2026-12-14 review: settle DeepSeek busy handoffs from trusted input in the same empty editor.
 const compiledSendQueueInputs=Object.freeze({
-  'projects/ai-send-queue/assets/crown-premium.webp':'429987e8be9819b105afdd64f11bd10cc6173531',
+  'projects/ai-send-queue/assets/crown-premium.webp':'12d8a1f4a12381592be197a8eb5644663b146c29',
   'projects/ai-send-queue/assets/queue.css':'ba7d667126f22432655bf614f2b60a09509c4691',
   'projects/ai-send-queue/src/page/cache.js':'6b3845894d3de10a31d525236ae6d060613cc035',
   'projects/ai-send-queue/src/page/engine.js':'470e1a8adc81e76cac2fb983d2aec5455c4989cc',
-  'projects/ai-send-queue/src/page/main.js':'ab920e951df9117c59b678e21d8a97f977e3c308',
-  'projects/ai-send-queue/src/page/site.js':'b0d157b85c551c8662034986230b87b7e1c457ce',
+  'projects/ai-send-queue/src/page/main.js':'f44f8c97b11d2349900808f00eb0072e2876b520',
+  'projects/ai-send-queue/src/page/site.js':'f659943cde65eed6ffd9ca60b779922d7ebc5e58',
   'projects/ai-send-queue/src/page/status.js':'29eeba3dca2fe26aaae0e2e9cb0dca00b8f4bd92',
   'projects/ai-send-queue/src/page/view.js':'741879eeb4b91a9a14d9249a151cdd8749487cd7',
   'projects/ai-send-queue/trusted/fixed-page.js':'dc758bbc7d6cdfa65fd78d559943a78b8da814d9'
@@ -514,11 +514,11 @@ const compiledCookiePageImportInputs=Object.freeze({
     targets:['agents/page-relay.js','sw.js','ui/tool-shell.js','ui/sidebar-tool-host.js','ui/trusted-cookie-ui.js','platform/context-menus.js']
   },
   'projects/cookie-editor/trusted/page-import-relay.js':{
-    hash:'1a0b1bca1d77f6ff4110d7c278b9385c5ce72ebe',
+    hash:'342bed64c77065deeed4b636f91df81025b66153',
     targets:['agents/page-relay.js','sw.js','ui/tool-shell.js','ui/sidebar-tool-host.js','ui/trusted-cookie-ui.js','platform/context-menus.js']
   },
   'projects/cookie-editor/trusted/page-import-policy.js':{
-    hash:'95a81843bc997f119619aba26c6c73472098a168',targets:['platform/context-menus.js']
+    hash:'170db4ce9c8171b5bbf2c429b8d3b06c93feeeb4',targets:['platform/context-menus.js']
   },
   'projects/cookie-editor/trusted/page-import-plan.js':{
     hash:'80bd0b056152e4d79d677ee545f25d925dd5c434',targets:['ui/trusted-cookie-ui.js','platform/context-menus.js']

@@ -29,19 +29,20 @@ function distribution({packageTool=tool,mutateRelease=()=>{},mutateBytes=bytes=>
   };
   return {api,fetcher,calls,release};
 }
-test('LAN package and descriptor cannot replace a fixed extension-pinned release together',async()=>{
-  const fixed=distribution().release;
-  const source={...channel,origin:'http://192.168.28.244:43134',lanReleases:{
-    [subject.marketId+'@'+subject.version]:{bytes:fixed.bytes,sha256:fixed.sha256}}};
-  const options={origin:source.origin};
-  assert.deepEqual((await loadMarketTool(subject,{...distribution({source}),...options})).tool,tool);
-  const replaced=distribution({source,packageTool:{...tool,js:'void 1;'}});
-  await assert.rejects(loadMarketTool(subject,{...replaced,...options}),{code:'E_PACKAGE_IDENTITY'});
-  assert.equal(replaced.calls.length,2,'reject the replacement before downloading the package');
-  await assert.rejects(loadMarketTool(subject,{...distribution({source:{...source,lanReleases:{}}}),...options}),
-    {code:'E_PACKAGE_IDENTITY'});
-  await assert.rejects(loadMarketTool(subject,{...distribution({source:{...source,lanReleases:undefined}}),...options}),
+test('runtime-v1 development origins verify descriptor/package digest while rejecting retired lanReleases or public HTTP',async()=>{
+  const source={...channel,discovery:'runtime-v1',extensionId:null};
+  const lanOrigin='http://192.168.28.244:43134';
+  const ok=distribution({source:{...source,origin:'http://127.0.0.1:43132'}});
+  const customFetcher=(url,options)=>{
+    if(url===lanOrigin+marketReleaseBase(subject)+'descriptor.json')return new Response(JSON.stringify(ok.release));
+    if(url===lanOrigin+marketReleaseBase(subject)+'package.opendesk-tool.json')return new Response(serializeSidebarToolPackage(tool));
+    return ok.fetcher(url,options);
+  };
+  assert.deepEqual((await loadMarketTool(subject,{api:ok.api,fetcher:customFetcher,origin:lanOrigin})).tool,tool);
+  await assert.rejects(loadMarketTool(subject,{...distribution({source:{...source,lanReleases:{}}}),origin:lanOrigin}),
     {code:'E_CHANNEL'});
+  await assert.rejects(loadMarketTool(subject,{api:ok.api,fetcher:customFetcher,origin:'http://example.com:43134'}),
+    {code:'E_PACKAGE_SOURCE'});
 });
 test('a nonbundled fixed release loads only through the compiled channel and canonical descriptor',async()=>{
   const h=distribution(),result=await loadMarketTool(subject,{...h,origin});

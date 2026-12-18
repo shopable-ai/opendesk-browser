@@ -93,6 +93,7 @@
  <div class="clip-recent-head">
   <div class="clip-recent-label"><strong id="clip-recent-title">最近摘录</strong><span id="clip-recent-count" aria-label="全部摘录数量">0</span></div>
   <div class="clip-recent-actions">
+   <button type="button" id="clip-recent-compact" class="clip-outline clip-density" aria-label="紧凑模式" aria-pressed="false" disabled>紧凑</button>
    <button type="button" id="clip-recent-new" class="clip-outline clip-icon-button" aria-label="新建便签" title="新建便签"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-plus"></use></svg></button>
    <button type="button" id="clip-view-all" class="clip-outline clip-icon-button" aria-label="查看全部摘录" title="查看全部摘录"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-list"></use></svg></button>
   </div>
@@ -112,7 +113,11 @@
   <label class="clip-filter-wrap"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-filter"></use></svg><select id="clip-kind-filter" aria-label="筛选摘录类型"><option value="all">全部</option><option value="clip">网页</option><option value="note">便签</option></select></label>
   <button type="button" id="clip-note-reload" class="clip-outline clip-icon-button" title="刷新摘录" aria-label="刷新摘录"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-refresh-cw"></use></svg></button>
  </div>
- <div class="clip-notes-meta" id="clip-notes-meta"><span id="clip-note-count">0 条已保存</span><details class="clip-backup-menu"><summary aria-label="摘录管理">更多</summary><button type="button" id="clip-note-backup" class="clip-link"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-archive"></use></svg>导出备份</button></details></div>
+ <div class="clip-notes-meta" id="clip-notes-meta">
+  <span id="clip-note-count">0 条已保存</span>
+  <button type="button" id="clip-library-compact" class="clip-outline clip-density" aria-label="紧凑模式" aria-pressed="false" disabled>紧凑</button>
+  <details class="clip-backup-menu"><summary aria-label="摘录管理">更多</summary><button type="button" id="clip-note-backup" class="clip-link"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-archive"></use></svg>导出备份</button></details>
+ </div>
  <section id="clip-note-editor" class="clip-note-editor" aria-label="编辑摘录" hidden>
   <div class="clip-editor-head">
    <button type="button" id="clip-note-editor-back" class="clip-outline clip-icon-button" aria-label="返回摘录" title="返回摘录"><svg class="clip-icon" aria-hidden="true" focusable="false"><use href="#clip-i-arrow-left"></use></svg></button>

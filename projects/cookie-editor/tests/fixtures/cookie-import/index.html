@@ -4,39 +4,96 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="opendesk" content="opendesk.cookie-import.v1">
-  <title>Cookie 一键导入测试</title>
+  <title>Cookie 导入测试</title>
   <style>
-    :root { color-scheme: light dark; font: 1rem/1.6 system-ui, sans-serif; }
-    body { max-width: 38rem; margin: 3rem auto; padding: 0 1rem; }
-    h1 { font-size: 1.5rem; }
-    fieldset { border: 0; margin: 0; padding: 0; }
-    button { font: inherit; padding: .4rem .7rem; }
-    .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
-    summary { cursor: pointer; }
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem 2rem; background: Canvas; color: CanvasText; }
+    h1 { font-size: 1.55rem; margin: 0; }
+    h2, h3 { font-size: 1rem; margin: 0; }
+    p { margin: .55rem 0; }
+    header { margin-bottom: 1rem; }
+    .card { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .75rem; padding: 1rem; margin-top: .85rem; }
+    fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+    .actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+    button, textarea { font: inherit; }
+    button { padding: .42rem .7rem; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: .5rem; }
+    button:enabled, summary { cursor: pointer; }
+    button.primary:enabled { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: 600; }
+    .badge { padding: .15rem .55rem; border-radius: 1rem; background: color-mix(in srgb, currentColor 9%, Canvas); font-size: .875rem; }
+    .badge[data-state="connected"] { color: light-dark(#166534, #86efac); }
+    code, output, #event-log, textarea { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; margin: .8rem 0 0; }
+    dl > div { background: color-mix(in srgb, currentColor 6%, Canvas); border-radius: .5rem; padding: .5rem .65rem; }
+    dd { margin: 0; }
+    #status { margin: .75rem 0 0; }
+    details > div { margin-top: .85rem; }
+    textarea { display: block; width: 100%; min-height: 7rem; box-sizing: border-box; padding: .5rem; margin-top: .35rem; border-radius: .5rem; }
+    #event-log { font-size: .875rem; margin: .45rem 0 0; padding-inline-start: 1.6rem; }
+    .muted { font-size: .875rem; color: color-mix(in srgb, CanvasText 80%, Canvas); }
   </style>
 </head>
 <body>
   <main>
-    <h1>Cookie 一键导入测试</h1>
-    <p>本页提供测试数据，当前浏览器里的 OpenDesk 扩展负责导入。先准备数据，再点一次导入。成功时，已有项保持 <code>before</code>，新增项显示 <code>added</code>。</p>
-    <fieldset id="controls" aria-label="测试操作" disabled>
+    <header>
+      <h1>Cookie 导入测试</h1>
+    </header>
+    <section class="card" aria-label="协议连接">
+      <h2>协议连接</h2>
       <div class="actions">
-        <button type="button" id="prepare">准备测试数据</button>
-        <button type="button" data-opendesk-cookie-import="valid-sample">导入测试 Cookie</button>
-        <button type="button" id="clear">清除测试数据</button>
+        <span class="badge" role="status" id="extension-status">等待本机 HTTP 页面</span>
+        <button type="button" id="probe-discover" disabled>重新探测</button>
       </div>
-      <p>已有项 <output data-sample="existing">不存在</output> · 新增项 <output data-sample="added">不存在</output></p>
-      <details>
-        <summary>跨主机拒绝</summary>
-        <p><button type="button" data-opendesk-cookie-import="mixed-sample">导入混合测试批次</button></p>
-        <p>批次中的本机项 <output data-sample="local">不存在</output></p>
+      <p class="muted" id="origin-status">请通过本机 HTTP 地址打开此页。</p>
+      <p class="muted" id="actions-support">两个导入入口需要支持双入口的 OpenDesk 扩展。</p>
+      <p class="muted" id="privacy-status" hidden></p>
+    </section>
+    <fieldset id="controls" aria-label="测试操作" disabled>
+      <section class="card" aria-labelledby="sample-title">
+        <h2 id="sample-title">导入测试 Cookie</h2>
+        <div class="actions">
+          <button type="button" id="import-panel" aria-describedby="panel-help" data-opendesk-cookie-import-panel="valid-sample" disabled>侧栏确认导入</button>
+          <button type="button" class="primary" id="import-direct" aria-describedby="direct-help" data-opendesk-cookie-import-direct="valid-sample" disabled>直接导入</button>
+        </div>
+        <p id="panel-help">侧栏确认导入会打开侧栏，点击「确认导入」后才写入。</p>
+        <p id="direct-help">已有本站 Cookie 写入授权时，「网页直接导入」默认开启。点一次即可提交，结果显示在网页。</p>
+        <p class="muted">每次点击自动准备合成样本。成功后，已有项应保留 <code>before</code>，新增项应为 <code>added</code>。</p>
+        <dl>
+          <div><dt>已有项</dt><dd><output data-sample="existing">不存在</output></dd></div>
+          <div><dt>新增项</dt><dd><output data-sample="added">不存在</output></dd></div>
+        </dl>
+        <p id="status" role="status">等待导入</p>
+      </section>
+      <details class="card">
+        <summary>更多测试</summary>
+        <div><button type="button" id="clear">清除测试数据</button></div>
+        <div>
+          <h3>跨主机拒绝</h3>
+          <p>混合批次应被拒绝，本机项应保持「不存在」。</p>
+          <div class="actions">
+            <button type="button" data-opendesk-cookie-import="mixed-sample">导入混合测试批次</button>
+            <span>本机项 <output data-sample="local">不存在</output></span>
+          </div>
+        </div>
+        <div>
+          <label for="custom-json"><strong>合成 Cookie JSON</strong></label>
+          <textarea id="custom-json" aria-describedby="custom-hint" spellcheck="false"></textarea>
+          <p class="muted" id="custom-hint">支持数组及 <code>{"cookies":[…]}</code>。保留样本的 <code>name</code> 和 <code>path</code> 以便读回和清理。</p>
+          <div class="actions">
+            <button type="button" data-opendesk-cookie-import="custom-sample">导入自定义 JSON</button>
+            <span>自定义项 <output data-sample="custom">不存在</output></span>
+          </div>
+        </div>
       </details>
     </fieldset>
-    <p role="status" id="extension-status" hidden></p>
-    <p role="status" id="status">打开测试页的本机 HTTP 地址后开始。</p>
+    <section class="card" aria-labelledby="event-title">
+      <h2 id="event-title">导入回执</h2>
+      <p id="event-empty" class="muted">尚未收到导入事件。</p>
+      <ol id="event-log"></ol>
+    </section>
   </main>
   <script id="valid-sample" type="application/json"></script>
   <script id="mixed-sample" type="application/json"></script>
+  <script id="custom-sample" type="application/json"></script>
   <script>
     if (['127.0.0.1', 'localhost'].includes(location.hostname) && ['http:', 'https:'].includes(location.protocol)) {
       const run = sessionStorage.getItem('odCookieFixtureRun') ?? crypto.randomUUID();
@@ -44,7 +101,8 @@
       const names = {
         existing: 'od_import_test_' + run + '_existing',
         added: 'od_import_test_' + run + '_added',
-        local: 'od_import_test_' + run + '_local'
+        local: 'od_import_test_' + run + '_local',
+        custom: 'od_import_test_' + run + '_custom'
       };
       const foreignHost = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
       document.getElementById('valid-sample').textContent = JSON.stringify([
@@ -55,29 +113,80 @@
         {name: names.local, value: 'local', path: '/'},
         {name: 'od_import_test_' + run + '_foreign', value: 'foreign', path: '/', domain: foreignHost}
       ]);
+      const customInput = document.getElementById('custom-json');
+      const customSample = document.getElementById('custom-sample');
+      const syncCustomSample = () => { customSample.textContent = customInput.value; };
+      customInput.value = JSON.stringify({cookies: [{name: names.custom, value: 'from_custom_json', path: '/'}]}, null, 2);
+      syncCustomSample();
+      customInput.addEventListener('input', syncCustomSample);
 
       const fields = document.querySelectorAll('output[data-sample]');
       const extensionStatus = document.getElementById('extension-status');
+      const privacyStatus = document.getElementById('privacy-status');
+      const probe = document.getElementById('probe-discover');
+      const sampleButtons = [...document.querySelectorAll('#import-panel, #import-direct')];
+      const importButtons = [...sampleButtons, ...document.querySelectorAll('button[data-opendesk-cookie-import]')];
+      const clearButton = document.getElementById('clear');
+      const actionsSupport = document.getElementById('actions-support');
       const status = document.getElementById('status');
-      const discover = () => window.dispatchEvent(new CustomEvent('opendesk.cookie-import.discover.v1'));
+      const eventLog = document.getElementById('event-log');
+      const eventEmpty = document.getElementById('event-empty');
+      let supportsActions = false;
+      let activeImport = null;
+      let synchronouslyDeclined = null;
+      const settled = new Set(['success', 'cancelled', 'failed', 'unknown', 'busy', 'invalid', 'loading', 'direct-disabled', 'unavailable']);
       const statusText = {
         opened: '已打开 OpenDesk 侧栏',
         pending: '请在侧栏继续处理',
         success: '导入已核实，请核对写入回读',
         cancelled: '已取消导入',
-        failed: '扩展报告导入失败，请核对下方回读值',
+        failed: '扩展报告导入失败，请核对测试数据读回值',
         unknown: '结果未知，请先在 Cookie Editor 核对实际记录',
         busy: '已有导入正在处理',
         invalid: '测试数据无效',
         loading: '正在读取站点导入设置，请稍后再点',
-        unavailable: 'OpenDesk 本次未接收导入'
+        'direct-disabled': '请先在 Cookie Editor 设置中开启本站的「网页直接导入」',
+        unavailable: 'OpenDesk 本次未接收导入，请检查本站写入授权和当前页面'
       };
 
+      function checkPrivacy() {
+        privacyStatus.hidden = false;
+        privacyStatus.textContent = document.querySelector('meta[name="opendesk-id"]')
+          ? '扩展身份检查：页面公开了扩展 ID'
+          : '扩展身份检查：页面未公开扩展 ID';
+      }
+
+      function discover() {
+        supportsActions = false;
+        actionsSupport.hidden = false;
+        delete extensionStatus.dataset.state;
+        updateButtons();
+        extensionStatus.textContent = '未收到 OpenDesk 响应';
+        window.dispatchEvent(new CustomEvent('opendesk.cookie-import.discover.v1'));
+        checkPrivacy();
+      }
+
+      function showConnected() {
+        extensionStatus.dataset.state = 'connected';
+        extensionStatus.textContent = '已连接 opendesk.cookie-import.v1';
+        updateButtons();
+        checkPrivacy();
+      }
+
+      function updateButtons() {
+        for (const button of importButtons) {
+          button.disabled = activeImport !== null || (sampleButtons.includes(button)
+            ? !supportsActions : extensionStatus.dataset.state !== 'connected');
+        }
+        clearButton.disabled = activeImport !== null;
+      }
+
       function readback() {
-        const cookies = document.cookie.split('; ');
+        const cookies = document.cookie.split(/;\s*/);
         for (const field of fields) {
           const prefix = names[field.dataset.sample] + '=';
-          field.value = cookies.find(pair => pair.startsWith(prefix))?.slice(prefix.length) ?? '不存在';
+          const value = cookies.find(pair => pair.startsWith(prefix))?.slice(prefix.length) ?? '不存在';
+          if (field.value !== value) field.value = value;
         }
       }
 
@@ -85,37 +194,67 @@
         for (const name of Object.values(names)) {
           document.cookie = name + '=; Path=/; Max-Age=0';
         }
+        eventLog.replaceChildren();
+        eventEmpty.hidden = false;
       }
 
-      document.getElementById('prepare').addEventListener('click', () => {
-        clearTestCookies();
-        document.cookie = names.existing + '=before; Path=/; SameSite=Lax';
-        readback();
-        status.textContent = '测试数据已准备';
-        discover();
+      for (const button of importButtons) button.addEventListener('click', event => {
+        if (!event.isTrusted || activeImport !== null || button.disabled) return;
+        if (synchronouslyDeclined === button) {
+          synchronouslyDeclined = null;
+          return;
+        }
+        activeImport = button;
+        updateButtons();
+        if (sampleButtons.includes(button)) {
+          // The relay performs the import in a later message, after this click settles.
+          document.cookie = names.added + '=; Path=/; Max-Age=0';
+          document.cookie = names.existing + '=before; Path=/; SameSite=Lax';
+          readback();
+        }
       });
-      document.getElementById('clear').addEventListener('click', () => {
+      clearButton.addEventListener('click', () => {
         clearTestCookies();
         readback();
         status.textContent = '测试数据已清除';
       });
       window.addEventListener('opendesk.cookie-import.status.v1', event => {
         if (!Object.hasOwn(statusText, event.detail)) return;
+        if (event.target === activeImport && settled.has(event.detail)) {
+          activeImport = null;
+          updateButtons();
+        } else if (['busy', 'invalid', 'unavailable'].includes(event.detail)) {
+          // The relay may reject in capture before the same click reaches this button.
+          const button = event.target;
+          synchronouslyDeclined = button;
+          setTimeout(() => { if (synchronouslyDeclined === button) synchronouslyDeclined = null; });
+        }
         readback();
         status.textContent = statusText[event.detail];
+        const entry = document.createElement('li');
+        entry.textContent = new Date().toLocaleTimeString() + ' · ' + event.detail + ' · ' + statusText[event.detail];
+        eventLog.prepend(entry);
+        eventEmpty.hidden = true;
       });
       window.addEventListener('opendesk.cookie-import.receiver.v1', event => {
-        if (event.detail === 'opendesk.cookie-import.v1') extensionStatus.hidden = true;
+        if (event.detail === 'opendesk.cookie-import.v1') showConnected();
       });
-      window.addEventListener('opendesk.cookie-import.ready.v1', () => {
-        extensionStatus.hidden = true;
+      window.addEventListener('opendesk.cookie-import.actions.v1', () => {
+        supportsActions = true;
+        actionsSupport.hidden = true;
+        updateButtons();
       });
-      window.addEventListener('pageshow', discover);
+      window.addEventListener('opendesk.cookie-import.ready.v1', showConnected);
+      probe.addEventListener('click', discover);
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) activeImport = null;
+        readback();
+        discover();
+      });
       window.addEventListener('focus', readback);
       readback();
-      status.textContent = '可以准备测试数据';
-      extensionStatus.textContent = '当前浏览器还未响应网页导入检测。请检查 OpenDesk 扩展及其对本页的访问权限。';
-      extensionStatus.hidden = false;
+      document.getElementById('origin-status').textContent = '当前来源 ' + location.origin;
+      probe.disabled = false;
       document.getElementById('controls').disabled = false;
       discover();
     }

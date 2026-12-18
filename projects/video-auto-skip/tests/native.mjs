@@ -714,11 +714,18 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
     };
     await check('native-opening-input-and-ending-anchor-reset', async () => {
       const initial = await readTimes();
-      assert.equal(await appRead('Boolean(document.querySelector("[data-rule=intro] .vas-track"))'), false);
+      for (const name of ['intro', 'outro']) {
+        for (const part of ['start', 'end']) {
+          const slider = ui.slider(name, part);
+          assert.equal(await attr(slider, 'aria-disabled'), 'false');
+        }
+      }
       assert.equal(await sliderValue(outro), end);
       assert.equal(await attr(outro, 'data-bound'), 'true');
       await set(intro, 20);
+      await key(side(), 'Enter', 13);
       assert.equal(await readValue(intro), '00:20');
+      assert.equal(await sliderValue(ui.slider('intro', 'start')), 20);
       await tap('#vas-clear-intro-start');
       assert.equal(await readValue(intro), '00:00');
       await dragHandle(outro, -1);
@@ -737,14 +744,15 @@ async function playbackChecks({page, media, pageRead, appRead, openApp, closePan
     await check('native-timeline-save-and-reopen', async () => {
       await setInterval('intro', 20, 90);
       await setInterval('outro', 120, 190);
-      const sliders = [ui.slider('outro', 'start'), outro];
-      assert.deepEqual(await Promise.all(sliders.map(sliderValue)), [120, 190]);
-      const times = [format(20), format(90)];
+      const sliders = ['intro', 'outro'].flatMap(name =>
+        ['start', 'end'].map(part => ui.slider(name, part)));
+      assert.deepEqual(await Promise.all(sliders.map(sliderValue)), [20, 90, 120, 190]);
+      const times = [];
       for (const [i, slider] of sliders.entries()) {
         await dragHandle(slider, i % 2 === 0 ? 1 : -1);
         assert.equal(await appRead('document.activeElement?.id'), slider.slice(1));
         const dragged = await sliderValue(slider);
-        assert.equal((await readTimes())[i + 2], format(dragged));
+        assert.equal((await readTimes())[i], format(dragged));
         await key(side(), 'ArrowLeft', 37);
         assert.equal(await sliderValue(slider), dragged - 1);
         times.push(format(dragged - 1));

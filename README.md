@@ -1,5 +1,7 @@
 # GrayDove（灰鸽）
 
+**先看框架**　[一张图看懂 OpenDesk Browser](docs/architecture/browser-framework/README.md) · [网页如何发起 Cookie 导入](docs/architecture/browser-framework/web-to-extension.zh-CN.md) · [全部流程图与旧版对照](docs/architecture/browser-framework/diagrams/README.zh-CN.md)
+
 > 对外产品名称 GrayDove；技术仓库与原有协议保留 OpenDesk Browser / opendesk-browser。首发定位：浏览器自动化与 JavaScript 脚本工作台。功能是否可宣传以同一 Standard 发行候选的真实 Chrome 验收为准；商店草稿见 [GrayDove Store Listing](docs/release/greydove/STORE-LISTING.md)。
 
 > **从这里理解产品与下一步**：[R8 用户目标、188 项能力取舍与真实验收](docs/product/browser-automation-r8-product-guide.zh-CN.md)。先读用户能做什么，再按 [188 项能力总账本](docs/product/browser-automation-feature-catalog-r8.zh-CN.md) 与 [40 项工程任务](docs/product/browser-automation-r8-implementation-plan.zh-CN.md) 追踪实现；规划不代表功能已交付。
@@ -36,7 +38,7 @@
 - [多文件 Page/Controller/资源 Demo](examples/programs/README.md) ｜ [Program API 中文说明](docs/framework/sidebar-project-api-r1.zh-CN.md) ｜ [文件夹与图片资源接入设计](docs/architecture/browser-framework/sidebar-project-intake-r1.zh-CN.md)
 
 - [一页读懂脚本、依赖、执行与安装（D2）](docs/architecture/browser-framework/userscript-framework-quickstart.zh-CN.md)：先看这篇，避免把「已接线」「组件测试」「真实 Chrome」混为一谈。
-- [Browser Framework 架构与 ChromePage](docs/architecture/browser-framework/README.md)：完整框架职责。
+- [Browser Framework 架构与 ChromePage](docs/architecture/browser-framework/README.md) 介绍三类开发项目、网页接入、授权和执行位置。
 - [默认全网站权限、插件可选 API 与 Chrome 授权边界](docs/architecture/browser-framework/site-permission-onboarding.zh-CN.md)：安装时请求全站访问，额外原生 API 按可信用户手势启用，SDK/任务依然独立审批。
 - [现代 Page API：Locator / fill / waitFor / page.observe](docs/framework/modern-page-api.zh-CN.md)：Controller 新任务的默认写法及安全边界；[R5.2 组件证据与真实 Chrome 待验收项](docs/framework/workstreams/r5-2-modern-page-api-acceptance.md)。旧 `page.type` 的追加语义保持兼容。
 - [D1 依赖 ADR](docs/architecture/browser-framework/userscript-dependencies-d1-adr.zh-CN.md)：@require、哈希、授权与缓存的细节。

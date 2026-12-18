@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenDesk Browser 发布"
+  short_description: "更新 GrayDove 扩展版本并打包商店 ZIP"
+  default_prompt: "用 $opendesk-browser-release 更新扩展版本并打包。"

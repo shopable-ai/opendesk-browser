@@ -99,7 +99,9 @@ const reviewedThreeSiteAndHomeSources=new Set([
   // 1.0.10 / revision 70: settle verified DeepSeek draft handoffs while busy.
   'e17f19841914b730fb10fb338fc44638ce396f9622e7b9cbc5598516825d2b2f',
   // 1.0.11 / revision 71: update the embedded header and reported Page version.
-  'ce80e48e0eb6b352f1babfd25599e2fc8d0a4ba8e27d3fc71323d1a0149d64ed'
+  'ce80e48e0eb6b352f1babfd25599e2fc8d0a4ba8e27d3fc71323d1a0149d64ed',
+  // 1.0.12 / revision 72: recognize the empty ChatGPT Work composer.
+  'ff9dbc01def7b27d02d7325e840943744cbd9d3bdc3738b6e9ad469c007549bc'
 ]);
 
 export function fixedSendQueueOrigin(href){

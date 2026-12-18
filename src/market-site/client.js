@@ -3,7 +3,17 @@ import {vipActivationLanding,vipResumeProof} from './vip-continuation.js';
 // Confirmation and installation belong to the trusted extension review.
 const $=selector=>document.querySelector(selector);
 const protocol='opendesk.market.intent.v1';
+const receiverMeta='meta[name="opendesk-id"]';
+const receiverSelector='head '+receiverMeta;
+const bridgeRequestEvent='opendesk.market.bridge.request.v1';
+const bridgeAckEvent='opendesk.market.bridge.ack.v1';
+const bridgeResponseEvent='opendesk.market.bridge.response.v1';
+const DISCOVERY_ABSENT_TIMEOUT_MS=500;
+const DISCOVERY_SETTLE_MS=50;
 const action=$('#open-review'),status=$('#handoff-state');
+for(const retry of document.querySelectorAll('[data-connection-retry]')){
+  retry.addEventListener('click',()=>location.reload());
+}
 let channel,active=false;
 const automaticReads=[];
 function allowAutomaticRead(){
@@ -23,36 +33,35 @@ function newIntentId(){
 }
 function noReceiver(target){
   let message='未连接到浏览器扩展。请从「安装帮助」打开 Chrome Web Store，在当前 Chrome 个人资料中安装、启用或更新 GrayDove，再次点击安装。';
-  if(target.mode==='development')message=target.origin.startsWith('http://127.0.0.1:')?
-    '未连接到浏览器扩展。请在加载本市场配套 OpenDesk Browser 浏览器扩展的 Chrome 个人资料中打开本地市场，再次点击安装。请在「安装帮助」核对扩展 ID。':
-    '未连接到浏览器扩展。此局域网市场需要配套的 OpenDesk Browser 浏览器扩展构建。请在「安装帮助」核对地址和扩展 ID，并在加载配套构建的 Chrome 个人资料中再次点击安装。';
-  return Object.assign(problem('E_NO_RECEIVER',message),{extensionId:target.extensionId});
+  if(target.discovery==='runtime-v1')message='当前窗口未连接到 OpenDesk Browser（GrayDove）浏览器扩展。请确认同一个人资料中已加载并启用扩展、允许访问本站后重试。';
+  else if(target.mode==='development')message='未连接到 OpenDesk Browser 浏览器扩展（开发版 dist/development）。请在加载并启用该扩展的 Chrome 个人资料中打开市场，再次点击安装。';
+  return Object.assign(problem('E_NO_RECEIVER',message),{extensionId:target.extensionId,discovery:target.discovery});
 }
 function send(message,target=channel){
   return new Promise((resolve,reject)=>{
-    if(!globalThis.chrome?.runtime?.sendMessage)return reject(noReceiver(target));
+    if(target.discovery==='runtime-v1'&&message.action!=='PROBE')
+      checkMarketReceiver(target,marketReceiverIds());
     const quickInstall=message.action==='INSTALL_BUNDLED_APP'||message.action==='CHECK_BUNDLED_INSTALL';
-    const timer=setTimeout(()=>reject(problem('E_CONNECT_TIMEOUT',quickInstall?
-      '浏览器扩展未及时返回回执，请核对原安装结果。':
-      '浏览器扩展未及时返回回执。请在 OpenDesk 中核对原操作。')),quickInstall?15000:5000);
-    try{chrome.runtime.sendMessage(target.extensionId,message,response=>{
+    let settled=false;
+    const settle=(fn,value)=>{
+      if(settled)return;
+      settled=true;
       clearTimeout(timer);
-      const browserError=chrome.runtime.lastError;
-      if(browserError){
-        if(browserError.message==='Could not establish connection. Receiving end does not exist.')return reject(noReceiver(target));
-        return reject(problem('E_CONNECT','浏览器扩展连接中断，当前结果无法确认。请核对安装结果或返回同一审阅。'));
-      }
-      if(response?.protocol!==protocol)return reject(problem('E_PROTOCOL','OpenDesk 安装协议不兼容，请更新扩展。'));
-      if(response.ok!==true)return reject(problem(response.error?.code||'E_HANDOFF',String(response.error?.message||'无法完成交接。').slice(0,400)));
+      cleanupBridge?.();
+      fn(value);
+    };
+    const validateResponse=response=>{
+      if(response?.protocol!==protocol)return settle(reject,problem('E_PROTOCOL','OpenDesk 安装协议不兼容，请更新扩展。'));
+      if(response.ok!==true)return settle(reject,problem(response.error?.code||'E_HANDOFF',String(response.error?.message||'无法完成交接。').slice(0,400)));
       const linkStatuses={INSTALL_BUNDLED_APP:['INSTALLED','ALREADY_INSTALLED'],
         CHECK_BUNDLED_INSTALL:['INSTALLED','INSTALL_NOT_CONFIRMED','INSTALL_OUTCOME_UNKNOWN'],
         APPLY_APP_CONFIGURATION:['CONFIGURED']}[message.action];
       if(linkStatuses){
-        if(linkStatuses.includes(response.status))resolve(response);
-        else reject(problem('E_RESPONSE','无法核对链接操作的结果，请在 OpenDesk 中查看。'));
+        if(linkStatuses.includes(response.status))settle(resolve,response);
+        else settle(reject,problem('E_RESPONSE','无法核对链接操作的结果，请在 OpenDesk 中查看。'));
         return;
       }
-      const expected={OPEN_INSTALL_REVIEW:'REVIEW_OPENED',
+      const expected={PROBE:'CONNECTED',OPEN_INSTALL_REVIEW:'REVIEW_OPENED',
         GET_INSTALL_STATUS:'INSTALL_STATUS',GET_APP_STATUS:'APP_STATUS'}[message.action];
       const panelRequired=message.action==='OPEN_INSTALL_REVIEW'&&message.subject.kind==='app'&&
         ['PANEL_REQUIRED','REVIEW_PENDING'].includes(response.status);
@@ -61,50 +70,255 @@ function send(message,target=channel){
       if((response.status!==expected&&!panelRequired&&!openedApp)||(!expected&&!openedApp)||
         (message.action==='GET_INSTALL_STATUS'&&response.intentId!==message.intentId)||
         (message.action==='OPEN_INSTALL_REVIEW'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(response.intentId)))
-        return reject(problem('E_RESPONSE','无法核对交接回执，请查看已有审阅页。'));
+        return settle(reject,problem('E_RESPONSE','无法核对交接回执，请查看已有审阅页。'));
       if(['GET_INSTALL_STATUS','GET_APP_STATUS'].includes(message.action)&&message.subject.kind==='app'&&
         (!['not-installed','installed','update-available','different-version'].includes(response.currentInstallation)||
          !(response.installedVersion===null||typeof response.installedVersion==='string'&&response.installedVersion.length>0)||
          !(response.enabled===null||typeof response.enabled==='boolean')))
-        return reject(problem('E_RESPONSE','无法核对当前安装状态。'));
+        return settle(reject,problem('E_RESPONSE','无法核对当前安装状态。'));
       if(message.action==='GET_INSTALL_STATUS'&&
         (!['review','installed','cancelled','failed','unknown','installing'].includes(response.installation)||
          !(response.progress===null||typeof response.progress==='string')||
          (message.subject.kind==='app'&&response.handoff!==undefined&&!['panel-required','panel-open'].includes(response.handoff))||
          (response.installation==='installed'&&message.subject.kind==='app'&&response.currentInstallation!=='installed')))
-        return reject(problem('E_RESPONSE','无法核对本次安装结果。'));
-      resolve(response);
-    });}catch{clearTimeout(timer);reject(noReceiver(target));}
+        return settle(reject,problem('E_RESPONSE','无法核对本次安装结果。'));
+      settle(resolve,response);
+    };
+    let cleanupBridge=null;
+    const timer=setTimeout(()=>settle(reject,message.action==='PROBE'?problem('E_PROBE_TIMEOUT','未能确认扩展连接，尚未发起安装。请刷新页面重试。'):problem('E_CONNECT_TIMEOUT',quickInstall?
+      '浏览器扩展未及时返回回执，请核对原安装结果。':
+      '浏览器扩展未及时返回回执。请在 OpenDesk 中核对原操作。')),quickInstall?15000:5000);
+    const EventCtor=window?.CustomEvent||globalThis.CustomEvent;
+    if(target.discovery==='runtime-v1'&&typeof EventCtor==='function'&&
+      typeof window?.dispatchEvent==='function'&&typeof window?.addEventListener==='function'){
+      const requestId=newIntentId();
+      let acknowledged=false;
+      const parseDetail=detail=>{
+        if(typeof detail!=='string')return null;
+        try{return JSON.parse(detail);}catch{return null;}
+      };
+      const onAck=event=>{
+        const d=parseDetail(event?.detail);
+        if(d?.protocol===bridgeAckEvent&&d.requestId===requestId&&d.targetExtensionId===target.extensionId)
+          acknowledged=true;
+      };
+      const onResponse=event=>{
+        const d=parseDetail(event?.detail);
+        if(d?.protocol!==bridgeResponseEvent||d.requestId!==requestId||d.targetExtensionId!==target.extensionId)return;
+        validateResponse(d.response);
+      };
+      cleanupBridge=()=>{
+        window.removeEventListener?.(bridgeAckEvent,onAck);
+        window.removeEventListener?.(bridgeResponseEvent,onResponse);
+      };
+      window.addEventListener(bridgeAckEvent,onAck);
+      window.addEventListener(bridgeResponseEvent,onResponse);
+      try{
+        window.dispatchEvent(new EventCtor(bridgeRequestEvent,{
+          detail:JSON.stringify({protocol:bridgeRequestEvent,targetExtensionId:target.extensionId,requestId,message})
+        }));
+      }catch{}
+      if(acknowledged)return;
+      cleanupBridge();cleanupBridge=null;
+    }
+    if(!globalThis.chrome?.runtime?.sendMessage)return settle(reject,noReceiver(target));
+    try{chrome.runtime.sendMessage(target.extensionId,message,response=>{
+      const browserError=chrome.runtime.lastError;
+      if(browserError){
+        if(browserError.message==='Could not establish connection. Receiving end does not exist.')return settle(reject,noReceiver(target));
+        return settle(reject,problem('E_CONNECT','浏览器扩展连接中断，当前结果无法确认。请核对安装结果或返回同一审阅。'));
+      }
+      validateResponse(response);
+    });}catch{
+      settle(reject,problem('E_CONNECT','浏览器扩展通信异常，请在原扩展中核对结果。'));
+    }
   });
 }
-async function configuration(refresh=false){
-  if(channel&&!refresh)return channel;
-  channel=undefined;
+function marketReceiverIds(){
+  return new Set([...document.querySelectorAll(receiverSelector)]
+    .map(node=>node.content).filter(id=>/^[a-p]{32}$/.test(id)));
+}
+function hasMarketMarker(){
+  const nodes=[
+    ...(window.document?.head?.querySelectorAll?.('meta[name="opendesk"]')||[]),
+    ...(document.querySelectorAll?.('head meta[name="opendesk"]')||[])
+  ];
+  if(nodes.some(node=>node.content===protocol))return true;
+  return $('meta[name="opendesk"]')?.content===protocol||
+    window.document?.head?.querySelector?.('meta[name="opendesk"]')?.content===protocol;
+}
+function shortExtensionId(id){
+  return typeof id==='string'&&id.length>12?id.slice(0,6)+'…'+id.slice(-4):String(id||'');
+}
+function renderConnectionDiagnostics(details,{extensionId=null,state='idle',ids=marketReceiverIds(),discovery=channel?.discovery}={}){
+  if(!details)return;
+  const connection=details.querySelector?.('[data-handoff-connection]')||$('#handoff-connection');
+  const badge=details.querySelector?.('[data-handoff-badge]')||$('#handoff-badge');
+  if(!connection)return;
+  if(ids.size>1){
+    if(badge){badge.hidden=false;badge.className='badge badge-warn';badge.textContent='● 多扩展冲突 ('+ids.size+')';}
+    connection.hidden=false;
+    connection.textContent='连接来源：运行后 DOM '+receiverMeta+' 检测到多个冲突扩展 ID（'+[...ids].join('、')+'）。请在当前资料仅启用一份能连接此市场的扩展。';
+    details.hidden=false;
+    details.open=true;
+    return;
+  }
+  const activeId=extensionId||(ids.size===1?[...ids][0]:null);
+  if(activeId&&(discovery==='runtime-v1'||ids.has(activeId))){
+    if(badge){
+      badge.hidden=false;
+      badge.className='badge badge-good';
+      badge.textContent=(state==='connected'?'● 已连接 ':'● DOM 已识别 ')+shortExtensionId(activeId);
+    }
+    connection.hidden=false;
+    connection.textContent=(state==='connected'?'已动态连接扩展 ID：':'运行后 DOM 已发现扩展 ID：')+activeId+
+      ' · 连接来源：运行后 DOM '+receiverMeta;
+    details.hidden=false;
+    return;
+  }
+  if(state==='no-receiver'&&discovery==='runtime-v1'){
+    if(badge){badge.hidden=false;badge.className='badge badge-warn';badge.textContent='● 未检测到扩展';}
+    connection.hidden=false;
+    connection.textContent='连接来源：当前运行后 DOM 中未发现 '+receiverMeta+'。扩展 ID 由运行中的扩展提供。';
+    details.hidden=false;
+    details.open=true;
+    return;
+  }
+  if(badge){badge.hidden=true;badge.textContent='';}
+  connection.hidden=true;
+  connection.textContent='';
+}
+function multipleReceivers(){
+  return problem('E_MULTIPLE_RECEIVERS','检测到多份可连接此市场的 GrayDove。请在当前 Chrome 个人资料中只启用一份，然后刷新页面。');
+}
+function checkMarketReceiver(target,ids){
+  if(ids.size>1||(ids.size===1&&!ids.has(target.extensionId)))throw multipleReceivers();
+  if(target.receiverAdvertised&&!ids.has(target.extensionId))throw noReceiver(target);
+}
+async function waitForMarketReceivers(){
+  const initial=marketReceiverIds();
+  if(initial.size>1)throw multipleReceivers();
+  const root=window.document?.head||window.document?.documentElement||window.document;
+  const Observer=window?.MutationObserver||globalThis.MutationObserver;
+  await new Promise((resolve,reject)=>{
+    let done=false,settleTimer=null,absentTimer=null,observer=null;
+    const finish=(fn,value)=>{
+      if(done)return;
+      done=true;
+      clearTimeout(settleTimer);
+      clearTimeout(absentTimer);
+      observer?.disconnect?.();
+      fn(value);
+    };
+    const evaluate=()=>{
+      const ids=marketReceiverIds();
+      if(ids.size>1)return finish(reject,multipleReceivers());
+      if(ids.size===1&&settleTimer===null){
+        clearTimeout(absentTimer);
+        settleTimer=setTimeout(()=>finish(resolve),DISCOVERY_SETTLE_MS);
+      }
+    };
+    if(typeof Observer==='function'&&root){
+      try{
+        observer=new Observer(evaluate);
+        observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['name','content']});
+      }catch{observer=null;}
+    }
+    if(initial.size===1)settleTimer=setTimeout(()=>finish(resolve),DISCOVERY_SETTLE_MS);
+    else absentTimer=setTimeout(()=>finish(resolve),DISCOVERY_ABSENT_TIMEOUT_MS);
+  });
+  const ids=marketReceiverIds();
+  if(ids.size>1)throw multipleReceivers();
+  return ids;
+}
+async function probeMarketReceiver(target){
+  try{
+    await send({protocol,action:'PROBE'},target);
+    return target;
+  }catch(error){
+    if(error.code==='E_NO_RECEIVER')return null;
+    throw problem('E_PROBE','无法确认扩展连接，尚未发起新的安装。请核对扩展状态后刷新页面。');
+  }
+}
+// The ISOLATED relay writes receiver IDs to live DOM and listens on the top-level CustomEvent bridge.
+async function discoverReceiver(config){
+  const schemes=config.mode==='development'?['http:']:['http:','https:'];
+  if(window.top!==window||!hasMarketMarker()||
+    config.discovery!=='runtime-v1'||config.extensionId!==null||!schemes.includes(location.protocol))
+    throw problem('E_CHANNEL','请在受信任市场的顶层页面打开安装链接。');
+  const ids=await waitForMarketReceivers();
+  if(!ids.size)throw noReceiver(config);
+  const root=window.document?.head||window.document?.documentElement||window.document;
+  const Observer=window?.MutationObserver||globalThis.MutationObserver;
+  let extraDetected=false,probeObserver=null;
+  if(typeof Observer==='function'&&root){
+    try{
+      probeObserver=new Observer(()=>{if(marketReceiverIds().size>1)extraDetected=true;});
+      probeObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['name','content']});
+    }catch{probeObserver=null;}
+  }
+  try{
+    const [extensionId]=ids;
+    const connected=await probeMarketReceiver({...config,extensionId,receiverAdvertised:true});
+    if(extraDetected)throw multipleReceivers();
+    if(!connected)throw noReceiver(config);
+    checkMarketReceiver(connected,marketReceiverIds());
+    const details=handoffDetails(status)||$('#handoff-details');
+    renderConnectionDiagnostics(details,{extensionId:connected.extensionId,state:'connected',discovery:connected.discovery});
+    return connected;
+  }finally{probeObserver?.disconnect?.();}
+}
+async function readConfiguration(){
   let value;
   try{
-    const response=await fetch('/channel.json',{cache:'no-store',credentials:'omit'});
+    const response=await fetch('/channel.json',{cache:'no-store',credentials:'omit',redirect:'error'});
     if(response.ok!==true)throw Error('Channel HTTP error');
     value=await response.json();
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Channel JSON error');
   }catch{throw problem('E_CHANNEL','暂时无法读取市场安装配置。请检查网络后重试；已安装的应用仍可在 OpenDesk 扩展列表中使用。');}
   if(value.protocol!==protocol||value.schema!=='opendesk.market.channel.v1')throw problem('E_PROTOCOL','市场安装配置不兼容。');
   if(!value.enabled)throw problem('E_CHANNEL_DISABLED',value.mode==='production'?
-    '此市场尚未启用商店版网页安装。请联系市场维护者核对正式市场地址和配套 GrayDove 版本。已安装的应用仍可在 OpenDesk 侧边栏使用。':
+    '此市场网站版本尚未启用网页安装。已安装的应用仍可在 OpenDesk 侧边栏使用。':
     '此网站尚未启用安装交接。请联系市场维护者核对市场地址。已安装的应用仍可在 OpenDesk 侧边栏使用。');
-  if(value.origin!==location.origin)throw problem('E_ORIGIN','此页面地址与受信任市场来源不一致。请打开「安装帮助」核对市场地址。');
+  if(!(value.mode==='production'&&value.discovery==='runtime-v1')&&value.origin!==location.origin)
+    throw problem('E_ORIGIN','此页面地址与市场配置不一致。请打开「安装帮助」核对市场地址。');
+  if(value.discovery!==undefined&&value.discovery!=='runtime-v1')throw problem('E_PROTOCOL','不支持此扩展发现协议。');
+  return value;
+}
+async function configuration(refresh=false){
+  if(channel&&!refresh)return channel;
+  channel=undefined;
+  let value=await readConfiguration();
+  if(value.discovery==='runtime-v1')value=await discoverReceiver(value);
   if(!/^[a-p]{32}$/.test(value.extensionId))throw problem('E_EXTENSION_ID','市场未配置有效的 OpenDesk Browser 浏览器扩展，请联系市场维护者。');
   channel=value;return value;
 }
 function handoffDetails(target){
   return target?.closest?.('.app-card')?.querySelector('[data-handoff-details]')||$('#handoff-details');
 }
-function showError(error,target=status){
+function setPackageFallback(target,visible){
+  const install=target?.closest?.('[data-app-install]');
+  const download=install?.querySelector('[data-package-download]');
+  if(!download)return false;
+  const help=install.querySelector('[data-package-import-help]');
+  download.hidden=!visible;
+  if(help)help.hidden=!visible;
+  return visible;
+}
+function isConnectionFailure(error){
+  return ['E_NO_RECEIVER','E_ORIGIN','E_CHANNEL','E_CHANNEL_DISABLED','E_PROTOCOL','E_EXTENSION_ID',
+    'E_PROBE','E_PROBE_TIMEOUT','E_MULTIPLE_RECEIVERS'].includes(error.code);
+}
+function showError(error,target=status,{fallback=false}={}){
+  const install=target?.closest?.('[data-app-install]');
+  const recovery=install?.querySelector('[data-connection-recovery]');
+  const offerRetry=Boolean(recovery&&target===install.querySelector('[data-market-link-status]')&&
+    error.code==='E_NO_RECEIVER'&&fallback);
+  if(recovery)recovery.hidden=!offerRetry;
   if(target){
-    const downloadAvailable=target.closest?.('.card')?.querySelector('[data-package-download]');
-    const canDownload=['E_NO_RECEIVER','E_ORIGIN','E_CHANNEL_DISABLED','E_PROTOCOL'].includes(error.code);
     target.hidden=false;
     target.textContent=(error.message||'无法打开安装审阅。')+
-      (downloadAvailable&&canDownload?' 也可点击「下载此版本应用包」，之后在 GrayDove 中导入。':'');
+      (fallback&&setPackageFallback(target,true)?' 可下载此版本应用包并手动导入。':'');
     target.dataset.state='error';
   }
   const details=handoffDetails(target);
@@ -112,7 +326,13 @@ function showError(error,target=status){
     details.hidden=false;
     const extensionId=error.extensionId||channel?.extensionId;
     const code=details.querySelector?.('[data-handoff-code]')||$('#handoff-code');
-    if(code)code.textContent=(error.code||'E_CONNECT')+(extensionId?' · 市场目标扩展 ID：'+extensionId:'');
+    if(code)code.textContent=(error.code||'E_CONNECT')+(extensionId&&channel?.discovery!=='runtime-v1'?' · 市场目标扩展 ID：'+extensionId:'');
+    renderConnectionDiagnostics(details,{
+      extensionId,
+      state:error.code==='E_NO_RECEIVER'?'no-receiver':extensionId?'connected':'idle',
+      discovery:error.discovery||channel?.discovery
+    });
+    if(offerRetry)details.open=false;
   }
 }
 // Each fixed subject owns a session intent. An uncertain attempt is queried,
@@ -120,11 +340,14 @@ function showError(error,target=status){
 const reviewButtons=[...document.querySelectorAll('[data-open-review]')];
 if(action&&!reviewButtons.includes(action))reviewButtons.push(action);
 const entries=reviewButtons.map(button=>{
-  const container=button.closest?.('.app-card')||button.parentElement;
+  const container=button.closest?.('[data-app-install]')||button.closest?.('.app-card')||button.parentElement;
   const entry={button,baseLabel:button.textContent,subject:JSON.parse(button.dataset.subject),
     localStatus:container?.querySelector('[data-handoff-state]')||status,
     returnButton:container?.querySelector('[data-return-review]'),
+    quickLink:container?.querySelector('[data-quick-install]'),
+    quickStatus:container?.querySelector('[data-market-link-status]'),
     intent:null,intentCheckedAt:null,intentCheckedId:null,busy:false};
+  entry.quickHref=entry.quickLink?.getAttribute('href');
   entry.key='opendesk.market.intent:'+JSON.stringify(entry.subject);
   try{
     const saved=JSON.parse(sessionStorage.getItem(entry.key));
@@ -132,6 +355,7 @@ const entries=reviewButtons.map(button=>{
     else if(saved&&(saved.subject===undefined||JSON.stringify(saved.subject)===JSON.stringify(entry.subject))&&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.id))
       entry.intent={id:saved.id,subject:entry.subject,installation:'unknown',
+        ...(typeof saved.receiver==='string'&&/^[a-p]{32}$/.test(saved.receiver)?{receiver:saved.receiver}:{}),
         ...(typeof saved.resumeProof==='string'&&/^[a-f0-9]{64}$/.test(saved.resumeProof)?
           {resumeProof:saved.resumeProof}:{})};
   }catch{/* Storage is optional; a live page still retains its request. */}
@@ -143,8 +367,20 @@ function saveIntent(entry){
 function unresolved(entry){return entry.intent&&!['installed','cancelled','failed'].includes(entry.intent.installation);}
 function render(entry){
   if(entry.returnButton)entry.returnButton.hidden=!unresolved(entry);
-  if(unresolved(entry)){entry.button.textContent='核对安装结果';return;}
-  entry.button.textContent=entry.baseLabel||(entry.subject.kind==='app'?'安装到浏览器':'打开 OpenDesk 安装审阅');
+  if(entry.quickLink){
+    const blocked=entry.busy||entry.quickRetryBlocked||unresolved(entry);
+    if(blocked){
+      entry.quickLink.setAttribute('aria-disabled','true');
+      entry.quickLink.tabIndex=-1;
+      entry.quickLink.removeAttribute('href');
+    }else{
+      entry.quickLink.removeAttribute('aria-disabled');
+      entry.quickLink.removeAttribute('tabindex');
+      entry.quickLink.setAttribute('href',entry.quickHref);
+    }
+  }
+  const label=entry.baseLabel||(entry.subject.kind==='app'?'安装到浏览器':'打开 OpenDesk 安装审阅');
+  if(entry.button.textContent!==label)entry.button.textContent=label;
 }
 function feedback(entry,text,state='pending'){
   if(entry.localStatus){entry.localStatus.hidden=false;entry.localStatus.textContent=text;entry.localStatus.dataset.state=state;}
@@ -153,10 +389,10 @@ function vipContinuation(entry){
   if(entry.subject.kind!=='app'||entry.subject.marketId!=='opendesk/ai-vip-share')return null;
   return vipActivationLanding(location,channel);
 }
-async function openInstalled(entry,resume=null){
+async function openInstalled(entry,resume,target){
   // A verified installed package can open only through the original Market Host.
   // A click never grants Cookie/activation permission; the tool uses its own checks.
-  const result=await send({protocol,action:'OPEN_INSTALLED_APP',subject:entry.subject});
+  const result=await send({protocol,action:'OPEN_INSTALLED_APP',subject:entry.subject},target);
   if(result.status!=='APP_OPENED'){
     feedback(entry,result.status==='PANEL_REQUIRED'||result.status==='NAVIGATION_PENDING'?
       '应用打开请求已保留，请在 OpenDesk 工具栏继续；原领取链接仍在当前页面，不会自动领取。':
@@ -177,35 +413,44 @@ async function openInstalled(entry,resume=null){
   return true;
 }
 function appReviewFeedback(handoff){
-  return handoff==='panel-required'?
-    '安装审阅请求已保留，请点击 OpenDesk 工具栏继续安装，或在侧边栏处理当前审阅，在侧边栏安装面板 中核对并确认；打开面板不表示已批准或已安装。':
-    handoff==='panel-opening'?'正在打开 OpenDesk 侧边栏安装面板，请在面板中核对并确认；打开面板不表示已批准，发起审阅不表示已安装。':
-    (handoff==='panel-open'?'已打开 OpenDesk 侧边栏安装面板，请核对并确认；':'请在 OpenDesk 侧边栏安装面板 中核对并确认；')+'打开面板不表示已批准，发起审阅不表示已安装。';
+  if(handoff==='panel-required')return '请点击 OpenDesk 工具栏图标，在侧边栏确认安装。';
+  if(handoff==='panel-opening')return '正在打开 OpenDesk 侧边栏…';
+  return '请在 OpenDesk 侧边栏确认安装。';
 }
-async function checkInstallation(entry){
+function checkReceiver(entry,target){
+  if(entry.intent?.receiver&&entry.intent.receiver!==target.extensionId)
+    throw problem('E_RECEIVER_CHANGED','原审阅属于另一份 GrayDove。请在原扩展中核对结果，当前扩展不会接手安装。');
+}
+async function checkInstallation(entry,target){
   if(!entry.intent)return;
+  checkReceiver(entry,target);
   const id=entry.intent.id;
   let result;
-  try{result=await send({protocol,action:'GET_INSTALL_STATUS',intentId:id,subject:entry.subject});}
+  try{result=await send({protocol,action:'GET_INSTALL_STATUS',intentId:id,subject:entry.subject},target);}
   catch(error){
     if(error.code==='E_INTENT_EXPIRED'&&entry.intent?.id===id){
       entry.intent=null;saveIntent(entry);render(entry);
-      error.message+=' 原请求结果未在此确认；再次点击安装才会发起新审阅。';
+      throw problem(error.code,'安装请求已过期，请重新点击安装按钮。');
     }
     throw error;
   }
   if(entry.intent?.id!==id)return;
   entry.intent.installation=result.installation;
+  const downloadFallback=setPackageFallback(entry.localStatus,result.installation==='failed');
   const completedAndRemoved=entry.subject.kind==='app'&&result.handoffClosed===true&&
     result.installation==='unknown'&&result.progress==='succeeded'&&result.currentInstallation==='not-installed';
-  const labels={installed:'本次安装成功（仅为本次事务回执，不代表当前仍已安装）。请在 OpenDesk 侧边栏核对并打开使用。',review:entry.subject.kind==='app'?appReviewFeedback(result.handoff):'请在 OpenDesk 审阅页核对并确认。',
-    cancelled:'本次安装已取消。再次点击安装将发起新审阅。',failed:'本次安装失败。可显式重新发起审阅。',
-    unknown:'本次安装结果未知。请核对结果，或显式返回同一审阅；不会自动重装。',installing:'正在安装，请等待并核对结果。'};
+  const labels={
+    installed:'本次安装成功。请在 OpenDesk 侧边栏打开应用。',
+    review:entry.subject.kind==='app'?appReviewFeedback(result.handoff):'请在 OpenDesk 审阅页确认安装。',
+    cancelled:'安装已取消。',
+    failed:'安装失败，请重试。'+(downloadFallback?' 也可下载应用包手动导入。':''),
+    unknown:result.handoff==='panel-required'?'安装结果未知，请点击 OpenDesk 工具栏图标查看。':'安装结果未知，请在 OpenDesk 中查看。',
+    installing:'正在安装…'
+  };
   const endedUnknown=result.handoffClosed===true&&result.installation==='unknown';
   feedback(entry,completedAndRemoved?
-    '原安装事务已成功结束，当前应用已移除。再次点击安装才会发起新审阅。':endedUnknown?
-    '原交接已明确结束，原安装结果仍未知；再次点击安装才会发起新审阅，不会自动重装。':labels[result.installation]+
-    (entry.subject.kind==='app'&&result.installation==='unknown'&&result.handoff?' '+appReviewFeedback(result.handoff):'')+
+    '应用已移除，可重新安装。':endedUnknown?
+    '上次安装结果未知，可重新发起安装。':labels[result.installation]+
     (entry.subject.kind==='collection'&&result.progress?' '+result.progress:''),
     result.installation==='installed'?'success':result.installation==='failed'?'error':'pending');
   const continuationProof=entry.intent?.resumeProof;
@@ -216,7 +461,7 @@ async function checkInstallation(entry){
     const proof=landing&&await vipResumeProof(location.hash);
     if(proof&&proof===continuationProof){
       // Installation is authoritative; the read does not create new consent to redeem.
-      try{await openInstalled(entry,{...landing,proof});}
+      try{await openInstalled(entry,{...landing,proof},target);}
       catch(error){showError(error,entry.localStatus);}
     }
   }
@@ -231,7 +476,7 @@ async function refreshStatuses(){
         if((entry.intentCheckedId!==entry.intent.id||entry.intentCheckedAt===null||
           now-entry.intentCheckedAt>=15000)&&allowAutomaticRead()){
           entry.intentCheckedId=entry.intent.id;entry.intentCheckedAt=now;
-          try{await configuration();await checkInstallation(entry);}catch(error){channel=undefined;showError(error,entry.localStatus);}
+          try{await checkInstallation(entry,await configuration());}catch(error){channel=undefined;showError(error,entry.localStatus);}
         }
       }
     }
@@ -243,9 +488,9 @@ async function refreshCurrentVipState(){
     !entry.busy&&!unresolved(entry));
   if(!vip.length||!allowAutomaticRead())return;
   try{
-    await configuration();
+    const target=await configuration();
     for(const entry of vip){
-      const state=await send({protocol,action:'GET_APP_STATUS',subject:entry.subject});
+      const state=await send({protocol,action:'GET_APP_STATUS',subject:entry.subject},target);
       entry.baseLabel=state.currentInstallation==='installed'&&state.enabled===true?
         (vipContinuation(entry)?'打开应用并继续领取':'打开已安装应用'):'安装到浏览器';
       render(entry);
@@ -255,19 +500,25 @@ async function refreshCurrentVipState(){
 async function perform(entry,operation){
   if(entry.busy)return;
   entry.busy=true;
+  render(entry);
+  if(entry.quickStatus)entry.quickStatus.hidden=true;
+  setPackageFallback(entry.localStatus,false);
+  const recovery=entry.localStatus?.closest?.('[data-app-install]')?.querySelector('[data-connection-recovery]');
+  if(recovery)recovery.hidden=true;
   const details=handoffDetails(entry.localStatus);
   if(details)details.hidden=true;
   let proposedIntent;
   for(const control of [entry.button,entry.returnButton])if(control)control.disabled=true;
   try{
-    await configuration(true);
-    if(operation==='primary'&&unresolved(entry)){await checkInstallation(entry);return;}
+    const target=await configuration(true);
+    checkReceiver(entry,target);
+    if(operation==='primary'&&unresolved(entry)){await checkInstallation(entry,target);return;}
     if(operation==='primary'&&entry.subject.kind==='app'&&entry.subject.marketId==='opendesk/ai-vip-share'){
-      const state=await send({protocol,action:'GET_APP_STATUS',subject:entry.subject});
+      const state=await send({protocol,action:'GET_APP_STATUS',subject:entry.subject},target);
       if(state.currentInstallation==='installed'&&state.enabled===true){
         const landing=vipContinuation(entry);
         const proof=landing&&await vipResumeProof(location.hash);
-        await openInstalled(entry,landing&&proof?{...landing,proof}:null);
+        await openInstalled(entry,landing&&proof?{...landing,proof}:null,target);
         return;
       }
       if(state.currentInstallation==='installed'&&state.enabled!==true){
@@ -279,18 +530,19 @@ async function perform(entry,operation){
       const landing=vipContinuation(entry);
       const proof=landing&&await vipResumeProof(location.hash);
       entry.intent={id:newIntentId(),subject:entry.subject,installation:'unknown',
+        ...(target.discovery==='runtime-v1'?{receiver:target.extensionId}:{}),
         ...(proof?{resumeProof:proof}:{})};
       proposedIntent=entry.intent;
       saveIntent(entry);
     }
     // Persist before sending: timeout or navigation must never replay the action.
     render(entry);feedback(entry,'正在打开 OpenDesk 安装审阅…');
-    const result=await send({protocol,action:'OPEN_INSTALL_REVIEW',intentId:entry.intent.id,subject:entry.subject});
+    const result=await send({protocol,action:'OPEN_INSTALL_REVIEW',intentId:entry.intent.id,subject:entry.subject},target);
     // The backend may recover a pre-existing unresolved operation for this subject.
     entry.intent.id=result.intentId;saveIntent(entry);
     feedback(entry,entry.subject.kind==='app'?appReviewFeedback(result.status==='REVIEW_OPENED'?'panel-open':
       result.status==='REVIEW_PENDING'?'panel-opening':'panel-required'):
-      '已打开 OpenDesk 安装审阅，请核对并确认；发起审阅不表示已安装。');
+      '请在 OpenDesk 审阅页确认安装。');
   }catch(error){
     // A definite failure to send cannot have created a new review. Keep older
     // intents and any request whose delivery could not be ruled out.
@@ -298,7 +550,8 @@ async function perform(entry,operation){
       entry.intent=null;
       saveIntent(entry);
     }
-    channel=undefined;showError(error,entry.localStatus);
+    channel=undefined;
+    showError(error,entry.localStatus,{fallback:!unresolved(entry)&&isConnectionFailure(error)});
   }finally{
     entry.busy=false;render(entry);
     for(const control of [entry.button,entry.returnButton])if(control)control.disabled=false;
@@ -313,7 +566,6 @@ for(const entry of entries){
 for(const detailLink of document.querySelectorAll('[data-market-link]')){
   const operationStatus=detailLink.querySelector('[data-market-link-status]');
   const configButton=detailLink.querySelector('[data-apply-configuration]');
-  const quickLink=detailLink.querySelector('[data-quick-install]');
   const checkQuickInstall=detailLink.querySelector('[data-check-quick-install]');
   const openQuickInstall=detailLink.querySelector('[data-open-quick-install]');
   const sha256=detailLink.dataset.sha256;
@@ -324,35 +576,57 @@ for(const detailLink of document.querySelectorAll('[data-market-link]')){
     operationStatus.dataset.state=state;
   };
   const runLink=async (action,fields={})=>{
-    linkChannel=await configuration();
+    linkChannel??=await configuration();
     return send({protocol,action,sha256,...fields},linkChannel);
   };
-  if(quickLink&&/^\?install=1(?:&open=[01])?$/.test(location.search)&&!location.hash){
-    quickLink.hidden=true;
-    const reviewControls=$('[data-install-review-controls]');
-    const showReview=visible=>{
-      if(reviewControls)reviewControls.hidden=!visible;
-      if(action)action.hidden=!visible;
-      if(status)status.hidden=!visible;
+  if(checkQuickInstall&&/^\/apps\/opendesk\/[a-z0-9-]+\/versions\/[\d.]+\/$/.test(location.pathname)&&
+    /^\?install=1(?:&open=[01])?$/.test(location.search)&&!location.hash){
+    const reviewEntry=entries.find(entry=>entry.button===action);
+    if(reviewEntry?.quickLink)reviewEntry.quickHref=location.pathname+location.search;
+    if(reviewEntry&&unresolved(reviewEntry)){
+      report('已有安装请求，请先核对结果。','pending');
+      continue;
+    }
+    const blockQuickRetry=blocked=>{
+      if(!reviewEntry)return;
+      reviewEntry.quickRetryBlocked=blocked;
+      render(reviewEntry);
     };
-    const subject=entries.find(entry=>entry.button===action)?.subject;
+    blockQuickRetry(true);
+    const subject=reviewEntry?.subject;
+    const pendingKey='opendesk.market.quick.v1:'+location.pathname;
+    let pending=null;
+    const clearPending=()=>{
+      if(!pending)return;
+      try{if(sessionStorage.getItem(pendingKey)===pending)sessionStorage.removeItem(pendingKey);}catch{}
+      pending=null;
+    };
     let installedMessage;
     const reportPresentation=presentation=>{
       openQuickInstall.hidden=!subject||presentation==='APP_OPENED';
       const destinations={APP_OPENED:'已在 OpenDesk 侧边栏打开。',
-        NAVIGATION_PENDING:'已向侧边栏发送打开请求。如未显示，请点击「在侧边栏打开」重试。',
-        NAVIGATION_BLOCKED:'侧边栏暂未打开此应用，请点击「在侧边栏打开」继续。',
-        PANEL_REQUIRED:'请点击「在侧边栏打开」，或从浏览器工具栏打开 GrayDove 后在「扩展」中使用。'};
-      report(installedMessage+(destinations[presentation]||'可在 OpenDesk 侧边栏打开。'),'success');
+        NAVIGATION_PENDING:'正在打开侧边栏…',
+        NAVIGATION_BLOCKED:'请先完成侧边栏中的操作。'};
+      report(installedMessage+(destinations[presentation]||''),'success');
     };
     const finishQuickInstall=result=>{
-      showReview(false);
+      clearPending();
       checkQuickInstall.hidden=true;
       const details=handoffDetails(operationStatus);
-      if(details)details.hidden=true;
-      const appName=$('main h1')?.textContent.trim();
-      const installed=result.status==='ALREADY_INSTALLED'?'应用已安装。':'安装完成。';
-      installedMessage=(appName?'「'+appName+'」':'')+installed;
+      if(details){
+        if(linkChannel?.discovery==='runtime-v1'){
+          const code=details.querySelector?.('[data-handoff-code]')||$('#handoff-code');
+          if(code)code.textContent='';
+          renderConnectionDiagnostics(details,{
+            extensionId:linkChannel.extensionId,
+            state:'connected',
+            discovery:linkChannel.discovery
+          });
+        }else{
+          details.hidden=true;
+        }
+      }
+      installedMessage=result.status==='ALREADY_INSTALLED'?'应用已安装。':'安装完成。';
       reportPresentation(result.presentation);
     };
     const showQuickFailure=error=>{
@@ -367,18 +641,63 @@ for(const detailLink of document.querySelectorAll('[data-market-link]')){
         location.replace(destination.href);
         return;
       }
-      const uncertain=['E_CONNECT','E_CONNECT_TIMEOUT','E_OUTCOME_UNKNOWN','E_RESPONSE','E_HANDOFF'].includes(error.code);
+      const uncertain=['E_CONNECT','E_CONNECT_TIMEOUT','E_OUTCOME_UNKNOWN','E_RESPONSE','E_HANDOFF'].includes(error.code)||
+        Boolean(linkChannel&&error.code==='E_PROTOCOL');
+      if(!uncertain)clearPending();
       checkQuickInstall.hidden=!uncertain;
-      showReview(!uncertain);
       if(error.code==='E_REVIEW_REQUIRED'&&detailLink.dataset.reviewPermissions)
         error=problem(error.code,error.message+' 本版本声明：'+detailLink.dataset.reviewPermissions+'。');
-      showError(error,operationStatus);
+      // A previous load may have sent the install before its reply was lost.
+      let previousAttempt=false;
+      try{previousAttempt=sessionStorage.getItem(pendingKey)!==null;}catch{}
+      if(action)action.disabled=uncertain||previousAttempt;
+      const canRetry=!uncertain&&!previousAttempt&&isConnectionFailure(error);
+      if(canRetry)blockQuickRetry(false);
+      if(error.code==='E_NO_RECEIVER'&&previousAttempt){
+        showError({...error,message:'请恢复原 GrayDove 连接，再刷新页面核对上次安装的结果。'},operationStatus);
+      }else{
+        showError(error,operationStatus,{fallback:canRetry});
+      }
     };
     if(action)action.disabled=true;
-    showReview(false);
-    report('正在核对此固定版本并安装…','pending');
-    void runLink('INSTALL_BUNDLED_APP').then(finishQuickInstall,showQuickFailure)
-      .finally(()=>{if(action)action.disabled=false;});
+    report('正在安装…','pending');
+    const checkResult=async()=>{
+      try{
+        const result=await runLink('CHECK_BUNDLED_INSTALL');
+        if(result.status==='INSTALLED')finishQuickInstall(result);
+        else if(result.status==='INSTALL_OUTCOME_UNKNOWN'){
+          checkQuickInstall.hidden=false;
+          report('安装结果待确认，请在 OpenDesk 中查看。','error');
+        }else{
+          clearPending();checkQuickInstall.hidden=true;
+          blockQuickRetry(false);
+          report('未收到安装成功回执，可以重试。','error');
+          if(action)action.disabled=false;
+        }
+      }catch(error){checkQuickInstall.hidden=false;showError(error,operationStatus);}
+    };
+    const startQuickInstall=async()=>{
+      linkChannel=await configuration();
+      if(linkChannel.discovery==='runtime-v1'){
+        // Persist before sending. A reload can only check the same release
+        // on the original receiver, even if the first reply was lost.
+        const binding=JSON.stringify({receiver:linkChannel.extensionId,sha256});
+        let saved;
+        try{
+          saved=sessionStorage.getItem(pendingKey);
+          if(saved===null){
+            sessionStorage.setItem(pendingKey,binding);
+            if(sessionStorage.getItem(pendingKey)!==binding)throw Error();
+          }
+        }catch{throw problem('E_SESSION','无法保存安装进度，已暂停快装。可手动发起安装审阅。');}
+        if(saved!==null&&saved!==binding)
+          throw problem('E_RECEIVER_CHANGED','原安装的扩展或发行摘要已变化，已暂停快装。请先在原扩展核对结果，再手动发起新的安装审阅。');
+        pending=binding;
+        if(saved!==null)return checkResult();
+      }
+      finishQuickInstall(await runLink('INSTALL_BUNDLED_APP'));
+    };
+    void startQuickInstall().catch(showQuickFailure);
     openQuickInstall.addEventListener('click',async event=>{
       if(event.isTrusted!==true||openQuickInstall.hidden||openQuickInstall.disabled)return;
       openQuickInstall.disabled=true;
@@ -386,7 +705,7 @@ for(const detailLink of document.querySelectorAll('[data-market-link]')){
         // Send on the click stack so Chrome can open its native panel.
         const result=await send({protocol,action:'OPEN_INSTALLED_APP',subject},linkChannel);
         if(result.status==='PANEL_REQUIRED'){
-          report(installedMessage+'请点击浏览器工具栏的 GrayDove 图标，继续打开侧边栏。','success');
+          report(installedMessage+'请通过工具栏的 GrayDove 图标打开侧边栏。','success');
         }else reportPresentation(result.status);
       }catch(error){report(installedMessage+error.message,'success');}
       finally{openQuickInstall.disabled=false;}
@@ -394,15 +713,7 @@ for(const detailLink of document.querySelectorAll('[data-market-link]')){
     checkQuickInstall.addEventListener('click',async event=>{
       if(event.isTrusted!==true||checkQuickInstall.disabled)return;
       checkQuickInstall.disabled=true;
-      try{
-        const result=await runLink('CHECK_BUNDLED_INSTALL');
-        if(result.status==='INSTALLED')finishQuickInstall(result);
-        else if(result.status==='INSTALL_OUTCOME_UNKNOWN')report('原安装结果仍待核对，请在 OpenDesk 中查看。','error');
-        else{
-          report('原快速安装没有成功回执。可查看 OpenDesk 安装入口。','error');
-          showReview(true);
-        }
-      }catch(error){showError(error,operationStatus);}
+      try{await checkResult();}
       finally{checkQuickInstall.disabled=false;}
     });
   }
@@ -515,9 +826,6 @@ document.addEventListener?.('keydown',event=>{
     search.value='';if(cards.length)filter();else syncSearchChrome();
   }
 });
-$('#version-select')?.addEventListener('change',event=>{
-  const target=event.target?.value;if(target)location?.assign?.(target);
-});
 const stageTabs=[...document.querySelectorAll('[data-stage-tab]')];
 const stagePanels=[...document.querySelectorAll('[data-stage-panel]')];
 if(stageTabs.length&&stagePanels.length){
@@ -545,5 +853,20 @@ copyShaButton?.addEventListener('click',async()=>{
   catch{copyShaButton.textContent='请手动复制';}
   globalThis.setTimeout?.(()=>{copyShaButton.textContent='复制';},1800);
 });
+const passiveDetails=$('#handoff-details');
+if(passiveDetails&&hasMarketMarker()){
+  const syncPassiveConnection=()=>{
+    const ids=marketReceiverIds();
+    if(ids.size&&!passiveDetails.querySelector?.('[data-handoff-code]')?.textContent&&!$('#handoff-code')?.textContent){
+      renderConnectionDiagnostics(passiveDetails,{discovery:'runtime-v1'});
+    }
+  };
+  syncPassiveConnection();
+  const root=window.document?.head;
+  const Observer=window?.MutationObserver||globalThis.MutationObserver;
+  if(root&&typeof Observer==='function'){
+    try{new Observer(syncPassiveConnection).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['name','content']});}catch{}
+  }
+}
 void refreshStatuses();
 void refreshCurrentVipState();

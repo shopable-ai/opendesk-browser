@@ -29,9 +29,9 @@ const chromeBinary=[process.env.CHROME_BIN,'google-chrome','chromium','google-ch
   .filter(Boolean).find(exe=>spawnSync(exe,['--version'],{stdio:'ignore'}).status===0);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const discoveryOnly=process.env.OPENDESK_NATIVE_MARKET_R61_DISCOVERY_ONLY==='1';
-const noChannelOnly=process.env.OPENDESK_NATIVE_MARKET_R61_NO_CHANNEL_ONLY==='1';
+const noDeclarationOnly=process.env.OPENDESK_NATIVE_MARKET_R61_NO_DECLARATION_ONLY==='1';
 assert(!discoveryOnly||process.env.OPENDESK_NATIVE_MARKET_R5==='1','discovery-only requires the R5 HTTP acceptance driver');
-assert(!noChannelOnly||process.env.OPENDESK_NATIVE_MARKET_R5!=='1','unconfigured production channel is a separate acceptance scope');
+assert(!noDeclarationOnly||process.env.OPENDESK_NATIVE_MARKET_R5!=='1','production without a webpage declaration is a separate acceptance scope');
 const controls={'reading-toc':'#toc-list','web-markdown-clipper':'#clip-fetch',
   'knowledge-inbox':'#ki-records','quick-notes':'#add-note','markdown-workbench':'#mdw-source','time-review':'#minute-canvas',
   'cookie-editor':'#preview-banner','r45-local-tool':'#mdw-source'};
@@ -109,14 +109,14 @@ const website=label=>'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><t
   '<article><h1>R45 '+label+' 阅读文章</h1><p>'+('这是一段仅用于隔离浏览器验收的本地文章，展示标题与正文，并没有远程网站数据。'.repeat(10))+'</p>'+
   '<h2>R45 授权边界</h2><p>'+('只有用户明确批准当前网站后，扩展才应读取本文。'.repeat(15))+'</p>'+
   '<h2>R45 持久选择</h2><p>'+('停用选择在关闭侧栏、重启浏览器和更新工具后都应保留。'.repeat(12))+'</p></article></html>';
-async function fixtureServer(label,installHref=''){
-  const html=installHref?website(label).replace('<title>','<link rel="opendesk-install" href="'+installHref+'"><title>'):website(label);
+async function fixtureServer(label){
+  const html=website(label);
   const server=createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);});
   await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
   return {server,origin:'http://127.0.0.1:'+server.address().port};
 }
 
-test(noChannelOnly?'R6.2 production Chrome: unconfigured channel has no webpage install entry':discoveryOnly?'R6.2 real HTTP Chrome: scoped ordinary webpage discovery and installation':process.env.OPENDESK_NATIVE_MARKET_R5_EXPIRY_ONLY==='1'?'R5 real HTTP Chrome: scoped real 30-minute expiry':process.env.OPENDESK_NATIVE_MARKET_R5_NATURAL_ONLY==='1'?'R5 real HTTP Chrome: scoped natural Worker lifecycle':process.env.OPENDESK_NATIVE_MARKET_R5==='1'?'R5 real HTTP Chrome: finite external handoff, installation, use and recovery':process.env.OPENDESK_NATIVE_R261==='1'?'R26.1 real Chrome: tool detail management and lifecycle':'R4.8 production Chrome: preinstalled and optional tools, permissions, updates, restart and uninstall',{timeout:process.env.OPENDESK_NATIVE_MARKET_R5==='1'&&process.env.OPENDESK_NATIVE_MARKET_R5_LONG==='1'?2700000:720000},async t=>{
+test(noDeclarationOnly?'R6.2 production Chrome: enabled discovery finds no app on an ordinary webpage':discoveryOnly?'R6.2 real HTTP Chrome: scoped ordinary webpage discovery and installation':process.env.OPENDESK_NATIVE_MARKET_R5_EXPIRY_ONLY==='1'?'R5 real HTTP Chrome: scoped real 30-minute expiry':process.env.OPENDESK_NATIVE_MARKET_R5_NATURAL_ONLY==='1'?'R5 real HTTP Chrome: scoped natural Worker lifecycle':process.env.OPENDESK_NATIVE_MARKET_R5==='1'?'R5 real HTTP Chrome: finite external handoff, installation, use and recovery':process.env.OPENDESK_NATIVE_R261==='1'?'R26.1 real Chrome: tool detail management and lifecycle':'R4.8 production Chrome: preinstalled and optional tools, permissions, updates, restart and uninstall',{timeout:process.env.OPENDESK_NATIVE_MARKET_R5==='1'&&process.env.OPENDESK_NATIVE_MARKET_R5_LONG==='1'?2700000:720000},async t=>{
   assert.ok(chromeBinary,'A real Chrome for Testing binary is required');
   const extension=await realpath(resolve(process.env.OPENDESK_NATIVE_EXTENSION_PATH||'dist/production'));
   const artifactDir=resolve(process.env.OPENDESK_NATIVE_ARTIFACT_DIR||'artifacts/app-market-r3');await mkdir(artifactDir,{recursive:true});
@@ -146,8 +146,7 @@ test(noChannelOnly?'R6.2 production Chrome: unconfigured channel has no webpage 
   assert.equal(buildReceipt.status,'passed');
   const fingerprint=await packageFingerprint(extension);assert.equal(fingerprint.packageHash,buildReceipt.report.packageHash);
   const profile=await realpath(await mkdtemp(join(tmpdir(),'opendesk-market-r45-'))),profileStat=await lstat(profile);
-  const markdown=catalog.apps.find(row=>row.toolId==='markdown-workbench');
-  const servers=await Promise.all([fixtureServer('A',noChannelOnly?'http://127.0.0.1:43132/install/'+markdown.id+'/versions/'+markdown.version+'/':''),fixtureServer('B')]);
+  const servers=await Promise.all([fixtureServer('A'),fixtureServer('B')]);
   const evidence={result:'IN_PROGRESS',commit:process.env.GITHUB_SHA||spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim(),
     extensionPath:extension,packageHash:fingerprint.packageHash,catalogSha256:hash(catalogBytes),releases:catalog.apps,
     platform:process.platform,nodeVersion:process.version,consoleErrors:[],browserCleanupInterruptions:[],runtimeExceptions:[],runtimeExceptionRevocations:[],
@@ -507,27 +506,29 @@ test(noChannelOnly?'R6.2 production Chrome: unconfigured channel has no webpage 
   for(const page of [pageA,pageB])await until(()=>evaluate(page,'document.querySelectorAll("[data-opendesk-toc-root]").length===1'),'default HTTP TOC is available without a positive grant');
   await screenshot(side,'r48-fresh-preinstalled.png');
 
-  if(noChannelOnly){
+  if(noDeclarationOnly){
     assert.equal(buildMode,'production');
     const channel=JSON.parse(await readFile(join(extension,'marketplace/channel.json')));
-    assert.equal(channel.enabled,false,'production must not inherit development HTTP trust');
+    assert.equal(channel.enabled,true);
+    assert.equal(channel.discovery,'runtime-v1');
+    assert.equal(channel.extensionId,null);
     const before=await installed(),provenance=await readStore(MARKET_PROVENANCE_STORE);
     await activate(pageA);
     await until(()=>evaluate(side,'document.querySelector("#script-current-page-url")?.textContent==='+JSON.stringify(servers[0].origin+'/article')),'production current ordinary page');
-    assert.equal(await evaluate(pageA,'document.querySelectorAll("link[rel=opendesk-install]").length'),1);
+    assert.equal(await evaluate(pageA,'document.querySelectorAll("link[rel=opendesk-install], meta[name=opendesk-id]").length'),0);
     await click(side,'#extension-center-more');
-    await click(side,'#extension-center-menu [data-ec-scope="available"]');
-    await click(side,'#extension-center-more');
+    await click(side,'#extension-center-discovery-shortcut');
+    await until(()=>evaluate(side,'document.querySelector("#extension-center-discovery-status")?.dataset.state==="empty"'),'no app declared on the current page');
     const ui=await evaluate(side,'({tabs:[...document.querySelectorAll(".workbench-nav [role=tab]")].filter(el=>el.getClientRects().length).map(el=>el.textContent.trim()),discoveryVisible:!!document.querySelector("#extension-center-discover")?.getClientRects().length})');
     assert.deepEqual(ui.tabs,['我的','扩展','工作流','开发','云控']);
-    assert.equal(ui.discoveryVisible,false,'no actionable discovery entry without a trusted market channel');
+    assert.equal(ui.discoveryVisible,true);
     assert.deepEqual(await installed(),before);assert.deepEqual(await readStore(MARKET_PROVENANCE_STORE),provenance);
     assert(!(await browser.send('Target.getTargets')).targetInfos.some(row=>row.url.includes('/ui/marketplace.html')));
-    await assertNoFrames();await screenshot(side,'r62-production-no-channel.png');
-    evidence.r61={scope:'PRODUCTION_NO_CHANNEL_ONLY',channel,ui,status:'PASS'};
+    await assertNoFrames();await screenshot(side,'r62-production-no-declaration.png');
+    evidence.r61={scope:'PRODUCTION_NO_DECLARATION_ONLY',channel,ui,status:'PASS'};
     assert.equal((await packageFingerprint(extension)).packageHash,fingerprint.packageHash);
     assertRuntimeClean();await closeChrome();assertRuntimeClean();
-    evidence.result='REAL_CHROME_MARKET_R61_NO_CHANNEL_PASS';evidence.buildMode=buildMode;
+    evidence.result='REAL_CHROME_MARKET_R61_NO_DECLARATION_PASS';evidence.buildMode=buildMode;
     evidence.finalRegistry=before;evidence.actualMacChrome=process.platform==='darwin'?'PASS':'NOT_TESTED';
     await save();return;
   }

@@ -6,8 +6,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
-import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,marketOrigin} from '../../scripts/market-channel.mjs';
-import {createMarketHandoff,validateMarketSender} from '../../src/marketplace/external.js';
+import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,marketOrigin,unpackedExtensionId} from '../../scripts/market-channel.mjs';
+import {createMarketHandoff,registerMarketHandoff,validateMarketSender,loadMarketChannel} from '../../src/marketplace/external.js';
 import {MARKET_INTENT_PROTOCOL as protocol,MARKET_INTENTS_STORE,MARKET_INTENT_TTL,
   validateMarketMessage,readMarketIntentStore,loadReviewIntent,consumeReviewIntent,settleReviewIntent,closeUnjournaledReview} from '../../src/marketplace/intent.js';
 import {MARKET_OPERATIONS_STORE,installReviewedSidebarTool} from '../../src/ui/sidebar-tools/installation.js';
@@ -19,7 +19,7 @@ import {OFFICIAL_COLLECTIONS} from '../../src/marketplace/catalog.js';
 import {officialFixtures} from '../helpers/official-tools.mjs';
 
 const source=JSON.parse(await readFile('src/marketplace/channel-config.json','utf8'));
-const channel=resolveMarketChannel({mode:'development',env:{},source,unpackedPath:'/tmp/r5-component-extension'});
+const channel=resolveMarketChannel({mode:'development',env:{OPENDESK_MARKET_DEV_EXTENSION_ID:unpackedExtensionId('/tmp/r5-component-extension')},source});
 const app={kind:'app',marketId:'opendesk/markdown-workbench',version:'1.0.1'};
 const collection={kind:'collection',collectionId:'reading-kit',revision:2};
 const message=(subject=app,intentId=randomUUID())=>({protocol,action:'OPEN_INSTALL_REVIEW',intentId,subject});
@@ -64,20 +64,17 @@ function seedHistoricalApp(h){
   h.tabs.set(row.tabId,{id:row.tabId,windowId:1,url:h.api.runtime.getURL('ui/market-install.html')+'?intent='+row.reviewId});
   return {request,row:structuredClone(row)};
 }
-test('R5 production trust is disabled until all reviewed inputs exist; development cannot leak into it',()=>{
-  const prod=resolveMarketChannel({mode:'production',source,env:{OPENDESK_MARKET_DEV_ORIGIN:'http://127.0.0.1:9999',OPENDESK_MARKET_DEV_EXTENSION_ID:'a'.repeat(32)}});
-  assert.equal(prod.enabled,false);assert.equal(prod.origin,null);assert.equal(prod.extensionId,null);
-  assert.equal(marketExternalConnectable(prod),undefined);
+test('R5 production enables the relay by default and ignores development overrides',()=>{
+  const prod=resolveMarketChannel({mode:'production',source:{...source,production:{origin:null,acquireUrl:null}},
+    env:{OPENDESK_MARKET_DEV_ORIGIN:'http://127.0.0.1:9999',OPENDESK_MARKET_DEV_EXTENSION_ID:'a'.repeat(32)}});
+  assert.equal(prod.enabled,true);assert.equal(prod.origin,null);assert.equal(prod.extensionId,null);
+  assert.equal(prod.discovery,'runtime-v1');assert.equal(marketExternalConnectable(prod),undefined);
   assert.deepEqual(marketExternalConnectable(channel),{matches:['http://127.0.0.1:43132/*']});
-  const production={...source,production:{origin:'https://market.opendesk.io',extensionId:'a'.repeat(32),
-    acquireUrl:'https://chromewebstore.google.com/detail/opendesk/'+ 'a'.repeat(32),verifiedAt:'2026-10-12'}};
-  // Synthetic policy input, not a claim this is a verified official domain/listing.
-  assert.deepEqual(marketExternalConnectable(resolveMarketChannel({source:production,env:{}})),{matches:['https://market.opendesk.io:443/*']});
-  for(const origin of ['http://127.0.0.1:43132','https://localhost','https://market.example.com','https://127.0.0.1','https://x.test','https://market.opendesk.io:444','https://market.opendesk.io/path'])
-    assert.throws(()=>resolveMarketChannel({source:{...production,production:{...production.production,origin}},env:{}}));
-  assert.throws(()=>resolveMarketChannel({source:{...source,production:{...source.production,origin:production.production.origin}},env:{}}));
   assert.throws(()=>resolveMarketChannel({source:{...source,arbitrary:true},env:{}}));
-  for(const value of ['http://localhost:43132','http://0.0.0.0:43132','http://127.0.0.1:43132/a','https://127.0.0.1:43132'])assert.throws(()=>marketOrigin(value,'development'));
+  for(const value of ['http://example.com:43132','http://172.32.0.1:43132','http://0.0.0.0:43132','http://127.0.0.1:43132/a','https://127.0.0.1'])
+    assert.throws(()=>marketOrigin(value,'development'));
+  for(const value of ['http://127.0.0.1:43132','http://localhost:43132','http://192.168.28.244:43136','http://10.0.0.5:8080','http://172.16.0.1:9000'])
+    assert.equal(marketOrigin(value,'development'),value);
 });
 test('R5 finite messages reject code, URLs, approval flags, protocol drift and unbounded fields',()=>{
   assert.deepEqual(validateMarketMessage(probe),probe);
@@ -87,26 +84,117 @@ test('R5 finite messages reject code, URLs, approval flags, protocol drift and u
     message({...app,marketId:'opendesk/'+ 'x'.repeat(10000)}),message({kind:'collection',collectionId:'reading-kit',revision:1.1})])
     assert.throws(()=>validateMarketMessage(request),error=>['E_PROTOCOL','E_INTENT_FIELDS'].includes(error.code));
 });
-test('LAN handoff is opt-in and its extension build requires a fixed local catalog',async()=>{
-  const origin='http://192.168.28.244:43134';
-  const env={OPENDESK_MARKET_LAN_ORIGIN:origin,OPENDESK_MARKET_DEV_EXTENSION_ID:channel.extensionId};
-  const options={mode:'development',source,env};
-  assert.equal(resolveMarketChannel(options).origin,origin);
-  assert.deepEqual(marketExternalConnectable(resolveMarketChannel(options)),{matches:[origin+'/*']});
-  assert.equal(resolvePackagedMarketChannel({...options,mode:'production'}).enabled,false);
-  for(const invalid of ['http://192.168.28.244','http://192.168.28.244:43134/','http://127.0.0.1:43134',
-    'http://172.32.0.1:43134','http://example.com:43134','https://192.168.28.244:43134'])
-    assert.throws(()=>resolveMarketChannel({...options,env:{...env,OPENDESK_MARKET_LAN_ORIGIN:invalid}}));
-  assert.throws(()=>marketOrigin(origin,'development'));
-  assert.throws(()=>resolvePackagedMarketChannel(options),/requires the locally built market catalog/);
-  const directory=await mkdtemp(join(tmpdir(),'opendesk-lan-test-'));
+test('development default channel uses runtime discovery without hardcoded extensionId or LAN env overrides',async()=>{
+  const devDefault=resolveMarketChannel({mode:'development',env:{},source});
+  assert.equal(devDefault.enabled,true);
+  assert.equal(devDefault.origin,'http://127.0.0.1:43132');
+  assert.equal(devDefault.discovery,'runtime-v1');
+  assert.equal(devDefault.extensionId,null);
+  assert.deepEqual(marketExternalConnectable(devDefault),{matches:['http://127.0.0.1:43132/*']});
+  for(const retired of [
+    {OPENDESK_MARKET_LAN_PRODUCTION_ORIGIN:'http://192.168.28.244:43136'},
+    {OPENDESK_MARKET_LAN_ORIGIN:'http://192.168.28.244:43136'},
+    {OPENDESK_MARKET_DEV_LAN_ORIGIN:'http://192.168.28.244:43136'}
+  ])assert.throws(()=>resolveMarketChannel({mode:'development',env:retired,source}),/retired/);
+  assert.throws(()=>resolveMarketChannel({mode:'production',env:{OPENDESK_MARKET_LAN_PRODUCTION_ORIGIN:'http://192.168.28.244:43136'},source}),/retired/);
+  for(const id of ['b'.repeat(32),'c'.repeat(32)]){
+    const api={runtime:{id,getURL:resource=>'chrome-extension://'+id+'/'+resource}};
+    const load=overrides=>loadMarketChannel(api,async()=>Response.json({...devDefault,...overrides}));
+    const loaded=await load();
+    assert.equal(loaded.extensionId,id);
+    for(const overrides of [{origin:devDefault.origin+'/'},{origin:'https://market.opendesk.io'},
+      {extensionId:id},{discovery:'unknown'},{mode:'unknown'},{lanOrigin:'http://192.168.28.244:43136'},
+      {lanReleases:{}},{enabled:false,discovery:'runtime-v1'}])
+      await assert.rejects(load(overrides),{code:'E_CHANNEL'});
+  }
+});
+test('runtime-v1 development relay accepts loopback & RFC 1918 private HTTP origins and rejects public HTTP or spoofed sender',async()=>{
+  const devDefault=resolveMarketChannel({mode:'development',env:{},source});
+  const h=harness();
+  const runtimeChannel=await loadMarketChannel(h.api,async()=>Response.json(devDefault));
+  for(const origin of ['http://127.0.0.1:43132','http://localhost:43136','http://192.168.28.244:43136','http://10.1.2.3:8080']){
+    const url=origin+'/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1';
+    const internalSender={...h.sender,id:h.api.runtime.id,origin,url};
+    h.tabs.get(1).url=url;
+    h.sender.url=url;
+    assert.equal(await validateMarketSender(h.api,internalSender,runtimeChannel,true,{exactUrl:true}),origin);
+  }
+  for(const origin of ['http://example.com:43136','http://192.0.2.2:43136','http://172.32.0.1:43136','https://192.168.28.244:43136','http://192.168.28.244']){
+    const url=origin+'/install/';
+    const internalSender={...h.sender,id:h.api.runtime.id,origin,url};
+    h.tabs.get(1).url=url;
+    h.sender.url=url;
+    await assert.rejects(validateMarketSender(h.api,internalSender,runtimeChannel,true,{exactUrl:true}),{code:'E_ORIGIN'});
+  }
+  const url='http://192.168.28.244:43136/install/';
+  h.tabs.get(1).url=url;h.sender.url=url;
+  await assert.rejects(validateMarketSender(h.api,{...h.sender,id:'z'.repeat(32),origin:'http://192.168.28.244:43136'},runtimeChannel,true),{code:'E_SENDER'});
+});
+test('registerMarketHandoff onMessage relay enforces Chrome native sender, exact envelope keys and targetExtensionId',async()=>{
+  const devDefault=resolveMarketChannel({mode:'development',env:{},source});
+  const id='c'.repeat(32),origin='http://192.168.28.244:43136',url=origin+'/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1';
+  const documentId=randomBytes(16).toString('hex');
+  const values={},messageListeners=[],externalListeners=[],prevFetch=globalThis.fetch;
+  const api={
+    runtime:{
+      id,
+      getURL:p=>'chrome-extension://'+id+'/'+p,
+      onMessage:{addListener:fn=>messageListeners.push(fn),removeListener:()=>{}},
+      onMessageExternal:{addListener:fn=>externalListeners.push(fn),removeListener:()=>{}},
+      async getContexts(){return [];}
+    },
+    storage:{local:{
+      async get(keys){return Object.fromEntries((typeof keys==='string'?[keys]:keys).map(k=>[k,structuredClone(values[k])]));},
+      async set(rows){Object.assign(values,structuredClone(rows));}
+    }},
+    tabs:{async get(tabId){return {id:tabId,windowId:1,url,incognito:false};},async query(){return [];}},
+    webNavigation:{async getFrame(){return {documentId,parentFrameId:-1,documentLifecycle:'active',url};}},
+    sidePanel:{async open(){}}
+  };
+  globalThis.fetch=async target=>target.endsWith('channel.json')?Response.json(devDefault):Response.error();
+  const cleanup=registerMarketHandoff(api);
   try{
-    const path=join(directory,'catalog.json'),sha256='a'.repeat(64);
-    await writeFile(path,JSON.stringify({format:'opendesk.market.public.v1',downloads:[{
-      marketId:app.marketId,version:app.version,bytes:100,sha256}]}));
-    const packaged=resolvePackagedMarketChannel({...options,env:{...env,OPENDESK_MARKET_LAN_CATALOG:path}});
-    assert.deepEqual(Object.entries(packaged.lanReleases),[[app.marketId+'@'+app.version,{bytes:100,sha256}]]);
-  }finally{await rm(directory,{recursive:true,force:true});}
+    const invoke=(msg,sender)=>new Promise(resolve=>{
+      let handled=false;
+      for(const fn of messageListeners){
+        if(fn(msg,sender,reply=>{handled=true;resolve({handled:true,reply});})===true)return;
+      }
+      if(!handled)resolve({handled:false});
+    });
+    const baseSender={id,url,origin,frameId:0,documentId,documentLifecycle:'active',tab:{id:1,windowId:1,incognito:false}};
+    // Non-market protocols fall through untouched so other runtime.onMessage handlers work.
+    assert.deepEqual(await invoke({protocol:'opendesk.cookie-import.v1',action:'open'},baseSender),{handled:false});
+    const relayMsg={protocol:'opendesk.market.relay.v1',targetExtensionId:id,requestId:randomUUID(),payload:probe};
+    const ok=await invoke(relayMsg,baseSender);
+    assert.equal(ok.handled,true);assert.equal(ok.reply.ok,true);assert.equal(ok.reply.status,'CONNECTED');
+    for(const badSender of [{...baseSender,id:'d'.repeat(32)},{...baseSender,frameId:1},{...baseSender,tab:{id:1,incognito:true}}]){
+      const res=await invoke(relayMsg,badSender);
+      assert.equal(res.reply.ok,false);assert.equal(res.reply.error.code,'E_SENDER');
+    }
+    for(const badMsg of [
+      {...relayMsg,targetExtensionId:'d'.repeat(32)},
+      {...relayMsg,requestId:'not-a-uuid'},
+      {...relayMsg,extra:true}
+    ]){
+      const res=await invoke(badMsg,baseSender);
+      assert.equal(res.reply.ok,false);assert.equal(res.reply.error.code,'E_INTENT_FIELDS');
+    }
+  }finally{
+    cleanup();
+    globalThis.fetch=prevFetch;
+  }
+});
+test('development site and channel build natively for any private IPv4 HTTP origin without LAN catalog or companion ZIP',()=>{
+  const origin='http://192.168.28.244:43136';
+  const packaged=resolvePackagedMarketChannel({mode:'development',source,env:{OPENDESK_MARKET_DEV_ORIGIN:origin}});
+  assert.equal(packaged.origin,origin);
+  assert.equal(packaged.discovery,'runtime-v1');
+  assert.equal(packaged.extensionId,null);
+  assert.equal(packaged.lanReleases,undefined);
+  assert.deepEqual(resolvePackagedMarketChannel({mode:'production',source,env:{OPENDESK_MARKET_DEV_ORIGIN:origin}}),
+    resolvePackagedMarketChannel({mode:'production',source,env:{}}));
+  for(const invalid of ['http://192.168.28.244','http://192.168.28.244:43134/','http://172.32.0.1:43134','http://example.com:43134','https://192.168.28.244:43134'])
+    assert.throws(()=>resolveMarketChannel({mode:'development',source,env:{OPENDESK_MARKET_DEV_ORIGIN:invalid}}));
 });
 test('R5 validates browser sender, live top document and exact port before any handoff mutation',async()=>{
   const h=harness();await validateMarketSender(h.api,h.sender,channel);
@@ -350,8 +438,6 @@ test('R5 fixed reading kit retains its reviewed versions independently of newer 
     {id:'opendesk/reading-toc',version:'1.0.10'},
     {id:'opendesk/web-markdown-clipper',version:'1.0.1'},
     {id:'opendesk/quick-notes',version:'1.1.9'}]);
-  for(const member of current.members)assert(fixtures.catalog.apps.some(row=>
-    row.id===member.id&&row.version===member.version),'current collection must use actual official releases: '+member.id+'@'+member.version);
   const snapshots=await loadMarketSnapshots();
   const archived=mergeMarketReleases(snapshots,fixtures.catalog,OFFICIAL_COLLECTIONS);
   const historic=snapshots.find(row=>row.catalog.apps.some(app=>app.id==='opendesk/reading-toc'&&app.version==='1.0.10'));
@@ -368,8 +454,15 @@ test('R5 fixed reading kit retains its reviewed versions independently of newer 
     row.collections.some(collection=>collection.id==='reading-kit'&&collection.revision===10));
   assert(publication,'current collection must have an official-builder snapshot');
   assert.deepEqual(publication.collections,OFFICIAL_COLLECTIONS);
-  assert.deepEqual(publication.catalog,fixtures.catalog);
-  assert.equal(publication.source.identity,'sha256:'+createHash('sha256').update(JSON.stringify(fixtures.catalog)).digest('hex'));
+  // Revision 10 pins the catalog at publication. Individual tools can advance.
+  assert.equal(publication.source.identity,'sha256:4fc6c8df69321c9bf9b5812c3e3a25d9a6770b54efdd998b97b196a657cf6926');
+  assert.equal(publication.source.identity,'sha256:'+createHash('sha256').update(JSON.stringify(publication.catalog)).digest('hex'));
+  for(const member of current.members){
+    const matches=row=>row.id===member.id&&row.version===member.version;
+    const pinned=publication.catalog.apps.find(matches);
+    assert(pinned,'collection must pin a published release: '+member.id+'@'+member.version);
+    assert.deepEqual(archived.releases.find(matches),pinned);
+  }
   assert.deepEqual(kits.find(row=>row.revision===5).members,[
     {id:'opendesk/reading-toc',version:'1.0.4'},
     {id:'opendesk/web-markdown-clipper',version:'1.0.1'},
@@ -404,11 +497,20 @@ test('R5 independent website build is reproducible, self-contained and replaces 
   const tmp=await mkdtemp(join(tmpdir(),'opendesk-r5-site-test-')),dest=join(tmp,'site');
   try{
     const env={OPENDESK_MARKET_SITE_OUTPUT:dest,OPENDESK_MARKET_BUILD_MODE:'development'};
-    const first=await buildMarketSite({env});await writeFile(join(dest,'stale-file.txt'),'old');
-    await assert.rejects(buildMarketSite({env}),/Untracked previous market output/);
+    const project=join(tmp,'site-only');
+    await mkdir(project);
+    await writeFile(join(project,'tool.config.json'),JSON.stringify({id:'market-site-only',version:'1.0.0',
+      title:'Site-only app',description:'A portable package distributed only by the market site.',capabilities:[],
+      files:{html:'index.html',css:'style.css',js:'main.js'}}));
+    await writeFile(join(project,'index.html'),'<main>Site-only app</main>');
+    await writeFile(join(project,'style.css'),'');
+    await writeFile(join(project,'main.js'),'void 0;');
+    const options={env,projects:[project]};
+    const first=await buildMarketSite(options);await writeFile(join(dest,'stale-file.txt'),'old');
+    await assert.rejects(buildMarketSite(options),/Untracked previous market output/);
     assert.equal(await readFile(join(dest,'stale-file.txt'),'utf8'),'old','unknown output is retained for its owner');
     await rm(join(dest,'stale-file.txt'));
-    const second=await buildMarketSite({env});assert.equal(first.buildId,second.buildId);
+    const second=await buildMarketSite(options);assert.equal(first.buildId,second.buildId);
     await assert.rejects(access(join(dest,'stale-file.txt')));
     for(const route of ['index.html','apps/opendesk/markdown-workbench/versions/1.0.1/index.html','collections/reading-kit/revisions/1/index.html','how-to-install/index.html','404.html'])
       assert.match(await readFile(join(dest,route),'utf8'),/<title>[^<]+<\/title>/);
@@ -419,22 +521,42 @@ test('R5 independent website build is reproducible, self-contained and replaces 
     assert.match(help,/扩展 → 更多 → 导入扩展…/);
     const catalog=JSON.parse(await readFile(join(dest,'catalog.json'),'utf8'));
     assert(catalog.downloads.length>0,'the market distributes fixed packages independently of the host build');
+    const markdownRelease=catalog.downloads.find(row=>row.marketId==='opendesk/markdown-workbench'&&row.version==='1.0.8');
+    const siteOnlyRelease=catalog.downloads.find(row=>row.marketId==='opendesk/market-site-only');
+    const cookieRelease=catalog.downloads.find(row=>row.marketId==='opendesk/cookie-editor'&&
+      catalog.recommended.some(app=>app.id===row.marketId&&app.version===row.version));
+    assert(markdownRelease&&siteOnlyRelease&&cookieRelease);
     for(const release of catalog.downloads){
       const path=release.packagePath.slice(1),bytes=await readFile(join(dest,path));
       assert.equal(bytes.length,release.bytes);
       assert.equal(createHash('sha256').update(bytes).digest('hex'),release.sha256);
       assert(manifest.files.some(row=>row.path===path&&row.sha256===release.sha256));
       const filename=release.marketId.split('/').at(-1)+'-'+release.version+'.opendesk-tool.json';
-      for(const prefix of ['apps','install']){
-        const html=await readFile(join(dest,prefix,release.marketId,'versions',release.version,'index.html'),'utf8');
-        assert(html.includes('data-package-download href="'+release.packagePath+'" download="'+filename+'"'));
-        assert(html.includes('/how-to-install/#import-package'));
+      const fixedPath=release.marketId+'/versions/'+release.version+'/';
+      const routes=['apps/'+fixedPath,'install/'+fixedPath];
+      if(release===markdownRelease)routes.push('apps/'+release.marketId+'/');
+      for(const route of routes){
+        const html=await readFile(join(dest,route,'index.html'),'utf8');
+        const download=html.match(/<a\b[^>]*\bdata-package-download\b[^>]*>.*?<\/a>/s)?.[0];
+        assert(download?.includes('data-package-download href="'+release.packagePath+'" download="'+filename+'"'),route);
+        assert.match(download,/\saria-label="下载此版本应用包"/);
+        assert.match(download,/\shidden(?:\s|>)/);
+        assert.match(download,/<svg\b/);
+        assert.match(html,/<a\b[^>]*\bhref="\/how-to-install\/#import-package"/);
+        assert.match(html,/<button\b[^>]*\bid="open-review"/);
+        assert.doesNotMatch(html,/id="version-select"|版本记录/);
+        if(release===markdownRelease){
+          const automatic=html.match(/<a\b[^>]*\bdata-quick-install\b[^>]*>自动安装<\/a>/)?.[0];
+          assert(automatic?.includes('data-quick-install href="/apps/'+fixedPath+'?install=1"'),route);
+        }else if(release===siteOnlyRelease||release===cookieRelease||release.marketId===markdownRelease.marketId){
+          assert.doesNotMatch(html,/<a\b[^>]*\bdata-quick-install\b/);
+        }
       }
     }
     for(const {id,version} of catalog.unavailableReleases){
       for(const prefix of ['apps','install']){
         const html=await readFile(join(dest,prefix,id,'versions',version,'index.html'),'utf8');
-        assert.doesNotMatch(html,/data-package-download|id="open-review"/);
+        assert.doesNotMatch(html,/data-package-download|id="open-review"|<a\b[^>]*\bdata-quick-install\b/);
         assert.match(html,/此固定版本暂无可下载的应用包/);
       }
     }
@@ -442,30 +564,27 @@ test('R5 independent website build is reproducible, self-contained and replaces 
   }finally{await rm(tmp,{recursive:true,force:true});}
 });
 
-test('LAN help publishes only a companion ZIP with matching release pins',async()=>{
+test('development market declares only opendesk and rejects the retired LAN companion build option',async()=>{
   const tmp=await mkdtemp(join(tmpdir(),'opendesk-lan-companion-'));
   try{
-    const origin='http://192.168.1.10:43136',versioned=(await officialFixtures()).catalog.apps[0];
-    const key=Buffer.from('LAN companion verification fixture');
-    const id=createHash('sha256').update(key).digest('hex').slice(0,32)
-      .replace(/[0-9a-f]/g,digit=>String.fromCharCode(97+parseInt(digit,16)));
-    const env={OPENDESK_MARKET_LAN_ORIGIN:origin,OPENDESK_MARKET_DEV_EXTENSION_ID:id,
-      OPENDESK_MARKET_SITE_OUTPUT:join(tmp,'site'),OPENDESK_MARKET_LAN_EXTENSION_ZIP:join(tmp,'companion.zip')};
-    const channel=resolveMarketChannel({mode:'development',env});
-    const writeArchive=async sha256=>{
-      const lanReleases={[versioned.id+'@'+versioned.version]:{bytes:versioned.bytes,sha256}};
-      await writeFile(join(tmp,'extension/marketplace/channel.json'),JSON.stringify({...channel,lanReleases}));
-      await rm(env.OPENDESK_MARKET_LAN_EXTENSION_ZIP,{force:true});
-      execFileSync('zip',['-q',env.OPENDESK_MARKET_LAN_EXTENSION_ZIP,'extension/manifest.json','extension/marketplace/channel.json'],{cwd:tmp});
-    };
-    await mkdir(join(tmp,'extension/marketplace'),{recursive:true});
-    await writeFile(join(tmp,'extension/manifest.json'),JSON.stringify({key:key.toString('base64'),externally_connectable:{matches:[origin+'/*']}}));
-    await writeArchive(versioned.sha256);
-    const {buildId,output}=await buildMarketSite({env});
-    assert.match(await readFile(join(output,'how-to-install/index.html'),'utf8'),/href="\/downloads\/GrayDove-LAN-Quick-43136\.zip" download/);
-    await writeArchive('0'.repeat(64));
-    await assert.rejects(buildMarketSite({env}),/stale LAN release pin/);
-    assert.equal(JSON.parse(await readFile(join(output,'site-build.json'),'utf8')).buildId,buildId);
+    const origin='http://192.168.1.10:43136';
+    const env={OPENDESK_MARKET_BUILD_MODE:'development',OPENDESK_MARKET_DEV_ORIGIN:origin,
+      OPENDESK_MARKET_SITE_OUTPUT:join(tmp,'site')};
+    await assert.rejects(buildMarketSite({env:{...env,OPENDESK_MARKET_LAN_EXTENSION_ZIP:'legacy.zip'}}),
+      /OPENDESK_MARKET_LAN_EXTENSION_ZIP is retired/);
+    const {output,extensionId}=await buildMarketSite({env});
+    assert.equal(extensionId,null);
+    const channelJson=JSON.parse(await readFile(join(output,'channel.json'),'utf8'));
+    assert.equal(channelJson.discovery,'runtime-v1');
+    assert.equal(channelJson.extensionId,null);
+    assert.equal(channelJson.legacyExtensionId,undefined);
+    const helpHtml=await readFile(join(output,'how-to-install/index.html'),'utf8');
+    assert.match(helpHtml,/meta\[name="opendesk"\]/);
+    assert.match(helpHtml,/meta\[name="opendesk-id"\]/);
+    assert.doesNotMatch(helpHtml,/GrayDove-LAN-Quick/);
+    const detailHtml=await readFile(join(output,'apps/opendesk/markdown-workbench/versions/1.0.8/index.html'),'utf8');
+    assert.match(detailHtml,/<meta name="opendesk" content="opendesk\.market\.intent\.v1">/);
+    assert.doesNotMatch(detailHtml,/opendesk-id|name="opendesk-market(?:-receiver)?"|data-lan-recovery|GrayDove-LAN-Quick/);
   }finally{await rm(tmp,{recursive:true,force:true});}
 });
 

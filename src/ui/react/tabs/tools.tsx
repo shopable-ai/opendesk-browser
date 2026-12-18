@@ -131,16 +131,26 @@ export function ExtensionRows({rows,busy,pendingKey,togglingKeys=[],menuKey,onOp
 
 function RowWebRecovery({feature,row,title,t,onWebFeatures}){
   const description=React.useId();
+  const label=feature.label+' · '+title;
+  const actionProps={
+    id:description+(feature.configure?'-configure':'-action'),
+    'aria-describedby':description,
+    'data-extension-key':row.key,
+    'data-extension-action':'web-feature-recovery',
+    'aria-disabled':feature.busy||undefined
+  };
   return <div className="ec-row-web-recovery">
     <p id={description} role="status">{feature.checking?t('companionChecking'):feature.result||feature.description}</p>
-    <Button id={description+'-action'} variant="link" aria-describedby={description}
-      data-extension-key={row.key} data-extension-action="web-feature-recovery"
-      aria-label={feature.label+' · '+title} aria-disabled={feature.busy||undefined}
-      onClick={event=>{
-        if(feature.busy)return;
-        if(feature.configure)onWebFeatures(event);
-        else feature.onCheck(event.nativeEvent,event.currentTarget);
-      }}>{feature.label}</Button>
+    {feature.configure?<IconButton {...actionProps} label={label} onClick={event=>{
+      if(!feature.busy)onWebFeatures(event);
+    }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15.4 21 16l-2 3.5-1.8-1A8 8 0 0 1 14 20l-.4 2h-3.2L10 20a8 8 0 0 1-3.2-1.5l-1.8 1L3 16l1.6-.6a8 8 0 0 1 0-3.5L3 11.2l2-3.5 1.8 1A8 8 0 0 1 10 7.2l.4-2h3.2l.4 2a8 8 0 0 1 3.2 1.5l1.8-1 2 3.5-1.6.7a8 8 0 0 1 0 3.5Z"/>
+      </svg>
+    </IconButton>:<Button {...actionProps} variant="link" aria-label={label} onClick={event=>{
+      if(!feature.busy)feature.onCheck(event.nativeEvent,event.currentTarget);
+    }}>{feature.label}</Button>}
   </div>;
 }
 

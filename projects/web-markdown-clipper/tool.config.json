@@ -1,7 +1,7 @@
 {
   "format": "opendesk.sidebar-tool.v2",
   "id": "web-markdown-clipper",
-  "version": "1.2.30",
+ "version": "1.2.32",
   "title": "网页剪藏",
   "description": "网页全文、ChatGPT 对话与选区摘录；我的摘录支持长期本地保存、搜索、全文阅读和 Markdown 备份。",
   "capabilities": [

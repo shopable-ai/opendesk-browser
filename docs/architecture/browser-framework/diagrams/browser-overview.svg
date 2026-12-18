@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="612" viewBox="0 0 1000 612" role="img" aria-labelledby="title desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="title">OpenDesk Browser 框架全景</title>
+  <desc id="desc">三类开发项目独立运行。已有网站也能按约定接入。侧栏和后台按职责检查权限，只有部分功能使用本机服务。</desc>
+  <rect x="0" y="0" width="1000" height="612" rx="0" fill="#FFFFFF"/>
+  <text x="28" y="45" text-anchor="start" font-size="30" font-weight="700" fill="#132C43">OpenDesk Browser</text>
+  <text x="970" y="44" text-anchor="end" font-size="19" font-weight="500" fill="#496076">Chrome MV3 扩展</text>
+  <path d="M28 64 L972 64" fill="none" stroke="#C5D2DB" stroke-width="1"/>
+  <text x="37" y="99" text-anchor="start" font-size="18" font-weight="600" fill="#486176">开发项目</text>
+  <text x="322" y="99" text-anchor="start" font-size="18" font-weight="600" fill="#486176">代码在哪里运行</text>
+  <text x="668" y="99" text-anchor="start" font-size="18" font-weight="600" fill="#486176">如何完成操作</text>
+  <!-- Controller -->
+  <rect x="28" y="115" width="944" height="76" rx="10" fill="#EDF4FF"/>
+  <rect x="28" y="128" width="5" height="50" rx="2" fill="#1E50A1"/>
+  <text x="48" y="146" text-anchor="start" font-size="22" font-weight="700" fill="#1E50A1">Controller</text>
+  <text x="48" y="173" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">自动化任务</text>
+  <path d="M263 153 L288 153" fill="none" stroke="#1E50A1" stroke-width="2.2"/>
+  <path d="M294 153 l-10 -5 v10 z" fill="#1E50A1"/>
+  <text x="322" y="146" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">沙箱中的 Worker</text>
+  <text x="322" y="173" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">通过 page 代理发送操作</text>
+  <path d="M609 153 L634 153" fill="none" stroke="#1E50A1" stroke-width="2.2"/>
+  <path d="M640 153 l-10 -5 v10 z" fill="#1E50A1"/>
+  <text x="668" y="146" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">宿主与浏览器驱动核验目标</text>
+  <text x="668" y="173" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">在指定文档中定位、输入、读取</text>
+  <!-- Page USER_SCRIPT -->
+  <rect x="28" y="201" width="944" height="76" rx="10" fill="#E8F7F2"/>
+  <rect x="28" y="214" width="5" height="50" rx="2" fill="#006658"/>
+  <text x="48" y="232" text-anchor="start" font-size="22" font-weight="700" fill="#006658">Page 网页脚本</text>
+  <text x="48" y="259" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">USER_SCRIPT</text>
+  <path d="M263 239 L288 239" fill="none" stroke="#006658" stroke-width="2.2"/>
+  <path d="M294 239 l-10 -5 v10 z" fill="#006658"/>
+  <text x="322" y="232" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">目标网页的隔离环境</text>
+  <text x="322" y="259" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">脚本可以访问本页 document</text>
+  <path d="M609 239 L634 239" fill="none" stroke="#006658" stroke-width="2.2"/>
+  <path d="M640 239 l-10 -5 v10 z" fill="#006658"/>
+  <text x="668" y="232" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">直接操作本页 DOM</text>
+  <text x="668" y="259" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">例如在订单页添加统计按钮</text>
+  <!-- Sidebar Tool -->
+  <rect x="28" y="287" width="944" height="76" rx="10" fill="#F4F0FC"/>
+  <rect x="28" y="300" width="5" height="50" rx="2" fill="#64409A"/>
+  <text x="48" y="318" text-anchor="start" font-size="22" font-weight="700" fill="#64409A">Sidebar Tool</text>
+  <text x="48" y="345" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">可安装的侧栏工具</text>
+  <path d="M263 325 L288 325" fill="none" stroke="#64409A" stroke-width="2.2"/>
+  <path d="M294 325 l-10 -5 v10 z" fill="#64409A"/>
+  <text x="322" y="318" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">工具自己的沙箱 iframe</text>
+  <text x="322" y="345" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">通过 OpenDeskTool 发出请求</text>
+  <path d="M609 325 L634 325" fill="none" stroke="#64409A" stroke-width="2.2"/>
+  <path d="M640 325 l-10 -5 v10 z" fill="#64409A"/>
+  <text x="668" y="318" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">可信侧栏校验工具授权</text>
+  <text x="668" y="345" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">按授予的能力调用浏览器服务</text>
+  <text x="37" y="398" text-anchor="start" font-size="18" font-weight="600" fill="#486176">已有网站接入</text>
+  <!-- 网页集成 -->
+  <rect x="28" y="412" width="944" height="76" rx="10" fill="#FFF4E8"/>
+  <rect x="28" y="425" width="5" height="50" rx="2" fill="#8C4814"/>
+  <text x="48" y="443" text-anchor="start" font-size="22" font-weight="700" fill="#8C4814">网页集成</text>
+  <text x="48" y="470" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">例如发起 Cookie 导入</text>
+  <path d="M263 450 L288 450" fill="none" stroke="#8C4814" stroke-width="2.2"/>
+  <path d="M294 450 l-10 -5 v10 z" fill="#8C4814"/>
+  <text x="322" y="443" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">网站与扩展共享页面 DOM</text>
+  <text x="322" y="470" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">MAIN 与 ISOLATED 分开执行</text>
+  <path d="M609 450 L634 450" fill="none" stroke="#8C4814" stroke-width="2.2"/>
+  <path d="M640 450 l-10 -5 v10 z" fill="#8C4814"/>
+  <text x="668" y="443" text-anchor="start" font-size="21" font-weight="600" fill="#132C43">扩展只处理约定的请求</text>
+  <text x="668" y="470" text-anchor="start" font-size="17" font-weight="400" fill="#384E63">Cookie 写入还须在侧栏确认</text>
+  <rect x="28" y="508" width="944" height="88" rx="10" fill="#142E45"/>
+  <text x="48" y="542" text-anchor="start" font-size="20" font-weight="600" fill="#FFFFFF">可信侧栏</text>
+  <text x="48" y="572" text-anchor="start" font-size="17" font-weight="400" fill="#D6E5F3">用户交互、审阅与任务宿主</text>
+  <text x="361" y="542" text-anchor="start" font-size="20" font-weight="600" fill="#FFFFFF">后台 Service Worker</text>
+  <text x="361" y="572" text-anchor="start" font-size="17" font-weight="400" fill="#D6E5F3">处理事件、路由和后台服务</text>
+  <text x="682" y="542" text-anchor="start" font-size="20" font-weight="600" fill="#FFFFFF">可选的本机连接</text>
+  <text x="682" y="572" text-anchor="start" font-size="17" font-weight="400" fill="#D6E5F3">经 Native Messaging 接入</text>
+  <path d="M336 528 L336 576" fill="none" stroke="#557086" stroke-width="1"/>
+  <path d="M657 528 L657 576" fill="none" stroke="#557086" stroke-width="1"/>
+</svg>

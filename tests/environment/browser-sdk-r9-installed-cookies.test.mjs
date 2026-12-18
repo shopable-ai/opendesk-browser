@@ -202,6 +202,37 @@ test('setMany fences revocation after an effect and preserves prior successes',a
   assert.equal(result.stopped,true);assert.equal(writes,2);
 });
 
+test('trusted HTTPS import verifies hidden non-Secure rows and skips a matching existing slot',async()=>{
+  const f=fixture(),getAll=f.api.cookies.getAll;
+  f.api.cookies.getAll=(details,callback)=>getAll(details,rows=>callback(rows.filter(row=>row.secure)));
+  const scope=f.grant({useHttpsCookieLookup:true});
+  const args={skipConflicts:true,cookies:[{name:'synthetic',value:'first',path:'/account',ifAbsent:true}]};
+  const written=await f.run('setMany',args,scope);
+  assert.deepEqual(written,{saved:1,verified:1,results:[{index:0,saved:true,verified:true}]});
+  args.cookies[0].value='replacement';
+  const skipped=await f.run('setMany',args,scope);
+  assert.deepEqual(skipped,{saved:0,verified:0,results:[
+    {index:0,saved:false,verified:false,skipped:true,code:'E_COOKIE_CONFLICT'}]});
+  assert.deepEqual(f.state.records.filter(row=>row.name==='synthetic').map(row=>row.value),['first']);
+  assert.equal(f.state.native.filter(method=>method==='set').length,1);
+});
+
+test('trusted HTTPS import cannot verify a shorter Path returned by the URL lookup',async()=>{
+  const f=fixture(),set=f.api.cookies.set;
+  f.api.cookies.getAll=(_details,cb)=>cb([]);
+  f.api.cookies.set=(details,cb)=>set(details,row=>{
+    f.state.records=f.state.records.filter(record=>record!==row);
+    cb(row);
+  });
+  f.state.records.push({name:'synthetic',value:'fixture',path:'/',domain:'shop.example.test',
+    storeId:'0',hostOnly:true,secure:false,httpOnly:false,session:true,sameSite:'unspecified'});
+  const receipt=await f.run('setMany',{cookies:[{name:'synthetic',value:'fixture',path:'/account'}]},
+    f.grant({useHttpsCookieLookup:true}));
+  assert.equal(receipt.verified,0);
+  assert.equal(receipt.results[0].code,'E_OUTCOME_UNKNOWN');
+  assert.equal(f.state.native.filter(method=>method==='set').length,1);
+});
+
 test('setMany accepts the 50-row bound and stops immediately on an exact readback mismatch',async()=>{
   const f=fixture(),cookies=Array.from({length:50},(_,i)=>({name:'row'+i,value:'PRIVATE',path:'/child'}));
   assert.equal((await f.run('setMany',{cookies})).verified,50);

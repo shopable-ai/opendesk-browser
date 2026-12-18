@@ -457,6 +457,57 @@ test('canonical empty contenteditable paragraphs are empty without trimming real
   assert.equal(site.inspect().draft,'text\n');
 });
 
+test('ChatGPT Work placeholder is empty while real drafts and rich content still block the queue',()=>{
+  const dom=new JSDOM(`<form data-thread-find-composer>
+    <div role="textbox" contenteditable="true" data-composer-markdown><p data-empty-paragraph data-placeholder><span data-cumberbatch inert aria-hidden="true" contenteditable="false"><span>Native placeholder</span></span><img class="ProseMirror-separator" alt=""><br class="ProseMirror-trailingBreak"></p></div>
+    <button aria-label="开始语音" data-composer-voice-start></button>
+  </form>`,{url:'https://chatgpt.com/c/12345678'});
+  const {window:win}=dom,{document:doc}=win;
+  win.HTMLElement.prototype.getClientRects=()=>[{}];
+  const editor=doc.querySelector('[data-composer-markdown]');
+  Object.defineProperty(editor,'isContentEditable',{value:true});
+  const site=createChatGPTSite({doc,win});
+  const paragraph=editor.firstElementChild,decoration=paragraph.firstElementChild;
+  const empty=site.inspect();
+  assert.equal(empty.draft,'');
+  assert.equal(empty.rich,false);
+  assert.equal(empty.anchorButton,doc.querySelector('button'));
+
+  const space=doc.createTextNode(' ');
+  paragraph.prepend(space);
+  assert.equal(site.inspect().draft,' ');
+  space.data='  actual draft  ';
+  assert.equal(site.inspect().draft,'  actual draft  ');
+  space.remove();
+
+  const separator=decoration.nextElementSibling;
+  separator.src='blob:https://chatgpt.com/real-attachment';
+  assert.equal(site.inspect().rich,true);
+  separator.removeAttribute('src');
+  separator.dataset.attachmentId='real-attachment';
+  assert.equal(site.inspect().rich,true);
+  delete separator.dataset.attachmentId;
+  const attachment=doc.createElement('img');
+  paragraph.append(attachment);
+  assert.equal(site.inspect().rich,true);
+  assert.equal(site.prepare('queued',site.inspect()).ok,false);
+  attachment.remove();
+  const file=doc.createElement('div');
+  file.dataset.fileId='actual-file';
+  editor.after(file);
+  assert.equal(site.inspect().rich,true);
+  file.remove();
+
+  const otherDecoration=decoration.cloneNode(true);
+  paragraph.append(otherDecoration);
+  assert.equal(site.inspect().rich,true,'ambiguous placeholder markers must leave the rich-content guard active');
+  otherDecoration.remove();
+  paragraph.removeAttribute('data-empty-paragraph');
+  assert.equal(site.inspect().rich,true,'outside a marked empty paragraph the image is protected');
+  assert.equal(site.inspect().draft,'Native placeholder');
+  win.close();
+});
+
 test('contenteditable block boundaries do not duplicate blank lines from layout',()=>{
   const {site,editor}=fixture();
   Object.defineProperty(editor,'value',{value:undefined});editor.isContentEditable=true;

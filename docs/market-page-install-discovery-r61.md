@@ -1,21 +1,21 @@
 # OpenDesk Browser R6.1 — 网页发现安装入口
 
-本文件是网页发现合同和用户操作说明，不是新的安装协议或远程包仓库。只允许在 **main** 的真实正式业务源码中实施；外部网站永远不能批准应用权限。
+本文件记录 R6.1 的侧边栏主动发现设计。日常网页快装、运行时 Meta 和当前源码路径见 [OpenDesk 应用市场网页直装](product/app-market-web-install.zh-CN.md)。应用权限由扩展内的审阅流程确认。
 
 ## 一、开发用户路径
 
-1. 按现有 R5 开发通道构建扩展与网站，以真正生成的 `dist/app-market-public/catalog.json` 核对 Markdown 工作台发行版本和包摘要（核查时 `examples/sidebar-tools/markdown-workbench/tool.config.json` 与正式 JSON 包已升级至 `1.0.6`；实际仍以本次构建的官方发行 Catalog、真实摘要为准，不能固定使用这份文档中的旧快照）。
+1. 按当前开发通道构建扩展与网站，从本次生成的 `catalog.json` 核对 Markdown 工作台版本和包摘要。正式源码和配置位于 [projects/markdown-workbench](../projects/markdown-workbench/)。
 2. 打开 `http://127.0.0.1:43132/`，首页真实官方卡片有「安装到 OpenDesk」按钮。点击后，网页以已有 `opendesk.market.intent.v1` 的 `OPEN_INSTALL_REVIEW` 请求固定 `marketId + version`。
 3. OpenDesk 在已有后台路径校验受控 origin、tab/document/sender；在 `ui/marketplace.html?intent=...` 打开可信审阅。**网页“已打开审阅”不表示安装成功**。
 4. 用户在扩展可信页核对固定发行和所需能力、确认安装。**真正安装仍由 `installReviewedSidebarTool` 和原有 Installed Authority 负责**；然后从「扩展」中心看到已安装工具，打开 Markdown 工作台编辑/预览，复制或下载。
 5. 取消审阅或连接失败时不会偷偷安装；重复点击在 30 分钟有效期内保留同一固定应用的交接身份；超过 TTL 的长期开启页面会生成新请求 ID，未决原事务仍由 R5 恢复机制保护，不创建第二套 installer。
 
-## 二、唯一网页发现声明 v1
+## 二、侧边栏主动发现声明 v1
 
 发现合同：`opendesk.market.discovery.v1`。当前只支持顶层 HTML 的**一条** link 声明：
 
 ```html
-<link rel="opendesk-install" href="http://127.0.0.1:43132/install/opendesk/markdown-workbench/versions/1.0.6/">
+<link rel="opendesk-install" href="http://127.0.0.1:43132/install/opendesk/markdown-workbench/versions/1.0.8/">
 ```
 
 这是开发通道示例 URL，部署时必须替换为**当前正式构建通道中实际允许的 HTTPS Origin 和固定发行版本**；即使声明存在，仍以扩展内完整官方发行 Catalog 核验为准。普通网页本身不会获得 OpenDesk 外部消息特权。

@@ -7,6 +7,8 @@ import {marketReleaseBase,marketResource} from '../src/marketplace/distribution.
 import {validateMarketSubject} from '../src/marketplace/intent.js';
 import {MAX_MARKET_PACKAGE_BYTES} from '../src/marketplace/update-index.js';
 import {serializeSidebarToolPackage,validateSidebarToolPackage} from '../src/ui/sidebar-tools/package.js';
+import {isDevelopmentMarketOrigin,isProductionMarketOrigin} from '../src/marketplace/lan-origin.js';
+import {escapeHTML} from '../src/market-site/templates.mjs';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const json=bytes=>JSON.parse(bytes.toString('utf8'));
@@ -18,7 +20,8 @@ assert.ok(Boolean(values.site)!==Boolean(values.origin)&&values.package&&/^[a-f0
 if(values.origin){
   const url=new URL(values.origin);
   assert.equal(url.origin,values.origin,'Use an exact origin without a trailing slash');
-  assert.ok(url.protocol==='https:'||(url.protocol==='http:'&&url.hostname==='127.0.0.1'),'Use HTTPS or local loopback HTTP');
+  assert.ok(isProductionMarketOrigin(url)||isDevelopmentMarketOrigin(url),
+    'Use a reviewed public HTTPS or private/loopback HTTP origin with an explicit port');
 }
 
 const expected=await readFile(values.package);
@@ -61,14 +64,15 @@ async function readBuilt(path,mime,limit){
 }
 const channel=json(await readBuilt('/channel.json','application/json'));
 assert.deepEqual(channel,manifest.channel);
-if(values.origin&&channel.enabled)assert.equal(channel.origin,values.origin,'Install channel belongs to another origin');
+if(values.origin)assert.equal(manifest.origin,values.origin,'Site build targets a different deployment origin');
 const catalog=json(await readBuilt('/catalog.json','application/json'));
 assert.equal(catalog.format,'opendesk.market.public.v1');
 assert.deepEqual(catalog.recommended.filter(row=>row.id===marketId),[{id:marketId,version:current.version}]);
 
 async function checkPage(route,version,digest){
   const html=(await readBuilt(route+'index.html','text/html')).toString('utf8');
-  assert.ok(html.includes('<dt>版本</dt><dd>v'+version+'</dd>'),route+' version mismatch');
+  const subject=validateMarketSubject({kind:'app',marketId,version});
+  assert.ok(html.includes('data-subject="'+escapeHTML(JSON.stringify(subject))+'"'),route+' fixed-version subject mismatch');
   assert.ok(html.includes('<code class="digest">'+digest+'</code>'),route+' digest mismatch');
   return route;
 }

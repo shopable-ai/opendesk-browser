@@ -32,7 +32,7 @@ if(!local.clips){
   {id:'sample-03',kind:'note',title:'本周阅读整理',source:'',createdAt:older,updatedAt:older,body:'本周阅读整理\n\n查看三篇长文，整理设计笔记，保留原始来源。'},
   {id:'sample-04',kind:'clip',title:'网页剪藏的产品设计参考',source:'https://example.net/design/patterns',createdAt:older,updatedAt:older,body:'[网页剪藏的产品设计参考](https://example.net/design/patterns)\n\n简洁列表、同屏查看与可恢复的保存反馈。'},
   {id:'sample-05',kind:'clip',title:'长篇 Markdown · 28 节阅读测试',source:'https://example.com/docs/long-guide',createdAt:now,updatedAt:'2026-10-21T09:00:00.000Z',body:'# 长篇 Markdown · 阅读测试\n\n用于查看底部操作是否始终可见。\n\n'+Array.from({length:28},(_,i)=>'## 第 '+(i+1)+' 节\n\n这是第 '+(i+1)+' 节的完整正文，包含 **重点**、列表和可以继续向下滚动的段落。\n\n- 保存后可完整阅读\n- 编辑区自动增长但不推走按钮\n\n> 章节内容不会被截断。').join('\n\n')},
-  {id:'sample-06',kind:'note',title:'阅读待办',source:'',createdAt:older,updatedAt:older,body:'阅读待办\n\n验证最近四条与资料库总数的区别。'}
+  {id:'sample-06',kind:'note',title:'阅读待办',source:'',createdAt:older,updatedAt:older,body:'阅读待办\n\n验证滚动列表后仍能打开较早的摘录。'}
  ]};
  persist();
 }
@@ -201,6 +201,8 @@ globalThis.OpenDeskTool={
   if(operation==='clipNotes.setPreference'){if(!['region','conversation','article','selection','quote','link'].includes(args.mode))throw reason('E_SCHEMA','剪藏范围无效');local.lastMode=args.mode;persist();return {mode:args.mode};}
   if(operation==='storage.get'&&args.key==='markdownSource')return {value:local.markdownSource??null};
   if(operation==='storage.set'&&args.key==='markdownSource'){local.markdownSource=args.value;persist();return {saved:true};}
+  if(operation==='storage.get'&&args.key==='notesDensity')return {value:local.notesDensity??null};
+  if(operation==='storage.set'&&args.key==='notesDensity'){local.notesDensity=args.value;persist();return {saved:true};}
   if(operation==='clip.region.cancel'){
     const cancelled=pendingRegion?.id===args.pickId;
     if(cancelled)pendingRegion.cancel('演示：已取消区域点选');

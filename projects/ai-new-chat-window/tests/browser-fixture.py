@@ -40,12 +40,29 @@ with sync_playwright() as pw:
     expect(page.locator('#draft')).to_have_value('preserved synthetic draft'); assert page.url=='about:blank'
     page.locator('#project-only').hover(); button('#project-only').click(); assert calls()==[expected('6'),expected('4')],calls()
     top=page.locator('#global-new + '+ordinary+' button')
-    expect(top).to_have_attribute('aria-label',english['chatTab'])
-    expect(top).to_have_attribute('title',english['chatTab'])
+    expect(top).to_have_attribute('aria-label',english['chatWindow'])
+    expect(top).to_have_attribute('title',english['chatWindow'])
     top.click()
-    assert calls()[-1]==['https://chatgpt.com/','_blank','noopener,noreferrer']
+    assert calls()[-1]==['https://chatgpt.com/','_blank','noopener,noreferrer,popup=yes,width=1240,height=860']
     assert len(calls())==3
     print('PASS real trusted mouse clicks / double click, correct two synthetic projects, ordinary, source fixture draft and URL')
+    create='#project-header button[data-app-action-sidebar-project-create]'
+    header_menu=page.locator('#project-header button[aria-haspopup="menu"]')
+    def assert_create_hit():
+        assert_count(create,1)
+        assert page.locator(create).evaluate('''button=>{
+            const {x,y,width,height}=button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(x+width/2,y+height/2));
+        }''')
+    page.locator('#outside').hover(); assert_create_hit(); expect(header_menu).to_be_hidden()
+    page.locator(create).click(); expect(page.get_by_role('dialog',name='Create project')).to_be_visible()
+    assert len(calls())==3
+    page.get_by_role('button',name='Close',exact=True).click()
+    page.locator('#outside').click()
+    page.locator('#project-header').evaluate('header=>header.replaceChildren(...header.cloneNode(true).children)')
+    assert_create_hit(); expect(header_menu).to_be_hidden()
+    page.locator('#project-header').hover(); expect(header_menu).to_be_visible(); assert_create_hit()
+    print('PASS original project create action visible at rest and after re-render, opens native fixture dialog, menu on hover')
     page.locator('#project-row').hover(); page.locator('#native-plus').click(); page.locator('#menu').click()
     assert page.evaluate('window.__fixture.native')==1; assert page.evaluate('window.__fixture.menu')==1
     page.locator('#global-new').click(); assert page.evaluate('window.__fixture.native')==2
@@ -102,6 +119,15 @@ with sync_playwright() as pw:
     expect(page.locator('#draft')).to_have_value('preserved synthetic draft')
     new_page.close()
     print('PASS real Chromium new-page event / one independent blank page / no opener; synthetic destination substitute')
+    source_window=page.context.new_cdp_session(page).send('Browser.getWindowForTarget')['windowId']
+    with page.context.expect_page(timeout=5000) as pop:
+        top.click()
+    new_window=pop.value
+    new_window.wait_for_load_state()
+    assert page.context.new_cdp_session(new_window).send('Browser.getWindowForTarget')['windowId']!=source_window
+    assert new_window.evaluate('window.opener===null') and page.url=='about:blank'
+    new_window.close()
+    print('PASS top shortcut opens a different Chromium window / source document preserved')
     # A native main action that changes before its companion click is not a new-chat entry.
     page.evaluate("()=>{const state=window.__fixture;state.fakeWindow.location.href='https://chatgpt.com/g/g-p-6abf8a999a548191919851197b47446f/project';const main=document.createElement('main');main.id='project-main';main.innerHTML='<button aria-label=\"New chat\">New chat</button>';document.body.append(main);state.mount.refresh();main.addEventListener('pointerdown',()=>{const native=main.querySelector('button');native.setAttribute('aria-label','Other action');native.textContent='Other action'},{once:true})}")
     page.evaluate('()=>{window.__fixture.fakeWindow.open=(...args)=>{window.__fixture.calls.push(args);return null}}')

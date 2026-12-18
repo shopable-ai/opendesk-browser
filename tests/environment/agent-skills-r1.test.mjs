@@ -10,6 +10,7 @@ const skillsRoot=path.join(root,'.agents/skills');
 const file=relative=>path.join(root,relative);
 const read=relative=>readFile(file(relative),'utf8');
 const CANONICAL_SKILLS=[
+  'opendesk-browser-release',
   'opendesk-extension-runtime','opendesk-extension-ui','opendesk-marketplace-release-candidate','opendesk-program-publish',
   'opendesk-script-authoring','opendesk-sidebar-tool-dev',
   'opendesk-sidebar-tool-package','opendesk-trusted-sidebar-feature',
@@ -148,6 +149,7 @@ test('R4 common user requests map to one principal Skill each',async()=>{
   const index=await read('.agents/skills/README.md');
   for(const [phrase,slug] of [
     ['在扩展里开发一个小应用','opendesk-sidebar-tool-dev'],
+    ['更新扩展版本并打包','opendesk-browser-release'],
     ['构建并核对网页市场发行候选','opendesk-marketplace-release-candidate'],
     ['编译 Cookie Editor 并生成可导入 JSON','opendesk-sidebar-tool-package'],
     ['为网页安装一个增强脚本','opendesk-program-publish'],

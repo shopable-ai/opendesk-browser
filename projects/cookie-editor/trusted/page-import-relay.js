@@ -12,22 +12,56 @@ const TTL_MS=30000;
 const RESULT_TTL_MS=180000;
 const DISCOVER='opendesk.cookie-import.discover.v1';
 const RECEIVER='opendesk.cookie-import.receiver.v1';
+const ACTIONS='opendesk.cookie-import.actions.v1';
 const READY='opendesk.cookie-import.ready.v1';
 const STATUS='opendesk.cookie-import.status.v1';
-const ATTRIBUTE='data-opendesk-cookie-import';
+const IMPORT_ATTRIBUTES={
+  open:'data-opendesk-cookie-import',
+  panel:'data-opendesk-cookie-import-panel',
+  direct:'data-opendesk-cookie-import-direct'
+};
+const IMPORT_BUTTONS=Object.values(IMPORT_ATTRIBUTES).map(attribute=>'button['+attribute+']').join(',');
 const REQUEST_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DOCUMENT_ID=/^(?:(?!0{32}$)[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
 
-// This stored preference selects UI only. The worker still verifies the
-// installation, live document and native write authority before an import.
+// Chrome host permissions cover all ports, unlike exact-Origin preferences.
+export function cookiePageImportPermissionRemoved(origin,removed){
+  if(removed.permissions?.includes('cookies'))return true;
+  const url=cookiePageImportUrl(origin);
+  if(!url)return false;
+  return (removed.origins??[]).some(pattern=>{
+    if(pattern==='<all_urls>')return true;
+    const match=/^(\*|https?):\/\/([^/]+)\//.exec(pattern);
+    const host=match?.[2].toLowerCase().match(/^(\[[^\]]+\]|[^:]+)(?::(?:\*|[0-9]+))?$/)?.[1];
+    return Boolean(host&&(match[1]==='*'||match[1]+':'===url.protocol)&&
+      (host==='*'||host===url.hostname||host.startsWith('*.')&&
+        (url.hostname===host.slice(2)||url.hostname.endsWith('.'+host.slice(2)))));
+  });
+}
+
+// Exact-Origin overrides take precedence over the default for a write grant.
+// A stale explicit preference falls back to confirmation.
+export function cookiePageImportPreference(record,origin,binding){
+  if(!record||!binding||cookiePageImportUrl(origin)?.origin!==origin)return null;
+  const policy=record.cookiePageImportOrigins?.[origin];
+  if(!policy){
+    if(cookiePageImportPermissionRemoved(origin,{origins:record.cookiePageImportDefaultBlocks}))return null;
+    return {mode:'background',revision:'default:'+binding[2]};
+  }
+  return typeof policy.revision==='string'&&/^[0-9a-f-]{36}$/i.test(policy.revision)&&
+    (policy.mode===undefined||policy.mode==='panel'||policy.mode==='background')&&
+    policy.enableEpoch===String(record.installEpoch??'initial-install')&&
+    Array.isArray(policy.binding)&&policy.binding.length===3&&
+    JSON.stringify(policy.binding)===JSON.stringify(binding)?policy:null;
+}
+
+// Stored state selects the route. The worker verifies the installation,
+// live document and native write authority before admitting any write.
 export function cookiePageImportBackgroundRoute(record,origin){
-  const policy=record?.cookiePageImportOrigins?.[origin];
-  if(policy?.mode!=='background'||policy.enableEpoch!==String(record.installEpoch??'initial-install'))return false;
-  const allSites=record.cookieAllSites?.write===true;
-  const grant=allSites?record.cookieAllSites:record.cookieSites?.[origin];
-  return Boolean(grant?.write===true&&grant.storeId&&grant.grantEpoch&&
-    Array.isArray(policy.binding)&&policy.binding.length===3&&policy.binding[0]===allSites&&
-    policy.binding[1]===grant.storeId&&policy.binding[2]===grant.grantEpoch);
+  const allSites=record?.cookieAllSites?.write===true;
+  const grant=allSites?record.cookieAllSites:record?.cookieSites?.[origin];
+  if(grant?.write!==true||!grant.storeId||!grant.grantEpoch)return false;
+  return cookiePageImportPreference(record,origin,[allSites,grant.storeId,grant.grantEpoch])?.mode==='background';
 }
 
 export function cookiePageImportUrl(value){
@@ -157,18 +191,22 @@ export function installCookiePageImportRelay(page,runtime,watchMode){
     if(marked()&&runtime.id&&cookiePageImportUrl(page.location.href)){
       if(background===null&&!routeQuery)refreshMode();
       page.dispatchEvent(new page.CustomEvent(RECEIVER,{detail:COOKIE_PAGE_IMPORT_PROTOCOL}));
+      page.dispatchEvent(new page.CustomEvent(ACTIONS));
       if(watchMode&&background!==null)page.dispatchEvent(new page.CustomEvent(READY));
     }
   }
   function onClick(event){
     if(event.isTrusted!==true)return;
-    const button=event.target?.closest?.('button[data-opendesk-cookie-import]');
+    const button=event.target?.closest?.(IMPORT_BUTTONS);
     if(!(button instanceof page.HTMLButtonElement)||button.getAttribute('type')?.toLowerCase()!=='button'||
        button.matches(':disabled')||button.getRootNode()!==document||!marked())return;
     const expectedUrl=page.location.href;
     if(!cookiePageImportUrl(expectedUrl)||!runtime.id){status(button,'unavailable');return;}
     if(current()){status(button,'busy');return;}
-    const id=button.getAttribute(ATTRIBUTE);
+    const routes=Object.entries(IMPORT_ATTRIBUTES).filter(([,attribute])=>button.hasAttribute(attribute));
+    if(routes.length!==1){status(button,'invalid');return;}
+    const [route,attribute]=routes[0];
+    const id=button.getAttribute(attribute);
     const sources=id&&document.querySelectorAll('[id="'+page.CSS.escape(id)+'"]');
     const script=sources?.length===1?sources[0]:null;
     const mediaType=script?.getAttribute?.('type')?.split?.(';',1)[0]?.trim()?.toLowerCase();
@@ -185,22 +223,21 @@ export function installCookiePageImportRelay(page,runtime,watchMode){
     displayRequest=pending;
     // A cold page can still use its original click for background import.
     // Only a prepared panel route may rely on Chrome's synchronous gesture.
-    const unprepared=background===null;
-    const action=background===false?'open':'background';
-    if(unprepared&&!routeQuery)refreshMode();
+    const action=route==='open'&&background!==false?'background':route;
+    if(route==='open'&&background===null&&!routeQuery)refreshMode();
     const finish=reply=>{
       const request=current();
       if(request?.requestId!==requestId)return;
       if(reply?.ok===true){
-        if(action==='open'&&reply.background!==true&&!request.resultPending)status(button,'opened');
+        if((action==='open'||action==='panel')&&reply.background!==true&&!request.resultPending)status(button,'opened');
       }else{
         // The worker may have dispatched a write after taking this snapshot.
         // Preserve its terminal result or display deadline even if the reply drops.
         if(request.text===null)return;
         clear(requestId);
         const code=reply?.error?.code;
-        if(code==='E_MODE'&&!routeQuery)refreshMode();
-        status(button,code==='E_BUSY'?'busy':code==='E_MODE'?'loading':'unavailable');
+        if(code==='E_MODE'&&action!=='direct'&&!routeQuery)refreshMode();
+        status(button,code==='E_BUSY'?'busy':code==='E_MODE'?(action==='direct'?'direct-disabled':'loading'):'unavailable');
       }
     };
     try{
@@ -395,7 +432,9 @@ async function claimCookiePageImport(api,message,sender,{locators,live,retire,ad
     try{
       const source=await locator.sourcePromise;
       if(!live(locator))return null;
-      if(source)claimRef=await registerClaim({source,text:reply.text,
+      // Explicit confirmation uses the ordinary trusted panel gesture even
+      // when a standing policy could authorize an automatic claim.
+      if(source&&!locator.requireConfirmation)claimRef=await registerClaim({source,text:reply.text,
         caller});
       sourceGrant=source?.binding??null;
     }catch{return null;}
@@ -459,8 +498,10 @@ function handleCookiePageImportOpen({api,message,sender,respond,locators,opening
     return true;
   }
   const fail=code=>respond({ok:false,error:{code}});
-  const query=message.action==='mode',requestedBackground=message.action==='background';
-  if(!(query?Object.keys(message).length===3:exactRequest(message,requestedBackground?'background':'open','expectedUrl'))||
+  const {action}=message;
+  const query=action==='mode',requestedBackground=action==='background'||action==='direct';
+  if(!(query?Object.keys(message).length===3:['open','panel','background','direct'].includes(action)&&
+     exactRequest(message,action,'expectedUrl'))||
      !cookiePageImportUrl(message.expectedUrl)){
     fail('E_REQUEST');return true;
   }
@@ -484,7 +525,7 @@ function handleCookiePageImportOpen({api,message,sender,respond,locators,opening
   // The page's cached route can lag a Settings change. Open Chrome UI only
   // for a confirmed panel route and while the original click is still active.
   let background=requestedBackground;
-  if(!background&&readMode){
+  if(action==='open'&&readMode){
     try{
       const mode=readMode(target.origin);
       if(mode&&typeof mode.then==='function')void mode.catch(()=>{});
@@ -498,7 +539,7 @@ function handleCookiePageImportOpen({api,message,sender,respond,locators,opening
   if(openingWindows.has(windowId)||locators.get(windowId)?.background){fail('E_BUSY');return true;}
   const issuedAt=Date.now();
   openingWindows.add(windowId);
-  const locator={windowId,tabId,issuedAt,background};
+  const locator={windowId,tabId,issuedAt,background,requireConfirmation:action==='panel'};
   const document={tabId,windowId,documentId:sender.documentId,url:message.expectedUrl,origin:target.origin};
   admit(locator);
   // Invoke the fixed Host hook synchronously to capture its lifecycle guard.

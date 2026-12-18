@@ -1,5 +1,51 @@
 # Cookie Editor：怎么点、这次测到了什么
 
+## 网页 Cookie 导入手测
+
+首次使用或想先核对来源和条数时，选「侧栏确认导入」。Cookie 写入授权有效时，「网页直接导入」默认开启，用「直接导入」单击提交。 [两个入口怎么选](WEB-IMPORT.zh-CN.md#两个入口怎么选)
+
+### 启动测试页
+
+在仓库根启动静态服务，用装有支持双入口的 OpenDesk 扩展的浏览器打开页面。顶部显示当前来源与协议连接状态，可以点「重新探测」复查。若扩展提示「Cookie 管理授权」，为测试地址授予写入权限，再回到本页点击导入。 [打开本机测试页](http://127.0.0.1:8766/)
+
+~~~sh
+python3 -m http.server 8766 --bind 127.0.0.1 --directory projects/cookie-editor/tests/fixtures/cookie-import
+~~~
+
+### 关键 UI 通过条件
+
+在 Cookie Editor 的右上角齿轮里确认本站已有 Cookie 写入权限，以及「网页直接导入」默认显示为开启。用同一套设置验证两个按钮。「侧栏确认导入」也可以在直导关闭时使用。每次点击主按钮，测试页都会自动让合成已有项回到 `before`，清掉上轮合成新增项。
+
+| 按钮 | 通过条件 |
+| --- | --- |
+| 侧栏确认导入 | 侧栏展示当前地址和 2 条记录。确认前和取消后均无导入写入。重试并确认后，网页回读为 `before` / `added`。 |
+| 直接导入 | 关闭侧栏后单击按钮。侧栏和确认弹窗保持关闭，网页地址及文档不变。网页提示核实写入 1 条、跳过已有 1 条，回读为 `before` / `added`。提示可关闭，约 5 秒后也会自行消失。 |
+
+关闭「网页直接导入」或撤回当前站点的写入授权，再点「直接导入」。操作应被拒绝，侧栏保持关闭，合成新增项仍为「不存在」。
+
+展开「更多测试」可用预填的合成 JSON 复测自定义导入。新增样本应显示 `from_custom_json`。保留样本的 `name` 和 `path`，即可从同一处读回和清理。网页直接导入模式下，点「导入混合测试批次」应报告失败，批次中的本机项仍为「不存在」。底部「导入回执」保留本轮可见的协议事件。
+
+也可保持侧栏设置页打开，再导入一次，确认侧栏停留在原设置页。若侧栏有未保存的导入草稿，页面应报告失败，草稿和测试 Cookie 保持原样。
+
+测完可在「更多测试」点「清除测试数据」，并在启动服务器的终端按 Ctrl+C。
+
+### 自动化复测
+
+在仓库根运行以下定向回归。它们覆盖导入校验、请求与回执、A/B 交接和侧栏确认状态，无需启动静态服务。
+
+~~~sh
+node --test projects/cookie-editor/tests/page-import-{plan,relay,feedback,ab-handoff}.test.mjs \
+  tests/environment/{cookie-editor-page-import-ui,cookie-page-import-provenance,browser-sdk-r9-installed-host,browser-sdk-r9-installed-cookies}.test.mjs
+~~~
+
+原生自动化在 Chrome for Testing 的临时 Profile 中启动同一静态页。传入独立候选目录及其源标识。用 `direct` 复测同一设置下的两个入口、确认与取消、两次单击直导、可信提示，以及直导关闭和撤权后的拒绝。用 `fixture` 复测网页回执、混合批次和自定义 JSON。完整 `static` 矩阵还检查授权设置和已有侧栏状态。通过 `OPENDESK_COOKIE_NATIVE_MEDIA` 指定截图目录。
+
+~~~sh
+OPENDESK_COOKIE_NATIVE_MEDIA=/tmp/opendesk-cookie-screenshots OPENDESK_COOKIE_NATIVE_MATRIX=direct \
+  node projects/cookie-editor/tests/page-import-native.mjs \
+  /path/to/compiled-extension --source-cid 'candidate-cid'
+~~~
+
 ## 账号切换后的选中反馈（2026-11-06，真实扩展 2.0.65）
 
 **目标：切换后能看出当前快照，并保持原有简洁布局。** 账号名称旁用一个品牌色小勾，当前行用淡色背景；不显示「已应用／已核对」文字徽标或粗强调线。当前行操作改为更新图标，继续调用原切换逻辑；其他行保留「切换」。快照与网站登录身份的区别保留在悬停提示和无障碍描述中。

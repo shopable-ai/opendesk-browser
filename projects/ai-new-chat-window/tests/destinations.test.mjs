@@ -65,14 +65,14 @@ test('ChatGPT malformed, cross-origin or conflicting container/link never resolv
   assert.equal(chatGPTProjectDestination(containerId,chat,project.replace('chatgpt.com','someone@chatgpt.com')),null);
 });
 
-test('ChatGPT shortcuts request one tab per action from ordinary and project threads',()=>{
+test('ChatGPT ordinary chat opens a window and project chat opens a tab',()=>{
   for(const source of [chat,project.replace('/project','/c/old?model=test#message')]){
     const calls=[];
     const win={location:new URL(source),open:(...args)=>{calls.push(args);return null;}};
     assert.equal(requestNewChat(win,newChatDestination(source)),true);
     assert.equal(requestNewChat(win,chatGPTProjectDestination(containerId,source)),true);
     assert.deepEqual(calls,[
-      ['https://chatgpt.com/','_blank','noopener,noreferrer'],
+      ['https://chatgpt.com/','_blank','noopener,noreferrer,popup=yes,width=1240,height=860'],
       [project,'_blank','noopener,noreferrer']
     ]);
     assert.equal(win.location.href,source);

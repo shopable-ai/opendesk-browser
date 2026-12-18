@@ -62,7 +62,7 @@ test('pasting remains private and read-only until the single explicit import con
   assert.ok(!app.text().includes(secret));assert.ok(!app.state().includes(secret));
   assert.doesNotMatch(app.text(),/预览导入/);
   await app.click('确认导入');
-  assert.equal(app.calls.begin,1);assert.deepEqual(app.calls.write,[{text:json,options:{overwrite:false}}]);
+  assert.equal(app.calls.begin,1);assert.deepEqual(app.calls.write,[{text:json,options:{overwrite:true}}]);
   assert.equal(app.input.value,json,'failure keeps original input');
   await app.flush();assert.equal(app.calls.write.length,1,'no automatic replay');
 });

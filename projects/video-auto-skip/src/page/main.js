@@ -1,7 +1,7 @@
 import {createPageUI} from '@opendesk/ui';
 import {applyRuleChanges, canInheritDefaults, cleanRules, PLAYLIST_SCOPE, readScope, resolveRules, ruleSource, RULES_KEY, saveScope, sharedRuleKind, updateScope, validateRuleBatch, validateRuleChange} from '../rules.js';
 import {createPlaybackDiagnostics} from './diagnostics.js';
-import {createIyfIntroTracker, createIyfTimingCompatibility, createIyfReader, isIyfBufferNudge, isIyfOrdinaryPlaylist, isIyfPage, iyfMediaSelector, nextIyfEpisode} from './iyf-player.js';
+import {createIyfIntroTracker, createIyfTimingCompatibility, createIyfReader, identifyIyfPlayer, isIyfBufferNudge, isIyfOrdinaryPlaylist, isIyfPage, iyfMediaSelector, nextIyfEpisode} from './iyf-player.js';
 import {identifyLocalPlayer, nextLocalEpisode} from './local-player.js';
 import {createNextReceipt} from './next-receipt.js';
 import {createPlayer} from './player.js';
@@ -13,9 +13,18 @@ const sameBinding = (a, b) => a && b.state === 'ready' && a.media === b.media &&
   a.context.title === b.context.title && a.context.episode === b.context.episode;
 
 export default function main({assets} = {}) {
-  const bridge = globalThis.OpenDeskAppPage;
-  if (window.top !== window || !bridge) return {state: 'skipped'};
+  if (window.top !== window) return {state: 'skipped'};
   const iyf = isIyfPage(location.href);
+  const bridge = globalThis.OpenDeskAppPage;
+  if (!bridge) {
+    // Local Page Run has no access to the installed app's rule store.
+    const result = iyf ? identifyIyfPlayer(document, location.href) : identifyLocalPlayer(document, location.href);
+    const mode = 'local-playback-check';
+    if (result.state !== 'ready') return {...result, mode};
+    const {title, episode} = result.context;
+    const {currentTime, duration, paused, muted, volume} = result.media;
+    return {state: 'ready', mode, title, episode, currentTime, duration, paused, muted, volume};
+  }
   const diagnostic = createPlaybackDiagnostics(window);
   diagnostic?.(null, 'module-start', {site: iyf ? 'iyf' : 'fixture'});
   const owner = createPageUI({id: 'app.video-auto-skip', assets, baseStyles: false});

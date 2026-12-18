@@ -554,7 +554,7 @@ export async function runQueue({assets,fixed,createRemote}={}) {
     });
     remote=createRemote?.({owner,site,engine,actions,retireForLegacy})??null;
     const bridge=fixed?.bridge??globalThis.OpenDeskAppPage;
-    if(bridge)registerPageStatus({bridge,owner,site,view,version:'1.0.11'});
+    if(bridge)registerPageStatus({bridge,owner,site,view,version:'1.0.12'});
     owner.on(document,'click',event=>{
       if(event.isTrusted!==true||!owner.active()||!engine.view().inFlight)return;
       const snap=site.inspect(),target=event.composedPath?.()[0]||event.target;

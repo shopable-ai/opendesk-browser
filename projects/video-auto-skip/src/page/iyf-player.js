@@ -2,7 +2,7 @@ const playerSelector = 'aa-videoplayer vg-player#main-player';
 export const iyfMediaSelector = playerSelector + ' > video#video_player';
 const listSelector = '#playPageBottom .playlist-new app-list';
 const token = /^[a-zA-Z0-9_-]{1,48}$/;
-const episodeNumber = /^[1-9][0-9]{0,5}$/;
+const episodeNumber = /^(?:0?[1-9]|[1-9][0-9]{1,5})$/;
 const text = el => el?.textContent.trim();
 const only = (root, selector) => {
   const matches = root.querySelectorAll(selector);
@@ -22,15 +22,15 @@ function route(href) {
   if (!isIyfPage(href)) return null;
   const url = new URL(href);
   const work = url.pathname.slice('/play/'.length), id = url.searchParams.get('id');
-  if (url.username || url.password || url.hash || !token.test(work) || !id || !token.test(id) ||
-      [...url.searchParams].length !== 1) return null;
+  if (url.username || url.password || url.hash || !token.test(work) ||
+      (url.search && (!id || !token.test(id) || [...url.searchParams].length !== 1))) return null;
   return {work, id, href: url.href};
 }
 
 function entry(link) {
   const target = route(link.href);
   const label = link.getAttribute('title')?.trim();
-  if (!target || !episodeNumber.test(label ?? '') || text(link) !== label ||
+  if (!target?.id || !episodeNumber.test(label ?? '') || text(link) !== label ||
       link.hasAttribute('download') || (link.target && link.target.toLowerCase() !== '_self') ||
       link.getAttribute('aria-disabled') === 'true') return null;
   return {...target, order: Number(label), link};
@@ -245,9 +245,12 @@ export function identifyIyfPlayer(doc, href, previous, verifyFloatingStartup) {
   const title = text(heading[0]), number = text(heading[1]);
   const activeLink = only(list, entries + '.active');
   const active = activeLink && entry(activeLink);
+  // iYF can open episode 1 at the bare work URL. Use its explicit playlist
+  // ID for rules, while keeping the actual URL for document and media checks.
   if (heading.length !== 2 || !title || title.length > 100 ||
       /[\u0000-\u001f\u007f]/.test(title) || !episodeNumber.test(number ?? '') ||
-      active?.href !== current.href || String(active.order) !== number) {
+      active?.work !== current.work || active.order !== Number(number) ||
+      (current.id ? active.href !== current.href : active.order !== 1)) {
     return unavailable('iYF 的网页、选集和播放器剧集尚未一致。');
   }
 
@@ -269,7 +272,7 @@ export function identifyIyfPlayer(doc, href, previous, verifyFloatingStartup) {
   }
   const own = {state: 'ready', site: 'iyf', root, media, source: media.currentSrc, href: current.href,
     list, work: current.work, order: active.order, context: {
-      seriesKey: 'iyf:' + current.work, episodeKey: current.id, title, episode: number,
+      seriesKey: 'iyf:' + current.work, episodeKey: active.id, title, episode: number,
       season: '季号未提供', line: '线路未标识',
     }};
   if (!hasMatchingTitle && !sameFloatingVideo && !(floating && verifyFloatingStartup?.(own))) {

@@ -56,7 +56,7 @@ import {COOKIE_ACCOUNT_PROTOCOL,COOKIE_ACCOUNT_OPERATIONS,COOKIE_ACCOUNT_SHARE_F
   COOKIE_ACCOUNT_SHARE_OPTIONAL_FIELDS,COOKIE_SERVICE_FIELDS,COOKIE_SERVICE_READS}
   from '../../projects/cookie-editor/trusted/account-contract.js';
 import {presentCookieServiceState} from '../../projects/cookie-editor/trusted/service-view.js';
-import {COOKIE_PAGE_IMPORT_ENTRY,COOKIE_PAGE_IMPORT_PANEL_STATUS,cookiePageImportClaimMessage,cookiePageImportResultMessage,cookiePageImportUrlDigest} from '../../projects/cookie-editor/trusted/page-import-relay.js';
+import {COOKIE_PAGE_IMPORT_ENTRY,COOKIE_PAGE_IMPORT_PANEL_STATUS,cookiePageImportClaimMessage,cookiePageImportResultMessage,cookiePageImportUrlDigest,cookiePageImportPreference} from '../../projects/cookie-editor/trusted/page-import-relay.js';
 import {validPanelToolIntent} from './sidebar-tools/panel-tool-intent.js';
 import {createCookieClearIntentGate} from './sidebar-tools/cookie-clear-intent.js';
 import {createCookieExportIntentGate} from './sidebar-tools/cookie-export-intent.js';
@@ -738,14 +738,9 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       :cookieSiteRecord(tool,origin)?.write===true;
   }
   function cookiePageImportMode(tool,origin){
-    if(tool?.id!=='cookie-editor'||!origin)return null;
-    const policy=cookieGrantRow(tool)?.cookiePageImportOrigins?.[origin];
-    const binding=cookiePageImportGrantFor(tool,origin);
-    return cookieAdmissionState===true&&cookieAdmissionTool===tool&&binding&&
-      typeof policy?.revision==='string'&&policy.revision&&
-      (policy.mode===undefined||policy.mode==='panel'||policy.mode==='background')&&
-      policy.enableEpoch===String(revocationEpochs[tool.id]??'initial-install')&&
-      JSON.stringify(policy.binding)===JSON.stringify(binding)?policy.mode??'panel':null;
+    if(tool?.id!=='cookie-editor'||!origin||cookieAdmissionState!==true)return null;
+    const policy=cookiePageImportPreference(cookieGrantRow(tool),origin,cookiePageImportGrantFor(tool,origin));
+    return policy?(policy.mode??'panel'):null;
   }
   async function cookiePageImportControl(operation,tool,token,epoch,document,extra={}){
     const response=await api.runtime.sendMessage({protocol:BROWSER_HOST_PROTOCOL,kind:'host',operation,
@@ -822,7 +817,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       sidebarToolEnabled(enableRecords,tool.id)&&!readOnlyPreview&&
       (!managed||cookieChromeState?.granted===false);
     patchToolField(view,cookiePermissions,{hidden:!app,
-      className:show&&tool?.id==='cookie-editor'?'sidebar-tool-cookie-permissions':'sidebar-tool-cookie-permissions od-surface',
+      className:tool?.id==='cookie-editor'&&!firstUse?
+        'sidebar-tool-cookie-permissions od-disclosure od-disclosure--flat':'sidebar-tool-cookie-permissions od-surface',
       data:{mode:firstUse?'first-use':'settings',isCookieEditor:tool?.id==='cookie-editor',
         needsAuthorization,hasOrigin:Boolean(origin),settingsOpen:show,
         identity:isCookieTool(tool)?
@@ -844,7 +840,8 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     patchToolField(view,cookieHeading,{textContent:firstUse?
       partial?'补全 Cookie 管理授权':'Cookie 访问授权':
       'Cookie 访问'});
-    patchToolField(view,cookieTarget,{hidden:firstUse,textContent:useAuthorizationSwitch?'Cookie 授权':origin?
+    patchToolField(view,cookieTarget,{hidden:firstUse,textContent:useAuthorizationSwitch?
+      allSites?'所有网站的 Cookie':'当前网站的 Cookie':origin?
       '当前网站：'+origin+(allowed?' · 已授权':partial?' · 部分授权':' · 未授权'):
       '请选择普通 HTTP(S) 网页'});
     const chromeMissing=allowed&&cookieChromeState?.granted===false;
@@ -861,10 +858,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
         '全站授权适用于所有普通 HTTP/HTTPS 网站；单站授权仅适用于明确选择的网站。':'')+
       (tool.id!=='cookie-editor'&&tool.capabilities.includes('browser.cookies.values')?
         ' 敏感值读取仍由原有可信设置单独授权。':'');
-    const settingsHelp=!origin?'请先打开普通 HTTP/HTTPS 网站。':
-      installationBlocked||installationPending||chromeMissing?cookieHelpText:'';
-    const helpText=useAuthorizationSwitch?settingsHelp:cookieHelpText;
-    patchToolField(view,cookieHelp,{hidden:!helpText,textContent:helpText});
+    patchToolField(view,cookieHelp,{hidden:!cookieHelpText,textContent:cookieHelpText});
     patchToolField(view,cookieFirstUse,{hidden:!origin,
       className:useAuthorizationSwitch?'sidebar-toc-settings-row':'sidebar-tool-cookie-first-use',
       attributes:{'aria-busy':String(cookieGrantPending)}});
@@ -888,7 +882,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       disabled:busy||cookieGrantPending||installationPending||!cookieChromeState||
         enableReadError||!sidebarToolEnabled(enableRecords,tool.id)||!origin});
     setToolFieldAttribute(view,cookieValuesToggle,'aria-pressed',String(valueAllowed));
-    const rows=(firstUse||useAuthorizationSwitch||globalAllowed?[]:Object.entries(menuGrants?.[tool.id]?.cookieSites||{}))
+    const rows=(firstUse||globalAllowed?[]:Object.entries(menuGrants?.[tool.id]?.cookieSites||{}))
       .filter(([site,row])=>site!==origin&&Object.values(row||{}).some(v=>v===true))
       .map(([site])=>({id:site,text:site,label:'撤销网站权限',disabled:busy||cookieGrantPending}));
     view.setRows(cookieOtherSites.key,rows,'',(site,event)=>{

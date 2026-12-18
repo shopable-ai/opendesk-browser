@@ -38,7 +38,7 @@ try{
  client=await connect(version.webSocketDebuggerUrl,{onEvent:event=>{if(event.method==='Runtime.exceptionThrown')errors.push(event.params.exceptionDetails?.exception?.description||event.params.exceptionDetails?.text);}});
  const {targetId}=await client.send('Target.createTarget',{url:pathToFileURL(resolve('prototypes/sidebar/react-preview/index.html')).href+'?tab=tools&tool=web-markdown-clipper'});
  host=(await client.send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
- await command('Runtime.enable');await command('Page.enable');await until('document.documentElement.dataset.previewBootScript==="ready"');await attachFrame();await until('document.querySelectorAll("#clip-recent-list .clip-note-card").length===4',true);
+ await command('Runtime.enable');await command('Page.enable');await until('document.documentElement.dataset.previewBootScript==="ready"');await attachFrame();await until('document.querySelectorAll("#clip-recent-list .clip-note-card").length===6',true);
  assert.equal(await ev('document.querySelector("#sidebar-tool-frame iframe").sandbox.value'),'allow-scripts');
  assert.equal(await ev('document.querySelector(".clip").classList.contains("clip-hosted")',true),true);checks.push('single formal React ToolHost / sandboxed exact sources');
  if(coreOnly){

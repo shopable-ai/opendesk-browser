@@ -36,14 +36,15 @@ function assertUnknown(s){
     'A must remain visible with an unknown result while B/C stay queued');
 }
 
-async function openAndQueue({olderTurn=false}={}){
-  await page.goto(base);
+async function openAndQueue({olderTurn=false,work=false}={}){
+  await page.goto(work?base+'?work=1':base);
   await page.waitForFunction(()=>!!window.chatgptRemountFixture,undefined,{timeout:5000});
   if(olderTurn)await fixture('addOlderTurn');
   const initial=await state();
   assert(initial.crownPlaced&&initial.control==='stop-button'&&initial.busy,'Fixture must start with the prior reply streaming');
+  if(work)assert(initial.draft===''&&!initial.rich,'The Work suggestion and editing separator must leave the composer empty');
   for(const text of expected){
-    await page.focus('#prompt-textarea');
+    await page.focus('[role="textbox"]');
     await page.keyboard.insertText(text);
     await page.click('button.sq-send',{label:'Add local queue item'});
     assert((await state()).draft==='','Queue crown did not clear the draft');
@@ -53,8 +54,16 @@ async function openAndQueue({olderTurn=false}={}){
   assertClicks(queued,0);
   assertQueue(queued,0);
   assert(queued.items.every(item=>item.state==='queued'),'All items must wait for the prior reply');
+  if(work)await fixture('setAttachment',true);
   await fixture('finishReply');
   await settle();
+  if(work){
+    const blocked=await state();
+    assertClicks(blocked,0);assertQueue(blocked,0);
+    assert(blocked.rich&&blocked.draft==='', 'A real attachment must still block auto-send');
+    await fixture('setAttachment',false);
+    await settle();
+  }
   const clicked=await state();
   assertClicks(clicked,1);
   assert(clicked.flight==='await-confirm','A must wait for a native acknowledgement');
@@ -228,6 +237,11 @@ async function otherConversation(){
 }
 
 const regressions={fifo:()=>fifo(true),'reply-gate':()=>fifo(false),'no-ack':noAck,
+  'work-composer':async()=>{
+    await openAndQueue({work:true});
+    await fixture('acknowledge');await settle();
+    return finishQueue({historyCount:8});
+  },
   'virtualized-history':virtualizedHistory,'missing-anchors':missingAnchors,'other-conversation':otherConversation};
 const cases=typeof EGO_TEST_CASES==='undefined'?Object.keys(regressions):EGO_TEST_CASES;
 let failures=0;

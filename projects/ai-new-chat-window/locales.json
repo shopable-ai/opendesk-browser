@@ -3,7 +3,7 @@
   "messages": {
     "zh-CN": {
       "intro": "从 AI 网站的 ↗ 按钮打开新对话，保留当前会话和草稿。",
-      "chatgptGuide": "点击侧栏顶部「新聊天」右侧的 ↗，在新标签页开始普通对话。要在项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
+      "chatgptGuide": "点击侧栏顶部「新聊天」右侧的 ↗，在独立窗口开始普通对话。点击「项目」右侧的＋可打开 ChatGPT 的新建项目弹窗。要在已有项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
       "otherGuide": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
       "accessGuide": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
       "chatTab": "在新标签页打开新对话",
@@ -21,8 +21,8 @@
         "text": "Use the ↗ button on a supported AI site to start a new chat while keeping the current conversation and draft."
       },
       "chatgptGuide": {
-        "source": "点击侧栏顶部「新聊天」右侧的 ↗，在新标签页开始普通对话。要在项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
-        "text": "Click ↗ beside New chat at the top of the sidebar to start a chat in a new tab. For a project chat, hover over the project name and click ↗."
+        "source": "点击侧栏顶部「新聊天」右侧的 ↗，在独立窗口开始普通对话。点击「项目」右侧的＋可打开 ChatGPT 的新建项目弹窗。要在已有项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
+        "text": "Click ↗ beside New chat at the top of the sidebar to start a chat in a new window. Click + beside Projects to open the ChatGPT project creation dialog. For a chat in an existing project, hover over the project name and click ↗."
       },
       "otherGuide": {
         "source": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
@@ -71,8 +71,8 @@
         "text": "從 AI 網站的 ↗ 按鈕開啟新對話，保留目前的對話和草稿。"
       },
       "chatgptGuide": {
-        "source": "点击侧栏顶部「新聊天」右侧的 ↗，在新标签页开始普通对话。要在项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
-        "text": "點擊側邊欄頂端「新聊天」右側的 ↗，在新分頁開始一般對話。要在專案中聊天，請將滑鼠移到專案名稱上，點擊 ↗。"
+        "source": "点击侧栏顶部「新聊天」右侧的 ↗，在独立窗口开始普通对话。点击「项目」右侧的＋可打开 ChatGPT 的新建项目弹窗。要在已有项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
+        "text": "點擊側邊欄頂端「新聊天」右側的 ↗，在獨立視窗開始一般對話。點擊「專案」右側的＋可開啟 ChatGPT 的新增專案對話框。要在現有專案中聊天，請將滑鼠移到專案名稱上，點擊 ↗。"
       },
       "otherGuide": {
         "source": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
@@ -121,8 +121,8 @@
         "text": "AI サイトの ↗ ボタンから、現在の会話や下書きを残したまま新しいチャットを開けます。"
       },
       "chatgptGuide": {
-        "source": "点击侧栏顶部「新聊天」右侧的 ↗，在新标签页开始普通对话。要在项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
-        "text": "サイドバー上部の「新しいチャット」の右にある ↗ をクリックすると、新しいタブでチャットが開きます。プロジェクト内で始めるには、プロジェクト名にカーソルを合わせて ↗ をクリックします。"
+        "source": "点击侧栏顶部「新聊天」右侧的 ↗，在独立窗口开始普通对话。点击「项目」右侧的＋可打开 ChatGPT 的新建项目弹窗。要在已有项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
+        "text": "サイドバー上部の「新しいチャット」の横にある ↗ で、新しいウィンドウにチャットを開きます。「プロジェクト」の横にある＋で ChatGPT のプロジェクト作成画面を開きます。既存のプロジェクトでは、名前にカーソルを合わせて ↗ をクリックします。"
       },
       "otherGuide": {
         "source": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",

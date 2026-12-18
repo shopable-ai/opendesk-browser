@@ -1,5 +1,18 @@
 # Cookie Editor · 正式 Cookies SDK 安装工具
 
+[使用与简单测试](QUICKSTART.zh-CN.md) · [网页导入时序图](../../docs/architecture/browser-framework/diagrams/cookie-page-import.svg) · [OpenDesk 框架全景](../../docs/architecture/browser-framework/README.md)
+
+## 从网页发起本页 Cookie JSON 导入
+
+Cookie 写入授权有效时，「网页直接导入」默认开启。在网页点「直接导入」一次即可提交。想核对来源和条数时，可选「侧栏确认导入」。两种方式都会跳过已有 Cookie，结果显示在原网页。 [两个入口怎么选](WEB-IMPORT.zh-CN.md#两个入口怎么选)
+
+| 我想了解 | 从这里开始 |
+| --- | --- |
+| 怎么在本机手测两个入口、取消和拒绝 | [启动测试页与关键 UI 通过条件](QUICKSTART.zh-CN.md#网页-cookie-导入手测) |
+| 如何给网站添加导入按钮 | [本页 JSON 示例与限制](WEB-IMPORT.zh-CN.md#网页接入)。这个入口无需扩展 ID。 |
+| 怎么复测 A/B 导入和 Cookie 状态 | [A/B 手测指南](WEB-IMPORT-AB-QUICKSTART.zh-CN.md) |
+| 为什么打开了却没有写入 | [流程与排查](../../docs/architecture/browser-framework/web-to-extension.zh-CN.md#常见问题) · [历史验收记录](WEB-IMPORT-ACCEPTANCE.zh-CN.md) |
+
 ## 当前项目入口（2026-11-08 目录迁移）
 
 唯一源码 owner 为 `projects/cookie-editor/`；项目自有测试、依赖、预览和忽略产物一同迁移，旧目录不保留副本或符号链接。以下命令从仓库根运行：
@@ -9,13 +22,15 @@ npm run build --prefix projects/cookie-editor
 node scripts/build-sidebar-tool.mjs projects/cookie-editor --check-project
 ```
 
-当前[正式安装包](cookie-editor.opendesk-tool.json)为 **Cookie Editor 2.0.97**，SHA-256 `ec97c9afd4a4e1e0a86cf949d45aa2de082d29fc8356706d24a0c35519f3900f`。Chrome 网上应用店和浏览器受限页面会提示切换到要管理的网站。普通网页读取失败时可在提示中点击「重新检查」。ego 的 320 px 同源预览用模拟 SDK 验证了切站、首次授权和重试。2.0.97 的真实 Chrome 安装待验证。
+当前[正式安装包](cookie-editor.opendesk-tool.json)为 **Cookie Editor 2.0.99**，SHA-256 `722f78ec0aa599f2031ae9c1b958d64378d1416f97eda97310ada5bf6e3734d9`。
+
+2.0.98（SHA-256 `4233b444ae43f49eb1ba985f99706889e179592a20a93e84e73f9538cb46551a`）清理完成后自动更新列表，无需再点击「核对当前 Cookie」。隔离 Chrome for Testing 155.0.8059.39 的真实侧栏已验证正常清理、网站同时让 Cookie 过期和网站同时更新 Cookie 三种情况。
+
+Chrome 网上应用店和浏览器受限页面会提示切换到要管理的网站。普通网页读取失败时可在提示中点击「重新检查」。ego 的 320 px 同源预览用模拟 SDK 验证了切站、首次授权和重试。
 
 2.0.96 在隔离 Chrome for Testing 155.0.8059.39 的真实侧栏完成安装和专项验证。首次清理与到期精度修复需要包含对应修复的 OpenDesk Browser 构建，导入界面随工具包更新。
 
 2026-11-08 迁移仅修正目录及有效引用，当时保留 `cookie-editor` / `2.0.68` 安装包（387842 字节，SHA-256 `94a5fc20b4ad4ffc329834d5504f9b2e9ad177a374db2b18043b590804c8f1b6`）。历史验收、账本及 evidence 中的原路径仍表示当时位置，不作为当前命令入口。
-
-只想知道怎么操作，请看[使用与简单测试](QUICKSTART.zh-CN.md)。
 
 排查 Cookie 读写、导入或导出失败时，打开承载 **Cookie Editor** 的扩展窗口或侧栏的 DevTools，在 Console 选择工具的沙箱 iframe，筛选 **[Cookie Editor]**，然后复现问题。启用 Warnings 可查看失败和未确认结果；启用 Info 可查看成功导入和普通跳过的计数。导入诊断记录阶段、受限错误码、确认/跳过/失败/未知/未执行数量和跳过原因，不含 Cookie 名称、值或 URL。导出结果未确认时，可检查剪贴板或下载记录。
 
@@ -37,13 +52,14 @@ node scripts/build-sidebar-tool.mjs projects/cookie-editor --check-project
 
 当时的 2.0.90 候选独立复评 **98/100**。该历史候选在隔离 Chrome for Testing 155.0.8059.39 的真实侧栏通过 **10/10** 检查，覆盖慢刷新、键盘焦点、旧 Cookie 隔离、自动恢复、属性草稿和跨站切换。
 
-## 清理本站 Cookie（2.0.82）
+## 清理本站 Cookie（2.0.98）
 
-目标是让列表中的可清理记录、确认数量和删除回执一致。Ego 实际安装的 2.0.63 使用旧的 Host-only 范围。更新后，「清理本站 Cookie」默认包含当前已授权主机的 Host-only 和同域 Domain Cookie，覆盖所有路径、当前 Cookie 存储区内的普通 Cookie 及当前分区。父域、其他主机、存储区和分区的记录保留。取消勾选共享和分区选项会重新计算 Host-only 范围。
+「清理本站 Cookie」默认包含当前已授权主机的 Host-only 和同域 Domain Cookie，覆盖所有路径、当前 Cookie 存储区内的普通 Cookie 及当前分区。父域、其他主机、存储区和分区的记录保留。取消勾选共享和分区选项后，只清理未分区的 Host-only Cookie。
 
-- 关键用例：列表包含 13 条可清理记录，其中 3 条是未分区的 Host-only Cookie。默认预览 13 条，收窄范围预览 3 条。确认 13 条后精确清理 13 条，并显示剩余数量。
-- 取消时零写入。确认凭据只能使用一次，并绑定目标和原记录。首次写入前撤权或预览过期时阻止清理并说明原因；写入后发生异常或撤权时提示先核对结果。
-- 清理回执目标：浏览器确认清理后，视口底部自动显示一次成功通知，约 5 秒后自动消失，无须关闭回执。验收数据为「已清理 2 条，当前范围剩余 0 条。」「已保留 1 条超出当前清理范围。」清理期间切页后，只要工具仍可用，已确认的成功仍走通知；没有已验证回执时保留错误和核对入口，不宣告成功。
+- 确认前显示范围和数量。取消不会删除记录。确认仅对本次预览有效，撤权或预览过期时会停止清理。
+- 浏览器返回完整结果后，底部显示清理条数和剩余数量，约 5 秒后自动消失。
+- 如果清理中途网站也修改了 Cookie，浏览器可能无法确认删除条数。工具会自动重新读取原网页、存储区和分区的记录，显示清理范围已空或还剩多少条，不会再次删除。
+- 切换网页或失去读取权限时，工具会保留待核实状态。回到原网页并恢复读取后，列表会随检查结果更新。
 
 ## Cookie 变化提醒（2.0.83）
 

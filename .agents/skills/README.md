@@ -9,6 +9,7 @@
 | **普通用户**：创建、修改、预览、更新「扩展」中的应用 | 用自然语言描述需求 → 审阅预览 → 在 OpenDesk「扩展」确认安装/更新 → 复验 | `opendesk-sidebar-tool-dev` 串联需求与交付；打包阶段转 `opendesk-sidebar-tool-package` |
 | **普通用户**：开发「网页增强」脚本 | OpenDesk「开发」试运行 → 「扩展 → 网页增强」审阅安装 | `opendesk-script-authoring` → `opendesk-program-publish`，不可当作 Sidebar JSON |
 | **市场管理员**：构建、验真和交接网页发行候选 | [管理员发版手册](../../docs/architecture/browser-framework/app-market-admin-release.zh-CN.md) | `opendesk-marketplace-release-candidate` |
+| **Browser 发布维护者**：更新 Chrome 扩展本体版本、打包或准备商店候选 | 在 Codex 中打开本仓库，说「更新扩展版本并打包」 | [`opendesk-browser-release`](opendesk-browser-release/SKILL.md) |
 | **Browser 开发者/管理员**：修改 WXT/MV3、Host、可信页面代码并编译/重载插件本体 | 本地 Git/main + `npm run dev` + 已加载 `dist/development`，正式包另走独立验收 | `opendesk-extension-runtime`；第一方可信业务按 `opendesk-trusted-sidebar-feature` 分工 |
 
 市场管理员用 [网页市场发行候选 Skill](opendesk-marketplace-release-candidate/SKILL.md) 构建及核对固定发行。作者可用 [独立提交指南](../../docs/product/app-market-author-release.zh-CN.md) 准备材料。
@@ -56,6 +57,7 @@
 | 用户原话 | 唯一主 Skill | 需要协作时才采用 |
 | --- | --- | --- |
 | 「在扩展里开发一个小应用」 | `opendesk-sidebar-tool-dev` | 需受信后台能力时复核 runtime/trusted |
+| 「更新扩展版本并打包」 | `opendesk-browser-release` | 扩展本体生产 ZIP，默认升补丁号 |
 | 「生成正式工具同源 HTML 预览并检查是否过期」 | `opendesk-ui-preview` | 真实工具仍由 sidebar-tool-dev / sidebar-tool-package 开发和安装 |
 | 「编译 Cookie Editor 并生成可导入 JSON」 | `opendesk-sidebar-tool-package` | 本地包交付；不自动安装、不执行线上发布 |
 | 「为网页安装一个增强脚本」 | `opendesk-program-publish` | 在「开发」写脚本时由 script-authoring 辅助 |

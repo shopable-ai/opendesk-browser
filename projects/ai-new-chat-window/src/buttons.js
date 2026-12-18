@@ -10,6 +10,8 @@ const CHATGPT_ROW='[data-app-action-sidebar-project-row]';
 const CHATGPT_ROW_ID='data-app-action-sidebar-project-id';
 const CHATGPT_COLLAPSED='data-app-action-sidebar-project-collapsed';
 const CHATGPT_MENU='button[aria-haspopup="menu"],[role="button"][aria-haspopup="menu"]';
+const PROJECT_SECTION_HEADER='div:has(> div > h2 > button[data-app-action-sidebar-section-toggle])';
+const PROJECT_SECTION_ACTIONS='div:has(> div > button[data-app-action-sidebar-project-create])';
 const TITLE_TOGGLE='button[aria-expanded]:not([aria-haspopup]),[role="button"][aria-expanded]:not([aria-haspopup]),a[href][aria-expanded]:not([aria-haspopup])';
 const STYLE=`:host{all:initial;display:inline-flex;align-items:center;flex:none;margin-inline:4px;vertical-align:middle}
 button{appearance:none;box-sizing:border-box;width:28px;height:28px;display:grid;place-items:center;
@@ -24,7 +26,7 @@ button{width:26px;height:26px;border:0;color:inherit}`;
 // Keep the native control in its original DOM position. Its sibling reserves
 // a separate hit area even when the sidebar stacks full-width buttons.
 const TOP_HOST='span['+OWN+'="ordinary"]';
-const TOP_LAYOUT=`
+const CHATGPT_LAYOUT=`
 :is(${NAV}) :is(${CLICKABLE}):has(+ ${TOP_HOST}) {
   anchor-name:--opendesk-new-chat;
   width:100%;
@@ -38,6 +40,15 @@ const TOP_LAYOUT=`
   top:anchor(center);
   transform:translateY(-50%);
   margin-inline:4px;
+}
+/* Keep the site-owned + button in the header when its action group collapses. */
+nav ${PROJECT_SECTION_HEADER} ${PROJECT_SECTION_ACTIONS} {
+  width:max-content !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+}
+nav ${PROJECT_SECTION_HEADER}:not(:hover,:focus-within) ${PROJECT_SECTION_ACTIONS} > button[aria-haspopup="menu"]:not([aria-expanded="true"]) {
+  display:none;
 }`;
 const PATH='M13 4h7v7M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5';
 const LABEL=/^(?:(?:new|create(?: a)?(?: new)?|start(?: a)?(?: new)?)\s+(?:chat|conversation)(?:\s+in\s+(?:this\s+)?project)?|新建(?:对话|聊天)|新(?:对话|聊天)|在(?:此|该)?项目(?:中|内)?新建(?:对话|聊天)|开启新对话|建立新对话|nouvelle discussion)$/i;
@@ -241,11 +252,6 @@ function newButton(doc,entry,owner,win,t){
   const isChatGPT=destination.provider==='chatgpt';
   const host=doc.createElement('span');
   host.setAttribute(OWN,destination.kind);
-  if(entry.topAction){
-    const layout=doc.createElement('style');
-    layout.textContent=TOP_LAYOUT;
-    host.append(layout);
-  }
   if(menuItem)host.style.setProperty('visibility','hidden','important');
   else if(row)host.style.setProperty('display','none','important');
   const shadow=host.attachShadow({mode:'open'});
@@ -254,9 +260,7 @@ function newButton(doc,entry,owner,win,t){
   const button=doc.createElement('button');
   button.type='button';
   const project=destination.kind==='project';
-  const label=isChatGPT
-    ? t(project?'projectTab':'chatTab')
-    : t(project?'projectWindow':'chatWindow');
+  const label=t(project?(isChatGPT?'projectTab':'projectWindow'):'chatWindow');
   button.title=isChatGPT?label:label+' · '+t('altTab');
   button.setAttribute('aria-label',label);
   const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -299,6 +303,12 @@ function newButton(doc,entry,owner,win,t){
 
 export function installNewChatButtons({doc,win,owner,t}){
   const mounted=new Map();let scheduled=false,disposed=false,keyboardNavigation=false;
+  const isChatGPT=providerFor(win.location.href)?.id==='chatgpt';
+  const layout=isChatGPT?doc.createElement('style'):null;
+  if(layout){
+    layout.textContent=CHATGPT_LAYOUT;
+    doc.head.append(layout);
+  }
   function syncVisibility(){
     for(const item of mounted.values()){
       if(!item.row)continue;
@@ -341,7 +351,7 @@ export function installNewChatButtons({doc,win,owner,t}){
   }
   refresh();
   // Follow native hover and keyboard focus without modifying native events.
-  const navScope=providerFor(win.location.href)?.id==='chatgpt'?`${NAV},${CHATGPT_CONTAINER},${CHATGPT_ROW}`:NAV;
+  const navScope=isChatGPT?`${NAV},${CHATGPT_CONTAINER},${CHATGPT_ROW}`:NAV;
   const relatedToNav=event=>event.target?.closest?.(navScope);
   owner.on(doc,'keydown',event=>{
     if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)){
@@ -367,6 +377,11 @@ export function installNewChatButtons({doc,win,owner,t}){
       'data-app-action-sidebar-project-row']});
   // Account for SPA routing which can change project identity without a reload.
   owner.setInterval(refresh,1600);
-  owner.onDispose(()=>{disposed=true;for(const target of [...mounted.keys()])clear(target);});
-  return {refresh,dispose:()=>{disposed=true;for(const target of [...mounted.keys()])clear(target);}};
+  function dispose(){
+    disposed=true;
+    layout?.remove();
+    for(const target of [...mounted.keys()])clear(target);
+  }
+  owner.onDispose(dispose);
+  return {refresh,dispose};
 }

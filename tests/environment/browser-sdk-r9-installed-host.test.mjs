@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {planCookiePageImport} from '../../projects/cookie-editor/trusted/page-import-plan.js';
+import {cookiePageImportPermissionRemoved} from '../../projects/cookie-editor/trusted/page-import-policy.js';
 import assert from 'node:assert/strict';
 import {BROWSER_MENU_GRANTS_STORE} from '../../src/framework/sdk/browser-contract.js';
 import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE,sidebarToolStopLock} from '../../src/ui/sidebar-tools/lifecycle.js';
@@ -549,6 +551,102 @@ test('cross-site skip policy skips only the exact slot and continues the approve
   assert.equal(f.native.filter(event=>event==='set').length,2);
 });
 
+test('manual import from A writes only to B after live destination permission',async()=>{
+  const f=fixture(),operation='browser.cookies.setMany',destination='https://other.example.test';
+  const args={url:destination+'/',cookies:[{name:'synthetic_import',value:'fixture',path:'/'}]};
+  const source={cookieImportSource:origin,document:f.document};
+  const sourceRecords=structuredClone(f.state.records);
+  await f.grant('write');
+  await assert.rejects(f.confirm(operation,args,source),reject('E_SITE_PERMISSION_REVOKED'));
+  assert.deepEqual(f.state.records,sourceRecords);
+
+  const contains=f.api.permissions.contains;
+  let destinationGranted=true;
+  f.api.permissions.contains=async options=>options.origins?.includes(destination+'/*')
+    ?destinationGranted:await contains(options);
+  const {approvalRef:revoked}=await f.confirm(operation,args,source);
+  destinationGranted=false;
+  await assert.rejects(f.call(operation,args,revoked),reject('E_SITE_PERMISSION_REVOKED'));
+  assert.equal(f.native.filter(event=>event==='set').length,0);
+  assert.deepEqual(f.state.records,sourceRecords);
+
+  destinationGranted=true;
+  await assert.rejects(f.call(operation,args,revoked),reject('E_USER_GESTURE_REQUIRED'));
+  assert.equal(f.native.filter(event=>event==='set').length,0);
+
+  const {approvalRef:stale}=await f.confirm(operation,args,source);
+  f.state.activeTab=false;
+  await assert.rejects(f.call(operation,args,stale),reject('E_DOCUMENT_CHANGED'));
+  assert.equal(f.native.filter(event=>event==='set').length,0);
+  assert.deepEqual(f.state.records,sourceRecords);
+
+  f.state.activeTab=true;
+  const {approvalRef}=await f.confirm(operation,args,source);
+  assert.equal((await f.call(operation,args,approvalRef)).verified,1);
+  assert.deepEqual(f.state.records.filter(row=>row.domain==='shop.example.test'),sourceRecords);
+  const imported=f.state.records.filter(row=>row.domain==='other.example.test');
+  assert.equal(imported.length,1);
+  assert.deepEqual({name:imported[0].name,path:imported[0].path,hostOnly:imported[0].hostOnly},
+    {name:'synthetic_import',path:'/',hostOnly:true});
+  assert.equal(f.native.filter(event=>event==='set').length,1);
+});
+
+test('webpage Cookie confirmation cannot authorize a replacement write grant',async()=>{
+  const f=fixture(),operation='browser.cookies.setMany',args={url,cookies:[{name:'new',value:'synthetic'}]};
+  f.api.windows={get:async()=>({focused:true})};
+  await f.grant('write');
+  const {storeId,grantEpoch}=f.local.get(BROWSER_MENU_GRANTS_STORE)['cookie-editor'].cookieSites[origin];
+  await f.grant('write',false);
+  await f.grant('write');
+  await assert.rejects(f.confirm(operation,args,{cookieImportSource:origin,document:f.document,
+    cookiePageImportGrant:[false,storeId,grantEpoch]}),reject('E_GRANT_REVOKED'));
+  assert.equal(f.native.filter(event=>event==='set').length,0);
+});
+
+test('webpage Cookie writes can use legacy all-site write authority without sensitive-value consent',async()=>{
+  const f=fixture(),operation='browser.cookies.setMany',args={url,cookies:[{name:'new',value:'synthetic'}]};
+  f.api.windows={get:async()=>({focused:true})};
+  await f.grant('write');
+  await f.host.handleHost({operation:'browser.cookies.userGrant',...f.identity,
+    scope:'all-http-sites',cookieCapability:'all',enabled:true,document:f.document},f.sender);
+  const {cookieAllSites,cookieSites}=f.local.get(BROWSER_MENU_GRANTS_STORE)['cookie-editor'];
+  delete cookieAllSites.valueConsent;
+  const site=cookieSites[origin];
+  const scope={cookieImportSource:origin,document:f.document};
+  await assert.rejects(f.confirm(operation,args,{...scope,
+    cookiePageImportGrant:[false,site.storeId,site.grantEpoch]}),reject('E_GRANT_REVOKED'));
+  const {approvalRef}=await f.confirm(operation,args,{...scope,
+    cookiePageImportGrant:[true,cookieAllSites.storeId,cookieAllSites.grantEpoch]});
+  assert.equal((await f.call(operation,args,approvalRef)).verified,1);
+  await assert.rejects(f.call('browser.cookies.getAll',{url,includeValues:true}),reject('E_COOKIE_VALUES_REQUIRED'));
+});
+
+test('webpage Cookie approval cannot outlive a focus round trip or start a later row',async()=>{
+  const f=fixture(),operation='browser.cookies.setMany',args={url,cookies:[
+    {name:'first',value:'synthetic'},{name:'second',value:'synthetic'}]};
+  f.api.windows={get:async()=>({focused:true})};
+  await f.grant('write');
+  const {storeId,grantEpoch}=f.local.get(BROWSER_MENU_GRANTS_STORE)['cookie-editor'].cookieSites[origin];
+  const scope={cookieImportSource:origin,document:f.document,cookiePageImportGrant:[false,storeId,grantEpoch]};
+  const approval=await f.confirm(operation,args,scope);
+  f.host.noteWindowFocus();
+  f.host.noteWindowFocus();
+  await assert.rejects(f.call(operation,args,approval.approvalRef),reject('E_DOCUMENT_CHANGED'));
+  assert.equal(f.native.filter(event=>event==='set').length,0);
+  const fresh=await f.confirm(operation,args,scope);
+  const nativeSet=f.api.cookies.set;
+  f.api.cookies.set=(row,callback)=>nativeSet(row,result=>{
+    f.host.noteWindowFocus();
+    callback(result);
+  });
+  const receipt=await f.call(operation,args,fresh.approvalRef);
+  assert.deepEqual(receipt,{saved:1,verified:1,stopped:true,results:[
+    {index:0,saved:true,verified:true},{index:1,saved:false,verified:false,code:'E_DOCUMENT_CHANGED'}]});
+  assert.equal(f.native.filter(event=>event==='set').length,1);
+  assert(f.state.records.some(row=>row.name==='first'));
+  assert(!f.state.records.some(row=>row.name==='second'));
+});
+
 test('a queued import row that expires after approval cannot delete the existing slot',async t=>{
   const f=fixture(),operation='browser.cookies.setMany';
   let now=Date.now();t.mock.method(Date,'now',()=>now);
@@ -905,4 +1003,497 @@ test('installed app Host accepts the shared own-page view/section grammar',async
   const f=fixture({sender:appSender({url:appSender().url+'&view=settings&section=profiles'})});
   await f.grant('read');
   assert.equal((await f.call('browser.cookies.getAll',{url})).length,1);
+});
+
+// Scheme B uses the actual installed Host and its private SW callback service.
+// Only this helper exposes native Side Panel context/focus support; old fixtures stay unchanged.
+async function pageImportFixture({grant=true,allSites=false,enabled=false,...options}={}){
+  const f=fixture(options);
+  f.state.focused=true;
+  f.api.runtime.getContexts=async filters=>{
+    if(!filters.documentIds)return f.state.pageImportPanels??[];
+    assert.deepEqual(filters,{contextTypes:['SIDE_PANEL'],documentUrls:[f.sender.url],
+      documentIds:[f.sender.documentId]});
+    return [{contextType:'SIDE_PANEL',documentUrl:f.sender.url,documentId:f.sender.documentId,
+      frameId:0,incognito:false,windowId:f.document.windowId}];
+  };
+  f.api.windows={get:async windowId=>{
+    assert.equal(windowId,f.document.windowId);return {focused:f.state.focused};
+  }};
+  const hostRequest=(operation,extra={})=>f.host.handleHost({operation,...f.identity,
+    origin,document:f.document,...extra},f.sender);
+  const policy=(enabled,mode)=>hostRequest('browser.cookies.pageImportPolicy',
+    enabled===undefined?{}:{enabled,...(mode?{mode}:{})});
+  const begin=()=>f.host.cookiePageImport.beginSource({document:f.document,
+    issuedAt:Date.now(),requestId:crypto.randomUUID()});
+  const caller={url:f.sender.url,documentId:f.sender.documentId,hostInstanceId:f.identity.hostInstanceId};
+  const text=JSON.stringify([{name:'page-first',value:'synthetic',path:'/'}]);
+  const args=planCookiePageImport(text,url).batch;
+  const claim=(source,body=text,as=caller)=>f.host.cookiePageImport.registerClaim({source,text:body,caller:as});
+  const confirmation=(claimRef,targetArgs=args,extra={},as=f.sender)=>{
+    const record=f.local.get(BROWSER_MENU_GRANTS_STORE)['cookie-editor'];
+    const authority=record.cookieAllSites??record.cookieSites[origin];
+    return f.host.handleHost({operation:'browser.intent.confirm',...f.identity,
+      targetOperation:'browser.cookies.setMany',targetArgs,cookieImportSource:origin,
+      document:f.document,cookieImportDeadlineAt:Date.now()+15000,
+      cookiePageImportGrant:[Boolean(record.cookieAllSites),'0',authority.grantEpoch],
+      cookiePageImportClaim:claimRef,...extra},as);
+  };
+  const write=(approvalRef,batch=args)=>f.call('browser.cookies.setMany',batch,approvalRef);
+  if(grant){
+    if(allSites)await hostRequest('browser.cookies.userGrant',{
+      scope:'all-http-sites',cookieCapability:'all',enabled:true});
+    else await f.grant('write');
+  }
+  if(enabled)await policy(true);
+  return {...f,policy,begin,claim,confirmation,write,text,args,caller,
+    stop:()=>hostRequest('browser.cookies.pageImportStop'),
+    writes:()=>f.native.filter(x=>x==='set').length};
+}
+
+test('background web import spends the approved source once, preserves an existing HTTPS slot and verifies new rows',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const {readMode,runBackground}=f.host.cookiePageImport;
+  const failed={outcome:'failed',verified:0,skipped:0};
+  assert.equal(await readMode(origin),false);
+  const panelSource=await f.begin();
+  assert.equal((await f.policy(true,'background')).mode,'background');
+  assert.equal(await readMode(origin),true);
+  assert.equal(await readMode(origin+':444'),false);
+  assert.deepEqual(await runBackground({source:panelSource,text:f.text}),failed);
+  const existing={...f.state.records[0],name:'account-existing',path:'/account',secure:false};
+  f.state.records.push(existing);
+  const getAll=f.api.cookies.getAll;
+  f.api.cookies.getAll=(details,done)=>getAll(details,rows=>done(rows.filter(row=>row.secure!==false)));
+  const text=JSON.stringify([
+    {name:existing.name,value:'replacement',path:existing.path},
+    {name:'background-new',value:'synthetic',path:'/account'}
+  ]);
+  const source=await f.begin();
+  const results=await Promise.all([runBackground({source,text}),runBackground({source,text})]);
+  assert.deepEqual(results,[{outcome:'success',verified:1,skipped:1},failed]);
+  assert.equal(f.writes(),1);
+  assert.ok(f.state.records.includes(existing));
+  assert.equal(f.state.records.find(row=>row.name==='background-new').hostOnly,true);
+});
+
+test('background web import checks the same window panel before native effects and preserves a dirty draft',async()=>{
+  const f=await pageImportFixture();
+  await f.policy(true,'background');
+  f.state.pageImportPanels=[{contextType:'SIDE_PANEL',documentUrl:f.sender.url,windowId:-1,
+    documentId:f.sender.documentId,frameId:0,incognito:false}];
+  let blocked=true;
+  f.api.runtime.sendMessage=async request=>{
+    assert.deepEqual(request,{protocol:'opendesk.cookie-import.panel-status.v1',documentUrl:f.sender.url});
+    return {ok:true,windowId:f.document.windowId,blocked};
+  };
+  const run=async()=>f.host.cookiePageImport.runBackground({source:await f.begin(),text:f.text});
+  assert.deepEqual(await run(),{outcome:'failed',verified:0,skipped:0});
+  assert.equal(f.writes(),0);
+  blocked=false;
+  assert.deepEqual(await run(),{outcome:'success',verified:1,skipped:0});
+  assert.equal(f.writes(),1);
+});
+
+test('background web import rejects scope and old modes before dispatch and stops on an unknown native effect',async()=>{
+  const f=await pageImportFixture();
+  const {runBackground}=f.host.cookiePageImport;
+  await f.policy(true,'background');
+  const failed={outcome:'failed',verified:0,skipped:0};
+  const body=JSON.stringify([...JSON.parse(f.text),{name:'outside',value:'synthetic',domain:'other.example.test'}]);
+  assert.deepEqual(await runBackground({source:await f.begin(),text:body}),failed);
+  const old=await f.begin();
+  await f.policy(true,'panel');
+  assert.deepEqual(await runBackground({source:old,text:f.text}),failed);
+  assert.equal(f.writes(),0);
+  await f.policy(true,'background');
+  const source=await f.begin(),set=f.api.cookies.set;
+  f.api.cookies.set=(row,done)=>set(row,()=>{
+    f.api.runtime.lastError={message:'synthetic callback failure after dispatch'};
+    try{done(undefined);}finally{f.api.runtime.lastError=null;}
+  });
+  const text=JSON.stringify([...JSON.parse(f.text),{name:'not-run',value:'synthetic'}]);
+  assert.deepEqual(await runBackground({source,text}),{outcome:'unknown',verified:0,skipped:0});
+  assert.deepEqual(await runBackground({source,text}),failed);
+  assert.equal(f.writes(),1);
+  assert.ok(!f.state.records.some(row=>row.name==='not-run'));
+});
+
+for(const allSites of [false,true])test('page import defaults to one-click background writes with '+(allSites?'all-site':'site')+' Cookie authority',async()=>{
+  const f=await pageImportFixture({allSites});
+  const {readMode,runBackground}=f.host.cookiePageImport;
+  assert.equal(await readMode(origin),true);
+  assert.equal((await f.policy()).mode,'background');
+  const off=await f.begin();
+  await f.policy(false);
+  assert.equal(await readMode(origin),false);
+  assert.equal(await readMode(origin+':8443'),allSites,'turning off this Origin does not change other authorized Origins');
+  assert.deepEqual(await f.policy(),{enabled:false});
+  assert.equal(await f.claim(await f.begin()),null);
+  assert.equal((await runBackground({source:off,text:f.text})).outcome,'failed');
+  assert.equal(f.writes(),0);
+  // A distinct fixture with no stored preference exercises the default path.
+  const fresh=await pageImportFixture({allSites});
+  assert.deepEqual(await fresh.host.cookiePageImport.runBackground({source:await fresh.begin(),text:fresh.text}),
+    {outcome:'success',verified:1,skipped:0});
+  assert.equal(fresh.writes(),1);
+});
+
+test('page import cannot upgrade a click captured before grant or policy enable',async()=>{
+  const f=await pageImportFixture({grant:false});
+  const ungranted=await f.begin();assert.equal(ungranted,null);
+  await f.grant('write');
+  await f.policy(false);
+  const off=await f.begin();assert.ok(off);assert.equal(off.revision,null);
+  await f.policy(true);
+  assert.equal(await f.claim(ungranted),null);
+  await assert.rejects(f.claim(off));
+  assert.equal(f.writes(),0);
+});
+
+test('page import direct claim reports batch validation and spends the rejected source',async()=>{
+  const f=await pageImportFixture({enabled:true,allSites:true});
+  const foreign={name:'outside',value:'synthetic',path:'/',domain:'other.example.test'};
+  for(const [text,validation] of [
+    [JSON.stringify([foreign]),'scope'],
+    [JSON.stringify([...JSON.parse(f.text),foreign]),'scope'],
+    ['[{','invalid']
+  ]){
+    const source=await f.begin();
+    assert.deepEqual(await f.claim(source,text),{validation});
+    assert.equal(await f.claim(source),null);
+  }
+  assert.equal(f.writes(),0);
+});
+
+for(const allSites of [false,true])test('page import spends one source, claim and approval once even under concurrent replay: '+(allSites?'all-sites':'site'),async()=>{
+  const f=await pageImportFixture({enabled:true,allSites}),source=await f.begin();
+  const claims=await Promise.all([f.claim(source),f.claim(source)]);
+  const claimRef=claims.find(Boolean);assert.equal(claims.filter(Boolean).length,1);
+  const approvals=await Promise.allSettled([f.confirmation(claimRef),f.confirmation(claimRef)]);
+  assert.equal(approvals.filter(x=>x.status==='fulfilled').length,1);
+  const {approvalRef}=approvals.find(x=>x.status==='fulfilled').value;
+  const receipts=await Promise.allSettled([f.write(approvalRef),f.write(approvalRef)]);
+  assert.equal(receipts.filter(x=>x.status==='fulfilled'&&x.value.verified===1).length,1);
+  assert.equal(f.writes(),1);
+});
+
+for(const [label,change] of [
+  ['batch',f=>({targetArgs:{...f.args,cookies:[{...f.args.cookies[0],value:'tampered'}]}})],
+  ['package hash',()=>({packageHash:'0'.repeat(64)})],
+  ['version',()=>({toolVersion:'9.0.0'})],
+  ['install epoch',()=>({installEpoch:'foreign-epoch'})],
+  ['document',f=>({document:{...f.document,documentId:'replacement-document'}})],
+  ['source Origin',()=>({cookieImportSource:'https://other.example.test'})]
+])test('page import rejects captured proof tampering: '+label,async()=>{
+  const f=await pageImportFixture({enabled:true}),ref=await f.claim(await f.begin());
+  assert.ok(ref);
+  await assert.rejects(f.confirmation(ref,f.args,change(f)));
+  await assert.rejects(f.confirmation(ref));
+  assert.equal(f.writes(),0);
+});
+
+for(const [label,caller] of [
+  ['foreign extension',()=>({...sender,id:'foreign-extension'})],
+  ['foreign panel document',()=>({...sender,documentId:'different-panel'})],
+  ['foreign host',()=>({...sender,url:sender.url.replace(uid,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')})]
+])test('page import rejects a foreign caller without spending the authentic caller proof: '+label,async()=>{
+  const f=await pageImportFixture({enabled:true}),ref=await f.claim(await f.begin());
+  await assert.rejects(f.confirmation(ref,f.args,{},caller()));
+  const {approvalRef}=await f.confirmation(ref);
+  assert.equal((await f.write(approvalRef)).verified,1);
+  assert.equal(f.writes(),1);
+});
+
+for(const other of ['http://shop.example.test','https://shop.example.test:8443','https://sub.shop.example.test'])
+  test('page import preference is exact Origin: '+other,async()=>{
+    const f=await pageImportFixture({allSites:true,enabled:true});
+    const request=f.host.handleHost({operation:'browser.cookies.pageImportPolicy',...identity,
+      origin:other,document:f.document},sender);
+    // Remote HTTP is outside the page-import scheme; HTTPS ports/subdomains are distinct sites.
+    if(other.startsWith('http:'))await assert.rejects(request,reject('E_OWNER'));
+    else assert.deepEqual(await request,{enabled:false});
+    assert.equal((await f.policy()).enabled,true);
+    assert.equal(f.writes(),0);
+  });
+
+test('page import off/on invalidates both old sources and claimed proofs',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const source=await f.begin(),ref=await f.claim(await f.begin());
+  const old=(await f.policy()).revision;
+  await f.policy(false);assert.deepEqual(await f.policy(),{enabled:false});
+  await f.policy(true);assert.notEqual((await f.policy()).revision,old);
+  await assert.rejects(f.claim(source));
+  await assert.rejects(f.confirmation(ref));
+  const fresh=await f.claim(await f.begin());
+  const {approvalRef}=await f.confirmation(fresh);
+  assert.equal((await f.write(approvalRef)).verified,1);assert.equal(f.writes(),1);
+});
+
+for(const [label,invalidate] of [
+  ['navigation',f=>{f.host.noteNavigation(f.document.tabId,0);f.host.noteNavigation(f.document.tabId,0);}],
+  ['focus',f=>{f.state.focused=false;f.host.noteWindowFocus();f.state.focused=true;f.host.noteWindowFocus();}],
+  ['tab activation',f=>{f.host.noteActiveTab(11,3);f.host.noteActiveTab(10,3);}]
+])test('page import rejects source and approval after an away/back '+label,async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const source=await f.begin(),pending=await f.claim(await f.begin());
+  const {approvalRef}=await f.confirmation(pending);
+  invalidate(f);
+  await assert.rejects(f.claim(source));
+  await assert.rejects(f.write(approvalRef));assert.equal(f.writes(),0);
+});
+
+test('page import grant revoke/restore never revives a policy, source or approval',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const source=await f.begin(),ref=await f.claim(await f.begin());
+  const {approvalRef}=await f.confirmation(ref);
+  await f.grant('write',false);await f.grant('write');
+  assert.deepEqual(await f.policy(),{enabled:false});
+  await assert.rejects(f.claim(source));await assert.rejects(f.write(approvalRef));
+  assert.equal((await f.begin()).revision,null);assert.equal(f.writes(),0);
+});
+
+test('page import disable/resume epoch preserves Cookie grant but does not restore policy',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const source=await f.begin(),ref=await f.claim(await f.begin());
+  const locks={request:(key,options,work=options)=>work({name:key})};
+  await setInstalledSidebarToolEnabled({api:f.api,lockManager:locks,tool:cookiePkg,enabled:false});
+  await setInstalledSidebarToolEnabled({api:f.api,lockManager:locks,tool:cookiePkg,enabled:true});
+  const installEpoch=f.local.get(TOOL_REVOCATION_EPOCHS_STORE)[cookiePkg.id];
+  assert.ok(installEpoch);assert.notEqual(installEpoch,identity.installEpoch);
+  assert.equal(f.local.get(BROWSER_MENU_GRANTS_STORE)[cookiePkg.id].installEpoch,installEpoch);
+  await assert.rejects(f.claim(source));await assert.rejects(f.confirmation(ref));
+  assert.deepEqual(await f.host.handleHost({operation:'browser.cookies.pageImportPolicy',...identity,
+    installEpoch,origin,document:f.document},sender),{enabled:false});
+  assert.equal((await f.begin()).revision,null);assert.equal(f.writes(),0);
+});
+
+for(const enabled of [false,true])for(const [label,extra,as,code] of [
+  ['foreign sender',{}, {...sender,id:'foreign-extension'},'E_OWNER'],
+  ['foreign identity',{packageHash:'0'.repeat(64)},sender,'E_TOOL_CHANGED'],
+  ['invalid scope',{scope:'unrelated-scope'},sender,'E_SCHEMA']
+])test('page import rejected userGrant must not cancel authentic source: '+label+' enabled='+enabled,async()=>{
+  const f=await pageImportFixture({enabled:true}),source=await f.begin();
+  const request=f.host.handleHost({operation:'browser.cookies.userGrant',...identity,
+    cookieCapability:'write',enabled,origin,document:f.document,...extra},as);
+  await assert.rejects(request,reject(code));
+  const ref=await f.claim(source);assert.ok(ref,'authentic source survives rejected authority request');
+  const {approvalRef}=await f.confirmation(ref);
+  assert.equal((await f.write(approvalRef)).verified,1);assert.equal(f.writes(),1);
+});
+
+test('page import STOP bypasses the write queue and verifies dispatched row before stopping next',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const text=JSON.stringify([{name:'dispatched',value:'synthetic'},{name:'not-run',value:'synthetic'}]);
+  const args=planCookiePageImport(text,url).batch;
+  const ref=await f.claim(await f.begin(),text),{approvalRef}=await f.confirmation(ref,args);
+  const entered=Promise.withResolvers(),set=f.api.cookies.set;
+  f.api.cookies.set=(row,callback)=>set(row,result=>entered.resolve(()=>callback(result)));
+  const pending=f.write(approvalRef,args),release=await entered.promise;
+  let stopTimer;
+  try{
+    const stopped=await Promise.race([f.stop(),new Promise((_,reject)=>{
+      stopTimer=setTimeout(()=>reject(Error('STOP queued behind pending native callback')),500);
+    })]);
+    assert.deepEqual(stopped,{stopped:true,rollback:false});
+  }finally{clearTimeout(stopTimer);release();}
+  assert.deepEqual(await pending,{saved:1,verified:1,stopped:true,results:[
+    {index:0,saved:true,verified:true},{index:1,saved:false,verified:false,code:'E_CANCELLED'}]});
+  assert.equal(f.writes(),1);assert.ok(!f.state.records.some(row=>row.name==='not-run'));
+  await assert.rejects(f.write(approvalRef,args));assert.equal(f.writes(),1);
+});
+
+for(const kind of ['native callback','readback'])test('page import unknown '+kind+' receipt never replays native effect',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const text=JSON.stringify([{name:'uncertain',value:'synthetic'},{name:'not-run',value:'synthetic'}]);
+  const args=planCookiePageImport(text,url).batch,ref=await f.claim(await f.begin(),text);
+  const {approvalRef}=await f.confirmation(ref,args),set=f.api.cookies.set,getAll=f.api.cookies.getAll;
+  f.api.cookies.set=(row,callback)=>set(row,result=>{
+    if(kind==='native callback'){
+      f.api.runtime.lastError={message:'synthetic callback failure after dispatch'};
+      try{callback(undefined);}finally{f.api.runtime.lastError=null;}
+    }else callback(result);
+  });
+  if(kind==='readback')f.api.cookies.getAll=(row,callback)=>
+    f.writes()?callback([]):getAll(row,callback);
+  const receipt=await f.write(approvalRef,args);
+  assert.deepEqual(receipt,{saved:0,verified:0,stopped:true,results:[
+    {index:0,saved:false,verified:false,code:'E_OUTCOME_UNKNOWN'}]});
+  assert.ok(f.state.records.some(row=>row.name==='uncertain'),'native side effect may already exist');
+  assert.ok(!f.state.records.some(row=>row.name==='not-run'));
+  await assert.rejects(f.write(approvalRef,args));await assert.rejects(f.confirmation(ref,args));
+  assert.equal(f.writes(),1);
+});
+
+
+test('page import preserves existing conflict and writes only absent exact slots',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const existing={...f.state.records[0]};
+  const text=JSON.stringify([{name:'sid',value:'must-not-overwrite'},{name:'fresh',value:'synthetic'}]);
+  const args=planCookiePageImport(text,url).batch;
+  const ref=await f.claim(await f.begin(),text),{approvalRef}=await f.confirmation(ref,args);
+  assert.deepEqual(await f.write(approvalRef,args),{saved:1,verified:1,results:[
+    {index:0,saved:false,verified:false,skipped:true,code:'E_COOKIE_CONFLICT'},
+    {index:1,saved:true,verified:true}]});
+  assert.deepEqual(f.state.records.find(row=>row.name==='sid'),existing);assert.equal(f.writes(),1);
+});
+
+test('page import late native callback after unknown timeout cannot dispatch or replay another row',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const text=JSON.stringify([{name:'late',value:'synthetic'},{name:'not-run',value:'synthetic'}]);
+  const args=planCookiePageImport(text,url).batch,ref=await f.claim(await f.begin(),text);
+  const {approvalRef}=await f.confirmation(ref,args,{cookieImportDeadlineAt:Date.now()+150});
+  const entered=Promise.withResolvers(),set=f.api.cookies.set;
+  f.api.cookies.set=(row,callback)=>set(row,result=>entered.resolve(()=>callback(result)));
+  const pending=f.write(approvalRef,args),release=await entered.promise;
+  try{
+    assert.deepEqual(await pending,{saved:0,verified:0,stopped:true,results:[
+      {index:0,saved:false,verified:false,code:'E_OUTCOME_UNKNOWN'}]});
+  }finally{release();}
+  await assert.rejects(f.write(approvalRef,args));await assert.rejects(f.confirmation(ref,args));
+  assert.equal(f.writes(),1);assert.ok(!f.state.records.some(row=>row.name==='not-run'));
+});
+
+
+for(const [label,alter] of [
+  ['caller document',f=>({...f.caller,documentId:'foreign-document'})],
+  ['caller host',f=>({...f.caller,hostInstanceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'})],
+  ['caller URL',f=>({...f.caller,url:'https://foreign.example.test/'})]
+])test('page import claim registered to a different '+label+' cannot mint approval',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const ref=await f.claim(await f.begin(),f.text,alter(f));assert.ok(ref);
+  await assert.rejects(f.confirmation(ref),reject('E_OWNER'));assert.equal(f.writes(),0);
+});
+
+test('page import fabricated or cloned source is never accepted by the private Host service',async()=>{
+  const f=await pageImportFixture({enabled:true}),source=await f.begin();
+  assert.equal(await f.claim({...source}),null);
+  assert.equal(await f.claim({document:f.document,revision:(await f.policy()).revision}),null);
+  const ref=await f.claim(source);assert.ok(ref);
+  const {approvalRef}=await f.confirmation(ref);
+  assert.equal((await f.write(approvalRef)).verified,1);assert.equal(f.writes(),1);
+});
+
+test('page import requires a focused source and one authentic SIDE_PANEL at approval',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  f.state.focused=false;assert.equal(await f.begin(),null);
+  f.state.focused=true;
+  const ref=await f.claim(await f.begin()),contexts=f.api.runtime.getContexts;
+  f.api.runtime.getContexts=async filters=>{
+    const rows=await contexts(filters);return [...rows,...rows];
+  };
+  await assert.rejects(f.confirmation(ref),reject('E_OWNER'));
+  f.api.runtime.getContexts=contexts;
+  const {approvalRef}=await f.confirmation(ref);
+  assert.equal((await f.write(approvalRef)).verified,1);assert.equal(f.writes(),1);
+});
+
+
+test('page import authenticated grant ingress invalidates old source before delayed storage notification',async()=>{
+  const f=await pageImportFixture({enabled:true,deferGrantEvents:true});
+  f.deliverGrantEvents();
+  const source=await f.begin();assert.ok(source.revision);
+  await f.grant('write');
+  await assert.rejects(f.claim(source),undefined,'re-grant cannot reuse a click even before onChanged arrives');
+  f.deliverGrantEvents();assert.equal(f.writes(),0);
+});
+
+for(const removed of [{permissions:['cookies']},{origins:['https://*.example.test/*']}])
+test('native Cookie permission revoke/restore durably removes policy across Host restart: '+JSON.stringify(removed),async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const old=await f.begin(),ref=await f.claim(await f.begin());
+  f.state.cookiesAllowed=false;f.state.hostAllowed=false;
+  const invalidation=f.host.revokePageImportPermissions(removed);
+  // Restore before the queued write: invalidation must use the removal event,
+  // not the later permissions.contains result.
+  f.state.cookiesAllowed=true;f.state.hostAllowed=true;
+  assert.equal(await f.begin(),null,'new admission is fenced during durable invalidation');
+  await invalidation;
+  await assert.rejects(f.claim(old));await assert.rejects(f.confirmation(ref));
+  assert.deepEqual(await f.policy(),{enabled:false});
+  assert.equal((await f.begin()).revision,null);
+  const restarted=createContextMenuHost({api:f.api,lockManager:{request:(key,options,work=options)=>work({name:key})}});
+  assert.deepEqual(await restarted.handleHost({operation:'browser.cookies.pageImportPolicy',...identity,
+    origin,document:f.document},f.sender),{enabled:false});
+  const source=await restarted.cookiePageImport.beginSource({document:f.document,issuedAt:Date.now(),requestId:crypto.randomUUID()});
+  assert.equal(source.revision,null,'restarting does not revive a stored preference');
+  assert.equal(f.writes(),0);
+  await f.policy(true);
+  const fresh=await f.claim(await f.begin()),{approvalRef}=await f.confirmation(fresh);
+  assert.equal((await f.write(approvalRef)).verified,1);
+});
+
+test('unrelated native host permission removal preserves exact-Origin preference',async()=>{
+  const f=await pageImportFixture({enabled:true}),revision=(await f.policy()).revision;
+  await f.host.revokePageImportPermissions({origins:['https://unrelated.test/*']});
+  assert.equal((await f.policy()).revision,revision);
+  assert.ok(await f.claim(await f.begin()));assert.equal(f.writes(),0);
+});
+
+test('failed durable native revocation remains fail closed in the current Host',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  const set=f.api.storage.local.set;
+  f.api.storage.local.set=async()=>{throw Error('synthetic storage failure');};
+  await assert.rejects(f.host.revokePageImportPermissions({permissions:['cookies']}));
+  f.api.storage.local.set=set;
+  assert.equal(await f.begin(),null);
+  await assert.rejects(f.policy(),reject('E_GRANT_REVOKED'));
+  assert.equal(f.writes(),0);
+});
+
+test('native permission removal matches scheme, exact host, subdomains and Chrome all-port scope',()=>{
+  for(const [site,pattern,expected] of [
+    ['https://shop.example.test:8443','https://shop.example.test/*',true],
+    ['https://example.test','https://*.example.test/*',true],
+    ['https://sub.example.test','*://*.example.test/*',true],
+    ['https://evil-example.test','https://*.example.test/*',false],
+    ['https://example.test','http://example.test/*',false],
+    ['https://example.test','https://unrelated.test/*',false],
+    ['https://example.test','<all_urls>',true],
+    ['https://example.test','https://*/*',true],
+    ['http://[::1]:8443','http://[::1]/*',false] // v1 deliberately excludes IPv6 sources.
+  ])assert.equal(cookiePageImportPermissionRemoved(site,{origins:[pattern]}),expected,site+' '+pattern);
+});
+
+for(const enabled of [false,true])test('away/back before claim cannot downgrade old source into manual review, policy='+enabled,async()=>{
+  const f=await pageImportFixture({enabled}),source=await f.begin();
+  f.state.focused=false;f.host.noteWindowFocus();
+  f.state.focused=true;f.host.noteWindowFocus();
+  await assert.rejects(f.claim(source),reject('E_DOCUMENT_CHANGED'));
+  assert.equal(await f.claim(source),null,'failed source is also spent');
+  assert.equal(f.writes(),0);
+});
+
+test('failed native revocation cannot revive policy after Worker restart and permission restore',async()=>{
+  const f=await pageImportFixture({enabled:true});
+  f.state.hostAllowed=false;
+  const set=f.api.storage.local.set;
+  f.api.storage.local.set=async()=>{throw Error('synthetic cleanup failure');};
+  await assert.rejects(f.host.revokePageImportPermissions({origins:['https://*.example.test/*']}));
+  f.api.storage.local.set=set;
+  assert.equal(await f.begin(),null);
+  const restarted=createContextMenuHost({api:f.api,
+    lockManager:{request:(key,options,work=options)=>work({name:key})}});
+  f.state.hostAllowed=true;
+  assert.deepEqual(await restarted.handleHost({operation:'browser.cookies.pageImportPolicy',...identity,
+    origin,document:f.document},f.sender),{enabled:false});
+  assert.equal((await restarted.cookiePageImport.beginSource({document:f.document,
+    issuedAt:Date.now(),requestId:crypto.randomUUID()})).revision,null);
+  const grants=f.local.get(BROWSER_MENU_GRANTS_STORE)['cookie-editor'];
+  assert.equal(grants.cookieSites[origin].write,true,'recovery preserves ordinary Cookie grants');
+  assert.equal(f.writes(),0);
+});
+
+test('unavailable session journal still persists default confirmation before Worker restart',async()=>{
+  const f=await pageImportFixture({enabled:true}),set=f.api.storage.session.set;
+  f.api.storage.session.set=async()=>{throw Error('synthetic session storage failure');};
+  await assert.rejects(f.host.revokePageImportPermissions({permissions:['cookies']}));
+  f.api.storage.session.set=set;
+  assert.equal(await f.begin(),null);
+  const restarted=createContextMenuHost({api:f.api,
+    lockManager:{request:(key,options,work=options)=>work({name:key})}});
+  assert.deepEqual(await restarted.handleHost({operation:'browser.cookies.pageImportPolicy',...identity,
+    origin,document:f.document},f.sender),{enabled:false});
+  assert.equal(f.local.get(BROWSER_MENU_GRANTS_STORE)['cookie-editor'].cookieSites[origin].write,true);
+  assert.equal(f.writes(),0);
 });

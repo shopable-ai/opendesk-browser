@@ -22,7 +22,7 @@ const dataKey=sidebarToolStorageKey(clipper);
 const makeTool=(id,capabilities)=>({format:'opendesk.sidebar-tool.v1',id,version:'1.0.0',title:id,
   description:'Bundled market test fixture',capabilities,html:'<main>Example</main>',css:'',js:'void 0;'});
 
-function harness({tools=[makeTool(quick,['user.export']),makeTool(clipper,['storage.local'])]}={}){
+function harness({tools=[makeTool(quick,['user.export']),makeTool(clipper,['storage.local'])],channel={}}={}){
   const values={},writes=[],files=new Map(),locks=new Map(),releases=new Map();
   for(const tool of tools){
     const body=serializeSidebarToolPackage(tool),packagePath=officialPackagePath(tool.id);
@@ -78,7 +78,7 @@ function harness({tools=[makeTool(quick,['user.export']),makeTool(clipper,['stor
     return next;
   }};
   h.withToolLock=(id,work)=>lockManager.request('opendesk.sidebar-tools:tool:'+id,work);
-  const host=createMarketHandoff({api,channel:{enabled:true,extensionId,origin},lockManager,fetcher});
+  const host=createMarketHandoff({api,channel:{enabled:true,extensionId,origin,...channel},lockManager,fetcher});
   h.api=api;
   h.session=session;
   h.installReviewed=(candidate,sha256)=>installReviewedSidebarTool({api,lockManager,candidate,reviewApproved:true,
@@ -105,6 +105,32 @@ function harness({tools=[makeTool(quick,['user.export']),makeTool(clipper,['stor
   return h;
 }
 
+test('runtime-v1 development quick install admits private IPv4 HTTP via internal relay and rejects unapproved origins',async()=>{
+  const lanOrigin='http://192.168.28.244:43136',h=harness({channel:{discovery:'runtime-v1',extensionId:null}});
+  const address=lanOrigin+'/apps/opendesk/'+quick+'/versions/'+h.releases.get(quick).version+'/'+quickSuffix;
+  const badUrl='http://example.com:43136/apps/opendesk/'+quick+'/versions/1.0.0/'+quickSuffix;
+  const internalHost=createMarketHandoff({
+    api:h.api,
+    channel:{schema:'opendesk.market.channel.v1',protocol,mode:'development',enabled:true,
+      origin:'http://127.0.0.1:43132',discovery:'runtime-v1',extensionId,acquireUrl:null,verifiedAt:null},
+    lockManager:{request:(_n,w)=>w()},
+    fetcher:async p=>new Response(String(p).endsWith(officialPackagePath(quick))
+      ?serializeSidebarToolPackage(h.tools[0])
+      :JSON.stringify({schema:OFFICIAL_RELEASE_SCHEMA,sourceRepository:OFFICIAL_SOURCE_REPOSITORY,apps:[h.releases.get(quick)]}))
+  });
+  h.liveUrl=badUrl;
+  await assert.rejects(internalHost.handle({protocol,action:quickAction,sha256:h.releases.get(quick).sha256},
+    {id:extensionId,url:badUrl,origin:'http://example.com:43136',frameId:0,documentId:'d'.repeat(32),documentLifecycle:'active',tab:{id:2,windowId:7}},
+    {internalRelay:true}),{code:'E_ORIGIN'});
+  h.liveUrl=address;
+  await assert.rejects(internalHost.handle({protocol,action:quickAction,sha256:h.releases.get(quick).sha256},
+    {id:extensionId,url:address,origin:lanOrigin,frameId:0,documentId:'d'.repeat(32),documentLifecycle:'active',tab:{id:2,windowId:7}},
+    {internalRelay:false}),{code:'E_SENDER'});
+  const result=await internalHost.handle({protocol,action:quickAction,sha256:h.releases.get(quick).sha256},
+    {id:extensionId,url:address,origin:lanOrigin,frameId:0,documentId:'d'.repeat(32),documentLifecycle:'active',tab:{id:2,windowId:7}},
+    {internalRelay:true});
+  assert.equal(result.status,'INSTALLED');
+});
 test('a pinned market link installs a bundled app once without a side panel or second confirmation',async()=>{
   const h=harness();
   const runs=await Promise.all([h.run(quick,quickSuffix,quickAction),h.run(quick,quickSuffix,quickAction)]);
@@ -724,12 +750,13 @@ test('quick-settings declarations are bounded and canonically included in packag
 
 test('market details show only applicable links and retain the original review action',()=>{
   const h=harness();
-  const detail=(id,current=true)=>{
+  const detail=(id,{current=true,quickInstallAvailable=false}={})=>{
     const row={...h.releases.get(id),title:id,category:'Test',summary:'Example',features:[]};
-    return appDetail(row,{current:current?row:null});
+    const release={marketId:row.id,version:row.version,sha256:row.sha256,packagePath:row.packagePath};
+    return appDetail(row,{current:current?row:null,release,quickInstallAvailable});
   };
-  assert.match(detail(quick),/href="\/apps\/opendesk\/markdown-workbench\/versions\/1\.0\.0\/\?install=1"/);
-  assert.match(detail(quick,false),/data-quick-install/);
+  assert.match(detail(quick,{quickInstallAvailable:true}),/data-quick-install href="\/apps\/opendesk\/markdown-workbench\/versions\/1\.0\.0\/\?install=1">自动安装/);
+  assert.doesNotMatch(detail(quick,{current:false}),/data-quick-install|版本记录/);
   assert.match(detail(clipper),/href="\/apps\/opendesk\/web-markdown-clipper\/versions\/1\.0\.0\/#configure=yaml"/);
   assert.match(detail(clipper),/data-apply-configuration hidden/);
   assert.match(detail(quick),/id="open-review"/);

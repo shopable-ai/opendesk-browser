@@ -140,6 +140,33 @@ try {
     }
     return values;
   });
+  await check('quick release inside and outside the track stops dragging until the next press', async () => {
+    const selector = field('intro', 'end');
+    const knob = selector + '-slider .vas-knob';
+    async function release(dx, dy) {
+      await page.hover(knob, {label:'Locate opening timeline handle'});
+      const {x, y} = await page.evaluate(s => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return {x:r.left + r.width / 2, y:r.top + r.height / 2};
+      }, knob);
+      const initial = await slider(selector);
+      await page.mouse.move(x, y, {label:'Move to opening handle'});
+      await page.mouse.down();
+      try {
+        await page.mouse.move(x + dx, y + dy, {label:'Move quickly across timeline'});
+      } finally {
+        await page.mouse.up();
+      }
+      const released = await slider(selector);
+      assert.ok((released - initial) * dx > 0, 'each new press starts a drag');
+      assert.equal(await get(selector), time(released));
+      await page.mouse.move(x - dx, y, {label:'Move pointer after release'});
+      assert.equal(await slider(selector), released);
+      assert.equal(await get(selector), time(released));
+      return {initial, released, afterMove:await slider(selector)};
+    }
+    return {inside:await release(28, 0), outside:await release(-20, 52), again:await release(17, 0)};
+  });
   await check('invalid interval blocks save', async () => {
     await set('intro', 'start', '95');
     await set('intro', 'end', '90');

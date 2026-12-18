@@ -2,10 +2,20 @@ import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {buildMarketSite,MARKET_HEADERS} from './build-market-site.mjs';
-import {resolveMarketChannel} from './market-channel.mjs';
+import {marketOrigin,resolveMarketChannel} from './market-channel.mjs';
 import {createMarketIndexResponder,readMarketSnapshotFile,MARKET_INDEX_FILE} from './market-index-response.mjs';
-const channel=resolveMarketChannel({mode:'development'}),url=new URL(channel.origin);
-let output=null;
+const args=process.argv.slice(2);
+if(args.length&&(args.length!==2||args[0]!=='--snapshot'||!args[1]))
+  throw Error('Usage: node scripts/serve-market-site.mjs [--snapshot <production site directory>]');
+const snapshot=args.length?resolve(args[1]):null;
+const channel=snapshot
+  ?JSON.parse(await readFile(resolve(snapshot,'channel.json'),'utf8'))
+  :resolveMarketChannel({mode:'development'});
+if(snapshot&&(channel.mode!=='production'||channel.discovery!=='runtime-v1'||channel.enabled!==true))
+  throw Error('The snapshot must be a production market with runtime discovery');
+const url=new URL(marketOrigin(channel.origin,channel.mode));
+if(url.protocol!=='http:'||!url.port)throw Error('The local market server requires an HTTP origin with an explicit port');
+let output=snapshot;
 const updatePublicKeys=process.env.OPENDESK_MARKET_UPDATE_KEYS_FILE?
   JSON.parse(await readMarketSnapshotFile(process.env.OPENDESK_MARKET_UPDATE_KEYS_FILE,{limit:65536})):{};
 const indexResponse=createMarketIndexResponder({publicKeys:updatePublicKeys,
@@ -31,8 +41,14 @@ const server=createServer(async(req,res)=>{
 });
 // Binding is the port-ownership check. EADDRINUSE never kills another process.
 await new Promise((ok,fail)=>{server.once('error',fail);server.listen(Number(url.port),url.hostname,ok);});
-try{const built=await buildMarketSite({env:{...process.env,OPENDESK_MARKET_BUILD_MODE:'development'},
-  projects:JSON.parse(process.env.OPENDESK_MARKET_PROJECTS||'[]')});output=built.output;
-  console.log(JSON.stringify({...built,url:channel.origin,extension:'dist/development',note:'先构建并加载开发扩展；Ctrl+C 停止本服务。'}));
+try{
+  if(snapshot){
+    console.log(JSON.stringify({output,mode:channel.mode,url:channel.origin}));
+  }else{
+    const built=await buildMarketSite({env:{...process.env,OPENDESK_MARKET_BUILD_MODE:'development'},
+      projects:JSON.parse(process.env.OPENDESK_MARKET_PROJECTS||'[]')});
+    output=built.output;
+    console.log(JSON.stringify({...built,url:channel.origin,extension:'dist/development',note:'先构建并加载开发扩展；Ctrl+C 停止本服务。'}));
+  }
 }catch(error){server.close();throw error;}
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>process.exit(0)));

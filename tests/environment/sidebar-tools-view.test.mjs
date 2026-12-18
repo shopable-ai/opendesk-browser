@@ -277,6 +277,27 @@ test('SSR contains import, execution display and trusted reviews, with one owner
 });
 
 
+test('Cookie Editor recovery stays in tool settings while the workspace is open', () => {
+  const view = createSidebarToolsView();
+  const draft = '未保存的账号名称';
+  view.patch('sidebar-tool-display', {hidden: false, data: {toolId: 'cookie-editor'}});
+  view.patch('sidebar-tool-retired-draft', {hidden: false});
+  view.patch('sidebar-tool-retired-draft-text', {value: draft});
+  const render = () => parseHTML(renderToStaticMarkup(React.createElement(ToolHost, {view}))).document;
+
+  assert.equal(render().getElementById('sidebar-tool-retired-draft').hidden, true);
+  view.patch('sidebar-tool-settings-view', {hidden: false});
+  const recovery = render().getElementById('sidebar-tool-retired-draft');
+  assert.equal(recovery.hidden, false);
+  assert.doesNotMatch(recovery.textContent, /工具已停止/);
+  assert.equal(recovery.querySelector('textarea').value, draft);
+  assert.ok(recovery.querySelector('#sidebar-tool-retired-draft-dismiss'));
+
+  view.patch('sidebar-tool-settings-view', {hidden: true});
+  assert.equal(render().getElementById('sidebar-tool-retired-draft').hidden, true);
+  view.dispose();
+});
+
 test('preview metadata belongs to collapsed developer tools outside the application canvas',()=>{
   const view=createSidebarToolsView();
   const status='实时开发预览 · 0f811a7bfe3c · 未安装';
@@ -591,6 +612,25 @@ test('runtime detachment rejects pending readiness, never replays actions, and i
   assert.equal(disposeCount, 1);
   assert.throws(() => facade.openTool('alpha'), /E_SIDEBAR_TOOL_VIEW_DISPOSED/);
   view.dispose();
+});
+
+test('the sidebar view forwards page Cookie import to the connected controller', async () => {
+  const {document} = parseHTML('<html><body></body></html>'), view = createSidebarToolsView();
+  const locator = {requestId: 'request-1', tabId: 42};
+  const calls = [];
+  const facade = view.connect(() => ({ready: Promise.resolve(), dispose() {},
+    openCookiePageImport(value) {calls.push(value); return 'opened';}}));
+  assert.throws(() => facade.openCookiePageImport(locator), /E_SIDEBAR_TOOL_RUNTIME_NOT_READY/);
+  const nodes = Object.fromEntries(Object.keys(view.runtime).map(key => [key, document.createElement('div')]));
+  const detach = view.attachRuntime(nodes);
+  try {
+    await facade.ready;
+    assert.equal(facade.openCookiePageImport(locator), 'opened');
+    assert.deepEqual(calls, [locator]);
+  } finally {
+    detach();
+    view.dispose();
+  }
 });
 
 test('failed runtime initialization releases attachment for retry without deleting caller-owned DOM', async () => {

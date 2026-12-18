@@ -16,7 +16,8 @@ export function mountTimeTrack(template, host, {key, format, commit, refresh}) {
   }
   host.append(track);
   let width = 256;
-  const Observer = track.ownerDocument.defaultView.ResizeObserver;
+  const document = track.ownerDocument;
+  const Observer = document.defaultView.ResizeObserver;
   const observer = Observer && new Observer(([entry]) => {
     const measured = entry.contentRect.width;
     if (measured <= 2 * INSET || width === measured || !points) return;
@@ -33,27 +34,50 @@ export function mountTimeTrack(template, host, {key, format, commit, refresh}) {
     const box = track.getBoundingClientRect();
     return (event.clientX - box.left) * width / box.width;
   };
+  const dragValue = event => Math.round(window[0] + (localX(event) + grip.offset - INSET) * (window[1] - window[0]) / length());
+  function clearGrip() {
+    grip?.listeners.abort();
+    grip = undefined;
+  }
+  function finishDrag(event) {
+    if (grip?.id !== event.pointerId) return;
+    try {
+      if (!disabled && event.type === 'pointerup') {
+        const {part} = grip;
+        const value = dragValue(event);
+        if (Number.isFinite(value) && (suggested[part] || clamp(value, ...bounds(part)) !== points[part])) {
+          move(part, value);
+        }
+      }
+    } finally {
+      clearGrip();
+      refresh();
+    }
+  }
+  function stopIfButtonReleased(event) {
+    if (grip?.id === event.pointerId && event.pointerType === 'mouse' && !(event.buttons & 1)) finishDrag(event);
+  }
   track.addEventListener('pointerdown', event => {
     const handle = event.target.closest('[data-endpoint]');
     if (!handle || disabled || grip || event.button !== 0) return;
     const part = handle.dataset.endpoint;
+    const offset = x(points[part]) - localX(event);
+    if (!Number.isFinite(offset)) return;
     handle.focus({preventScroll: true});
     handle.setPointerCapture(event.pointerId);
-    grip = {part, id: event.pointerId, offset: x(points[part]) - localX(event), near: track.dataset.near === 'true'};
+    const listeners = new AbortController();
+    grip = {part, id: event.pointerId, offset, near: track.dataset.near === 'true', listeners};
+    // A terminal event can target the document or another element if capture does not hold.
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      document.addEventListener(type, finishDrag, {capture: true, signal: listeners.signal});
+    }
+    document.addEventListener('pointermove', stopIfButtonReleased, {capture: true, signal: listeners.signal});
     event.preventDefault();
   });
   track.addEventListener('pointermove', event => {
     if (disabled || grip?.id !== event.pointerId) return;
-    const value = Math.round(window[0] + (localX(event) + grip.offset - INSET) * (window[1] - window[0]) / length());
-    if (value !== points[grip.part]) move(grip.part, value);
-  });
-  track.addEventListener('pointerup', event => {
-    if (!disabled && grip?.id === event.pointerId && suggested[grip.part]) move(grip.part, points[grip.part]);
-  });
-  track.addEventListener('lostpointercapture', event => {
-    if (grip?.id !== event.pointerId) return;
-    grip = undefined;
-    refresh();
+    const value = dragValue(event);
+    if (Number.isFinite(value) && value !== points[grip.part]) move(grip.part, value);
   });
   track.addEventListener('keydown', event => {
     const part = event.target.dataset.endpoint;
@@ -66,7 +90,10 @@ export function mountTimeTrack(template, host, {key, format, commit, refresh}) {
     move(part, moves[event.key]);
   });
   return {
-    dispose: () => observer?.disconnect(),
+    dispose() {
+      clearGrip();
+      observer?.disconnect();
+    },
     update({range, start, end, suggestions, anchor: bound, locked, invalid}) {
       track.setAttribute('aria-label', t('trackAria', {name: ruleName()}));
       for (const part of ENDPOINTS) {

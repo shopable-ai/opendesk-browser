@@ -78,6 +78,10 @@
 .ec-row-web-recovery p{margin:0;color:var(--od-sub);font-size:var(--od-note-size)}
 .ec-row-web-recovery>p,.ec-companion-status{overflow-wrap:anywhere}
 .ec-row-web-recovery>.od-button,.ec-companion-action>.od-button{justify-self:end;min-width:0;overflow-wrap:anywhere}
+.ec-row-web-recovery>.od-icon-button{justify-self:end;border-color:var(--od-warning-border);
+  background:var(--od-warning-bg);color:var(--od-warning-ink)}
+.ec-row-web-recovery>.od-icon-button:hover:not(:disabled){
+  background:color-mix(in srgb,var(--od-warning-bg) 88%,var(--od-warning-ink))}
 .ec-row-web-recovery .od-button{min-height:34px;max-width:100%;padding-inline:var(--space-1);
   font-size:var(--od-note-size);white-space:normal;text-align:start}
 /* Only the title line yields to the visible overlay; body width stays intact. */
@@ -259,6 +263,7 @@
   #extension-center-detail{--ec-detail-back-size:44px}
   .ec-name,.ec-detail-actions button{min-height:44px;min-width:44px}
   .ec-row-web-recovery .od-button{min-height:44px}
+  .ec-row-web-recovery>.od-icon-button{min-width:44px;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.ec-context-menu{scroll-behavior:auto}.ec-row-actions{transition:none}}
 @media(prefers-color-scheme:dark){.ec-more{box-shadow:0 12px 32px #0007}}

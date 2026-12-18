@@ -1,58 +1,33 @@
-# OpenDesk Browser：旧新调用链与跨环境通信图解
+# OpenDesk Browser 流程图索引
 
-> 更新：2026-10-14。以下为**阅读和设计用途**的 SVG 矢量架构图，不是运行结果截图，也不能代替与相同 SHA 绑定的真实 Chrome 验收。SVG 根据此前三张架构图的主题重新绘制为更适合 GitHub 文档检索与放大的版本，**不是此前 PNG 的逐字节副本**。
+[框架全景与源码入口](../README.md) · [网页 Cookie JSON 导入](../web-to-extension.zh-CN.md)
 
-## 图一：旧版 src-bex 调用链
+## 先看当前框架
 
-![旧版 src-bex 调用链](legacy-src-bex-calls.svg)
+| 要回答的问题 | 放大原图 | 读图提示 |
+| --- | --- | --- |
+| 项目装在哪里、谁负责执行 | [框架全景](browser-overview.svg) | 横向读一行，纵向比较 Controller、Page、Sidebar Tool。最后一行是已有网站接入。 |
+| 网页发起后，谁能写入 Cookie | [本页 JSON 导入时序](cookie-page-import.svg) | 从上往下读。网页收到打开提示后，可信侧栏仍需领取原文、审阅和确认。 |
 
-旧版主要有三条链：Background 中执行控制代码并使用 ChromePage；Content Script 向页面 MAIN 注入业务脚本；网页通过 CustomEvent 与 Content 转发到 Background 服务。旧 `eval` / `executeInBg` 不是可直接照搬的安全合同。
+![框架全景。三类开发项目和已有网站接入共用可信侧栏、后台及按需启用的本机连接。](browser-overview.svg)
 
-## 图二：新版多运行世界
+![网页 Cookie 导入时序。隔离脚本暂存内容，后台处理原文领取，用户在可信侧栏确认，Cookie 服务写入并读回。](cookie-page-import.svg)
 
-![新版执行环境](current-execution-worlds.svg)
+## 原有四张图
 
-Controller 代码在 sandbox iframe 创建的 Dedicated Worker 中运行，`page` 是受控代理；Page USER_SCRIPT 在目标网页拥有 `document`；Background SW 是受信服务；Sidebar Tool 在独立 sandbox iframe 中运行。
+以下保留 2026-10-14 的 SVG 原图与文件名，适合追溯旧版迁移。当时图中的虚线表示设计建议。判断现有接口时请查对应的 API 和源码。
 
-## 图三：Legacy → Current 职责映射
+| 原编号 | 原图 | 适合查什么 |
+| --- | --- | --- |
+| 图一 | [旧版 src-bex 调用链](legacy-src-bex-calls.svg) | 旧后台控制脚本、页面注入及事件转发。[旧框架说明](../legacy-src-bex-framework.md) |
+| 图二 | [新版多运行世界](current-execution-worlds.svg) | Controller Worker、页面用户脚本、侧栏沙箱和后台的位置。[执行关系](../current-and-target-framework.md) |
+| 图三 | [Legacy → Current 职责映射](legacy-current-mapping.svg) | 原有用途由哪个模块承接。[14 个用户场景](../legacy-to-target-map.md) |
+| 图四 | [跨运行世界通信](cross-world-messaging.svg) | 网页 SDK、任务和工具消息如何转发。[跨环境通信历史核查](../page-ui-cross-world-communication.zh-CN.md) |
 
-![旧新迁移映射](legacy-current-mapping.svg)
+**图四有一项后续变化。** 现在[正式安装的独立 Page 脚本](../../../api/page-userscript.zh-CN.md#已安装-page-的固定-task-审批请求)可以请求审批预先声明的固定任务。普通网站、子帧和开发预览没有这项能力。网页 Cookie 按钮走专用导入协议，不能借它执行任意脚本。
 
-迁移表示**用户用途与责任归属**，不宣称相同变量作用域、完整 API 兼容或原生测试已经全部完成。网页 raw `executeScript` 在当前 SDK 中明确拒绝；不能把“可在 Side Panel 运行 Controller”视为“网页按钮已能直接启动已安装 Controller”。
+## 追到接口和源码
 
-## 图四：当前桥接与待补任务触发
-
-![跨运行世界通信](cross-world-messaging.svg)
-
-绿色/蓝色/紫色区域是现有实现机制，最后一行**虚线**是产品建议，**尚非当前通用公开 API**：
-
-- 网站 MAIN SDK 使用 CustomEvent → Content Relay → Background Broker → 已批准的 HTTP/存储/通知等服务。
-- Controller Worker 通过私有 MessagePort、RunHost、Authority 调用网页执行器。
-- Sidebar Tool 使用 postMessage 与可信 Side Panel 的受限 Bridge 通信。
-- 网站按钮启动固定 Controller Task 尚应独立验证与实施。不得将任意自定义事件视为可信用户手势或允许网页提交任意 JS 给特权 Background。
-
-**容易遗漏的差别：**网页 `MAIN` 的固定 `OpenDeskSDK` 与用户 `Page USER_SCRIPT` 属于不同执行世界。当前 `browser.events.read` 主要属于工具自己的有界观察会话，不是任意应用跨环境发布订阅总线；`tasks.open` 打开已安装任务 UI，不直接执行任务。
-
-## 权威源码与文档
-
-- [旧框架事实](../legacy-src-bex-framework.md)
-- [新框架执行关系](../current-and-target-framework.md)
-- [迁移责任/14 个用户场景](../legacy-to-target-map.md)
-- [完整框架 F01–F18 功能树](../framework-feature-progress-tree-20261013.zh-CN.md)
-- [Controller API](../../../api/controller.zh-CN.md)
-- [Page USER_SCRIPT API](../../../api/page-userscript.zh-CN.md)
-- [Side Panel Tool API](../../../api/sidebar-tools.zh-CN.md)
-- [Browser SDK 当前注册表](../../../../src/framework/sdk/browser-contract.js)
-- [网页 SDK 的事件传输](../../../../src/framework/sdk/transport.js)
-- [ISOLATED Relay](../../../../src/agents/page-relay.js)
-- [工具 iframe Bridge](../../../../src/sidebar-tools/bridge.js)
-
-## 更新原则
-
-实线/虚线仅表示当前源码能否确认对应**机制/接口**，不是 Chrome PASS。若增加“页面 UI → 固定任务”能力，应复用原 RunHost/Authority、精确 origin/document、程序/Revision、用户手势、受控参数和 Durable Result；禁止新建第二套高权限事件分发/RunHost。
-
-暂不在此文档复制完整 Browser SDK API 数量和完成百分比；具体接口与验收以当前注册表、测试证据及构建候选为准。
-
-## 跨环境消息与旧版功能缺口审计
-
-详细的逐场景状态、当前已有 API 与最小补齐方案，请参阅 [网页 UI、跨运行世界通信与旧版迁移核查](../page-ui-cross-world-communication.zh-CN.md)。该文件只描述现状和建议，未为网页新增任意任务执行权限。
+- [Controller API](../../../api/controller.zh-CN.md) · [Page API](../../../api/page-userscript.zh-CN.md) · [侧栏工具 API](../../../api/sidebar-tools.zh-CN.md)
+- [Browser SDK 操作定义](../../../../src/framework/sdk/browser-contract.js) · [网页 SDK 事件传输](../../../../src/framework/sdk/transport.js) · [隔离脚本转发](../../../../src/agents/page-relay.js) · [工具 iframe 通信桥](../../../../src/sidebar-tools/bridge.js)
+- [框架功能树的历史快照](../framework-feature-progress-tree-20261013.zh-CN.md) · [验证范围与证据复用](../../../framework/testing-guide.md)

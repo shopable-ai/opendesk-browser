@@ -2,10 +2,8 @@
   "schema": "opendesk.market.channel-source.v1",
   "protocol": "opendesk.market.intent.v1",
   "production": {
-    "origin": null,
-    "extensionId": null,
-    "acquireUrl": null,
-    "verifiedAt": null
+    "origin": "http://192.168.28.244:43136",
+    "acquireUrl": "https://chromewebstore.google.com/detail/graydove/nclbdhaenlgemeljnnieohoaneebplod"
   },
   "development": {
     "origin": "http://127.0.0.1:43132",

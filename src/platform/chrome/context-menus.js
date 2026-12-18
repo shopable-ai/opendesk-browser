@@ -700,6 +700,7 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
 
   function revokePageImportPermissions(removed){
     revokeBrowserOperations();
+    if(!removed.permissions?.includes('cookies')&&!removed.origins?.length)return Promise.resolve();
     const change=structuredClone(removed);
     // Queue behind existing grant writers, but fence sources immediately.
     // Reject new admission until durable invalidation succeeds, including if
@@ -721,13 +722,7 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
         throw error;
       }
       return runLocked('cookie-editor',async()=>{
-        const grants=(await api.storage.local.get(BROWSER_MENU_GRANTS_STORE))[BROWSER_MENU_GRANTS_STORE]??{};
-        const row=grants['cookie-editor'];
-        const policies=Object.fromEntries(Object.entries(row?.cookiePageImportOrigins??{})
-          .filter(([origin])=>!cookiePageImportPermissionRemoved(origin,change)));
-        if(Object.keys(policies).length!==Object.keys(row?.cookiePageImportOrigins??{}).length)
-          await confirmedWrite(api.storage.local,BROWSER_MENU_GRANTS_STORE,{
-          ...grants,'cookie-editor':{...row,cookiePageImportOrigins:policies}});
+        await resetPageImportPolicies(change);
         await journalPageImport(async()=>{
           const records={...(await api.storage.session.get(pageImportRevocationKey))[pageImportRevocationKey]};
           delete records[id];await confirmedWrite(api.storage.session,pageImportRevocationKey,records);
@@ -737,12 +732,17 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
     return work.then(result=>{--pageImportPermissionPending;return result;});
   }
 
-  async function resetPageImportPolicies(){
+  async function resetPageImportPolicies(removed={permissions:['cookies']}){
     const grants=(await api.storage.local.get(BROWSER_MENU_GRANTS_STORE))[BROWSER_MENU_GRANTS_STORE]??{};
     const row=grants['cookie-editor'];
-    if(Object.keys(row?.cookiePageImportOrigins??{}).length)
-      await confirmedWrite(api.storage.local,BROWSER_MENU_GRANTS_STORE,{
-        ...grants,'cookie-editor':{...row,cookiePageImportOrigins:{}}});
+    if(!row)return;
+    // Permission restoration must not reactivate explicit or inherited direct import.
+    const origins=new Set([...(row.cookiePageImportDefaultBlocks??[]),...(removed.origins??[])]);
+    const blocks=removed.permissions?.includes('cookies')||origins.has('<all_urls>')?['<all_urls>']:[...origins];
+    const policies=Object.fromEntries(Object.entries(row.cookiePageImportOrigins??{})
+      .filter(([origin,policy])=>policy?.mode==='confirmation'||!cookiePageImportPermissionRemoved(origin,removed)));
+    await confirmedWrite(api.storage.local,BROWSER_MENU_GRANTS_STORE,{
+      ...grants,'cookie-editor':{...row,cookiePageImportOrigins:policies,cookiePageImportDefaultBlocks:blocks}});
   }
 
   const SOURCE_PROOF_LIFETIME_MS=60000;
@@ -1868,10 +1868,11 @@ export function createContextMenuHost({api=globalThis.chrome,logger=console,lock
         if(enabled){await verifyCookieDocument(document,origin);await requirePageImportFocus(document);}
         const policies={...record?.cookiePageImportOrigins};
         if(enabled){
-          if(Object.keys(policies).length>=64&&!Object.hasOwn(policies,origin))throw failure('E_LIMIT');
+          if(request.mode!=='background'&&Object.values(policies).filter(policy=>policy?.mode!=='confirmation').length>=64&&
+             (!Object.hasOwn(policies,origin)||policies[origin]?.mode==='confirmation'))throw failure('E_LIMIT');
           policies[origin]={revision:crypto.randomUUID(),enableEpoch:String(identity.epoch??'initial-install'),
             binding:cookiePageImportGrantBinding(grant),...(request.mode?{mode:request.mode}:{})};
-        }else delete policies[origin];
+        }else policies[origin]={mode:'confirmation'};
         // Disabling is permitted after the native grant has gone away.
         if(record){
           const grants={...owned.grants,[toolId]:{...record,cookiePageImportOrigins:policies}};

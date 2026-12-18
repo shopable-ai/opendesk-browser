@@ -249,6 +249,11 @@ for(const outcome of ['confirmed','receipt-lost','readback-unavailable'])test(
   const recovery=f.button(key,'web-feature-recovery');
   assert.match(recovery.getAttribute('aria-label'),outcome==='confirmed'?/^配置 · /:/^检查网页功能 · /);
   if(outcome==='confirmed'){
+    assert.equal(recovery.textContent.trim(),'');
+    assert.equal(recovery.querySelector('svg')?.getAttribute('aria-hidden'),'true');
+    const status=recovery.parentElement.querySelector('[role="status"]');
+    assert.equal(recovery.getAttribute('aria-describedby'),status.id);
+    assert.match(status.textContent,/Chrome 已关闭「允许用户脚本」/);
     recovery.focus();recovery.dispatch('click');
     assert.equal(f.doc.activeElement.id,'extension-center-web-features-title');
     f.doc.dispatch('keydown',{key:'Escape'});
@@ -474,14 +479,24 @@ test('an independent Page row checks its existing grant and returns focus after 
   };
   const key='page:'+record.programId;
   await f.ui.refresh();
-  assert.equal(f.button(key,'web-feature-recovery').textContent.trim(),'配置');
+  const configure=f.button(key,'web-feature-recovery');
+  assert.match(configure.getAttribute('aria-label'),/^配置 · /);
+  assert.equal(configure.textContent.trim(),'');
+  assert.equal(configure.querySelector('svg')?.getAttribute('aria-hidden'),'true');
+  configure.focus();configure.dispatch('click');
+  assert.equal(f.doc.activeElement.id,'extension-center-web-features-title');
   f.api.userScripts={getScripts:async()=>{throw Error('temporarily unavailable');},execute(){assert.fail('no execution');}};
   await f.ui.refresh();
+  f.doc.dispatch('keydown',{key:'Escape'});
+  assert.equal(f.doc.activeElement?.dataset.extensionAction,'main','a removed settings icon returns focus to the row');
+  assert.equal(f.doc.activeElement?.dataset.extensionKey,key);
   const unknown=f.button(key,'web-feature-recovery');
+  assert.equal(unknown.textContent.trim(),'检查网页功能');
   assert.match(unknown.parentElement.textContent,/Chrome 开关状态未确认/);
   f.api.userScripts.getScripts=async()=>[];
   await f.ui.refresh();
   const check=f.button(key,'web-feature-recovery');
+  assert.equal(check.textContent.trim(),'检查网页功能');
   assert.match(check.parentElement.textContent,/待检查/);
   check.dispatch('click',{isTrusted:false});
   assert.equal(checks,0);

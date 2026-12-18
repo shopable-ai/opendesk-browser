@@ -783,9 +783,10 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
 <section id="sidebar-tool-ai-proxy-native" className="sidebar-tool-ai-proxy-native" aria-label="AI 智能访问可信设置" hidden={!snapshot.trustedSettings.aiAccess?.visible}><AiAccessSettings model={snapshot.trustedSettings.aiAccess} actions={view.trustedSettingsActions.aiAccess}/></section><ToolField as="button" type="button" id="sidebar-tool-launch" className="od-button" hidden={true}>
 {"打开工具"}
 </ToolField>
-<ToolField as="section" id="sidebar-tool-retired-draft" className="sidebar-tool-settings-view od-surface" aria-label="停用前的草稿" hidden={true}>
+<ToolField as="section" id="sidebar-tool-retired-draft" className="sidebar-tool-settings-view od-surface" aria-label="停用前的草稿"
+  forceHidden={snapshot.fields['sidebar-tool-settings-view'].hidden}>
 <p>
-{"工具已停止。以下表单草稿可选择并复制；关闭此窗口后副本会丢失。"}
+{"草稿副本仅保留在当前窗口，关闭前可复制。"}
 </p>
 <textarea id="sidebar-tool-retired-draft-text" aria-label="可复制的草稿副本" readOnly className="od-field"
   value={snapshot.fields['sidebar-tool-retired-draft-text'].value}/>
@@ -1097,8 +1098,8 @@ function CookieSettings({onRevoke}) {
   const firstUse=snapshot.fields['sidebar-tool-cookie-permissions'].data?.mode==='first-use';
   const isCookieEditor=snapshot.fields['sidebar-tool-cookie-permissions'].data?.isCookieEditor===true;
   const compact=isCookieEditor&&!firstUse;
-  return <ToolField as="section" id="sidebar-tool-cookie-permissions" aria-label="Cookie 访问授权">
-    {!compact&&<ToolField as="strong" id="sidebar-tool-cookie-heading"/>}
+  return <ToolField as={compact?'details':'section'} id="sidebar-tool-cookie-permissions">
+    {compact?<summary>Cookie 授权</summary>:<ToolField as="strong" id="sidebar-tool-cookie-heading"/>}
     {!firstUse&&!compact&&<ToolField as="p" id="sidebar-tool-cookie-target"/>}
     <ToolField as="p" id="sidebar-tool-cookie-help"/>
     <ToolField id="sidebar-tool-cookie-first-use">
@@ -1106,11 +1107,11 @@ function CookieSettings({onRevoke}) {
       <ToolField as="button" id="sidebar-tool-cookie-site-toggle" className="od-button"
         role={compact?'switch':undefined} aria-labelledby={compact?'sidebar-tool-cookie-target':undefined}/>
     </ToolField>
-    {!firstUse&&!compact&&<>
-      <ToolField as="button" type="button" id="sidebar-tool-cookie-values-toggle"
-        className="od-button od-button--secondary"/>
+    {!firstUse&&<>
+      {!isCookieEditor&&<ToolField as="button" type="button" id="sidebar-tool-cookie-values-toggle"
+        className="od-button od-button--secondary"/>}
       <ToolGrantRows id="sidebar-tool-cookie-other-sites" rows={rows} emptyLabel={emptyLabel}
-        disabled={disabled} rowClassName="sidebar-toc-settings-row" onRevoke={onRevoke}/>
+        disabled={disabled} rowClassName="sidebar-toc-settings-row" onRevoke={onRevoke} grantSwitches={compact}/>
     </>}
   </ToolField>;
 }
@@ -1154,11 +1155,14 @@ function ToolField({as:Tag='div', id, children, nodeRef, forceHidden=false, ...p
   return <Tag {...attrs}>{content}</Tag>;
 }
 
-function ToolGrantRows({id, rows, emptyLabel, disabled, onRevoke, className, rowClassName='sidebar-tool-site-entry'}) {
+function ToolGrantRows({id, rows, emptyLabel, disabled, onRevoke, className, rowClassName='sidebar-tool-site-entry', grantSwitches=false}) {
   return <div id={id} className={className}>
     {rows.length ? rows.map(row => <div key={row.id} className={rowClassName}>
-      <span title={row.text}>{row.text}</span><button type="button" className="sidebar-tool-site-revoke" disabled={disabled || row.disabled}
-        aria-label={row.ariaLabel || row.label + ' ' + row.text} onClick={event => onRevoke(id, row.id, event)}>{row.label}</button>
+      <span title={row.text}>{row.text}</span><button type="button"
+        className={grantSwitches?'od-tool-management-switch':'sidebar-tool-site-revoke'} disabled={disabled || row.disabled}
+        role={grantSwitches?'switch':undefined} aria-checked={grantSwitches?true:undefined}
+        aria-label={grantSwitches?'Cookie 授权 '+row.text:row.ariaLabel || row.label + ' ' + row.text}
+        onClick={event => onRevoke(id, row.id, event)}>{grantSwitches?null:row.label}</button>
     </div>) : emptyLabel ? <p>{emptyLabel}</p> : null}
   </div>;
 }

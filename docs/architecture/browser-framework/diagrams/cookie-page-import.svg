@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="734" viewBox="0 0 1000 734" role="img" aria-labelledby="title desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="title">从网页发起本页 Cookie JSON 导入</title>
+  <desc id="desc">网页点击后，隔离脚本暂存 JSON。后台打开侧栏并记录路由。可信侧栏经后台领取并生成确认，只有确认后才会调用 Cookie Host 写入和读回。</desc>
+  <rect x="0" y="0" width="1000" height="734" rx="0" fill="#FFFFFF"/>
+  <text x="24" y="43" text-anchor="start" font-size="27" font-weight="700" fill="#132C43">从网页发起本页 Cookie JSON 导入</text>
+  <text x="976" y="42" text-anchor="end" font-size="18" font-weight="500" fill="#455F75">导入协议 v1  ·  已授权场景</text>
+  <rect x="13" y="66" width="174" height="65" rx="9" fill="#FFF1DE"/>
+  <text x="100" y="93" text-anchor="middle" font-size="20" font-weight="700" fill="#954510">来源网页</text>
+  <text x="100" y="117" text-anchor="middle" font-size="16" font-weight="400" fill="#455F75">标记、按钮、JSON</text>
+  <path d="M100 131 L100 670" fill="none" stroke="#B1C3D4" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <rect x="213" y="66" width="174" height="65" rx="9" fill="#E8F1FD"/>
+  <text x="300" y="93" text-anchor="middle" font-size="20" font-weight="700" fill="#142E45">隔离脚本</text>
+  <text x="300" y="117" text-anchor="middle" font-size="16" font-weight="400" fill="#455F75">ISOLATED</text>
+  <path d="M300 131 L300 670" fill="none" stroke="#B1C3D4" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <rect x="413" y="66" width="174" height="65" rx="9" fill="#E8F1FD"/>
+  <text x="500" y="93" text-anchor="middle" font-size="20" font-weight="700" fill="#142E45">扩展后台</text>
+  <text x="500" y="117" text-anchor="middle" font-size="16" font-weight="400" fill="#455F75">Service Worker</text>
+  <path d="M500 131 L500 670" fill="none" stroke="#B1C3D4" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <rect x="613" y="66" width="174" height="65" rx="9" fill="#E8F1FD"/>
+  <text x="700" y="93" text-anchor="middle" font-size="20" font-weight="700" fill="#142E45">可信侧栏</text>
+  <text x="700" y="117" text-anchor="middle" font-size="16" font-weight="400" fill="#455F75">Cookie Editor 审阅</text>
+  <path d="M700 131 L700 670" fill="none" stroke="#B1C3D4" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <rect x="813" y="66" width="174" height="65" rx="9" fill="#DEF3EC"/>
+  <text x="900" y="93" text-anchor="middle" font-size="20" font-weight="700" fill="#086957">Cookie 服务</text>
+  <text x="900" y="117" text-anchor="middle" font-size="16" font-weight="400" fill="#455F75">Host 与 Chrome</text>
+  <path d="M900 131 L900 670" fill="none" stroke="#B1C3D4" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <rect x="111" y="151" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="200" y="168" text-anchor="middle" font-size="17" font-weight="600" fill="#2059A1">真实点击导入按钮</text>
+  <path d="M100 177 L294 177" fill="none" stroke="#2059A1" stroke-width="2.2"/>
+  <path d="M300 177 l-10 -5 v10 z" fill="#2059A1"/>
+  <text x="322" y="178" text-anchor="start" font-size="17" font-weight="500" fill="#455F75">暂存原文，最多 30 秒</text>
+  <rect x="311" y="200" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="400" y="217" text-anchor="middle" font-size="17" font-weight="600" fill="#2059A1">open · 请求打开</text>
+  <path d="M300 226 L494 226" fill="none" stroke="#2059A1" stroke-width="2.2"/>
+  <path d="M500 226 l-10 -5 v10 z" fill="#2059A1"/>
+  <rect x="511" y="249" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="600" y="266" text-anchor="middle" font-size="17" font-weight="600" fill="#2059A1">打开侧栏并登记路由</text>
+  <path d="M500 275 L694 275" fill="none" stroke="#2059A1" stroke-width="2.2"/>
+  <path d="M700 275 l-10 -5 v10 z" fill="#2059A1"/>
+  <rect x="111" y="276" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="200" y="293" text-anchor="middle" font-size="17" font-weight="600" fill="#954510">opened · 去侧栏查看</text>
+  <path d="M300 302 L106 302" fill="none" stroke="#954510" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <path d="M100 302 l10 -5 v10 z" fill="#954510"/>
+  <text x="715" y="303" text-anchor="start" font-size="16" font-weight="500" fill="#455F75">检查安装、启用和来源</text>
+  <rect x="511" y="325" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="600" y="342" text-anchor="middle" font-size="17" font-weight="600" fill="#2059A1">claim · 申请领取</text>
+  <path d="M700 351 L506 351" fill="none" stroke="#2059A1" stroke-width="2.2"/>
+  <path d="M500 351 l10 -5 v10 z" fill="#2059A1"/>
+  <rect x="311" y="373" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="400" y="390" text-anchor="middle" font-size="17" font-weight="600" fill="#2059A1">take · 读取原文</text>
+  <path d="M500 399 L306 399" fill="none" stroke="#2059A1" stroke-width="2.2"/>
+  <path d="M300 399 l10 -5 v10 z" fill="#2059A1"/>
+  <rect x="411" y="419" width="178" height="24" rx="0" fill="#FFFFFF"/>
+  <text x="500" y="436" text-anchor="middle" font-size="17" font-weight="600" fill="#2059A1">经后台一次性交付 JSON</text>
+  <path d="M300 445 L694 445" fill="none" stroke="#2059A1" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <path d="M700 445 l-10 -5 v10 z" fill="#2059A1"/>
+  <rect x="22" y="469" width="956" height="53" rx="7" fill="#FFF3DF"/>
+  <text x="46" y="502" text-anchor="start" font-size="19" font-weight="700" fill="#954510">确认前零写入</text>
+  <text x="212" y="502" text-anchor="start" font-size="18" font-weight="500" fill="#142E45">侧栏检查写权、校验整批数据并显示来源和条数。用户可以取消，或点击「确认导入」。</text>
+  <text x="600" y="554" text-anchor="middle" font-size="17" font-weight="600" fill="#086957">申请本批审批</text>
+  <path d="M700 563 L506 563" fill="none" stroke="#086957" stroke-width="2.2"/>
+  <path d="M500 563 l10 -5 v10 z" fill="#086957"/>
+  <rect x="572" y="576" width="256" height="26" fill="#FFFFFF"/>
+  <text x="700" y="596" text-anchor="middle" font-size="17" font-weight="600" fill="#086957">一次性核验审批，逐条执行</text>
+  <path d="M500 605 L894 605" fill="none" stroke="#086957" stroke-width="2.2"/>
+  <path d="M900 605 l-10 -5 v10 z" fill="#086957"/>
+  <text x="800" y="646" text-anchor="middle" font-size="17" font-weight="600" fill="#086957">经后台返回核对结果</text>
+  <path d="M900 655 L706 655" fill="none" stroke="#086957" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <path d="M700 655 l10 -5 v10 z" fill="#086957"/>
+  <rect x="24" y="603" width="393" height="30" fill="#FFFFFF"/>
+  <text x="29" y="625" text-anchor="start" font-size="18" font-weight="600" fill="#142E45">网页收到打开提示，最终回执留在可信侧栏。</text>
+  <path d="M24 680 L976 680" fill="none" stroke="#C5D2DB" stroke-width="1"/>
+  <text x="26" y="712" text-anchor="start" font-size="17" font-weight="400" fill="#455F75">实线表示发起操作，虚线表示返回。打开通知与侧栏领取可能交错，图中省略了内部转发。</text>
+</svg>

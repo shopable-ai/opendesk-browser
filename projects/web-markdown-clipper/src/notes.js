@@ -79,6 +79,9 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
  let data=empty(),recent=empty();
  let clip=null,reading=null,readerOrigin='library',editing=null,editingSource=null;
  let editorReturn='library',baseline='',busy=false,pendingDelete=null,copying=false;
+ const densityKey='notesDensity';
+ const densityButtons=[q('clip-recent-compact'),q('clip-library-compact')];
+ let compact=false,densitySaving=false;
  // List refreshes must not cancel explicit detail reads. Detail intents are
   // invalidated only by a newer detail intent or leaving their view context.
   let listGeneration=0,detailGeneration=0,recentGeneration=0,searchTimer=null,recentScroll=0,libraryScroll=0;
@@ -109,10 +112,42 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
  };
  const scrollParent=()=>doc.scrollingElement||doc.documentElement||root.parentElement||null;
  const scrollNow=()=>scrollParent()?.scrollTop||0;
- const restoreScroll=position=>{
-  const run=()=>{const node=scrollParent();if(node)node.scrollTop=position;};
+ let recentHomeScroll=0,recentListScroll=0;
+ const rememberRecentPosition=()=>{
+  recentScroll=scrollNow();
+  recentHomeScroll=q('clip-home').scrollTop||0;
+  recentListScroll=q('clip-recent-list').scrollTop||0;
+ };
+ const restoreScroll=(position,restoreRecent=false)=>{
+  const run=()=>{
+   const node=scrollParent();if(node)node.scrollTop=position;
+   if(restoreRecent&&!q('clip-home').hidden){
+    q('clip-home').scrollTop=recentHomeScroll;
+    q('clip-recent-list').scrollTop=recentListScroll;
+   }
+  };
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(run);else run();
  };
+ const applyDensity=value=>{
+  compact=value==='compact';
+  for(const button of densityButtons)button.setAttribute('aria-pressed',String(compact));
+ };
+ async function loadDensity(){
+  try{applyDensity((await request('storage.get',{key:densityKey})).value);}
+  catch{/* The layout remains usable with the default density. */}
+  finally{for(const button of densityButtons)button.disabled=false;}
+ }
+ async function toggleDensity(){
+  if(densitySaving)return;
+  densitySaving=true;
+  const value=compact?'comfortable':'compact';
+  try{
+   const result=await request('storage.set',{key:densityKey,value});
+   if(result?.saved!==true)throw Error('存储未确认');
+   applyDensity(value);
+  }catch(error){statusError(error,'无法记住紧凑模式：');}
+  finally{densitySaving=false;}
+ }
  const confirmHidden=()=>{if(pendingDelete?.panel)pendingDelete.panel.remove();pendingDelete=null;};
  const svgIcon=name=>{
   const ns='http://www.w3.org/2000/svg';
@@ -170,15 +205,33 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
     data.total?'没有找到匹配的摘录':'还没有摘录。提取网页后点击「保存摘录」，以后都能从这里找回。'));
    return;
   }
+  const currentYear=new Date().getFullYear();
   for(const x of items){
    const card=el('article','clip-note-card'),open=el('button','clip-note-open');
    const copy=cardCopy(x);
    open.type='button';open.setAttribute('aria-label','阅读 '+copy.title);
    const title=el('span','clip-note-title',copy.title);
-   const stamp=Number.isFinite(Date.parse(x.updatedAt))?new Date(x.updatedAt).toLocaleDateString('zh-CN'):'';
-   const meta=el('span','clip-note-meta',(x.kind==='note'?'便签':'网页')+(stamp?' · '+stamp:''));
+   const updatedAt=new Date(x.updatedAt??NaN);
+   const validDate=Number.isFinite(updatedAt.getTime());
+   const kind=x.kind==='note'?'便签':'网页';
+   const meta=el('span','clip-note-meta');
+   meta.append(el('span','clip-note-kind',kind+(validDate?' · ':'')));
+   if(validDate){
+    const stamp=updatedAt.toLocaleDateString('zh-CN');
+    const year=updatedAt.getFullYear();
+    const day=(updatedAt.getMonth()+1)+'/'+updatedAt.getDate();
+    const short=year===currentYear?day:String(year).slice(-2)+'/'+day;
+    const time=el('time','');
+    time.title=stamp;
+    time.setAttribute('datetime',updatedAt.toISOString());
+    time.append(el('span','clip-date-full',stamp),el('span','clip-date-short',short));
+    meta.append(time);
+    open.setAttribute('aria-description','更新日期 '+stamp);
+   }
    const excerpt=el('span','clip-note-excerpt',copy.excerpt);
-   open.append(title,excerpt,meta);
+   const summary=el('span','clip-note-summary');
+   summary.append(excerpt,meta);
+   open.append(title,summary);
    open.addEventListener('click',()=>void openReader(x.id,origin));
    const actions=el('div','clip-note-buttons');
    actions.append(
@@ -212,7 +265,7 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
   recent=result;
   q('clip-recent-count').textContent=String(recent.total);
   q('clip-my-notes').textContent='我的摘录 · '+recent.total;
-  renderCards(q('clip-recent-list'),recent.items.slice(0,4),recent.etag,'recent');
+  renderCards(q('clip-recent-list'),recent.items,recent.etag,'recent');
   q('clip-recent-retry').hidden=true;
   return true;
  }
@@ -224,12 +277,12 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
   confirmHidden();reading=null;editing=null;editingSource=null;baseline='';
   q('clip-note-body').value='';q('clip-note-unsaved').hidden=true;
   q('clip-home').hidden=false;q('clip-notes').hidden=true;
-  viewState();restoreScroll(recentScroll);
+  viewState();restoreScroll(recentScroll,true);
  }
  async function showLibrary(){
   if(busy||dirty()){msg('请先保存或取消当前编辑',true);return;}
   invalidateDetail();
-  if(!q('clip-home').hidden)recentScroll=scrollNow();
+  if(!q('clip-home').hidden)rememberRecentPosition();
   confirmHidden();reading=null;editing=null;editingSource=null;baseline='';
   q('clip-note-body').value='';q('clip-note-unsaved').hidden=true;
   q('clip-home').hidden=true;q('clip-notes').hidden=false;
@@ -267,7 +320,7 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
  async function openReader(id,origin='library'){
   if(busy||dirty())return msg('请先保存或取消当前编辑',true);
   confirmHidden();
-  if(origin==='recent')recentScroll=scrollNow();else libraryScroll=scrollNow();
+  if(origin==='recent')rememberRecentPosition();else libraryScroll=scrollNow();
   const seq=++detailGeneration;
   try{
    const result=await store.get(id);
@@ -302,7 +355,7 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
  }
  async function editCard(id,origin){
   if(busy||dirty())return msg('请先保存或取消当前编辑',true);
-  if(origin==='recent')recentScroll=scrollNow();else libraryScroll=scrollNow();
+  if(origin==='recent')rememberRecentPosition();else libraryScroll=scrollNow();
   const seq=++detailGeneration;
   try{
    const source=await store.get(id);
@@ -430,7 +483,8 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
    const result=await store.save({...wanted,kind:'clip'});
    let refreshed=false;
    try{refreshed=await reloadRecent();}catch{/* Already saved; must never report storage failure. */}
-   if(!refreshed)q('clip-recent-retry').hidden=false;
+   if(refreshed)q('clip-recent-list').scrollTop=0;
+   else q('clip-recent-retry').hidden=false;
    const label=!refreshed?'已读回确认保存，但最近列表刷新失败，请核对':
     result.duplicate?'这条全文已存在，没有重复保存':'摘录已保存，最近列表已更新';
    onStatus?.(label,!refreshed);
@@ -442,10 +496,11 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
   }finally{busy=false;setClip(clip);notify();onSaveBusy?.(false);}
  }
  q('clip-my-notes').addEventListener('click',()=>void showLibrary());
+ for(const button of densityButtons)button.addEventListener('click',()=>void toggleDensity());
  q('clip-view-all').addEventListener('click',()=>void showLibrary());
  q('clip-notes-back').addEventListener('click',showHome);
  q('clip-recent-new').addEventListener('click',()=>{
-  recentScroll=scrollNow();openEditor(null,null,'recent');
+  rememberRecentPosition();openEditor(null,null,'recent');
  });
  q('clip-note-new').addEventListener('click',()=>openEditor(null,null,'library'));
  q('clip-note-editor-back').addEventListener('click',cancelEditor);
@@ -506,6 +561,7 @@ function create({root,request,sdk,onStatus,renderMarkdown,onSaveBusy}){
   if(pendingDelete&&!pendingDelete.panel.contains(event.target))confirmHidden();
  });
  publishNavigation();
+ void loadDensity();
  void reloadRecent().catch(error=>msg('读取最近摘录失败：'+String(error.message||error),true));
  setClip(null);
  return {setClip,saveClip,showLibrary};

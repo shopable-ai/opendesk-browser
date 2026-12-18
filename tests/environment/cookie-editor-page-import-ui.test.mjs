@@ -62,8 +62,9 @@ async function fixture(t,{sourceGrant=true,claimRef,approvalDenied=false,holdBat
     url:'https://example.com:8443/import',origin:'https://example.com:8443',title:'Synthetic'};
   const binding=[true,'0','fixture-grant'];
   const grant={read:true,write:true,values:true,observe:true,clear:true,valueConsent:true,storeId:'0',grantEpoch:binding[2]};
+  const revision=crypto.randomUUID();
   const row={version:tool.version,packageHash:hash,installEpoch:epoch,cookieAllSites:grant,
-    cookiePageImportOrigins:policy?{[page.origin]:{revision:'policy-revision',binding,enableEpoch:epoch,
+    cookiePageImportOrigins:policy?{[page.origin]:{revision,binding,enableEpoch:epoch,
       ...(policy==='background'?{mode:policy}:{})}}:{}};
   const store=new Map([[SIDEBAR_TOOL_STORE,[tool]],[TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:epoch}],
     [MARKET_PROVENANCE_STORE,{[tool.id]:{marketId:'opendesk/'+tool.id,version:tool.version,sha256:createHash('sha256').update(bytes).digest('hex')}}],
@@ -79,10 +80,10 @@ async function fixture(t,{sourceGrant=true,claimRef,approvalDenied=false,holdBat
     if(message.operation==='browser.contextMenu.getStatus')return {ok:true,data:{siteEnabled:false,browserPermission:true}};
     if(message.operation==='browser.cookies.pageImportPolicy'){
       const current=store.get(BROWSER_MENU_GRANTS_STORE)[tool.id];
-      if(message.enabled)current.cookiePageImportOrigins[message.origin]={revision:'policy-revision',binding:[...binding],enableEpoch:epoch,
+      if(message.enabled)current.cookiePageImportOrigins[message.origin]={revision,binding:[...binding],enableEpoch:epoch,
         ...(message.mode?{mode:message.mode}:{})};
-      else delete current.cookiePageImportOrigins[message.origin];
-      return {ok:true,data:{enabled:message.enabled,revision:'policy-revision'}};
+      else current.cookiePageImportOrigins[message.origin]={mode:'confirmation'};
+      return {ok:true,data:{enabled:message.enabled,revision}};
     }
     if(message.operation==='browser.cookies.userGrant'){
       const current=store.get(BROWSER_MENU_GRANTS_STORE)[tool.id];
@@ -129,34 +130,32 @@ async function fixture(t,{sourceGrant=true,claimRef,approvalDenied=false,holdBat
     release:async()=>{releaseBatch?.();await settle();}};
 }
 
-test('one direct-import switch defaults off and persists exact Origin through trusted Host',async t=>{
+test('one direct-import switch defaults on and persists exact Origin through trusted Host',async t=>{
   const f=await fixture(t);
   const button=f.byId(POLICY);
-  assert.equal(button.getAttribute('role'),'switch');assert.equal(button.getAttribute('aria-checked'),'false');
+  assert.equal(button.getAttribute('role'),'switch');assert.equal(button.getAttribute('aria-checked'),'true');
   assert.equal(button.getAttribute('aria-labelledby'),LABEL);
   assert.equal(f.byId(LABEL).textContent,'网页直接导入');assert.equal(button.disabled,false);
   assert.equal(f.byId('sidebar-tool-cookie-page-import-row').querySelectorAll('button').length,1);
   assert.equal(button.hasAttribute('title'),false);
   const grants=f.byId('sidebar-tool-cookie-permissions');
-  assert.equal(grants.tagName,'SECTION');assert.equal(grants.hidden,false);
-  assert.equal(f.byId('sidebar-tool-cookie-target').textContent,'Cookie 授权');
-  assert.equal(f.byId('sidebar-tool-cookie-help').hidden,true);
-  assert.equal(grants.textContent.includes(f.target.snapshot.origin),false);
+  assert.equal(grants.tagName,'DETAILS');assert.equal(grants.open,false);
+  assert.equal(grants.querySelector('summary').textContent,'Cookie 授权');
   const authorization=f.byId('sidebar-tool-cookie-site-toggle');
   assert.equal(authorization.getAttribute('role'),'switch');
   assert.equal(authorization.getAttribute('aria-checked'),'true');
   await React.act(async()=>button.dispatchEvent(new window.Event('click',{bubbles:true})));
   assert.equal(f.calls.filter(c=>c.operation==='browser.cookies.pageImportPolicy').length,0,'synthetic DOM click cannot authorize');
+  await f.click(POLICY);assert.equal(button.getAttribute('aria-checked'),'false');
+  const off=f.calls.find(c=>c.operation==='browser.cookies.pageImportPolicy');
+  assert.equal(off.enabled,false);assert.equal(off.mode,undefined);
   await f.click(POLICY);
   assert.equal(button.getAttribute('aria-checked'),'true');
-  const call=f.calls.find(c=>c.operation==='browser.cookies.pageImportPolicy');
+  const call=f.calls.filter(c=>c.operation==='browser.cookies.pageImportPolicy').at(-1);
   assert.equal(call.enabled,true);assert.equal(call.mode,'background');assert.equal(call.origin,'https://example.com:8443');
   assert.equal(call.packageHash,f.hash);assert.equal(call.installEpoch,f.epoch);
   assert.equal(call.toolVersion,f.tool.version);assert.equal(call.hostInstanceId,'fixture-host');
   assert.match(call.toolInstance,/^[0-9a-f-]{36}$/);assert.equal(call.document.documentId,f.target.snapshot.documentId);
-  await f.click(POLICY);assert.equal(button.getAttribute('aria-checked'),'false');
-  const off=f.calls.filter(c=>c.operation==='browser.cookies.pageImportPolicy').at(-1);
-  assert.equal(off.enabled,false);assert.equal(off.mode,undefined);
 });
 
 test('legacy side panel preference is off for webpage direct import and one click opts in',async t=>{
@@ -189,7 +188,7 @@ test('Cookie authorization switch reflects confirmed Host grant and revocation',
 });
 
 test('policy display fails closed on epoch, binding, identity and grant changes',async t=>{
-  const f=await fixture(t);
+  const f=await fixture(t,{policy:true});
   await f.click(POLICY);
   const state=()=>f.byId(POLICY).getAttribute('aria-checked');
   assert.equal(state(),'true');
@@ -200,7 +199,7 @@ test('policy display fails closed on epoch, binding, identity and grant changes'
     row=>{row.cookieAllSites.write=false;}
   ]){
     // Fresh canonical policy for every independently invalidated case.
-    await f.update(row=>{row.packageHash=f.hash;row.cookieAllSites.write=true;row.cookiePageImportOrigins[f.target.snapshot.origin]={revision:'r',mode:'background',enableEpoch:f.epoch,binding:[...f.binding]};});
+    await f.update(row=>{row.packageHash=f.hash;row.cookieAllSites.write=true;row.cookiePageImportOrigins[f.target.snapshot.origin]={revision:crypto.randomUUID(),mode:'background',enableEpoch:f.epoch,binding:[...f.binding]};});
     assert.equal(state(),'true');await f.update(mutate);assert.equal(state(),'false');
   }
 });
@@ -243,7 +242,7 @@ test('no claim keeps trusted review; null or changed source grant cannot upgrade
   assert.equal(f.calls.filter(c=>c.operation==='browser.cookies.setMany').length,0);
 });
 
-test('default webpage import waits for confirmation before writing the current host',async t=>{
+test('webpage import routed to the panel waits for confirmation before writing the current host',async t=>{
   const f=await fixture(t,{claimRows:[{name:'fixture',value:'synthetic',domain:'example.com',hostOnly:true}]});
   const {work}=await f.open();assert.equal(await work,true);
   const confirmation=f.view.fields['sidebar-tool-action-review'];

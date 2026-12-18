@@ -232,6 +232,41 @@ test('iYF still recognizes its visible native intro notice when the module start
   assert.equal(late.read(own), null);
 });
 
+test('iYF resolves the bare work URL to its active first episode and shares the explicit URL rule identity', t => {
+  const {doc, media} = fixture(t);
+  const bare = 'https://www.iyf.tv/play/seriesA';
+  const explicit = bare + '?id=episode1';
+  const active = doc.querySelector('a.media-button.active');
+  const other = doc.querySelector('a.media-button[title="201"]');
+  active.href = explicit;
+  active.title = active.textContent = '01';
+  other.href = bare + '?id=episode2';
+  other.title = other.textContent = '02';
+  for (const heading of doc.querySelectorAll('#episode, #player-episode')) heading.textContent = '01';
+
+  const own = identifyIyfPlayer(doc, bare);
+  assert.equal(own.state, 'ready');
+  assert.equal(own.media, media);
+  assert.equal(own.href, bare);
+  assert.equal(own.order, 1);
+  assert.equal(own.context.episode, '01');
+  assert.equal(own.context.episodeKey, 'episode1');
+  assert.deepEqual(identifyIyfPlayer(doc, explicit).context, own.context);
+  assert.equal(isIyfOrdinaryPlaylist(own), true);
+  assert.equal(identifyIyfPlayer(doc, bare + '?id=').state, 'unavailable');
+  assert.equal(identifyIyfPlayer(doc, bare + '?source=unknown').state, 'unavailable');
+  assert.equal(identifyIyfPlayer(doc, other.href).state, 'unavailable');
+  active.href = bare;
+  assert.equal(identifyIyfPlayer(doc, bare).state, 'unavailable');
+  active.href = 'https://www.iyf.tv/play/differentWork?id=episode1';
+  assert.equal(identifyIyfPlayer(doc, bare).state, 'unavailable');
+  active.classList.remove('active');
+  other.classList.add('active');
+  for (const heading of doc.querySelectorAll('#episode, #player-episode')) heading.textContent = '02';
+  assert.equal(identifyIyfPlayer(doc, bare).state, 'unavailable');
+  assert.equal(identifyIyfPlayer(doc, other.href).context.episodeKey, 'episode2');
+});
+
 test('iYF requires a matching route, episode labels and sole playable main video', t => {
   const {doc, media} = fixture(t);
   const own = identifyIyfPlayer(doc, href);

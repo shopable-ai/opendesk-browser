@@ -7,7 +7,7 @@
   #history { height: 260px; overflow: auto; }
   article { margin-block: 8px; }
   .surface { border-radius: 28px; background: #eee; padding: 16px; }
-  #prompt-textarea { min-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
+  [role="textbox"] { min-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
   #toolbar { display: flex; justify-content: flex-end; align-items: center; margin-top: 16px; }
   #native-control { width: 34px; height: 34px; border: 0; border-radius: 50%; }
 </style>
@@ -48,6 +48,7 @@
   }
   const owner={content:{ownerDocument:document},getAsset:path=>path.endsWith('.webp')?crown:css,
     onDispose(){},setTimeout};
+  const work=new URLSearchParams(location.search).has('work');
   const originalPath='/c/fixture-remount',otherPath='/c/fixture-other';
   const win={location:{origin:'https://chatgpt.com',pathname:originalPath},getComputedStyle:node=>getComputedStyle(node),
     getSelection:()=>getSelection(),DataTransfer,ClipboardEvent};
@@ -64,7 +65,7 @@
 
   const slot=document.querySelector('#composer-slot'),template=document.querySelector('#composer');
   let history=document.querySelector('#history'),form,editor,toolbar,control;
-  let sequence=0,busy=true,pending=null;
+  let sequence=0,busy=true,pending=null,controlKind;
   const clicks=[],receipts=[];
   let detachedPrefix=[],originalConversation;
   function appendTurn(text){
@@ -88,12 +89,32 @@
     }
     return userId;
   }
+  function syncPlaceholder(){
+    if(!work)return;
+    const decoration=editor.querySelector('[data-cumberbatch]');
+    if(editor.textContent!==(decoration?.textContent??'')){
+      if(decoration){
+        const paragraph=decoration.parentElement;
+        const separator=decoration.nextElementSibling;
+        if(separator?.matches('img.ProseMirror-separator'))separator.remove();
+        decoration.remove();
+        paragraph.removeAttribute('data-empty-paragraph');
+        paragraph.removeAttribute('data-placeholder');
+      }
+      return;
+    }
+    if(decoration||editor.querySelector('img:not(.ProseMirror-separator)'))return;
+    editor.innerHTML='<p data-empty-paragraph data-placeholder><span data-cumberbatch inert aria-hidden="true" contenteditable="false">Work suggestion</span><img class="ProseMirror-separator" alt=""><br class="ProseMirror-trailingBreak"></p>';
+  }
   function syncControl(){
+    syncPlaceholder();
     if(!control)return;
-    const kind=busy?'stop':editor.textContent?'send':'voice';
-    const [testId,label,glyph]={stop:['stop-button','Stop generating','■'],
-      send:['send-button','Send message','↑'],voice:['voice-mode-button','Start voice mode','●']}[kind];
-    control.dataset.testid=testId;
+    const hasDraft=work?editor.textContent!==(editor.querySelector('[data-cumberbatch]')?.textContent??''):!!editor.textContent;
+    const kind=busy?'stop':hasDraft?'send':'voice';
+    const [testId,label,glyph]={stop:['stop-button',work?'停止生成':'Stop generating','■'],
+      send:['send-button',work?'发送':'Send message','↑'],voice:['voice-mode-button',work?'开始语音':'Start voice mode','●']}[kind];
+    controlKind=testId;
+    if(!work)control.dataset.testid=testId;
     control.setAttribute('aria-label',label);
     control.textContent=glyph;
   }
@@ -103,7 +124,7 @@
     control.id='native-control';
     control.addEventListener('click',()=>{
       const snap=site.inspect();
-      clicks.push({control:control.dataset.testid,text:snap.draft,route:snap.route});
+      clicks.push({control:controlKind,text:snap.draft,route:snap.route});
       if(snap.sendButton!==control||!snap.draft||pending!==null)return;
       pending=snap.draft;
       busy=true;
@@ -117,6 +138,7 @@
     form=template.content.firstElementChild.cloneNode(true);
     editor=form.querySelector('#prompt-textarea');
     toolbar=form.querySelector('#toolbar');
+    if(work){editor.removeAttribute('id');editor.dataset.composerMarkdown='';syncPlaceholder();}
     editor.addEventListener('input',syncControl);
     editor.addEventListener('paste',event=>{
       event.preventDefault();
@@ -208,13 +230,18 @@
       syncControl();
     },
     finishReply,
+    setAttachment(present){
+      form.querySelector('[data-file-id]')?.remove();
+      if(present){const file=document.createElement('div');file.dataset.fileId='local-test-file';form.append(file);}
+      refresh();
+    },
     state(){
       const snap=site.inspect(),state=engine.view(),list=hosts.get('list');
       return {clicks:[...clicks],receipts:[...receipts],route:snap.route,queueRoute:state.route,
         items:state.items.map(({text,state})=>({text,state})),
         reason:state.reason,flight:state.inFlight?.phase??null,answerGate:!!state.answerGate,
         draft:snap.draft,busy:snap.busy,answerComplete:snap.answerComplete,
-        control:control?.dataset.testid??null,history:messageNodes().map(node=>node.dataset.messageId),
+        rich:snap.rich,control:control?controlKind:null,history:messageNodes().map(node=>node.dataset.messageId),
         lastUser:snap.users?.at(-1)?.textContent??null,
         visibleRows:[...list.shadowRoot.querySelectorAll('[role=listitem]')].filter(row=>row.getClientRects().length)
           .map(row=>row.querySelector('.sq-text').textContent),

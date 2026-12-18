@@ -45,8 +45,14 @@ export default defineConfig({
   watchOptions: developmentWatchOptions(),
   dev: {reloadCommand: false, server: {host:'127.0.0.1',port:outputGuardPort(process.env.OPENDESK_DEV_PORT??43119)}},
   manifest: structuredClone(manifest),
-  vite: () => ({resolve:{dedupe:['react','react-dom']},define:{__OPENDESK_MARKET_ORIGIN__:JSON.stringify(resolveMarketChannel({mode:process.env.OPENDESK_BUILD_MODE||'production'}).origin),__OPENDESK_AI_LOCAL_TEST__:JSON.stringify(aiLocalTest),__OPENDESK_AI_LOCAL_PACKAGE_HASH__:JSON.stringify(aiLocalPackageHash),__OPENDESK_BROWSER_EDITION__:JSON.stringify(browserEdition),__OPENDESK_TRUSTED_BOOKMARK_VERSION__:JSON.stringify(trustedBookmarkVersion)},optimizeDeps:{noDiscovery:true,include:[],entries:[]},build: {minify: 'terser', terserOptions: {ecma:2022, compress:{passes:3}, format: {comments: false}},
-    sourcemap: process.env.OPENDESK_BUILD_MODE === 'development', target: 'es2022'}}),
+  vite: () => {
+    const channel=resolveMarketChannel({mode:process.env.OPENDESK_BUILD_MODE||'production'});
+    return {resolve:{dedupe:['react','react-dom']},define:{
+    __OPENDESK_MARKET_CHANNEL_MODE__:JSON.stringify(channel.mode),
+    __OPENDESK_MARKET_ENABLED__:JSON.stringify(Boolean(channel.enabled)),
+    __OPENDESK_MARKET_ORIGIN__:JSON.stringify(channel.origin),__OPENDESK_AI_LOCAL_TEST__:JSON.stringify(aiLocalTest),__OPENDESK_AI_LOCAL_PACKAGE_HASH__:JSON.stringify(aiLocalPackageHash),__OPENDESK_BROWSER_EDITION__:JSON.stringify(browserEdition),__OPENDESK_TRUSTED_BOOKMARK_VERSION__:JSON.stringify(trustedBookmarkVersion)},optimizeDeps:{noDiscovery:true,include:[],entries:[]},build: {minify: 'terser', terserOptions: {ecma:2022, compress:{passes:3}, format: {comments: false}},
+    sourcemap: process.env.OPENDESK_BUILD_MODE === 'development', target: 'es2022'}};
+  },
   hooks: {
     // The original writer also refreshes promoted resources after config
     // recovery; it does not reuse a stale public catalog from process startup.

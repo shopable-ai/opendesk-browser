@@ -36,6 +36,7 @@
 | `opendesk-trusted-sidebar-feature` | 随扩展发布的 Time Review/Stay Focus 等第一方可信业务与最小解耦 | 已存在，保留 |
 | `opendesk-extension-ui` | 五 Tab、扩展中心统一列表/详情/安装管理 UI | 已存在，保留 |
 | `opendesk-extension-runtime` | MV3、WXT、SDK/Host/Authority 多世界工程 | 已存在，保留 |
+| `opendesk-browser-release` | GrayDove Standard 扩展本体升版、隔离生产打包和 Chrome 商店发行 | 既有发布技能迁入本仓库，复用 CWS 打包和验收入口 |
 | `opendesk-ui-preview` | ChatGPT 设计预览套件与已安装工具同源 HTML/Mock/新鲜度合同 | 已存在，扩展正式源码通道；不新增第二套 UI Skill、CSS 或运行权限 |
 | `opendesk-marketplace-release-candidate` | 复用原市场构建器，隔离构建、保留固定历史及公开读取验证 | 市场管理员候选交接 |
 

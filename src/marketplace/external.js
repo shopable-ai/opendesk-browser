@@ -1,4 +1,4 @@
-import {MARKET_INTENT_PROTOCOL,MARKET_INTENTS_STORE,MARKET_INTENT_TTL,MARKET_INTENT_CAPACITY,
+import {MARKET_INTENT_PROTOCOL,MARKET_INTENTS_STORE,MARKET_INTENT_TTL,MARKET_INTENT_CAPACITY,UUID,
   marketError,validateMarketMessage,readMarketIntentStore,withMarketIntentLock,validateMarketSubject,marketIntentUnresolved,validateMarketPanelSource} from './intent.js';
 import {MARKET_OPERATIONS_STORE,MARKET_PROVENANCE_STORE} from '../ui/sidebar-tools/installation.js';
 import {MARKET_BATCH_STORE,marketBatchUnresolved,readMarketBatch} from './batch.js';
@@ -9,7 +9,8 @@ import {hasMarketPanelContext,registerMarketPanelHost} from './panel.js';
 import {loadMarketReleaseDescriptor} from './distribution.js';
 import {CHECK_QUICK_INSTALL_LINK,handleMarketLink,isMarketLinkAction,QUICK_INSTALL_LINK} from './link-actions.js';
 import {readQuickInstallNavigation} from './quick-install-navigation.js';
-import {isPrivateMarketOrigin,MAX_MARKET_CHANNEL_BYTES} from './lan-origin.js';
+import {isApprovedMarketOrigin,MAX_MARKET_CHANNEL_BYTES} from './lan-origin.js';
+import {MARKET_RELAY_PROTOCOL} from './market-web-intent.js';
 import {createMarketPanelNavigation,queueMarketPanelNavigation,waitMarketPanelNavigation,
   registerTrustedMarketNavigation} from './panel-navigation.js';
 
@@ -17,28 +18,34 @@ import {createMarketPanelNavigation,queueMarketPanelNavigation,waitMarketPanelNa
 // characters. It is distinct from our request/review UUIDs and contextId UUIDs.
 // The live webNavigation lookup below remains the authority for its identity.
 const CHROME_DOCUMENT_ID=/^(?!0{32}$)[0-9a-f]{32}$/i;
+const RELAY_KEYS='payload,protocol,requestId,targetExtensionId';
 function validateSenderEnvelope(api,sender,channel,internal=false){
   if(!channel?.enabled)throw marketError('E_CHANNEL_DISABLED','此版本尚未启用网站安装交接。');
   if(api.runtime.id!==channel.extensionId)throw marketError('E_EXTENSION_ID','网站配置的扩展 ID 与此安装不一致。');
+  if(channel.mode==='production'&&channel.discovery==='runtime-v1'&&!internal)
+    throw marketError('E_SENDER','正式版使用当前网页中的 OpenDesk 安装中继。');
   if((internal?sender?.id!==api.runtime.id:sender?.id!==undefined)||sender?.nativeApplication!==undefined||sender?.frameId!==0||
     !Number.isSafeInteger(sender?.tab?.id)||sender.tab.id<0||sender.tab.incognito||
     typeof sender.documentId!=='string'||!CHROME_DOCUMENT_ID.test(sender.documentId)||sender.documentLifecycle!=='active')
     throw marketError('E_SENDER','请在受信任市场的顶层 Chrome 网页中发起安装。');
   let url;try{url=new URL(sender.url);}catch{throw marketError('E_ORIGIN','无法核对安装请求的网页来源。');}
+  const allowedOrigin=channel.discovery==='runtime-v1'
+    ?isApprovedMarketOrigin(sender.origin,channel)
+    :sender.origin===channel.origin;
   if(typeof sender.url!=='string'||sender.url.length>2048||url.username||url.password||
-    url.origin!==channel.origin||sender.origin!==channel.origin)
+    url.origin!==sender.origin||!allowedOrigin)
     throw marketError('E_ORIGIN','此网页来源未获准发起安装交接。');
-  return channel.origin;
+  return sender.origin;
 }
 export async function validateMarketSender(api,sender,channel,internal=false,{exactUrl=false}={}){
-  validateSenderEnvelope(api,sender,channel,internal);
+  const origin=validateSenderEnvelope(api,sender,channel,internal);
   const [tab,frame]=await Promise.all([
     api.tabs.get(sender.tab.id),api.webNavigation.getFrame({tabId:sender.tab.id,documentId:sender.documentId})
   ]);
-  if(!tab||tab.incognito||tab.id!==sender.tab.id||new URL(tab.url).origin!==channel.origin||
-    tab.pendingUrl&&new URL(tab.pendingUrl).origin!==channel.origin||
+  if(!tab||tab.incognito||tab.id!==sender.tab.id||new URL(tab.url).origin!==origin||
+    tab.pendingUrl&&new URL(tab.pendingUrl).origin!==origin||
     !frame||frame.documentId!==sender.documentId||frame.parentFrameId!==-1||
-    frame.documentLifecycle!=='active'||new URL(frame.url).origin!==channel.origin)
+    frame.documentLifecycle!=='active'||new URL(frame.url).origin!==origin)
     throw marketError('E_DOCUMENT','市场页面已导航或文档身份不可用，请回到市场重试。');
   {
     const top=await api.webNavigation.getFrame({tabId:sender.tab.id,frameId:0});
@@ -47,7 +54,7 @@ export async function validateMarketSender(api,sender,channel,internal=false,{ex
         tab.pendingUrl&&tab.pendingUrl!==sender.url))
       throw marketError('E_DOCUMENT','市场顶层文档已变化，请重新审阅。');
   }
-  return channel.origin;
+  return origin;
 }
 export async function loadMarketChannel(api,fetcher=globalThis.fetch){
   const url=api.runtime.getURL('marketplace/channel.json');
@@ -59,16 +66,20 @@ export async function loadMarketChannel(api,fetcher=globalThis.fetch){
   if(channel.schema!=='opendesk.market.channel.v1'||channel.protocol!==MARKET_INTENT_PROTOCOL||
     !['production','development'].includes(channel.mode)||typeof channel.enabled!=='boolean')
     throw marketError('E_CHANNEL','安装通道配置无效。');
+  if(Object.hasOwn(channel,'lanOrigin')||Object.hasOwn(channel,'lanReleases'))
+    throw marketError('E_CHANNEL','不再支持旧版局域网固定通道配置。');
   if(channel.enabled){
-    const u=new URL(channel.origin);
-    if(u.origin!==channel.origin||u.pathname!=='/'||u.search||u.hash||u.username||u.password||
-      !/^[a-p]{32}$/.test(channel.extensionId)||
-      (channel.mode==='development'?!(u.protocol==='http:'&&u.hostname==='127.0.0.1'&&u.port||
-        isPrivateMarketOrigin(u)&&channel.lanReleases&&typeof channel.lanReleases==='object'&&!Array.isArray(channel.lanReleases)):
-      (u.protocol!=='https:'||Boolean(u.port)||/^[\d.]+$/.test(u.hostname)||!u.hostname.includes('.')||
-       /(^|\.)(localhost|local|test|invalid|example)$/.test(u.hostname)||
-       /(^|\.)(example\.com|example\.org|example\.net)$/.test(u.hostname))))
+    const isValidOrigin=typeof channel.origin==='string'&&isApprovedMarketOrigin(channel.origin,channel);
+    if(channel.discovery!==undefined){
+      if(channel.discovery!=='runtime-v1'||channel.extensionId!==null||
+        !(isValidOrigin||channel.mode==='production'&&channel.origin===null)||!/^[a-p]{32}$/.test(api.runtime.id))
+        throw marketError('E_CHANNEL','动态发现通道配置无效。');
+      return {...channel,extensionId:api.runtime.id};
+    }
+    if(!isValidOrigin||!/^[a-p]{32}$/.test(channel.extensionId))
       throw marketError('E_CHANNEL','安装通道来源无效。');
+  }else if(channel.discovery!==undefined){
+    throw marketError('E_CHANNEL','未启用的通道不得包含动态发现配置。');
   }
   return channel;
 }
@@ -102,8 +113,8 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       return (await navigateToInstalledApp(sender,target.subject,target.sha256)).status;
     }catch{return 'NAVIGATION_BLOCKED';}
   }
-  async function handle(message,sender,panelOpening){
-    const config=await channel,origin=await validateMarketSender(api,sender,config);
+  async function handle(message,sender,panelOpening,internalRelay=false){
+    const config=await channel,origin=await validateMarketSender(api,sender,config,internalRelay);
     const request=validateMarketMessage(message),time=now();
     const stored=await api.storage.local.get([MARKET_INTENTS_STORE,MARKET_OPERATIONS_STORE,MARKET_BATCH_STORE]);
     const state=readMarketIntentStore(stored[MARKET_INTENTS_STORE]);
@@ -196,7 +207,7 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       throw marketError('E_INTENT_CANCELLED','此安装已取消，请重新发起审阅。');
     // The native click opens presentation before async IO drops activation.
     // Approval still requires the complete live source and panel checks.
-    await validateMarketSender(api,sender,config);
+    await validateMarketSender(api,sender,config,internalRelay);
     let opened=true;
     if(panelOpening)opened=await panelOpening;
     else try{await api.sidePanel.open({windowId:intent.panelTarget.windowId});}catch{opened=false;}
@@ -213,13 +224,13 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       if(!sameStorageValue(actual,state))throw Error('Readback mismatch');
     }catch{throw marketError('E_HANDOFF_UNKNOWN','交接记录暂时无法确认，请用同一请求恢复核对。');}
   }
-  return {handle(message,sender){
+  return {handle(message,sender,{internalRelay=false}={}){
     const linkAction=message?.protocol===MARKET_INTENT_PROTOCOL&&isMarketLinkAction(message.action);
     try{
       if(!linkAction)message=validateMarketMessage(message);
-      if(sender?.frameId!==0||sender?.id!==undefined||!Number.isSafeInteger(sender?.tab?.id))
+      if(sender?.frameId!==0||(internalRelay?sender?.id!==api.runtime.id:sender?.id!==undefined)||!Number.isSafeInteger(sender?.tab?.id))
         throw marketError('E_SENDER','请在市场顶层网页中发起安装。');
-      if(cachedChannel)validateSenderEnvelope(api,sender,cachedChannel);
+      if(cachedChannel)validateSenderEnvelope(api,sender,cachedChannel,internalRelay);
       if(pendingCount>=16)throw marketError('E_RATE_LIMIT','安装交接正忙，请稍后重试。');
     }catch(error){return Promise.reject(error);}
     if(linkAction){
@@ -227,7 +238,7 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       // The installer takes the tool/catalog locks before its final checks.
       // Keep link writes outside the review lock used by the existing handoff.
       return Promise.resolve(channel).then(async config=>{
-        const authorize=()=>validateMarketSender(api,sender,config,false,{exactUrl:true});
+        const authorize=()=>validateMarketSender(api,sender,config,internalRelay,{exactUrl:true});
         const target=[QUICK_INSTALL_LINK,CHECK_QUICK_INSTALL_LINK].includes(message.action)?
           readQuickInstallNavigation(sender.url,message.sha256):null;
         const status=await handleMarketLink({api,lockManager,fetcher,message,address:target?.address??sender.url,authorize});
@@ -245,7 +256,7 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       catch{panelOpening=Promise.resolve(false);}
     }
     pendingCount++;
-    const pending=tail.then(()=>withMarketIntentLock(lockManager,()=>handle(message,sender,panelOpening))).finally(()=>pendingCount--);
+    const pending=tail.then(()=>withMarketIntentLock(lockManager,()=>handle(message,sender,panelOpening,internalRelay))).finally(()=>pendingCount--);
     tail=pending.catch(()=>{});return pending;
   }};
 }
@@ -258,6 +269,25 @@ export function registerMarketHandoff(api=globalThis.chrome){
     return true;
   };
   api.runtime.onMessageExternal.addListener(listener);
+  const relayListener=(message,sender,sendResponse)=>{
+    if(message?.protocol!==MARKET_RELAY_PROTOCOL)return;
+    const replyError=error=>sendResponse({ok:false,protocol:MARKET_INTENT_PROTOCOL,
+      error:{code:error.code||'E_HANDOFF',message:error.code?error.message:'无法完成交接，请重试连接或查看安装帮助。'}});
+    try{
+      const runtimeId=api.runtime.id;
+      if(sender?.id!==runtimeId||sender?.nativeApplication!==undefined||sender?.frameId!==0||
+        !Number.isSafeInteger(sender?.tab?.id)||sender.tab.id<0||sender.tab.incognito||
+        typeof sender.documentId!=='string'||!CHROME_DOCUMENT_ID.test(sender.documentId)||sender.documentLifecycle!=='active')
+        throw marketError('E_SENDER','请在受信任市场的顶层 Chrome 网页中发起安装。');
+      if(!message||typeof message!=='object'||Array.isArray(message)||
+        Object.keys(message).sort().join(',')!==RELAY_KEYS||
+        message.targetExtensionId!==runtimeId||typeof message.requestId!=='string'||!UUID.test(message.requestId))
+        throw marketError('E_INTENT_FIELDS','中继消息格式无效。');
+      host.handle(message.payload,sender,{internalRelay:true}).then(sendResponse,replyError);
+    }catch(error){replyError(error);}
+    return true;
+  };
+  api.runtime.onMessage.addListener(relayListener);
   const pageListener=(message,sender,sendResponse)=>{
     if(message?.protocol!==MARKET_PAGE_PROTOCOL)return;
     pageHost.handle(message,sender).then(sendResponse,error=>sendResponse({ok:false,protocol:MARKET_PAGE_PROTOCOL,
@@ -267,5 +297,5 @@ export function registerMarketHandoff(api=globalThis.chrome){
   api.runtime.onMessage.addListener(pageListener);
   const removePanel=registerMarketPanelHost(api);
   const removeNavigation=registerTrustedMarketNavigation(api);
-  return ()=>{removeNavigation();removePanel();api.runtime.onMessageExternal.removeListener(listener);api.runtime.onMessage.removeListener(pageListener);};
+  return ()=>{removeNavigation();removePanel();api.runtime.onMessageExternal.removeListener(listener);api.runtime.onMessage.removeListener(relayListener);api.runtime.onMessage.removeListener(pageListener);};
 }

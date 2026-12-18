@@ -79,13 +79,25 @@ function beforeStreamingReply(snapshot) {
     !snapshot.users.includes(snapshot.history.at(-2)))return snapshot;
   return {...snapshot,history:snapshot.history.slice(0,-1),historyKeys:snapshot.historyKeys.slice(0,-1)};
 }
-function editorText(editor) {
+function workPlaceholder(editor) {
+  // ChatGPT renders its Work suggestion as a non-editable ProseMirror widget.
+  return editor.matches?.('[data-composer-markdown]')?one([...editor.querySelectorAll(
+    ':scope > p[data-empty-paragraph][data-placeholder] > span[data-cumberbatch][inert][aria-hidden="true"][contenteditable="false"]')]):null;
+}
+function editorHasRichContent(editor,placeholder) {
+  const separator=placeholder?.nextElementSibling;
+  if(!separator?.matches('img.ProseMirror-separator[alt=""]:not([src],[srcset],[data-attachment-id],[data-file-id])'))
+    return !!editor.querySelector?.(RICH);
+  return [...editor.querySelectorAll(RICH)].some(node=>node!==separator);
+}
+function editorText(editor,placeholder) {
   if(typeof editor?.value==='string')return editor.value;
   if(editor?.isContentEditable && editor.childNodes){
     const read=node=>{
       if(node.nodeType===3)return node.nodeValue??node.textContent??'';
       if(node.nodeName==='BR')return node.classList?.contains('ProseMirror-trailingBreak')?'':'\n';
-      const children=[...node.childNodes];
+      const nodes=[...node.childNodes];
+      const children=placeholder?.parentNode===node?nodes.filter(child=>child!==placeholder):nodes;
       if(children.length===1&&children[0].nodeName==='BR'&&
         (node===editor||/^(P|DIV|LI|PRE|BLOCKQUOTE)$/.test(node.nodeName)))return '';
       let text='',previousBlock=false,seen=false;
@@ -142,6 +154,7 @@ function explicitStreaming(root) {
 const chatgpt = Object.freeze({
   routeFor, editors:EDITOR, users:USER, assistants:ASSISTANT, attachments:ATTACHMENTS,
   composer:editor=>editor.closest('form'), controlRole:role, messageText, assistantCompleted, streaming,
+  draftPlaceholder:workPlaceholder,
   messageKey(node){
     return node.getAttribute?.('data-message-id')||searchUnitKey(node);
   },
@@ -411,16 +424,16 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
       (history.at(-1)===last&&!!last&&history.at(-2)===currentUser&&!!currentUser);
     const completed = trailingReply && (!profile.requiresSendForIdle||!!sendButton) &&
       (!last || stopped || profile.assistantCompleted(last,win,currentUser,historyRoot));
+    const placeholder=profile.draftPlaceholder?.(editor);
     return {ok:true,route,newConversation:route===null,form,editor,sendButton,stopButton,anchorButton,users,assistants,history,tentativeUserText,
       historyKeys:duplicateMessageKeys?null:historyKeys,duplicateMessageKeys,
       placement:profile.placement?.(anchorButton,form,editor),
       busy,idle:!busy && completed,answerComplete:!!last && completed && !busy,
-      draft:editorText(editor),composing:isComposing(),
-      rich:!!editor.querySelector?.(RICH) || !!form.querySelector(profile.attachments) || !!profile.hasAttachment?.(form)};
+      draft:editorText(editor,placeholder),composing:isComposing(),
+      rich:editorHasRichContent(editor,placeholder) || !!form.querySelector(profile.attachments) || !!profile.hasAttachment?.(form)};
   }
   function setDraft(editor,text,initial) {
     if (!editor?.isConnected || editor.readOnly || editor.getAttribute('aria-disabled')==='true') return false;
-    if (editor.querySelector?.(RICH)) return false;
     const unchanged=()=>{
       const fresh=inspect();
       return initial?.ok && !!initial.route && fresh.ok && fresh.route===initial.route &&
@@ -449,7 +462,7 @@ export function createConversationSite(profile,{doc=document,win=window,isCompos
         editor.dispatchEvent(new win.ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
       }else if(!doc.execCommand('delete',false,null))return false;
     } else return false;
-    return editorText(editor) === text;
+    return editorText(editor,profile.draftPlaceholder?.(editor)) === text;
   }
   function clearForQueue(snapshot) {
     if(!snapshot.route)return {ok:false,reason:'当前对话暂不能加入队列'};

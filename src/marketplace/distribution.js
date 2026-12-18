@@ -5,7 +5,7 @@ import {validateMarketSubject,marketError} from './intent.js';
 import {validateSidebarToolPackage,serializeSidebarToolPackage,sidebarToolPackageHash} from '../ui/sidebar-tools/package.js';
 import {MAX_MARKET_PACKAGE_BYTES} from './update-index.js';
 import {sameStorageValue} from '../ui/sidebar-tools/storage-state.js';
-import {isPrivateMarketOrigin} from './lan-origin.js';
+import {isApprovedMarketOrigin} from './lan-origin.js';
 export const marketReleaseBase=subject=>'/releases/'+subject.marketId+'/'+subject.version+'/';
 const fields=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 export async function marketResource(url,limit,fetcher=globalThis.fetch){
@@ -33,7 +33,10 @@ export async function loadMarketReleaseDescriptor(subject,{api=globalThis.chrome
   subject=validateMarketSubject(subject);
   if(subject.kind!=='app')throw marketError('E_INTENT_FIELDS','此操作只支持单个应用。');
   const channel=await loadMarketChannel(api,fetcher);
-  if(!channel.enabled||channel.extensionId!==api.runtime.id||origin!==channel.origin)
+  const approved=channel?.enabled&&channel.extensionId===api.runtime.id&&(channel.discovery==='runtime-v1'
+    ?isApprovedMarketOrigin(origin,channel)
+    :origin===channel.origin);
+  if(!approved)
     throw marketError('E_PACKAGE_SOURCE','市场发行来源与本扩展批准的通道不一致。');
   const base=marketReleaseBase(subject),decode=bytes=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   const release=decode(await marketResource(origin+base+'descriptor.json',4096,fetcher));
@@ -42,11 +45,6 @@ export async function loadMarketReleaseDescriptor(subject,{api=globalThis.chrome
     release.packagePath!==base+'package.opendesk-tool.json'||!Number.isSafeInteger(release.bytes)||release.bytes<1||
     typeof release.sha256!=='string'||!(/^[a-f0-9]{64}$/).test(release.sha256))
     throw marketError('E_PACKAGE_IDENTITY','市场发行描述与所选应用或版本不一致。');
-  if(isPrivateMarketOrigin(new URL(origin))){
-    const pinned=channel.lanReleases[subject.marketId+'@'+subject.version];
-    if(pinned?.bytes!==release.bytes||pinned.sha256!==release.sha256)
-      throw marketError('E_PACKAGE_IDENTITY','此固定发行与本扩展内置的局域网发行记录不一致。请核对市场地址和扩展构建。');
-  }
   if(expectedDescriptor&&!sameStorageValue(release,expectedDescriptor))
     throw marketError('E_PACKAGE_IDENTITY','固定发行描述与已验证的签名索引不一致。');
   if(release.bytes>MAX_MARKET_PACKAGE_BYTES)
