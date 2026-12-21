@@ -84,6 +84,29 @@ test('R5 finite messages reject code, URLs, approval flags, protocol drift and u
     message({...app,marketId:'opendesk/'+ 'x'.repeat(10000)}),message({kind:'collection',collectionId:'reading-kit',revision:1.1})])
     assert.throws(()=>validateMarketMessage(request),error=>['E_PROTOCOL','E_INTENT_FIELDS'].includes(error.code));
 });
+test('market help opens only its own extension details from an active relayed document',async()=>{
+  const h=harness(),host=h.host(),tab=h.tabs.get(1);
+  const request={protocol,action:'OPEN_EXTENSION_SETTINGS'},relay={internalRelay:true};
+  const sender={...h.sender,id:h.api.runtime.id};
+  assert.equal((await host.handle(probe,sender,relay)).canOpenExtensionSettings,undefined);
+  await assert.rejects(host.handle(request,sender,relay),{code:'E_SENDER'});
+  sender.url=h.sender.url=tab.url=channel.origin+'/how-to-install/#user-scripts';
+  assert.equal((await host.handle(probe,sender,relay)).canOpenExtensionSettings,true);
+  assert.equal((await host.handle(probe,h.sender)).canOpenExtensionSettings,undefined);
+  await assert.rejects(host.handle(request,h.sender),{code:'E_SENDER'});
+  for(const fields of [{extensionId:'b'.repeat(32)},{url:'chrome://settings/'}])
+    await assert.rejects(host.handle({...request,...fields},sender,relay),{code:'E_INTENT_FIELDS'});
+  await assert.rejects(host.handle(request,sender,relay),{code:'E_DOCUMENT'});
+  tab.active=true;
+  tab.pendingUrl=channel.origin+'/apps/';
+  await assert.rejects(host.handle(request,sender,relay),{code:'E_DOCUMENT'});
+  delete tab.pendingUrl;
+  assert.equal(h.tabs.size,1);
+  assert.deepEqual(await host.handle(request,sender,relay),{ok:true,protocol,status:'SETTINGS_OPENED'});
+  assert.deepEqual([...h.tabs.values()].slice(1).map(({url,windowId})=>({url,windowId})),
+    [{url:'chrome://extensions/?id='+h.api.runtime.id,windowId:1}]);
+  assert.deepEqual(h.panelOpens,[]);
+});
 test('development default channel uses runtime discovery without hardcoded extensionId or LAN env overrides',async()=>{
   const devDefault=resolveMarketChannel({mode:'development',env:{},source});
   assert.equal(devDefault.enabled,true);
@@ -108,18 +131,19 @@ test('development default channel uses runtime discovery without hardcoded exten
       await assert.rejects(load(overrides),{code:'E_CHANNEL'});
   }
 });
-test('runtime-v1 development relay accepts loopback & RFC 1918 private HTTP origins and rejects public HTTP or spoofed sender',async()=>{
+test('runtime-v1 development relay accepts loopback and private HTTP origins and rejects public HTTP or spoofed sender',async()=>{
   const devDefault=resolveMarketChannel({mode:'development',env:{},source});
   const h=harness();
   const runtimeChannel=await loadMarketChannel(h.api,async()=>Response.json(devDefault));
-  for(const origin of ['http://127.0.0.1:43132','http://localhost:43136','http://192.168.28.244:43136','http://10.1.2.3:8080']){
+  for(const origin of ['http://127.0.0.1:43132','http://localhost','http://192.168.28.244','http://10.1.2.3:8080',
+    'http://[::1]:8080','http://[fd12::1]']){
     const url=origin+'/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1';
     const internalSender={...h.sender,id:h.api.runtime.id,origin,url};
     h.tabs.get(1).url=url;
     h.sender.url=url;
     assert.equal(await validateMarketSender(h.api,internalSender,runtimeChannel,true,{exactUrl:true}),origin);
   }
-  for(const origin of ['http://example.com:43136','http://192.0.2.2:43136','http://172.32.0.1:43136','https://192.168.28.244:43136','http://192.168.28.244']){
+  for(const origin of ['http://example.com:43136','http://192.0.2.2:43136','http://172.32.0.1:43136','https://192.168.28.244:43136','http://192.168.28.244:0']){
     const url=origin+'/install/';
     const internalSender={...h.sender,id:h.api.runtime.id,origin,url};
     h.tabs.get(1).url=url;
@@ -193,7 +217,8 @@ test('development site and channel build natively for any private IPv4 HTTP orig
   assert.equal(packaged.lanReleases,undefined);
   assert.deepEqual(resolvePackagedMarketChannel({mode:'production',source,env:{OPENDESK_MARKET_DEV_ORIGIN:origin}}),
     resolvePackagedMarketChannel({mode:'production',source,env:{}}));
-  for(const invalid of ['http://192.168.28.244','http://192.168.28.244:43134/','http://172.32.0.1:43134','http://example.com:43134','https://192.168.28.244:43134'])
+  assert.equal(resolveMarketChannel({mode:'development',source,env:{OPENDESK_MARKET_DEV_ORIGIN:'http://192.168.28.244'}}).origin,'http://192.168.28.244');
+  for(const invalid of ['http://192.168.28.244:0','http://192.168.28.244:43134/','http://172.32.0.1:43134','http://example.com:43134','https://192.168.28.244:43134'])
     assert.throws(()=>resolveMarketChannel({mode:'development',source,env:{OPENDESK_MARKET_DEV_ORIGIN:invalid}}));
 });
 test('R5 validates browser sender, live top document and exact port before any handoff mutation',async()=>{
@@ -539,11 +564,16 @@ test('R5 independent website build is reproducible, self-contained and replaces 
         const html=await readFile(join(dest,route,'index.html'),'utf8');
         const download=html.match(/<a\b[^>]*\bdata-package-download\b[^>]*>.*?<\/a>/s)?.[0];
         assert(download?.includes('data-package-download href="'+release.packagePath+'" download="'+filename+'"'),route);
-        assert.match(download,/\saria-label="下载此版本应用包"/);
-        assert.match(download,/\shidden(?:\s|>)/);
-        assert.match(download,/<svg\b/);
+        const buttons=html.match(/<div class="app-install-buttons" role="group"[^>]*>(.*?)<\/div>/)?.[1]??'';
+        assert.match(buttons,/<button\b[^>]*\bid="open-review"[^>]*>安装<\/button>/,route);
+        assert.match(download,/<svg\b.*<\/svg>下载应用包<\/a>/);
+        assert(!buttons.includes(download),route);
+        if(route.startsWith('apps/')||buttons.includes('data-quick-install')){
+          assert.match(download,/\shidden(?:\s|>)/,route);
+        }else{
+          assert.doesNotMatch(download,/\shidden(?:\s|>)/,route);
+        }
         assert.match(html,/<a\b[^>]*\bhref="\/how-to-install\/#import-package"/);
-        assert.match(html,/<button\b[^>]*\bid="open-review"/);
         assert.doesNotMatch(html,/id="version-select"|版本记录/);
         if(release===markdownRelease){
           const automatic=html.match(/<a\b[^>]*\bdata-quick-install\b[^>]*>自动安装<\/a>/)?.[0];
@@ -579,9 +609,9 @@ test('development market declares only opendesk and rejects the retired LAN comp
     assert.equal(channelJson.extensionId,null);
     assert.equal(channelJson.legacyExtensionId,undefined);
     const helpHtml=await readFile(join(output,'how-to-install/index.html'),'utf8');
-    assert.match(helpHtml,/meta\[name="opendesk"\]/);
-    assert.match(helpHtml,/meta\[name="opendesk-id"\]/);
-    assert.doesNotMatch(helpHtml,/GrayDove-LAN-Quick/);
+    assert.match(helpHtml,/<meta name="opendesk" content="opendesk\.market\.intent\.v1">/);
+    assert.match(helpHtml,/data-extension-guide/);
+    assert.doesNotMatch(helpHtml,/meta\[name=|opendesk-id|GrayDove-LAN-Quick/);
     const detailHtml=await readFile(join(output,'apps/opendesk/markdown-workbench/versions/1.0.8/index.html'),'utf8');
     assert.match(detailHtml,/<meta name="opendesk" content="opendesk\.market\.intent\.v1">/);
     assert.doesNotMatch(detailHtml,/opendesk-id|name="opendesk-market(?:-receiver)?"|data-lan-recovery|GrayDove-LAN-Quick/);

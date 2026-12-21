@@ -6,12 +6,12 @@ import {
   MARKET_ARTWORK,
   EDITORIAL_STORIES,
   marketCategory,
-  categoryArtwork,
   capabilityMeta,
   toolPresentation,
   tileClass
 } from './presentation.mjs';
 import {SOURCE_FORMAT_APP,SOURCE_FORMAT_OPTIONS} from './link-policy.mjs';
+import defaultStoreUrls from './extension-stores.json' with { type: 'json' };
 
 export const escapeHTML = value =>
   String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -37,12 +37,6 @@ const tag = label => '<span class="tag">' + e(label) + '</span>';
 const policyLabel = policy =>
   policy === 'preinstalled' ? '预装默认' : policy === 'optional' ? '可选扩展' : null;
 
-function formatBytes(bytes) {
-  const n = Number(bytes);
-  if (!Number.isFinite(n) || n < 0) return '0 B';
-  return (n / 1024).toFixed(1) + ' KB (' + n + ' B)';
-}
-
 function iconTile(toolId, size = '') {
   const meta = toolPresentation(toolId);
   const svg = meta?.icon || FALLBACK_ICON;
@@ -56,13 +50,14 @@ const appControls = () =>
 const missingPackage = '<p class="notice">此固定版本暂无可下载的应用包。</p>';
 const withdrawnPackage = '<p class="notice">此固定版本已撤回，安装和下载已停止。</p>';
 
-function packageDownload(subject, release) {
-  if (!release || release.marketId !== subject.marketId || release.version !== subject.version) return '';
+function packageDownload(subject, release, { byRequest, direct }) {
   const filename = subject.marketId.split('/').at(-1) + '-' + subject.version + '.opendesk-tool.json';
-  return '<a class="button package-download" hidden data-package-download href="' + e(release.packagePath) +
-    '" download="' + e(filename) + '" aria-label="下载此版本应用包" title="下载此版本应用包">' +
+  const visibility = byRequest ? 'hidden data-direct-download="query"' : direct ? 'data-direct-download' : 'hidden';
+  return '<a class="package-download" ' + visibility +
+    ' data-package-download href="' + e(release.packagePath) +
+    '" download="' + e(filename) + '" title="下载此版本应用包">' +
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg></a>';
+    '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>下载应用包</a>';
 }
 
 function configurationLinkActions(app,quickSettings){
@@ -81,38 +76,67 @@ function configurationLinkActions(app,quickSettings){
     '<p class="minor app-install-feedback" data-market-link-status role="status" hidden></p></div>' : '';
 }
 
-const handoffDiagnostics = (card = false) =>
-  '<details class="handoff-diagnostics" ' + (card ? 'data-handoff-details' : 'id="handoff-details"') + ' hidden>' +
-  '<summary><span>安装诊断信息</span><span ' + (card ? 'data-handoff-badge' : 'id="handoff-badge" data-handoff-badge') + ' class="badge badge-good" hidden></span></summary>' +
-  '<div class="handoff-diagnostics-body">' +
-  '<p ' + (card ? 'data-handoff-connection' : 'id="handoff-connection" data-handoff-connection') + ' class="minor" hidden></p>' +
-  '<p ' + (card ? 'data-handoff-code' : 'id="handoff-code"') +
-  ' class="digest"></p><a class="minor" href="/how-to-install/">安装帮助</a></div></details>';
+const extensionGuide = (storeUrls = defaultStoreUrls, appUrl = '') =>
+  '<div class="extension-guide" data-extension-guide' + (appUrl ? ' data-app-url="' + e(appUrl) + '"' : '') + '>' +
+  '<p class="minor" data-extension-steps>请在桌面版 Chrome 或 Microsoft Edge 中打开此页，安装 GrayDove 后回到此页刷新。</p>' +
+  '<div class="extension-guide-actions">' +
+  '<a data-extension-store="chrome" href="' + e(storeUrls.chrome) + '" class="button primary" target="_blank" rel="noopener noreferrer">在 Chrome 应用商店安装 GrayDove</a>' +
+  '<a data-extension-store="edge" href="' + e(storeUrls.edge) + '" class="button primary" target="_blank" rel="noopener noreferrer">在 Microsoft Edge 加载项安装 GrayDove</a>' +
+  '<button type="button" class="button primary" data-copy-market-url hidden>复制网址</button></div>' +
+  '<p class="minor" data-copy-market-status role="status"></p>' +
+  '<textarea data-market-url aria-label="完整页面网址" readonly rows="2" hidden></textarea>' +
+  '<details data-browser-downloads hidden><summary>还没有合适的浏览器？</summary>' +
+  '<p class="minor">先下载桌面浏览器，打开原网址后，再从商店安装 GrayDove 扩展。</p>' +
+  '<div class="extension-guide-actions">' +
+  '<a data-browser-download="edge" href="https://www.microsoft.com/edge/download" target="_blank" rel="noopener noreferrer">下载 Microsoft Edge</a>' +
+  '<a data-browser-download="chrome" href="https://www.google.cn/chrome/" target="_blank" rel="noopener noreferrer">下载 Google Chrome</a>' +
+  '</div></details></div>';
 
-function appInstallAction(subject, { release, quickInstallAvailable, capabilities = [] }) {
-  const download = packageDownload(subject, release);
-  const linkControls = download && /^[a-f0-9]{64}$/.test(release.sha256);
+const extensionConnectionPanel = storeUrls =>
+  '<div class="extension-connection"><p id="extension-connection" role="status">安装应用需要 GrayDove</p>' +
+  '<div id="extension-downloads">' + extensionGuide(storeUrls) + '</div></div>';
+
+const cardExtensionDownloads = (storeUrls, app) =>
+  '<div data-card-extension-downloads hidden>' + extensionGuide(storeUrls, appPath(app)) + '</div>';
+
+const scriptsHelp = '<a href="/how-to-install/#user-scripts" target="_blank" rel="noopener">如何开启「允许用户脚本」</a>';
+
+function appInstallAction(subject, { release, quickInstallAvailable, capabilities = [], storeUrls, requiresUserScripts, downloadByRequest = false }) {
+  const hasRelease = release?.marketId === subject.marketId && release.version === subject.version;
+  const linkControls = hasRelease && /^[a-f0-9]{64}$/.test(release.sha256);
+  const canAutoInstall = linkControls && quickInstallAvailable;
+  const download = hasRelease ? packageDownload(subject, release, {
+    byRequest: downloadByRequest, direct: linkControls && !canAutoInstall
+  }) : '';
+  const automaticAction = canAutoInstall
+    ? '<a class="button" role="link" data-quick-install href="' + e(appPath({ id: subject.marketId, version: subject.version }) + '?install=1') + '">自动安装</a>'
+    : '<button type="button" class="button review-required" disabled aria-describedby="install-method">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+      '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>自动安装</button>';
   const reviewPermissions = capabilities.filter(code => !['storage.local', 'user.export'].includes(code))
     .map(code => capabilityMeta(code).label).join('、');
-  const quickUrl = appPath({ id: subject.marketId, version: subject.version }) + '?install=1';
+  const method = canAutoInstall ? '此版本无需额外权限，可选择自动安装。'
+    : requiresUserScripts ? '含网页脚本，请点「安装」在侧边栏确认权限。'
+    : reviewPermissions ? '需要额外权限，请点「安装」在侧边栏确认。'
+    : '请点「安装」，在 OpenDesk 侧边栏核对版本、来源和能力后确认。';
   return '<div class="primary-action" data-app-install' + (linkControls
     ? ' data-market-link="install" data-sha256="' + e(release.sha256) + '" data-review-permissions="' + e(reviewPermissions) + '"'
     : '') + '>' +
-    '<div class="app-install-buttons" role="group" aria-label="安装选项">' +
+    '<div class="app-install-buttons" role="group" aria-label="应用安装选项">' +
     '<button type="button" class="button primary" id="open-review" data-install-review-controls data-subject="' +
     e(JSON.stringify(subject)) + '" title="在 OpenDesk 侧边栏确认后安装">安装</button>' +
-    (linkControls && quickInstallAvailable
-      ? '<a class="button" role="link" data-quick-install href="' + e(quickUrl) + '">自动安装</a>' : '') +
-    (linkControls
-      ? '<button type="button" class="button" data-check-quick-install hidden>核对安装结果</button>' +
-        '<button type="button" class="button primary" data-open-quick-install hidden>在侧边栏打开</button>' : '') +
-    download + '</div>' + appControls() +
+    automaticAction + '</div><p class="minor" id="install-method">' + method + '</p>' + appControls() +
     '<p id="handoff-state" class="minor" role="status" hidden></p>' +
     (linkControls ? '<p class="minor app-install-feedback" data-market-link-status role="status" hidden></p>' : '') +
-    (linkControls && quickInstallAvailable ? '<div class="app-install-buttons" data-connection-recovery hidden>' +
+    (linkControls ? '<div class="app-install-buttons">' +
+      '<button type="button" class="button" data-check-quick-install hidden>核对安装结果</button>' +
+      '<button type="button" class="button primary" data-open-quick-install hidden>在侧边栏打开</button></div>' : '') +
+    extensionConnectionPanel(storeUrls) +
+    (canAutoInstall ? '<div class="app-install-buttons" data-connection-recovery hidden>' +
       '<button type="button" class="button" data-connection-retry>重新连接并重试</button></div>' : '') +
-    (download ? '<a class="minor" href="/how-to-install/#import-package" data-package-import-help hidden>手动导入帮助</a>' : '') +
-    handoffDiagnostics() + '</div>';
+    '<div class="package-actions">' + download + (requiresUserScripts ? scriptsHelp : '') +
+    (download ? '<a href="/how-to-install/#import-package" data-package-import-help hidden>手动导入帮助</a>' : '') + '</div>' +
+    '</div>';
 }
 
 export function layout({
@@ -125,14 +149,13 @@ export function layout({
   section = 'apps',
   installSubject = null,
   clientRevision = null,
-  navCounts = null,
   alternateDevOrigin = null
 }) {
   const canonical = origin ? origin + path : null;
   const navItems = [
-    ['apps', '/', '应用', navCounts?.apps],
-    ['collections', '/collections/', '套装', navCounts?.collections],
-    ['help', '/how-to-install/', '安装帮助', null]
+    ['apps', '/', '应用'],
+    ['collections', '/collections/', '套装'],
+    ['help', '/how-to-install/', '安装帮助']
   ];
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + e(title) + ' · OpenDesk 应用市场</title><meta name="description" content="' + e(description) + '">' +
@@ -149,24 +172,24 @@ export function layout({
     '<header class="site-header"><div class="shell header-inner">' +
     '<a class="brand" href="/">' + BRAND_ICON + '<span>OpenDesk <small>应用市场</small></span></a>' +
     '<nav class="main-nav" aria-label="市场导航">' +
-    navItems.map(([key, url, label, count]) =>
-      '<a href="' + url + '"' + (section === key ? ' aria-current="page"' : '') + '>' +
-      label + (Number.isFinite(count) ? '<span class="nav-count">' + count + '</span>' : '') + '</a>'
+    navItems.map(([key, url, label]) =>
+      '<a href="' + url + '"' + (section === key ? ' aria-current="' + (path === url ? 'page' : 'location') + '"' : '') + '>' +
+      label + '</a>'
     ).join('') +
     '</nav>' +
-    '<div class="header-tools"><div class="search-box">' +
+    '<div class="header-tools"><form class="search-box" id="market-search" role="search" action="/">' +
     '<svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.5"/><path d="M13 13l4 4" stroke-linecap="round"/></svg>' +
     '<label class="sr-only" for="app-search">查找应用</label>' +
-    '<input id="app-search" class="search-input" type="search" placeholder="搜索扩展、能力或站点…" autocomplete="off">' +
+    '<input id="app-search" class="search-input" type="search" name="q" placeholder="搜索扩展、能力或站点…" autocomplete="off">' +
     '<kbd id="search-kbd" class="search-kbd" aria-hidden="true">/</kbd>' +
     '<button id="search-clear" class="search-clear" type="button" aria-label="清空搜索" hidden>×</button>' +
-    '</div></div>' +
+    '</form></div>' +
     '</div></header>' +
     '<main id="content" class="shell" tabindex="-1">' + body + '</main>' +
     '<footer class="site-footer"><div class="shell footer-inner">' +
     '<div class="footer-copy">' +
-    '<p>安装链接会核对此固定版本：扩展内已验证、仅使用本地存储或导出且不含特权组件的应用可直接安装；其他权限或安装包请在 OpenDesk 侧边栏审核。安装结果显示在当前网页，安装后从侧边栏「扩展」打开。侧边栏未打开时，点击 Chrome 工具栏的 GrayDove（OpenDesk Browser）图标。</p>' +
-    (origin ? '<p class="minor">市场地址：' + e(origin) + '。</p>' : '') +
+    '<p>安装链接会核对此固定版本：扩展内已验证、仅使用本地存储或导出且不含特权组件的应用可直接安装；其他权限或安装包请在 OpenDesk 侧边栏审核。安装结果显示在当前网页，安装后从侧边栏「扩展」打开。侧边栏未打开时，点击浏览器工具栏的 GrayDove（OpenDesk Browser）图标。打开面板不会批准安装。</p>' +
+    (origin ? '<p class="minor">市场发布来源（Origin）：' + e(origin) + '。来源地址不表示官方认证。</p>' : '') +
     (channel.mode === 'development'
       ? '<p class="minor">开发市场，可与配套的本地浏览器扩展使用，无需先发布网站或上架商店。</p>' : '') +
     '</div>' +
@@ -176,7 +199,7 @@ export function layout({
     '</div></footer></body></html>';
 }
 
-function card(app, index) {
+function card(app, index, storeUrls) {
   const cat = marketCategory(app);
   const meta = toolPresentation(app.toolId);
   const caps = app.capabilities || [];
@@ -189,6 +212,7 @@ function card(app, index) {
     app.category,
     cat,
     meta?.tagline,
+    ...(meta?.aliases || []),
     app.summary,
     app.sites,
     ...surfaces,
@@ -196,8 +220,6 @@ function card(app, index) {
     ...caps,
     ...capLabels
   ].filter(Boolean).join(' ').toLowerCase();
-  const visibleCaps = caps.slice(0, 2);
-  const extraCaps = caps.length - visibleCaps.length;
   const policy = policyLabel(app.installationPolicy);
   return '<article class="card app-card" data-category="' + e(cat) +
     '" data-search="' + e(searchTerms) +
@@ -206,83 +228,50 @@ function card(app, index) {
     '" data-bytes="' + (Number(app.bytes) || 0) +
     '" data-order="' + index + '">' +
     '<div class="card-head">' + iconTile(app.toolId) +
-    '<div class="card-title-wrap"><div class="card-title-row">' +
-    '<h2 class="card-heading"><a class="card-title" href="' + appPath(app, false) + '">' + e(app.title) + '</a></h2>' +
-    '<span class="card-version">v' + e(app.version) + '</span>' +
-    '</div><div class="card-meta-row">' +
-    '<span class="badge badge-cat">' + e(cat) + '</span>' +
-    (surfaces[0] ? '<span class="badge">' + e(surfaces[0]) + '</span>' : '') +
-    (policy === '预装默认' ? '<span class="badge badge-subtle">预装默认</span>' : '') +
+    '<div class="card-title-wrap">' +
+    '<h3 class="card-heading"><a class="card-title" href="' + appPath(app, false) + '">' + e(app.title) + '</a></h3>' +
+    '<div class="card-meta-row">' +
+    '<span>' + e(cat) + '</span>' +
+    (surfaces[0] ? '<span>' + e(surfaces[0]) + '</span>' : '') +
+    (policy === '预装默认' ? '<span>' + e(policy) + '</span>' : '') +
+    '<span>v' + e(app.version) + '</span>' +
     '</div></div></div>' +
-    (meta?.tagline ? '<p class="card-tagline">' + e(meta.tagline) + '</p>' : '') +
     '<p class="card-desc">' + e(app.summary) + '</p>' +
-    '<div class="card-caps" aria-label="能力摘要">' +
-    (visibleCaps.length
-      ? visibleCaps.map(code => '<span class="cap-chip">' + e(capabilityMeta(code).label) + '</span>').join('') +
-        (extraCaps > 0 ? '<span class="cap-chip cap-chip-more">+' + extraCaps + ' 项</span>' : '')
-      : '<span class="cap-chip">无额外能力声明</span>') +
-    '</div>' +
     '<div class="card-actions"><div class="card-action-row">' +
-    '<button type="button" class="button primary app-install-button" data-open-review data-subject="' +
+    '<button type="button" class="button soft app-install-button" aria-label="安装到浏览器：' + e(app.title) + '" data-open-review data-subject="' +
     e(JSON.stringify(appSubject(app))) + '">安装到浏览器</button>' +
-    '<a class="button detail-link" href="' + appPath(app, false) + '">查看应用 <span aria-hidden="true">→</span></a>' +
     '</div>' +
     appControls() +
     '<p class="minor app-install-feedback" data-handoff-state role="status" hidden></p>' +
-    handoffDiagnostics(true) +
+    cardExtensionDownloads(storeUrls, app) +
     '</div></article>';
 }
 
-function renderSpotlight(apps) {
-  const preferred = ['reading-toc', 'markdown-workbench', 'webflow']
-    .map(toolId => apps.find(app => app.toolId === toolId))
-    .filter(Boolean);
-  const picks = preferred.length ? preferred : apps.slice(0, 3);
+function renderSpotlight() {
   const art = MARKET_ARTWORK.hero;
   return '<section class="spotlight" aria-labelledby="spotlight-heading">' +
     '<div class="spotlight-copy">' +
-    '<p class="eyebrow">OPENDESK APPS · ' + apps.length + ' 款本地优先扩展</p>' +
-    '<h1 id="spotlight-heading">把网页阅读、笔记整理与工作流留在可控侧边栏</h1>' +
-    '<p class="lead spotlight-desc">阅读、记笔记、整理想法。选择需要的应用，点击「安装到浏览器」，在 OpenDesk 侧边栏安装面板 中核对版本、来源与能力后确认安装。</p>' +
+    '<h1 id="spotlight-heading">扩展你的浏览器</h1>' +
+    '<p class="lead spotlight-desc">发现适合阅读、写作和自动化的扩展。</p>' +
     '<div class="spotlight-actions">' +
-    '<a class="button primary" href="/collections/">浏览固定套装</a>' +
-    '<a class="button" href="/how-to-install/">三步安装说明</a>' +
-    '</div>' +
-    '<ul class="trust-strip" aria-label="安全与本地特性">' +
-    '<li><span class="trust-dot" aria-hidden="true"></span>侧边栏审阅确认</li>' +
-    '<li><span class="trust-dot" aria-hidden="true"></span>按站点独立授权</li>' +
-    '<li><span class="trust-dot" aria-hidden="true"></span>核心数据留存本机</li>' +
-    '</ul></div>' +
-    '<div class="spotlight-visual">' +
+    '<a class="button primary" href="#catalog">浏览扩展</a>' +
+    '<a class="spotlight-help" href="/how-to-install/">如何安装 <span aria-hidden="true">›</span></a>' +
+    '</div></div>' +
     '<div class="spotlight-media">' +
     '<img src="' + e(art.src) + '" width="' + art.width + '" height="' + art.height + '" alt="' + e(art.alt) + '" fetchpriority="high" decoding="async">' +
-    '<div class="spotlight-media-scrim" aria-hidden="true"></div>' +
-    '<div class="spotlight-dock" aria-label="精选焦点应用">' +
-    picks.map(app =>
-      '<a class="dock-pill" href="' + appPath(app, false) + '">' +
-      iconTile(app.toolId, 'xs') +
-      '<span class="dock-pill-text"><strong>' + e(app.title) + '</strong><small>v' + e(app.version) + '</small></span>' +
-      '<span class="dock-arrow" aria-hidden="true">→</span></a>'
-    ).join('') +
-    '</div></div></div></section>';
+    '</div></section>';
 }
 
-function renderEditorialStrip(counts) {
+function renderEditorialStrip() {
   return '<section class="editorial-section" aria-labelledby="editorial-heading">' +
-    '<div class="section-head"><h2 id="editorial-heading">精选场景专题</h2>' +
-    '<p class="minor">按高频工作流探索组合套装与精选分类</p></div>' +
+    '<h2 id="editorial-heading" class="section-title">精选专题</h2>' +
     '<div class="editorial-grid">' +
     EDITORIAL_STORIES.map(story => {
-      const countText = story.filter && Number.isFinite(counts[story.filter])
-        ? ' · ' + counts[story.filter] + ' 款'
-        : '';
       const inner = '<div class="editorial-media">' +
-        '<img src="' + e(story.artwork.src) + '" width="' + story.artwork.width + '" height="' + story.artwork.height + '" alt="' + e(story.artwork.alt) + '" loading="lazy" decoding="async">' +
-        '<span class="editorial-badge">' + e(story.badge + countText) + '</span>' +
+        '<img src="' + e(story.artwork.src) + '" width="' + story.artwork.width + '" height="' + story.artwork.height + '" alt="" loading="lazy" decoding="async">' +
         '</div><div class="editorial-body">' +
-        '<h3>' + e(story.title) + '</h3>' +
-        '<p>' + e(story.summary) + '</p>' +
-        '<span class="editorial-cta">' + e(story.cta) + ' <span aria-hidden="true">→</span></span>' +
+        '<span class="editorial-title">' + e(story.title) + '</span>' +
+        '<span class="editorial-cta">' + e(story.cta) + ' <span aria-hidden="true">›</span></span>' +
         '</div>';
       if (story.href) {
         return '<a class="editorial-card" href="' + e(story.href) + '">' + inner + '</a>';
@@ -292,26 +281,19 @@ function renderEditorialStrip(counts) {
     '</div></section>';
 }
 
-export function home(apps) {
+export function home(apps, { storeUrls } = {}) {
   const counts = Object.fromEntries(
     MARKET_CATEGORIES.map(cat => [
       cat,
       cat === '全部' ? apps.length : apps.filter(app => marketCategory(app) === cat).length
     ])
   );
-  return renderSpotlight(apps) +
-    renderEditorialStrip(counts) +
-    '<section id="catalog" class="catalog-section" aria-label="查找应用">' +
+  return '<div id="market-discovery">' + renderSpotlight() + renderEditorialStrip() + '</div>' +
+    '<section id="catalog" class="catalog-section" aria-labelledby="catalog-heading" tabindex="-1">' +
     '<div class="catalog-toolbar">' +
-    '<div class="filters" role="group" aria-label="应用分类">' +
-    MARKET_CATEGORIES.map((cat, i) =>
-      '<button type="button" class="filter-pill" data-filter="' + e(cat) + '" aria-pressed="' + !i + '">' +
-      e(cat) + ' <span class="filter-count">' + counts[cat] + '</span></button>'
-    ).join('') +
-    '</div>' +
+    '<div class="catalog-topline"><h2 id="catalog-heading" class="section-title">扩展目录</h2>' +
     '<div class="toolbar-right">' +
     '<p id="search-results" class="minor result-summary" role="status">' + apps.length + ' 个应用</p>' +
-    '<label class="sr-only" for="app-sort">排序方式</label>' +
     '<select id="app-sort" class="sort-select" aria-label="排序方式">' +
     '<option value="recommended">推荐排序</option>' +
     '<option value="name">按名称 A-Z</option>' +
@@ -319,10 +301,16 @@ export function home(apps) {
     '<option value="bytes">按包体积从小到大</option>' +
     '</select>' +
     '</div></div>' +
-    '<div class="cards">' + apps.map((app, i) => card(app, i)).join('') + '</div>' +
-    '<section id="no-results" class="empty-state" role="status" hidden>' +
-    '<h2>没有匹配的应用</h2>' +
-    '<p>没有匹配的应用，试试其他名称或选择「全部」。</p>' +
+    '<div class="filters" role="group" aria-label="应用分类">' +
+    MARKET_CATEGORIES.map((cat, i) =>
+      '<button type="button" class="filter-pill" data-filter="' + e(cat) + '" aria-pressed="' + !i + '">' +
+      e(cat) + ' <span class="filter-count">' + counts[cat] + '</span></button>'
+    ).join('') +
+    '</div></div>' +
+    '<div class="cards">' + apps.map((app, i) => card(app, i, storeUrls)).join('') + '</div>' +
+    '<section id="no-results" class="empty-state" aria-labelledby="no-results-title" hidden>' +
+    '<h3 id="no-results-title">没有匹配的应用</h3>' +
+    '<p>试试其他名称、能力关键词，或重置筛选。</p>' +
     '<button type="button" class="button primary" data-reset-filters>重置筛选与搜索</button>' +
     '</section></section>';
 }
@@ -391,9 +379,8 @@ function stageMockup(app, preview) {
     '</div></div>';
 }
 
-function renderStageCard(app, previews) {
-  return '<section class="stage-card" aria-label="交互界面示意图">' +
-    '<div class="stage-tabs"><div class="stage-tab-list" role="group" aria-label="切换预览视图">' +
+function renderStage(app, previews) {
+  return '<div class="stage-tabs"><div class="stage-tab-list" role="group" aria-label="切换预览视图">' +
     previews.map((p, idx) =>
       '<button type="button" class="stage-tab" data-stage-tab="' + idx + '" aria-pressed="' + (idx === 0) + '">' +
       e(p.label) + '</button>'
@@ -413,12 +400,28 @@ function renderStageCard(app, previews) {
       '<p class="stage-caption">' + e(p.caption) + '</p>' +
       '</div>'
     ).join('') +
-    '</div>' +
-    '<div class="stage-footer"><span>界面布局示意图（非实机截图）</span><span>支持多视图切换</span></div>' +
+    '</div><p class="sr-only" data-stage-status role="status"></p>';
+}
+
+function renderAppPreview(app, media, previews) {
+  if (!media && !previews.length) return '';
+  const screenshot = media
+    ? '<figure><figcaption>' + e(media.caption) + '</figcaption><div class="screenshot-frame">' +
+      '<img src="' + e(media.src) + '" width="' + media.width + '" height="' + media.height + '" alt="' + e(media.alt) + '" decoding="async"></div></figure>'
+    : '';
+  const stage = previews.length ? renderStage(app, previews) : '';
+  const demoLabel = '界面示意（非实机截图）';
+  return '<section class="stage-card" aria-labelledby="preview-heading">' +
+    '<div class="preview-heading"><h2 id="preview-heading">界面预览</h2>' +
+    (media
+      ? '<a class="button btn-sm" href="' + e(media.src) + '">查看原图 <span aria-hidden="true">↗</span></a>'
+      : '<span class="minor">' + demoLabel + '</span>') + '</div>' +
+    (media ? '<div class="screenshot">' + screenshot + '</div>' : '') +
+    (stage && media ? '<details class="preview-demo"><summary>' + demoLabel + '</summary>' + stage + '</details>' : stage) +
     '</section>';
 }
 
-export function appDetail(app, { current, media = null, quickSettings = [], release = null, quickInstallAvailable = false } = {}) {
+export function appDetail(app, { current, media = null, quickSettings = [], release = null, quickInstallAvailable = false, storeUrls, requiresUserScripts } = {}) {
   const subject = appSubject(app);
   const archived = !current || current.version !== app.version;
   const cat = marketCategory(app);
@@ -426,77 +429,51 @@ export function appDetail(app, { current, media = null, quickSettings = [], rele
   const policy = policyLabel(app.installationPolicy);
   const caps = app.capabilities || [];
   const surfaces = app.surfaces || [];
-  const features = app.features || [];
+  const features = !app.useCatalogFeatures && meta?.features?.length ? meta.features : (app.features || []).map(title => ({ title }));
+  const configuration = configurationLinkActions(app, quickSettings);
 
-  const heroArt = categoryArtwork(cat);
-
-  return '<div class="breadcrumb">' +
-    '<a class="back-link back-btn" href="/">← 所有应用</a>' +
-    '<nav class="crumb-trail" aria-label="面包屑导航">' +
-    '<a href="/">应用</a><span aria-hidden="true">/</span>' +
-    '<span>' + e(cat) + '</span><span aria-hidden="true">/</span>' +
-    '<strong class="crumb-current">' + e(app.title) + '</strong></nav></div>' +
-    '<div class="detail-columns"><div class="stack detail-main">' +
-    '<section class="card app-hero-card detail-heading">' +
-    '<div class="app-hero-cover" aria-hidden="true">' +
-    '<img src="' + e(heroArt.src) + '" width="' + heroArt.width + '" height="' + heroArt.height + '" alt="" decoding="async">' +
-    '<div class="app-hero-cover-fade"></div></div>' +
+  return '<nav class="breadcrumb" aria-label="面包屑导航">' +
+    '<a class="back-link" href="/">‹ 所有应用</a></nav><div class="detail-columns">' +
+    '<section class="card app-hero-card" aria-labelledby="app-title">' +
     '<div class="app-hero-body">' + iconTile(app.toolId, 'lg') +
     '<div class="app-hero-info">' +
-    '<div class="hero-badges"><p class="eyebrow">' + e(app.category) + ' · 应用</p>' +
+    '<div class="hero-badges"><span class="badge badge-cat">' + e(cat) + '</span>' +
     (policy ? '<span class="badge">' + e(policy) + '</span>' : '') +
     '</div>' +
-    '<h1>' + e(app.title) + '</h1>' +
+    '<h1 id="app-title">' + e(app.title) + '</h1>' +
     (!archived && meta?.tagline ? '<p class="app-hero-tagline">' + e(meta.tagline) + '</p>' : '') +
     '<p class="lead app-hero-desc">' + e(archived ? app.description : app.summary) + '</p>' +
     '<div class="tags">' + surfaces.map(tag).join('') + '</div>' +
     '</div></div></section>' +
-    (media
-      ? '<figure class="card screenshot"><a class="screenshot-image" href="' + e(media.src) + '" aria-label="查看' + e(app.title) + '完整原图">' +
-        '<img src="' + e(media.src) + '" width="' + media.width + '" height="' + media.height + '" alt="' + e(media.alt) + '" decoding="async"></a>' +
-        '<figcaption>' + e(media.caption) + ' <a href="' + e(media.src) + '">查看原图</a></figcaption></figure>'
-      : '') +
-    (!archived && meta?.previews?.length ? renderStageCard(app, meta.previews) : '') +
-    '<section class="card features-panel"><h2>用它可以做什么</h2>' +
-    (archived
-      ? '<p>' + e(app.description) + '</p>'
-      : meta?.features?.length
-        ? '<div class="feature-grid">' + meta.features.map(f =>
-            '<div class="feature-box"><h3>' + e(f.title) + '</h3><p>' + e(f.detail) + '</p></div>'
-          ).join('') + '</div>'
-        : '<ul>' + features.map(f => '<li>' + e(f) + '</li>').join('') + '</ul>') +
-    '</section>' +
-    '<section class="card perms-panel"><h2>在哪里使用与能力声明</h2>' +
+    '<aside class="detail-rail" aria-label="安装信息">' +
+    '<section class="card install-card install-action-panel">' +
+    '<div class="install-card-head"><h2>' + (archived ? '历史版本' : '安装应用') + '</h2><span class="badge">v' + e(app.version) + '</span></div>' +
+    (app.downloadable === false
+      ? (app.withdrawn ? withdrawnPackage : missingPackage)
+      : appInstallAction(subject, { release, quickInstallAvailable, capabilities: caps, storeUrls, requiresUserScripts, downloadByRequest: true })) +
+    (archived && current ? '<a class="minor current-version-link" href="' + appPath(current, false) + '">查看当前版本 v' + e(current.version) + ' <span aria-hidden="true">→</span></a>' : '') +
+    '</section>' + (configuration ? '<section class="card"><h2>应用配置</h2>' + configuration + '</section>' : '') + '</aside>' +
+    '<div class="stack detail-main">' +
+    renderAppPreview(app, media, archived ? [] : meta?.previews || []) +
+    (!archived && features.length ? '<section class="card features-panel"><h2>用它可以做什么</h2>' +
+      '<div class="feature-grid">' + features.map(({ title, detail }) =>
+        '<div class="feature-box"><h3>' + e(title) + '</h3>' + (detail ? '<p>' + e(detail) + '</p>' : '') + '</div>'
+      ).join('') + '</div></section>' : '') +
+    '<section class="card perms-panel"><h2>使用范围与权限</h2>' +
     '<div class="sites-box"><div class="minor">适用站点与运行范围</div><p class="sites-text">' + e(app.sites) + '</p>' +
     '<div class="tags">' + surfaces.map(tag).join('') + '</div></div>' +
     (caps.length
       ? '<ul class="perm-list">' + caps.map(code => {
           const info = capabilityMeta(code);
-          return '<li class="perm-item"><div><strong>' + e(info.label) + ' <code>' + e(code) + '</code></strong>' +
+          return '<li class="perm-item"><div><strong>' + e(info.label === code ? '其他权限' : info.label) + '</strong>' +
             '<p>' + e(info.desc) + '</p></div><span class="badge badge-cat">' + e(info.scope) + '</span></li>';
         }).join('') + '</ul>'
-      : '<p class="minor">此版本未声明额外敏感能力，仅在基础扩展沙箱内运行。</p>') +
+      : '<p class="minor">此版本无需额外敏感权限。</p>') +
     '</section>' +
     (app.id === 'opendesk/ai-vip-share'
       ? '<section class="card vip-link-info"><h2>专属链接领取</h2><p>收到服务方的专属链接后，可在本应用详情继续原领取意图；已有应用复用，未安装时需要在 OpenDesk 可信界面审阅。安装和领取分别确认，不会静默安装 Chrome 扩展。</p><p class="minor">当前仅支持明确授权的开发演示链接。正式商业权益、生产 HTTPS 发布和网站会员身份尚未开放；结果未知时查询原事务，不会重复核销。</p></section>'
       : '') +
-    '</div>' +
-    '<aside class="stack detail-rail" aria-label="安装与发行信息">' +
-    '<section class="card install-card install-action-panel">' +
-    '<div class="install-card-head"><strong>版本 v' + e(app.version) + '</strong>' +
-    (archived && current ? '<a class="minor" href="' + appPath(current, false) + '">查看当前版本 v' + e(current.version) + '</a>' : '') + '</div>' +
-    (app.downloadable === false
-      ? (app.withdrawn ? withdrawnPackage : missingPackage)
-      : appInstallAction(subject, { release, quickInstallAvailable, capabilities: caps })) +
-    configurationLinkActions(app, quickSettings) + '</section>' +
-    '<details class="card tech-details" id="tech-details"><summary>发行技术信息</summary><dl class="meta-kv">' +
-    '<dt>应用 ID</dt><dd><code>' + e(app.id) + '</code></dd>' +
-    '<dt>制品 SHA-256</dt><dd class="copy-row"><code class="digest">' + e(app.sha256) + '</code>' +
-    '<button type="button" class="button btn-sm" data-copy-sha="' + e(app.sha256) + '">复制</button></dd>' +
-    '<dt>制品大小</dt><dd>' + e(formatBytes(app.bytes)) + '</dd>' +
-    '<dt>能力声明</dt><dd>' + e(caps.join('、') || '无') + '</dd>' +
-    '</dl><p class="minor">摘要用于比对发行字节。信任来自经安装的扩展与受控发布流程；摘要不等于远程签名或全面安全审核。</p></details>' +
-    '</aside></div>';
+    '</div></div>';
 }
 
 export function collectionList(collections, { apps = [] } = {}) {
@@ -533,7 +510,7 @@ export function collectionList(collections, { apps = [] } = {}) {
     }).join('') + '</div>';
 }
 
-export function collectionDetail(col, { releases, current }) {
+export function collectionDetail(col, { releases, current, storeUrls }) {
   return '<a class="back-link back-btn" href="/collections/">← 所有套装</a>' +
     '<section class="card detail-heading collection-hero"><div>' +
     '<p class="eyebrow">固定套装 · REVISION ' + col.revision + '</p>' +
@@ -553,14 +530,14 @@ export function collectionDetail(col, { releases, current }) {
             '<button type="button" class="button primary app-install-button" data-open-review data-subject="' +
             e(JSON.stringify(appSubject(release))) + '">安装到浏览器</button>' +
             appControls() +
-            '<p class="minor app-install-feedback" data-handoff-state role="status" hidden></p></div>'
+            '<p class="minor app-install-feedback" data-handoff-state role="status" hidden></p>' + cardExtensionDownloads(storeUrls, release) + '</div>'
           : '') +
         '</article>';
     }).join('') + '</div>' +
     '<p class="notice">请在各成员卡片或详情页逐个点击「安装到浏览器」，在 OpenDesk 侧边栏安装面板 中核对并确认安装。</p>';
 }
 
-export function installPage(subject, title, { release = null, unavailable = false, withdrawn = false, quickInstallAvailable = false } = {}) {
+export function installPage(subject, title, { release = null, unavailable = false, withdrawn = false, quickInstallAvailable = false, storeUrls } = {}) {
   const isApp = subject.kind === 'app';
   const backHref = isApp
     ? appPath({ id: subject.marketId, version: subject.version })
@@ -574,18 +551,18 @@ export function installPage(subject, title, { release = null, unavailable = fals
     '<li class="step-card"><div class="step-num" aria-hidden="true">3</div><h3>在 OpenDesk 侧边栏打开使用</h3><p>按需打开使用，不自动扩权运行。</p></li></ol>' +
     '<section class="card"><h2>在 OpenDesk 中确认安装</h2>' +
     (unavailable ? (withdrawn ? withdrawnPackage : missingPackage) : isApp
-      ? appInstallAction(subject, { release, quickInstallAvailable })
+      ? appInstallAction(subject, { release, quickInstallAvailable, storeUrls })
       : '<p>你可以在可信安装小窗核对来源、版本和能力。网站不会批准权限，也不会自动运行应用。</p><div class="primary-action">' +
     '<button type="button" class="button primary" id="open-review" data-subject="' + e(JSON.stringify(subject)) + '">' +
     '打开 OpenDesk 安装审阅</button>' +
     appControls() +
     '<p id="handoff-state" role="status">准备好后点击上方按钮。</p>' +
     '<a href="/how-to-install/">安装帮助</a>' +
-    '<details class="handoff-diagnostics" id="handoff-details" hidden><summary><span>技术信息</span><span id="handoff-badge" data-handoff-badge class="badge badge-good" hidden></span></summary><div class="handoff-diagnostics-body"><p id="handoff-connection" data-handoff-connection class="minor" hidden></p><p id="handoff-code" class="digest"></p></div></details>' +
+    extensionConnectionPanel(storeUrls) +
     '</div>') + '</section></section>';
 }
 
-export function helpPage(channel) {
+export function helpPage({ storeUrls } = {}) {
   const art = MARKET_ARTWORK.install;
   return '<section class="page-hero-banner hero"><div class="page-hero-copy">' +
     '<p class="eyebrow">GET STARTED · 安装指南</p>' +
@@ -599,29 +576,32 @@ export function helpPage(channel) {
     '<li class="step-card"><div class="step-num" aria-hidden="true">2</div><h3>网页发起安装审阅</h3><p>点击「安装到浏览器」仅向扩展传递选定版本与来源信息。</p></li>' +
     '<li class="step-card"><div class="step-num" aria-hidden="true">3</div><h3>侧边栏核对后打开使用</h3><p>核对能力与版本后确认，在 OpenDesk 侧边栏按需打开。</p></li>' +
     '</ol>' +
-    '<div class="help-grid"><section class="card" id="lan-companion"><h2>连接当前浏览器中的 GrayDove</h2>' +
-    '<p>请使用桌面版 Chrome，并确认访问市场的资料中已启用 GrayDove。</p>' +
-    (channel.mode === 'production'
-      ? (channel.acquireUrl
-        ? '<p><a class="button primary" href="' + e(channel.acquireUrl) + '" rel="noreferrer">在 Chrome Web Store 获取或更新 GrayDove</a></p>'
-        : '<p>如果网页没有检测到 GrayDove，请更新扩展后返回原版本页重试。</p>')
-      :
-        '<p>开发市场通过页面协议声明 <code>meta[name="opendesk"][content="opendesk.market.intent.v1"]</code> 与运行后 DOM <code>meta[name="opendesk-id"]</code> 自动发现同资料中已启用的开发版扩展。</p>' +
-        '<p class="minor">适用市场来源：本机回环（<code>http://127.0.0.1:&lt;port&gt;</code> / <code>http://localhost:&lt;port&gt;</code>）与受控内网 HTTP 地址（当前配置为 <code>' + e(channel.origin) + '</code>）。请在当前个人资料只启用一个开发版扩展，并可在详情页「安装诊断信息」查看实际连接的扩展 ID。</p>') +
-    '</section><section class="card" id="import-package"><h2>手动导入应用包</h2>' +
-    '<ol><li>网页安装失败后，点击安装按钮旁的下载图标，保存 <code>.opendesk-tool.json</code> 文件。</li>' +
-    '<li>从 Chrome 工具栏打开 GrayDove 侧边栏，进入「扩展 → 更多 → 导入扩展…」，选择保存的 JSON 文件。</li>' +
+    '<div class="help-grid"><section class="card"><h2>从网页发起安装</h2>' +
+    '<p>在应用详情点击「安装」，在 OpenDesk 侧边栏核对版本、来源和能力后确认。「自动安装」仅适用于 GrayDove 内置且无需额外权限的版本。按钮置灰时，请点击「安装」或查看<a href="#import-package">手动导入说明</a>。</p>' +
+    '<p>OpenDesk 从已配置的市场来源下载固定版本，核对来源、摘要、身份与能力，再调用原安装器。应用可独立新增和升级，无需重新编译或安装主扩展。发起审阅不表示已安装；网页成功回执仅说明本次事务完成，当前安装与使用请在 OpenDesk 侧边栏核对。</p></section>' +
+    '<section class="card" id="import-package"><h2>手动导入应用包</h2>' +
+    '<ol><li>在应用详情页网址末尾加上 <code>?download=1</code> 并打开，点击「下载应用包」，保存 <code>.opendesk-tool.json</code> 文件。</li>' +
+    '<li>从浏览器工具栏打开 GrayDove 侧边栏，进入「扩展 → 更多 → 导入扩展…」，选择保存的 JSON 文件。</li>' +
     '<li>核对应用名称、版本和权限，点击「确认安装」。完成后回到「扩展」打开该应用。</li></ol>' +
     '<p class="minor">如果网页仍在等待安装回执，先点「核对安装结果」。已安装的应用可直接从侧边栏打开。</p></section>' +
-    '<section class="card"><h2>2. 从网页发起安装</h2>' +
-    '<p>在应用详情点击「安装」，在 OpenDesk 侧边栏核对版本、来源和能力后确认。适用版本还提供「自动安装」，安装完成后会在网页显示结果。若自动安装要求审阅，请点「安装」继续。</p>' +
-    '<p>OpenDesk 从已配置的市场来源下载固定版本，核对来源、摘要、身份与能力，再调用原安装器。应用可独立新增和升级，无需重新编译或安装主扩展。发起审阅不表示已安装；网页成功回执仅说明本次事务完成，当前安装与使用请在 OpenDesk 侧边栏核对。</p></section>' +
+    '<section class="card" id="user-scripts"><h2>开启「允许用户脚本」</h2>' +
+    '<p>连播助手等应用需要这个开关才能在网页上运行。开关对整个 GrayDove 扩展生效，网站访问权限仍需单独确认。</p>' +
+    '<ol><li>在桌面版 Chrome 138 或更高版本中，确认已安装并启用 GrayDove。' +
+    extensionConnectionPanel(storeUrls) + '</li>' +
+    '<li data-user-scripts-settings><span id="user-scripts-manual">从 Chrome 菜单进入「扩展程序 → 管理扩展程序 → GrayDove → 详情」。</span> ' +
+    '<a data-open-user-scripts-settings hidden>直接打开 GrayDove 扩展设置</a>' +
+    '<p class="minor" data-user-scripts-settings-status role="status"></p>' +
+    '<p data-user-scripts-settings-address hidden>将以下地址复制到浏览器地址栏并按回车键。<br><code></code></p></li>' +
+    '<li>在扩展详情页手动开启「允许用户脚本」。</li>' +
+    '<li>返回 GrayDove 侧边栏。<ul>' +
+    '<li>如果<strong>正在安装应用</strong>，点击「重新检测」，核对网站访问范围后确认安装。</li>' +
+    '<li>如果<strong>应用已安装</strong>，无需重装。点击「检查网页功能」，或前往「扩展 → 更多 → 网页功能帮助」进行检查。检查通过后，保存未提交的内容并刷新目标网页。</li></ul></li></ol></section>' +
     '<section class="card"><h2>点击安装后没有出现审阅？</h2><ul>' +
-    '<li>请在桌面版 Chrome 的顶层网页中打开市场。</li>' +
+    '<li>请直接在桌面版 Chrome 或 Microsoft Edge 的标签页中打开市场。</li>' +
     '<li>核对同一个人资料中的 OpenDesk Browser 浏览器扩展已安装并启用，再使用本市场地址。</li>' +
     '<li>若审阅请求已保留，点击浏览器工具栏中的 OpenDesk Browser 图标继续；不要启动桌面程序。</li>' +
     '</ul><p>等待回执超时不代表扩展一定未安装。结果未知时仅核对原事务回执；如需返回，请点击「返回同一审阅」。刷新、返回页面仅恢复未结束的原事务回执，不自动弹窗或安装。取消后再次显式安装会发起新审阅。</p></section>' +
     '<section class="card"><h2>权限、离线与更新</h2>' +
-    '<p>安装不会自动运行，请在 OpenDesk 侧边栏打开使用。敏感权限与网站访问仍遵守原有检查；缺少必要权限时在原使用入口授权，正常使用复用已有授权。</p>' +
+    '<p>侧栏应用按需打开。网页功能会在已授权且符合规则的页面自动运行。敏感权限与网站访问仍遵守原有检查，缺少必要权限时请在使用入口授权。</p>' +
     '<p>离线工具及其数据保存在本机。更新保留原有数据；代码回退不意味着应用数据一定能回退，使用前请按工具自身能力备份。</p></section></div>';
 }

@@ -9,6 +9,7 @@ import {MAX_MARKET_PACKAGE_BYTES} from '../src/marketplace/update-index.js';
 import {serializeSidebarToolPackage,validateSidebarToolPackage} from '../src/ui/sidebar-tools/package.js';
 import {isDevelopmentMarketOrigin,isProductionMarketOrigin} from '../src/marketplace/lan-origin.js';
 import {escapeHTML} from '../src/market-site/templates.mjs';
+import {usesFixedSendQueue} from '../src/scripting/user-scripts/fixed-send-queue.js';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const json=bytes=>JSON.parse(bytes.toString('utf8'));
@@ -21,7 +22,7 @@ if(values.origin){
   const url=new URL(values.origin);
   assert.equal(url.origin,values.origin,'Use an exact origin without a trailing slash');
   assert.ok(isProductionMarketOrigin(url)||isDevelopmentMarketOrigin(url),
-    'Use a reviewed public HTTPS or private/loopback HTTP origin with an explicit port');
+    'Use a reviewed public HTTPS or private/loopback HTTP origin');
 }
 
 const expected=await readFile(values.package);
@@ -69,11 +70,24 @@ const catalog=json(await readBuilt('/catalog.json','application/json'));
 assert.equal(catalog.format,'opendesk.market.public.v1');
 assert.deepEqual(catalog.recommended.filter(row=>row.id===marketId),[{id:marketId,version:current.version}]);
 
-async function checkPage(route,version,digest){
+// A deployment can serve an older list at / even when the detail routes are current.
+const index=await readBuilt('/index.html','text/html');
+if(values.origin)assert.ok(index.equals(await read('/','text/html')),'Market / differs from the verified index.html');
+const home=index.toString('utf8');
+const subject={kind:'app',marketId,version:current.version};
+assert.ok(home.includes('href="/apps/'+marketId+'/"')&&home.includes('data-subject="'+escapeHTML(JSON.stringify(subject))+'"'),
+  'Market list is missing the current app or its install action');
+assert.ok(!/允许用户脚本|#user-scripts/.test(home),'User script guidance belongs on app details only');
+
+async function checkPage(route,tool,digest){
   const html=(await readBuilt(route+'index.html','text/html')).toString('utf8');
-  const subject=validateMarketSubject({kind:'app',marketId,version});
+  const subject=validateMarketSubject({kind:'app',marketId,version:tool.version});
   assert.ok(html.includes('data-subject="'+escapeHTML(JSON.stringify(subject))+'"'),route+' fixed-version subject mismatch');
-  assert.ok(html.includes('<code class="digest">'+digest+'</code>'),route+' digest mismatch');
+  const needsScripts=Boolean(tool.pageModule&&!usesFixedSendQueue(tool.id,tool.pageModule));
+  assert.equal(html.split('href="/how-to-install/#user-scripts"').length-1,needsScripts?1:0,route+' user script help mismatch');
+  // The current detail page pins its download on the install controls.
+  const pins=[...html.matchAll(/<div\b[^>]*\bdata-market-link="install"\s+data-sha256="([a-f0-9]{64})"/g)];
+  assert.deepEqual(pins.map(match=>match[1]),[digest],route+' install digest mismatch');
   return route;
 }
 
@@ -96,10 +110,10 @@ for(const [version,digest] of versions){
   assert.equal(rows[0].sha256,digest);
   assert.deepEqual(rows[0].capabilities,tool.capabilities);
   const detail='/apps/'+marketId+'/';
-  const routes=[await checkPage(detail+'versions/'+version+'/',version,digest)];
+  const routes=[await checkPage(detail+'versions/'+version+'/',tool,digest)];
   if(version===current.version){
     assert.ok(bytes.equals(expected),'Current package differs from approved file');
-    routes.push(await checkPage(detail,version,digest));
+    routes.push(await checkPage(detail,tool,digest));
   }
   readback.push({...descriptor,routes,capabilities:tool.capabilities,pageModuleRevision:tool.pageModule?.revision??null});
 }

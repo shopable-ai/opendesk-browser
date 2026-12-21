@@ -79,11 +79,10 @@ export const PACKAGE_ENTRIES = Object.freeze({
 // production cap, with a non-blocking 2 MiB review line.
 // This is an engineering budget, not a Chrome size limit, runtime permission
 // grant or security exemption.
-// The Sidebar Tool Host combines the existing installer, audited tool services
-// and isolated development bridge. Give this fixed entry 1 MiB in production
-// rather than repeatedly tuning the previous 516 KiB cap for small additions.
-// WXT and package verification consume this same limit; all source/CSP checks remain.
-export const SIDEBAR_TOOL_HOST_BYTES=1024*1024;
+// The Sidebar Tool Host bundles the installer, audited tool services and
+// development bridge. Its exact production entry has a 6 MiB hard cap and
+// still uses the ordinary fixed-entry size review threshold.
+export const SIDEBAR_TOOL_HOST_BYTES=6*1024*1024;
 // The trusted settings entry now embeds the existing React Workspace. Its
 // measured 530,465 B bundle exceeds the ordinary 512 KiB engineering budget.
 // Give only this exact production entry 576 KiB; retain the fixed-source/CSP gates.

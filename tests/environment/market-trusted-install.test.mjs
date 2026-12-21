@@ -361,6 +361,8 @@ test('owner lost after confirmation preflight is rejected at commit before consu
 
 async function companionHarness(t){
   const h=await harness(t),sourceUtf8='document.documentElement.dataset.companion="ready";';
+  h.api.runtime.getManifest=()=>({permissions:['userScripts']});
+  h.api.userScripts={getScripts:async()=>[],execute:()=>assert.fail('a probe must not execute scripts')};
   const payload={format:'opendesk.page-install.v1',programId:'app.'+tool.id,version:tool.version,
     title:tool.title,revision:1,entryFormat:'classic-userscript',sourceUtf8,
     sourceHash:await digestUtf8(sourceUtf8),pageRules:{matches:['https://example.com/articles/*'],
@@ -391,9 +393,10 @@ async function companionHarness(t){
       h.nativeInstalled=true;
       if(h.loseImportAcknowledgement){h.loseImportAcknowledgement=false;throw Error('lost Page import acknowledgement');}
     }
-    assert.ok(['importAppPage','verifyAppPage'].includes(type));
+    assert.ok(['importAppPage','verifyAppPage','checkAppPage'].includes(type));
     assert.equal(h.nativeInstalled,true);
-    return {status:type==='importAppPage'?'installed':'verified',nativeState:'registered',ready:true,
+    if(type==='checkAppPage'&&h.api.userScripts)h.waiting=false;
+    return {status:type==='importAppPage'?'installed':'verified',nativeState:h.waiting?'waiting-user-scripts':'registered',ready:!h.waiting,
       manifestHash:'a'.repeat(64),appOwner:payload,programId:h.reviewTool.pageModule.programId,
       sourceHash:h.reviewTool.pageModule.sourceHash};
   }};
@@ -403,6 +406,72 @@ async function companionHarness(t){
   t.after(()=>h.ui?.dispose());
   return h;
 }
+
+test('market review opens only this extension’s settings and rechecks without granting or submitting',async t=>{
+  const h=await companionHarness(t),scripts=h.api.userScripts;delete h.api.userScripts;
+  await h.start();assert.equal(h.model.scripts.state,'off');
+  await h.ui.act('script-settings',{isTrusted:false});assert.deepEqual(h.opened,[]);
+  await h.ui.act('script-settings',{isTrusted:true});
+  assert.deepEqual(h.opened,[{url:'chrome://extensions/?id='+h.api.runtime.id}]);
+  h.api.tabs.create=async()=>{throw Error('blocked');};
+  await h.ui.act('script-settings',{isTrusted:true});assert.equal(h.model.scripts.settingsFailed,true);
+  await h.ui.act('script-check',{isTrusted:true});assert.equal(h.model.scripts.state,'off');
+  h.api.userScripts={...scripts,getScripts:async()=>{throw Error('unrelated error');}};
+  await h.ui.act('script-check',{isTrusted:true});assert.equal(h.model.scripts.state,'unknown');
+  h.api.userScripts=scripts;await h.ui.act('script-check',{isTrusted:true});
+  assert.equal(h.model.scripts.state,'available');assert.equal(h.model.phase,'review');
+  assert.equal(h.row().consumedAt,null);assert.deepEqual(h.pageCalls,[]);assert.deepEqual(h.writes,[]);
+  assert.ok(h.permissionCalls.every(([name])=>name==='contains'));
+  await h.confirm({isTrusted:true});assert.equal(h.requestInClick,true);assert.equal(h.model.phase,'installed');
+  assert.equal(h.model.scripts,null);
+});
+
+test('a deferred market install can check the original registration without reinstalling or granting again',async t=>{
+  const h=await companionHarness(t),scripts=h.api.userScripts;delete h.api.userScripts;h.waiting=true;
+  await h.start();await h.confirm({isTrusted:true});
+  assert.equal(h.model.phase,'installed');assert.equal(h.model.scripts.state,'off');
+  assert.match(h.message(),/网页功能待开启/);assert.ok(h.row().settledAt);
+  const original=h.pageCalls.find(row=>row.type==='importAppPage').payload;
+  await h.ui.act('script-settings',{isTrusted:true});assert.equal(h.opened.length,1);
+  await h.ui.act('script-check',{isTrusted:true});assert.equal(h.pageCalls.at(-1).type,'verifyAppPage');
+  h.api.userScripts=scripts;h.offline=true;
+  await h.ui.act('script-check',{isTrusted:false});assert.equal(h.model.scripts.state,'off');
+  await h.ui.act('script-check',{isTrusted:true});
+  assert.deepEqual(h.pageCalls.filter(row=>row.type==='checkAppPage').map(row=>row.payload),[original]);
+  assert.equal(h.pageCalls.at(-1).type,'verifyAppPage');assert.equal(h.model.scripts.state,'registered');
+  assert.equal(h.pageCalls.filter(row=>row.type==='importAppPage').length,1);
+  assert.equal(h.permissionCalls.filter(([name])=>name==='request').length,1);
+});
+
+test('a changed installation cannot receive a previous market sheet’s registration action',async t=>{
+  const h=await companionHarness(t);h.waiting=true;await h.start();await h.confirm({isTrusted:true});
+  h.values[SIDEBAR_TOOL_STORE]=[];
+  await h.ui.act('script-check',{isTrusted:true});
+  assert.ok(!h.pageCalls.some(row=>row.type==='checkAppPage'));
+  assert.notEqual(h.model.scripts?.state,'registered');assert.ok(!h.buttons().includes('确认安装'));
+});
+
+test('a lost registration receipt cannot be replayed from the market sheet',async t=>{
+  const h=await companionHarness(t);h.waiting=true;await h.start();await h.confirm({isTrusted:true});
+  const request=h.pageClient.request;
+  h.pageClient.request=async(type,payload)=>{
+    const receipt=await request(type,payload);
+    return type==='checkAppPage'?{...receipt,manifestHash:null}:receipt;
+  };
+  await h.ui.act('script-check',{isTrusted:true});
+  assert.equal(h.model.scripts.checkFailed,true);
+  await h.ui.act('script-check',{isTrusted:true});
+  assert.equal(h.pageCalls.filter(row=>row.type==='checkAppPage').length,1);
+  assert.equal(h.pageCalls.filter(row=>row.type==='importAppPage').length,1);
+});
+
+test('a cancelled review cannot open settings or check scripts',async t=>{
+  const h=await companionHarness(t);delete h.api.userScripts;await h.start();
+  await h.ui.act('cancel',{isTrusted:true});assert.equal(h.model.phase,'cancelled');
+  assert.equal(h.model.scripts,null);await h.ui.act('script-settings',{isTrusted:true});
+  await h.ui.act('script-check',{isTrusted:true});
+  assert.deepEqual(h.opened,[]);assert.deepEqual(h.pageCalls,[]);
+});
 
 test('companion market review prepares scope, explains combined identity, and requests only in the trusted click stack',async t=>{
   const h=await companionHarness(t);await h.start();

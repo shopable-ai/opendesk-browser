@@ -34,7 +34,9 @@ test('independent releases use canonical downloadable bytes, list normally, and 
     assert.equal(first.buildId,second.buildId,'project ordering does not affect output');
     const catalog=JSON.parse(await readFile(join(output,'catalog.json')));
     assert(catalog.recommended.some(row=>row.id==='opendesk/market-independent'&&row.version==='1.1.0'));
-    assert.match(await readFile(join(output,'index.html'),'utf8'),/Independent market app/);
+    const home=await readFile(join(output,'index.html'),'utf8');
+    assert.match(home,/Independent market app/);
+    assert.doesNotMatch(home,/允许用户脚本|#user-scripts/);
     assert.match(await readFile(join(output,'apps/opendesk/market-independent/index.html'),'utf8'),/1\.1\.0/);
     for(const path of [v1,v2]){
       const expected=encodeSidebarToolPackage(await createSidebarToolPackage(path)),pkg=JSON.parse(expected);
@@ -56,6 +58,17 @@ test('independent releases use canonical downloadable bytes, list normally, and 
       assert.equal(bytes.length,descriptor.bytes);assert.equal(hash(bytes),descriptor.sha256);
     }
     assert(catalog.downloads.some(row=>row.marketId==='opendesk/quick-notes'),'current official packages are downloadable');
+    const help=await readFile(join(output,'how-to-install/index.html'),'utf8');
+    assert.match(help,/id="user-scripts"/);
+    for(const [id,needsScripts] of [['reading-toc',true],['ai-send-queue',false],['market-independent',false]]){
+      const {version}=catalog.recommended.find(row=>row.id==='opendesk/'+id);
+      for(const path of ['apps/opendesk/'+id,'apps/opendesk/'+id+'/versions/'+version,'install/opendesk/'+id+'/versions/'+version]){
+        const html=await readFile(join(output,path,'index.html'),'utf8');
+        assert.equal(html.includes('href="/how-to-install/#user-scripts"'),needsScripts&&path.startsWith('apps/'),path);
+        assert.doesNotMatch(html,/href="chrome:\/\//);
+        if(needsScripts)assert.doesNotMatch(html,/data-quick-install\b/);
+      }
+    }
     assert(catalog.unavailableReleases.length>0,'metadata-only history remains explicit');
     for(const row of catalog.unavailableReleases)
       await assert.rejects(access(join(output,'releases',row.id,row.version,'descriptor.json')),{code:'ENOENT'});
@@ -86,6 +99,31 @@ async function outputIdentity(root,prefix=''){
   }
   return rows.sort(([a],[b])=>a.localeCompare(b));
 }
+
+test('release readback rejects a stale list with script help even when details and file hashes are valid',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'market-list-'));
+  try{
+    const site=join(root,'site');
+    await buildMarketSite({env:{OPENDESK_MARKET_SITE_OUTPUT:site}});
+    const catalog=JSON.parse(await readFile(join(site,'catalog.json')));
+    const app=catalog.recommended.find(row=>row.id==='opendesk/reading-toc');
+    const release=catalog.downloads.find(row=>row.marketId===app.id&&row.version===app.version);
+    const verify=()=>execFileSync(process.execPath,['scripts/verify-market-release.mjs','--site',site,
+      '--package',join(site,release.packagePath),'--sha256',release.sha256],{stdio:'pipe'});
+    assert.equal(JSON.parse(verify()).status,'READBACK_PASS');
+
+    // Reproduce a coherent older snapshot, not a corrupted index file.
+    const index=join(site,'index.html'),build=join(site,'site-build.json');
+    const stale=Buffer.from((await readFile(index,'utf8')).replace('</article>',
+      '<a href="/how-to-install/#user-scripts">安装帮助</a></article>'));
+    const manifest=JSON.parse(await readFile(build));
+    const row=manifest.files.find(file=>file.path==='index.html');
+    row.bytes=stale.length;row.sha256=hash(stale);
+    delete manifest.buildId;manifest.buildId=hash(JSON.stringify(manifest));
+    await writeFile(index,stale);await writeFile(build,JSON.stringify(manifest));
+    assert.throws(verify,/User script guidance belongs on app details only/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});
 
 test('successive publications retain independent tools and fixed versions without resupplying projects',async()=>{
   const root=await mkdtemp(join(tmpdir(),'market-retained-'));

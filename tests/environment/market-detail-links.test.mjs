@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
 import {createMarketHandoff} from '../../src/marketplace/external.js';
 import {readQuickInstallNavigation} from '../../src/marketplace/quick-install-navigation.js';
 import {createMarketPanelNavigationReceiver,marketPanelNavigationKey} from '../../src/marketplace/panel-navigation.js';
@@ -748,16 +749,34 @@ test('quick-settings declarations are bounded and canonically included in packag
   ])assert.throws(()=>serializeSidebarToolPackage(declaration),{code:'E_TOOL_QUICK_SETTINGS'});
 });
 
-test('market details show only applicable links and retain the original review action',()=>{
+test('market details keep both install positions and explain when review is required',()=>{
   const h=harness();
-  const detail=(id,{current=true,quickInstallAvailable=false}={})=>{
+  const detail=(id,{current=true,quickInstallAvailable=false,requiresUserScripts=false}={})=>{
     const row={...h.releases.get(id),title:id,category:'Test',summary:'Example',features:[]};
     const release={marketId:row.id,version:row.version,sha256:row.sha256,packagePath:row.packagePath};
-    return appDetail(row,{current:current?row:null,release,quickInstallAvailable});
+    const page=JSDOM.fragment(appDetail(row,{current:current?row:null,release,quickInstallAvailable,requiresUserScripts}));
+    const card=page.querySelector('.install-action-panel');
+    const buttons=card.querySelector('[role="group"][aria-label="应用安装选项"]');
+    assert.deepEqual([...buttons.children].map(node=>node.textContent),['安装','自动安装']);
+    assert.ok(buttons.firstElementChild.matches('#open-review:not(:disabled)'));
+    assert.ok(card.querySelector('a[data-package-download][hidden]'));
+    assert.equal(card.querySelector('[data-configuration-option]'),null);
+    return {page,card,automatic:buttons.lastElementChild};
   };
-  assert.match(detail(quick,{quickInstallAvailable:true}),/data-quick-install href="\/apps\/opendesk\/markdown-workbench\/versions\/1\.0\.0\/\?install=1">自动安装/);
-  assert.doesNotMatch(detail(quick,{current:false}),/data-quick-install|版本记录/);
-  assert.match(detail(clipper),/href="\/apps\/opendesk\/web-markdown-clipper\/versions\/1\.0\.0\/#configure=yaml"/);
-  assert.match(detail(clipper),/data-apply-configuration hidden/);
-  assert.match(detail(quick),/id="open-review"/);
+  const eligible=detail(quick,{quickInstallAvailable:true});
+  assert.ok(eligible.automatic.matches('a[data-quick-install]'));
+  assert.equal(eligible.automatic.getAttribute('href'),'/apps/opendesk/markdown-workbench/versions/1.0.0/?install=1');
+  const configurable=detail(clipper,{requiresUserScripts:true});
+  const archived=detail(quick,{current:false});
+  for(const {card,automatic} of [configurable,archived]){
+    assert.ok(automatic.matches('button:disabled'));
+    assert.equal(card.querySelector('[data-quick-install],a[href*="?install="]'),null);
+    assert.ok(card.querySelector('#'+automatic.getAttribute('aria-describedby'))?.textContent.includes('侧边栏'));
+  }
+  assert.match(configurable.card.textContent,/网页脚本/);
+  assert.equal(configurable.card.querySelector('[data-package-download]').download,'web-markdown-clipper-1.0.0.opendesk-tool.json');
+  assert.ok(configurable.page.querySelector('a[data-configuration-option][href="/apps/opendesk/web-markdown-clipper/versions/1.0.0/#configure=yaml"]'));
+  assert.ok(configurable.page.querySelector('[data-apply-configuration][hidden]'));
+  assert.doesNotMatch(eligible.page.textContent,/更多安装选项/);
+  assert.doesNotMatch(archived.page.textContent,/版本记录/);
 });

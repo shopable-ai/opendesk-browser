@@ -396,6 +396,9 @@ export async function retryUninstalledToolCleanup({api,lockManager,id,pageClient
   return lockManager.request('opendesk.sidebar-tools:tool:'+id,()=>
     lockManager.request('opendesk.sidebar-tools:catalog',()=>cleanupUninstalledToolLocked(api,id,{pageClient})));
 }
+export function checkInstalledAppPage(pageClient,owner){
+  return requestAppLifecycle(pageClient,'checkAppPage',owner);
+}
 async function requestAppLifecycle(pageClient,type,payload,tool=null){
   if(typeof pageClient?.request!=='function')throw error('应用网页安装服务未连接；原安装与数据保留','E_HOST_UNAVAILABLE');
   const result=await pageClient.request(type,payload);
@@ -561,18 +564,19 @@ export async function reconcileMarketOperation(api,operationId,expectedPackage=n
   const sourceMatched=source?.marketId===row.marketId&&source.sha256===row.sha256&&source.version===row.version&&
     sameMarketSource(source,row);
   const sourceConflicts=Boolean(source&&!sourceMatched&&!matchesPreviousProvenance(row,source));
-  let appPageVerified=!current?.pageModule;
+  let verifiedPage=null;
   if(matched&&current?.pageModule){
     try{
-      await requestAppLifecycle(pageClient,'verifyAppPage',{toolId:current.id,
+      const receipt=await requestAppLifecycle(pageClient,'verifyAppPage',{toolId:current.id,
         packageHash:await sidebarToolPackageHash(current),installEpoch:row.installEpoch},current);
-      appPageVerified=true;
+      verifiedPage={nativeState:receipt.nativeState,owner:receipt.appOwner};
     }catch{/* Unknown native effects stay unresolved; never import on recovery. */}
   }
   let state;
-  if(!matched||sourceConflicts||!appPageVerified)state=row.state==='failed'?'failed':'outcome-unknown';
+  if(!matched||sourceConflicts||(current?.pageModule&&!verifiedPage))state=row.state==='failed'?'failed':'outcome-unknown';
   else state=sourceMatched&&row.state==='succeeded'?'succeeded':'needs-finalization';
   return {state,operationId,toolId:row.toolId,marketId:row.marketId,
+    ...(state==='succeeded'&&verifiedPage?{verifiedPage}:{}),
     installedVersion:current?.version||null,packageVerified:matched,provenanceVerified:sourceMatched};
 }
 export async function recoverMarketOperation({api,lockManager,operationId,expectedIdentity=null,pageClient=null}){

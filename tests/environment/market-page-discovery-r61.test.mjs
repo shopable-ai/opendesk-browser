@@ -140,15 +140,14 @@ test('R6.2 market layout stylesheet retains the real R5 layout and R6.1 buttons'
   const css=await readFile('src/market-site/market.css','utf8');
   assert(!/^\s*undefined\b/.test(css),'R6.1 must not replace the real stylesheet with undefined');
   for(const rule of ['.shell{','.site-header{','.cards{','.detail-heading{',
-    '.detail-columns{','@media(max-width:520px)','.app-card .app-install-button{']){
+    '.detail-columns{','@media(max-width:520px)','.button.soft{']){
     assert(css.includes(rule),'Missing market layout/CTA rule: '+rule);
   }
 });
 
 test('R6.1 market lists real review buttons, fixed-version app pages declare one link',()=>{
   const cards=home([release]);
-  assert.match(cards,/data-open-review/);
-  assert.match(cards,/安装到浏览器/);
+  assert.match(cards,/<button type="button" class="button soft app-install-button"[^>]*\bdata-open-review[^>]*>安装到浏览器<\/button>/);
   assert.match(cards,/opendesk\/markdown-workbench/);
   const pinned={kind:'app',marketId:release.id,version:release.version};
   const html=layout({title:'工作台',description:'demo',body:'x',path:'/apps/opendesk/markdown-workbench/',
@@ -214,7 +213,7 @@ function marketListingClient(){
   const node=()=>({textContent:'',disabled:false,hidden:false,dataset:{},listeners:{},
     addEventListener(type,fn){this.listeners[type]=fn;}});
   for(const selector of ['#connection-state','#connect-button','#open-review','#handoff-state',
-    '#handoff-details','#handoff-code','#app-search','#search-results','#no-results'])
+    '#app-search','#search-results','#no-results'])
     nodes.set(selector,node());
   nodes.delete('#open-review');
   const addCard=(subject)=>{
@@ -259,9 +258,7 @@ test('a result check refreshes the configured browser receiver without replaying
   h.context.chrome.runtime.lastError={message:'The message port closed before a response was received.'};
   h.sent[0].callback();delete h.context.chrome.runtime.lastError;await installing;
   assert.match(h.first.state.textContent,/当前结果无法确认/);
-  assert.match(h.nodes.get('#handoff-code').textContent,/E_CONNECT/);
   assert.equal(h.first.button.textContent,'安装到浏览器');
-  assert.equal(h.nodes.get('#handoff-details').hidden,false);
   h.setChannel({extensionId:'b'.repeat(32)});
   const checking=h.first.button.listeners.click();await tick();
   assert.equal(h.fetchCount,2,'explicit action must fetch fresh configuration');
@@ -284,14 +281,14 @@ test('R6.2 a disabled refreshed channel cannot fall back to a cached receiver fo
   assert.match(h.first.state.textContent,/尚未启用安装交接/);
 });
 
-test('R6.2 development market help explains runtime discovery and sidebar review',()=>{
-  const html=helpPage({...channel,discovery:'runtime-v1',extensionId:null});
+test('market help offers both browser stores and explains sidebar review',()=>{
+  const html=helpPage();
   assert.match(html,/点击「安装到浏览器」仅向扩展传递选定版本与来源信息/);
   assert.match(html,/在 OpenDesk 侧边栏核对版本、来源和能力后确认/);
   assert.match(html,/发起审阅不表示已安装/);
-  assert.match(html,/自动发现同资料中已启用的开发版扩展/);
-  assert.match(html,/meta\[name="opendesk"\]/);
-  assert.match(html,/opendesk-id/);
+  assert.match(html,/data-extension-store="chrome"/);
+  assert.match(html,/data-extension-store="edge"/);
+  assert.doesNotMatch(html,/opendesk-id|安装诊断信息/);
   assert.match(html,/网页成功回执仅说明本次事务完成/);
   assert.match(html,/当前安装与使用请在 OpenDesk 侧边栏核对/);
 });

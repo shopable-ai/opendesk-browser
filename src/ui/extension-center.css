@@ -361,7 +361,11 @@
 .od-market-site-icon svg{width:16px;height:16px}
 .od-market-site-scope strong{font-size:11px;font-weight:680}
 .od-market-site-scope>div{display:grid;gap:var(--space-1);min-width:0}
-.od-market-site-scope p{margin:0;font-size:11px;line-height:1.55;color:var(--od-sub)}
+.od-market-site-scope p{margin:0;font-size:11px;line-height:1.55;color:var(--od-sub);overflow-wrap:anywhere}
+.od-market-scripts{display:grid;gap:var(--space-2);min-width:0;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.od-market-scripts p{margin:0;color:var(--od-sub)}
+.od-market-scripts .od-toolbar{flex-wrap:wrap;gap:var(--space-2)}
+.od-market-scripts [role="alert"]{color:var(--od-negative)}
 .od-market-unchanged{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:590;color:var(--od-ink)}
 .od-market-unchanged svg{flex:none;width:17px;height:17px;color:var(--od-positive)}
 .od-market-change-details{display:grid;gap:8px;min-width:0}

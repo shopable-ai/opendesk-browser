@@ -11,6 +11,7 @@ import {CHECK_QUICK_INSTALL_LINK,handleMarketLink,isMarketLinkAction,QUICK_INSTA
 import {readQuickInstallNavigation} from './quick-install-navigation.js';
 import {isApprovedMarketOrigin,MAX_MARKET_CHANNEL_BYTES} from './lan-origin.js';
 import {MARKET_RELAY_PROTOCOL} from './market-web-intent.js';
+import {openUserScriptsSettings} from '../ui/user-scripts-access.js';
 import {createMarketPanelNavigation,queueMarketPanelNavigation,waitMarketPanelNavigation,
   registerTrustedMarketNavigation} from './panel-navigation.js';
 
@@ -37,12 +38,13 @@ function validateSenderEnvelope(api,sender,channel,internal=false){
     throw marketError('E_ORIGIN','此网页来源未获准发起安装交接。');
   return sender.origin;
 }
-export async function validateMarketSender(api,sender,channel,internal=false,{exactUrl=false}={}){
+export async function validateMarketSender(api,sender,channel,internal=false,{exactUrl=false,activeTab=false}={}){
   const origin=validateSenderEnvelope(api,sender,channel,internal);
   const [tab,frame]=await Promise.all([
     api.tabs.get(sender.tab.id),api.webNavigation.getFrame({tabId:sender.tab.id,documentId:sender.documentId})
   ]);
   if(!tab||tab.incognito||tab.id!==sender.tab.id||new URL(tab.url).origin!==origin||
+    activeTab&&(tab.active!==true||!Number.isSafeInteger(tab.windowId)||tab.windowId<0||tab.windowId!==sender.tab.windowId)||
     tab.pendingUrl&&new URL(tab.pendingUrl).origin!==origin||
     !frame||frame.documentId!==sender.documentId||frame.parentFrameId!==-1||
     frame.documentLifecycle!=='active'||new URL(frame.url).origin!==origin)
@@ -116,6 +118,8 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
   async function handle(message,sender,panelOpening,internalRelay=false){
     const config=await channel,origin=await validateMarketSender(api,sender,config,internalRelay);
     const request=validateMarketMessage(message),time=now();
+    if(request.action==='OPEN_EXTENSION_SETTINGS'&&(!internalRelay||new URL(sender.url).pathname!=='/how-to-install/'))
+      throw marketError('E_SENDER','请从市场安装帮助打开扩展设置。');
     const stored=await api.storage.local.get([MARKET_INTENTS_STORE,MARKET_OPERATIONS_STORE,MARKET_BATCH_STORE]);
     const state=readMarketIntentStore(stored[MARKET_INTENTS_STORE]);
     const operations=stored[MARKET_OPERATIONS_STORE]||{},batch=readMarketBatch(stored[MARKET_BATCH_STORE]);
@@ -124,6 +128,12 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
     if(state.requests.length>=120||state.requests.filter(row=>row.origin===origin).length>=60)
       throw marketError('E_RATE_LIMIT','请求过于频繁，请一分钟后重试。');
     state.requests.push({origin,at:time});
+    if(request.action==='OPEN_EXTENSION_SETTINGS'){
+      await persist(state);
+      await validateMarketSender(api,sender,config,internalRelay,{exactUrl:true,activeTab:true});
+      await openUserScriptsSettings(api,{windowId:sender.tab.windowId});
+      return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status:'SETTINGS_OPENED'};
+    }
     if(['GET_APP_STATUS','OPEN_INSTALLED_APP'].includes(request.action)){
       await persist(state);
       const status=await readMarketInstallStatus(api,{subject:request.subject});
@@ -202,7 +212,8 @@ export function createMarketHandoff({api=globalThis.chrome,channel,lockManager=g
       intent.panelTarget={tabId:sender.tab.id,windowId:tab.windowId,documentId:sender.documentId,owner:null};
     }
     await persist(state);
-    if(request.action==='PROBE')return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status:'CONNECTED'};
+    if(request.action==='PROBE')return {ok:true,protocol:MARKET_INTENT_PROTOCOL,status:'CONNECTED',
+      ...(internalRelay&&new URL(sender.url).pathname==='/how-to-install/'?{canOpenExtensionSettings:true}:{})};
     if(intent.cancelledAt!=null||intent.pageReview?.cancelledAt!=null)
       throw marketError('E_INTENT_CANCELLED','此安装已取消，请重新发起审阅。');
     // The native click opens presentation before async IO drops activation.

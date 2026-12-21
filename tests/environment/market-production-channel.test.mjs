@@ -20,8 +20,10 @@ const policy=(overrides={})=>({schema:'opendesk.market.channel.v1',mode:'product
 const runtime={id:extensionId,getURL:path=>'chrome-extension://'+extensionId+'/'+path};
 const load=channel=>loadMarketChannel({runtime},async()=>Response.json(channel));
 const neighbors=['http://192.168.28.245:43136','http://192.168.28.244:43137',
-  'http://10.0.0.5:43136','http://127.0.0.1:43136','https://market.opendesk.io:444'];
-const invalidOrigins=['http://8.8.8.8:43136','http://market.opendesk.io:43136','http://192.168.28.244',
+  'http://10.0.0.5:43136','http://127.0.0.1:43136','http://127.0.0.1','http://localhost',
+  'http://192.168.28.244','http://[::1]','http://[fd12::5]:8080','https://market.opendesk.io:444'];
+const invalidOrigins=['http://8.8.8.8:43136','http://market.opendesk.io:43136','http://[2001:db8::1]',
+  'http://192.168.28.244:0','http://localhost:0',
   'http://172.15.0.1:43136','http://172.32.0.1:43136','http://169.254.1.1:43136',
   'http://user:pass@192.168.28.244:43136',origin+'/',origin+'/apps/',
   origin+'?install=1',origin+'#install','ftp://market.opendesk.io'];

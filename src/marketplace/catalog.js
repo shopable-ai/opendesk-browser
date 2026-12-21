@@ -19,6 +19,11 @@ const APP_PRESENTATION = Object.freeze([
   {id:'opendesk/webflow',toolId:'webflow',category:'效率',author:'OpenDesk',summary:'引导执行 ChatGPT 常规需求与动态任务候选，复用可信批准、任务列表与运行恢复。',sites:'已授权网页与任务目标站点；按任务与网站独立授权',surfaces:['侧边栏','独立标签页','任务运行宿主'],features:['动态任务候选引导','可信批准与运行恢复','运行配置与本地记录'],media:'workflow'},
   {id:'opendesk/ai-send-queue',toolId:'ai-send-queue',category:'AI',author:'OpenDesk',summary:'在 AI 对话回复期间预先排入多条消息，待上一条回复完成后按顺序发送。',sites:'chatgpt.com、gemini.google.com、chat.deepseek.com 对话页；需对应网站权限',surfaces:['侧边栏','对话输入框队列'],features:['顺序排队发送消息','快捷键入队与暂停','网页队列状态检查'],media:'queue'},
   {id:'opendesk/ai-new-chat-window',toolId:'ai-new-chat-window',category:'AI',author:'OpenDesk',summary:'在保留当前会话的同时，从 AI 网站的新对话入口打开独立标签页或窗口。',sites:'chatgpt.com、claude.ai、chat.deepseek.com、gemini.google.com；需网站与用户脚本权限',surfaces:['侧边栏','网页快捷入口'],features:['独立标签页新建对话','保留原会话与草稿','支持项目对话入口'],media:'newchat'},
+  {id:'opendesk/video-auto-skip',version:'1.2.3',category:'媒体',sites:'iYF 播放页和本机测试页',surfaces:['侧边栏','网页'],useCatalogFeatures:true,features:['跳过片头片尾','按集保存规则','播放调试日志']},
+  {id:'opendesk/video-auto-skip',toolId:'video-auto-skip',category:'媒体',author:'OpenDesk',
+    summary:'在已授权的各类视频网站上，自动跳过你设定的片头和片尾。需要连播时，可开启「自动下一集」。',
+    sites:'支持已授权的 HTTP 和 HTTPS 网页中可直接识别的 HTML5 点播视频。暂不支持直播或内嵌网页中的播放器。',
+    surfaces:['侧边栏','网页'],features:['跳过片头片尾','按视频保存设置','自动下一集','播放调试日志']},
   {id:'opendesk/video-speed-controller',toolId:'video-speed-controller',category:'媒体',author:'OpenDesk',summary:'调节 HTML5 视频倍速并独立读回，全局模式可在已授权网站沿用设置并支持恢复 1×。',sites:'含 HTML5 视频的 HTTP(S) 网页；需按网站单独授权',surfaces:['侧边栏','独立标签页'],features:['多档倍速预设与微调','全局模式与恢复 1×','网页快捷键调速'],media:'speed'},
   {id:'opendesk/video-downloader',toolId:'video-downloader',category:'媒体',author:'OpenDesk',summary:'检测并保存当前网页的视频，支持原格式或 MP4 输出以及至多 8 个网页顺序批量处理。',sites:'HTTP(S) 视频网页；需按网站授权媒体检测与下载',surfaces:['侧边栏','独立标签页'],features:['清晰度与来源选择','原格式 / MP4 输出','至多 8 页顺序批量队列'],media:'video'}
 ]);
@@ -48,7 +53,8 @@ export const OFFICIAL_COLLECTIONS = Object.freeze([
 ]);
 export function officialMarketApps(catalog){
   return catalog.apps.map(row=>{
-    const copy=APP_PRESENTATION.find(item=>item.id===row.id);
+    // A fixed release may have a narrower site scope than the current listing.
+    const copy=APP_PRESENTATION.find(item=>item.id===row.id&&(!item.version||item.version===row.version));
     return {...copy,category:copy?.category||'工具',author:'OpenDesk',
       sites:copy?.sites||'网站访问需独立授权',surfaces:copy?.surfaces||['侧边栏'],
       features:copy?.features||[],...row,title:row.packageTitle,summary:copy?.summary||row.description};

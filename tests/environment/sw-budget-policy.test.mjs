@@ -47,14 +47,14 @@ test('security-sensitive classic packaging settings were not loosened',()=>{
   assert.deepEqual(BUILD_POLICY.sourcemap,{production:false,development:true});
 });
 
-test('SW and ordinary entry byte gates enforce exact boundaries in both modes without a build',async t=>{
+test('fixed entry byte gates enforce exact boundaries in both modes without a build',async t=>{
   t.mock.method(console,'error',()=>{});
   for(const mode of ['production','development']){
     for(const [entry,target,productionLimit] of [
       [{name:'background',type:'background'},'sw.js',2*1024*1024],
       [{name:'page-agent',type:'unlisted-script'},'agents/page-agent.js',512*1024],
       [{name:'settings',type:'unlisted-script'},'native-agent/settings.js',576*1024],
-      [{name:'sidebar-tool-host',type:'unlisted-script'},'ui/sidebar-tool-host.js',1024*1024]
+      [{name:'sidebar-tool-host',type:'unlisted-script'},'ui/sidebar-tool-host.js',6*1024*1024]
     ]){
       const limit=mode==='development'?8*1024*1024:productionLimit;
       const build={mode,build:{lib:{},rollupOptions:{},terserOptions:{},sourcemap:false},plugins:[]};

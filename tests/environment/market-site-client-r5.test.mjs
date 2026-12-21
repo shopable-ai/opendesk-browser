@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {randomUUID,webcrypto} from 'node:crypto';
 import {JSDOM} from 'jsdom';
-import {helpPage,installPage} from '../../src/market-site/templates.mjs';
+import {appDetail,helpPage,installPage,installPath} from '../../src/market-site/templates.mjs';
 import {readMarketInstallStatus} from '../../src/marketplace/status.js';
 import {installMarketDiscovery,installMarketRelay,restoreMarketDiscovery,MARKET_RELAY_PROTOCOL} from '../../src/marketplace/market-web-intent.js';
 import {MARKET_OPERATIONS_STORE} from '../../src/ui/sidebar-tools/installation.js';
@@ -36,12 +36,23 @@ const current=(state='not-installed',extra={})=>({currentInstallation:state,
 function client({receiver=true,configuration=config,fetchError=null,subjects=[app],storage=new Map(),
   pageOrigin=origin,pageCrypto={randomUUID},quickInstall=null,reviewPermissions='',fallbackOrigin=null,
   runtimes=[],marker=protocol,subframe=false,throwOnSend=false,sha256='a'.repeat(64),quickLinkAvailable=true,
-  connectionRetryAvailable=false,legacyReceiverId=null,pathname=appPath}={}){
+  connectionRetryAvailable=false,legacyReceiverId=null,pathname=appPath,hash='',withConnectionPanel=false,withSettingsLink=false,navigator}={}){
   const nodes=new Map(),sent=[],posted=[],timers=new Map(),listeners=new Map(),navigations=[];let sequence=0,time=1000000;
-  const dom=new JSDOM('',{url:pageOrigin}).window;
+  const dom=new JSDOM(withSettingsLink?helpPage():'',{url:pageOrigin+pathname+hash}).window;
   function node(){return {textContent:'',disabled:false,hidden:false,dataset:{},listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}};}
   const connectionRecovery=node(),connectionRetry=node();connectionRecovery.hidden=true;
-  for(const name of ['#connection-state','#connect-button','#handoff-state','#handoff-details','#handoff-connection','#handoff-code'])nodes.set(name,node());
+  for(const name of ['#connection-state','#connect-button','#handoff-state'])nodes.set(name,node());
+  if(withConnectionPanel){
+    const markup=JSDOM.fragment(installPage(app,'Markdown Workbench'));
+    const panel=markup.querySelector('.extension-connection');
+    dom.document.body.append(panel);
+    for(const selector of ['#extension-connection','#extension-downloads'])nodes.set(selector,panel.querySelector(selector));
+  }
+  if(withSettingsLink){
+    for(const selector of ['#extension-connection','#extension-downloads','[data-open-user-scripts-settings]',
+      '[data-user-scripts-settings-status]','[data-user-scripts-settings-address]'])
+      nodes.set(selector,dom.document.querySelector(selector));
+  }
   const controls=subjects.map(subject=>{
     const button=node(),status=node(),back=node();button.dataset.subject=JSON.stringify(subject);
     button.textContent=subject.kind==='app'?'安装到浏览器':'打开 OpenDesk 安装审阅';
@@ -51,8 +62,11 @@ function client({receiver=true,configuration=config,fetchError=null,subjects=[ap
     const quickLink=quickLinkAvailable?dom.document.createElement('a'):null;
     if(quickLink)quickLink.setAttribute('href',appPath+'?install=1');
     const quickStatus=node(),checkQuick=node(),openQuick=node();
-    const download=node(),importHelp=node();
-    for(const control of [status,back,quickStatus,checkQuick,openQuick,download,importHelp])control.hidden=true;
+    for(const control of [status,back,quickStatus,checkQuick,openQuick])control.hidden=true;
+    const row={id:subject.marketId,toolId:subject.marketId.split('/').at(-1),version:subject.version,title:'App',summary:'Example'};
+    const options={release:{...subject,packagePath:'/releases/test.json',sha256},quickInstallAvailable:quickLinkAvailable};
+    const markup=JSDOM.fragment(pathname===installPath(subject)?installPage(subject,row.title,options):appDetail(row,{...options,current:row}));
+    const download=markup.querySelector('[data-package-download]'),importHelp=markup.querySelector('[data-package-import-help]');
     const install={dataset:{sha256,reviewPermissions},querySelector:selector=>({
       ...reviewNodes,'#handoff-state':status,'[data-quick-install]':quickLink,'[data-market-link-status]':quickStatus,
       '[data-check-quick-install]':checkQuick,'[data-open-quick-install]':openQuick,
@@ -88,10 +102,10 @@ function client({receiver=true,configuration=config,fetchError=null,subjects=[ap
   runInNewContext(runnable,{document:{querySelector:selector=>nodes.get(selector)||null,
     querySelectorAll:selector=>selector==='[data-connection-retry]'?(connectionRetryAvailable?[connectionRetry]:[]):
       selector==='[data-open-review]'?controls.map(row=>row.button):
-      selector==='[data-market-link]'?controls.flatMap(row=>row.install?[row.install]:[]):dom.document.querySelectorAll(selector)},chrome,window,
+      selector==='[data-market-link]'?controls.flatMap(row=>row.install?[row.install]:[]):dom.document.querySelectorAll(selector)},chrome,window,navigator,
     addEventListener:window.addEventListener,Event,CustomEvent:dom.CustomEvent,
     fetch:async()=>{if(fetchError)throw fetchError;return {ok:true,json:async()=>configuration};},
-    location:{origin:pageOrigin,protocol:new URL(pageOrigin).protocol,pathname,search:quickInstall||'',hash:'',
+    location:{href:pageOrigin+pathname+(quickInstall||'')+hash,origin:pageOrigin,protocol:new URL(pageOrigin).protocol,pathname,search:quickInstall||'',hash,
       replace:url=>navigations.push(url),reload:()=>navigations.push(pathname+(quickInstall||''))},crypto:pageCrypto,
     sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     setTimeout:(fn,delay)=>{const id=++sequence;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),URL,JSON,
@@ -184,12 +198,167 @@ test('a late relay publishes its ID via MutationObserver immediately without bli
   assert.deepEqual(h.sent.map(r=>r.message.action),['PROBE','INSTALL_BUNDLED_APP']);
   assert.equal(h.listeners.has('opendesk.market.receiver.v1'),false);
 });
-test('missing receiver on quick-install reports E_NO_RECEIVER and restores standard review & download affordances',async()=>{
-  const h=lanClient({receiver:false});await tick();h.expire();await tick();
+test('the installation guide chooses a matching store or gives platform-specific switch steps',async()=>{
+  const chrome='https://chromewebstore.google.com/detail/graydove/nclbdhaenlgemeljnnieohoaneebplod?hl=zh-CN';
+  const edge='https://microsoftedge.microsoft.com/addons/detail/graydove/lpgmanacgbblpmapdlbefkbbphblahpl?hl=zh-CN&gl=US';
+  const windowsChrome='Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/144.0.0.0 Safari/537.36';
+  const macChrome='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/144.0.0.0 Safari/537.36';
+  const windows=/请在 Microsoft Edge 中打开/;
+  const desktop=/请在 Google Chrome 中打开/;
+  const mobile=/请在电脑上继续/;
+  const unknown=/请使用桌面版浏览器/;
+  for(const [navigator,store,steps,downloadChoices=[]] of [
+    [{userAgent:windowsChrome},chrome,/回到此标签页刷新/],
+    [{userAgent:macChrome},chrome,/回到此标签页刷新/],
+    [{userAgent:windowsChrome+' Edg/144.0.0.0'},edge,/回到此标签页刷新/],
+    [{userAgentData:{platform:'macOS',brands:[{brand:'Microsoft Edge'}],mobile:false}},edge,/回到此标签页刷新/],
+    [{userAgentData:{platform:'Linux',brands:[{brand:'Google Chrome'}],mobile:false}},chrome,/回到此标签页刷新/],
+    [{userAgent:'Mozilla/5.0 (Windows NT 10.0) Firefox/145.0'},null,windows,['edge','chrome']],
+    [{userAgent:'Example/1.0 (Windows NT 10.0)',userAgentData:{platform:''}},null,windows,['edge','chrome']],
+    [{userAgent:windowsChrome+' OPR/116.0'},null,windows,['edge','chrome']],
+    [{userAgent:windowsChrome,userAgentData:{platform:'Windows',brands:[{brand:'Chromium'}]}},null,windows,['edge','chrome']],
+    [{userAgent:macChrome,brave:{isBrave(){}}},null,desktop,['chrome']],
+    [{userAgent:'Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15'},null,desktop,['chrome']],
+    [{userAgent:'Mozilla/5.0 (X11; Linux x86_64) Firefox/145.0'},null,desktop,['chrome']],
+    [{userAgent:'Mozilla/5.0 (Android) Chrome/144.0.0.0 Mobile'},null,mobile,['edge','chrome']],
+    [{userAgentData:{platform:'Windows',mobile:true}},null,mobile,['edge','chrome']],
+    [{userAgent:'Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15',maxTouchPoints:5},null,mobile,['edge','chrome']],
+    [{userAgent:'Example/1.0 Chrome/144.0.0.0 Safari/537.36'},null,unknown,['edge','chrome']]
+  ]){
+    const h=lanClient({quickInstall:'?install=',withConnectionPanel:true,navigator,receiver:false});
+    await settleDiscovery(h);
+    const downloads=h.nodes.get('#extension-downloads');
+    assert.equal(downloads.hidden,false);
+    assert.deepEqual([...downloads.querySelectorAll('[data-extension-store]:not([hidden])')].map(link=>link.href),store?[store]:[]);
+    assert.match(downloads.querySelector('[data-extension-steps]').textContent,steps);
+    assert.equal(downloads.querySelector('[data-copy-market-url]').hidden,Boolean(store));
+    assert.equal(downloads.querySelector('[data-browser-downloads]').hidden,Boolean(store));
+    if(!store){
+      assert.equal(downloads.querySelector('[data-browser-downloads]').open,false);
+      const choices=[...downloads.querySelectorAll('[data-browser-download]:not([hidden])')];
+      const urls={edge:'https://www.microsoft.com/edge/download',chrome:'https://www.google.cn/chrome/'};
+      assert.deepEqual(choices.map(link=>link.href),downloadChoices.map(key=>urls[key]));
+    }
+    assert.equal(h.sent.length,0);
+    assert.equal(h.storage.size,0);
+  }
+});
+test('copy uses the complete current address and offers selectable text if the clipboard is unavailable or denied',async()=>{
+  const copied=[];
+  const clipboardCases=[{writeText:async url=>copied.push(url)},undefined,{writeText:async()=>{throw Error('denied');}}];
+  const query='?install=&from=shared%20link&lang=zh-CN',hash='#preview';
+  const original=lanOrigin+appPath+query+hash;
+  for(const [index,clipboard] of clipboardCases.entries()){
+    const h=lanClient({quickInstall:query,hash,withConnectionPanel:true,receiver:false,
+      navigator:{userAgent:'Mozilla/5.0 (Windows NT 10.0) Firefox/145.0',clipboard}});
+    await settleDiscovery(h);
+    const downloads=h.nodes.get('#extension-downloads');
+    downloads.querySelector('[data-copy-market-url]').click();
+    await tick();
+    const address=downloads.querySelector('[data-market-url]');
+    const feedback=downloads.querySelector('[data-copy-market-status]');
+    assert.equal(address.hidden,index===0);
+    if(index===0)assert.match(feedback.textContent,/网址已复制/);
+    else{
+      assert.match(feedback.textContent,/手动复制/);
+      assert.equal(address.value,original);
+      assert.equal(address.ownerDocument.activeElement,address);
+      assert.equal(address.selectionStart,0);
+      assert.equal(address.selectionEnd,original.length);
+    }
+    assert.deepEqual(h.sent,[]);
+    assert.deepEqual(h.navigations,[]);
+  }
+  assert.deepEqual(copied,[original]);
+});
+test('a normal fixed-version page only shows a connected state after a valid probe',async()=>{
+  const h=lanClient({quickInstall:'?install=',withConnectionPanel:true,runtimes:[{id:'c'.repeat(32)}]});
+  await settleDiscovery(h);
+  const status=h.nodes.get('#extension-connection');
+  assert.equal(status.dataset.state,'checking');
+  assert.deepEqual(h.sent.map(row=>row.message.action),['PROBE']);
+  h.reply(h.sent[0]);await tick();
+  assert.equal(status.textContent,'GrayDove 已安装');
+  assert.equal(h.nodes.get('#extension-downloads').hidden,true);
+  assert.equal(h.storage.size,0);
+});
+test('settings advertises the exact Chrome URL and opens the matched receiver only after activation',async()=>{
+  const id='c'.repeat(32),requests=[];
+  const h=lanClient({runtimes:[{id}],receiver:false,withSettingsLink:true,pathname:'/how-to-install/',hash:'#user-scripts',quickInstall:''});
+  const link=h.nodes.get('[data-open-user-scripts-settings]');
+  const status=h.nodes.get('[data-user-scripts-settings-status]');
+  const guide=h.window.document.querySelector('#user-scripts');
+  const steps=guide.querySelectorAll(':scope > ol > li');
+  assert.equal(h.window.document.querySelector('#lan-companion'),null);
+  assert.ok(steps[0].contains(h.nodes.get('#extension-downloads')));
+  assert.ok(steps[1].contains(link));
+  h.window.navigator={userActivation:{isActive:true}};
+  installMarketRelay(devDiscoveryPolicy,h.window,{id,sendMessage({payload},callback){requests.push({payload,callback});}});
+  assert.equal(link.tagName,'A');
+  assert.equal(link.hasAttribute('href'),false);
+  assert.equal(link.hidden,true);
+  assert.equal(status.getAttribute('role'),'status');
+  await settleDiscovery(h);
+  assert.doesNotMatch(guide.textContent,/GrayDove 已安装/);
+  requests[0].callback({ok:true,protocol,status:'CONNECTED',canOpenExtensionSettings:true});await tick();
+  assert.deepEqual(requests.map(row=>row.payload.action),['PROBE']);
+  assert.equal(guide.querySelector('#extension-connection').textContent,'GrayDove 已安装');
+  assert.equal(h.nodes.get('#extension-downloads').hidden,true);
+  assert.equal(link.hidden,false);
+  assert.equal(link.getAttribute('href'),'chrome://extensions/?id='+id);
+  link.click();link.click();await tick();
+  assert.deepEqual(requests.map(row=>row.payload.action),['PROBE','OPEN_EXTENSION_SETTINGS']);
+  assert.deepEqual(Object.keys(requests[1].payload).sort(),['action','protocol']);
+  assert.match(status.textContent,/正在打开/);
+  requests[1].callback({ok:true,protocol,status:'SETTINGS_OPENED'});await tick();
+  assert.match(status.textContent,/已在新标签页打开/);
+  h.window.navigator.userActivation.isActive=false;
+  link.click();await tick();
+  assert.equal(requests.length,2,'synthetic activation cannot open a tab');
+  assert.equal(link.hidden,true);
+  assert.match(status.textContent,/地址栏/);
+});
+test('settings clears the installed status and shortcut if the extension disappears before the click',async()=>{
+  const h=lanClient({runtimes:[{id:'c'.repeat(32)}],withSettingsLink:true,pathname:'/how-to-install/',quickInstall:''});
+  await settleDiscovery(h);
+  h.reply(h.sent[0],{canOpenExtensionSettings:true});await tick();
+  const link=h.nodes.get('[data-open-user-scripts-settings]');
+  assert.equal(link.hidden,false);
+  h.window.document.querySelector(advertisement).remove();
+  link.click();await tick();
+  assert.deepEqual(h.sent.map(row=>row.message.action),['PROBE']);
+  assert.equal(link.hasAttribute('href'),false);
+  assert.equal(link.hidden,true);
+  assert.match(h.nodes.get('#extension-connection').textContent,/未检测到 GrayDove/);
+  assert.equal(h.nodes.get('#extension-downloads').hidden,false);
+});
+test('settings shows the exact address for an older receiver and no address when ambiguous or missing',async()=>{
+  const id='c'.repeat(32);
+  for(const [runtimes,message,expected] of [[[],/未检测到 GrayDove/,null],[[{id:'b'.repeat(32)},{id}],/多份 GrayDove/,null],
+    [[{id}],/当前版本.*地址栏/,'chrome://extensions/?id='+id]]){
+    const h=lanClient({runtimes,withSettingsLink:true,pathname:'/how-to-install/',quickInstall:''});
+    await settleDiscovery(h);
+    if(expected){h.reply(h.sent[0]);await tick();}
+    const status=h.nodes.get('[data-user-scripts-settings-status]');
+    const link=h.nodes.get('[data-open-user-scripts-settings]');
+    const address=h.nodes.get('[data-user-scripts-settings-address]');
+    assert.match(expected?status.textContent:h.nodes.get('#extension-connection').textContent,message);
+    assert.equal(h.nodes.get('#extension-downloads').hidden,runtimes.length!==0);
+    if(!expected)assert.equal(status.textContent,'');
+    assert.equal(link.hidden,true);
+    assert.equal(link.hasAttribute('href'),false);
+    assert.equal(address.hidden,!expected);
+    assert.equal(address.querySelector('code').textContent,expected||'');
+    assert.match(h.window.document.querySelector('[data-user-scripts-settings]').textContent,/GrayDove → 详情/);
+    assert.deepEqual(h.sent.map(row=>row.message.action),expected?['PROBE']:[]);
+  }
+});
+test('missing receiver on quick-install offers GrayDove and review without showing package downloads',async()=>{
+  const h=lanClient({receiver:false,withConnectionPanel:true});await tick();h.expire();await tick();
   assert.equal(h.reviewControls.hidden,false);
-  assertPackageFallback(h,true);
-  assert.match(h.nodes.get('#handoff-code').textContent,/E_NO_RECEIVER/);
-  assert.match(h.nodes.get('#handoff-connection').textContent,/meta\[name="opendesk-id"\]/);
+  assertPackageFallback(h,false);
+  assert.match(h.nodes.get('#extension-connection').textContent,/未检测到 GrayDove/);
+  assert.equal(h.nodes.get('#extension-downloads').hidden,false);
   assert.equal(h.storage.size,0);assert.equal(h.sent.length,0);
 });
 test('a fixed quick-install page offers a connection retry and reloads the original fixed link',async()=>{
@@ -198,7 +367,7 @@ test('a fixed quick-install page offers a connection retry and reloads the origi
   assert.match(h.quickStatus.textContent,/当前窗口未连接到 OpenDesk Browser（GrayDove）/);
   assertQuickLink(h,true,appPath+'?install=1&open=0');
   assert.equal(h.openQuick.hidden,true);
-  assertPackageFallback(h,true);
+  assertPackageFallback(h,false);
   h.connectionRetry.listeners.click();
   assert.deepEqual(h.navigations,[h.quickLink.getAttribute('href')]);
   assert.equal(h.storage.size,0);assert.equal(h.sent.length,0);
@@ -207,19 +376,19 @@ test('only the canonical opendesk-id meta can select a receiver',async()=>{
   const legacyReceiverId='d'.repeat(32);
   const ordinary=lanClient({legacyReceiverId});await settleDiscovery(ordinary);
   assert.equal(ordinary.sent.length,0);
-  assert.equal(ordinary.nodes.get('#handoff-code').textContent,'E_NO_RECEIVER');
+  assert.match(ordinary.quickStatus.textContent,/当前窗口未连接/);
   const id='c'.repeat(32);
   const canonical=lanClient({legacyReceiverId,runtimes:[{id}]});await settleDiscovery(canonical);
   assert.deepEqual(canonical.sent.map(row=>[row.id,row.message.action]),[[id,'PROBE']]);
   canonical.reply(canonical.sent[0]);await tick();
   assert.equal(canonical.sent[1].message.action,'INSTALL_BUNDLED_APP');
-  assert.ok(canonical.nodes.get('#handoff-connection').textContent.includes(advertisement.slice(5)));
 });
 test('a missing receiver preserves the original pending quick install without offering a replacement',async()=>{
   const pending=JSON.stringify({receiver:'d'.repeat(32),sha256:'a'.repeat(64)});
   const storage=new Map([['opendesk.market.quick.v1:'+appPath,pending]]);
-  const h=lanClient({connectionRetryAvailable:true,receiver:false,storage});await settleDiscovery(h);
+  const h=lanClient({connectionRetryAvailable:true,receiver:false,storage,withConnectionPanel:true});await settleDiscovery(h);
   assert.match(h.quickStatus.textContent,/恢复原 GrayDove/);
+  assert.equal(h.nodes.get('#extension-downloads').hidden,true);
   assert.equal(h.connectionRecovery.hidden,true);
   assert.equal(h.reviewControls.disabled,true);
   assertQuickLink(h,false);
@@ -228,24 +397,24 @@ test('a missing receiver preserves the original pending quick install without of
   assert.equal(h.sent.length,0);
 });
 test('a second advertisement during the probe blocks installation and is never sent a transaction',async()=>{
-  const h=lanClient({runtimes:[{id:'b'.repeat(32)}]});await settleDiscovery(h);
+  const h=lanClient({runtimes:[{id:'b'.repeat(32)}],withConnectionPanel:true});await settleDiscovery(h);
   installMarketDiscovery(devDiscoveryPolicy,h.window,{id:'c'.repeat(32)});
   h.reply(h.sent[0]);await tick();
   assert.deepEqual(h.sent.map(r=>r.message.action),['PROBE']);
-  assert.equal(h.nodes.get('#handoff-code').textContent,'E_MULTIPLE_RECEIVERS');
+  assert.match(h.nodes.get('#extension-connection').textContent,/检测到多份 GrayDove/);
+  assert.equal(h.nodes.get('#extension-downloads').hidden,true);
   assert.equal(h.storage.size,0);
 });
-test('dynamic runtime-v1 routes install to the discovered extension and displays connection provenance in #handoff-details',async()=>{
+test('dynamic runtime-v1 routes install to the discovered extension and shows a confirmed connection',async()=>{
   for(const id of ['c'.repeat(32),'d'.repeat(32)]){
-    const h=lanClient({runtimes:[{id}]});await settleDiscovery(h);
+    const h=lanClient({runtimes:[{id}],withConnectionPanel:true});await settleDiscovery(h);
     assert.deepEqual(h.sent.map(r=>r.message.action),['PROBE']);
     h.reply(h.sent[0]);await tick();
     assert.equal(h.listeners.has('opendesk.market.receiver.v1'),false);
     assert.deepEqual(h.sent.map(r=>[r.id,r.message.action]),[[id,'PROBE'],[id,'INSTALL_BUNDLED_APP']]);
     h.reply(h.sent[1],{status:'INSTALLED'});await tick();assert.equal(h.quickStatus.dataset.state,'success');
-    assert.equal(h.nodes.get('#handoff-details').hidden,false);
-    assert.ok(h.nodes.get('#handoff-connection').textContent.includes(id));
-    assert.match(h.nodes.get('#handoff-connection').textContent,/meta\[name="opendesk-id"\]/);
+    assert.equal(h.nodes.get('#extension-connection').textContent,'GrayDove 已安装');
+    assert.equal(h.nodes.get('#extension-downloads').hidden,true);
     assert.equal(h.posted.length,0);
   }
 });
@@ -406,6 +575,27 @@ test('unknown timeout persists before sending, then primary click only queries',
   assert.equal(h.sent.filter(row=>row.message.action==='OPEN_INSTALL_REVIEW').length,1);
   whitelist(h);
 });
+test('app details show the fixed package only with download=1, including after a connection failure',async()=>{
+  for(const [query,visible] of [['',false],['?download=0',false],['?download=1',true],['?from=list&download=1',true]]){
+    const h=client({receiver:false,quickInstall:query,quickLinkAvailable:false});
+    const {download}=h.controls[0];
+    assert.equal(download.hidden,!visible,query);
+    assert.equal(download.getAttribute('href'),'/releases/test.json');
+    assert.equal(h.sent.length,0);
+    await h.act();
+    assertPackageFallback(h,visible);
+    assert.equal(h.controls[0].status.textContent.includes('手动导入'),visible);
+  }
+});
+test('a direct package download on the standalone install page remains visible during review',async()=>{
+  const h=client({pathname:installPath(app),quickLinkAvailable:false});await ready(h);
+  const {download,importHelp}=h.controls[0];
+  assert.equal(download.hidden,false);
+  await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
+  await respond(h,h.act(),'GET_INSTALL_STATUS');
+  assert.equal(download.hidden,false);
+  assert.equal(importHelp.hidden,true);
+});
 test('refresh, focus and pageshow only recover the fixed session intent without a connection step',async()=>{
   const h=client();await ready(h);const first=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
   const restored=client({storage:h.storage});await ready(restored);
@@ -429,8 +619,8 @@ test('cancellation clears session and a later explicit install creates a new int
   const second=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');assert.notEqual(first.message.intentId,second.message.intentId);
   whitelist(h);
 });
-test('only a verified manual failure reveals package fallback after an inconclusive receipt',async()=>{
-  const h=client();await ready(h);
+test('only a verified manual failure reveals package fallback on the standalone install page',async()=>{
+  const h=client({pathname:installPath(app)});await ready(h);
   assertQuickLink(h,true);
   assertPackageFallback(h,false);
   const original=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
@@ -530,7 +720,7 @@ test('missing receiver and channel errors never claim installation or send fallb
   const absent=client({receiver:false});await tick();
   assertPackageFallback(absent,false);
   await absent.act();
-  assertPackageFallback(absent,true);
+  assertPackageFallback(absent,false);
   assert.match(absent.controls[0].status.textContent,/OpenDesk Browser.*扩展/);assert.equal(absent.sent.length,0);
   assert.match(absent.controls[0].status.textContent,/Chrome|浏览器/);
   assert.equal(absent.storage.has(key(app)),false);
@@ -548,13 +738,11 @@ test('a definite missing receiver allows a new click after the browser pairing i
   const firstRequest=h.sent.at(-1);
   h.answer(firstRequest,undefined,'Could not establish connection. Receiving end does not exist.');
   await firstClick;
-  assert.match(h.controls[0].status.textContent,/OpenDesk Browser 浏览器扩展/);
-  assert.match(h.nodes.get('#handoff-code').textContent,/E_NO_RECEIVER.*市场目标扩展 ID/);
+  assert.match(h.controls[0].status.textContent,/当前窗口未连接到 OpenDesk Browser（GrayDove）/);
   assert.equal(h.storage.has(key(app)),false);
   assert.equal(h.controls[0].back.hidden,true);
   const secondRequest=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');
   assert.notEqual(secondRequest.message.intentId,firstRequest.message.intentId);
-  assert.equal(h.nodes.get('#handoff-details').hidden,true);
 });
 test('a closed message port keeps the original review intent and queries it on the next click',async()=>{
   const h=client();
@@ -627,7 +815,6 @@ test('an expired unsubmitted request clears the session without claiming its res
   assert.equal(h.storage.has(key(app)),false);assert.equal(h.controls[0].back.hidden,true);
   assert.equal(h.controls[0].button.textContent,'安装到浏览器');
   assert.equal(h.controls[0].status.textContent,'安装请求已过期，请重新点击安装按钮。');
-  assert.equal(h.nodes.get('#handoff-code').textContent,'E_INTENT_EXPIRED');
   assert.notEqual(h.controls[0].status.dataset.state,'success');
   assert.equal(h.sent.filter(row=>row.message.action==='OPEN_INSTALL_REVIEW').length,1);
   const second=await respond(h,h.act(),'OPEN_INSTALL_REVIEW');assert.notEqual(first.message.intentId,second.message.intentId);
@@ -821,8 +1008,8 @@ test('fixed app markup groups the review controls with initially hidden package 
   assert.equal(install.querySelector('[data-connection-recovery][hidden] [data-connection-retry]')?.textContent,'重新连接并重试');
   const unpackedInstructions=/GrayDove-LAN-Quick|chrome:\/\/extensions|开发者模式|加载已解压/;
   assert.doesNotMatch(html,unpackedInstructions);
-  const help=helpPage(dynamic);
-  assert.ok(help.includes(advertisement.slice(5)));
+  const help=helpPage();
+  assert.doesNotMatch(help,/opendesk-id|安装诊断信息/);
   assert.match(help,/id="import-package"><h2>手动导入应用包/);
   assert.doesNotMatch(help,unpackedInstructions);
 });
@@ -880,7 +1067,7 @@ test('automatic install preserves uncertain outcomes and restores review only fo
   assert.equal(preflight.reviewControls.hidden,false);
   assert.equal(preflight.reviewControls.disabled,false);
   assertQuickLink(preflight,true);
-  assertPackageFallback(preflight,true);
+  assertPackageFallback(preflight,false);
 });
 
 test('an explicit pinned quick route uses the check control even without an automatic install anchor',async()=>{
@@ -914,17 +1101,17 @@ test('an explicit pinned quick route recovers a pending manual intent without st
   whitelist(quick);
 });
 
-test('quick install allows time for the receipt and clears a timeout diagnostic after checking',async()=>{
+test('quick install allows time for the receipt and reports success after checking',async()=>{
   const h=client({quickInstall:'?install=1'});await tick();
   const request=h.sent.find(row=>row.message.action==='INSTALL_BUNDLED_APP');
   const timeout=[...h.timers.values()].find(timer=>timer.delay===15000);
   assert.ok(request&&timeout);
   timeout.fn();await tick();
-  assert.equal(h.nodes.get('#handoff-details').hidden,false);
+  assert.equal(h.checkQuick.hidden,false);
+  assert.equal(h.quickStatus.dataset.state,'error');
   const checking=h.checkQuick.listeners.click({isTrusted:true});await tick();
   h.answer(h.sent.find(row=>row.message.action==='CHECK_BUNDLED_INSTALL'),{ok:true,protocol,status:'INSTALLED'});
   await checking;
-  assert.equal(h.nodes.get('#handoff-details').hidden,true);
   assert.equal(h.quickStatus.dataset.state,'success');
   assert.equal(h.sent.filter(row=>row.message.action==='INSTALL_BUNDLED_APP').length,1);
 });

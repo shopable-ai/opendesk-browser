@@ -17,9 +17,9 @@ export function marketOrigin(value,mode){
     throw Error('Market requires an exact bare origin');
   if(mode==='development'){
     if(!isDevelopmentMarketOrigin(url))
-      throw Error('Development market must use loopback (127.0.0.1/localhost) or RFC 1918 IPv4 HTTP with an explicit port');
+      throw Error('Development market must use loopback, RFC 1918 IPv4, or unique-local IPv6 HTTP');
   }else if(!isProductionMarketOrigin(url))
-    throw Error('Production market must use HTTPS or local HTTP with an explicit port');
+    throw Error('Production market must use HTTPS or local HTTP');
   return url.origin;
 }
 export function unpackedExtensionId(path){

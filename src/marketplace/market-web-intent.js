@@ -14,6 +14,7 @@ export const MARKET_BRIDGE_RESPONSE_EVENT='opendesk.market.bridge.response.v1';
 
 const ALLOWED_ACTIONS=new Set([
   'PROBE',
+  'OPEN_EXTENSION_SETTINGS',
   'OPEN_INSTALL_REVIEW',
   'GET_INSTALL_STATUS',
   'GET_APP_STATUS',
@@ -56,7 +57,9 @@ export function installMarketRelay(policy,page=window,runtime=chrome.runtime){
     responseEvent:MARKET_BRIDGE_RESPONSE_EVENT,
     relayProtocol:MARKET_RELAY_PROTOCOL,
     validatePayload:payload=>Boolean(payload&&typeof payload==='object'&&!Array.isArray(payload)&&
-      payload.protocol===MARKET_INTENT_PROTOCOL&&typeof payload.action==='string'&&ALLOWED_ACTIONS.has(payload.action)),
+      payload.protocol===MARKET_INTENT_PROTOCOL&&ALLOWED_ACTIONS.has(payload.action)&&
+      (payload.action!=='OPEN_EXTENSION_SETTINGS'||page.location?.pathname==='/how-to-install/'&&
+        page.navigator?.userActivation?.isActive===true)),
     mapError:({code,error})=>{
       if(code==='E_INVALID_RESPONSE')
         return {ok:false,protocol:MARKET_INTENT_PROTOCOL,error:{code:'E_CONNECT',message:'扩展未返回有效响应，请重试。'}};

@@ -317,6 +317,17 @@ export const TOOL_PRESENTATION = Object.freeze({
       { label: '打开方式偏好', surface: '侧边栏', caption: '一键切换默认以新标签页或独立弹出窗口开启', variant: 'settings' }
     ]
   },
+  'video-auto-skip': {
+    aliases: ['联播助手'],
+    tagline: '在侧栏设好跳过时间，关闭侧栏后依然生效',
+    icon: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="5" stroke="currentColor" stroke-width="2"/><path d="M11 11v10l8-5z" fill="currentColor"/><path d="M21 12v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+    features: [
+      { title: '跳过片头和片尾', detail: '播放想设置的视频，在侧栏填写片头结束时间和片尾时长，核对后点「保存设置」。' },
+      { title: '按视频保存设置', detail: '普通网页只记住当前视频的设置。在 iYF 上可以单独调整某一集的跳过时间，切集仍由网站负责。' },
+      { title: '自动下一集', detail: '默认关闭。开启后，视频播完且页面有唯一明确的同源「下一集」链接时，助手才会尝试跳转。网站已在连播时，助手不会重复切集。' },
+      { title: '核对跳过结果', detail: '展开播放调试日志，查看实际采用的区间和播放位置。' }
+    ]
+  },
   'video-speed-controller': {
     tagline: 'HTML5 视频精确倍速调节与真实速率读回，全局开关可控恢复 1×',
     icon: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="4" stroke="currentColor" stroke-width="2"/><path d="M11 12.5l5 3.5-5 3.5v-7ZM17.5 12.5l5 3.5-5 3.5v-7Z" fill="currentColor"/></svg>`,
@@ -359,27 +370,27 @@ export function tileClass(toolId) {
 
 export const MARKET_ARTWORK = Object.freeze({
   hero: {
-    src: '/assets/hero-studio.webp',
+    src: '/assets/market-browser-studio.webp',
     width: 1200,
     height: 675,
     alt: 'OpenDesk 浏览器侧边栏与模块化本地扩展视觉示意图'
   },
   reading: {
-    src: '/assets/editorial-reading.webp',
-    width: 1200,
-    height: 675,
+    src: '/assets/market-reading-studio.webp',
+    width: 800,
+    height: 450,
     alt: '深度阅读、网页目录与笔记整理场景视觉图'
   },
   ai: {
-    src: '/assets/editorial-ai.webp',
-    width: 1200,
-    height: 675,
+    src: '/assets/market-ai-studio.webp',
+    width: 800,
+    height: 450,
     alt: 'AI 对话协作、提示词捷径与工作流编排场景视觉图'
   },
   focus: {
-    src: '/assets/editorial-focus.webp',
-    width: 1200,
-    height: 675,
+    src: '/assets/market-focus-studio.webp',
+    width: 800,
+    height: 450,
     alt: '专注守护、时长回顾与浏览器开发工具场景视觉图'
   },
   install: {
@@ -390,36 +401,21 @@ export const MARKET_ARTWORK = Object.freeze({
   }
 });
 
-export function categoryArtwork(category) {
-  if (category === '阅读' || category === '笔记与写作') return MARKET_ARTWORK.reading;
-  if (category === 'AI 工具') return MARKET_ARTWORK.ai;
-  return MARKET_ARTWORK.focus;
-}
-
 export const EDITORIAL_STORIES = Object.freeze([
   {
-    id: 'reading-workflow',
-    badge: '固定套装 · 精选组合',
-    title: '深度阅读与知识沉淀',
-    summary: '网页目录、正文纯净剪藏与随手笔记协作，沉淀可长期检索的本机知识库。',
+    title: '深度阅读与笔记',
     cta: '查看固定套装',
     href: '/collections/',
     artwork: MARKET_ARTWORK.reading
   },
   {
-    id: 'ai-workflow',
-    badge: 'AI 效率专题',
-    title: 'AI 对话协作与工作流',
-    summary: '快捷提示词、多消息排队续发、独立新会话与可信动态任务编排。',
+    title: 'AI 对话与工作流',
     cta: '筛选 AI 工具',
     filter: 'AI 工具',
     artwork: MARKET_ARTWORK.ai
   },
   {
-    id: 'focus-dev-suite',
-    badge: '效率与调试专题',
-    title: '专注守护与浏览器工具箱',
-    summary: '离线广告过滤、分钟级时长回顾、娱乐限额护航与实用开发调试工具。',
+    title: '专注与浏览器工具',
     cta: '筛选效率扩展',
     filter: '效率',
     artwork: MARKET_ARTWORK.focus

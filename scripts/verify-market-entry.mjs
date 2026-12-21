@@ -50,14 +50,19 @@ export async function verifyMarketEntry({entry,root,mode,fetcher=globalThis.fetc
   if(channel?.enabled!==true)throw Error('Website installation is disabled (download-only or unconfigured site)');
   if(channel.mode!==mode)throw Error('Expected '+mode+' but website serves '+channel.mode);
   const runtimeDiscovery=channel.discovery==='runtime-v1';
+  // Public readback must identify the actual HTTPS deployment. Existing local
+  // fixtures can still use portable production snapshots.
+  const portableLocalSite=runtimeDiscovery&&mode==='production'&&url.protocol==='http:';
   if(channel.schema!=='opendesk.market.channel.v1'||channel.protocol!==MARKET_PROTOCOL||
-     (!(runtimeDiscovery&&mode==='production')&&channel.origin!==url.origin)||
+     (!portableLocalSite&&channel.origin!==url.origin)||
      (runtimeDiscovery?channel.extensionId!==null:
        channel.discovery!==undefined||!/^[a-p]{32}$/.test(channel.extensionId)))
     throw Error('Website installation channel has a mismatched protocol, Origin, or extension ID');
   const [manifest,packaged,html]=await Promise.all([
     readJSON(join(root,'manifest.json')),readJSON(join(root,MARKET_CHANNEL_PATH)),get(url).then(response=>response.text())
   ]);
+  if(packaged.enabled!==true)
+    throw Error('GrayDove '+manifest.version+' has webpage installation disabled in '+root);
   for(const key of ['schema','protocol','mode','enabled','extensionId','discovery']){
     if(packaged[key]!==channel[key])throw Error('Website and packaged installation channels differ in '+key);
   }

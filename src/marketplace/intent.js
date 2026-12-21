@@ -32,7 +32,8 @@ export function validateMarketSubject(value){
 export function validateMarketMessage(value){
   // Check fields before serialization so oversized extraneous data is not copied.
   if(value?.protocol!==MARKET_INTENT_PROTOCOL)throw marketError('E_PROTOCOL','此网站与 OpenDesk 安装协议不兼容，请更新后重试。');
-  if(value.action==='PROBE'&&fields(value,['protocol','action']))return {protocol:MARKET_INTENT_PROTOCOL,action:'PROBE'};
+  if(['PROBE','OPEN_EXTENSION_SETTINGS'].includes(value.action)&&fields(value,['protocol','action']))
+    return {protocol:MARKET_INTENT_PROTOCOL,action:value.action};
   if(['GET_APP_STATUS','OPEN_INSTALLED_APP'].includes(value.action)&&fields(value,['protocol','action','subject'])){
     const subject=validateMarketSubject(value.subject);
     if(subject.kind!=='app')throw marketError('E_INTENT_FIELDS','此操作仅支持已安装应用。');

@@ -20,3 +20,10 @@ export function userScriptsSettingsURL(api) {
     ? `chrome://extensions/?id=${id}`
     : null;
 }
+
+// Callers retain their gesture/document checks; the destination is always ours.
+export async function openUserScriptsSettings(api,{windowId}={}) {
+  const url=userScriptsSettingsURL(api);
+  if(!url)throw Object.assign(new Error('无法核对当前扩展的设置地址。'),{code:'E_EXTENSION_ID'});
+  return api.tabs.create({url,...(windowId===undefined?{}:{windowId})});
+}

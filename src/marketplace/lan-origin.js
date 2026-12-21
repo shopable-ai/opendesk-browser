@@ -1,9 +1,9 @@
 export const MAX_MARKET_CHANNEL_BYTES = 128 * 1024;
 
-// Local HTTP markets require an explicit port.
 export function isPrivateMarketOrigin(url) {
-  if (!url || url.protocol !== 'http:' || !url.port || url.username || url.password ||
-    !/^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) return false;
+  if (!url || url.protocol !== 'http:' || url.port === '0' || url.username || url.password) return false;
+  if (/^\[f[cd][\da-f]{2}:/.test(url.hostname)) return true; // IPv6 unique-local (fc00::/7).
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) return false;
   const parts = url.hostname.split('.').map(Number);
   if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return false;
   const [first, second] = parts;
@@ -11,8 +11,8 @@ export function isPrivateMarketOrigin(url) {
 }
 
 export function isLoopbackMarketOrigin(url) {
-  return Boolean(url && url.protocol === 'http:' && url.port && !url.username && !url.password &&
-    (url.hostname === '127.0.0.1' || url.hostname === 'localhost'));
+  return Boolean(url && url.protocol === 'http:' && url.port !== '0' && !url.username && !url.password &&
+    (url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]'));
 }
 
 export function isDevelopmentMarketOrigin(url) {

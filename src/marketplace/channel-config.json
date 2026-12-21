@@ -2,7 +2,7 @@
   "schema": "opendesk.market.channel-source.v1",
   "protocol": "opendesk.market.intent.v1",
   "production": {
-    "origin": "http://192.168.28.244:43136",
+    "origin": null,
     "acquireUrl": "https://chromewebstore.google.com/detail/graydove/nclbdhaenlgemeljnnieohoaneebplod"
   },
   "development": {

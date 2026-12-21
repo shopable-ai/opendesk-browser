@@ -11,7 +11,6 @@ import {createScriptEditor} from './script-editor.js';
 import {createRunHost} from '../run-host.js';
 import {snapshotToolResources} from './resource-diagnostics.js';
 import {createCurrentPageTarget} from './current-page-target.js';
-import {createSidebarTabMemory} from './sidebar-tab-memory.js';
 import {createWorkflowView} from './workflow/workflow-view.js';
 import {createSharedAIProviderRuntime} from './ai/provider-runtime.js';
 import {createBusinessConversation} from './conversation/provider-consumer.js';
@@ -167,6 +166,7 @@ const scriptEditor = createScriptEditor({client:foundationClient,currentPageTarg
   notify:(message,options)=>toolView.showToast(message,options)});
 let debugWorkbench=null;
 let extensionList=null,reactNavigationRequest=null,pendingReactTab='tasks';
+let hasExplicitNavigation=false;
 const reactNavigation=Object.freeze({
   ownsPages:true,
   connect(handler){
@@ -179,18 +179,6 @@ const reactNavigation=Object.freeze({
     extensionList?.renderNavigation(view);
     syncTrustedHistory(view);
   }
-});
-// The full-size tool/catalog page must never overwrite the Side Panel's last tab.
-const tabMemory=createSidebarTabMemory({
-  storage:chrome.storage.local,
-  debugEnabled,
-  getActiveTab:()=>document.documentElement.dataset.opendeskTab,
-  selectTab(view){
-    // Set the native startup presentation before React exposes the saved tab.
-    if(verifiedSidePanel&&view==='tools'&&!hasToolLocator)extensionCenter?.prepareDetailRestore();
-    return taskWorkbench.navigate(view);
-  },
-  onError:error=>console.warn('Sidebar tab preference unavailable',error)
 });
 let scheduleUI=null,scheduleHost=null;
 // Same trusted Native Agent settings authority as the packaged Options page.
@@ -288,10 +276,10 @@ const openTrustedUpdateReview=row=>{
     })();
   };
 const hasToolLocator=Boolean(marketDetail||requestedToolId(hostUrl.href)||requestedPreviewId(hostUrl.href));
-const startupMount=hostUrl.pathname===`/${SIDEPANEL_DOCUMENT_PATH}`&&!hasToolLocator
-  ?document.getElementById('opendesk-react-app'):null;
-// Chrome still has to classify this document and read the last tab. Keep the
-// default Tasks page out of sight and out of the tab order until then.
+const defaultToExtensions=hostUrl.pathname===`/${SIDEPANEL_DOCUMENT_PATH}`&&!hasToolLocator;
+const startupMount=defaultToExtensions?document.getElementById('opendesk-react-app'):null;
+// Keep the bootstrap view out of sight and out of the tab order until Chrome
+// distinguishes the Side Panel from a full-size tab.
 if(startupMount)startupMount.hidden=true;
 extensionList=mountSidebarApp(document,{debugEnabled,developerView,myView,toolView,providerSettings,
   nativeConnection,localeController,extensionHostControls,
@@ -307,8 +295,9 @@ const taskWorkbench = createTaskWorkbench({client:foundationClient,host:scriptEd
   debugEnabled,isAppDebugAllowed:()=>verifiedSidePanel&&Boolean(panelPreviewId),
   onNavigate:view=>{if(view==='debug')void debugWorkbench?.refresh();},
   onTabSelected:(view,options)=>{
-    if(!options.initial&&view!=='tools')extensionCenter?.exitDetail();
-    tabMemory.record(view,options);
+    if(options.initial)return;
+    hasExplicitNavigation=true;
+    if(view!=='tools')extensionCenter?.exitDetail();
   },
   reactNavigation,myView,developerView,isPresentationActive:everydayPresentation});
 extensionList.renderNavigation(pendingReactTab);
@@ -710,7 +699,10 @@ Promise.resolve().then(()=>chrome.tabs.getCurrent?.()).then(async tab => {
         await scriptEditor.openRun(runId);
       }});
     startScheduledHost();
-    await tabMemory.restore().catch(error=>console.warn('Sidebar tab restoration unavailable',error));
+    if(defaultToExtensions&&!hasExplicitNavigation){
+      if(actualSidePanel)extensionCenter?.prepareDetailRestore();
+      taskWorkbench.navigate('tools',{initial:true});
+    }
     if(shellClosed)return;
     if(!actualSidePanel){
       await sidebarTools.ready;
@@ -990,7 +982,7 @@ listen(window, 'pagehide', () => {
   for (const {element, event, listener, options} of listeners) element.removeEventListener(event, listener, options);
   listeners.length = 0;
   myAgent.dispose();myConversation.dispose();scheduleHost?.dispose();scheduleUI?.dispose();
-  marketPanelIntents?.dispose();panelToolIntents?.dispose();tabMemory.dispose(); localeController.dispose();toolLocaleService.dispose(); debugWorkbench?.dispose(); promptConversation?.dispose();workflowView.dispose();providerRuntime.dispose(); extensionCenter?.dispose(); sidebarTools.dispose(); extensionList.dispose(); toolView.dispose(); nativeAgentHost.dispose(); taskWorkbench.dispose(); scriptEditor.dispose(); sharedRunHost.dispose(); developerView.dispose(); currentPageTarget.dispose(); foundationClient.dispose();
+  marketPanelIntents?.dispose();panelToolIntents?.dispose();localeController.dispose();toolLocaleService.dispose(); debugWorkbench?.dispose(); promptConversation?.dispose();workflowView.dispose();providerRuntime.dispose(); extensionCenter?.dispose(); sidebarTools.dispose(); extensionList.dispose(); toolView.dispose(); nativeAgentHost.dispose(); taskWorkbench.dispose(); scriptEditor.dispose(); sharedRunHost.dispose(); developerView.dispose(); currentPageTarget.dispose(); foundationClient.dispose();
 }, {once: true});
 
 }

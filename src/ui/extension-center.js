@@ -5,7 +5,7 @@ import {describePageCleanupGroups,isPageCleanupHistory} from './page-cleanup-sum
 import {SIDEBAR_TOOL_STORE,sidebarToolPackageHash} from './sidebar-tools/package.js';
 import {requireCompleteInstalledSidebarTools,requirePendingToolCleanups,MARKET_PROVENANCE_STORE,TOOL_CLEANUP_STORE,sameSidebarToolPackage} from './sidebar-tools/installation.js';
 import {SIDEBAR_TOOL_ENABLE_STORE,requireToolEnableRecords,TOOL_REVOCATION_EPOCHS_STORE,requireToolRevocationEpochs} from './sidebar-tools/lifecycle.js';
-import {inspectUserScriptsAccess,userScriptsSettingsURL} from './user-scripts-access.js';
+import {inspectUserScriptsAccess,userScriptsSettingsURL,openUserScriptsSettings} from './user-scripts-access.js';
 import {loadOfficialCatalog} from '../sidebar-tools/official-catalog.js';
 import {loadOfficialPageCatalog} from '../scripting/user-scripts/official-page-catalog.js';
 import {installedPageEnableAction,setInstalledPageProgramEnabled} from './installed-page-tools.js';
@@ -411,9 +411,7 @@ export function createExtensionCenter({api,client,doc,sidebarTools,taskWorkbench
       busy||pendingKey||companionSettingsOpening||companionChecking())return;
     companionSettingsOpening=true;
     try{
-      const url=userScriptsSettingsURL(api);
-      if(!url)throw uiError('companionManual');
-      await api.tabs.create({url});companionSettingsFailed=false;
+      await openUserScriptsSettings(api);companionSettingsFailed=false;
     }catch{companionSettingsFailed=true;}
     finally{companionSettingsOpening=false;if(!disposed){syncFilters();if(selectedKey)renderDetail();}}
   }

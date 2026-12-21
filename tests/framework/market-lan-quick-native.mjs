@@ -1,5 +1,6 @@
-// CHROME_BIN=... node tests/framework/market-lan-quick-native.mjs extensionDir|companionZip url evidenceDir
+// CHROME_BIN=... node tests/framework/market-lan-quick-native.mjs extensionDir|zip url evidenceDir
 // Use the plain version URL for manual review, or append ?install=1 for quick install.
+// --standard-zip loads the exact Standard ZIP and also checks a fresh profile with no receiver.
 // Optional --cold opens the quick URL at launch and on a same-profile restart.
 // Optional --recover uses the published companion ZIP and retries in the original tab.
 // Optional --production-recover tests the pinned production directory in an isolated profile.
@@ -19,6 +20,8 @@ import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {isDevelopmentMarketOrigin,isProductionMarketOrigin} from '../../src/marketplace/lan-origin.js';
+import {verifyMarketEntry} from '../../scripts/verify-market-entry.mjs';
+import {inventory} from '../../scripts/pack-archive.mjs';
 import {connect,evaluate} from './sidebar-native-session.mjs';
 import {attachVerifiedSidePanel} from './helpers/verified-side-panel-native.mjs';
 
@@ -29,16 +32,19 @@ const recover=mode==='--recover'||productionRecover;
 const lostReply=mode==='--lost-reply';
 const manualImport=mode==='--import';
 const browserUpgrade=mode==='--browser-upgrade';
+const standardZip=mode==='--standard-zip';
 const previousPackage=manualImport&&extra[0];
 const proxy=process.env.OPENDESK_MARKET_TEST_PROXY;
 assert.ok(!proxy||/^127\.0\.0\.1:[1-9]\d{0,4}$/.test(proxy));
 assert.ok(process.env.CHROME_BIN && input && url && evidenceDir && extra.length<=(manualImport||browserUpgrade?1:0) &&
-  (!browserUpgrade||extra.length===1) && (!mode||cold||recover||lostReply||manualImport||browserUpgrade),
-  'Expected CHROME_BIN and arguments: <extensionDir or companionZip> url evidenceDir [--cold|--recover|--production-recover|--lost-reply|--import [olderPackage]|--browser-upgrade baselineDir]');
+  (!browserUpgrade||extra.length===1) && (!mode||cold||recover||lostReply||manualImport||browserUpgrade||standardZip),
+  'Expected CHROME_BIN and arguments: <extensionDir or zip> url evidenceDir [--standard-zip|--cold|--recover|--production-recover|--lost-reply|--import [olderPackage]|--browser-upgrade baselineDir]');
 const address=new URL(url);
-assert.ok(isDevelopmentMarketOrigin(new URL(address.origin)) && Number(address.port)>0);
+const marketOrigin=new URL(address.origin);
+assert.ok(standardZip?isProductionMarketOrigin(marketOrigin):isDevelopmentMarketOrigin(marketOrigin),
+  'Standard ZIP verification supports HTTPS and local HTTP; legacy fixtures require local HTTP');
 const quick=address.search==='?install=1';
-assert.ok(!(cold||recover||lostReply||browserUpgrade)||quick,'Cold, recovery, lost-reply and browser-upgrade tests require a quick-install link');
+assert.ok(!(cold||recover||lostReply||browserUpgrade||standardZip)||quick,'This mode requires a quick-install link');
 assert.ok(!lostReply||address.origin==='http://192.168.28.244:43136','Lost-reply instrumentation is scoped to the local 43136 market');
 assert.ok(!manualImport||(!quick&&address.port==='43136'),'Import requires the plain 43136 version URL');
 const toolId='markdown-workbench';
@@ -54,7 +60,9 @@ const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const run=promisify(execFile);
 const jsonFile=async path=>JSON.parse(await readFile(path,'utf8'));
 const sourcePath=await realpath(input);
-const zip=(await stat(sourcePath)).isFile();
+const archiveInput=(await stat(sourcePath)).isFile();
+assert.ok(!standardZip||archiveInput,'Provide the final Standard ZIP');
+const zip=archiveInput&&!standardZip;
 assert.ok(!(recover||lostReply)||productionRecover||zip,'Legacy recovery and lost-reply tests require the downloaded companion ZIP');
 assert.ok(!(productionRecover||browserUpgrade)||!zip,'Production recovery and browser upgrade require an independent production fixture directory');
 
@@ -135,8 +143,21 @@ function observeLegacyRequests(quickUrl,receiver,dropReply){
 
 const report={url,cold,recover,productionRecover,lostReply,passed:false};
 let extension,manifest,channel,workerSha,importCandidate;
+let standardProduction=false;
 let parsedScripts=[];
 async function prepare(scratch){
+  if(standardZip){
+    const frozen=join(scratch,'standard.zip');
+    await cp(sourcePath,frozen);
+    const archive=inventory(frozen);
+    report.standardZip={path:sourcePath,sha256:archive.zipSha256,bytes:archive.bytes,version:archive.manifest.version};
+    assert.equal(archive.edition.edition,'standard');
+    assert.equal(archive.marketChannel.mode,'production');
+    assert.equal(archive.marketChannel.enabled,true);
+    assert.equal(archive.marketChannel.discovery,'runtime-v1');
+    assert.equal(archive.marketChannel.lanReleases,undefined);
+    await run('unzip',['-q',frozen,'-d',join(scratch,'extension')]);
+  }
   if(zip){
     assert.equal(address.port,'43136','The published companion is specific to market 43136');
     const local=await readFile(sourcePath);
@@ -148,13 +169,14 @@ async function prepare(scratch){
     await writeFile(verifiedZip,local);
     await run('unzip',['-q',verifiedZip,'-d',scratch]);
   }
-  extension=await realpath(zip?join(scratch,'extension'):sourcePath);
+  extension=await realpath(archiveInput?join(scratch,'extension'):sourcePath);
   report.extension=extension;
   assert.ok(!extension.includes(','),'Chrome accepts comma-separated extension paths');
   channel=await jsonFile(join(extension,'marketplace/channel.json'));
   manifest=await jsonFile(join(extension,'manifest.json'));
   assert.ok(['development','production'].includes(channel.mode));
   const pinnedProduction=channel.mode==='production'&&channel.discovery===undefined;
+  standardProduction=channel.mode==='production'&&channel.discovery==='runtime-v1'&&!channel.lanReleases;
   assert.ok(!(productionRecover||browserUpgrade)||pinnedProduction,'Production recovery and browser upgrade must use a pinned production channel');
   if(pinnedProduction){
     assert.equal(channel.enabled,true);
@@ -170,9 +192,12 @@ async function prepare(scratch){
     assert.equal(channel.discovery,'runtime-v1');
     assert.equal(channel.extensionId,null);
   }
-  report.extensionChannel={mode:channel.mode,discovery:channel.discovery,origin:channel.origin,
+  report.extensionChannel={mode:channel.mode,enabled:channel.enabled,discovery:channel.discovery,origin:channel.origin,
     extensionId:channel.extensionId,version:manifest.version};
-  if(channel.mode==='production'&&!pinnedProduction){
+  if(standardProduction){
+    report.entryCheck=await verifyMarketEntry({entry:url,mode:'production',root:extension});
+    report.siteChannel=JSON.parse(await marketAsset('/channel.json'));
+  }else if(channel.mode==='production'&&!pinnedProduction){
     assert.equal(address.port,'43136');
     assert.equal(manifest.version,'2.0.10');
     assert.equal(channel.enabled,true);
@@ -190,7 +215,7 @@ async function prepare(scratch){
     report.siteChannel=site;
   }
   assert.ok(!zip||channel.mode==='production','Expected the production companion ZIP');
-  if(zip||pinnedProduction){
+  if(zip||pinnedProduction||standardProduction){
     if(pinnedProduction){
       report.siteChannel=JSON.parse(await marketAsset('/channel.json'));
       assert.equal(report.siteChannel.origin,channel.origin);
@@ -223,7 +248,7 @@ async function prepare(scratch){
       version:tool.version,sha256:sha256(bytes),bytes:bytes.length};
   }
 }
-async function exercise(client,port,restart){
+async function exercise(client,port,restart,withoutReceiver){
   const attachTarget=async targetId=>(await client.send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
   const read=(session,expression)=>evaluate(client,expression,session);
   const targets=async()=> (await client.send('Target.getTargets')).targetInfos;
@@ -256,8 +281,70 @@ async function exercise(client,port,restart){
     await pointer(owner,position);
   }
 
+  const tab=await target('page',href=>href===(cold?url:'about:blank'));
+  const page=await attachTarget(tab.targetId);
+  await client.send('Page.enable',{},page);
+  const controls=()=>read(page,'('+recoveryControls.toString()+')()');
+  const quickHref=address.pathname+'?install=1';
+  const pageStatus=()=>read(page,`(()=>{
+      const node=document.querySelector('[data-market-link-status]');
+      if(!node||node.hidden)return;
+      return {url:location.href,state:node.dataset.state,text:node.innerText,timeOrigin:performance.timeOrigin,
+        navigation:performance.getEntriesByType('navigation')[0]?.type,meta:${advertised},
+        code:document.querySelector('#handoff-code')?.textContent,
+        releaseSha:document.querySelector('[data-market-link="install"]')?.dataset.sha256};
+    })()`);
+  const terminalReceipt=(name,previous=0,ignore)=>until(async()=>{
+    const result=await pageStatus();
+    if(!(result?.timeOrigin>previous)||!['success','error'].includes(result.state))return;
+    if(ignore&&result.timeOrigin===ignore.timeOrigin&&result.state===ignore.state&&result.text===ignore.text)return;
+    return result;
+  },name);
+  const navigate=async href=>{
+    const navigation=await client.send('Page.navigate',{url:href},page);
+    assert.equal(navigation.errorText,undefined);
+  };
+  async function missingReceiver(){
+    const failure=await terminalReceipt('missing receiver');
+    return {failure,controls:await controls(),
+      legacyInstructions:await read(page,'('+legacyRecoveryInstructions.toString()+')()')};
+  }
+  function assertMissingReceiver({failure,controls,legacyInstructions}){
+    assert.equal(failure.url,url);
+    assert.equal(failure.state,'error',failure.text);
+    assert.equal(failure.code?.trim(),'E_NO_RECEIVER');
+    assert.deepEqual(failure.meta,[]);
+    const recoveryMessage=standardProduction
+      ?'当前窗口未连接到 OpenDesk Browser（GrayDove）浏览器扩展。'
+      :'未连接到当前 Chrome 资料中的 GrayDove。请确认已启用 GrayDove。如有正式更新，请通过原安装渠道更新后重试。';
+    assert.ok(failure.text.trim().startsWith(recoveryMessage),failure.text);
+    assert.doesNotMatch(failure.text,/下载此版本应用包|手动导入/);
+    assert.deepEqual(legacyInstructions,{links:[],text:[]});
+    const {section,retry,package:pkg,importHelp,quick:quickAction}=controls;
+    assert.ok(section?.visible&&!section.hidden,'Expected visible connection recovery');
+    for(const [link,href] of [[pkg,packagePath],[importHelp,'/how-to-install/#import-package']]){
+      assert.equal(link?.tag,'A');
+      assert.equal(link.href,href);
+      assert.equal(link.visible,false,href);
+    }
+    assertQuickLink(quickAction,quickHref,'recoverable missing receiver');
+    assert.equal(retry?.tag,'BUTTON');
+    assert.ok(retry.visible&&!retry.disabled);
+    assert.equal(retry.text,'重新连接并重试');
+  }
   report.browser=(await client.send('Browser.getVersion')).product;
   const workerPath='/'+manifest.background.service_worker;
+  if(withoutReceiver){
+    await navigate(url);
+    report.noReceiver=await missingReceiver();
+    await shot(page,'no-receiver');
+    assertMissingReceiver(report.noReceiver);
+    assert.equal(report.noReceiver.failure.releaseSha,releaseSha);
+    assert.equal(sha256(await marketAsset(packagePath)),releaseSha,'Manual import must offer the same fixed release');
+    const workerUrl='chrome-extension://'+report.extensionId+workerPath;
+    assert.ok(!(await targets()).some(row=>row.type==='service_worker'&&row.url===workerUrl),'Standard ZIP worker present in receiver-free profile');
+    return;
+  }
   async function attachWorker(expectedId){
     const worker=await target('service_worker',href=>href.startsWith('chrome-extension://')&&href.endsWith(workerPath)&&
       (!expectedId||new URL(href).hostname===expectedId));
@@ -285,6 +372,10 @@ async function exercise(client,port,restart){
   report.extensionId=extensionId;
   if(!restart)report.loadedExtension=loaded.identity;
   else if(browserUpgrade)report.browserUpgrade.loadedCandidate=loaded.identity;
+  if(standardProduction){
+    const loadedChannel=await read(sw,"fetch(chrome.runtime.getURL('marketplace/channel.json'),{cache:'no-store'}).then(response=>response.json())");
+    assert.deepEqual(loadedChannel,channel,'Running extension does not serve the tested production channel');
+  }
   if(browserUpgrade){
     const loadedChannel=await read(sw,"fetch(chrome.runtime.getURL('marketplace/channel.json'),{cache:'no-store'}).then(response=>response.json())");
     report.browserUpgrade[restart?'candidateChannel':'baselineChannel']=loadedChannel;
@@ -326,25 +417,6 @@ async function exercise(client,port,restart){
     report.browserUpgrade.afterStartup=await snapshot();
     assert.deepEqual(report.browserUpgrade.afterStartup,report.beforeRestart,'Same-ID browser upgrade must preserve stored installation before visiting the market');
   }
-  const tab=await target('page',href=>href===(cold?url:'about:blank'));
-  const page=await attachTarget(tab.targetId);
-  await client.send('Page.enable',{},page);
-  const controls=()=>read(page,'('+recoveryControls.toString()+')()');
-  const quickHref=address.pathname+'?install=1';
-  const pageStatus=()=>read(page,`(()=>{
-      const node=document.querySelector('[data-market-link-status]');
-      if(!node||node.hidden)return;
-      return {url:location.href,state:node.dataset.state,text:node.innerText,timeOrigin:performance.timeOrigin,
-        navigation:performance.getEntriesByType('navigation')[0]?.type,meta:${advertised},
-        code:document.querySelector('#handoff-code')?.textContent,
-        releaseSha:document.querySelector('[data-market-link="install"]')?.dataset.sha256};
-    })()`);
-  const terminalReceipt=(name,previous=0,ignore)=>until(async()=>{
-    const result=await pageStatus();
-    if(!(result?.timeOrigin>previous)||!['success','error'].includes(result.state))return;
-    if(ignore&&result.timeOrigin===ignore.timeOrigin&&result.state===ignore.state&&result.text===ignore.text)return;
-    return result;
-  },name);
   async function receipt(name,expected,previous,ignore){
     const result=await terminalReceipt(name,previous,ignore);
     report[name]=result;
@@ -358,12 +430,9 @@ async function exercise(client,port,restart){
     assert.deepEqual(result.records,[{id:toolId,version}]);
     assertReceiver(result.meta,extensionId);
     if(channel.mode==='production')assert.equal(result.releaseSha,releaseSha);
+    if(standardProduction)assert.deepEqual(result.meta,[{name:'opendesk-id',id:extensionId}]);
     return result;
   }
-  const navigate=async href=>{
-    const navigation=await client.send('Page.navigate',{url:href},page);
-    assert.equal(navigation.errorText,undefined);
-  };
   if(lostReply){
     const observeRequests=drop=>client.send('Page.addScriptToEvaluateOnNewDocument',{
       source:'('+observeLegacyRequests.toString()+')('+JSON.stringify(url)+','+JSON.stringify(extensionId)+','+drop+')'
@@ -452,12 +521,12 @@ async function exercise(client,port,restart){
     return;
   }
   if(manualImport||(browserUpgrade&&!restart)){
-    const importUrl=browserUpgrade?detailUrl:url;
+    const importUrl=detailUrl+'?download=1';
     await navigate(importUrl);
     await until(()=>read(page,`location.href===${JSON.stringify(importUrl)} && document.readyState==='complete'`),'fixed version page');
     const advertisedPackage=await read(page,`({
       sha256:document.querySelector('[data-market-link="install"]')?.dataset.sha256,
-      path:document.querySelector('[data-package-download]')?.getAttribute('href')
+      path:document.querySelector('[data-package-download]:not([hidden])')?.getAttribute('href')
     })`);
     assert.deepEqual(advertisedPackage,{sha256:releaseSha,path:packagePath});
     const actionTab=await until(async()=> (await client.send('Target.getTargets',
@@ -560,29 +629,10 @@ async function exercise(client,port,restart){
     assert.equal(report.recovery.initial.section.visible,false);
     assertQuickLink(report.recovery.initial.quick,quickHref,'clean detail page');
     await click(page,'[data-quick-install]');
-    const failed=await terminalReceipt('missing receiver');
-    report.recovery.failure=failed;
-    report.recovery.controls=await controls();
-    report.recovery.legacyInstructions=await read(page,'('+legacyRecoveryInstructions.toString()+')()');
+    Object.assign(report.recovery,await missingReceiver());
     await shot(page,'missing-companion');
-    assert.equal(failed.url,url);
-    assert.equal(failed.state,'error',failed.text);
-    assert.equal(failed.code?.trim(),'E_NO_RECEIVER');
-    assert.deepEqual(failed.meta,[]);
-    const recoveryMessage='未连接到当前 Chrome 资料中的 GrayDove。请确认已启用 GrayDove。如有正式更新，请通过原安装渠道更新后重试。';
-    assert.ok(failed.text.trim().startsWith(recoveryMessage),failed.text);
-    assert.deepEqual(report.recovery.legacyInstructions,{links:[],text:[]});
-    const {section,retry,package:pkg,importHelp,quick:quickAction}=report.recovery.controls;
-    assert.ok(section?.visible&&!section.hidden,'Expected visible connection recovery');
-    for(const [link,href] of [[pkg,packagePath],[importHelp,'/how-to-install/#import-package']]){
-      assert.equal(link?.tag,'A');
-      assert.equal(link.href,href);
-      assert.equal(link.visible,true,href);
-    }
-    assertQuickLink(quickAction,quickHref,'recoverable missing receiver');
-    assert.equal(retry?.tag,'BUTTON');
-    assert.ok(retry.visible&&!retry.disabled);
-    assert.equal(retry.text,'重新连接并重试');
+    assertMissingReceiver(report.recovery);
+    const failed=report.recovery.failure;
     assert.ok(!(await targets()).some(row=>row.type==='service_worker'&&row.url===workerUrl));
     await toggle(true);
     await client.send('Target.closeTarget',{targetId:manager});
@@ -624,7 +674,12 @@ async function exercise(client,port,restart){
     }
   }
   if(quick){
-    assert.deepEqual(await read(sw,"chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']})"),[]);
+    report.panelBeforeOpen=await read(sw,"chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']})");
+    assert.deepEqual(report.panelBeforeOpen,[]);
+    if(standardProduction){
+      report.openAction=await read(page,'document.querySelector("[data-open-quick-install]")?.innerText.trim()');
+      assert.equal(report.openAction,'在侧边栏打开');
+    }
     await click(page,'[data-open-quick-install]');
   }else{
     await until(()=>read(page,`document.readyState==='complete' && (${advertised}).length`),'detail and receiver meta ready');
@@ -769,14 +824,14 @@ async function exercise(client,port,restart){
     await click(frame,'#mdw-source',panel);
     return read(frame,'document.activeElement?.id==="mdw-source"');
   },'editor focus');
-  const markdown='# OpenDesk 43136\n\n**Markdown 1.0.8**';
+  const markdown='# OpenDesk Market\n\n**Markdown 1.0.8**';
   await client.send('Input.insertText',{text:markdown},panel);
   report.input=await until(async()=> (await source())===markdown && markdown,'exact input');
   await shot(panel,'editor');
   await click(frame,'button[data-mode="preview"]',panel);
   report.preview=await until(()=>read(frame,`(()=>{
     const el=document.querySelector('#mdw-preview');
-    return el?.offsetHeight>0 && el.querySelector('h1')?.innerText==='OpenDesk 43136' &&
+    return el?.offsetHeight>0 && el.querySelector('h1')?.innerText==='OpenDesk Market' &&
       el.querySelector('strong')?.innerText==='Markdown 1.0.8' && el.innerText;
   })()`),'rendered heading and bold');
   await shot(panel,'preview');
@@ -796,12 +851,13 @@ async function exercise(client,port,restart){
 
 await mkdir(evidenceDir,{recursive:true});
 const scratch=await mkdtemp(join(tmpdir(),'market-lan-quick-'));
-const profile=join(scratch,'profile');
-async function launch(restart){
+async function launch(restart,withoutReceiver=false){
+  const profile=join(scratch,withoutReceiver?'profile-no-receiver':'profile');
   if(restart)await rm(join(profile,'DevToolsActivePort'),{force:true});
   const child=spawn(process.env.CHROME_BIN,['--headless=new','--window-size=1350,950','--no-first-run',
-    '--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,
-    '--load-extension='+extension,'--disable-extensions-except='+extension,
+    '--no-default-browser-check','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,
+    ...(process.platform==='darwin'?['--use-mock-keychain']:[]),
+    ...(withoutReceiver?['--disable-extensions']:['--load-extension='+extension,'--disable-extensions-except='+extension]),
     ...(manualImport||browserUpgrade?['--enable-unsafe-extension-debugging']:[]),
     ...(proxy?['--proxy-server=http://'+proxy]:[]),cold?url:'about:blank'],{stdio:'ignore'});
   const closed=new Promise(resolve=>child.once('close',resolve));
@@ -833,7 +889,7 @@ async function launch(restart){
         'previous extension worker removed by native reload');
       report.browserUpgrade.nativeUnpackedLoad=true;
     }
-    await exercise(client,port,restart);
+    await exercise(client,port,restart,withoutReceiver);
   }finally{
     if(client)await client.send('Browser.close').catch(()=>{});
     else if(child.pid)child.kill('SIGTERM');
@@ -869,6 +925,10 @@ try{
       to:{version:candidate.manifest.version,workerSha:candidate.workerSha},baseline};
   }
   await launch(false);
+  if(standardZip){
+    await launch(false,true);
+    assert.equal(sha256(await readFile(sourcePath)),report.standardZip.sha256,'Standard ZIP changed during UI verification');
+  }
   if(browserUpgrade){
     // Only this disposable test fixture is replaced. Chrome's native reload
     // below completes the unpacked transition and invalidates its worker graph.
@@ -877,8 +937,9 @@ try{
     manifest=candidate.manifest;channel=candidate.channel;workerSha=candidate.workerSha;
     await launch(true);
   }else if(cold)await launch(true);
-  if(zip){
+  if(zip||standardProduction)
     assert.equal(JSON.parse(await marketAsset('/site-build.json')).buildId,report.siteBuildId,'Site changed during UI verification');
+  if(zip){
     assert.equal(sha256(await marketAsset(companionPath)),report.companionZip.sha256,'ZIP changed during UI verification');
   }
   report.passed=true;

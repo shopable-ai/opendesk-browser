@@ -20,6 +20,7 @@ const MARKET_CAPABILITY_UI=Object.freeze({
   'currentPage.read':['当前网页内容','在授权范围内读取当前页面','web'],
   'tasks.open':['打开任务','打开已安装任务管理或获准任务的可信参数抽屉；本能力本身不执行任务','tool'],
   'page.toc':['页面目录','读取文章结构并生成目录','web'],
+  'page.module':['网页功能','在已授权且符合规则的网页上自动运行，关闭侧栏后仍可用','web'],
   'page.clip':['网页摘录','提取并保存网页选定内容','web'],
   'page.capture':['网页内容捕获','在授权后捕获当前网页信息','web'],
   'user.export':['导出文件','将用户选择的数据导出到本机','data'],
@@ -50,6 +51,34 @@ const MARKET_CAPABILITY_UI=Object.freeze({
 const MARKET_NO_SITE_CAPABILITIES=new Set([
   'storage.local','browser.storage','knowledge.store','user.export','browser.sidePanel'
 ]);
+function MarketScriptsNotice({review,act}){
+  const scripts=review.scripts;
+  if(!scripts||scripts.state==='registered')return null;
+  const installed=review.phase==='installed',available=scripts.state==='available';
+  const title=available?'Chrome 已允许用户脚本':scripts.state==='off'?
+    (scripts.checked?'Chrome 仍未开启「允许用户脚本」':'Chrome 已关闭「允许用户脚本」'):'未能确认 Chrome 的用户脚本设置';
+  return <section className="od-market-scripts od-surface od-surface--padded" aria-label="Chrome 用户脚本设置">
+    <strong role="status">{title}</strong>
+    {!available&&<>
+      <p>在 GrayDove 的扩展详情中手动开启「允许用户脚本」，再回到这里{installed?'检查网页功能':'重新检测'}。此开关对整个扩展生效，网站访问需单独授权。</p>
+      {review.phase==='review'&&!review.details?.previousVersion&&<p>也可先安装，开启前只有侧栏可用。</p>}
+    </>}
+    {available&&review.phase==='error'&&<p>请重新加载审阅，再核对安装权限。</p>}
+    {available&&installed&&!scripts.checkFailed&&<p>检查并注册已安装的网页脚本，仅适用于原先批准的网站。</p>}
+    {!scripts.checkFailed&&(!available||installed)&&<div className="od-toolbar">
+      {!available&&<Button disabled={review.busy} onClick={event=>act('script-settings',event.nativeEvent)}>打开扩展设置</Button>}
+      <Button disabled={review.busy} variant={installed&&available?'primary':'secondary'}
+        onClick={event=>act('script-check',event.nativeEvent)}>{installed?'检查网页功能':'重新检测'}</Button>
+    </div>}
+    {scripts.settingsFailed&&<>
+      <p role="alert">未能打开设置。请从 Chrome 菜单进入「扩展程序 → 管理扩展程序 → GrayDove → 详情」，或将下方地址粘贴到地址栏。</p>
+      <textarea className="od-field ec-web-features-path" aria-label="扩展设置地址" rows={2} readOnly
+        value={scripts.settingsURL||'chrome://extensions'} onFocus={event=>event.currentTarget.select()}/>
+    </>}
+    {scripts.checkFailed&&<p role="alert">未能核对原安装的网页脚本。请到「扩展 → 更多 → 网页功能帮助」检查应用状态和网站访问权限。</p>}
+  </section>;
+}
+
 function marketOriginHost(origin){
   try {return new URL(origin).host;}catch{return '已配置发行渠道';}
 }
@@ -446,7 +475,8 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
         </div>
       </div>
       {marketReview.phase==='review'&&<>
-        {marketReview.details.description&&<p className="od-market-description">{marketReview.details.description}</p>}
+        <MarketScriptsNotice review={marketReview} act={view.marketInstallActions?.act}/>
+        {marketReview.details.description&&<p className="od-market-description">{marketReview.details.overview??marketReview.details.description}</p>}
         {marketReview.details.identicalInstalledPackage&&
           <p className="od-market-same-package"><MarketGlyph kind="check"/> 本机已有完全相同的版本与内容，确认后只核对原安装结果。</p>}
         <section className="od-market-section" aria-labelledby="od-market-permissions-title">
@@ -472,11 +502,17 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
             </div>:<p className="od-market-empty-permissions">未声明额外浏览器能力</p>}
           <div className="od-market-site-scope">
             <span className="od-market-site-icon"><MarketGlyph kind="web"/></span>
-            <div>
+            {marketReview.details.page?<div>
+              <strong>网页运行范围</strong>
+              <p>{marketReview.details.page.matches.join('、')}</p>
+              {marketReview.details.page.excluded.length>0&&<p>排除 {marketReview.details.page.excluded.join('、')}</p>}
+              <p>{marketReview.details.page.origins?'确认时检查网站访问权限，缺少时由 Chrome 请求授权。范围为 '+marketReview.details.page.origins.join('、'):
+                '仅在 Chrome 已允许访问的网站运行，安装时不申请网站权限。'}</p>
+            </div>:<div>
               <strong>{(marketReview.details.capabilityCodes??[]).every(code=>MARKET_NO_SITE_CAPABILITIES.has(code))?
                 '无需网站访问':'网站访问按需授权'}</strong>
               <p>安装本身不授予网站访问；实际站点范围由权限系统管理。</p>
-            </div>
+            </div>}
           </div>
         </section>
         {marketReview.details.previousVersion&&<section className="od-market-section od-market-changes"
@@ -502,9 +538,9 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
         <section className="od-market-retention" aria-label="安装与数据影响">
           <span className="od-market-retention-icon"><MarketGlyph kind="check"/></span>
           <div>
-            <strong>{marketReview.details.previousVersion?'保留现有数据':'安装不会自动执行应用代码'}</strong>
+            <strong>{marketReview.details.previousVersion?'保留现有数据':marketReview.details.page?'侧栏按需打开，网页功能自动运行':'安装不会自动执行应用代码'}</strong>
             <p>{marketReview.details.previousVersion?
-              '正常更新不会主动清除应用数据；原有停用状态延续。':'安装完成后由你决定何时打开使用。'}
+              '正常更新不会主动清除应用数据；原有停用状态延续。':marketReview.details.page?'停用或卸载应用会同时停止网页功能。':'安装完成后由你决定何时打开使用。'}
             </p>
             {marketReview.details.previousDisabled&&<p className="od-market-retained-disabled">当前应用已停用，更新后仍保持停用。</p>}
           </div>
@@ -516,6 +552,7 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
       <MarketGlyph kind={marketReview.phase==='installed'?'check':'info'}/>
       <p>{marketReview.message}</p>
     </div>}
+    {marketReview.phase!=='review'&&<MarketScriptsNotice review={marketReview} act={view.marketInstallActions?.act}/>}
     {marketReview.details&&<details className="sidebar-tool-technical-details od-market-advanced od-disclosure od-disclosure--flat">
       <summary>高级信息 <span>应用身份与发行校验</span></summary>
       <dl>
@@ -525,6 +562,8 @@ export function ToolHost({view,concealed=false,debugPreview=false,onStopDebug,lo
         {Number.isSafeInteger(marketReview.details.packageBytes)&&
           <div><dt>发行包大小</dt><dd>{marketReview.details.packageBytes.toLocaleString('zh-CN')} 字节</dd></div>}
         <div><dt>原始能力标识</dt><dd>{(marketReview.details.capabilityCodes??[]).join(' · ')||'无'}</dd></div>
+        {marketReview.details.page&&<div><dt>网页入口</dt><dd>{marketReview.details.page.fixed?'固定网页入口':
+          '顶层 USER_SCRIPT / '+marketReview.details.page.runAt}</dd></div>}
       </dl>
       <p>校验固定发行内容不等于发布者身份认证；具体网站授权由现有权限系统决定。</p>
     </details>}

@@ -8,7 +8,7 @@ import test from 'node:test';
 import {verifyMarketEntry} from '../../scripts/verify-market-entry.mjs';
 import {MARKET_PROTOCOL,resolvePackagedMarketChannel} from '../../scripts/market-channel.mjs';
 import {buildMarketSite} from '../../scripts/build-market-site.mjs';
-import {escapeHTML} from '../../src/market-site/templates.mjs';
+import {escapeHTML, installPath} from '../../src/market-site/templates.mjs';
 
 const origin = 'http://192.168.28.244:43135';
 const subject = {kind:'app',marketId:'opendesk/markdown-workbench',version:'1.0.8'};
@@ -39,7 +39,7 @@ async function fixture(t,{website=channel,packaged=channel,markup=review,
   const sha256=createHash('sha256').update(tool).digest('hex');
   const packagePath='official-tools/'+toolId+'/'+toolId+'.opendesk-tool.json';
   await Promise.all([
-    put('manifest.json',{version:'2.0.10',externally_connectable:{matches},content_scripts:contentScripts}),
+    put('manifest.json',{version:'2.0.10',...(matches?{externally_connectable:{matches}}:{}),content_scripts:contentScripts}),
     put('marketplace/channel.json',packaged),
     put('marketplace/market-host.js',host),
     put(packagePath,tool),
@@ -91,6 +91,46 @@ test('development runtime discovery verifies entry meta, dynamic channel, client
   await assert.rejects(verifyMarketEntry(options),/discovery client/);
 });
 
+test('market builds write default and overridden extension store links into every download surface',async t=>{
+  const site=await mkdtemp(join(tmpdir(),'market-store-links-'));
+  t.after(()=>rm(site,{recursive:true,force:true}));
+  const env={OPENDESK_MARKET_SITE_OUTPUT:site};
+  const chromeKey='OPENDESK_MARKET_CHROME_STORE_URL', edgeKey='OPENDESK_MARKET_EDGE_STORE_URL';
+  const chromeDefault='https://chromewebstore.google.com/detail/graydove/'+productionId+'?hl=zh-CN';
+  const edgeDefault='https://microsoftedge.microsoft.com/addons/detail/graydove/lpgmanacgbblpmapdlbefkbbphblahpl?hl=zh-CN&gl=US';
+  const chrome=chromeDefault.replace('hl=zh-CN','hl=en');
+  const edge=edgeDefault.replace('hl=zh-CN','hl=en-US');
+  const pages=['/', '/apps/opendesk/markdown-workbench/', route, installPath(subject),
+    '/collections/reading-kit/revisions/10/', '/how-to-install/'];
+  const readPage=path=>readFile(join(site,path,'index.html'),'utf8');
+  for(const [overrides, expectedChrome, expectedEdge] of [
+    [{},chromeDefault,edgeDefault],
+    [{[chromeKey]:chrome,[edgeKey]:''},chrome,edgeDefault],
+    [{[edgeKey]:edge},chromeDefault,edge],
+    [{[chromeKey]:chrome,[edgeKey]:edge},chrome,edge]
+  ]){
+    await buildMarketSite({env:{...env,...overrides}});
+    for(const path of pages){
+      const html=await readPage(path);
+      for(const [browser,expected] of [['chrome',expectedChrome],['edge',expectedEdge]]){
+        const links=[...html.matchAll(new RegExp('<a data-extension-store="'+browser+'" href="([^"]+)"','g'))];
+        assert.ok(links.length,path+' has a '+browser+' download link');
+        for(const [,href] of links)assert.equal(href,escapeHTML(expected),path);
+      }
+    }
+  }
+  const readManifest=()=>readFile(join(site,'site-build.json'),'utf8');
+  const previousBuild=await readManifest();
+  const previousPage=await readPage(route);
+  for(const [key,value] of [[chromeKey,chrome.replace('https:', 'http:')],
+    [chromeKey,edge], [edgeKey,edge.replace('/detail/','/search/')],
+    [edgeKey,edge.replace('https://','https://preview@')]]){
+    await assert.rejects(buildMarketSite({env:{...env,[key]:value}}),new RegExp(key));
+  }
+  assert.equal(await readManifest(),previousBuild);
+  assert.equal(await readPage(route),previousPage);
+});
+
 test('market delivery rejects a download-only site and an install button removed by its server',async t=>{
   const website={...channel,enabled:false,origin:null,extensionId:null};
   await assert.rejects(verifyMarketEntry(await fixture(t,{website})),/download-only|disabled/);
@@ -108,6 +148,46 @@ test('market delivery rejects a development site presented as production and mis
   await assert.rejects(verifyMarketEntry({...await fixture(t),mode:'production'}),/Expected production but website serves development/);
   await assert.rejects(verifyMarketEntry(await fixture(t,{packaged:{...channel,extensionId:'b'.repeat(32)}})),/extensionId/);
   await assert.rejects(verifyMarketEntry(await fixture(t,{matches:['http://127.0.0.1:43132/*']})),/Manifest/);
+});
+
+test('an enabled production site rejects the installed production build with its channel disabled',async t=>{
+  const website=resolvePackagedMarketChannel({mode:'production',env:{}});
+  const packaged={...website,enabled:false,origin:null};
+  const options=await fixture(t,{website,packaged,mode:'production',quick:true});
+  await assert.rejects(verifyMarketEntry(options),/GrayDove 2.0.10 has webpage installation disabled/);
+});
+
+test('public HTTPS delivery pairs the deployed site with the portable Standard channel',async t=>{
+  const temp=await mkdtemp(join(tmpdir(),'market-public-delivery-'));
+  t.after(()=>rm(temp,{recursive:true,force:true}));
+  const site=join(temp,'site');
+  const publicOrigin='https://market.example.test';
+  const packaged=resolvePackagedMarketChannel({mode:'production',env:{}});
+  assert.equal(packaged.origin,null);
+  await buildMarketSite({env:{OPENDESK_MARKET_BUILD_MODE:'production',
+    OPENDESK_MARKET_SITE_ORIGIN:publicOrigin,OPENDESK_MARKET_SITE_OUTPUT:site}});
+  const {root}=await fixture(t,{packaged,mode:'production',matches:null,host:'"INSTALL_BUNDLED_APP"',
+    contentScripts:[{...relayRegistration,matches:['http://*/*','https://*/*']}],relay:relayCode});
+  const {downloads}=JSON.parse(await readFile(join(site,'catalog.json'),'utf8'));
+  const release=downloads.find(row=>row.marketId===subject.marketId&&row.version===subject.version);
+  const packagePath='official-tools/markdown-workbench/markdown-workbench.opendesk-tool.json';
+  await writeFile(join(root,'official-tools/catalog.json'),JSON.stringify({apps:[{
+    ...release,id:subject.marketId,packagePath}]}));
+  await writeFile(join(root,packagePath),await readFile(join(site,release.packagePath)));
+  const readSite=pathname=>readFile(join(site,pathname,pathname.endsWith('/')?'index.html':''),'utf8');
+  const website=JSON.parse(await readSite('/channel.json'));
+  assert.equal(website.origin,publicOrigin);
+  assert.ok((await readSite(route)).includes('rel="canonical" href="'+publicOrigin+route+'"'));
+  assert.ok((await readSite('/sitemap.xml')).includes('<loc>'+publicOrigin+route+'</loc>'));
+  const entry=publicOrigin+route+'?install=1';
+  const fetcher=async url=>{
+    assert.equal(url.origin,publicOrigin);
+    return new Response(await readSite(url.pathname));
+  };
+  assert.equal((await verifyMarketEntry({entry,root,mode:'production',fetcher})).action,'quick-install');
+  const staleOrigin=async url=>url.pathname==='/channel.json'?Response.json({...website,origin}):fetcher(url);
+  await assert.rejects(verifyMarketEntry({entry,root,mode:'production',fetcher:staleOrigin}),/mismatched protocol, Origin/);
+  await assert.rejects(verifyMarketEntry({entry:entry.replace('https:','http:'),root,mode:'production',fetcher}),/must use HTTPS/);
 });
 
 test('production fixed-ID LAN delivery requires a real isolated document-start HTTP discovery relay',async t=>{

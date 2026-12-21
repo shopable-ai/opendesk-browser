@@ -198,16 +198,25 @@ Node 测试、构建成功或 ZIP 校验通过，都不能替代真实 Chrome �
 
 ### 网页安装入口交付
 
-用实际访问地址和本次 Chrome 扩展的解包目录运行检查。标准生产站点与生产扩展使用 `production`，本地开发站点与开发扩展使用 `development`。43136 使用生产模式。 [网页直装说明](../../product/app-market-web-install.zh-CN.md)
+公开发布目标是独立网络上的用户能够通过正式 HTTPS 固定链接和 GrayDove Standard 完成安装。登记站点地址、经过实际安装测试的候选，以及 EGO `prod` 从原商品 `nclbdhaenlgemeljnnieohoaneebplod` 实际加载的扩展。2.0.14 曾出现同版本的候选启用、商店包关闭的差异。送审前在商店后台确认可用的新版本号。 [网页直装说明](../../product/app-market-web-install.zh-CN.md)
 
 ```bash
 npm run verify:market-entry -- "$market_mode" "$fixed_release_url" "$extension_dir"
 ```
 
+- **正式 ZIP 交付前**，对计划送审的同一归档运行以下原生门禁。测试从该归档解包，检查 `production`、`enabled: true`、`runtime-v1`，再对读实际市场入口与包内的发现 relay、快装处理器及固定发行。保存 `market-lan-quick.json` 和截图，核对报告中 `passed` 为 `true`，且 `standardZip.sha256`、版本与 `cws-release.json` 一致。CI 对当次最终生产 ZIP 执行同一门禁。
+- **有接收端**时，从全新隔离资料直接打开 `?install=1`。页面应显示「安装完成」，点击网页的「在侧边栏打开」前确认侧栏关闭，点击后核对真实 `SIDE_PANEL` 和 Markdown 工作台 1.0.8。输入 Markdown 并确认预览。刷新固定链接应显示「应用已安装」，安装记录、发行摘要、唯一成功事务和草稿保持一致。
+- **无接收端**时，从另一个全新隔离资料打开同一链接。页面应显示 `E_NO_RECEIVER` 和当前资料未连接 GrayDove 的说明，提供固定发行下载、手动导入帮助和「重新连接并重试」。
+- **公开更新后**，在 EGO `prod` 读回原商店商品 ID、已启用状态、实际安装路径和网页通道文件，使用该目录对读正式 HTTPS 固定入口。确认 DOM 的唯一 `opendesk-id` 来自该商店 ID，页面成功回执与原生侧栏显示的 1.0.8 一致。有旧安装时保留原数据并复查「应用已安装」路径。记录实际通道和页面回执。
 - 普通固定版本详情应通过「review」检查，并在配套浏览器中点「安装到浏览器」，确认直接打开原生审阅。
-- 交付打开后自动安装的链接时，使用完整的「?install=1」地址。检查输出应为「quick-install」，再用空白验收资料打开链接并读回安装结果。
+- 快装地址检查输出应为 `quick-install`。公开上线验收使用正式 HTTPS 地址，在独立网络上运行同一 ZIP 的原生门禁。局域网回归使用 [Markdown 工作台 1.0.8 自动安装](http://192.168.28.244:43136/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1)。
 - 替换市场服务后，核对原网址返回新快照，确认旧启动项已退役。如果需要跨设备验收，从另一台可达设备复查固定入口。
 - 记录通过的地址、模式、扩展实际 ID、版本与验收结果。固定 ID 通道必须匹配配置。动态发现通道应在两个解压路径与独立空白资料中验证不同 ID 均能安装、打开应用，并验证多个副本同时启用时不会自动安装。核对网页脚本与当前源码一致，下载的 ZIP 与已验收字节一致。
+
+```bash
+fixed_release_url="${public_https_origin}/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1"
+CHROME_BIN="$chrome_for_testing" node tests/framework/market-lan-quick-native.mjs "$out/opendesk-browser-production.zip" "$fixed_release_url" "$out/market-quick-install" --standard-zip
+```
 
 ## 6. Chrome Web Store 后台
 

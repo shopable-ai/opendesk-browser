@@ -1,20 +1,25 @@
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
+import {parseArgs} from 'node:util';
 import {buildMarketSite,MARKET_HEADERS} from './build-market-site.mjs';
 import {marketOrigin,resolveMarketChannel} from './market-channel.mjs';
 import {createMarketIndexResponder,readMarketSnapshotFile,MARKET_INDEX_FILE} from './market-index-response.mjs';
-const args=process.argv.slice(2);
-if(args.length&&(args.length!==2||args[0]!=='--snapshot'||!args[1]))
-  throw Error('Usage: node scripts/serve-market-site.mjs [--snapshot <production site directory>]');
-const snapshot=args.length?resolve(args[1]):null;
+import {isDevelopmentMarketOrigin} from '../src/marketplace/lan-origin.js';
+const {values}=parseArgs({options:{snapshot:{type:'string'},listen:{type:'string'}}});
+if(values.snapshot===''||values.listen===''||(values.listen&&!values.snapshot))
+  throw Error('Usage: node scripts/serve-market-site.mjs [--snapshot <production site directory> [--listen <local HTTP origin>]]');
+const snapshot=values.snapshot?resolve(values.snapshot):null;
 const channel=snapshot
   ?JSON.parse(await readFile(resolve(snapshot,'channel.json'),'utf8'))
   :resolveMarketChannel({mode:'development'});
 if(snapshot&&(channel.mode!=='production'||channel.discovery!=='runtime-v1'||channel.enabled!==true))
   throw Error('The snapshot must be a production market with runtime discovery');
-const url=new URL(marketOrigin(channel.origin,channel.mode));
-if(url.protocol!=='http:'||!url.port)throw Error('The local market server requires an HTTP origin with an explicit port');
+const configuredOrigin=channel.origin===null?null:new URL(marketOrigin(channel.origin,channel.mode));
+let listener=values.listen?new URL(values.listen):configuredOrigin;
+if(!values.listen&&!isDevelopmentMarketOrigin(listener))
+  listener=new URL(resolveMarketChannel({mode:'development',env:{}}).origin);
+if(!isDevelopmentMarketOrigin(listener))throw Error('Use a loopback or private network HTTP address for --listen');
 let output=snapshot;
 const updatePublicKeys=process.env.OPENDESK_MARKET_UPDATE_KEYS_FILE?
   JSON.parse(await readMarketSnapshotFile(process.env.OPENDESK_MARKET_UPDATE_KEYS_FILE,{limit:65536})):{};
@@ -26,11 +31,12 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const server=createServer(async(req,res)=>{
   try{
     const headers=new Headers();for(const [name,value] of Object.entries(req.headers))if(value!==undefined)headers.set(name,Array.isArray(value)?value.join(', '):value);
-    const index=await indexResponse(new Request(new URL(req.url,channel.origin),{method:req.method,headers}));
+    const requestUrl=new URL(req.url,listener.origin);
+    const index=await indexResponse(new Request(requestUrl,{method:req.method,headers}));
     if(index){res.writeHead(index.status,Object.fromEntries(index.headers));res.end(req.method==='HEAD'?undefined:Buffer.from(await index.arrayBuffer()));return;}
     if(!output){res.writeHead(503,MARKET_HEADERS);res.end('正在构建市场');return;}
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,MARKET_HEADERS);res.end();return;}
-    const path=decodeURIComponent(new URL(req.url,channel.origin).pathname),candidate=resolve(output,'.'+path);
+    const path=decodeURIComponent(requestUrl.pathname),candidate=resolve(output,'.'+path);
     if(!candidate.startsWith(output+'/')&&candidate!==output)throw Error('Invalid path');
     let file=candidate,code=200;
     try{if((await stat(file)).isDirectory())file=resolve(file,'index.html');await stat(file);}
@@ -40,10 +46,11 @@ const server=createServer(async(req,res)=>{
   }catch{res.writeHead(400,MARKET_HEADERS);res.end('请求地址无效');}
 });
 // Binding is the port-ownership check. EADDRINUSE never kills another process.
-await new Promise((ok,fail)=>{server.once('error',fail);server.listen(Number(url.port),url.hostname,ok);});
+const bindHost=listener.hostname.startsWith('[')?listener.hostname.slice(1,-1):listener.hostname;
+await new Promise((ok,fail)=>{server.once('error',fail);server.listen(Number(listener.port||80),bindHost,ok);});
 try{
   if(snapshot){
-    console.log(JSON.stringify({output,mode:channel.mode,url:channel.origin}));
+    console.log(JSON.stringify({output,mode:channel.mode,url:listener.origin}));
   }else{
     const built=await buildMarketSite({env:{...process.env,OPENDESK_MARKET_BUILD_MODE:'development'},
       projects:JSON.parse(process.env.OPENDESK_MARKET_PROJECTS||'[]')});

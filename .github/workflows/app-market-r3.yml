@@ -6,6 +6,8 @@ on:
       - 'src/marketplace/**'
       - 'src/market-site/**'
       - 'src/entrypoints/market-host.js'
+      - 'src/entrypoints/page-relay.js'
+      - 'src/platform/web-intent/**'
       - 'src/ui/sidebar-tools/**'
       - 'src/ui/sidebar-tools.js'
       - 'src/ui/tool.html'
@@ -27,6 +29,10 @@ on:
       - 'scripts/build-workspace-style.mjs'
       - 'scripts/prepare-public.mjs'
       - 'scripts/verify-package.mjs'
+      - 'scripts/verify-market-entry.mjs'
+      - 'scripts/pack.mjs'
+      - 'scripts/pack-archive.mjs'
+      - 'scripts/zip-package.py'
       - 'scripts/build-contract.mjs'
       - 'scripts/build-market-site.mjs'
       - 'scripts/market-channel.mjs'
@@ -34,9 +40,14 @@ on:
       - 'scripts/snapshot-market-release.mjs'
       - 'scripts/serve-market-site.mjs'
       - 'wxt.config.mjs'
+      - 'manifest.json'
       - 'package.json'
       - 'tests/environment/app-market-r3.test.mjs'
       - 'tests/environment/app-market-r5.test.mjs'
+      - 'tests/environment/market-entry-verification.test.mjs'
+      - 'tests/environment/market-production-channel.test.mjs'
+      - 'tests/framework/market-lan-quick-native.mjs'
+      - 'tests/framework/helpers/verified-side-panel-native.mjs'
       # Shared Developer/Standard package closure and capacity regression tests.
       - 'tests/environment/browser-editions-r245.test.mjs'
       - 'tests/environment/fixed-entries-audit.test.mjs'
@@ -155,7 +166,7 @@ jobs:
         run: npm run pretest
       - name: Validate fixed releases, provenance isolation and migrations
         run: |
-          node --test tests/environment/sidebar-storage-unlimited.test.mjs tests/environment/app-market-r3.test.mjs tests/environment/app-market-batch-r3.test.mjs tests/environment/official-tools-catalog-r45.test.mjs tests/environment/sidebar-default-preinstall-r48.test.mjs tests/environment/sidebar-tools-host.test.mjs tests/environment/dev-service.test.mjs
+          node --test tests/environment/sidebar-storage-unlimited.test.mjs tests/environment/app-market-r3.test.mjs tests/environment/app-market-batch-r3.test.mjs tests/environment/official-tools-catalog-r45.test.mjs tests/environment/sidebar-default-preinstall-r48.test.mjs tests/environment/sidebar-tools-host.test.mjs tests/environment/dev-service.test.mjs tests/environment/market-entry-verification.test.mjs tests/environment/market-production-channel.test.mjs
           npm run check
       - name: Build and validate genuine production and development extensions
         run: |
@@ -190,6 +201,31 @@ jobs:
           OPENDESK_NATIVE_MARKET_R61_NO_DECLARATION_ONLY: '1'
           OPENDESK_NATIVE_ARTIFACT_DIR: artifacts/app-market-r3/no-market-declaration
         run: xvfb-run -a node --test --test-reporter=tap tests/framework/app-market-r3-native.test.mjs
+      - name: Verify local and LAN installs from one site snapshot and Standard ZIP
+        env:
+          CHROME_BIN: ${{ steps.cft.outputs.chrome-path }}
+        run: |
+          set -euo pipefail
+          archive=artifacts/opendesk-browser-production.zip
+          evidence=artifacts/app-market-r3/production-quick-install
+          mkdir -p "$evidence"
+          sudo ip addr add 192.168.28.244/32 dev lo
+          loopback=http://127.0.0.1:43267
+          lan=http://192.168.28.244:43268
+          node scripts/serve-market-site.mjs --snapshot dist/app-market-public --listen "$loopback" > "$evidence/loopback.log" 2>&1 &
+          loopback_pid=$!
+          node scripts/serve-market-site.mjs --snapshot dist/app-market-public --listen "$lan" > "$evidence/lan.log" 2>&1 &
+          lan_pid=$!
+          trap 'kill "$loopback_pid" "$lan_pid" 2>/dev/null || true; sudo ip addr del 192.168.28.244/32 dev lo' EXIT
+          verify_market() {
+            local label="$1" market="$2"
+            curl --noproxy '*' --fail --silent --show-error --retry 5 --retry-connrefused "$market/channel.json"
+            local url="$market/apps/opendesk/markdown-workbench/versions/1.0.8/?install=1"
+            xvfb-run -a node tests/framework/market-lan-quick-native.mjs "$archive" "$url" "$evidence/$label" --standard-zip
+            node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const [ui, pack] = process.argv.slice(1).map(file => JSON.parse(readFileSync(file))); assert.equal(ui.passed, true); assert.equal(ui.standardZip.sha256, pack.zipSha256);' "$evidence/$label/market-lan-quick.json" docs/framework/evidence/wxt/packages/pack-production.json
+          }
+          verify_market loopback "$loopback"
+          verify_market lan "$lan"
       - name: Full environment regressions against both actual builds
         run: npm test
       - name: Preserve reviewable receipts and genuine browser screenshots
@@ -204,3 +240,4 @@ jobs:
             dist/production/official-tools/
             docs/framework/evidence/wxt/builds/build-production.json
             docs/framework/evidence/wxt/builds/build-development.json
+            docs/framework/evidence/wxt/packages/pack-production.json

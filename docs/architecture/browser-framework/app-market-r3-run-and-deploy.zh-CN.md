@@ -14,16 +14,29 @@ python3 -m http.server 43131 --bind 127.0.0.1 --directory prototypes/marketplace
 
 浏览 http://127.0.0.1:43131/app-market-r2.html 只能评审演示原型，不验证真实 Chrome 安装、权限或站点运行。
 
-## 公网静态站（展示和分享）
+## 公网静态站和网页安装
 
 npm run build:market-site
 python3 -m http.server 43132 --bind 127.0.0.1 --directory dist/app-market-public
 
 可访问 /、/apps/opendesk/reading-toc/、/apps/opendesk/reading-toc/versions/1.0.2/、/install/opendesk/reading-toc/versions/1.0.2/、/collections/reading-kit/revisions/1/ 等路径。每个目录独立拥有 index.html，支持 HTTPS CDN/静态站直接访问与刷新，网站不需要常驻本地服务器。
 
-域名确定后，在生产网站构建中使用 `OPENDESK_MARKET_BUILD_MODE=production OPENDESK_MARKET_SITE_ORIGIN=https://<正式域名> npm run build:market-site`，将产生 canonical/OG URL 与 sitemap。此变量只属于展示部署配置，不会自动修改扩展 manifest、开放信任 Origin 或创建已上线链接。已启用的正式安装 Origin 必须与它完全一致。域名、证书与正式 Chrome Web Store 地址尚未提供，不能编造。
+构建公开站点时执行 `OPENDESK_MARKET_BUILD_MODE=production OPENDESK_MARKET_SITE_ORIGIN="$public_https_origin" npm run build:market-site`。站点通道、canonical、OG URL 和 sitemap 都使用该部署地址。部署后，用 `npm run verify:market-entry -- production "$fixed_release_url" "$extension_dir"` 对读实际 HTTPS 页面和候选 ZIP 的解包目录。
 
-上述为 R3 展示阶段。R5 已把网站模板、CSS 和客户端拆入 `src/market-site/`，详情和套装主按钮经有限外部消息打开扩展可信审阅；安装仍需在该页确认。默认网站构建是 `http://127.0.0.1:43132` 开发通道，须加载同配置的 `dist/development`；生产渠道未配置时不添加 externally_connectable。生产网站用 `OPENDESK_MARKET_BUILD_MODE=production npm run build:market-site`；仅设置展示 Origin 不会开放信任。完整启动、配置、安全头和证据说明见 [R5 网站架构](app-market-website-r5.zh-CN.md) 与 [R5 工作流](../../framework/workstreams/app-market-r5.md)。
+### GrayDove 商店链接
+
+默认地址在 `src/market-site/extension-stores.json`。构建时可用 `OPENDESK_MARKET_CHROME_STORE_URL` 和 `OPENDESK_MARKET_EDGE_STORE_URL` 分别覆盖。未设置或留空时使用对应默认值。链接须指向对应官方商店的 HTTPS 扩展详情页，可以携带 `hl`、`gl` 等查询参数。
+
+若使用环境文件，可以创建 `market.env`，按需填写一项或两项。
+
+```dotenv
+OPENDESK_MARKET_CHROME_STORE_URL="https://chromewebstore.google.com/detail/graydove/nclbdhaenlgemeljnnieohoaneebplod?hl=en"
+OPENDESK_MARKET_EDGE_STORE_URL="https://microsoftedge.microsoft.com/addons/detail/graydove/lpgmanacgbblpmapdlbefkbbphblahpl?hl=en-US&gl=US"
+```
+
+在仓库根目录执行 `node --env-file=./market.env scripts/build-market-site.mjs`。已导出的环境变量优先于同名文件设置。构建会将结果写入各页面的 HTML，Python 静态文件服务器或 CDN 只需提供生成目录。更换地址后重新构建并部署完整输出目录。
+
+网站模板、CSS 和客户端位于 `src/market-site/`。开发通道默认使用 `http://127.0.0.1:43132` 和 `dist/development`。标准生产扩展通过 `runtime-v1` 在当前网页发现接收端，按应用、固定版本、发行摘要和权限决定走快装或扩展内审阅。局域网 HTTP 入口用于预览和回归。 [网页直装说明](../../product/app-market-web-install.zh-CN.md)
 
 本任务不抢占 Mac Chrome Profile/固定端口/原生设备。新候选需定向验收正常和坏包、重复/版本差异、更新数据、卸载/权限撤销、批量部分失败、丢回执恢复，并记录 source SHA、packageHash、Chrome 版本/ID。
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inspectUserScriptsAccess, userScriptsSettingsURL} from '../../src/ui/user-scripts-access.js';
+import {inspectUserScriptsAccess, userScriptsSettingsURL, openUserScriptsSettings} from '../../src/ui/user-scripts-access.js';
 const runtime={getManifest:()=>({permissions:['userScripts']})};
 
 test('read-only User Scripts probe distinguishes missing, disabled and available native APIs', async () => {
@@ -24,6 +24,22 @@ test('extension-settings URL accepts only a genuine Chrome extension identifier'
   for (const id of ['abc', 'x'.repeat(32), '../bad', 'a'.repeat(32)+'&x=1'])
     assert.equal(userScriptsSettingsURL({runtime:{id}}), null);
   assert.equal(userScriptsSettingsURL({}), null);
+});
+
+test('settings opens its own details in the requested window and preserves native failures', async () => {
+  const calls=[],tab={id:7};
+  const api={runtime:{id:'a'.repeat(32)},tabs:{create:async options=>{calls.push(options);return tab;}}};
+  assert.equal(await openUserScriptsSettings(api),tab);
+  assert.equal(await openUserScriptsSettings(api,{windowId:3}),tab);
+  assert.deepEqual(calls,[{url:'chrome://extensions/?id='+api.runtime.id},
+    {url:'chrome://extensions/?id='+api.runtime.id,windowId:3}]);
+  api.runtime.id='invalid';
+  await assert.rejects(openUserScriptsSettings(api),{code:'E_EXTENSION_ID'});
+  assert.equal(calls.length,2,'invalid identities never open a tab');
+  api.runtime.id='b'.repeat(32);
+  const failure=new Error('window was closed');
+  api.tabs.create=async()=>{throw failure;};
+  await assert.rejects(openUserScriptsSettings(api),error=>error===failure);
 });
 
 test('Chrome retained namespace after user-scripts revocation remains unavailable', async () => {

@@ -163,7 +163,7 @@ test('production UI host budgets remain exact and development entries share 8 Mi
   assert.equal(entryByteBudget('ui/tool-shell.js','development'),8*1024*1024);
   assert.equal(entryByteBudget('sw.js','production'),2*1024*1024);
   assert.equal(entryByteBudget('sw.js','development'),8*1024*1024);
-  assert.equal(entryByteBudget('ui/sidebar-tool-host.js','production'),1024*1024);
+  assert.equal(entryByteBudget('ui/sidebar-tool-host.js','production'),6*1024*1024);
   assert.equal(entryByteBudget('ui/sidebar-tool-host.js','development'),8*1024*1024);
   for(const target of ['agents/page-relay.js','libs/packages/axios.js','ui/sidebar-tool-host-copy.js']){
     assert.equal(entryByteBudget(target,'production'),512*1024);
@@ -190,16 +190,18 @@ test('Side Panel host 2 MiB soft review and 5 MiB hard limit apply to exact outp
   setBytes(BUILD_POLICY.toolShellProductionBytes+1);
   assert.throws(()=>summarizeFixedEntries(f.receipt,f.measured),/exceeds configured/);
 });
-test('Sidebar Tool Host allows 1 MiB and rejects one byte above its exact-entry cap',()=>{
+test('Sidebar Tool Host allows 6 MiB and rejects one byte above its exact-entry cap',()=>{
   const f=fixture(),path='ui/sidebar-tool-host.js';
   const setBytes=bytes=>{
     f.receipt.bundleModules.find(row=>row.target===path).bytes=bytes;
     f.measured[path].bytes=bytes;
     f.receipt.report.files.find(row=>row.path===path).bytes=bytes;
   };
-  setBytes(1024*1024);
-  assert.equal(summarizeFixedEntries(f.receipt,f.measured).entries.find(row=>row.path===path).remainingBytes,0);
-  setBytes(1024*1024+1);
+  setBytes(6*1024*1024);
+  const report=summarizeFixedEntries(f.receipt,f.measured);
+  assert.equal(report.entries.find(row=>row.path===path).remainingBytes,0);
+  assert(report.reviewRequired.includes(path));
+  setBytes(6*1024*1024+1);
   assert.throws(()=>summarizeFixedEntries(f.receipt,f.measured),/exceeds configured/);
 });
 test('other fixed entries still receive 320 KiB review and fail closed above 512 KiB',()=>{

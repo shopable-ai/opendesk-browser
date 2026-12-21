@@ -8,6 +8,7 @@ import {createOfficialToolResources,officialToolInputs} from './build-official-t
 import {createSidebarToolPackage,encodeSidebarToolPackage} from './build-sidebar-tool.mjs';
 import {officialPackagePath,validateOfficialReleaseCatalog,OFFICIAL_RELEASE_SCHEMA,OFFICIAL_SOURCE_REPOSITORY} from '../src/sidebar-tools/official-catalog.js';
 import {isPortableSidebarPackage} from '../src/sidebar-tools/recovery/eligibility.js';
+import {usesFixedSendQueue} from '../src/scripting/user-scripts/fixed-send-queue.js';
 import {validateSidebarToolPackage} from '../src/ui/sidebar-tools/package.js';
 import {compareToolVersions} from '../src/ui/sidebar-tools/installation.js';
 import {resolveMarketChannel,marketOrigin} from './market-channel.mjs';
@@ -34,7 +35,7 @@ async function inputIdentity(){
   for(const dir of ['src/market-site','official-tools/releases'])paths.push(...(await filesAt(dir)).map(p=>dir+'/'+p));
   paths.push('src/ui/design-tokens.css','src/marketplace/catalog.js','src/marketplace/channel-config.json',
     'src/marketplace/lan-origin.js','src/marketplace/intent.js','src/ui/sidebar-tools/package.js',
-    'src/sidebar-tools/recovery/eligibility.js',
+    'src/sidebar-tools/recovery/eligibility.js','src/scripting/user-scripts/fixed-send-queue.js',
     'scripts/build-market-site.mjs','scripts/market-index-response.mjs','src/marketplace/update-index.js',
     'scripts/build-sidebar-tool.mjs','scripts/market-channel.mjs','scripts/market-release-snapshots.mjs','scripts/build-official-tools.mjs','package-lock.json');
   return Promise.all([...new Set(paths)].sort().map(async path=>{const bytes=await readFile(path);return {path,bytes:bytes.length,sha256:hash(bytes)};}));
@@ -174,23 +175,45 @@ async function projectPackages(projects){
   }
   return result;
 }
+function storeUrl(value, origin, detailPath, label){
+  const url=URL.parse(value);
+  if(!url||url.origin!==origin||url.username||url.password||!detailPath.test(url.pathname))
+    throw Error(label+' must be an HTTPS extension detail URL on '+origin);
+  return url.href;
+}
+
+async function marketExtensionStoreUrls(env){
+  const configPath='src/market-site/extension-stores.json';
+  const defaults=JSON.parse(await readFile(configPath,'utf8'));
+  const chrome=env.OPENDESK_MARKET_CHROME_STORE_URL?.trim();
+  const edge=env.OPENDESK_MARKET_EDGE_STORE_URL?.trim();
+  return {
+    chrome:storeUrl(chrome||defaults.chrome,'https://chromewebstore.google.com',/^\/detail\/(?:[^/]+\/)?[a-p]{32}\/?$/,
+      chrome?'OPENDESK_MARKET_CHROME_STORE_URL':configPath+' (chrome)'),
+    edge:storeUrl(edge||defaults.edge,'https://microsoftedge.microsoft.com',/^\/addons\/detail\/(?:[^/]+\/)?[a-p]{32}\/?$/,
+      edge?'OPENDESK_MARKET_EDGE_STORE_URL':configPath+' (edge)')
+  };
+}
+
 export async function buildMarketSite({env=process.env,projects=[],signedUpdateIndex=null,updatePublicKeys=null,now=Date.now}={}){
   if(env.OPENDESK_MARKET_LAN_EXTENSION_ZIP)
     throw Error('OPENDESK_MARKET_LAN_EXTENSION_ZIP is retired; use standard GrayDove with runtime discovery');
   const mode=env.OPENDESK_MARKET_BUILD_MODE||'development';
-  const channel=resolveMarketChannel({mode,env});
+  const configuredChannel=resolveMarketChannel({mode,env});
   const alternateDevOrigin=mode==='development'&&env.OPENDESK_MARKET_DEV_FALLBACK_ORIGIN?
     marketOrigin(env.OPENDESK_MARKET_DEV_FALLBACK_ORIGIN,mode):null;
-  if(alternateDevOrigin&&marketOrigin(channel.origin,mode)===alternateDevOrigin)
+  if(alternateDevOrigin&&configuredChannel.origin===alternateDevOrigin)
     throw Error('Alternate development market must use a different loopback origin');
   const metadataOrigin=env.OPENDESK_MARKET_SITE_ORIGIN?marketOrigin(env.OPENDESK_MARKET_SITE_ORIGIN,'production'):null;
-  if(mode==='development'&&metadataOrigin&&metadataOrigin!==channel.origin)
+  if(mode==='development'&&metadataOrigin&&metadataOrigin!==configuredChannel.origin)
     throw Error('Deployment metadata differs from the development market origin');
-  const origin=metadataOrigin||channel.origin;
+  const origin=metadataOrigin??configuredChannel.origin;
+  const channel={...configuredChannel,origin};
   const dest=resolve(env.OPENDESK_MARKET_SITE_OUTPUT||'dist/app-market-public'),repo=resolve('.');
   if(dest===repo||['src','scripts','official-tools','.git','dist/production','dist/development'].some(p=>dest===resolve(p)||dest.startsWith(resolve(p)+'/')))
     throw Error('Market output may not replace source or extension packages');
-  const before=await inputIdentity(),official=await createOfficialToolResources(),external=await projectPackages(projects);
+  const before=await inputIdentity(),storeUrls=await marketExtensionStoreUrls(env);
+  const official=await createOfficialToolResources(),external=await projectPackages(projects);
   if(external.some(({project})=>dest===project||dest.startsWith(project+'/')||project.startsWith(dest+'/')))
     throw Error('Market output may not replace or contain a project input');
   // Reuse the fixed-release conflict and metadata validator for every supplied
@@ -243,11 +266,13 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
       await write(row.path.slice('src/market-site/'.length),await readFile(row.path));
     await write('channel.json',JSON.stringify(channel,null,2)+'\n');
     const downloads=new Map(),quickSettingsByRelease=new Map(),quickInstallReleases=new Set();
+    const userScriptReleases=new Set();
     for(const row of archived.releases){
       if(!available(row))continue;
       const bytes=packages.get(releaseKey(row));
       if(bytes.length!==row.bytes||hash(bytes)!==row.sha256)throw Error('Market package identity mismatch: '+releaseKey(row));
       const tool=JSON.parse(bytes);
+      if(tool.pageModule&&!usesFixedSendQueue(tool.id,tool.pageModule))userScriptReleases.add(releaseKey(row));
       const bundled=bundledReleases.get(releaseKey(row));
       if(bundled&&bundled.toolId===row.toolId&&bundled.bytes===row.bytes&&bundled.sha256===row.sha256&&
         !bundled.remoteCommit&&isPortableSidebarPackage(tool)&&!tool.taskDelegations?.length)
@@ -271,19 +296,19 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
         .map(({id,version,withdrawn})=>({id,version,...(withdrawn?{state:'withdrawn'}:{})})),
       recommended:[...latest.values()].map(({id,version})=>({id,version})),collections:archived.collections},null,2)+'\n');
     for(const file of media)await write('media/'+file.filename,file.bytes);
-    await page('/','应用','发现 OpenDesk 应用，查看用途、运行位置与固定版本，在 OpenDesk 通用可信页确认安装。',home(current));
+    await page('/','应用','发现 OpenDesk 应用，查看用途、运行位置与固定版本，在 OpenDesk 通用可信页确认安装。',home(current,{storeUrls}));
     for(const app of releases){
       const live=current.find(row=>row.id===app.id);
       const release=downloads.get(releaseKey(app));
       const quickInstallAvailable=quickInstallReleases.has(releaseKey(app));
-      const options={current:live,release,quickInstallAvailable,
+      const options={current:live,release,quickInstallAvailable,storeUrls,requiresUserScripts:userScriptReleases.has(releaseKey(app)),
         quickSettings:quickSettingsByRelease.get(releaseKey(app)),
         media:media.find(row=>row.toolId===app.toolId&&row.version===app.version)||null};
       const subject={kind:'app',marketId:app.id,version:app.version};
       await page(appPath(app),app.title+' v'+app.version,app.description,appDetail(app,options),'apps',release?subject:null,true);
       if(app.version===live?.version)await page(appPath(app,false),app.title,app.summary,appDetail(app,options),'apps',subject);
       await page(installPath(subject),'安装 '+app.title+' v'+app.version,'在 OpenDesk 通用可信页审阅此固定应用版本。',
-        installPage(subject,app.title,{release,quickInstallAvailable,unavailable:!release,withdrawn:app.withdrawn}),'apps',release?subject:null);
+        installPage(subject,app.title,{release,quickInstallAvailable,storeUrls,unavailable:!release,withdrawn:app.withdrawn}),'apps',release?subject:null);
     }
     // A historically pinned collection can outlive available release evidence.
     // Preserve its share route as an explicit missing-evidence page, never invent
@@ -301,9 +326,9 @@ export async function buildMarketSite({env=process.env,projects=[],signedUpdateI
     await page('/collections/','官方套装','固定应用组合与不可变 revision。',collectionList(archived.collections,{apps:current}),'collections');
     const members=archived.releases.map(row=>({...row,withdrawn:withdrawn.has(releaseKey(row))}));
     for(const col of archived.collections){
-      await page(collectionPath(col),col.title+' · revision '+col.revision,col.description,collectionDetail(col,{releases:members,current:official.catalog.apps}),'collections');
+      await page(collectionPath(col),col.title+' · revision '+col.revision,col.description,collectionDetail(col,{releases:members,current:official.catalog.apps,storeUrls}),'collections');
     }
-    await page('/how-to-install/','安装帮助','连接 GrayDove，审阅安装或导入应用包。',helpPage(channel),'help');
+    await page('/how-to-install/','安装帮助','安装 GrayDove、开启「允许用户脚本」，了解如何从网页安装应用或手动导入应用包。',helpPage({storeUrls}),'help');
     await write('404.html',layout({title:'页面不存在',description:'请检查应用与固定版本地址。',body:'<section class="hero"><h1>找不到这个页面</h1><p class="lead">请检查链接。已有固定版本不会自动改为其他版本。</p><p><a href="/">返回应用市场</a></p></section>',path:'/404.html',channel,origin,clientRevision}));
     await write('_headers','/*\n'+Object.entries({...MARKET_HEADERS,...(mode==='production'?{'Strict-Transport-Security':'max-age=31536000'}:{})}).map(([key,value])=>'  '+key+': '+value).join('\n')+'\n'+
       '/api/market/v1/channels/stable/index\n  Content-Type: application/json; charset=utf-8\n  Cache-Control: public, max-age=0, must-revalidate\n');

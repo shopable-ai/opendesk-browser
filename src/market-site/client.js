@@ -11,6 +11,93 @@ const bridgeResponseEvent='opendesk.market.bridge.response.v1';
 const DISCOVERY_ABSENT_TIMEOUT_MS=500;
 const DISCOVERY_SETTLE_MS=50;
 const action=$('#open-review'),status=$('#handoff-state');
+const extensionStatus=$('#extension-connection'),extensionDownloads=$('#extension-downloads');
+let extensionStatusRevision=0;
+function extensionGuideMode(browser){
+  const ua=browser?.userAgent||'';
+  const hints=browser?.userAgentData;
+  const platform=hints?.platform||'';
+  if(hints?.mobile||/^(Android|iOS|iPadOS)$/i.test(platform)||
+    /Android|iPhone|iPad|iPod|Mobile|EdgA\/|EdgiOS\//i.test(ua)||
+    (/Macintosh/.test(ua)&&browser.maxTouchPoints>1))return 'mobile';
+  const windows=/^Windows$/i.test(platform)||/Windows NT/.test(ua);
+  const desktop=windows||/^(macOS|Linux|Chrome OS|Chromium OS|FreeBSD|OpenBSD|NetBSD)$/i.test(platform)||
+    /Macintosh|Linux|X11|CrOS|FreeBSD|OpenBSD|NetBSD/.test(ua);
+  if(!desktop)return 'unknown';
+  const brands=hints?.brands?.map(({brand})=>brand)||[];
+  if(brands.includes('Microsoft Edge')||/\bEdg\//.test(ua))return 'edge';
+  const derivative=browser.brave?.isBrave||
+    /\b(?:OPR|Opera|Vivaldi|YaBrowser|SamsungBrowser|Chromium|HeadlessChrome|Electron|Brave|Whale|Arc|UCBrowser|DuckDuckGo|Firefox)\//i.test(ua);
+  if(!derivative&&(brands.includes('Google Chrome')||
+    (!brands.length&&/\bChrome\/\d/.test(ua)&&/\bSafari\/\d/.test(ua))))return 'chrome';
+  return windows?'windows':'desktop';
+}
+const guideMode=extensionGuideMode(globalThis.navigator);
+const directStore=guideMode==='chrome'||guideMode==='edge';
+const guideBrowser={windows:'Microsoft Edge',desktop:'Google Chrome'}[guideMode];
+for(const guide of document.querySelectorAll('[data-extension-guide]')){
+  const steps=guide.querySelector('[data-extension-steps]');
+  const copy=guide.querySelector('[data-copy-market-url]');
+  const downloads=guide.querySelector('[data-browser-downloads]');
+  for(const link of guide.querySelectorAll('[data-extension-store]'))link.hidden=link.dataset.extensionStore!==guideMode;
+  if(directStore){
+    steps.textContent='安装并启用 GrayDove 后，回到此标签页刷新。';
+    continue;
+  }
+  const pageLabel=guide.dataset.appUrl?'应用页':'此页';
+  if(guideBrowser){
+    steps.textContent='请在 '+guideBrowser+' 中打开'+pageLabel+'。复制网址后粘贴到该浏览器的地址栏，再按提示安装 GrayDove。安装后返回并刷新。';
+  }else{
+    steps.textContent=(guideMode==='mobile'?'请在电脑上继续。':'请使用桌面版浏览器。')+
+      '复制网址，在桌面版 Chrome 或 Microsoft Edge 中打开'+pageLabel+'，安装 GrayDove 后返回并刷新。';
+  }
+  copy.hidden=false;
+  downloads.hidden=false;
+  if(guideMode==='windows')downloads.querySelector('summary').textContent='没有 Edge，或想使用 Chrome？';
+  if(guideMode==='desktop'){
+    downloads.querySelector('summary').textContent='还没有 Chrome？';
+    downloads.querySelector('[data-browser-download="edge"]').hidden=true;
+  }
+  const address=guide.querySelector('[data-market-url]');
+  const feedback=guide.querySelector('[data-copy-market-status]');
+  copy.addEventListener('click',async()=>{
+    const url=guide.dataset.appUrl?new URL(guide.dataset.appUrl,location.origin).href:location.href;
+    try{
+      await navigator.clipboard.writeText(url);
+      address.hidden=true;
+      feedback.textContent='网址已复制。';
+    }catch{
+      address.value=url;
+      address.hidden=false;
+      feedback.textContent='请手动复制下方完整网址。';
+      address.focus();
+      address.select();
+    }
+  });
+}
+function showExtensionConnection(state,message){
+  if(state==='connected'){
+    for(const guide of document.querySelectorAll('[data-card-extension-downloads]:not([hidden])'))guide.hidden=true;
+  }
+  if(!extensionStatus)return;
+  extensionStatusRevision++;
+  extensionStatus.dataset.state=state;
+  extensionStatus.textContent=message;
+  if(extensionDownloads)extensionDownloads.hidden=state!=='missing';
+}
+function showExtensionInstalled(){
+  showExtensionConnection('connected','GrayDove 已安装');
+}
+function showConnectionError(error,offerInstall){
+  if(error.code==='E_NO_RECEIVER'){
+    showExtensionConnection(offerInstall?'missing':'attention',offerInstall?
+      '未检测到 GrayDove 浏览器扩展':'请恢复原 GrayDove 连接');
+  }else if(error.code==='E_MULTIPLE_RECEIVERS'){
+    showExtensionConnection('attention','检测到多份 GrayDove，请只启用一份后刷新。');
+  }else if(isConnectionFailure(error)){
+    showExtensionConnection('attention','暂时无法确认 GrayDove 连接');
+  }
+}
 for(const retry of document.querySelectorAll('[data-connection-retry]')){
   retry.addEventListener('click',()=>location.reload());
 }
@@ -32,9 +119,7 @@ function newIntentId(){
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 function noReceiver(target){
-  let message='未连接到浏览器扩展。请从「安装帮助」打开 Chrome Web Store，在当前 Chrome 个人资料中安装、启用或更新 GrayDove，再次点击安装。';
-  if(target.discovery==='runtime-v1')message='当前窗口未连接到 OpenDesk Browser（GrayDove）浏览器扩展。请确认同一个人资料中已加载并启用扩展、允许访问本站后重试。';
-  else if(target.mode==='development')message='未连接到 OpenDesk Browser 浏览器扩展（开发版 dist/development）。请在加载并启用该扩展的 Chrome 个人资料中打开市场，再次点击安装。';
+  const message='当前窗口未连接到 OpenDesk Browser（GrayDove）浏览器扩展。';
   return Object.assign(problem('E_NO_RECEIVER',message),{extensionId:target.extensionId,discovery:target.discovery});
 }
 function send(message,target=channel){
@@ -48,6 +133,7 @@ function send(message,target=channel){
       settled=true;
       clearTimeout(timer);
       cleanupBridge?.();
+      if(fn===resolve&&message.action!=='PROBE')showExtensionInstalled();
       fn(value);
     };
     const validateResponse=response=>{
@@ -61,7 +147,7 @@ function send(message,target=channel){
         else settle(reject,problem('E_RESPONSE','无法核对链接操作的结果，请在 OpenDesk 中查看。'));
         return;
       }
-      const expected={PROBE:'CONNECTED',OPEN_INSTALL_REVIEW:'REVIEW_OPENED',
+      const expected={PROBE:'CONNECTED',OPEN_EXTENSION_SETTINGS:'SETTINGS_OPENED',OPEN_INSTALL_REVIEW:'REVIEW_OPENED',
         GET_INSTALL_STATUS:'INSTALL_STATUS',GET_APP_STATUS:'APP_STATUS'}[message.action];
       const panelRequired=message.action==='OPEN_INSTALL_REVIEW'&&message.subject.kind==='app'&&
         ['PANEL_REQUIRED','REVIEW_PENDING'].includes(response.status);
@@ -121,6 +207,8 @@ function send(message,target=channel){
       if(acknowledged)return;
       cleanupBridge();cleanupBridge=null;
     }
+    if(message.action==='OPEN_EXTENSION_SETTINGS')return settle(reject,
+      problem('E_SETTINGS_UNAVAILABLE','扩展当前无法从网页打开设置。'));
     if(!globalThis.chrome?.runtime?.sendMessage)return settle(reject,noReceiver(target));
     try{chrome.runtime.sendMessage(target.extensionId,message,response=>{
       const browserError=chrome.runtime.lastError;
@@ -147,49 +235,8 @@ function hasMarketMarker(){
   return $('meta[name="opendesk"]')?.content===protocol||
     window.document?.head?.querySelector?.('meta[name="opendesk"]')?.content===protocol;
 }
-function shortExtensionId(id){
-  return typeof id==='string'&&id.length>12?id.slice(0,6)+'…'+id.slice(-4):String(id||'');
-}
-function renderConnectionDiagnostics(details,{extensionId=null,state='idle',ids=marketReceiverIds(),discovery=channel?.discovery}={}){
-  if(!details)return;
-  const connection=details.querySelector?.('[data-handoff-connection]')||$('#handoff-connection');
-  const badge=details.querySelector?.('[data-handoff-badge]')||$('#handoff-badge');
-  if(!connection)return;
-  if(ids.size>1){
-    if(badge){badge.hidden=false;badge.className='badge badge-warn';badge.textContent='● 多扩展冲突 ('+ids.size+')';}
-    connection.hidden=false;
-    connection.textContent='连接来源：运行后 DOM '+receiverMeta+' 检测到多个冲突扩展 ID（'+[...ids].join('、')+'）。请在当前资料仅启用一份能连接此市场的扩展。';
-    details.hidden=false;
-    details.open=true;
-    return;
-  }
-  const activeId=extensionId||(ids.size===1?[...ids][0]:null);
-  if(activeId&&(discovery==='runtime-v1'||ids.has(activeId))){
-    if(badge){
-      badge.hidden=false;
-      badge.className='badge badge-good';
-      badge.textContent=(state==='connected'?'● 已连接 ':'● DOM 已识别 ')+shortExtensionId(activeId);
-    }
-    connection.hidden=false;
-    connection.textContent=(state==='connected'?'已动态连接扩展 ID：':'运行后 DOM 已发现扩展 ID：')+activeId+
-      ' · 连接来源：运行后 DOM '+receiverMeta;
-    details.hidden=false;
-    return;
-  }
-  if(state==='no-receiver'&&discovery==='runtime-v1'){
-    if(badge){badge.hidden=false;badge.className='badge badge-warn';badge.textContent='● 未检测到扩展';}
-    connection.hidden=false;
-    connection.textContent='连接来源：当前运行后 DOM 中未发现 '+receiverMeta+'。扩展 ID 由运行中的扩展提供。';
-    details.hidden=false;
-    details.open=true;
-    return;
-  }
-  if(badge){badge.hidden=true;badge.textContent='';}
-  connection.hidden=true;
-  connection.textContent='';
-}
 function multipleReceivers(){
-  return problem('E_MULTIPLE_RECEIVERS','检测到多份可连接此市场的 GrayDove。请在当前 Chrome 个人资料中只启用一份，然后刷新页面。');
+  return problem('E_MULTIPLE_RECEIVERS','检测到多份可连接此市场的 GrayDove。请在当前浏览器中只启用一份，然后刷新页面。');
 }
 function checkMarketReceiver(target,ids){
   if(ids.size>1||(ids.size===1&&!ids.has(target.extensionId)))throw multipleReceivers();
@@ -233,8 +280,8 @@ async function waitForMarketReceivers(){
 }
 async function probeMarketReceiver(target){
   try{
-    await send({protocol,action:'PROBE'},target);
-    return target;
+    const result=await send({protocol,action:'PROBE'},target);
+    return {...target,canOpenExtensionSettings:result.canOpenExtensionSettings===true};
   }catch(error){
     if(error.code==='E_NO_RECEIVER')return null;
     throw problem('E_PROBE','无法确认扩展连接，尚未发起新的安装。请核对扩展状态后刷新页面。');
@@ -263,8 +310,6 @@ async function discoverReceiver(config){
     if(extraDetected)throw multipleReceivers();
     if(!connected)throw noReceiver(config);
     checkMarketReceiver(connected,marketReceiverIds());
-    const details=handoffDetails(status)||$('#handoff-details');
-    renderConnectionDiagnostics(details,{extensionId:connected.extensionId,state:'connected',discovery:connected.discovery});
     return connected;
   }finally{probeObserver?.disconnect?.();}
 }
@@ -285,29 +330,88 @@ async function readConfiguration(){
   if(value.discovery!==undefined&&value.discovery!=='runtime-v1')throw problem('E_PROTOCOL','不支持此扩展发现协议。');
   return value;
 }
-async function configuration(refresh=false){
-  if(channel&&!refresh)return channel;
-  channel=undefined;
+async function resolveReceiver(){
   let value=await readConfiguration();
   if(value.discovery==='runtime-v1')value=await discoverReceiver(value);
   if(!/^[a-p]{32}$/.test(value.extensionId))throw problem('E_EXTENSION_ID','市场未配置有效的 OpenDesk Browser 浏览器扩展，请联系市场维护者。');
-  channel=value;return value;
+  return value;
 }
-function handoffDetails(target){
-  return target?.closest?.('.app-card')?.querySelector('[data-handoff-details]')||$('#handoff-details');
+async function configuration(refresh=false){
+  if(channel&&!refresh)return channel;
+  channel=undefined;
+  const value=await resolveReceiver();
+  if(value.discovery==='runtime-v1')showExtensionInstalled();
+  channel=value;
+  return value;
 }
+const settingsLink=$('[data-open-user-scripts-settings]');
+const settingsStatus=$('[data-user-scripts-settings-status]');
+const settingsAddress=$('[data-user-scripts-settings-address]');
+let settingsTarget,openingSettings=false;
+function renderSettingsTarget(target){
+  if(!settingsLink)return;
+  const url=target?'chrome://extensions/?id='+target.extensionId:null;
+  settingsTarget=target?.canOpenExtensionSettings&&target.discovery==='runtime-v1'?target:undefined;
+  settingsLink.hidden=!settingsTarget;
+  if(settingsTarget)settingsLink.href=url;
+  else settingsLink.removeAttribute('href');
+  settingsAddress.hidden=!url||Boolean(settingsTarget);
+  settingsAddress.querySelector('code').textContent=url||'';
+}
+async function checkExtensionConnection(){
+  if(!extensionStatus||!hasMarketMarker()||active||entries.some(entry=>entry.quickRetryBlocked||
+    entry.subject.marketId==='opendesk/ai-vip-share'))return;
+  showExtensionConnection('checking','正在检测 GrayDove…');
+  const revision=extensionStatusRevision;
+  try{
+    const target=await resolveReceiver();
+    if(target.discovery!=='runtime-v1'&&!await probeMarketReceiver(target))throw noReceiver(target);
+    if(revision===extensionStatusRevision)showExtensionInstalled();
+    renderSettingsTarget(target);
+    if(settingsStatus)settingsStatus.textContent=settingsTarget?'':'当前版本请通过地址栏打开扩展设置。';
+  }catch(error){
+    if(revision===extensionStatusRevision)showConnectionError(error,true);
+  }
+}
+settingsLink?.addEventListener('click',async event=>{
+  if(event.defaultPrevented)return;
+  event.preventDefault();
+  if(!settingsTarget||openingSettings)return;
+  openingSettings=true;
+  settingsStatus.textContent='正在打开扩展设置…';
+  const target=settingsTarget;
+  try{
+    await send({protocol,action:'OPEN_EXTENSION_SETTINGS'},target);
+    settingsStatus.textContent='已在新标签页打开，请在详情中找到「允许用户脚本」。';
+  }catch(error){
+    if(error.code==='E_MULTIPLE_RECEIVERS'||error.code==='E_NO_RECEIVER'){
+      renderSettingsTarget(null);
+      showConnectionError(error,true);
+      settingsStatus.textContent='';
+      return;
+    }
+    renderSettingsTarget({...target,canOpenExtensionSettings:false});
+    settingsStatus.textContent=error.code==='E_CONNECT_TIMEOUT'?'暂未收到结果，请先查看是否已经打开新标签页。':
+      '请通过地址栏打开扩展设置。';
+  }finally{openingSettings=false;}
+});
 function setPackageFallback(target,visible){
   const install=target?.closest?.('[data-app-install]');
   const download=install?.querySelector('[data-package-download]');
   if(!download)return false;
   const help=install.querySelector('[data-package-import-help]');
-  download.hidden=!visible;
-  if(help)help.hidden=!visible;
-  return visible;
+  if(download.dataset.directDownload===undefined)download.hidden=!visible;
+  const showHelp=visible&&!download.hidden;
+  if(help)help.hidden=!showHelp;
+  return showHelp;
 }
 function isConnectionFailure(error){
   return ['E_NO_RECEIVER','E_ORIGIN','E_CHANNEL','E_CHANNEL_DISABLED','E_PROTOCOL','E_EXTENSION_ID',
     'E_PROBE','E_PROBE_TIMEOUT','E_MULTIPLE_RECEIVERS'].includes(error.code);
+}
+function setCardExtensionDownloads(target,visible){
+  const downloads=target?.closest?.('.app-card, .member')?.querySelector('[data-card-extension-downloads]');
+  if(downloads)downloads.hidden=!visible;
 }
 function showError(error,target=status,{fallback=false}={}){
   const install=target?.closest?.('[data-app-install]');
@@ -321,19 +425,8 @@ function showError(error,target=status,{fallback=false}={}){
       (fallback&&setPackageFallback(target,true)?' 可下载此版本应用包并手动导入。':'');
     target.dataset.state='error';
   }
-  const details=handoffDetails(target);
-  if(details){
-    details.hidden=false;
-    const extensionId=error.extensionId||channel?.extensionId;
-    const code=details.querySelector?.('[data-handoff-code]')||$('#handoff-code');
-    if(code)code.textContent=(error.code||'E_CONNECT')+(extensionId&&channel?.discovery!=='runtime-v1'?' · 市场目标扩展 ID：'+extensionId:'');
-    renderConnectionDiagnostics(details,{
-      extensionId,
-      state:error.code==='E_NO_RECEIVER'?'no-receiver':extensionId?'connected':'idle',
-      discovery:error.discovery||channel?.discovery
-    });
-    if(offerRetry)details.open=false;
-  }
+  showConnectionError(error,fallback);
+  setCardExtensionDownloads(target,fallback&&error.code==='E_NO_RECEIVER');
 }
 // Each fixed subject owns a session intent. An uncertain attempt is queried,
 // including after refresh; only an explicit return button reopens that intent.
@@ -341,6 +434,8 @@ const reviewButtons=[...document.querySelectorAll('[data-open-review]')];
 if(action&&!reviewButtons.includes(action))reviewButtons.push(action);
 const entries=reviewButtons.map(button=>{
   const container=button.closest?.('[data-app-install]')||button.closest?.('.app-card')||button.parentElement;
+  const download=container?.querySelector('[data-package-download]');
+  if(download?.dataset.directDownload==='query')download.hidden=new URL(location.href).searchParams.get('download')!=='1';
   const entry={button,baseLabel:button.textContent,subject:JSON.parse(button.dataset.subject),
     localStatus:container?.querySelector('[data-handoff-state]')||status,
     returnButton:container?.querySelector('[data-return-review]'),
@@ -492,10 +587,10 @@ async function refreshCurrentVipState(){
     for(const entry of vip){
       const state=await send({protocol,action:'GET_APP_STATUS',subject:entry.subject},target);
       entry.baseLabel=state.currentInstallation==='installed'&&state.enabled===true?
-        (vipContinuation(entry)?'打开应用并继续领取':'打开已安装应用'):'安装到浏览器';
+        (vipContinuation(entry)?'打开应用并继续领取':'打开已安装应用'):(entry.button===action?'安装':'安装到浏览器');
       render(entry);
     }
-  }catch{/* A discovery page must remain browsable when no receiver is installed. */}
+  }catch(error){showConnectionError(error,true);}
 }
 async function perform(entry,operation){
   if(entry.busy)return;
@@ -503,10 +598,9 @@ async function perform(entry,operation){
   render(entry);
   if(entry.quickStatus)entry.quickStatus.hidden=true;
   setPackageFallback(entry.localStatus,false);
+  setCardExtensionDownloads(entry.localStatus,false);
   const recovery=entry.localStatus?.closest?.('[data-app-install]')?.querySelector('[data-connection-recovery]');
   if(recovery)recovery.hidden=true;
-  const details=handoffDetails(entry.localStatus);
-  if(details)details.hidden=true;
   let proposedIntent;
   for(const control of [entry.button,entry.returnButton])if(control)control.disabled=true;
   try{
@@ -612,20 +706,6 @@ for(const detailLink of document.querySelectorAll('[data-market-link]')){
     const finishQuickInstall=result=>{
       clearPending();
       checkQuickInstall.hidden=true;
-      const details=handoffDetails(operationStatus);
-      if(details){
-        if(linkChannel?.discovery==='runtime-v1'){
-          const code=details.querySelector?.('[data-handoff-code]')||$('#handoff-code');
-          if(code)code.textContent='';
-          renderConnectionDiagnostics(details,{
-            extensionId:linkChannel.extensionId,
-            state:'connected',
-            discovery:linkChannel.discovery
-          });
-        }else{
-          details.hidden=true;
-        }
-      }
       installedMessage=result.status==='ALREADY_INSTALLED'?'应用已安装。':'安装完成。';
       reportPresentation(result.presentation);
     };
@@ -755,12 +835,22 @@ globalThis.addEventListener?.('visibilitychange',()=>{if(!document.hidden){void 
 // checked receipt per 15 seconds, capped by the shared budget.
 globalThis.setInterval?.(()=>{if(entries.some(entry=>unresolved(entry)))void refreshStatuses();},3000);
 const search=$('#app-search'),clearSearch=$('#search-clear'),searchKbd=$('#search-kbd');
-const sortSelect=$('#app-sort'),cardsGrid=$('.cards'),cards=[...document.querySelectorAll('.app-card')];
+const catalog=$('#catalog'),sortSelect=$('#app-sort'),cardsGrid=$('.cards'),cards=[...document.querySelectorAll('.app-card')];
+const discovery=$('#market-discovery'),catalogHeading=$('#catalog-heading'),results=$('#search-results');
+const categoryButtons=[...document.querySelectorAll('[data-filter]')];
 let selected='全部',composing=false;
 function syncSearchChrome(){
   const hasValue=Boolean(search?.value);
   if(clearSearch)clearSearch.hidden=!hasValue;
   if(searchKbd)searchKbd.hidden=hasValue;
+}
+function showCatalog(){
+  catalog?.focus?.({preventScroll:true});
+  catalog?.scrollIntoView?.({block:'start'});
+}
+function selectCategory(category){
+  selected=category;
+  for(const button of categoryButtons)button.setAttribute('aria-pressed',String(button.dataset.filter===selected));
 }
 function sortCards(){
   if(!sortSelect||!cardsGrid||typeof cardsGrid.append!=='function')return;
@@ -774,47 +864,75 @@ function sortCards(){
   cardsGrid.append(...sorted);
 }
 function filter(){
-  const query=(search?.value||'').trim().toLocaleLowerCase('zh-CN');let count=0;
+  const phrase=(search?.value||'').trim(),query=phrase.toLocaleLowerCase('zh-CN');
+  const matches=new Map();let count=0,total=0;
   syncSearchChrome();
-  for(const card of cards){card.hidden=!(selected==='全部'||card.dataset.category===selected)||!card.dataset.search.includes(query);if(!card.hidden)count++;}
-  const summary=$('#search-results'),empty=$('#no-results');
-  if(summary)summary.textContent=count+' 个应用';
+  for(const card of cards){
+    const category=card.dataset.category,match=card.dataset.search.includes(query);
+    if(match){matches.set(category,(matches.get(category)||0)+1);total++;}
+    card.hidden=!match||(selected!=='全部'&&category!==selected);
+    if(!card.hidden)count++;
+  }
+  for(const button of categoryButtons){
+    const countLabel=button.querySelector('.filter-count');
+    const category=button.dataset.filter;
+    if(countLabel)countLabel.textContent=category==='全部'?total:(matches.get(category)||0);
+  }
+  if(catalogHeading)catalogHeading.textContent=query?'搜索结果':'扩展目录';
+  if(results)results.textContent=(selected==='全部'?'':selected+' · ')+count+' 个应用';
+  const empty=$('#no-results');
   if(empty)empty.hidden=count!==0;
+  if(discovery&&discovery.hidden!==Boolean(query)){
+    discovery.hidden=Boolean(query);
+    globalThis.scrollTo?.({top:0,behavior:'instant'});
+  }
+  if(globalThis.history?.replaceState&&typeof URLSearchParams==='function'){
+    const url=new URL(location.href);
+    if((url.searchParams.get('q')||'')!==phrase){
+      if(phrase)url.searchParams.set('q',phrase);
+      else url.searchParams.delete('q');
+      history.replaceState(history.state,'',url);
+    }
+  }
 }
-if(cards.length&&search&&typeof URLSearchParams==='function'&&location?.search){
+if(catalog&&search&&typeof URLSearchParams==='function'&&location?.search){
   const initialQuery=new URLSearchParams(location.search).get('q');
   if(initialQuery){search.value=initialQuery;filter();}
 }
 syncSearchChrome();
 search?.addEventListener('compositionstart',()=>{composing=true;});
-search?.addEventListener('compositionend',()=>{composing=false;if(cards.length)filter();else syncSearchChrome();});
-search?.addEventListener('input',()=>{if(!composing){if(cards.length)filter();else syncSearchChrome();}});
-search?.addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&!cards.length){
-    const q=(search.value||'').trim();
-    location?.assign?.(q?'/?q='+encodeURIComponent(q):'/');
+search?.addEventListener('compositionend',()=>{composing=false;if(catalog)filter();else syncSearchChrome();});
+search?.addEventListener('input',()=>{if(!composing){if(catalog)filter();else syncSearchChrome();}});
+$('#market-search')?.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(composing)return;
+  if(!catalog){
+    const query=(search?.value||'').trim();
+    location.assign(query?'/?q='+encodeURIComponent(query):'/');
+    return;
   }
+  filter();
+  showCatalog();
 });
 clearSearch?.addEventListener('click',()=>{
   if(search){search.value='';search.focus?.();}
-  if(cards.length)filter();else syncSearchChrome();
+  if(catalog)filter();else syncSearchChrome();
 });
 sortSelect?.addEventListener('change',sortCards);
-for(const button of document.querySelectorAll('[data-filter]'))button.addEventListener('click',()=>{
-  selected=button.dataset.filter;for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer===button));filter();
+for(const button of categoryButtons)button.addEventListener('click',()=>{
+  selectCategory(button.dataset.filter);
+  filter();
 });
 for(const trigger of document.querySelectorAll('[data-quick-filter]'))trigger.addEventListener('click',()=>{
   const target=trigger.dataset?.quickFilter;if(!target)return;
   if(search)search.value='';
-  selected=target;
-  for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer.dataset?.filter===target));
+  selectCategory(target);
   filter();
-  $('#catalog')?.scrollIntoView?.({behavior:'smooth',block:'start'});
+  showCatalog();
 });
 $('[data-reset-filters]')?.addEventListener('click',()=>{
   if(search)search.value='';
-  selected='全部';
-  for(const peer of document.querySelectorAll('[data-filter]'))peer.setAttribute?.('aria-pressed',String(peer.dataset?.filter==='全部'));
+  selectCategory('全部');
   if(sortSelect){sortSelect.value='recommended';sortCards();}
   filter();search?.focus?.();
 });
@@ -823,17 +941,21 @@ document.addEventListener?.('keydown',event=>{
   if(event.key==='/'&&!event.metaKey&&!event.ctrlKey&&!event.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(tag)&&search){
     event.preventDefault();search.focus?.();search.select?.();
   }else if(event.key==='Escape'&&document.activeElement===search&&search?.value){
-    search.value='';if(cards.length)filter();else syncSearchChrome();
+    if(composing||event.isComposing)return;
+    event.preventDefault();
+    search.value='';if(catalog)filter();else syncSearchChrome();
   }
 });
 const stageTabs=[...document.querySelectorAll('[data-stage-tab]')];
 const stagePanels=[...document.querySelectorAll('[data-stage-panel]')];
 if(stageTabs.length&&stagePanels.length){
+  const stageStatus=$('[data-stage-status]');
   let activeStage=0;
   const setStage=index=>{
     activeStage=((index%stagePanels.length)+stagePanels.length)%stagePanels.length;
     for(const panel of stagePanels)panel.hidden=Number(panel.dataset.stagePanel)!==activeStage;
     for(const tab of stageTabs)tab.setAttribute('aria-pressed',String(Number(tab.dataset.stageTab)===activeStage));
+    if(stageStatus)stageStatus.textContent=stageTabs[activeStage].textContent+'，'+(activeStage+1)+' / '+stagePanels.length;
   };
   for(const tab of stageTabs)tab.addEventListener('click',()=>setStage(Number(tab.dataset.stageTab)||0));
   $('[data-stage-prev]')?.addEventListener('click',()=>setStage(activeStage-1));
@@ -846,27 +968,6 @@ for(const button of tocButtons)button.addEventListener('click',()=>{
   for(const slide of tocSlides)slide.hidden=Number(slide.dataset.tocSlide)!==idx;
   for(const peer of tocButtons)peer.setAttribute('aria-pressed',String(peer===button));
 });
-const copyShaButton=$('[data-copy-sha]');
-copyShaButton?.addEventListener('click',async()=>{
-  const sha=copyShaButton.dataset?.copySha||copyShaButton.dataset?.sha;if(!sha)return;
-  try{await globalThis.navigator?.clipboard?.writeText?.(sha);copyShaButton.textContent='已复制 ✓';}
-  catch{copyShaButton.textContent='请手动复制';}
-  globalThis.setTimeout?.(()=>{copyShaButton.textContent='复制';},1800);
-});
-const passiveDetails=$('#handoff-details');
-if(passiveDetails&&hasMarketMarker()){
-  const syncPassiveConnection=()=>{
-    const ids=marketReceiverIds();
-    if(ids.size&&!passiveDetails.querySelector?.('[data-handoff-code]')?.textContent&&!$('#handoff-code')?.textContent){
-      renderConnectionDiagnostics(passiveDetails,{discovery:'runtime-v1'});
-    }
-  };
-  syncPassiveConnection();
-  const root=window.document?.head;
-  const Observer=window?.MutationObserver||globalThis.MutationObserver;
-  if(root&&typeof Observer==='function'){
-    try{new Observer(syncPassiveConnection).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['name','content']});}catch{}
-  }
-}
 void refreshStatuses();
 void refreshCurrentVipState();
+void checkExtensionConnection();

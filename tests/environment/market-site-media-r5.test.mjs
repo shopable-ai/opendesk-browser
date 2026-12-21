@@ -22,10 +22,15 @@ test('reviewed actual screenshots bind exact release bytes, dimensions and hones
     assert.equal(app.sha256,media.evidence.releaseSha256);
     assert.deepEqual({width:media.width,height:media.height},pngSize(media.bytes));
     const html=appDetail(app,{current:app,media});
+    assert.equal(html.match(/<h2 id="preview-heading">界面预览<\/h2>/g)?.length,1);
+    assert.match(html,/<details class="preview-demo"><summary>界面示意（非实机截图）<\/summary>/);
     assert(html.includes('width="'+media.width+'" height="'+media.height+'"'));
     assert(html.includes(media.caption));assert(html.includes('查看原图'));
     assert.equal(html.includes('受控示例内容'),false);
     assert.equal(html.includes('width="960" height="720"'),false);
+    const demo=appDetail(app,{current:app});
+    assert.match(demo,/<h2 id="preview-heading">界面预览<\/h2><span class="minor">界面示意（非实机截图）<\/span>/);
+    assert.doesNotMatch(demo,/<figure>|查看原图/);
   }
 });
 

@@ -5,10 +5,12 @@ import {loadReviewIntent,consumeReviewIntent,settleReviewIntent,cancelReviewInte
 import {claimMarketReview} from './panel.js';
 import {readMarketInstallStatus,marketExpectedIdentity} from './status.js';
 import {getInstalledSidebarTools,installReviewedSidebarTool,recoverMarketOperation,sameSidebarToolPackage,MARKET_OPERATIONS_STORE,
-  sidebarToolInstallChromePermissions} from '../ui/sidebar-tools/installation.js';
+  checkInstalledAppPage,sidebarToolInstallChromePermissions} from '../ui/sidebar-tools/installation.js';
 import {FOCUS_ID,FOCUS_CAPABILITY} from '../../projects/stay-focus/trusted/policy.js';
 import {probeStayFocusService} from '../../projects/stay-focus/trusted/tool-host.js';
 import {createChromePermissionConsent} from '../platform/chrome/permission-gate.js';
+import {inspectUserScriptsAccess,userScriptsSettingsURL} from '../ui/user-scripts-access.js';
+import {usesFixedSendQueue} from '../scripting/user-scripts/fixed-send-queue.js';
 
 // A fixed privileged service is a release prerequisite, not a sandbox right.
 export async function verifyMarketplaceToolRuntime({api,tool}){
@@ -22,7 +24,7 @@ export async function verifyMarketplaceToolRuntime({api,tool}){
 export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockManager=globalThis.navigator?.locks,
   onChange=()=>{},onClose=()=>{},assertOwner=()=>claimMarketReview(api,reviewId),
   assertCanInstall=()=>{},openInstalledApp=null,pageClient=null}={}){
-  let handoff,candidate,baseline,operation,status,closed=false;
+  let handoff,candidate,baseline,operation,status,pendingOwner,closed=false;
   const pageConsent=api.permissions?createChromePermissionConsent({api}):null;
   let model={title:'安装应用',phase:'loading',message:'正在核对本机安装交接…',summary:[],technical:[],actions:[],busy:false};
   let actions=new Map();
@@ -38,12 +40,49 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
     status=await readMarketInstallStatus(api,handoff);
   }
   const readOnly=()=>handoff.consumedAt!==null||handoff.recoveryOnly||Boolean(operation)||status.installation!=='review';
+  async function scriptStatus(){
+    const available=await inspectUserScriptsAccess(api,{confirmSwitch:true}).catch(()=>null);
+    return {state:available===true?'available':available===false?'off':'unknown'};
+  }
+  async function scriptAction(id){
+    const url=userScriptsSettingsURL(api);
+    if(id==='script-settings'){
+      try{
+        if(!url)throw Error();
+        await api.tabs.create({url});
+        publish({scripts:{...model.scripts,settingsFailed:false}});
+      }catch{publish({scripts:{...model.scripts,settingsFailed:true,settingsURL:url}});}
+      return;
+    }
+    const scripts=await scriptStatus();
+    if(closed)return;
+    // Before installation this is strictly a read-only Chrome probe. For an
+    // installed companion only an explicit click may check the original owner.
+    if(!pendingOwner||scripts.state!=='available'){
+      publish({scripts:{...scripts,checked:true}});return;
+    }
+    try{
+      await localState();
+      if(closed)return;
+      if(status.installation!=='installed'||!status.enabled||operation?.installEpoch!==pendingOwner.installEpoch||
+        operation.toolId!==pendingOwner.toolId||operation.sha256!==pendingOwner.packageHash)throw Error();
+      const result=await checkInstalledAppPage(pageClient,pendingOwner);
+      if(closed)return;
+      if(result.nativeState!=='registered')throw Error();
+      const checked=await recoverMarketOperation({api,lockManager,operationId:handoff.operationId,
+        expectedIdentity:marketExpectedIdentity(handoff,operation),pageClient});
+      if(checked.verifiedPage?.nativeState!=='registered'||checked.verifiedPage.owner.installEpoch!==pendingOwner.installEpoch)throw Error();
+      pendingOwner=null;
+      publish({scripts:{state:'registered'},message:'已安装，Chrome 已注册网页脚本。请打开适用网页，已打开的网页请先保存内容再刷新。'});
+    }catch{publish({scripts:{...scripts,checkFailed:true}});}
+  }
   function showOpen(){
     const identical=Boolean(candidate&&baseline&&sameSidebarToolPackage(baseline,candidate.tool));
     const updated=Boolean(candidate&&baseline&&!identical);
     const outcome=identical?'当前已安装此版本':updated?'更新完成':'安装完成';
     publish({phase:'installed',message:outcome+' · 已核对本机 v'+status.installedVersion+'。'+
-      (status.enabled===false?'应用保持停用，请在已安装列表中恢复后使用。':'点击“打开使用”进入应用。'),
+      (status.enabled===false?'应用保持停用，请在已安装列表中恢复后使用。':
+        pendingOwner?'侧栏可用，网页功能待开启。无需重新安装。':'点击“打开使用”进入应用。'),
       summary:[],technical:[]});
     const items=[];
     if(status.enabled===true)items.push(['open','打开使用',async()=>{
@@ -65,7 +104,7 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
   function recoveryControls(){
     if(status.installation==='installed'){showOpen();return;}
     if(status.installation==='cancelled'){
-      publish({phase:'cancelled',message:'已取消，未提交安装。'});controls([['done','完成',close]]);return;
+      publish({phase:'cancelled',scripts:null,message:'已取消，未提交安装。'});controls([['done','完成',close]]);return;
     }
     const items=[['recover','核对原安装结果',recover]];
     if(handoff.consumedAt!==null&&!operation&&handoff.settledAt===null)
@@ -84,7 +123,8 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
     if(handoff){try{await localState();if(readOnly())recoveryControls();else if(terminalSource)controls([['done','关闭',close]]);else retryControls();}
       catch(localError){controls([['recover','核对原安装结果',recover]]);message+=' 本机记录读取失败：'+localError.message;}}
     else controls(terminalSource?[['done','关闭',close]]:[['reload','重新加载审阅',loadCandidate]]);
-    publish({phase:'error',message});
+    const needsSettings=handoff&&status&&!readOnly()&&['E_USER_SCRIPTS_UNAVAILABLE','E_APP_PAGE_REVOCATION_REQUIRES_USER_SCRIPTS'].includes(error.code);
+    publish({phase:'error',message,scripts:needsSettings?await scriptStatus():null});
   }
   async function cancel(){
     await assertOwner();
@@ -94,12 +134,15 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
   }
   async function recover(){
     await localState();
+    let verifiedPage;
     if(operation){
-      await recoverMarketOperation({api,lockManager,operationId:handoff.operationId,expectedIdentity:marketExpectedIdentity(handoff,operation),pageClient});
+      ({verifiedPage}=await recoverMarketOperation({api,lockManager,operationId:handoff.operationId,expectedIdentity:marketExpectedIdentity(handoff,operation),pageClient}));
       await settleReviewIntent({api,lockManager,reviewId});await localState();
     }
+    pendingOwner=status.installation==='installed'&&status.enabled&&verifiedPage?.nativeState==='waiting-user-scripts'?
+      verifiedPage.owner:null;
     const labels={review:'尚未提交',failed:'安装失败',unknown:'安装结果未知',installing:'安装中'};
-    publish({phase:status.installation,message:'本次请求：'+(labels[status.installation]||'待核对')+'。'+
+    publish({phase:status.installation,scripts:pendingOwner?await scriptStatus():null,message:'本次请求：'+(labels[status.installation]||'待核对')+'。'+
       (status.installedVersion?'当前本机版本：v'+status.installedVersion+'。':'')+'不会重复提交安装。'});
     recoveryControls();
   }
@@ -107,7 +150,7 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
     await localState();if(readOnly()){await recover();return;}
     await assertOwner();if(closed)return;
     await assertCanInstall(candidate.tool.id);if(closed)return;
-    publish({phase:'installing',message:'正在安装所选固定版本…'});
+    publish({phase:'installing',scripts:null,message:'正在安装所选固定版本…'});
     const latest=await loadMarketTool(handoff.subject,{api,origin:handoff.origin});
     if(closed)return;
     if(latest.release.sha256!==candidate.release.sha256||!sameSidebarToolPackage(latest.tool,candidate.tool))
@@ -153,24 +196,31 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
       if(closed)return;
       if(!prepared)throw marketError('E_PERMISSION_CHECK_REQUIRED','浏览器权限状态已变化，请重新加载审阅。');
     }
-    const pageReview=page?'\n网页模块：安装后在 '+page.pageRules.matches.join('、')+' 自动运行；'+
+    const fixed=page&&usesFixedSendQueue(candidate.tool.id,page);
+    const scripts=page&&!fixed?await scriptStatus():null;
+    if(closed)return;
+    const pageReview=page?'\n网页模块：在 '+page.pageRules.matches.join('、')+' 自动运行。'+
       (page.pageRules.excludeMatches.length?'排除 '+page.pageRules.excludeMatches.join('、')+'；':'')+
       (page.siteAccess==='per-document'?'仅在 Chrome 已允许访问的站点运行，安装或更新不会申请网站访问权限。':'')+
-      '仅顶层 USER_SCRIPT / document_idle；关闭侧栏后继续可用。停用或卸载应用会同时停止网页模块。':'';
+      (fixed?'固定网页入口。':'仅顶层 '+page.pageRules.world+' / '+page.pageRules.runAt+'。')+
+      '关闭侧栏后仍可运行。停用或卸载应用会同时停止网页模块。':'';
     const capability=cap=>cap==='storage.local'?'在本机保存此应用的数据':cap==='page.module'?'在已审阅网站自动运行应用内网页模块':cap==='tasks.run'?'运行固定任务、读取结果及停止原实例':cap==='controllers.run'?'运行应用包内已审阅的网页自动化、读取结果及停止原实例':'使用受限能力（'+cap+'）';
     const menuReview=chromePermissions?.permissions?.includes('contextMenus')?
       '\n确认安装时授权启用 Chrome 标签栏右键菜单，可在 TabDepot 设置中关闭。':'';
-    const description=candidate.tool.description+taskDelegationReview(candidate.tool)+appControllerReview(candidate.tool)+pageReview+menuReview;
+    const overview=candidate.tool.description+taskDelegationReview(candidate.tool)+appControllerReview(candidate.tool)+menuReview;
+    const description=overview+pageReview;
     const capabilityCodes=[...candidate.tool.capabilities];
     const addedCodes=capabilityCodes.filter(cap=>!baseline?.capabilities.includes(cap));
     const removedCodes=(baseline?.capabilities??[]).filter(cap=>!capabilityCodes.includes(cap));
     const capabilities=capabilityCodes.map(capability),addedCapabilities=addedCodes.map(capability);
     // Projection only: these fields come from the already validated, digest-pinned
     // package and the existing local enable record. No new install authority.
-    publish({title:candidate.tool.title,phase:'review',details:{
+    publish({title:candidate.tool.title,phase:'review',scripts,details:{
       id:handoff.subject.marketId,version:candidate.tool.version,
       previousVersion:baseline?.version??null,origin:handoff.origin,
-      description,capabilities,addedCapabilities,
+      description,overview,capabilities,addedCapabilities,
+      page:page?{matches:page.pageRules.matches,excluded:page.pageRules.excludeMatches,
+        origins:chromePermissions?.origins,runAt:page.pageRules.runAt,fixed}:null,
       capabilityCodes,addedCodes,removedCodes,
       packageBytes:candidate.release.bytes,sha256:candidate.release.sha256,
       previousDisabled:Boolean(baseline&&status.enabled===false),
@@ -194,6 +244,13 @@ export function createMarketInstallReview({api=globalThis.chrome,reviewId,lockMa
   const ready=loadCandidate().catch(failed);
   return {ready,getSnapshot:()=>model,dismiss:finish,
     async act(id,event){
+      if(id==='script-settings'||id==='script-check'){
+        if(closed||model.busy||event?.isTrusted!==true||!model.scripts||model.scripts.checkFailed||model.scripts.state==='registered'||
+          !['review','installed','error'].includes(model.phase))return;
+        publish({busy:true});
+        try{await scriptAction(id);}finally{publish({busy:false});}
+        return;
+      }
       const run=actions.get(id);if(!run||model.busy||closed)return;
       publish({busy:true});
       try{

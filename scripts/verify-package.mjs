@@ -16,7 +16,7 @@ import {trustedToolShellStyle,trustedAIProxyStyle,TRUSTED_AI_PROXY_STYLE} from '
 import {readOfficialSources,createOfficialToolResources,officialToolVersionReport} from './build-official-tools.mjs';
 import {createOfficialPageResources} from './build-official-pages.mjs';
 import {OFFICIAL_CATALOG_PATH,officialPackagePath} from '../src/sidebar-tools/official-catalog.js';
-import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH} from './market-channel.mjs';
+import {resolveMarketChannel,resolvePackagedMarketChannel,marketExternalConnectable,MARKET_CHANNEL_PATH,verifyDiscoveryRelay} from './market-channel.mjs';
 import {PACKAGED_TASK_RESOURCES,verifyPackagedTaskResources} from './packaged-task-resources.mjs';
 import {assertFingerprintJsResources} from './pack-archive.mjs';
 import {verifyReleaseHostCapabilities, hostCapabilityArguments} from './verify-release-host-capabilities.mjs';
@@ -161,7 +161,7 @@ export async function verifyExtensionLocales(directory) {
 }
 // All fixed generated JS has an 8 MiB development cap. Production retains
 // SW's 2 MiB cap (512 KiB review), tool-shell's 5 MiB cap (2 MiB review),
-// sidebar-tool-host's 1 MiB cap and the ordinary 512 KiB cap.
+// sidebar-tool-host's 6 MiB cap and the ordinary 512 KiB cap.
 // AST/CSP and exact-package guards remain.
 if (!same(BUILD_POLICY, {productionBytes: 512 * 1024, fixedEntryReviewBytes: 320 * 1024, toolShellProductionBytes: 5 * 1024 * 1024, toolShellDevelopmentBytes: 8 * 1024 * 1024, toolShellReviewBytes: 2 * 1024 * 1024, serviceWorkerProductionBytes: 2 * 1024 * 1024, serviceWorkerReviewBytes: 512 * 1024, developmentBytes: 8 * 1024 * 1024, splitChunks: false, runtimeChunk: false, formats: ['iife'], sourcemap: {production: false, development: true}})) throw new Error('Unexpected build policy contract');
 if (Object.entries(PACKAGE_ENTRIES).some(([name]) => name !== 'sw' && FIXED_OUTPUTS[name.split('/').at(-1)] !== `${name}.js`)) throw new Error('Unexpected fixed output contract');
@@ -701,6 +701,13 @@ export async function verifyPackage(directory, {mode: requestedMode, baselineArc
   const actualChannel=JSON.parse(await readFile(join(root,MARKET_CHANNEL_PATH),'utf8'));
   if(!same(actualChannel,marketChannel))throw Error('Packaged market channel differs from reviewed build configuration');
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8')); verifyManifest(manifest,{mode,edition,channel:marketChannel});
+  if(mode==='production'){
+    if(!actualChannel.enabled||actualChannel.discovery!=='runtime-v1')
+      throw new Error('Production GrayDove must enable runtime marketplace discovery');
+    verifyDiscoveryRelay(manifest,actualChannel,await readFile(join(root,'agents/page-relay.js'),'utf8'));
+    if(!(await readFile(join(root,'marketplace/market-host.js'),'utf8')).includes('INSTALL_BUNDLED_APP'))
+      throw new Error('Production GrayDove lacks the marketplace quick-install handler');
+  }
   await verifyExtensionLocales(root);
   const boundaries = [];
   for (const file of js) {
