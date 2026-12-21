@@ -93,7 +93,18 @@
       "recordTriggerStartup": "从开头播放",
       "recordTriggerPlay": "从区间内开始播放",
       "recordEpisodeChange": "iYF 播放页从 {from} 切到 {to}，助手未发出切集请求，触发方未确认",
-      "recordPreviousEvent": "{episode} · {line}"
+      "recordPreviousEvent": "{episode} · {line}",
+      "scopeVideo": "当前视频",
+      "webNext": "播完或自动跳过片尾后，仅在有唯一明确的同源下一集链接、且未检测到网站自动切集时跳转。",
+      "webNoVideo": "当前网页未找到视频。",
+      "webAmbiguous": "有多个视频，无法确定控制哪一个。",
+      "webLoading": "视频正在加载。",
+      "webNotVod": "仅支持点播视频。",
+      "videoSaved": "当前视频已保存 {value}",
+      "videoAbsent": "当前视频未保存",
+      "videoRemove": "移除当前视频设置：{rule}",
+      "videoNoRule": "当前视频没有适用规则，不会跳过。",
+      "webOn": "已开启"
     },
     "en": {
       "recordTitle": "Playback debug log",
@@ -187,7 +198,18 @@
       "recordTriggerStartup": "Playback from the beginning",
       "recordTriggerPlay": "Playback started within the interval",
       "recordEpisodeChange": "iYF changed from {from} to {to}. The assistant sent no navigation request. Initiator unconfirmed.",
-      "recordPreviousEvent": "{episode} · {line}"
+      "recordPreviousEvent": "{episode} · {line}",
+      "scopeVideo": "Current video",
+      "webNext": "After playback ends or the outro is auto-skipped, follow a single clear next-episode link on the same origin only if site autoplay is not detected.",
+      "webNoVideo": "No video found on this page.",
+      "webAmbiguous": "Multiple videos found. The target is unclear.",
+      "webLoading": "Video loading.",
+      "webNotVod": "Only on-demand videos are supported.",
+      "videoSaved": "Saved for this video: {value}",
+      "videoAbsent": "Not saved for this video",
+      "videoRemove": "Remove {rule} for this video",
+      "videoNoRule": "No rule for this video. No skip.",
+      "webOn": "On"
     },
     "ja": {
       "recordTitle": "再生デバッグログ",
@@ -281,7 +303,18 @@
       "recordTriggerStartup": "先頭から再生",
       "recordTriggerPlay": "区間内で再生開始",
       "recordEpisodeChange": "iYF が {from} から {to} へ切り替わりました。アシスタントの切り替え要求はなく、実行元は未確認です。",
-      "recordPreviousEvent": "{episode} · {line}"
+      "recordPreviousEvent": "{episode} · {line}",
+      "scopeVideo": "この動画",
+      "webNext": "再生終了またはエンディングの自動スキップ後、同一オリジンの明確な次話リンクが1つだけあり、サイトの自動切り替えが検出されない場合に移動します。",
+      "webNoVideo": "このページに動画が見つかりません。",
+      "webAmbiguous": "動画が複数あり、操作対象を特定できません。",
+      "webLoading": "動画を読み込んでいます。",
+      "webNotVod": "オンデマンド動画のみ対応しています。",
+      "videoSaved": "この動画に保存済み：{value}",
+      "videoAbsent": "この動画に未保存",
+      "videoRemove": "この動画の設定を削除：{rule}",
+      "videoNoRule": "この動画にはルールがなく、スキップしません。",
+      "webOn": "オン"
     },
     "zh-TW": {
       "recordTitle": "播放偵錯記錄",
@@ -375,7 +408,18 @@
       "recordTriggerStartup": "從開頭播放",
       "recordTriggerPlay": "從區間內開始播放",
       "recordEpisodeChange": "iYF 播放頁從 {from} 切到 {to}，助手未發出切集請求，觸發方未確認",
-      "recordPreviousEvent": "{episode} · {line}"
+      "recordPreviousEvent": "{episode} · {line}",
+      "scopeVideo": "目前影片",
+      "webNext": "播完或自動跳過片尾後，僅在有唯一明確的同源下一集連結、且未偵測到網站自動切集時跳轉。",
+      "webNoVideo": "目前網頁找不到影片。",
+      "webAmbiguous": "有多個影片，無法判斷要控制哪一個。",
+      "webLoading": "影片載入中。",
+      "webNotVod": "僅支援隨選影片。",
+      "videoSaved": "目前影片已儲存 {value}",
+      "videoAbsent": "目前影片未儲存",
+      "videoRemove": "移除目前影片設定：{rule}",
+      "videoNoRule": "目前影片沒有適用規則，不會略過。",
+      "webOn": "已開啟"
     }
   }
 }

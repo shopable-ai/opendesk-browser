@@ -3,6 +3,7 @@ import {blankTiming, buildTimeEditor, changeEndpoint, clearTimeIntent, endpoints
 import {bindI18n, localizeIssue, t, translateStatic} from './i18n.js';
 
 const KEYS = ['intro', 'outro', 'next'];
+const isWeb = context => context?.seriesKey?.startsWith('web:');
 const NAMES = {intro: 'introRule', outro: 'outroRule', next: 'nextRule'};
 const present = Number.isFinite;
 const configured = rule => rule?.kind === 'tail' ? rule.seconds !== undefined : rule?.end !== undefined ||
@@ -82,7 +83,7 @@ export function mountVideoSidebar(tool) {
   // For R10's explicit "match original outro length" action, keep an old iYF
   // default as a *reference*, never as an automatically enabled rule.
   const archivedOutro = () => ready(snapshot) &&
-    !canInheritDefaults(snapshot.context) && !Object.hasOwn(draft, 'outro') && storedDefault('outro') === undefined
+    !isWeb(snapshot.context) && !canInheritDefaults(snapshot.context) && !Object.hasOwn(draft, 'outro') && storedDefault('outro') === undefined
     ? legacyDefault('outro') : undefined;
   const selected = key => scopeFor(key) === 'episode' && !Object.hasOwn(draft, key) ? storedDefault(key) : draft[key];
   const original = key => scopeFor(key) === 'episode' && !Object.hasOwn(baseline, key) ? storedDefault(key) : baseline[key];
@@ -287,7 +288,7 @@ export function mountVideoSidebar(tool) {
   function caption(rule, key) {
     if (rule === undefined) return t('summaryUnset');
     if (rule === null || rule === false) return t('summaryDisabled');
-    if (key === 'next') return t('summaryNextOn');
+    if (key === 'next') return t(isWeb(snapshot?.context) ? 'webOn' : 'summaryNextOn');
     const disabled = rule.enabled === false ? t('summaryDisabled') + ' · ' : '';
     if (rule.kind === 'tail') {
       if (!present(rule.seconds)) return t('summaryTimeMissing');
@@ -296,6 +297,10 @@ export function mountVideoSidebar(tool) {
     return disabled + (present(rule.start) && present(rule.end) ? time(rule.start) + '–' + time(rule.end) : t('summaryTimeMissing'));
   }
 
+  const webReasons = {
+    'web-no-video': 'webNoVideo', 'web-ambiguous': 'webAmbiguous',
+    'web-loading': 'webLoading', 'web-not-vod': 'webNotVod',
+  };
   const reasons = {
     'no-current-media': 'reasonNoMedia',
     'authorization-unavailable': 'reasonAuth',
@@ -345,6 +350,7 @@ export function mountVideoSidebar(tool) {
   function pageStatus() {
     if (ready(snapshot)) return t(snapshot.offscreen ? 'statusOffscreen' : 'statusConnected');
     if (!snapshot) return t('recordIdentifying');
+    if (snapshot.state === 'unavailable' && Object.hasOwn(webReasons, snapshot.reason)) return t(webReasons[snapshot.reason]);
     switch (snapshot.state) {
       case 'unsupported': return t('statusUnsupported');
       case 'connecting': return t('recordIdentifying');
@@ -381,14 +387,17 @@ export function mountVideoSidebar(tool) {
     'past-end': 'recordPastEnd', 'already-skipped': 'recordAlreadySkipped',
     'position-unavailable': 'recordPositionUnavailable', 'unconfirmed': 'recordUnknownShort',
   };
-  const labelDecision = (reason, start) => decisions[reason] ? t(decisions[reason], {time: recordClock(start)}) : '';
+  const labelDecision = (reason, start) => {
+    if (reason === 'no-active-rule' && isWeb(snapshot?.context)) return t('videoNoRule');
+    return decisions[reason] ? t(decisions[reason], {time: recordClock(start)}) : '';
+  };
 
   function publishedRule(key, context, active) {
     if (!storage || !ready(snapshot)) return {};
     const own = readScope(storage.data, context, 'episode');
     if (Object.hasOwn(own, key)) return {rule: own[key], scope: 'episode'};
     if (Object.hasOwn(active, key)) return {rule: active[key], scope: ruleSource(storage.data, context, key)};
-    if (canInheritDefaults(context)) return {};
+    if (isWeb(context) || canInheritDefaults(context)) return {};
     if (Object.hasOwn(readScope(storage.data, context, PLAYLIST_SCOPE), key)) return {playlistUnconfirmed: true};
     const work = storage.data.series[context.seriesKey];
     const hasShared = Object.keys(work?.[key + 's'] ?? {}).length > 0;
@@ -397,6 +406,7 @@ export function mountVideoSidebar(tool) {
   }
 
   function workTimingText(key, context) {
+    if (isWeb(context)) return '';
     const inherited = inheritedRules(storage.data, context);
     const archived = canInheritDefaults(context) ? undefined : legacyDefault(key);
     const playlist = readScope(storage.data, context, PLAYLIST_SCOPE);
@@ -415,6 +425,7 @@ export function mountVideoSidebar(tool) {
   function ruleSources(key, context) {
     const episode = readScope(storage.data, context, 'episode');
     const hasEpisode = Object.hasOwn(episode, key);
+    if (isWeb(context)) return hasEpisode ? t('videoSaved', {value: caption(episode[key], key)}) : t('videoAbsent');
     return [hasEpisode ? t('recordEpisodeSaved', {value: caption(episode[key], key)}) : t('recordEpisodeAbsent'),
       workTimingText(key, context), hasEpisode && Object.hasOwn(inheritedRules(storage.data, context), key) &&
       t('recordEpisodeWins')].filter(Boolean).join(' · ');
@@ -424,7 +435,7 @@ export function mountVideoSidebar(tool) {
     if (!observation) return '';
     if (observation.source === 'none') return t('recordPlayerNoRule');
     const source = observation.source === PLAYLIST_SCOPE ? t('scopePlaylist') :
-      observation.source === 'episode' ? t('scopeEpisode') : t('recordWork');
+      observation.source === 'episode' ? t(isWeb(snapshot.context) ? 'scopeVideo' : 'scopeEpisode') : t('recordWork');
     const interval = observation.interval;
     const value = interval ? clock(interval.start) + '–' + clock(interval.end) : caption(observation.rule, key);
     return t(interval ? 'recordPlayerRule' : 'recordPlayerRead', {source, value});
@@ -438,7 +449,7 @@ export function mountVideoSidebar(tool) {
     const interval = matches ? observed.interval : resolveInterval(rule, duration);
     const value = rule?.kind === 'tail' && interval ? time(interval.start) + '–' + time(interval.end) : caption(rule, key);
     const parts = [playerRuleLine(key, observed, time) || t('recordPlayerWaiting')];
-    if (!matches && rule !== undefined && scope === 'episode') parts.push(t('recordEpisodeSaved', {value}));
+    if (!matches && rule !== undefined && scope === 'episode') parts.push(t(isWeb(context) ? 'videoSaved' : 'recordEpisodeSaved', {value}));
     if (!matches && observed) parts.push(t('recordAwaitRule'));
     parts.push(workTimingText(key, context));
     if (playlistUnconfirmed) parts.push(t('recordPlaylistUnconfirmed'));
@@ -507,7 +518,7 @@ export function mountVideoSidebar(tool) {
       else if (otherEdition) { status = t('recordOtherEdition'); next = 'recordTryEdition'; }
       else if (rule === undefined) {
         short = t('summaryUnset');
-        status = t(matchesSaved ? 'recordNoRule' : 'recordAwaitRule');
+        status = matchesSaved ? labelDecision('no-active-rule') : t('recordAwaitRule');
         if (matchesSaved && !changedField(key)) next = key === 'intro' ? 'setupIntro' : 'setupOutro';
       }
       else if (!isEnabled(rule)) status = t('summaryDisabled');
@@ -605,6 +616,7 @@ export function mountVideoSidebar(tool) {
   function render() {
     const bound = ready(snapshot);
     const c = snapshot?.context ?? {};
+    const web = bound && isWeb(c);
     const iyf = c.seriesKey?.startsWith('iyf:');
     const player = bound ? snapshot.media : undefined;
     const d = durationOf(snapshot);
@@ -624,7 +636,7 @@ export function mountVideoSidebar(tool) {
     find('window-auto').hidden = viewport !== undefined;
     find('window-reset').hidden = viewport === undefined;
     find('work').textContent = bound && safeText(c.title) || t('toolTitle');
-    find('context').textContent = bound ? [
+    find('context').textContent = web ? t('scopeVideo') : bound ? [
       c.season != null && (typeof c.season === 'number' ? t('seasonLabel', {season: c.season}) :
         iyf && c.season === '季号未提供' ? t('seasonUnknown') : safeText(c.season)),
       c.episode != null && (iyf || typeof c.episode === 'number' ?
@@ -676,24 +688,25 @@ export function mountVideoSidebar(tool) {
         message = activeRule === undefined ? pending : t('summaryUnsaved', {pending,
           status: t(isEnabled(activeRule) ? 'summaryActive' : 'savedShort'), saved: caption(activeRule, key)});
       } else {
-        const source = scope === 'episode' ? (raw !== undefined ? t('summaryOverride') + ' · ' :
+        const source = web ? '' : scope === 'episode' ? (raw !== undefined ? t('summaryOverride') + ' · ' :
           canInheritDefaults(c) ? t('summaryInherited') : '') : effective !== undefined ? t('tailDefault') + ' · ' : '';
         message = lastLinked ? source + caption(effective, key) : t('summaryPendingWork');
       }
+      if (web && key === 'next') message += ' · ' + t('webNext');
       if (summary.textContent !== message) summary.textContent = message;
-      summary.classList.toggle('vas-sr', key === 'next' && !siteHandlesNext &&
+      summary.classList.toggle('vas-sr', key === 'next' && !web && !siteHandlesNext &&
         !(scope === 'episode' && (raw !== undefined || effective !== undefined)) && !(changed && activeRule !== undefined));
       restore.hidden = !bound || siteHandlesNext || scope !== 'episode' || raw === undefined || !Object.hasOwn(baseline, key);
       restore.disabled = !allowed;
       if (!restore.hidden) {
-        const label = t(storedDefault(key) === undefined ? 'restoreRuleAria' : 'restoreInherited', {rule: t(NAMES[key])});
+        const label = t(web ? 'videoRemove' : storedDefault(key) === undefined ? 'restoreRuleAria' : 'restoreInherited', {rule: t(NAMES[key])});
         if (restore.textContent !== label) restore.textContent = label;
       }
       editors[key]?.render({rule: editorTiming(key), lastSecond: dSeconds, allowed: editingAllowed(key), span,
         issue: editorIssue(key, lastLinked), canMark: present(player?.time), canPreview: canSeek() && previewPosition(key, snapshot).valid, reusable,
         match: key === 'outro' ? tailMatchStatus({rule: effective, duration: durationOf(snapshot), changed, scope,
           inherited: scope === 'episode' && raw === undefined, overridden: scope !== 'episode' && hasEpisodeOutro,
-          groupSource: scope === PLAYLIST_SCOPE || scope === 'episode' && raw === undefined &&
+          groupSource: web ? t('scopeVideo') : scope === PLAYLIST_SCOPE || scope === 'episode' && raw === undefined &&
             bound && storage && ruleSource(storage.data, c, 'outro') === PLAYLIST_SCOPE ? t('scopePlaylist') :
             c.outroGroup && (scope === OUTRO_GROUP_SCOPE || scope === 'episode' && raw === undefined && effective !== undefined)
               ? t('recordWork') : undefined,
@@ -913,8 +926,12 @@ export function mountVideoSidebar(tool) {
     }
   }
 
-  const savedRange = targetScope => targetScope === PLAYLIST_SCOPE ? t('scopePlaylist') : sharedRuleKind(targetScope) ? t('recordWork')
-    : t(targetScope === 'series' ? 'scopeSeries' : 'scopeEpisode');
+  const savedRange = (targetScope, context) => {
+    if (isWeb(context)) return t('scopeVideo');
+    if (targetScope === PLAYLIST_SCOPE) return t('scopePlaylist');
+    if (sharedRuleKind(targetScope)) return t('recordWork');
+    return t(targetScope === 'series' ? 'scopeSeries' : 'scopeEpisode');
+  };
 
   const matchesWrite = attempt => attempt.changes.every(({field, scope, op, rule}) => {
     const observed = readScope(storage.data, attempt.context, scope);

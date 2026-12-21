@@ -3,6 +3,14 @@ const MARKER = 'opendesk.video-auto-skip.next';
 const MAX_AGE = 60_000;
 const MAX_PENDING = 16;
 const uuid = /^[a-f0-9-]{36}$/;
+// randomUUID requires a secure context. Ordinary HTTP documents still have getRandomValues.
+export function randomId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(bytes, (n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + n.toString(16).padStart(2, '0')).join('');
+}
 const prune = (value, now) => Array.isArray(value) ? value.filter(row => row &&
   typeof row.id === 'string' && uuid.test(row.id) && typeof row.from === 'string' &&
   row.until > now && row.until <= now + MAX_AGE) : [];
@@ -13,7 +21,7 @@ const targetMatches = (row, context) => row.seriesKey === context.seriesKey &&
 // Its activation instead identifies the previous entry in this browsing context.
 // A marker on that entry correlates the actual transition with a private intent.
 // Neither record includes a page or media URL.
-export function createNextReceipt({storage, navigation, arrivalType, now = Date.now, id = () => crypto.randomUUID()}) {
+export function createNextReceipt({storage, navigation, arrivalType, now = Date.now, id = randomId}) {
   const activation = navigation?.activation;
   const predecessor = arrivalType === 'navigate' && activation?.navigationType === 'push' &&
     activation.entry?.id === navigation?.currentEntry?.id ? activation.from : null;

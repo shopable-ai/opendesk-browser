@@ -11,11 +11,12 @@ const only = (root, selector) => {
 const visible = el => !el.closest('[hidden], [inert], [aria-hidden="true"]') && el.getClientRects().length > 0 &&
   (typeof el.checkVisibility !== 'function' || el.checkVisibility({visibilityProperty: true, opacityProperty: true}));
 
+const iyfOrigin = 'https://www.iyf.tv';
+export const isIyfSite = href => URL.parse(href)?.origin === iyfOrigin;
+
 export function isIyfPage(href) {
-  try {
-    const url = new URL(href);
-    return url.origin === 'https://www.iyf.tv' && url.pathname.startsWith('/play/');
-  } catch { return false; }
+  const url = URL.parse(href);
+  return url?.origin === iyfOrigin && url.pathname.startsWith('/play/');
 }
 
 function route(href) {

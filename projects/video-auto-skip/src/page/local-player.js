@@ -1,6 +1,7 @@
 // Adapter for the single, explicitly marked acceptance player. Do not reuse
 // these selectors for an unverified site or infer its ordering from the DOM.
 const pathPattern = /^\/video-auto-skip-fixture\/ep-([1-9][0-9]{0,5})(\/backup)?$/;
+export const isLocalPage = href => /^http:\/\/127\.0\.0\.1(?::[0-9]+)?\/video-auto-skip-fixture\//.test(href);
 const idPattern = /^[a-z0-9][a-z0-9_-]{0,30}$/;
 const playerSelector = 'main[data-od-series][data-od-season][data-od-episode][data-od-line][data-od-title][data-od-order]';
 const positiveOrder = raw => typeof raw === 'string' && /^[1-9][0-9]{0,5}$/.test(raw) ? Number(raw) : null;

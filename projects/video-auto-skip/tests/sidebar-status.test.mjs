@@ -954,3 +954,46 @@ test('adjacent intro and outro remain adjacent after binding a fractional End', 
   assert.equal(ui.get('save').disabled, true);
   assert.match(ui.get('edit-status').textContent, /重叠/);
 });
+
+test('ordinary web video opts into next only for the current video', async t => {
+  const context = {seriesKey: 'web:opaque', episodeKey: 'video1', title: 'video.example', line: 'web'};
+  const ui = mount(t, {...linked, context});
+  await settle();
+  assert.equal(ui.get('work').textContent, context.title);
+  assert.equal(ui.get('context').textContent, '当前视频');
+  const next = ui.get('rule-next');
+  assert.equal(next.checked, false);
+  assert.equal(next.disabled, false);
+  assert.equal(ui.get('save').disabled, true);
+  assert.equal(ui.get('summary-next').classList.contains('vas-sr'), false);
+  assert.match(ui.get('summary-next').textContent, /播完.*唯一.*同源.*下一集/);
+  next.click();
+  assert.match(ui.get('scope-help').textContent, /自动下一集 · 当前视频/);
+  ui.get('save').click();
+  await settle();
+  assert.deepEqual(ui.batches, [[{field: 'next', scope: 'episode', op: 'set', rule: true}]]);
+  assert.equal(next.checked, true);
+  assert.doesNotMatch(ui.get('summary-next').textContent, /本集|作品默认|iYF/);
+  await ui.next({...linked, binding: 'other', context: {...context, episodeKey: 'video2'}});
+  assert.equal(next.checked, false);
+});
+
+test('ordinary web unavailable reasons explain why controls are locked', async t => {
+  const ui = mount(t, linked);
+  await settle();
+  for (const [reason, expected] of [['web-no-video', /未找到视频/], ['web-ambiguous', /多个视频/],
+    ['web-loading', /加载/], ['web-not-vod', /点播/]]) {
+    await ui.next({state: 'unavailable', reason});
+    assert.match(ui.get('page-status').textContent, expected);
+    assert.equal(ui.get('rule-next').disabled, true);
+  }
+});
+
+test('ordinary web video ignores work defaults in the sidebar', async t => {
+  const context = {seriesKey: 'web:opaque', episodeKey: 'video1', title: 'video.example', line: 'web'};
+  const ui = mount(t, {...linked, context}, {next: true, intro: {kind: 'fixed', start: 0, end: 30}});
+  await settle();
+  assert.equal(ui.get('rule-next').checked, false);
+  assert.doesNotMatch(ui.get('record-rules').textContent, /作品默认|00:30/);
+  assert.match(ui.get('record-rules').textContent, /当前视频未保存/);
+});

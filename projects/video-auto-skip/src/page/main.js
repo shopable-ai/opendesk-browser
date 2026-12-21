@@ -1,9 +1,11 @@
 import {createPageUI} from '@opendesk/ui';
 import {applyRuleChanges, canInheritDefaults, cleanRules, PLAYLIST_SCOPE, readScope, resolveRules, ruleSource, RULES_KEY, saveScope, sharedRuleKind, updateScope, validateRuleBatch, validateRuleChange} from '../rules.js';
 import {createPlaybackDiagnostics} from './diagnostics.js';
-import {createIyfIntroTracker, createIyfTimingCompatibility, createIyfReader, identifyIyfPlayer, isIyfBufferNudge, isIyfOrdinaryPlaylist, isIyfPage, iyfMediaSelector, nextIyfEpisode} from './iyf-player.js';
-import {identifyLocalPlayer, nextLocalEpisode} from './local-player.js';
-import {createNextReceipt} from './next-receipt.js';
+import {createIyfIntroTracker, createIyfTimingCompatibility, createIyfReader, identifyIyfPlayer, isIyfBufferNudge, isIyfOrdinaryPlaylist, isIyfSite, iyfMediaSelector, nextIyfEpisode} from './iyf-player.js';
+import {identifyLocalPlayer, isLocalPage, nextLocalEpisode} from './local-player.js';
+import {identifyWebPlayer, webDestination} from './web-player.js';
+import {nextWebEpisode} from './web-next.js';
+import {createNextReceipt, randomId} from './next-receipt.js';
 import {createPlayer} from './player.js';
 import {ensureWorkTitle} from '../work-index.js';
 
@@ -14,11 +16,15 @@ const sameBinding = (a, b) => a && b.state === 'ready' && a.media === b.media &&
 
 export default function main({assets} = {}) {
   if (window.top !== window) return {state: 'skipped'};
-  const iyf = isIyfPage(location.href);
+  // A document can enter the iYF player via client-side navigation. Never
+  // bypass its episode and ad checks while its playlist is still loading.
+  const iyf = isIyfSite(location.href);
+  const identify = previous => isLocalPage(location.href) ? identifyLocalPlayer(document, location.href)
+    : identifyWebPlayer(document, location.href, previous);
   const bridge = globalThis.OpenDeskAppPage;
   if (!bridge) {
     // Local Page Run has no access to the installed app's rule store.
-    const result = iyf ? identifyIyfPlayer(document, location.href) : identifyLocalPlayer(document, location.href);
+    const result = iyf ? identifyIyfPlayer(document, location.href) : identify();
     const mode = 'local-playback-check';
     if (result.state !== 'ready') return {...result, mode};
     const {title, episode} = result.context;
@@ -26,7 +32,7 @@ export default function main({assets} = {}) {
     return {state: 'ready', mode, title, episode, currentTime, duration, paused, muted, volume};
   }
   const diagnostic = createPlaybackDiagnostics(window);
-  diagnostic?.(null, 'module-start', {site: iyf ? 'iyf' : 'fixture'});
+  diagnostic?.(null, 'module-start', {site: iyf ? 'iyf' : isLocalPage(location.href) ? 'fixture' : 'web'});
   const owner = createPageUI({id: 'app.video-auto-skip', assets, baseStyles: false});
   owner.host.hidden = true;
   owner.host.style.setProperty('display', 'none', 'important');
@@ -49,9 +55,17 @@ export default function main({assets} = {}) {
     const work = data.series[own.context.seriesKey];
     return work?.intros || work?.outros;
   };
-  const readPlayer = () => iyf ? readIyf(location.href) : identifyLocalPlayer(document, location.href);
+  const readPlayer = () => iyf ? readIyf(location.href) : identify(binding);
   const isCurrent = own => !closed && own && !loading.has(own.media) && sameBinding(own, readPlayer());
-  const selectNext = iyf ? nextIyfEpisode : nextLocalEpisode;
+  const selectNext = own => {
+    if (iyf) return nextIyfEpisode(own);
+    if (own.site !== 'web') return nextLocalEpisode(own);
+    const result = nextWebEpisode(own);
+    if (!result.target) return result;
+    const {href} = result.target;
+    if (isLocalPage(href)) return {reason: 'next-not-confirmed'};
+    return {target: {...result.target, ...webDestination(href)}};
+  };
   const player = createPlayer({
     getBinding: () => isCurrent(binding) ? binding : null,
     isSaving: () => writingRules,
@@ -116,7 +130,7 @@ export default function main({assets} = {}) {
       catch { return 'failed'; } // No navigation was dispatched.
       if (!token || !await canDispatch()) return 'failed';
       const selected = isCurrent(own) && selectNext(own).target;
-      if (!selected || selected.href !== target.href || selected.episodeKey !== target.episodeKey ||
+      if (!selected || selected.link !== target.link || selected.href !== target.href || selected.episodeKey !== target.episodeKey ||
           selected.seriesKey !== target.seriesKey || selected.line !== target.line) return 'failed';
       return new Promise(resolve => {
         const finish = (result = 'unknown') => {
@@ -152,7 +166,8 @@ export default function main({assets} = {}) {
       if (stopArrival === stop) stopArrival = undefined;
     };
     stopArrival = stop;
-    void nextReceipt.arrive(own.context, stillCurrent).then(arrived => {
+    const destination = own.site === 'web' ? webDestination(own.href) : own.context;
+    void nextReceipt.arrive(destination, stillCurrent).then(arrived => {
       if (!arrived || !stillCurrent()) { stop(); return; }
       for (const type of ['seeking', 'pause']) media.addEventListener(type, reset);
       media.addEventListener('timeupdate', onTime);
@@ -191,7 +206,7 @@ export default function main({assets} = {}) {
         : validateRuleChange(saved, next, context, scope, duration);
       if (problem) return {state: 'invalid'};
       const receipt = await bridge.storage.set({key: RULES_KEY, value: next, ifMatch});
-      if (receipt?.saved !== true) return receipt;
+      if (receipt?.saved !== true || own.site === 'web') return receipt;
       // Title metadata is non-authoritative: its failure cannot roll back or
       // alter the committed rules. Read back is handled inside ensureWorkTitle.
       const indexed = await ensureWorkTitle(bridge.storage, own.context);
@@ -213,18 +228,20 @@ export default function main({assets} = {}) {
     const ready = observed.state === 'ready' && !loading.has(observed.media);
     diagnostic?.(null, 'binding', {state: ready ? 'ready' : observed.state === 'ready' ? 'loading' : observed.state,
       ...(!ready && observed.reason && {reason: observed.reason})}, {dedupe: true});
-    if (!ready || !sameBinding(binding, observed)) {
+    if (ready && sameBinding(binding, observed)) {
+      if (observed.wasPlaying) binding.wasPlaying = true;
+    } else {
       // Discard the old action binding immediately. Restore draft ownership only
       // if this document can identify the exact same player, source and episode.
-      if (ready && !sameBinding(draftTarget, observed)) draftTarget = {...observed, id: crypto.randomUUID()};
-      const next = ready ? {...observed, id: crypto.randomUUID()} : null;
+      if (ready && !sameBinding(draftTarget, observed)) draftTarget = {...observed, id: randomId()};
+      const next = ready ? {...observed, id: randomId()} : null;
       if (next !== binding) {
         stopArrival?.();
         nextReceipt.clear();
         binding = next;
         player.bind(next);
         if (next && !iyf) observeArrival(next);
-        if (next && typeof next.context.title === 'string') {
+        if (next && next.site !== 'web' && typeof next.context.title === 'string') {
           const titleKey = JSON.stringify([next.context.seriesKey, next.context.title]);
           if (!observedTitles.has(titleKey)) {
             observedTitles.add(titleKey);
@@ -263,9 +280,9 @@ export default function main({assets} = {}) {
   function mediaLifecycle(event) {
     const media = event.target;
     if (!event.isTrusted || !(media instanceof HTMLVideoElement) ||
-        (!media.matches(iyf ? iyfMediaSelector : 'video[data-od-feature]') && media !== binding?.media)) return;
+        (iyf && !media.matches(iyfMediaSelector) && media !== binding?.media)) return;
     if (event.type === 'loadedmetadata') loading.delete(media);
-    else {
+    else if (['emptied', 'loadstart', 'abort', 'error'].includes(event.type)) {
       loading.add(media);
       if (iyf) {
         readTimingCompatibility.invalidate(media);
@@ -276,8 +293,17 @@ export default function main({assets} = {}) {
     sync();
   }
 
-  const observer = new MutationObserver(sync);
+  const observer = new MutationObserver(records => {
+    if (iyf || isLocalPage(location.href)) return sync();
+    // Most matching pages have no player. Ignore page-wide style churn and
+    // unrelated DOM edits, including frequent progress-bar updates.
+    if (!binding && !document.getElementsByTagName('video').length) return;
+    const includesVideo = node => node.nodeType === 1 && (node.localName === 'video' || node.querySelector('video'));
+    if (records.some(record => record.type === 'attributes' ? includesVideo(record.target) :
+      Array.from(record.addedNodes).some(includesVideo) || Array.from(record.removedNodes).some(includesVideo))) sync();
+  });
   const mediaEvents = ['emptied', 'loadstart', 'loadedmetadata', 'abort', 'error'];
+  if (!iyf) mediaEvents.push('play', 'playing', 'pause', 'durationchange', 'resize');
   const pageEvents = ['popstate', 'hashchange'];
   const observeIyfMotion = event => {
     if (!event.isTrusted || loading.has(event.target)) return;
@@ -306,8 +332,8 @@ export default function main({assets} = {}) {
       document.removeEventListener('timeupdate', observeIyfMotion, true);
       for (const type of ['seeking', 'pause']) document.removeEventListener(type, observeIyfStartup, true);
       for (const type of ['pointerdown', 'keydown']) document.removeEventListener(type, observeIyfInput, true);
-      window.navigation?.removeEventListener('currententrychange', sync);
     }
+    window.navigation?.removeEventListener('currententrychange', sync);
     window.removeEventListener('pagehide', dispose);
   }
   owner.onDispose(dispose);
@@ -315,15 +341,16 @@ export default function main({assets} = {}) {
     observer.observe(document.documentElement, {subtree: true, childList: true, attributes: true, characterData: iyf,
       attributeFilter: ['src', 'hidden', 'inert', 'aria-hidden', 'class', 'style', 'data-od-feature',
         'data-od-title', 'data-od-series', 'data-od-season', 'data-od-episode', 'data-od-order', 'data-od-line',
-        ...(iyf ? ['href', 'title', 'id', 'target', 'download', 'aria-disabled'] : [])]});
+        ...(iyf ? ['href', 'title', 'id', 'target', 'download', 'aria-disabled'] :
+          ['id', 'aria-label', 'data-ad', 'data-ad-slot', 'loop', 'autoplay', 'controls', 'muted'])]});
     for (const event of mediaEvents) document.addEventListener(event, mediaLifecycle, true);
     for (const event of pageEvents) window.addEventListener(event, sync);
     if (iyf) {
       document.addEventListener('timeupdate', observeIyfMotion, true);
       for (const type of ['seeking', 'pause']) document.addEventListener(type, observeIyfStartup, true);
       for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, observeIyfInput, true);
-      window.navigation?.addEventListener('currententrychange', sync);
     }
+    window.navigation?.addEventListener('currententrychange', sync);
     window.addEventListener('pagehide', dispose, {once: true});
     stopRequests = bridge.onRequest(({operation, payload}) => {
       const snapshot = sync();

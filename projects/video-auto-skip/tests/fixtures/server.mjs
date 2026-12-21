@@ -47,7 +47,7 @@ function byteRange(header, size) {
   return Number.isSafeInteger(start) && start < size && start <= end ? {start, end} : null;
 }
 
-export async function startFixture({directory, port = 0, signal, durations = clips, renderPage = documentHtml} = {}) {
+export async function startFixture({directory, port = 0, signal, durations = clips, renderPage = documentHtml, pagePrefix = prefix} = {}) {
   // Generated media lives only in the caller's temporary directory.
   const files = new Map();
   const colors = ['navy', 'teal', 'purple', 'olive', 'indigo', 'maroon'];
@@ -82,7 +82,7 @@ export async function startFixture({directory, port = 0, signal, durations = cli
       stream.pipe(response);
       return;
     }
-    const episode = new RegExp('^' + prefix + '/ep-([1-3])(/backup)?$').exec(pathname);
+    const episode = new RegExp('^' + pagePrefix + '/ep-([1-3])(/backup)?$').exec(pathname);
     const isScript = pathname === prefix + '/playback.js';
     if (!episode && !isScript) { response.writeHead(404).end(); return; }
     if (episode && request.method === 'GET') visits.set(pathname, (visits.get(pathname) ?? 0) + 1);
@@ -95,6 +95,6 @@ export async function startFixture({directory, port = 0, signal, durations = cli
     server.listen(port, '127.0.0.1', () => { server.off('error', reject); resolve(); });
   });
   origin = 'http://127.0.0.1:' + server.address().port;
-  return {origin, episodeLoads: (episode, line) => visits.get(route(episode, line)) ?? 0,
+  return {origin, episodeLoads: (episode, line) => visits.get(route(episode, line).replace(prefix, pagePrefix)) ?? 0,
     close: () => new Promise(resolve => {server.close(resolve); server.closeAllConnections();})};
 }

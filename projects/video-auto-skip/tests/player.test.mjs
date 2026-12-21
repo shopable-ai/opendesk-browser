@@ -610,6 +610,49 @@ test('a seek cannot cross disconnected seekable spans or run with unknown durati
   assert.deepEqual(media.writes, []);
 });
 
+test('ordinary videos without settings do not read storage at each tick and saving resumes fresh reads', async t => {
+  let reads = 0, rules = {};
+  const {media, player, binding} = setup(t, {authorize: () => { reads++; return rules; }});
+  binding().site = 'web';
+  await play(media);
+  for (let i = 1; i <= 10; i++) await tick(media, i);
+  assert.equal(reads, 1);
+  rules = {intro: fixed(11, 25)};
+  player.refresh();
+  await tick(media, 11.1);
+  assert.equal(reads, 2);
+  assert.deepEqual(media.writes, [25]);
+  media.land();
+});
+
+test('opted-in web playback requires a natural crossing, a confirmed tail and trusted end before advancing', async t => {
+  for (const mode of ['both', 'drag', 'unconfirmed', 'disabled', 'disabled-after-seek', 'synthetic', 'preview']) {
+    let navigations = 0;
+    const {player, media, binding, rules} = setup(t, {rules: {outro: tail(10), next: mode !== 'disabled'},
+      selectNext: () => ({target: {}}), navigate: () => { navigations++; return 'arrived'; }});
+    binding().advanceAfterOutro = true;
+    await play(media);
+    await tick(media, 229);
+    if (mode === 'drag') { media.drag(231); await drain(); }
+    else if (mode === 'preview') {
+      const view = previewAt(player, binding(), 230, 'outro');
+      await drain();
+      media.land();
+      await view;
+      await tick(media, 239.9);
+    } else await tick(media, 230.1);
+    if (mode !== 'preview') {
+      assert.deepEqual(media.writes, [240], mode);
+      media.land(mode === 'unconfirmed' ? 235 : 240);
+    }
+    assert.equal(navigations, 0, mode);
+    if (mode === 'disabled-after-seek') rules.next = false;
+    media.end(mode !== 'synthetic');
+    await drain();
+    assert.equal(navigations, mode === 'both' ? 1 : 0, mode);
+  }
+});
+
 test('fixed partial outro preserves the remainder; terminal tail recalculates after a source replacement', async t => {
   let nav = 0;
   const {player, media, rules, bind} = setup(t, {rules: {outro: fixed(70, 100), next: true},

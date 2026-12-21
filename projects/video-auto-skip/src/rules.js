@@ -100,8 +100,8 @@ export function readScope(data, loc, scope) {
   throw new TypeError('无效规则范围。');
 }
 
-// Historical iYF work defaults were saved without a verified edition.
-export const canInheritDefaults = loc => !loc?.seriesKey?.startsWith('iyf:');
+// Neither an ordinary page nor an unverified iYF edition proves compatibility.
+export const canInheritDefaults = loc => !/^(?:iyf|web):/.test(loc?.seriesKey);
 
 export function inheritedRules(data, loc) {
   if (canInheritDefaults(loc)) return readScope(data, loc, 'series');

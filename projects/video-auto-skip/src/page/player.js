@@ -135,6 +135,8 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
   function invalidate(scope) {
     scope.revision++;
     scope.queued = null;
+    scope.completedOutro = false;
+    scope.idleUntil = 0;
   }
 
   function recordEvent(scope, type, fields, time) {
@@ -256,6 +258,7 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
       scope.skipped[kind] = interval;
       scope.undo = {id, from};
       scope.continuation = {id, kind, landed: scope.previous};
+      scope.completedOutro = intent === 'advance-after-end' && scope.previous === durationOf(scope.media);
     }
     if (checked && (kind === 'preview' || kind === 'undo')) holdAt(scope, scope.previous);
     if (checked && intent === 'outro') scope.inspection = to;
@@ -342,6 +345,9 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
   async function evaluate(scope, signal) {
     const {media} = scope, revision = scope.revision;
     if (isSaving?.()) return;
+    // On unrelated sites, do not poll the bridge at media-event frequency.
+    // Only skip work for an empty result. Never cache permission to act.
+    if (!signal.play && !signal.ended && scope.idleUntil > performance.now()) return;
     if (blocked(scope) || media.seeking) {
       if (uncertainManualSeek) report(scope, 'playback', {state: 'seek-unconfirmed'}, true);
       return;
@@ -354,6 +360,9 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
         for (const kind of timedKinds) decision(scope, kind, 'rules-unavailable');
       }
       return;
+    }
+    if (scope.binding.site === 'web' && !rules.intro && !rules.outro && !rules.next) {
+      scope.idleUntil = performance.now() + 5000;
     }
     if (onDiagnostic) scope.ruleDetails = {
       intro: {source: rules.introSource, ruleKind: rules.intro?.kind},
@@ -442,7 +451,9 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
         const id = ++seekSequence;
         const entry = crossing ? 'natural-crossing' : firstLanding ? 'seek-entry' : native ? 'native-intro' : startup ? 'startup' : 'play';
         decision(scope, kind, 'triggered', range, 'seek-request', {id, from: time, to: range.end, entry, previous: signal.previous});
-        void startSeek(scope, kind, time, range.end, duration, undefined, id, range);
+        const allowNext = scope.binding.advanceAfterOutro && rules.next === true && kind === 'outro' &&
+          crossing && scope.natural && range.end === duration && scope.inspection === null;
+        void startSeek(scope, kind, time, range.end, duration, allowNext ? 'advance-after-end' : undefined, id, range);
       }
       return;
     }
@@ -591,8 +602,12 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
     on('ended', () => {
       const duration = durationOf(media), now = timeOf(media);
       const endWindow = Math.max(1, (media.playbackRate || 1) * 2);
-      if (!media.ended || !scope.natural || scope.terminal || blocked(scope) || media.seeking ||
-          duration === null || now === null || now < duration || duration - scope.lastMotion > endWindow) return;
+      // A trusted ended is still required after a verified automatic tail skip.
+      // Manual seeks, preview and a skip by itself never authorize navigation.
+      const naturalEnd = scope.natural && !scope.terminal && duration - scope.lastMotion <= endWindow;
+      if (!media.ended || blocked(scope) || media.seeking || duration === null || now === null || now < duration ||
+          (!naturalEnd && !scope.completedOutro)) return;
+      scope.terminal = false;
       scope.wasPaused = true;
       scope.natural = false;
       invalidate(scope);
@@ -661,6 +676,7 @@ export function createPlayer({getBinding, authorize, selectNext, navigate, onSta
   function refresh() {
     if (active(current)) {
       invalidate(current);
+      if (current.pending?.intent === 'advance-after-end') current.pending.intent = undefined;
       current.startup = false;
       current.nativeIntro = false;
       current.denied = false;

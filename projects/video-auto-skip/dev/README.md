@@ -31,3 +31,21 @@ node projects/video-auto-skip/dev/server.mjs
 - 60/60/75 秒视频与现有本地原生验收使用的 210/240/188 秒夹具独立；`startFixture` 默认行为不变。若 FFmpeg 不可用或 Chrome 权限不足，分别记录「服务未启动 / 扩展未联调」，不要拿页面或离线预览代替真实通过。
 
 关联： [项目 README](../README.zh-CN.md) · [正式需求](../REQUIREMENTS.zh-CN.md) · [既有原生验收](../LOCAL-R1-ACCEPTANCE.zh-CN.md)。
+
+## 跨站视频复测
+
+从仓库根运行以下命令。它在随机本机端口提供一个没有专用标记的普通播放页，使用指定包的网页入口、真实 WebM 和当前标签页内的模拟存储桥。不要在已安装且会自动执行同一工具的环境重复注入。
+
+```sh
+node projects/video-auto-skip/tests/fixtures/web-player.mjs projects/video-auto-skip/video-auto-skip.opendesk-tool.json
+```
+
+首次开发验证可以将参数替换为临时候选路径。按本机 `ego-browser skill` 指引在本任务的 TaskSpace 使用一个测试标签，在同一轮定义 `page` 和服务输出的 `fixtureUrl`，再接入 [ego 实播脚本](../tests/ego-web-player.js)。脚本依次复测关闭连播、开启连播并跳过片尾、开启连播并自然播完。结束后释放测试标签，Ctrl+C 停止本次服务。
+
+| 1.3.0 / 网页修订 56 | 本轮开发验证 |
+| --- | --- |
+| 普通播放页 | 旧包报告不支持。新包识别 12 秒视频，暂停保存不移动，刷新后片头落到约 2 秒、片尾落到 12 秒。关闭连播停在本页，开启后进入 14 秒视频并观察到真实播放推进，上一条规则不继承。 |
+| 同页多个视频 | 两个同等候选都暂停时不选。播放一个再暂停后仍绑定该视频。换页后旧保存被拒，同节点换源后时长和身份更新，移除及重新插入可恢复。 |
+| 公开网站只读识别 | [W3C](https://www.w3.org/2010/05/video/mediaevents.html) 从等待加载到读出约 52.21 秒，暂停时仍能读取。[W3Schools](https://www.w3schools.com/html/html5_video.asp) 两个候选时停止，开始播放其中一个后读出约 10.03 秒。两站仅运行候选包无安装桥的读取入口。 |
+
+Chrome 实际安装、站点权限弹窗、真实站点保存和切集仍待独立核验。完整条件见[跨站视频目标与关键测试条件](../REQUIREMENTS.zh-CN.md#跨站视频目标与关键测试条件)。
