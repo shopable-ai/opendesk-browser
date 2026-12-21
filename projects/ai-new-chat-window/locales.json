@@ -5,6 +5,7 @@
       "intro": "从 AI 网站的 ↗ 按钮打开新对话，保留当前会话和草稿。",
       "chatgptGuide": "点击侧栏顶部「新聊天」右侧的 ↗，在独立窗口开始普通对话。点击「项目」右侧的＋可打开 ChatGPT 的新建项目弹窗。要在已有项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
       "otherGuide": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
+      "geminiGuide": "点击侧栏新对话入口右侧的 ↗，在同一窗口的新标签页打开 Gemini 新对话。",
       "accessGuide": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
       "chatTab": "在新标签页打开新对话",
       "projectTab": "在新标签页打开此项目的新对话",
@@ -27,6 +28,10 @@
       "otherGuide": {
         "source": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
         "text": "Click ↗ to start a chat in a new window. Hold Alt while clicking to open a new tab instead."
+      },
+      "geminiGuide": {
+        "source": "点击侧栏新对话入口右侧的 ↗，在同一窗口的新标签页打开 Gemini 新对话。",
+        "text": "Click ↗ beside New chat in the sidebar to start a Gemini chat in a new tab in the same window."
       },
       "accessGuide": {
         "source": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
@@ -78,6 +83,10 @@
         "source": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
         "text": "點擊 ↗ 在新視窗開啟新對話；按住 Alt 點擊則在新分頁開啟。"
       },
+      "geminiGuide": {
+        "source": "点击侧栏新对话入口右侧的 ↗，在同一窗口的新标签页打开 Gemini 新对话。",
+        "text": "點擊側邊欄新對話入口右側的 ↗，在同一視窗的新分頁開啟 Gemini 新對話。"
+      },
       "accessGuide": {
         "source": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
         "text": "找不到 ↗？請檢查該網站的存取權限和 Chrome 的「允許使用者指令碼」設定，然後重新載入網頁。"
@@ -127,6 +136,10 @@
       "otherGuide": {
         "source": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
         "text": "↗ をクリックすると新しいウィンドウでチャットが開きます。Alt キーを押しながらクリックすると、新しいタブで開きます。"
+      },
+      "geminiGuide": {
+        "source": "点击侧栏新对话入口右侧的 ↗，在同一窗口的新标签页打开 Gemini 新对话。",
+        "text": "サイドバーの新しいチャットの右にある ↗ をクリックすると、同じウィンドウ内の新しいタブで Gemini のチャットを開始できます。"
       },
       "accessGuide": {
         "source": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",

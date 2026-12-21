@@ -50,6 +50,24 @@ nav ${PROJECT_SECTION_HEADER} ${PROJECT_SECTION_ACTIONS} {
 nav ${PROJECT_SECTION_HEADER}:not(:hover,:focus-within) ${PROJECT_SECTION_ACTIONS} > button[aria-haspopup="menu"]:not([aria-expanded="true"]) {
   display:none;
 }`;
+const GEMINI_LAYOUT=`
+:is(${NAV}) :is(${CLICKABLE}):has(+ ${TOP_HOST}) {
+  anchor-name:--opendesk-gemini-new-chat;
+  width:100%;
+  max-width:calc(100% - 36px);
+  min-width:0;
+  white-space:nowrap;
+}
+:is(${NAV}) ${TOP_HOST} {
+  position:absolute;
+  position-anchor:--opendesk-gemini-new-chat;
+  inset-inline-start:anchor(end);
+  top:anchor(center);
+  transform:translateY(-50%);
+  margin-inline:4px;
+}`;
+const GEMINI_APP_LINK='mat-nav-list[role="navigation"] gem-nav-list-item > a[href]';
+const GEMINI_NEW_CHAT_LABEL=/^(?:创建新对话|发起新对话|チャットを新規作成)$/;
 const PATH='M13 4h7v7M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5';
 const LABEL=/^(?:(?:new|create(?: a)?(?: new)?|start(?: a)?(?: new)?)\s+(?:chat|conversation)(?:\s+in\s+(?:this\s+)?project)?|新建(?:对话|聊天)|新(?:对话|聊天)|在(?:此|该)?项目(?:中|内)?新建(?:对话|聊天)|开启新对话|建立新对话|nouvelle discussion)$/i;
 const PROJECT_NEW=/^(?:project[-_ ]?new[-_ ]?chat|new[-_ ]?chat[-_ ]?project|create[-_ ]?project[-_ ]?chat)$/i;
@@ -62,6 +80,18 @@ function isNativeNewChat(node){
   if(['create-new-chat-button','new-chat-button','new-chat-link'].includes(node.getAttribute('data-testid')))return true;
   const text=(node.textContent||'').trim();
   return text.length<=32&&LABEL.test(text);
+}
+
+function findGeminiNewChat(doc,navRoots,destination){
+  // Gemini's native /app link is the sidebar action across UI languages.
+  const links=[...doc.querySelectorAll(GEMINI_APP_LINK)].filter(node=>
+    node.href===destination.url&&node.getClientRects().length);
+  if(links.length)return links.length===1?links[0]:null;
+  const controls=new Set(navRoots.flatMap(root=>[...root.querySelectorAll(CLICKABLE)]));
+  const matches=[...controls].filter(node=>node.getClientRects().length&&
+    (isNativeNewChat(node)||[node.getAttribute('aria-label'),node.textContent]
+      .some(label=>GEMINI_NEW_CHAT_LABEL.test(label?.trim()))));
+  return matches.length===1?matches[0]:null;
 }
 
 function isProjectNewChat(node){
@@ -213,6 +243,12 @@ function discover(doc,win){
   const provider=providerFor(pageHref);
   if(!provider)return found;
   const navRoots=[...doc.querySelectorAll(NAV)];
+  if(provider.id==='gemini'){
+    const destination=newChatDestination(pageHref);
+    const target=findGeminiNewChat(doc,navRoots,destination);
+    if(target)found.set(target,{destination,row:null,topAction:true});
+    return found;
+  }
   if(provider.id==='chatgpt')discoverChatGPTProjects(doc,navRoots,win,found);
   else for(const {link,destination} of findProjectLinks(navRoots,pageHref)){
     const action=nativeProjectAction(link,pageHref);
@@ -250,6 +286,8 @@ function discover(doc,win){
 function newButton(doc,entry,owner,win,t){
   const {destination,row=null,resolve,menuItem}=entry;
   const isChatGPT=destination.provider==='chatgpt';
+  const isGemini=destination.provider==='gemini';
+  const legacyAltTab=!isChatGPT&&!isGemini;
   const host=doc.createElement('span');
   host.setAttribute(OWN,destination.kind);
   if(menuItem)host.style.setProperty('visibility','hidden','important');
@@ -260,8 +298,8 @@ function newButton(doc,entry,owner,win,t){
   const button=doc.createElement('button');
   button.type='button';
   const project=destination.kind==='project';
-  const label=t(project?(isChatGPT?'projectTab':'projectWindow'):'chatWindow');
-  button.title=isChatGPT?label:label+' · '+t('altTab');
+  const label=t(project?(isChatGPT?'projectTab':'projectWindow'):isGemini?'chatTab':'chatWindow');
+  button.title=legacyAltTab?label+' · '+t('altTab'):label;
   button.setAttribute('aria-label',label);
   const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
@@ -287,7 +325,7 @@ function newButton(doc,entry,owner,win,t){
         failure(t('staleEntry'));
         return; // Never fall back to ordinary chat.
       }
-      const options=!isChatGPT&&event.altKey?{mode:'tab'}:undefined;
+      const options=legacyAltTab&&event.altKey?{mode:'tab'}:undefined;
       if(requestNewChat(win,current,options)){
         if(isChatGPT)lastRequest=performance.now();
       }else failure(t('invalidTarget'));
@@ -303,10 +341,12 @@ function newButton(doc,entry,owner,win,t){
 
 export function installNewChatButtons({doc,win,owner,t}){
   const mounted=new Map();let scheduled=false,disposed=false,keyboardNavigation=false;
-  const isChatGPT=providerFor(win.location.href)?.id==='chatgpt';
-  const layout=isChatGPT?doc.createElement('style'):null;
+  const provider=providerFor(win.location.href)?.id;
+  const isChatGPT=provider==='chatgpt';
+  const css=isChatGPT?CHATGPT_LAYOUT:provider==='gemini'?GEMINI_LAYOUT:null;
+  const layout=css?doc.createElement('style'):null;
   if(layout){
-    layout.textContent=CHATGPT_LAYOUT;
+    layout.textContent=css;
     doc.head.append(layout);
   }
   function syncVisibility(){

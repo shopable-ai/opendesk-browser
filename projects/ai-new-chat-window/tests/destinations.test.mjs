@@ -79,8 +79,8 @@ test('ChatGPT ordinary chat opens a window and project chat opens a tab',()=>{
   }
 });
 
-test('existing other providers retain default popup and explicit tab modes',()=>{
-  for(const href of [claude,'https://chat.deepseek.com/','https://gemini.google.com/app']){
+test('Claude and DeepSeek retain default popup and explicit tab modes',()=>{
+  for(const href of [claude,'https://chat.deepseek.com/']){
     const calls=[],win={open:(...args)=>{calls.push(args);return null;}};
     const destination=newChatDestination(href);
     assert.equal(requestNewChat(win,destination),true);
@@ -88,6 +88,14 @@ test('existing other providers retain default popup and explicit tab modes',()=>
     assert.equal(requestNewChat(win,destination,{mode:'tab'}),true);
     assert.equal(calls[1][2],'noopener,noreferrer');
   }
+});
+
+test('Gemini defaults to a tab at the canonical new-chat URL',()=>{
+  const calls=[];
+  const win={location:new URL('https://gemini.google.com/app/old?hl=zh-CN'),open:(...args)=>calls.push(args)};
+  assert.equal(requestNewChat(win,newChatDestination(win.location.href)),true);
+  assert.deepEqual(calls,[['https://gemini.google.com/app','_blank','noopener,noreferrer']]);
+  assert.equal(win.location.href,'https://gemini.google.com/app/old?hl=zh-CN');
 });
 
 test('reject fabricated destinations and unsupported modes without opening',()=>{

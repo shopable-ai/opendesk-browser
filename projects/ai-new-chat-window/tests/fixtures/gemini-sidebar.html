@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<style>
+  mat-nav-list { display: block; width: 272px }
+  mat-nav-list[hidden] { display: none }
+  gem-nav-list-item { display: block }
+  a { display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px }
+</style>
+<button id="toggle">收起或展开侧栏</button>
+<mat-nav-list role="navigation">
+  <gem-nav-list-item>
+    <a href="/app"><span>创建新对话</span></a>
+  </gem-nav-list-item>
+</mat-nav-list>
+<textarea aria-label="输入消息"></textarea>
+<script type="module">
+  import {installNewChatButtons} from '../../src/buttons.js';
+  import locales from '../../locales.json' with {type:'json'};
+  const nav = document.querySelector('mat-nav-list');
+  document.querySelector('#toggle').onclick = () => { nav.hidden = !nav.hidden; };
+  nav.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    event.preventDefault();
+    history.pushState({}, '', '/app');
+    const replacement = document.createElement('gem-nav-list-item');
+    replacement.append(link.cloneNode(true));
+    link.parentElement.replaceWith(replacement);
+  });
+  const owner = {
+    on(node, type, listener) {
+      node.addEventListener(type, listener);
+      return () => node.removeEventListener(type, listener);
+    },
+    observe(node, callback, options) { new MutationObserver(callback).observe(node, options); },
+    onDispose() {},
+    setTimeout: window.setTimeout.bind(window),
+    setInterval: window.setInterval.bind(window)
+  };
+  installNewChatButtons({doc:document, win:window, owner, t:key=>locales.messages['zh-CN'][key]});
+</script>
+</html>

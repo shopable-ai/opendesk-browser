@@ -343,4 +343,57 @@ with sync_playwright() as pw:
     renamed_popup.value.close()
     assert calls()[old_count:]==[expected('6'),expected('4'),expected('4')]
     print('PASS same-name and renamed project IDs, independent tabs, source document, draft and transcript scroll')
+    page.close()
+
+    page=browser.new_page(viewport={'width':900,'height':750})
+    gemini='https://gemini.google.com/app'
+    fixture=(root/'tests/fixtures/gemini-sidebar.html').read_text().replace('../../src/buttons.js',buttons).replace('../../locales.json',messages)
+    page.context.route(gemini+'**',lambda route:route.fulfill(content_type='text/html',body=fixture))
+    source_url=gemini+'/old'
+    page.goto(source_url)
+    native=page.get_by_role('link',name='创建新对话')
+    shortcut=page.get_by_role('button',name='在新标签页打开新对话')
+    composer=page.get_by_role('textbox',name='输入消息')
+    expect(shortcut).to_have_count(1)
+    original_host=page.locator(ordinary).element_handle()
+    page.locator('mat-nav-list').evaluate("nav=>nav.append(document.createElement('span'))")
+    for width in (272,160):
+        page.locator('mat-nav-list').evaluate('(nav,width)=>nav.style.width=width+"px"',width)
+        assert page.locator(ordinary).evaluate('''host=>{
+          const link=host.previousElementSibling;
+          const box=node=>node.getBoundingClientRect();
+          const hit=node=>{const b=box(node);return node.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));};
+          const label=link.firstElementChild;
+          return hit(link)&&hit(host)&&box(link).right<=box(host).left&&box(host).right<=box(link.parentElement).right&&
+            box(label).height<32&&box(host).top>=box(link).top&&box(host).bottom<=box(link).bottom;
+        }''')
+    composer.fill('preserved synthetic draft')
+    page.evaluate('window.__sourceDocument=document')
+    for action in ('click','Enter','Space'):
+        before=len(page.context.pages)
+        with page.context.expect_page(timeout=5000) as new_tab:
+            if action=='click': shortcut.click()
+            else:
+                native.focus()
+                page.keyboard.press('Tab')
+                expect(shortcut).to_be_focused()
+                page.keyboard.press(action)
+        opened=new_tab.value
+        opened.wait_for_url(gemini)
+        assert len(page.context.pages)==before+1 and window_id(page)==window_id(opened)
+        expect(opened.get_by_role('textbox',name='输入消息')).to_have_value('')
+        assert page.url==source_url and page.evaluate('window.__sourceDocument===document')
+        expect(composer).to_have_value('preserved synthetic draft')
+        opened.close()
+    assert original_host.evaluate('host=>host.isConnected')
+    native.click()
+    assert page.url==gemini and len(page.context.pages)==1 and page.evaluate('window.__sourceDocument===document')
+    expect(shortcut).to_have_count(1)
+    page.locator('#toggle').click()
+    expect(shortcut).to_be_hidden()
+    page.locator('#toggle').click()
+    expect(shortcut).to_have_count(1)
+    page.reload()
+    expect(shortcut).to_have_count(1)
+    print('PASS Gemini Chinese layout, mouse and keyboard same-window tabs, native navigation, draft and lifecycle')
     browser.close()
