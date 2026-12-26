@@ -1,20 +1,20 @@
-<section class="fc-panel" aria-label="自由复制设置">
+<section class="fc-panel" data-i18n-aria="title" aria-label="自由复制设置">
   <div class="fc-setting">
     <div class="fc-setting-copy">
-      <label for="fc-enabled">开启自由复制</label>
-      <p class="fc-note">恢复网页文字选择、右键菜单及原生复制</p>
+      <label for="fc-enabled" data-i18n="globalEnable">开启自由复制</label>
+      <p class="fc-note" data-i18n="summary">恢复网页文字选择、右键菜单及原生复制</p>
     </div>
     <input id="fc-enabled" class="fc-switch" type="checkbox" role="switch"
-      aria-label="开启或暂停自由复制" disabled>
+      data-i18n-aria="globalAria" aria-label="开启或暂停自由复制" disabled>
   </div>
   <div class="fc-divider"></div>
   <div class="fc-setting">
     <div class="fc-setting-copy">
-      <label for="fc-site-enabled">在当前网站启用</label>
+      <label for="fc-site-enabled" data-i18n="siteEnable">在当前网站启用</label>
       <p id="fc-origin" class="fc-note">正在检测当前网站…</p>
     </div>
     <input id="fc-site-enabled" class="fc-switch" type="checkbox" role="switch"
-      aria-label="在当前网站启用自由复制" disabled>
+      data-i18n-aria="siteAria" aria-label="在当前网站启用自由复制" disabled>
   </div>
   <p id="fc-status" class="fc-status" role="status">正在读取设置…</p>
   <p id="fc-error" class="fc-error" role="alert" hidden></p>

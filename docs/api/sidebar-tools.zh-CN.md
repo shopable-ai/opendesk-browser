@@ -499,6 +499,31 @@ start 必须来自可信父宿主采样的真实用户动作。Authority 从已�
 
 启用且获得站点权限后，同一文档中的多个扩展共享观察器。每个扩展按自己的安装代次计数，只接收从提交到完整回复都在场的轮次，每轮一次。停用时释放该扩展的计数，最后一项停用时释放观察器。诊断中的 `completions` 为当前各接收者计数之和。事实仅投递事件名，控制器委派只适用于命令。
 
+**请求可审阅通知**　v2 包只申请 `storage.local`，并在 `initialData` 中声明以下固定动作和唯一路由。安装预览显示该订阅，宿主核对获权的原安装、包摘要、代次、站点权限和沙箱实例。每个应用独立安装并启用。
+
+```json
+{
+  "documentAction": "counter.increment.v1",
+  "documentFact": {
+    "kind": "fact",
+    "site": "https://chatgpt.com",
+    "adapter": "chatgpt",
+    "event": "request.reviewable",
+    "protocol": "request.reviewable.v1"
+  }
+}
+```
+
+同一轮提交前已监听且入账时仍获权的实例，按安装及订阅身份固定前 16 项，中途加入从下轮开始。原请求经末次复核并持久确认可审阅，沙箱就绪后通过 `OpenDeskTool.request` 主动读取。关闭的应用不会被唤起。待投截止取原审阅截止与入账后 10 分钟的较早者。批准、拒绝、过期或失权后均不可首次领取。
+
+| 操作 | 精确 payload | 返回 |
+|---|---|---|
+| `reviewFacts.list` | `{}` | `{items:[{eventRef,state}]}`，仅列本安装有权的通知 |
+| `reviewFacts.read` | `{eventRef}` | 首次成功返回 `{event,credential}`，已占槽只返回 `{state}` |
+| `reviewFacts.ack` | `{eventRef,credential}` | 回执持久化后返回 `{state:"ACKED"}`，已固化未知时仅返回 `{state:"UNKNOWN"}` |
+
+只将 `event = {eventRef,type:"request.reviewable",version:1,phase:"reviewable"}` 传给本地计数处理器。仅对 `PENDING` 首读。处理完成后用当前实例的凭证确认原键。`IN_FLIGHT` 等待原回执，`ACKED` 和 `UNKNOWN` 只核对状态。失联或重启后，已占槽而无持久回执的键固化为 `UNKNOWN`。响应丢失不得重调处理器。引用和凭证不提供任务参数、来源信息、审批或执行能力。详见[隔离订阅样例](../../projects/webflow/tests/e3/s1.opendesk-tool.json)。
+
 **受审文档命令**　已审阅的 v2 包同时声明 `controllers.run` 和 `currentPage.read`，固定 Controller 的 `siteOrigins` 包含订阅网站。在包的 `initialData` 中声明 `documentAction: "counter.increment.v1"`、`documentDelivery: "controller.review.v1"` 和 `documentCommand: {kind:"command",site:"https://chatgpt.com",adapter:"chatgpt",event:"assistant.reply.completed",protocol:"<工具 ID>.increment.v1"}`。对应完整回复中唯一任务块为 `{"protocol":"<工具 ID>.increment.v1","action":"increment"}`。每个文档独立计数，从 1 开始。
 
 工具在侧栏用 `controllers.read({})` 只读预检。当前轮有回执时 `documentCommand` 为 `{clientRequestId,params:{count}}`，否则为 `null`。展示该计数，用户点击后经原 `controllers.start` 传入完整回执。宿主在准备和启动时复核文档、授权代次、原请求 ID 和参数。换轮、停用、撤权或导航会使旧命令失效。查结果和停止沿用原请求 ID。

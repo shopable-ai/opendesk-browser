@@ -23,6 +23,7 @@ export type Request = (
   | { type: 'APPLY'; approvedPac?: boolean }
   | { type: 'SWITCH_ROUTE'; selection: RouteSelection; ifMatch: string; ifRoute?: string | null; approvedPac?: boolean }
   | { type: 'STOP' }
+  | { type: 'CLEAR_PROXY_CONFIG'; ifMatch: string }
   | { type: 'SET_CREDENTIAL'; endpointId: string; username: string; password: string }
   | { type: 'PROBE' }
   | { type: 'GET_DIAGNOSTICS' }

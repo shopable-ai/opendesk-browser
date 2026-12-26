@@ -70,17 +70,17 @@ test('R2.1 projects ten user stages onto the original nine engineering stages wi
 });
 test('Quick Notes approved F/S/A leaves trace to real UI, JavaScript and existing behavioral tests',async()=>{
   const [w,html,js,tests,meta,preview,mock]=await Promise.all([
-    read(workstreamPath),read('examples/sidebar-tools/quick-notes/src/index.html'),
-    read('examples/sidebar-tools/quick-notes/src/main.js'),
+    read(workstreamPath),read('projects/quick-notes/src/index.html'),
+    read('projects/quick-notes/src/main.js'),
     read('tests/environment/sidebar-quick-notes.test.mjs'),
-    read('examples/sidebar-tools/quick-notes/tool.config.json'),
+    read('projects/quick-notes/tool.config.json'),
     read('scripts/preview/build-preview.mjs'),
     read('scripts/preview/quick-notes-mock.js')
   ]);
   assert.equal(validateRows(traceRows(w),{html,js,tests,workstream:w}),7);
   const cfg=JSON.parse(meta);
   assert.equal(cfg.id,'quick-notes','updates must preserve installed tool identity');
-  assert.equal(cfg.version,'1.1.9','test baseline changed: rebase acceptance evidence');
+  assert.equal(cfg.version,'1.1.12','test baseline changed: rebase acceptance evidence');
   assert.deepEqual(cfg.capabilities,['storage.local','currentPage.read','tasks.open']);
   assert.match(js,/ifMatch:notesEtag/,'writes must retain optimistic concurrency');
   assert.match(js,/key:'note'/,'legacy storage migration path missing');
@@ -92,8 +92,8 @@ test('Quick Notes approved F/S/A leaves trace to real UI, JavaScript and existin
 });
 test('trace validator fails closed on missing UI, duplicate F-ID and invented source implementation',async()=>{
   const [w,html,js,tests]=await Promise.all([
-    read(workstreamPath),read('examples/sidebar-tools/quick-notes/src/index.html'),
-    read('examples/sidebar-tools/quick-notes/src/main.js'),
+    read(workstreamPath),read('projects/quick-notes/src/index.html'),
+    read('projects/quick-notes/src/main.js'),
     read('tests/environment/sidebar-quick-notes.test.mjs')
   ]);
   const rows=traceRows(w);
@@ -110,7 +110,7 @@ test('the existing real-package offline preview chain is explicitly kept below n
     read('scripts/preview/build-preview.mjs'),
     read('scripts/preview/check-preview-contract.mjs')
   ]);
-  assert.match(ci,/node scripts\/build-sidebar-tool\.mjs examples\/sidebar-tools\/quick-notes/);
+  assert.match(ci,/node scripts\/build-sidebar-tool\.mjs projects\/quick-notes/);
   assert.match(ci,/node scripts\/tests\/sidebar-preview-runtime-chrome\.mjs/);
   assert.match(packer,/createSidebarToolPackage/);
   assert.match(preview,/sourceCommit:commit/);

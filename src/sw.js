@@ -3,6 +3,7 @@ import {verifyWorkflowLinkBusinessProof} from './analytics/workflow-business-pro
 import {PROTOCOL as FOUNDATION_PROTOCOL, projectFoundationError} from './platform/protocol.js';
 import {createFoundationBroker} from './platform/host/broker.js';
 import {withWebflowTaskRunRecovery} from '../projects/webflow/trusted/task-run-recovery.js';
+import {assertReviewableDraft} from '../projects/webflow/trusted/script-bindings.js';
 import {createWebFlowRuntimeHealth,readScriptBindings} from '../projects/webflow/trusted/core-runtime-health.js';
 import {createWebflowMediaVault} from '../projects/webflow/trusted/media-vault.js';
 import {projectSubagentPageTaskResult} from '../projects/subagent/trusted/page-task-result.js';
@@ -339,7 +340,7 @@ const webflowDiagnostics=developerDiagnostics?createChatGPTTriggerObservations({
   loadFoundation:()=>foundation,
   extensionVersion:chrome.runtime?.getManifest?.().version
 }):null;
-webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,coordinator:workflowCoordinator,readScriptBindings,
+webTaskIngress=createWebTaskIngress({api:chrome,ledger:bridgeTriggerGate,coordinator:workflowCoordinator,readScriptBindings,assertReviewableDraft,
   loadFoundation:()=>foundation,ensureRunner:async()=>ensureCloudRunner(await foundation),
   diagnostics:webflowDiagnostics});
 // Compile-time first-party business registration. No sandbox or AI-provided

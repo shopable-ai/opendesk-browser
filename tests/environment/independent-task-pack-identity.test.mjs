@@ -93,8 +93,8 @@ test('directory names never become Task IDs; reviewed identities and private res
   assert.deepEqual(BUILTIN_TASK_RELEASES.map(x=>[x.taskId,x.version]),
     [['baidu.search.top3','1.1.6'],['google.search.top3','1.0.7']]);
   assert.deepEqual(OPTIONAL_TASK_RELEASES.map(x=>[x.taskId,x.version]),
-    [['chatgpt.conversation.create','0.2.2'],['chatgpt.conversation.create','0.2.3']]);
-  assert.equal(PACKAGED_TASK_RESOURCES.length,fixtures.length+1+5);
+    [['chatgpt.conversation.create','0.2.2'],['chatgpt.conversation.create','0.2.3'],['chatgpt.conversation.create','0.2.4']]);
+  assert.equal(PACKAGED_TASK_RESOURCES.length,fixtures.length+2+5);
   for(const row of PACKAGED_TASK_RESOURCES){
     assert.ok(row.sourcePath.startsWith('task-packs/'));
     assert.equal(row.path,`tasks/builtin/${row.taskId}/${row.version}.json`);

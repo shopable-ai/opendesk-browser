@@ -380,6 +380,26 @@ test('navigation keeps live, cached and unobservable legacy missing-lifecycle cl
     assert.equal(f.calls.length,calls);
   }
 });
+for(const access of ['revoked','withheld','granted'])test('per-document cleanup checks the original site before native disposal: '+access,async t=>{
+  const f=fixture();t.after(f.dispose);await f.install();await f.boot();
+  const sitePermission='https://example.com/*';
+  await f.storage.transaction(['frameworkKV'],'readwrite',async tx=>{
+    const execution=(await tx.all('frameworkKV')).find(row=>row.tag==='page-execution-v1'&&row.managedUI);
+    await tx.put('frameworkKV',{...execution,sitePermission,siteGrantRevoked:access==='revoked'},execution.executionKey);
+  });
+  const queries=[],calls=f.calls.length;
+  f.api.permissions.contains=async request=>{queries.push(request);return access!=='withheld';};
+  const result=await f.executor.retireInstalled(f.installation());
+  assert.equal(result.state,access==='granted'?'retired':'unknown');
+  assert.equal(f.calls.length,calls+Number(access==='granted'));
+  assert.deepEqual(queries,access==='revoked'?[]:[{origins:[sitePermission]}]);
+  if(access!=='granted'){
+    assert.deepEqual(result.pendingDocuments,[{tabId:1,documentId:'document-one',state:'active'}]);
+    f.gone=true;
+    assert.equal((await f.executor.retireInstalled(f.installation(),{observeOnly:true})).state,'retired');
+    assert.equal(f.calls.length,calls);
+  }
+});
 test('cleanup observation of a live ready world cannot dispatch a disposer',async t=>{
   const f=fixture();t.after(f.dispose);await f.install();await f.boot();
   const calls=f.calls.length;

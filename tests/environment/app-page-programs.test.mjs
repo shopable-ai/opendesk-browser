@@ -323,6 +323,22 @@ test('per-document companion installs ready without wildcard grants and requires
   assert.deepEqual(await f.bridgeFrom(b,'authorize'),{ready:true});
 });
 
+test('per-document sidebar checks reject a withheld site before probing a document with no running module',async()=>{
+  const f=await perDocumentFixture(),b=f.addSiteB('withheld');
+  f.grant(SITE_A);await f.installApp();
+  const probes=[],probe=f.api.scripting.executeScript;
+  f.api.scripting.executeScript=input=>{probes.push(input.target.tabId);return probe(input);};
+  const check=doc=>f.service.requestAppPage({...f.owner,target:doc.target,operation:'status',payload:{}},{});
+  await fails(()=>check(b),'E_PERMISSION');
+  assert.deepEqual(probes,[]);
+  await fails(()=>check(f),'E_APP_PAGE_NOT_READY');
+  f.deniedByChrome=true;
+  await fails(()=>check(f),'E_PERMISSION');
+  assert.deepEqual(probes,[1,1],'a site grant alone does not prove Chrome allows scripting');
+  assert.equal(f.sourceCalls,0);
+  assert.deepEqual(f.permissionRequests,[]);
+});
+
 test('per-document revocation denies the removed origin and preserves the other origin and native registration',async()=>{
   const f=await perDocumentFixture(),b=f.addSiteB('site-b');
   f.grant(SITE_A);f.grant(SITE_B);

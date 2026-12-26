@@ -12,7 +12,11 @@
 - 网页模块通过 `globalThis.OpenDeskAppPage.readContext()` 读取语言、目录与应用数据，通过 `onRequest(({operation,payload}) => ...)` 响应侧栏，并使用同命名空间的 `storage.get/set` 和 ETag/CAS 保存偏好；只在明确 CAS 冲突时重读并合并本次字段变更。容量或未知写入失败不截断数据、不自动重放。
 - `@opendesk/ui` 的 `createPageUI/onDispose` 管理资源清理；授权读取失败立即停止。位置和折叠按完整 Origin 校验，页面设置按 `Origin + pathname` 匹配，忽略查询参数和锚点。
 
-版本以 [`tool.config.json`](tool.config.json) 为准，并须与 [`package.json`](package.json) 的 Page 项目版本一致；唯一正式包是 [`1.1.22 / revision 22`](reading-toc.opendesk-tool.json)。已安装版本、候选编译通过和正式包晋升是不同状态，不能用 README 中的历史版本号替代核对。
+版本以 [`tool.config.json`](tool.config.json) 和 [`package.json`](package.json) 为准。唯一正式包为 [1.1.23 / revision 23](reading-toc.opendesk-tool.json)。本机版本以「扩展」中的实际安装为准。
+
+从 1.1.22 更新时，在「扩展」审阅并确认同 ID 更新，保留目录设置和停用状态。新包按文档核对 Chrome 网站访问权限（`per-document`），安装时无需申请全部 HTTP(S) 网站。只允许一个网站即可在该站使用，再访复用授权。移除本站访问后，其他已允许的网站仍可用。
+
+若目录没有出现，先核对当前网站访问权限和目录设置。若侧栏提示网页功能待核对，打开「网页功能帮助」查看阅读目录的注册状态。仅在 Chrome 开关关闭时开启「允许用户脚本」。注册结果未确认时只核对原记录。若网页仍未连接，先保存内容并等待操作结束，再手动刷新网页。
 
 **1.1.19 · ChatGPT 统计展示和回答层级**：基于网格卡片及评分组件的结构，在建立目录前排除展示值。回答内的 Writing 提示词归属它所在的章节，保留文档内的标题关系。已通过定向回归和组合包同源校验；[更新与真实 UI 验收](INSTALLATION-TESTS.zh-CN.md#当前--1119-chatgpt-统计展示与回答层级2026-11-26)待完成。
 

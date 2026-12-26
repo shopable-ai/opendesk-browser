@@ -58,8 +58,11 @@ function render(locale,runtime,{config={...domain.freshConfig(),selection:{mode:
   if(name==='./ui/OptionsShell')return shellModule.exports;
   if(name==='./ui/Status')return statusModule.exports;
   if(name==='./ui/ProfileFavorites')return {useProfileFavorites:()=>profileFavorites};
-  if(name==='./environment')return {getEnvironment:()=>({navigation:{getRoute:()=>route},navigate:onNavigate,isDraftDirty:()=>false,
-   confirm:confirm??(()=>assert.fail('preview or selection requested confirmation'))})};
+  if(name==='./environment'){
+   const env={navigation:{getRoute:()=>route},navigate:onNavigate,isDraftDirty:()=>false,
+    confirm:confirm??(()=>assert.fail('preview or selection requested confirmation'))};
+   return {getEnvironment:()=>env};
+  }
   if(name==='./ui/useProxy')return {useProxy:()=>({state:stateOverride===undefined?{config,runtime,configEtag:'etag-current'}:stateOverride,busy:false,operationBusy:false,syncing:false,slowSync:false,error:'',setError:onError,setErrorKey:onErrorKey,
    act:message=>{assert.ok(actions,'render mutated proxy state');actions.push(message);return Promise.resolve(null);}})};
   if(name==='@opendesk/ui')return ui;
@@ -183,6 +186,36 @@ function stoppedRuntime(config){
   applied:false,pendingChanges:true,activeSelection:null,browserMode:'system',canStop:false,proxyError:null};
 }
 
+test('general settings separate route recovery from destructive cleanup on both surfaces',async()=>{
+ for(const presentation of ['management','sidebar'])for(const locale of ['zh-CN','zh-TW','en']){
+  const config=profilesConfig(),buttons=[],actions=[],route='#/general';
+  const runtime={...stoppedRuntime(config),permission:true};
+  const active={...runtime,canStop:true,applied:true,control:'controlled_by_this_extension',state:'enabled',
+   managedIntent:true,activeSelection:config.selection,browserMode:'profile',routeVersion:'current'};
+  render(locale,active,{config,presentation,route,buttons,actions});
+  const button=key=>buttons.find(b=>b.children===translate(locale,key));
+  assert.equal(button('apClearRoutes')?.disabled,true);
+  await button('apRestoreSystem').onClick();
+  assert.deepEqual(JSON.parse(JSON.stringify(actions)),[
+   {type:'SWITCH_ROUTE',selection:{mode:'system'},ifMatch:'etag-current',ifRoute:'current'}]);
+  for(const accepted of [false,true]){
+   buttons.length=0;actions.length=0;
+   const $=render(locale,runtime,{config,presentation,route,buttons,actions,confirm:async text=>{
+    assert.equal(text,translate(locale,'apClearRoutesConfirm'));return accepted;
+   }});
+   assert.ok($('.generalPage').text().includes(translate(locale,'apSystemTroubleshooting')));
+   assert.equal(button('apClearRoutes').disabled,false);
+   await button('apClearRoutes').onClick();
+   assert.deepEqual(JSON.parse(JSON.stringify(actions)),accepted?[{type:'CLEAR_PROXY_CONFIG',ifMatch:'etag-current'}]:[]);
+  }
+  buttons.length=0;
+  render(locale,{...runtime,control:'controlled_by_other_extensions',state:'conflict'}, {config,presentation,route,buttons});
+  assert.equal(button('apRestoreSystem'),undefined);
+  assert.equal(button('refreshStatus')?.disabled,false);
+  assert.equal(button('apClearRoutes').disabled,true);
+ }
+});
+
 test('both settings presentations preselect a named proxy and show an explicit enable action',async()=>{
  for(const presentation of ['management','sidebar']){
   const config=profilesConfig(),buttons=[],actions=[];config.selection={mode:'system'};
@@ -233,6 +266,7 @@ test('PC mode summary identifies Chrome system status while a different saved se
   const $=render(locale,runtime,{config,route:'#/profiles'}),summary=$('.connectionControls');
   assert.ok(summary.text().includes(translate(locale,'popupModeSystem')));
   assert.equal(summary.find('[data-testid=side-current-route]').text(),translate(locale,'popupModeSystem'));
+  assert.ok(summary.text().includes(translate(locale,'apSystemRoutingHint')));
   assert.ok(summary.text().includes(translate(locale,'connectionEnable')));
  }
 });
@@ -255,7 +289,8 @@ test('both settings presentations keep active-route controls and avoid a duplica
   assert.doesNotMatch(pending.text(),/技术详情|暂停/);
   const system=card({...stoppedRuntime(config),pendingChanges:false},{mode:'system'});
   assert.equal(system.find('button').length,0);
-  assert.equal(system.text(),'正在跟随系统');
+  assert.equal(system.find('.statusTop').text(),'正在跟随系统');
+  assert.equal(system.find('.hint').text(),translate('zh-CN','apSystemRoutingHint'));
   const choosing=card(stoppedRuntime(config),{mode:'profile'});
   assert.equal(choosing.find('button').text(),translate('zh-CN','sideProxyChooseAction'));
  }

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {fileURLToPath} from 'node:url';
+import {JSDOM} from 'jsdom';
 import {createSidebarToolPackage} from '../../../scripts/build-sidebar-tool.mjs';
 import {resolveToolLocaleState,toolLocaleStorageKey} from '../../../src/ui/sidebar-tools/locale-packs.js';
 import {appPageStorage} from '../../../src/scripting/user-scripts/app-page-contract.js';
@@ -12,7 +13,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 let candidate;
 const getCandidate=()=>candidate??=createSidebarToolPackage(root);
 
-test('one v1 application owns the authorized four-site webpage module',async()=>{
+test('the application owns a per-document module limited to four sites',async()=>{
   const tool=await getCandidate();
   assert.equal(tool.id,'ai-new-chat-window');
   const project=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
@@ -21,6 +22,7 @@ test('one v1 application owns the authorized four-site webpage module',async()=>
   const page=tool.pageModule;
   assert.equal(page.programId,'app.'+tool.id);
   assert.equal(page.version,tool.version);
+  assert.equal(page.siteAccess,'per-document');
   assert.deepEqual(page.pageRules,{matches:[...PAGE_MATCHES],excludeMatches:[],
     runAt:'document_idle',allFrames:false,world:'USER_SCRIPT'});
 });
@@ -35,9 +37,10 @@ test('an independent language pack updates the sidebar and the authorized page c
       projectTab:{source:messages[sourceLocale].projectTab,text:'New project chat in another tab'}
     }}}};
   const prefs=resolveToolLocaleState(tool,storage,'ja');
-  const node={dataset:{message:'intro'}},guide={};
+  const root=new JSDOM(tool.html).window.document.body;
+  const node=root.querySelector('[data-message="intro"]'),guide=root.querySelector('.new-chat-guide');
   let change;
-  const sidebar={root:{querySelector:()=>guide,querySelectorAll:()=>[node]},locale:'zh-CN',
+  const sidebar={root,locale:'zh-CN',
     onLocaleChange(callback){change=callback;}};
   runInNewContext(tool.js,{OpenDeskTool:sidebar});
   assert.equal(node.textContent,messages[sourceLocale].intro);

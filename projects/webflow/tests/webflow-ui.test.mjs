@@ -26,7 +26,7 @@ const base=(id='baidu.search.top3')=>({
 test('app declares one isolated v2 package with tasks.list dynamic capability and original SDK only',()=>{
   assert.equal(config.format,'opendesk.sidebar-tool.v2');
   assert.equal(config.id,'webflow');
-  assert.equal(config.version,'1.1.6');
+  assert.equal(config.version,'1.1.7');
   assert.equal(config.uiRuntime,'opendesk.react-ui.v1');
   assert.deepEqual(config.capabilities,['storage.local','currentPage.read','tasks.open','tasks.list','tasks.run','network']);
   assert.equal(config.delegatedTasks,undefined);
@@ -110,8 +110,9 @@ test('v2 package preserves reviewed scripts and pins without a sandbox runner',(
   assert.equal(tool.js,uiCode,'packaged JavaScript must be the exact reviewed UI source');
   assert.equal(tool.uiRuntime,'opendesk.react-ui.v1');
   assert.deepEqual(tool.scripts.map(asset=>asset.name),config.files.dependencies);
+  for(const asset of tool.scripts)assert.equal(asset.code,readFileSync(resolve(project,asset.name),'utf8'));
   assert.equal(tool.delegatedTasks,undefined);
-  assert.ok(tool.capabilities.includes('tasks.list'));
+  assert.deepEqual(tool.capabilities,config.capabilities);
   assert.ok(tool.js.includes('tasks.configure'));
   assert.ok(!tool.js.includes('tasks.start'));
   assert.ok(tool.css.includes('.wf-app'));
@@ -177,13 +178,4 @@ test('dynamic catalog releases decouple hardcoded script versions from webflow U
   assert.ok(config.capabilities.includes('tasks.open'));
   assert.ok(BUILTIN_TASK_RELEASES.some(row=>row.taskId==='google.search.top3'));
   assert.ok(BUILTIN_TASK_RELEASES.some(row=>row.taskId==='baidu.search.top3'&&row.version==='1.1.6'));
-});
-
-test('scripts page explains dynamic ChatGPT capability declaration without hardcoded version lock',()=>{
-  assert.ok(uiCode.includes('工作流协调依赖（由 SW Coordinator 与 Authority 核验）'));
-  assert.ok(uiCode.includes('ChatGPT 跨会话能力（0.2.x / 0.3.0）'));
-  assert.ok(uiCode.includes('OneShotRequestPermit'));
-  assert.ok(uiCode.includes('8192 UTF-8'));
-  assert.ok(!uiCode.includes('R12.1 固定兼容版本 0.2.2'));
-  assert.equal(config.delegatedTasks,undefined);
 });

@@ -1,0 +1,29 @@
+{
+  "format": "opendesk.sidebar-tool.v2",
+  "id": "webflow-e3-s2",
+  "version": "1.0.0",
+  "title": "审阅通知 S2",
+  "description": "在已授权的 ChatGPT 文档中接收可审阅通知，仅在此应用本地记录次数，不读取任务参数。",
+  "capabilities": [
+    "storage.local"
+  ],
+  "requires": {
+    "browserSdk": "1.0.0"
+  },
+  "contributes": {
+    "contextMenus": []
+  },
+  "initialData": {
+    "documentAction": "counter.increment.v1",
+    "documentFact": {
+      "kind": "fact",
+      "site": "https://chatgpt.com",
+      "adapter": "chatgpt",
+      "event": "request.reviewable",
+      "protocol": "request.reviewable.v1"
+    }
+  },
+  "html": "<section id=\"webflow-e3-s2\"><p>已处理 <strong id=\"e3-count\">0</strong> 次</p><p id=\"e3-state\" role=\"status\">正在核对</p><details><summary>本机观测记录</summary><pre id=\"e3-report\"></pre></details></section>",
+  "css": "section{padding:12px;font:14px/1.6 system-ui}strong{font-size:24px;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;overflow-wrap:anywhere}",
+  "js": "(async () => {\n  const {root, request} = globalThis.OpenDeskTool;\n  const count = root.querySelector('#e3-count');\n  const output = root.querySelector('#e3-report');\n  const state = root.querySelector('#e3-state');\n  const audit = {lists: [], reads: [], handled: [], acks: []};\n  const key = 'observed';\n  const requireShape = (condition, code) => { if (!condition) throw Error(code); };\n  const keys = value => Object.keys(value).sort().join(',');\n  const load = async () => {\n    const {value, etag} = await request('storage.get', {key, withEtag: true});\n    const events = value ?? [];\n    requireShape(Array.isArray(events) && events.every(ref => typeof ref === 'string'), 'E_STORAGE');\n    count.textContent = String(events.length);\n    return {events, etag};\n  };\n  async function handle(event) {\n    requireShape(keys(event) === 'eventRef,phase,type,version' && event.type === 'request.reviewable' &&\n      event.version === 1 && event.phase === 'reviewable', 'E_EVENT');\n    audit.handled.push(event.eventRef);\n    const {events, etag} = await load();\n    requireShape(!events.includes(event.eventRef), 'E_DUPLICATE');\n    const value = [...events, event.eventRef];\n    const saved = await request('storage.set', {key, value, ifMatch: etag});\n    requireShape(saved.saved === true && JSON.stringify((await load()).events) === JSON.stringify(value), 'E_READBACK');\n  }\n  async function list() {\n    const {items} = await request('reviewFacts.list', {});\n    requireShape(Array.isArray(items) && items.every(item => keys(item) === 'eventRef,state' &&\n      typeof item.eventRef === 'string' && item.eventRef &&\n      ['PENDING','IN_FLIGHT','ACKED','UNKNOWN'].includes(item.state)), 'E_LIST');\n    requireShape(new Set(items.map(item => item.eventRef)).size === items.length, 'E_LIST_DUPLICATE');\n    audit.lists.push(items);\n    return items;\n  }\n  try {\n    const {events} = await load();\n    for (const {eventRef, state} of await list()) {\n      if (state !== 'PENDING') continue;\n      requireShape(!events.includes(eventRef), 'E_REOFFER');\n      audit.reads.push(eventRef);\n      const result = await request('reviewFacts.read', {eventRef});\n      if (!result.event) {\n        requireShape(['ACKED','IN_FLIGHT','UNKNOWN'].includes(result.state), 'E_READ');\n        continue;\n      }\n      requireShape(result.event.eventRef === eventRef && !!result.credential, 'E_IDENTITY');\n      await handle(result.event);\n      const ack = await request('reviewFacts.ack', {eventRef, credential: result.credential});\n      requireShape(ack.state === 'ACKED', 'E_ACK');\n      audit.acks.push(eventRef);\n    }\n    await list();\n    await list();\n    audit.saved = (await load()).events;\n    state.textContent = '已核对';\n  } catch (error) {\n    const code = error?.code || error?.message;\n    audit.error = /^E_[A-Z0-9_]+$/.test(code) ? code : 'E_UNKNOWN';\n    state.textContent = '已停止 · ' + audit.error;\n  } finally {\n    output.textContent = JSON.stringify(audit);\n  }\n})();"
+}

@@ -25,6 +25,8 @@ import {promptHostText} from '../../projects/prompt-shortcuts/trusted/host-local
 import {readingTocHostText} from './reading-toc-settings-localization.js';
 import {createSidePanelOpenCoordinator} from '../platform/chrome/browser-side-panel.js';
 import {createChromePermissionConsent,createToolPermissionConsent} from '../platform/chrome/permission-gate.js';
+import {declaredDocumentSubscription,isReviewFact,documentFactReview} from '../page-events/document-command.js';
+import {WEB_TASK_PROTOCOL} from '../page-events/web-task-contract.js';
 import {permissionPattern} from '../environment.js';
 import {scheduleSpecFromExpression} from '../platform/tasks/schedule-time.js';
 import {PROGRAM_DRAFT_FORMAT,PROGRAM_DRAFT_V2_FORMAT,PROGRAM_DRAFT_INPUT_LIMIT} from './program-source.js';
@@ -1762,7 +1764,9 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
   }
   let sidebarAI=null;
   let localTaskBridge=null;
+  let reviewPort=null;
   function destroyFrame() {
+    reviewPort?.disconnect();reviewPort=null;
     appPageHelpTurn++;
     showAppPageHelp(false);
     clearClipRegions();
@@ -4843,6 +4847,12 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     if(event.origin!=='null'||!sameInstance(event.source,event.data?.instance)||
        event.data?.protocol!==SIDEBAR_TOOL_PROTOCOL||event.data?.toolId!==active.id)return;
     const message=event.data;
+    if(message.kind==='review-read-lost'){
+      // A timed-out read cannot accept its payload. Retire this delivery channel,
+      // preserving committed ACKs while closing any unresolved disclosures.
+      reviewPort?.disconnect();reviewPort=null;
+      return;
+    }
     if(message.kind==='ui-confirm-cancel'){
       if(exportPort!==null||Object.keys(message).length!==5||
         typeof message.requestId!=='string'||!/^[1-9]\d{0,15}$/.test(message.requestId))return;
@@ -5190,6 +5200,38 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
       return;
     }
     if(rateExceeded){reply(false,null,new Error(knowledgeOperation(message.operation)?'工具请求过于频繁，请稍后重试':'工具请求过于频繁，请一分钟后重试'));return;}
+    if(message.operation.startsWith('reviewFacts.')){
+      // The installer uses this same lock for disable, removal and replacement.
+      // Keep it through postMessage, including the last frame and site checks.
+      const route=declaredDocumentSubscription(tool)?.subscription;
+      const operation=message.operation.slice('reviewFacts.'.length);
+      const denied=()=>Object.assign(new Error('本安装未获审阅通知授权'),{code:'E_SUBSCRIPTION_DENIED'});
+      if(readOnlyPreview||!isReviewFact(route)||!revocationEpoch||!['list','read','ack'].includes(operation)||
+        Object.keys(message).length!==7){reply(false,null,denied());return;}
+      void locked('tool:'+tool.id,async()=>{
+        const check=async()=>{
+          await assertInstalledTool(tool,revocationEpoch,'订阅安装已改变');
+          await assertSidebarToolEnabled(api,tool.id);
+          if(!await api.permissions.contains({origins:[route.site+'/*']}))throw denied();
+          assertSession(source,token);
+        };
+        const packageHash=await sidebarToolPackageHash(tool);
+        await check();
+        if(!reviewPort){
+          const port=api.runtime.connect({name:'review-facts:'+tool.id+':'+token});
+          port.onDisconnect.addListener(()=>{if(reviewPort===port)reviewPort=null;});
+          reviewPort=port;
+        }
+        const port=reviewPort;
+        const response=await api.runtime.sendMessage({protocol:WEB_TASK_PROTOCOL,kind:'review-fact',operation,
+          consumerId:tool.id,generation:revocationEpoch,packageHash,instance:token,payload:message.payload});
+        if(!response?.ok)throw denied();
+        await check();
+        if(port!==reviewPort)throw denied();
+        reply(true,response.data);
+      }).catch(error=>reply(false,null,error));
+      return;
+    }
     let ownedMediaCapture=null;
     if(!readOnlyPreview&&message.operation==='media.detect'&&message.payload&&Object.hasOwn(message.payload,'tabRef')){
       try{
@@ -5793,7 +5835,7 @@ function createSidebarToolsController({api=globalThis.chrome,doc=globalThis.docu
     patchToolField(view, previewTitle, {textContent: candidate.title});
     patchToolField(view, previewVersion, {textContent: 'v'+candidate.version});
     patchToolField(view, previewDescription, {textContent: candidate.description+
-      (release?.changelog?'\n版本说明：'+release.changelog:'')+taskDelegationReview(candidate)+appControllerReview(candidate)+(candidate.pageModule?
+      (release?.changelog?'\n版本说明：'+release.changelog:'')+taskDelegationReview(candidate)+appControllerReview(candidate)+documentFactReview(candidate)+(candidate.pageModule?
       '\n网页模块：运行条件满足时，会在 '+
       candidate.pageModule.pageRules.matches.join('、')+' 自动运行；'+
       (candidate.pageModule.pageRules.excludeMatches.length?'排除 '+candidate.pageModule.pageRules.excludeMatches.join('、')+'；':'')+

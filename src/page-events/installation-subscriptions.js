@@ -1,7 +1,7 @@
 import {completionCounter} from './document-handlers.js';
-import {declaredDocumentSubscription} from './document-command.js';
+import {declaredDocumentSubscription, isReviewFact} from './document-command.js';
 import {admitsInstalledSidebarTool, requireCompleteInstalledSidebarTools, sameSidebarToolPackage} from '../ui/sidebar-tools/installation.js';
-import {SIDEBAR_TOOL_STORE} from '../ui/sidebar-tools/package.js';
+import {SIDEBAR_TOOL_STORE, sidebarToolPackageHash} from '../ui/sidebar-tools/package.js';
 import {SIDEBAR_TOOL_ENABLE_STORE, TOOL_CLEANUP_STORE, TOOL_REVOCATION_EPOCHS_STORE,
   requirePendingToolCleanups} from '../ui/sidebar-tools/lifecycle.js';
 
@@ -25,8 +25,14 @@ export async function readDocumentSubscriptions(api) {
     if (typeof generation !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(generation) ||
         Object.hasOwn(pending, id) || !admitsInstalledSidebarTool({tool,
           installed, epochs, expectedEpoch: generation, enableRecords: saved[SIDEBAR_TOOL_ENABLE_STORE]})) continue;
-    registrations.push({consumerId: id, enabled: true, revision: 1, installationId: api.runtime.id + ':' + id,
-      generation, ...declaration});
+    const registration = {consumerId: id, enabled: true, revision: 1, installationId: api.runtime.id + ':' + id,
+      generation, ...declaration};
+    if (isReviewFact(declaration.subscription)) {
+      // Pin the entire installed sandbox, independently of its mutable counter data.
+      try { registration.packageHash = await sidebarToolPackageHash(tool); }
+      catch { continue; } // An unverifiable observer cannot block the command or its peers.
+    }
+    registrations.push(registration);
   }
   return registrations;
 }

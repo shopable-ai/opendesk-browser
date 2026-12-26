@@ -11,7 +11,7 @@ import {requestManagedProxyIntent} from '../../src/ui/sidebar-tools/managed-prox
 import {SIDEBAR_TOOL_STORE,sidebarToolPackageHash,sidebarToolStorageKey,validateSidebarToolPackage}
   from '../../src/ui/sidebar-tools/package.js';
 import {etagFor} from '../../src/ui/sidebar-tools/storage-state.js';
-import {TOOL_REVOCATION_EPOCHS_STORE,SIDEBAR_TOOL_ENABLE_STORE}
+import {TOOL_REVOCATION_EPOCHS_STORE,SIDEBAR_TOOL_ENABLE_STORE,TOOL_CLEANUP_STORE}
   from '../../src/ui/sidebar-tools/lifecycle.js';
 
 // Real Registry/Facade, installed-tool Host and production Driver, with
@@ -78,6 +78,71 @@ async function fixture(){
   return {first,second,data,host,user,effects,api,locks,
     setProxyPermission:next=>{proxyPermission=next;}};
 }
+async function activeProxy({loseAck=false}={}){
+  const f=await fixture(),actor=await f.user(f.first.id);
+  await actor.approve('browser.proxy.managed.requestEnable',config);
+  if(loseAck){
+    const set=f.api.proxy.settings.set;
+    f.api.proxy.settings.set=async row=>{await set(row);throw Error('native acknowledgement lost');};
+    await assert.rejects(actor.sdk.proxy.managed.requestEnable(config),code('E_OUTCOME_UNKNOWN'));
+  }else await actor.sdk.proxy.managed.requestEnable(config);
+  return f;
+}
+test('worker wake releases only the exact disabled installation and never replays ENABLE',async()=>{
+  for(const phase of ['enabled','applying']){
+    const f=await activeProxy({loseAck:phase==='applying'}),id=f.first.id,locks=[];
+    const wake=()=>reconcileManagedProxy(f.api,{lockManager:{request(name,work){locks.push(name);return work();}}});
+    assert.equal(await wake(),phase);
+    assert.deepEqual(f.effects,{set:1,clear:0});
+    f.data.get(SIDEBAR_TOOL_ENABLE_STORE)[id]=false;
+    locks.length=0;
+    assert.equal(await wake(),'released');
+    assert.deepEqual(locks,['opendesk.sidebar-tools:tool:'+id,'opendesk.sidebar-tools:catalog','opendesk.ai-access:proxy']);
+    assert.equal(await wake(),'released');
+    assert.deepEqual(f.effects,{set:1,clear:1});
+  }
+});
+test('worker wake requires exact removal evidence across both sides of registry removal',async()=>{
+  for(const removed of [false,true]){
+    const f=await activeProxy(),id=f.first.id,version=f.first.version;
+    const {packageHash,installEpoch}=f.data.get(MANAGED_PROXY_STORE).owner;
+    const receipt={version,sha256:packageHash,installEpoch,uninstallEpoch:'revoked',provenance:null};
+    const pending={[id]:{version,removedInstallation:receipt}};
+    if(removed)f.data.set(SIDEBAR_TOOL_STORE,[f.second]);
+    f.data.get(TOOL_REVOCATION_EPOCHS_STORE)[id]='revoked';
+    const wake=()=>reconcileManagedProxy(f.api,{lockManager:f.locks});
+    for(const patch of [{sha256:'e'.repeat(64)},{installEpoch:'other'},{uninstallEpoch:'stale'},{version:'1.0.1'}]){
+      f.data.set(TOOL_CLEANUP_STORE,{[id]:{version,removedInstallation:{...receipt,...patch}}});
+      assert.equal(await wake(),'enabled');
+    }
+    f.data.set(TOOL_CLEANUP_STORE,pending);
+    assert.equal(await wake(),'released');
+    assert.deepEqual(f.effects,{set:1,clear:1});
+    assert.deepEqual(f.data.get(TOOL_CLEANUP_STORE),pending,'only installer may finish cleanup');
+  }
+});
+test('missing, stale, damaged or concurrently changed installation cannot authorize recovery',async()=>{
+  const f=await activeProxy(),id=f.first.id;
+  const wake=()=>reconcileManagedProxy(f.api,{lockManager:f.locks});
+  f.data.get(SIDEBAR_TOOL_ENABLE_STORE)[id]=false;
+  for(const rows of [[],[f.second],[{...f.first,js:'void 1;'}]]){
+    f.data.set(SIDEBAR_TOOL_STORE,rows);
+    assert.equal(await wake(),'enabled');
+  }
+  f.data.set(SIDEBAR_TOOL_STORE,[f.first,f.first]);
+  await assert.rejects(wake(),code('E_STORAGE_CORRUPT'));
+  f.data.set(SIDEBAR_TOOL_STORE,[f.first]);
+  f.data.get(SIDEBAR_TOOL_ENABLE_STORE)[id]='false';
+  await assert.rejects(wake(),code('E_STORAGE_CORRUPT'));
+  f.data.get(SIDEBAR_TOOL_ENABLE_STORE)[id]=false;
+  f.locks.request=(name,work)=>{
+    if(name==='opendesk.sidebar-tools:catalog')f.data.get(TOOL_REVOCATION_EPOCHS_STORE)[id]='reinstalled';
+    return work();
+  };
+  assert.equal(await wake(),'enabled');
+  assert.deepEqual(f.effects,{set:1,clear:0});
+  assert.equal(f.data.get(MANAGED_PROXY_STORE).phase,'enabled');
+});
 test('remembered exact proxy consent reuses review while issuing fresh one-use intents',async()=>{
   const f=await fixture(),actor=await f.user('proxy-owner');
   const operation='browser.proxy.managed.requestEnable';

@@ -16,8 +16,45 @@
   if(!toggle||!triggerControl||!traceControl||!hint||!error||
     typeof request!=='function')throw Error('E_MOUSE_GESTURES_TOOL_CONTEXT');
   const key='preferences';
+  const bundled=__OPENDESK_TOOL_MESSAGES__;
+  function t(key){
+    const catalog=tool.messages||bundled;
+    return catalog.messages[tool.locale]?.[key]??catalog.messages[catalog.sourceLocale]?.[key]??'';
+  }
+  function pageIssue(code){
+    switch(code){
+      // The host can report both waiting and unconfirmed registration here.
+      case 'E_APP_PAGE_ACTIVATION_REQUIRED': return 'activationPending';
+      case 'E_USER_SCRIPTS_UNAVAILABLE': return 'scriptsUnavailable';
+      case 'E_PERMISSION':
+      case 'E_SITE_GRANT_REQUIRED': return 'siteAccess';
+      case 'E_APP_PAGE_SITE_RECHECK':
+      case 'E_PAGE_AUTHORIZATION': return 'checkAccess';
+      case 'E_APP_PAGE_OWNER':
+      case 'E_PAGE_INSTALLATION':
+      case 'E_TOOL_CHANGED': return 'checkInstall';
+      case 'E_TOOL_DISABLED': return 'disabled';
+      case 'E_APP_PAGE_RELOAD_REQUIRED': return 'oldDocument';
+      case 'E_APP_PAGE_NOT_READY': return 'notReady';
+      case 'E_DOCUMENT_STALE':
+      case 'E_DOCUMENT_UNRESOLVED':
+      case 'E_NO_ACTIVE_TAB':
+      case 'E_WINDOW_UNAVAILABLE':
+      case 'E_INCOGNITO':
+      case 'E_UNSUPPORTED_SCHEME': return 'noPage';
+      case 'E_EFFECT_UNKNOWN':
+      case 'E_OUTCOME_UNKNOWN':
+      case 'E_TOOL_TIMEOUT': return 'pageUnknown';
+      default: return 'unconfirmed';
+    }
+  }
+  function translateLabels(){
+    for(const node of root.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);
+    for(const node of root.querySelectorAll('[data-i18n-aria]'))node.setAttribute('aria-label',t(node.dataset.i18nAria));
+  }
   let closed=false,busy=false,revision=0;
-  let pageGeneration=0,unknownPageResult=false,checkingPage=false,checkAgain=false;
+  let pageGeneration=0,checkingPage=false,checkAgain=false;
+  let pageStatus='',errorKey='',saveConfirmed=false;
   let current={enabled:true,trigger:'right',menuPolicy:'native-first',
     showTrace:true,gestureMappings:{}};
   const comboKeys=new Set(['left-up','left-down','right-up','right-down',
@@ -29,36 +66,32 @@
     for(const key of comboKeys)if(validActions.has(value[key]))result[key]=value[key];
     return result;
   }
-  const showError=message=>{error.textContent=message;error.hidden=!message;};
-  const showPageStatus=message=>{if(pageStatusView)pageStatusView.textContent=message;};
+  function showError(key){
+    errorKey=key;
+    error.textContent=t(key);error.hidden=!key;
+  }
+  function showPageStatus(key){
+    if(pageStatus==='pageUnknown')return;
+    pageStatus=key;
+    if(pageStatusView)pageStatusView.textContent=t(key);
+  }
   async function checkPage(){
-    if(closed||busy||unknownPageResult)return;
+    if(closed||busy||errorKey||pageStatus==='pageUnknown')return;
     if(checkingPage){checkAgain=true;return;}
     checkingPage=true;
     const turn=revision,generation=pageGeneration,enabled=current.enabled;
-    showPageStatus('正在核对当前网页…');
+    showPageStatus('checking');
     let result;
     try{
       const receipt=await request('page.request',{operation:'gesture.refresh',payload:{}});
-      result=receipt?.enabled===enabled?(enabled?'设置已应用到当前网页':'已确认当前网页暂停手势'):
-        '未确认当前网页采用了此设置';
+      result=typeof receipt?.enabled!=='boolean'?'pageUnknown':
+        receipt.enabled===enabled?(enabled?'applied':'paused'):'unconfirmed';
     }catch(error){
-      switch(error?.code){
-        case 'E_APP_PAGE_ACTIVATION_REQUIRED':
-        case 'E_USER_SCRIPTS_UNAVAILABLE': result='网页功能待开启。请在 Chrome 开启「允许用户脚本」，再到「扩展 → 网页功能设置」检查鼠标手势。';break;
-        case 'E_PERMISSION': result='当前网站访问受限，请在扩展中核对网站权限。';break;
-        case 'E_APP_PAGE_RELOAD_REQUIRED': result='当前网页仍在使用旧文档。请先保存网页内容，再刷新网页。';break;
-        case 'E_EFFECT_UNKNOWN':
-        case 'E_OUTCOME_UNKNOWN':
-        case 'E_TOOL_TIMEOUT': result='网页请求结果未知。请先检查网页，再决定是否重新打开工具。';break;
-        default: result='未确认当前网页已应用设置。若网页先于功能打开，请先保存内容，再刷新网页。';
-      }
-      if(!closed&&['E_EFFECT_UNKNOWN','E_OUTCOME_UNKNOWN','E_TOOL_TIMEOUT'].includes(error?.code)){
-        unknownPageResult=true;showPageStatus(result);
-      }
+      result=pageIssue(error?.code);
     }
     checkingPage=false;
-    if(!closed&&turn===revision&&generation===pageGeneration&&!unknownPageResult)showPageStatus(result);
+    // Even a late unknown outcome fences a queued refresh.
+    if(!closed&&(result==='pageUnknown'||(turn===revision&&generation===pageGeneration)))showPageStatus(result);
     if(checkAgain){checkAgain=false;void checkPage();}
   }
   const controlsDisabled=disabled=>{
@@ -66,23 +99,25 @@
     if(comboControl)comboControl.disabled=disabled;
     if(comboActionControl)comboActionControl.disabled=disabled;
   };
-  function apply(){
+  function apply(saved=false){
     toggle.checked=current.enabled;
     toggle.setAttribute('aria-checked',String(current.enabled));
     triggerControl.value=current.trigger;
-    if(menuHelp)menuHelp.textContent='普通点击、短拖和取消手势保留原菜单。若 macOS 菜单抢先出现，本次手势会安全取消；可选择 Option / Alt + 左键。';
-    if(compatSummary)compatSummary.textContent=current.trigger==='alt-left'?
-        'Option / Alt + 左键':'原生菜单优先';
-    if(comboSummary){
-      const count=Object.keys(current.gestureMappings).length;
-      comboSummary.textContent=count?'已配置 '+count+' 组':'未配置';
-    }
     traceControl.checked=current.showTrace;
     if(comboControl&&comboActionControl)
       comboActionControl.value=current.gestureMappings[comboControl.value]||'none';
-    hint.textContent=current.trigger==='alt-left'?
-      '按住 Option / Alt 与左键拖动，松开执行 · Esc 取消':
-      '右键拖动，松开执行 · Esc 取消';
+    saveConfirmed=saved;
+    renderHints();
+  }
+  function renderHints(){
+    const alt=current.trigger==='alt-left';
+    if(menuHelp)menuHelp.textContent=t('menuHelp');
+    if(compatSummary)compatSummary.textContent=t(alt?'altLeft':'nativeFirst');
+    if(comboSummary){
+      const count=Object.keys(current.gestureMappings).length;
+      comboSummary.textContent=count?t('count').replaceAll('{count}',String(count)):t('none');
+    }
+    hint.textContent=t(alt?'hintAlt':'hintRight')+(saveConfirmed?' · '+t('saved'):'');
   }
   async function readSettings(){
     const saved=await request('storage.get',{key,withEtag:true});
@@ -105,21 +140,21 @@
     if(closed||busy)return;
     const turn=++revision;
     controlsDisabled(true);
-    if(!unknownPageResult)showPageStatus('正在核对当前网页…');
+    showPageStatus('checking');
     try{
       const saved=await readSettings();
       if(closed||turn!==revision)return;
       current=parse(saved);
       showError('');
-    }catch{
+    }catch(err){
       if(closed||turn!==revision)return;
       current={...current,enabled:false}; // No permission/readback: fail closed.
-      showError('无法读取设置，请检查扩展安装及权限');
+      showError(err?.code==='E_TOOL_DISABLED'?'disabled':'readFailed');
     }finally{
       if(!closed&&turn===revision){
-        apply();controlsDisabled(Boolean(error.textContent));
-        if(!error.textContent)void checkPage();
-        else if(!unknownPageResult)showPageStatus('未核对当前网页');
+        apply();controlsDisabled(Boolean(errorKey));
+        if(!errorKey)void checkPage();
+        else showPageStatus('unchecked');
       }
     }
   }
@@ -130,7 +165,7 @@
     controlsDisabled(true);busy=true;
     checkAgain=false;
     tool.setState?.({busy:true,dirty:true});showError('');
-    if(!unknownPageResult)showPageStatus('正在保存设置…');
+    showPageStatus('saving');
     let written=false,conflict=false;
     try{
       for(let attempt=0;attempt<3;attempt++){
@@ -172,24 +207,20 @@
           const confirmed=await readSettings();
           if(!active())return;
           current=parse(confirmed);readable=true;
-          showError(conflict?'设置冲突，未覆盖并发修改；已读取最新设置，请核对后重试':
-            written?'':'设置保存未确认：写入结果未知；已读取最新设置，请核对后再操作');
+          showError(conflict?'conflict':written?'':'saveUnknown');
         }catch{
           if(!active())return;
           current={...current,enabled:false};
-          showError(written?'设置已保存，但无法读取最新状态，请重新打开此页面':
-            conflict?'设置冲突，无法读取最新状态，请重新打开此页面':
-            '设置保存未确认：写入结果未知；无法读取最新状态，请重新打开此页面');
+          showError(written?'readbackFailed':conflict?'conflictUnreadable':'unknownUnreadable');
         }finally{
           if(active()){
-            apply();controlsDisabled(!readable);
+            apply(written&&readable);controlsDisabled(!readable);
             if(written&&readable){
-              hint.textContent+=' · 设置已保存';
-              try{tool.ui?.notify?.({message:'设置已保存',type:'success'});}catch{}
+              try{tool.ui?.notify?.({message:t('saved'),type:'success'});}catch{}
             }
             busy=false;tool.setState?.({busy:false,dirty:false});
             if(written&&readable)void checkPage();
-            else if(!unknownPageResult)showPageStatus('未核对当前网页');
+            else showPageStatus('unchecked');
           }
         }
       }
@@ -211,6 +242,12 @@
     pageGeneration++;void refresh();
   });
   window.addEventListener('focus',()=>void refresh());
-  window.addEventListener('pagehide',()=>{closed=true;revision++;},{once:true});
-  controlsDisabled(true);apply();void refresh();
+  const stopLocale=tool.onLocaleChange?.(()=>{
+    if(closed)return;
+    translateLabels();renderHints();
+    error.textContent=t(errorKey);
+    if(pageStatusView)pageStatusView.textContent=t(pageStatus);
+  });
+  window.addEventListener('pagehide',()=>{closed=true;revision++;stopLocale?.();},{once:true});
+  translateLabels();controlsDisabled(true);apply();void refresh();
 })();

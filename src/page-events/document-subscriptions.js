@@ -1,6 +1,7 @@
 import {CHATGPT_TASK_PROFILE, WEB_TASK_PROTOCOL, validWebTaskSource} from './web-task-contract.js';
 import {createPageSubscriptionRegistry} from './subscription-registry.js';
 import {bridgeSubscription, completionCounter, documentHandler} from './document-handlers.js';
+import {isReviewFact} from './document-command.js';
 import {SIDEPANEL_DOCUMENT_PATH, toolDocumentIdentity} from '../tool-document-url.js';
 
 const fact = completionCounter.subscription;
@@ -84,7 +85,7 @@ export function watchDocumentSubscription({api, win, setActive, retireCommand}) 
       session.owners.set(id, owner);
       const handler = handlers.get(id);
       if (handler.bridge) session.command = owner;
-      else session.receivers.set(owner, handler.create());
+      else if (!handler.reviewFact) session.receivers.set(owner, handler.create());
     }
     if (await session.registry.reconcile(session.source, command.adapter) !== leases.size)
       throw new Error('未确认监听者');
@@ -115,6 +116,23 @@ export function watchDocumentSubscription({api, win, setActive, retireCommand}) 
     try { await reconcile(session, registrations); }
     catch { if (active === session) stop(); }
   }
+  function beginRound() {
+    const session = active;
+    if (!valid() || !session?.hooks) return null;
+    const token = session.hooks.beginRound(++sequence);
+    if (!token) return null;
+    // Freeze membership synchronously at the native submission. A renewed lease
+    // cannot add a recipient to this token, including after disable/re-enable.
+    const members = [];
+    for (const owner of session.owners.values()) {
+      if (!isReviewFact(owner) || !session.hooks.witnessed(token, owner) ||
+          session.leases.get(owner.consumerId)?.generation !== owner.generation) continue;
+      members.push(Object.freeze({consumerId: owner.consumerId, generation: owner.generation}));
+    }
+    const witness = Object.freeze({members: Object.freeze(members), witnessId: crypto.randomUUID()});
+    reviews.set(token, {session, witness});
+    return token;
+  }
   // A complete document round is checked once, before either a fact or a
   // command reaches any subscriber. Renewals and partial replies omit it.
   async function reviewRound(session, round) {
@@ -127,15 +145,18 @@ export function watchDocumentSubscription({api, win, setActive, retireCommand}) 
         lease.source.url !== url || (win.location?.href ?? url) !== url) throw revoked();
     const members = lease.registrations ?? [lease.registration];
     for (const [id, owner] of session.owners) {
+      // The Worker intersects the original audience with current grants. Losing
+      // an observer does not revoke the independently authorized command.
+      if (isReviewFact(owner)) continue;
       if (!members.some(row => row?.consumerId === id && row.generation === owner.generation &&
           row.subscriptionId === owner.subscriptionId && row.subscription.protocol === owner.protocol)) throw revoked();
     }
     return lease;
   }
   function reviewFor(token, round = {}) {
-    if (!valid() || !active?.hooks || !token) return null;
-    if (!reviews.has(token)) reviews.set(token, reviewRound(active, round).catch(() => null));
-    return reviews.get(token);
+    const review = reviews.get(token);
+    if (!valid() || !active?.hooks || review?.session !== active) return null;
+    return review.lease ??= reviewRound(active, round).catch(() => null);
   }
   function changed(message, sender, respond) {
     if (message?.protocol === WEB_TASK_PROTOCOL && message.kind === 'document-command-read') {
@@ -164,7 +185,13 @@ export function watchDocumentSubscription({api, win, setActive, retireCommand}) 
       return valid() && !!active?.command && !!active.hooks &&
         (!arguments.length || active.hooks.witnessed(token, active.command));
     },
-    beginRound: () => valid() ? active?.hooks?.beginRound(++sequence) : null,
+    beginRound,
+    reviewWitness(token) {
+      const review = reviews.get(token);
+      if (!valid() || !active?.command || review?.session !== active ||
+          !active.hooks?.witnessed(token, active.command)) throw revoked();
+      return review.witness;
+    },
     migrationEpoch: () => valid() ? active?.migrationEpoch : undefined,
     async complete(token, round) {
       const session = active;
@@ -173,7 +200,7 @@ export function watchDocumentSubscription({api, win, setActive, retireCommand}) 
       return [];
     },
     async roundProof(token) {
-      const lease = await reviews.get(token);
+      const lease = await reviews.get(token)?.lease;
       if (!lease || !valid()) throw revoked();
       return lease.roundProof;
     },

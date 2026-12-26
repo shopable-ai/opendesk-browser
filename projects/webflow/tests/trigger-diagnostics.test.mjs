@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {createChatGPTTriggerObservations,createChatGPTTriggerDiagnosticReader,readDiagnosticController,projectDiagnosticRequest,
+import {WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
+import {diagnosticCode,createChatGPTTriggerObservations,createChatGPTTriggerDiagnosticReader,createWebFlowDiagnosticsHost,readDiagnosticController,projectDiagnosticRequest,
   DIAGNOSTIC_EVENT_MS} from '../trusted/chatgpt-trigger-diagnostics.js';
 
 const source={tabId:4,documentId:'fixed-doc',url:'https://chatgpt.com/c/01234567-89ab-cdef-0123-456789abcdef'};
@@ -123,6 +124,55 @@ test('read proof checks the real panel window, original Ledger fence and exact e
   await assert.rejects(read({...verify,fence:next.fence},role),{code:'E_BRIDGE_DIAGNOSTIC_STALE'});
 });
 
+test('E3 only the authorized Developer Host reads original per-slot receipts and rechecks the installation before disclosure',async()=>{
+  const requestId=randomUUID(),role={documentId:'side-panel',url:'extension://panel'};
+  const pin={version:'0.2.3',scriptId:'script',manifestHash:'a'.repeat(64),installationId:randomUUID(),generation:1};
+  const row={requestId,status:'prepared',site:{adapter:'chatgpt'},source,scope:{taskId:'chatgpt.conversation.create',installation:pin},
+    expiresAt:Date.now()+60000,reviewFact:{eventRef:'PRIVATE_EVENT',phase:'PENDING_VERIFICATION'}};
+  const deliveries=Array.from({length:16},(_,i)=>({key:randomUUID(),state:['PENDING','IN_FLIGHT','ACKED','UNKNOWN','BLOCKED'][i%5]}));
+  const ignored=randomUUID(),expected={phase:'DISCLOSABLE',limited:1,deliveries};
+  let enabled=true,authorized=true,reads=0,interrupt=false,unavailable=false;
+  const proof=()=>({status:'ok',readExpiresAt:Date.now()+10000,assertCurrent(){assert.ok(authorized);}});
+  const ledger={listWebTasks:async()=>[row],readWebTaskDiagnosticScope:async()=>proof(),
+    readWebTaskDiagnostic:async()=>({...proof(),row}),reviewFactDiagnostics:async id=>{
+      assert.equal(id,requestId);reads++;
+      if(unavailable)throw new Error('PRIVATE_STORAGE');
+      if(interrupt)enabled=false;
+      return {...expected,reason:'E_PRIVATE_REASON',eventRef:'PRIVATE_EVENT',args:{prompt:'PRIVATE_PROMPT'},
+        deliveries:[...deliveries.map(slot=>({...slot,owner:'PRIVATE_OWNER',credential:'PRIVATE_CREDENTIAL'})),{key:ignored,state:'ACKED'}]};
+    }};
+  const broker={authority:{captureInstalledTaskFence:()=>()=>{if(!enabled)throw Object.assign(new Error(),{code:'E_BRIDGE_REVISION'});}},
+    storage:{transaction:async()=>({...pin,enabled,authorization:pin})}};
+  const options={api:{runtime:{id:'ext',getContexts:async()=>[{windowId:9}]},tabs:{get:async()=>({windowId:9,active:true})}},
+    ledger,diagnostics:createChatGPTTriggerObservations(),loadFoundation:async()=>broker,assertSource:async()=>{},captureScope:()=>()=>{},
+    settingsSender:async sender=>{if(sender!==role||!authorized)throw Object.assign(new Error(),{code:'E_WEB_TASK_SENDER'});return role;}};
+  const query={protocol:WEB_TASK_PROTOCOL,kind:'diagnostic-read',source,windowId:9};
+  const host=createWebFlowDiagnosticsHost({...options,developerDiagnostics:true});
+  await assert.rejects(createWebFlowDiagnosticsHost(options).handle(query,role),{code:'E_WEBFLOW_DEVELOPER_REQUIRED'});
+  await assert.rejects(host.handle(query,{}),{code:'E_WEB_TASK_SENDER'});
+  assert.equal((await createChatGPTTriggerDiagnosticReader(options)(query,role)).requests[0].reviewFact,undefined);
+  enabled=false;
+  assert.deepEqual((await host.handle(query,role)).requests,[]);
+  assert.equal(reads,0);
+  enabled=true;
+  const snapshot=await host.handle(query,role),exported=await host.handle({protocol:WEB_TASK_PROTOCOL,kind:'diagnostics.export'},role);
+  for(const value of [snapshot,exported]){
+    assert.deepEqual(value.requests[0].reviewFact,expected);
+    assert.doesNotMatch(JSON.stringify(value),/PRIVATE|https:|eventRef|credential|prompt/);
+  }
+  assert.equal(reads,2);
+  authorized=false;
+  await assert.rejects(host.handle({protocol:WEB_TASK_PROTOCOL,kind:'diagnostics.export'},role),{code:'E_WEB_TASK_SENDER'});
+  authorized=true;unavailable=true;
+  const degraded=await host.handle(query,role);
+  assert.equal(degraded.requests[0].requestId,requestId);
+  assert.equal(degraded.requests[0].reviewFact,null);
+  assert.doesNotMatch(JSON.stringify(degraded),/PRIVATE/);
+  unavailable=false;interrupt=true;
+  await assert.rejects(host.handle(query,role),{code:'E_BRIDGE_REVISION'});
+  assert.equal(reads,4);
+});
+
 test('only an original unique Run proves dispatch; a conflicting Result does not erase the Run',async()=>{
   const requestId=randomUUID(),runId=randomUUID(),resultId=randomUUID(),taskId='fixture.task';
   const pin={scriptId:'script',revision:3,contentHash:'0'.repeat(64),installationId:randomUUID(),version:'1.0.0',
@@ -164,4 +214,12 @@ test('only an original unique Run proves dispatch; a conflicting Result does not
   assert.doesNotMatch(JSON.stringify(uncertain),/private-failure-detail/);
   runs=[run,{...run,runId:randomUUID()}];
   assert.deepEqual(await read(),{runState:'conflict'});
+});
+
+test('draft diagnostics admit only reviewed fixed error codes, never arbitrary script details',()=>{
+ for(const name of ['PARAMS','TARGET','EDITOR','DRAFT','READBACK']){
+  const code='E_CHAT_CREATE_'+name;
+  assert.equal(diagnosticCode(code),code);
+  assert.equal(diagnosticCode(code+'_PRIVATE'),undefined);
+ }
 });

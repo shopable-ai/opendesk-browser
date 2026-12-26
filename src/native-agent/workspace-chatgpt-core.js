@@ -52,11 +52,30 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
   // A read of history may outlive its turn. Reuse the admission witness
   // without reading the current message text or requiring a complete reply.
   const accountIdentity=()=>{
-    const controls=[...document.querySelectorAll('[data-testid="accounts-profile-button"],[data-testid="profile-button"]')]
-      .filter(control=>!hidden(control)&&!control.closest(messageBoundary+',blockquote,pre,[contenteditable]'));
+    // The current shell keeps the collapsed and expanded navigation in the
+    // same document. Only the active menu outside conversation content counts.
+    const legacy='[data-testid="accounts-profile-button"],[data-testid="profile-button"]';
+    const menu='aside :is([data-app-navigation-rail],[data-sidebar-navigation-root]) button[aria-haspopup="menu"]'+
+      ':is([aria-label="打开个人资料菜单"],[aria-label="Open profile menu"])';
+    const controls=[...document.querySelectorAll(legacy+','+menu)]
+      .filter(control=>!hidden(control)&&!control.closest(messageBoundary+',blockquote,pre,[contenteditable],[inert],main,[data-opendesk-ui-owner]'));
     if(controls.length!==1)return null;
-    const userId=controls[0].getAttribute('data-user-id');
-    const accountId=controls[0].getAttribute('data-account-id');
+    const [button]=controls;
+    const userId=button.getAttribute('data-user-id');
+    const accountId=button.getAttribute('data-account-id');
+    const root=document.documentElement;
+    const shellUser=root?.getAttribute('data-theme-user-id');
+    const shellAccount=root?.getAttribute('data-theme-account-id');
+    // Theme metadata is not a login signal by itself. Require the complete
+    // pair and the official profile control. Never infer it from name/avatar.
+    if(shellUser!=null||shellAccount!=null){
+      if(!/^user-[a-zA-Z0-9]{24}$/.test(shellUser)||
+        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(shellAccount)||
+        (userId!==null&&userId!==shellUser)||(accountId!==null&&accountId!==shellAccount)||
+        (!button.matches(menu)&&userId===null))return null;
+      return [shellUser,shellAccount];
+    }
+    if(!button.matches(legacy))return null;
     const valid=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,128}$/u.test(id);
     return valid(userId)&&(accountId===null||valid(accountId))?[userId,accountId]:null;
   };
@@ -115,7 +134,8 @@ export function inspectChatGPTEditsOnPage({expectedUrl,requestId,identityOnly=fa
     const id=messageId(user);
     if(id)userIdentity.officialUserMessageId=id;
   }
-  const stop=[...document.querySelectorAll('[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="停止生成"]')].some(node=>!hidden(node));
+  const stop=[...document.querySelectorAll('[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="停止生成"],'+
+    'form[data-chatgpt-composer] button:is([aria-label="停止"],[aria-label="Stop"])')].some(node=>!hidden(node));
   const turnAnswers=lastUser<0?[]:messages.slice(lastUser+1);
   const answer=taskIntent?turnAnswers.slice(-1):turnAnswers;
   if(readUserMessage&&webFlow&&turnAnswers.length===1&&intentProtocols.includes('webflow.task.intent.v2')){

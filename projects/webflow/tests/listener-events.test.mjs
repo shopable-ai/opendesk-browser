@@ -196,11 +196,58 @@ test('a leased document routes only the witnessed final V2 command for its insta
   await settle();h.reply();await settle();
   const commands=()=>h.sends.filter(message=>message.kind==='auto-task');
   assert.deepEqual(commands().map(message=>message.subscriptionEpoch),[generation]);
+  assert.deepEqual(commands()[0].reviewWitness.members,[]);
+  assert.match(commands()[0].reviewWitness.witnessId,/^[a-f0-9-]{36}$/);
   disabled=true;change();await settle();
   const inspections=h.inspections();h.reply();await settle();assert.equal(h.inspections(),inspections);
   disabled=false;change();await settle();h.poll();await settle();assert.equal(commands().length,1);
  }finally{h.page.dispose();}
  assert.equal(notifyWorker,null);
+});
+
+test('E3 auto-task carries only the original submission leases even if review subscriptions change mid-stream',async()=>{
+ const registration=(consumerId,subscriptionId,subscription)=>({consumerId,subscriptionId,subscription,
+  enabled:true,revision:1,generation:randomUUID(),installationId:'extension:'+consumerId});
+ const source={site:'https://chatgpt.com',adapter:'chatgpt'};
+ const webflow=registration('webflow','assistant-task',{...source,kind:'command',event:'assistant.reply.completed',protocol:'webflow.task.intent.v2'});
+ const counter=id=>({...registration(id,'documentFact',{...source,kind:'fact',event:'request.reviewable',protocol:'request.reviewable.v1'}),
+  action:'counter.increment.v1',packageHash:'a'.repeat(64)});
+ const [s1,s2,s3]=['review-one','review-two','review-three'].map(counter);
+ const old=registration(replyCounterX.id,'documentFact',replyCounterX.initialData.documentFact);
+ const member=({consumerId,generation})=>({consumerId,generation});
+ let registrations=[webflow,s1,s2,old],notify,watch,token;
+ const api={runtime:{id:'extension',getURL:path=>'chrome-extension://extension/'+path,
+  onMessage:{addListener(fn){notify=fn;},removeListener(){notify=null;}},
+  sendMessage:async()=>({ok:true,data:{enabled:true,expiresAt:Date.now()+60000,
+   source:{tabId:9,documentId:'events-document',url},registrations}})}};
+ const h=fixture({v2:true,intentFields:{taskId:'chatgpt.conversation.create',args:{prompt:'draft',send:false}},
+  watchSubscription({setActive,retireCommand}){
+   watch=watchDocumentSubscription({api,win:{setTimeout,clearTimeout},setActive,retireCommand});
+   return {...watch,beginRound:()=>token=watch.beginRound()};
+  }});
+ try{
+  await settle();h.reply({complete:false});await settle();
+  const commands=()=>h.sends.filter(message=>message.kind==='auto-task');
+  assert.equal(commands().length,0);
+  const frozen=watch.reviewWitness(token);
+  assert.deepEqual(frozen,{members:[s1,s2].map(member),witnessId:frozen.witnessId});
+  assert.match(frozen.witnessId,/^[a-f0-9-]{36}$/);
+  assert.throws(()=>{frozen.members[0].generation=s3.generation;},TypeError);
+  registrations=[webflow,s1,s2,old,s3];
+  notify({protocol:'opendesk.web-task.v1',kind:'listening-refresh'},{id:'extension',url:'chrome-extension://extension/sw.js'});
+  await settle();
+  // S2 is revoked before final review, ahead of the next refresh notification.
+  registrations=[webflow,s1,old,s3];
+  Object.assign(h.snapshot,{busy:false,idle:true,answerComplete:true});h.poll();await settle();h.poll();await settle();
+  assert.deepEqual(commands().map(m=>m.reviewWitness),[frozen]);
+  assert.deepEqual(watch.snapshot(),{subscriptions:5,observers:1,completions:1});
+  notify({protocol:'opendesk.web-task.v1',kind:'listening-refresh'},{id:'extension',url:'chrome-extension://extension/sw.js'});
+  await settle();
+  const next=watch.reviewWitness(watch.beginRound());
+  assert.deepEqual(next.members,[s1,s3].map(member));
+  assert.notEqual(next.witnessId,frozen.witnessId);
+  assert.throws(()=>watch.reviewWitness(token),{code:'E_WEB_TASK_REVOKED'});
+ }finally{h.page.dispose();}
 });
 
 test('E02 a streamed independent command has one receipt, including after the task bridge is disabled',async()=>{

@@ -2,11 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import {compileToolLocaleCatalog} from '../../../src/ui/app-localization.js';
+import {createMouseGestureRuntime} from '../src/page/runtime.js';
+
+const readJson=async name=>JSON.parse(await fs.readFile(new URL('../'+name,import.meta.url),'utf8'));
+const config=await readJson('tool.config.json');
+const catalog=compileToolLocaleCatalog(await readJson(config.locales));
 const panelSource=await fs.readFile(new URL('../src/main.js',import.meta.url),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-function storeFixture(){
-  let value=null,revision=1,fail=false,conflictOnce=false,concurrent=null,lostReceipt=false,page=null;
+function storeFixture(value=null){
+  let revision=1,fail=false,conflictOnce=false,concurrent=null,lostReceipt=false,page=null;
   const reads=[];
   const actions=[];
   const request=async (op,payload)=>{
@@ -24,7 +30,7 @@ function storeFixture(){
       if(lostReceipt)throw Error('E_RECEIPT_LOST');
       return {saved:true};
     }
-    if(op==='page.request')return page?.()??{enabled:value?.enabled!==false};
+    if(op==='page.request')return page?.(payload)??{enabled:value?.enabled!==false};
     throw Error('UNEXPECTED_OP');
   };
   return {request,actions,read:()=>value,fail(){fail=true;},conflict(next=null){conflictOnce=true;concurrent=next;},
@@ -53,13 +59,16 @@ function panel(store,ui){
     ['#gesture-trace',trace],['#gesture-menu-help',menuHelp],
     ['#gesture-combo',combo],['#gesture-combo-action',comboAction],['#gesture-help',hint],['#gesture-error',error],
     ['#gesture-page-status',pageStatus]]);
-  const root={querySelector(id){return elements.get(id)||null;},
+  const label={dataset:{i18n:'enable'}};
+  const root={querySelector(id){return elements.get(id)||null;},querySelectorAll(selector){return selector==='[data-i18n]'?[label]:[];},
     addEventListener(type,fn){listeners.set('root:'+type,fn);}};
   const window={addEventListener(type,fn){windowHandlers.set(type,fn);}};
-  const tool={root,ui,request:store.request,setState(state){states.push(state);}};
-  vm.runInNewContext(panelSource,{globalThis:{OpenDeskTool:tool},window});
+  const tool={root,ui,request:store.request,setState(state){states.push(state);},
+    onLocaleChange(fn){listeners.set('locale',fn);return ()=>listeners.delete('locale');}};
+  vm.runInNewContext(panelSource,{__OPENDESK_TOOL_MESSAGES__:catalog,globalThis:{OpenDeskTool:tool},window});
   const flush=async()=>{await tick();await tick();};
-  return {toggle,trigger,trace,menuHelp,combo,comboAction,hint,error,pageStatus,states,windowHandlers,
+  return {toggle,trigger,trace,menuHelp,combo,comboAction,hint,error,pageStatus,states,windowHandlers,label,
+    language(locale,messages){tool.locale=locale;tool.messages=messages;listeners.get('locale')?.(locale);},
     async change(value){toggle.checked=value;listeners.get('enabled:change')();await flush();},
     async changeTrigger(value){trigger.value=value;listeners.get('trigger:change')();await flush();},
     async changeTrace(value){trace.checked=value;listeners.get('trace:change')();await flush();},
@@ -69,6 +78,17 @@ function panel(store,ui){
     close(){windowHandlers.get('pagehide')?.();}};
 }
 
+test('per-document access keeps the parent, reviewed scope and capabilities',async()=>{
+  const {version,opendesk}=await readJson('package.json');
+  assert.equal(config.id,'mouse-gestures');
+  assert.equal(opendesk.id,'app.'+config.id);
+  assert.equal(version,config.version);
+  assert.ok(config.pageModule.revision>11);
+  assert.equal(config.pageModule.siteAccess,'per-document');
+  assert.deepEqual(config.capabilities,['page.module','storage.local']);
+  assert.deepEqual(opendesk.pageRules,{matches:['http://*/*','https://*/*'],excludeMatches:[],
+    runAt:'document_end',allFrames:false,world:'USER_SCRIPT'});
+});
 test('saved gesture prefs never claim application when native access, document or receipt fails',async()=>{
   const store=storeFixture(),one=panel(store);await tick();
   const unavailable=code=>()=>{throw Object.assign(Error(code),{code});};
@@ -76,7 +96,10 @@ test('saved gesture prefs never claim application when native access, document o
   await one.changeTrigger('alt-left');
   assert.equal(store.read().trigger,'alt-left');
   assert.match(one.hint.textContent,/设置已保存/);
-  assert.match(one.pageStatus.textContent,/允许用户脚本.*网页功能设置/);
+  assert.match(one.pageStatus.textContent,/网页功能帮助.*允许用户脚本.*开启/);
+  store.page(unavailable('E_APP_PAGE_ACTIVATION_REQUIRED'));await one.reload();
+  assert.match(one.pageStatus.textContent,/网页功能帮助.*检查网页功能.*注册/);
+  assert.doesNotMatch(one.pageStatus.textContent,/已关闭|请先开启/);
   store.page(unavailable('E_PERMISSION'));await one.reload();
   assert.match(one.pageStatus.textContent,/网站访问受限/);
   store.page(unavailable('E_APP_PAGE_RELOAD_REQUIRED'));await one.reload();
@@ -89,6 +112,82 @@ test('saved gesture prefs never claim application when native access, document o
   assert.equal(store.actions.filter(x=>x.op==='page.request').length,count);
   assert.match(one.pageStatus.textContent,/结果未知/);
   one.close();
+});
+
+test('web feature recovery follows the available evidence and language changes are display-only',async()=>{
+  const store=storeFixture(),f=panel(store);await tick();
+  for(const [code,key] of [
+    ['E_APP_PAGE_OWNER','checkInstall'],['E_PAGE_INSTALLATION','checkInstall'],
+    ['E_TOOL_DISABLED','disabled'],['E_PAGE_AUTHORIZATION','checkAccess'],
+    ['E_APP_PAGE_NOT_READY','notReady'],['E_UNSUPPORTED_SCHEME','noPage'],
+    ['E_DOCUMENT_STALE','noPage'],['E_TOOL','unconfirmed'],
+    ['E_PERMISSION','siteAccess'],['E_USER_SCRIPTS_UNAVAILABLE','scriptsUnavailable'],
+    ['E_APP_PAGE_ACTIVATION_REQUIRED','activationPending']
+  ]){
+    store.page(()=>{throw Object.assign(Error('unknown'),{code});});
+    await f.reload();
+    const before=store.actions.length;
+    for(const locale of ['en','ja','zh-TW','zh-CN']){
+      f.language(locale);
+      const expected=catalog.messages[locale];
+      assert.ok(expected[key],locale+' '+key);
+      assert.equal(f.pageStatus.textContent,expected[key]);
+      assert.equal(f.label.textContent,expected.enable);
+    }
+    assert.equal(store.actions.length,before);
+  }
+  assert.ok(!store.actions.some(x=>x.op==='storage.set'));
+  const updated=structuredClone(catalog);
+  updated.messages.en.activationPending='Check registration';
+  f.language('en',updated);
+  assert.equal(f.pageStatus.textContent,'Check registration');
+  store.page(null);
+  f.windowHandlers.get('focus')();await tick();
+  assert.equal(f.pageStatus.textContent,catalog.messages.en.applied);
+  f.close();
+});
+
+test('a late unknown response stops queued checks even after a settings change or locale switch',async()=>{
+  const store=storeFixture(),f=panel(store);await tick();
+  const calls=()=>store.actions.filter(x=>x.op==='page.request').length;
+  let settle;
+  store.page(()=>new Promise(resolve=>{settle=resolve;}));
+  await f.reload();const count=calls();
+  await f.reload();
+  settle({});await tick();
+  assert.equal(f.pageStatus.textContent,catalog.messages['zh-CN'].pageUnknown);
+  store.page(null);
+  f.language('ja');
+  await f.change(false);
+  await f.reload();
+  assert.equal(store.read().enabled,false);
+  assert.equal(f.pageStatus.textContent,catalog.messages.ja.pageUnknown);
+  assert.equal(calls(),count);
+  f.close();
+});
+
+test('existing gesture options reach the page runtime and survive pause and resume',async()=>{
+  const store=storeFixture({enabled:false,trigger:'alt-left',showTrace:false,gestureMappings:{'left-down':'up'}});
+  let active=false,options;
+  const runtime=createMouseGestureRuntime({
+    doc:{},win:{setTimeout(){},clearTimeout(){}},ui:{active:()=>true,on(){},onDispose(){}},
+    bridge:{storage:{get:args=>store.request('storage.get',args)},
+      onRequest(fn){store.page(fn);return ()=>store.page(null);}},
+    mount:()=>({setEnabled(value){active=value;},isActive:()=>active,setOptions(next){options=next;}})
+  });
+  await runtime.ready;
+  const f=panel(store);await tick();
+  assert.equal(active,false);
+  assert.equal(f.toggle.checked,false);
+  assert.equal(options.trigger,'alt-left');
+  assert.equal(options.showTrace,false);
+  assert.ok(!store.actions.some(x=>x.op==='storage.set'));
+  await f.change(true);assert.equal(active,true);
+  await f.changeTrace(true);assert.equal(options.showTrace,true);
+  await f.change(false);assert.equal(active,false);
+  assert.equal(options.gestureMappings['left-down'],'up');
+  assert.equal(f.pageStatus.textContent,catalog.messages['zh-CN'].paused);
+  runtime.dispose();f.close();
 });
 
 test('Side Panel persists switch and restores it after reopening',async()=>{

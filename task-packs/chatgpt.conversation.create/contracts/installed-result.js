@@ -7,7 +7,7 @@ import {decodeValue} from '../../../src/platform/page-port/codec.js';
 import {validateChatGPTCreateResult} from './result-v2.js';
 
 const TASK_ID='chatgpt.conversation.create';
-const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2','0.2.3']);
+const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2','0.2.3','0.2.4']);
 const ORIGIN='https://chatgpt.com';
 const ROOT=ORIGIN+'/';
 const failIdentity=(code,message)=>{throw Object.assign(new Error(message),{code});};
@@ -54,6 +54,8 @@ export function reviewedChatGPTCreateBusinessAdapter(request){
   const version=request?.installation?.version;
   if(!VERSIONS.includes(version))
     fail('ChatGPT Task release has no fixed-compiled 0.2.x result validator');
+  if(version==='0.2.4'&&(!Object.hasOwn(request.args??{},'send')||request.args.send!==false))
+    fail('ChatGPT 0.2.4 requires explicit send:false');
   const release=REVIEWED_BUILTIN_TASK_RELEASES.find(row=>
     row.taskId===TASK_ID&&row.version===version);
   const installed=request.installation;

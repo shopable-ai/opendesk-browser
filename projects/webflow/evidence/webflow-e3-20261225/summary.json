@@ -1,0 +1,569 @@
+{
+  "candidate": "WF-20261217-E3",
+  "date": "2026-12-25",
+  "branch": "main",
+  "baseHead": "5b17a689e24a0b65b402e876aeb89a6c1e5bf588",
+  "scope": "LOCAL_OFFLINE_FIXTURE_ONLY",
+  "official": {
+    "status": "NOT_RUN",
+    "roundsAttempted": 0,
+    "authorization": "separate user initiation and one approval per round required"
+  },
+  "evidence": {
+    "node": {
+      "tests": 654,
+      "pass": 654,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "regression": "regression.json",
+    "productionBuilds": {
+      "developer": {
+        "tested": {
+          "snapshot": "candidate",
+          "attemptId": "48281c3b-7270-4652-ba46-ba3fa68f979f",
+          "status": "passed",
+          "sourceDriftDuringBuild": [],
+          "packageHash": "e891019bdbf2559fcc5f3b39eb11cb66cc21a8006a032f2476020f3d4d0162e5",
+          "receiptSha256": "994475dd3e00bffe03c0c65653340ef3c1a270f4e09c6269ff352213de55fea8"
+        },
+        "rebuilt": {
+          "snapshot": "rebuild-vNpz4T53",
+          "attemptId": "4a76c62b-656b-4952-b3bb-f3e1a2d6428d",
+          "status": "passed",
+          "sourceDriftDuringBuild": [],
+          "packageHash": "e891019bdbf2559fcc5f3b39eb11cb66cc21a8006a032f2476020f3d4d0162e5",
+          "receiptSha256": "4a4537c7d4f4ba2135a518c28a1abe88b80949f6919b043709f67f2e505cc74b"
+        }
+      },
+      "standard": {
+        "tested": {
+          "snapshot": "candidate",
+          "attemptId": "7b048234-568e-4259-aa34-5c76cd87865d",
+          "status": "passed",
+          "sourceDriftDuringBuild": [],
+          "packageHash": "5f5160c211b0d3789953c3c87cde176274c1c0bac06261f94e4c5dbb500a7340",
+          "receiptSha256": "a1e0bfb5bb77516dcc2aa87f2c53482495b70dce03d384eba02c648e16457f74"
+        },
+        "rebuilt": {
+          "snapshot": "rebuild-vNpz4T53",
+          "attemptId": "2b720964-f9ee-4406-bfe4-f64397590391",
+          "status": "passed",
+          "sourceDriftDuringBuild": [],
+          "packageHash": "5f5160c211b0d3789953c3c87cde176274c1c0bac06261f94e4c5dbb500a7340",
+          "receiptSha256": "9adecad98e3e8fa94f036fb0e2c6a2221e361ae8740c66eb8f7fb0284970bcd3"
+        }
+      }
+    },
+    "pinPatch": "webflow-pins.patch",
+    "pinPatchSha256": "a65625504240198b92d301bba682e54736a1fbf646596e62a95bcc84d3692dd5",
+    "appliedToSharedScript": false,
+    "sharedDiffSha256": "48a56c7b0a9bea165a68f47de0c1954e2d18b77b396b2ad7d92515cd8b63e726",
+    "isolatedCFT154": {
+      "positive": {
+        "file": "positive.json",
+        "sha256": "86cab2d7e0caab134a5a396bb02d42e735749846e1cae9a3e1908ffe52d6e796",
+        "status": "PASS",
+        "edition": "developer",
+        "extensionId": "ahbbgjjcjkijfehgdcogkkjaeggajogd",
+        "browser": "Chrome/154.0.8037.92",
+        "version": "2.0.16",
+        "pid": 97106,
+        "port": 61367,
+        "profile": "codex-cft-rrpcn_kg",
+        "clean": {
+          "cleanupStatus": "PASS",
+          "residual": [],
+          "profileRemoved": true,
+          "pidAliveAfterExit": false
+        },
+        "screenshots": [
+          "positive-trusted-card.png",
+          "positive-narrow-320.png",
+          "positive-narrow-380.png",
+          "positive-diagnostics.png",
+          "positive-receipts-320.png",
+          "positive-receipts-380.png"
+        ]
+      },
+      "pending": {
+        "file": "pending.json",
+        "sha256": "871163a6b0201b1975e15a220d22060ed934572c10951dc43959c005e2900034",
+        "status": "PASS",
+        "edition": "developer",
+        "extensionId": "ahbbgjjcjkijfehgdcogkkjaeggajogd",
+        "browser": "Chrome/154.0.8037.92",
+        "version": "2.0.16",
+        "pid": 98545,
+        "port": 61980,
+        "profile": "codex-cft-h0guthqy",
+        "clean": {
+          "cleanupStatus": "PASS",
+          "residual": [],
+          "profileRemoved": true,
+          "pidAliveAfterExit": false
+        },
+        "screenshots": [
+          "pending-trusted-card.png",
+          "pending-narrow-320.png",
+          "pending-narrow-380.png"
+        ]
+      },
+      "standard": {
+        "file": "standard.json",
+        "sha256": "dbf814c8863c74728364529ba8a241b38e1f3b7abeeeb5aefdced59c6e0dad19",
+        "status": "PASS",
+        "edition": "standard",
+        "extensionId": "hblenhgggeofiffggliicaifibkenhkm",
+        "browser": "Chrome/154.0.8037.92",
+        "version": "2.0.16",
+        "pid": 232,
+        "port": 62785,
+        "profile": "codex-cft-rpwdaoy8",
+        "clean": {
+          "cleanupStatus": "PASS",
+          "residual": [],
+          "profileRemoved": true,
+          "pidAliveAfterExit": false
+        },
+        "screenshots": [
+          "standard-overview.png",
+          "standard-current-task.png"
+        ]
+      },
+      "restart-pending": {
+        "file": "restart-pending.json",
+        "sha256": "3fe7f16f1127f50861d9851447877f4e3bd2d081b0542de5d5ced21db3f40dfc",
+        "status": "PASS",
+        "edition": "developer",
+        "extensionId": "ahbbgjjcjkijfehgdcogkkjaeggajogd",
+        "browser": "Chrome/154.0.8037.92",
+        "version": null,
+        "pid": 99145,
+        "port": 62268,
+        "profile": "codex-cft-ngc7uim6",
+        "clean": {
+          "cleanupStatus": "PASS",
+          "residual": [],
+          "profileRemoved": true,
+          "pidAliveAfterExit": false
+        },
+        "screenshots": [
+          "restart-pending-first-delivery-after-restart.png",
+          "restart-pending-reopen-list-only.png",
+          "restart-pending-repeat-list-only.png"
+        ]
+      },
+      "restart-in-flight": {
+        "file": "restart-in-flight.json",
+        "sha256": "49469108f372b498e73512829100539bbc40ad7869cb9ecfca1331ca57424733",
+        "status": "PASS",
+        "edition": "developer",
+        "extensionId": "ahbbgjjcjkijfehgdcogkkjaeggajogd",
+        "browser": "Chrome/154.0.8037.92",
+        "version": null,
+        "pid": 99431,
+        "port": 62430,
+        "profile": "codex-cft-t7trf_ma",
+        "clean": {
+          "cleanupStatus": "PASS",
+          "residual": [],
+          "profileRemoved": true,
+          "pidAliveAfterExit": false
+        },
+        "screenshots": [
+          "restart-in-flight-held-original-ack.png",
+          "restart-in-flight-reopen-list-only.png",
+          "restart-in-flight-repeat-list-only.png"
+        ]
+      },
+      "restart-lost-ack": {
+        "file": "restart-lost-ack.json",
+        "sha256": "eda3d636d7a555d879656b46044cfcd1c0e960d3dad9ee590fd2f389970a5e39",
+        "status": "PASS",
+        "edition": "developer",
+        "extensionId": "ahbbgjjcjkijfehgdcogkkjaeggajogd",
+        "browser": "Chrome/154.0.8037.92",
+        "version": null,
+        "pid": 99771,
+        "port": 62617,
+        "profile": "codex-cft-11s8p0i1",
+        "clean": {
+          "cleanupStatus": "PASS",
+          "residual": [],
+          "profileRemoved": true,
+          "pidAliveAfterExit": false
+        },
+        "screenshots": [
+          "restart-lost-ack-held-original-ack.png",
+          "restart-lost-ack-reopen-list-only.png",
+          "restart-lost-ack-repeat-list-only.png"
+        ]
+      }
+    }
+  },
+  "positive": {
+    "installed": [
+      {
+        "id": "webflow",
+        "version": "1.1.6",
+        "generation": "2aacafde-c533-4670-9bfa-4a516195a3af",
+        "enabled": true,
+        "events": [],
+        "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+      },
+      {
+        "id": "webflow-e3-s1",
+        "version": "1.0.0",
+        "generation": "76312eb3-480a-42dc-bb31-f7bf9069f55f",
+        "enabled": true,
+        "events": [],
+        "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+      },
+      {
+        "id": "webflow-e3-s2",
+        "version": "1.0.0",
+        "generation": "7882e73e-5493-4ed8-be11-9cb4a3037849",
+        "enabled": true,
+        "events": [],
+        "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+      },
+      {
+        "id": "webflow-e3-s3",
+        "version": "1.0.0",
+        "generation": "2869c791-6eaf-4f42-83c5-78777c9603f4",
+        "enabled": true,
+        "events": [],
+        "packageHash": "a7a32bbc494d60806cd4d6c95e0a6ba83b202d43d7faba83c40681ea2b019106"
+      }
+    ],
+    "task": {
+      "taskId": "chatgpt.conversation.create",
+      "version": "0.2.3",
+      "manifestHash": "fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b",
+      "scriptId": "task:chatgpt.conversation.create:0.2.3",
+      "enabled": true,
+      "contentHash": "05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c"
+    },
+    "firstRequest": "6e830b0f-8291-4ad8-a7b6-521fc86c7340",
+    "firstEventRef": "613cd674-d742-41da-95db-aff315ce5e20",
+    "t1JournalSeq": 1,
+    "t2JournalSeq": 2,
+    "panelCountAtReadback": 0,
+    "T2ReadbackStep": 45,
+    "reopenedStep": 49,
+    "events": [
+      {
+        "eventRef": "613cd674-d742-41da-95db-aff315ce5e20",
+        "handled": [
+          1,
+          1,
+          0
+        ],
+        "receipts": [
+          1,
+          1,
+          0
+        ],
+        "replay": false,
+        "sequence": 6
+      },
+      {
+        "eventRef": "613cd674-d742-41da-95db-aff315ce5e20",
+        "handled": [
+          0,
+          0,
+          0
+        ],
+        "receipts": [
+          1,
+          1,
+          0
+        ],
+        "replay": true,
+        "sequence": 6
+      },
+      {
+        "eventRef": "613cd674-d742-41da-95db-aff315ce5e20",
+        "handled": [
+          0,
+          0,
+          0
+        ],
+        "receipts": [
+          1,
+          1,
+          0
+        ],
+        "replay": true,
+        "sequence": 6
+      },
+      {
+        "eventRef": "46d43e2f-5834-4814-8e4c-a33b0c522c34",
+        "handled": [
+          1,
+          1,
+          1
+        ],
+        "receipts": [
+          1,
+          1,
+          1
+        ],
+        "replay": false,
+        "sequence": 14
+      }
+    ],
+    "firstReceiptSequences": {
+      "webflow-e3-s2": 6,
+      "webflow-e3-s1": 4
+    },
+    "actionCounters": [
+      "run",
+      "newB",
+      "draftWrites",
+      "automaticSubmits"
+    ],
+    "beforeApproval": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "afterApproval": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "originalA": {
+      "active": true,
+      "nonEmptyDraftUnchanged": true,
+      "programmaticWrites": 0,
+      "visibilityEventsAdded": 0,
+      "focusEventsAdded": 0
+    },
+    "B": {
+      "sameWindow": true,
+      "background": true,
+      "readbackExact": true,
+      "submissions": 0
+    },
+    "run": {
+      "requestId": "6e830b0f-8291-4ad8-a7b6-521fc86c7340",
+      "runId": "bd8c8c62-8d40-40bb-9ad5-a4147141c6c8",
+      "state": "completed",
+      "scriptId": "task:chatgpt.conversation.create:0.2.3",
+      "resultId": "0edaeea6-789f-4f12-ad12-2a0b2db35933",
+      "workerRetired": true,
+      "retirementState": "released",
+      "tabId": 350341353,
+      "windowId": 350341347,
+      "retained": 350341353
+    },
+    "replay": {
+      "outcome": {
+        "ok": false,
+        "code": "E_BRIDGE_REPLAY"
+      },
+      "changed": [
+        "attemptKey"
+      ],
+      "newRequests": 0,
+      "receipts": 0,
+      "handlers": 0,
+      "runs": 0,
+      "tabs": 0,
+      "writes": 0,
+      "submissions": 0
+    },
+    "subscriptionsAndObservers": [
+      [
+        2,
+        1
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "restored": {
+      "listening": true,
+      "automatic": false,
+      "grants": 0,
+      "tools": [
+        {
+          "id": "webflow-e3-s1",
+          "version": "1.0.0",
+          "generation": "9378d829-c9aa-4df0-a344-b84422cc658d",
+          "enabled": true,
+          "events": [
+            "613cd674-d742-41da-95db-aff315ce5e20",
+            "46d43e2f-5834-4814-8e4c-a33b0c522c34"
+          ]
+        },
+        {
+          "id": "webflow-e3-s2",
+          "version": "1.0.0",
+          "generation": "c85c4105-31c4-4feb-b396-36f22034fd85",
+          "enabled": true,
+          "events": [
+            "613cd674-d742-41da-95db-aff315ce5e20",
+            "46d43e2f-5834-4814-8e4c-a33b0c522c34"
+          ]
+        },
+        {
+          "id": "webflow-e3-s3",
+          "version": "1.0.0",
+          "generation": "91e76d29-b71d-4b33-9022-3bd2d0c5948d",
+          "enabled": true,
+          "events": [
+            "46d43e2f-5834-4814-8e4c-a33b0c522c34"
+          ]
+        }
+      ]
+    },
+    "slotsPreserved": true
+  },
+  "interruptionChecks": {
+    "restart-pending": {
+      "phase": "pending",
+      "state": "ACKED",
+      "requests": 1,
+      "handlers": 1,
+      "receipts": 1,
+      "repeatedHandlers": 0,
+      "runs": 0,
+      "draftTabs": 0,
+      "writes": 0,
+      "automaticSubmits": 0
+    },
+    "restart-in-flight": {
+      "phase": "in-flight",
+      "state": "UNKNOWN",
+      "requests": 1,
+      "handlers": 1,
+      "receipts": 0,
+      "repeatedHandlers": 0,
+      "runs": 0,
+      "draftTabs": 0,
+      "writes": 0,
+      "automaticSubmits": 0
+    },
+    "restart-lost-ack": {
+      "phase": "lost-ack",
+      "state": "ACKED",
+      "requests": 1,
+      "handlers": 1,
+      "receipts": 1,
+      "repeatedHandlers": 0,
+      "runs": 0,
+      "draftTabs": 0,
+      "writes": 0,
+      "automaticSubmits": 0
+    }
+  },
+  "pending": {
+    "hook": {
+      "hits": 1,
+      "restored": true
+    },
+    "phase": "PENDING_VERIFICATION",
+    "emptyInboxes": 3,
+    "afterRemovalNewDocument": [
+      1,
+      1,
+      1
+    ]
+  },
+  "ui": {
+    "widths": [
+      320,
+      380
+    ],
+    "keyboardArgsMatched": true,
+    "focusReturned": true,
+    "developerExportRedacted": true,
+    "developerReceipts": [
+      {
+        "key": "fc15f5d1-948a-4f38-8bcd-0b8534286a9e",
+        "state": "ACKED"
+      },
+      {
+        "key": "9e1fe02d-c78c-4a31-8792-3667ed755661",
+        "state": "ACKED"
+      }
+    ],
+    "standard": [
+      {
+        "kind": "diagnostic-read",
+        "rejected": true,
+        "code": "E_WEBFLOW_DEVELOPER_REQUIRED",
+        "errorOnly": true
+      },
+      {
+        "kind": "diagnostics.export",
+        "rejected": true,
+        "code": "E_WEBFLOW_DEVELOPER_REQUIRED",
+        "errorOnly": true
+      }
+    ]
+  },
+  "limits": [
+    "Offline form and local account fixtures, no official login or submissions",
+    "17-way ordering, revocation and late ACK races use test fixtures, not 17 installed CFT apps",
+    "No physical IME or live website evidence",
+    "Task profiles destroyed after readback. Journal snapshots are in the reports."
+  ],
+  "allLocalDriverProfilesRemovedIncludingExploratoryRuns": 23,
+  "filesSha256ExcludingPlanAndEvidence": {
+    "docs/api/sidebar-tools.zh-CN.md": "a1f647bd2a39ba87f6123c1743375261e1231265a62896e5b1a32888e7e11863",
+    "projects/webflow/tests/auto-settings-ui.test.mjs": "908baf0f54e3e592c7e5fc2fa30abdbad7a9b7aaa30b1db8c94e5650064c22d5",
+    "projects/webflow/tests/chatgpt-invocation-gate.test.mjs": "e6a59aa90d0bfc72647115f0f758a95762f88620843c270cf22aa98e3c80cc2b",
+    "projects/webflow/tests/e3/build-isolated.sh": "fa59d2a32cafcdbea3806515f56df90989bb963f4ef2bc7ae58feda9cde2d030",
+    "projects/webflow/tests/e3/checks.mjs": "69e578b9c8d084ec45236631b1020ead9566a657baccc1b66fb3ec78098077be",
+    "projects/webflow/tests/e3/driver.mjs": "269664b7de6c8972c5eee9779ba1aa4533ed6852fd1c91104c4666383c18e60d",
+    "projects/webflow/tests/e3/fixtures.test.mjs": "dcc6cbf1f167c3e01bb0fe64f812014b290e04739c86c17ada28a71d48ffff97",
+    "projects/webflow/tests/e3/interruption-worker.mjs": "fe8a05f2030f4878fdfa30290b89d930d0dfbc5969e10576361d401e4ae5ef3a",
+    "projects/webflow/tests/e3/interruptions.mjs": "cc8c808b053c9558e9536dc8801fc32a991e74040678e486d63b44341daaa594",
+    "projects/webflow/tests/e3/native.mjs": "0ef884c70dcfe1bd7ca9707009326c8bb0b883e575b791d234f0adb4d8f617b4",
+    "projects/webflow/tests/e3/observations.mjs": "cfea3d1f42d558602aeb0156c88178287fc3ac29b909cc6f5c8a8ee8730b8bee",
+    "projects/webflow/tests/e3/preflight.mjs": "79e756ae397842a926077b6c71e617fbcb3cd8d511c200105346850763893eb5",
+    "projects/webflow/tests/e3/s1.opendesk-tool.json": "2476e916747dc505cc48625dc8e146db91513be0dbf657e1e1d874552b4b4a57",
+    "projects/webflow/tests/e3/s2.opendesk-tool.json": "1d619435895ddf087443620ee654810602c53e3b437746cae45de76ae312cb2e",
+    "projects/webflow/tests/e3/s3.opendesk-tool.json": "8cd800c0150e8ddf525c556b09ecb217299335394570c1fcecb945e16424e154",
+    "projects/webflow/tests/e3/scenario.mjs": "cd0fa6513e8887756d318d01469d2431aadbc979406679843291fb7ae5baa758",
+    "projects/webflow/tests/e3/site.html": "22bb3337334af730d1221067e358e5bfb75166bbca5b5f1196d5625eeb92c078",
+    "projects/webflow/tests/e3/standard.mjs": "7dc04ef24492581b9888400aa75a49fde92f3b4e93bba116097705f66368332f",
+    "projects/webflow/tests/listener-events.test.mjs": "df2cbff215a2a37e7cc013bd3beabe496db1004d86a27a4f6676043024cc9de5",
+    "projects/webflow/tests/trigger-diagnostics.test.mjs": "0568946911f3df2c473cb5e121de1453f14f7c578bd45a3c184825d24a70dc09",
+    "projects/webflow/trusted/AutoSettings.tsx": "83f312d26f140fcfeab36f19579e63ea8f467283301610c3488d1309334aba5d",
+    "projects/webflow/trusted/CurrentTask.tsx": "10e8d4b31b7e1eb6c0461b267dd546ab3a06d571f4663af6c2c37345170913db",
+    "projects/webflow/trusted/Diagnostics.tsx": "e7679de6175bfcdd052adca69730acacb1d6635db1056d163f22f96437d11eab",
+    "projects/webflow/trusted/chatgpt-bridge-page.js": "08542c580b9eb75677e4ea584a666d453a9af1dfae4b104dcc716e5a7ecd87ec",
+    "projects/webflow/trusted/chatgpt-trigger-diagnostics.js": "f7dee9495eef6b68d53c9c7ecbe20ded5031fb87096a26ad3c82fac159ed6244",
+    "projects/webflow/trusted/script-bindings.js": "9226f09ef69dfa2cd866691f653d07c0a22fa6d4b70f96ff67cd74cf75d06edb",
+    "projects/webflow/trusted/useDiagnostics.ts": "e75ff37fda21527145ccae7012daf79bc78a8cd05bd3f2fb9f64101243f68829",
+    "src/native-agent/chatgpt-background-adapter.js": "0235e8d7564018067935f3ddc044f8cf1c7d135c5ae4f49dd5f6ef6d4638f29c",
+    "src/native-agent/chatgpt-bridge-trigger-gate.js": "23dbcbd6343aa57f782fbb6702cf90d9ef7735998fb78ed58058f3580cf71212",
+    "src/page-events/document-command.js": "60b804c62172d14f6eebc3dd2a4cd871ce3b5cad0fc93de9745d92bd3aba1ad7",
+    "src/page-events/document-handlers.js": "0742726280bdca850f76095946e3b0b52fb6307c87bc5a6c6ff780430ab652bb",
+    "src/page-events/document-subscriptions.js": "8c9bfc199fe19c573a22d88c8b0566045b787847e59532748afb2bc4867c8351",
+    "src/page-events/installation-subscriptions.js": "5d6eccf5a34a55a6355019e3a3984c48eb2b60eac698ed1b7b2ef39bc0fdbbca",
+    "src/page-events/review-fact-transport.js": "8ad2e68f3515fd87b701330197dbb2e508902af466c9ba63b3135ca9b60b2418",
+    "src/page-events/review-facts.js": "4a402261247fa5f74685556a975e092cafc5ea202ccabb3d890ef6479c5807cc",
+    "src/page-events/web-task-ingress.js": "8f58d857eb7bd392eeeec75531d15d05548491235fd09c5c6f5483c013d53f5b",
+    "src/sidebar-tools/bridge.js": "30e7b451a01c321bce306baf85c388389f0d66749fae10151135d0187cb38340",
+    "src/sw.js": "f595fb7594f90fe6cd8fb91bb6cd83e4aadc674f743df06e63062219a84a8799",
+    "src/ui/sidebar-tools.js": "a18925581a353168bd4f1db0c336d4e9084580a5a8226b7d9cc1c5b465d29a21",
+    "tests/environment/page-subscription-registry.test.mjs": "ae88c4ed667f3b089510680f9e3b29109496c5091ecb528298c8e207cd8a7844",
+    "tests/environment/review-fact-transport.test.mjs": "15ee958d51c769cc3e9f5ba703c47f6a87b5aa98f072dfcf7640f1f76780d4fc",
+    "tests/environment/sidebar-tool-export-bridge-host.test.mjs": "76a675b6dead44cd122fadaaade0efa90aae998b1592e6db4e58d3a5ad2338ac"
+  }
+}

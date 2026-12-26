@@ -28,6 +28,23 @@ test('actual permission values remain distinct from unconfirmed permission and n
  }
 });
 
+test('system routing guidance describes a possibility only for confirmed browser status',()=>{
+ const system={...status,desired:{mode:'system'},control:'controllable_by_this_extension',browserMode:'system',
+  permission:true,statusErrorCode:undefined,canStop:false,proxyError:null,pendingChanges:false};
+ for(locale of ['zh-CN','zh-TW','en']){
+  const hint=translate(locale,'apSystemRoutingHint');
+  assert.match(hint,locale==='en'?/different (?:public |exit )?IP/i:/不同.*IP|IP.*不同/);
+  const render=patch=>renderToStaticMarkup(createElement(Status,{status:{...system,...patch},quiet:true,profiles:[]}));
+  assert.ok(render({}).includes(hint));
+  for(const patch of [{permission:false},{control:'controlled_by_other_extensions'},{state:'unavailable'},
+   {canStop:true},{pendingChanges:true},{stopFinalizationPending:true},{browserMode:'direct'},
+   {browserMode:'fixed_servers'},{outcomeUnknown:true},{statusErrorCode:'E_TIMEOUT'},{proxyError:'error'}]){
+   const html=render(patch);
+   assert.ok(!html.includes(hint) && !html.includes(translate(locale,'apFollowingSystem')),JSON.stringify(patch));
+  }
+ }
+});
+
 test('a confirmed old route plus new saved changes is pending and names the old route in details',()=>{
  locale='en';
  const html=renderToStaticMarkup(createElement(Status,{status:{...status,statusErrorCode:undefined,proxyError:null,

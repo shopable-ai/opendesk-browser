@@ -1,6 +1,6 @@
 {
   "id": "free-copy",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "title": "自由复制",
   "description": "恢复已授权网页的文字选择、原生右键菜单和复制；支持全局暂停与当前网站例外。",
   "format": "opendesk.sidebar-tool.v2",
@@ -11,7 +11,8 @@
     "js": "src/main.js"
   },
   "assets": [],
+  "locales": "locales.json",
   "requires": {"browserSdk": "1.0.0"},
   "contributes": {"contextMenus": []},
-  "pageModule": {"revision": 7}
+  "pageModule": {"revision": 8, "siteAccess": "per-document"}
 }

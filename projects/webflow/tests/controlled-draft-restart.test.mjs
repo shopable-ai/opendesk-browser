@@ -4,7 +4,7 @@ import {restartFixtureDraft} from './fixtures/controlled-draft.mjs';
 
 const jobs = new Set(), requests = new Set();
 for (const [restartAt, execution] of [
-  ['before-start', 'unknown'],
+  ['before-start', 'not-started'],
   ['before-readback', 'interrupted'],
   ['before-persist', 'interrupted'],
   ['after-persist', 'completed']
@@ -21,6 +21,11 @@ for (const [restartAt, execution] of [
     const started = restartAt !== 'before-start';
     assert.equal(Boolean(receipt.runId), started);
     assert.equal(receipt.status, started ? 'consumed' : 'revoked');
+    assert.equal(receipt.controllerStarts, started ? 1 : 0);
+    assert.equal(receipt.recoveryStarts, 0);
+    assert.equal(receipt.recoveryWrites, 0);
+    assert.equal(receipt.recoverySubmissions, 0);
+    if (!started) assert.equal(receipt.resultId, null);
     assert.equal(receipt.execution, execution);
     assert.equal(receipt.writes, started ? 1 : 0);
     assert.equal(receipt.workerReadback, ['before-persist', 'after-persist'].includes(restartAt) ? true : null);

@@ -6,7 +6,18 @@
       "chatgptGuide": "点击侧栏顶部「新聊天」右侧的 ↗，在独立窗口开始普通对话。点击「项目」右侧的＋可打开 ChatGPT 的新建项目弹窗。要在已有项目中聊天，请将鼠标移到项目名称上，点击 ↗。",
       "otherGuide": "点击 ↗ 在新窗口打开新对话；按住 Alt 点击则在新标签页打开。",
       "geminiGuide": "点击侧栏新对话入口右侧的 ↗，在同一窗口的新标签页打开 Gemini 新对话。",
-      "accessGuide": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
+      "accessGuide": "找不到 ↗？请先切到上列网站之一。只需允许访问你使用的网站。",
+      "checkPage": "检查当前网页",
+      "checking": "正在检查当前网页…",
+      "attached": "已在此页的「新聊天」旁添加 ↗。请展开网站侧栏查看。",
+      "noButton": "已连接网页，尚未找到普通新对话的 ↗。请展开网站侧栏，等「新聊天」出现后再检查。",
+      "siteAccess": "无法确认网页访问权限。请切到上列网站之一，在 Chrome 的扩展详情中核对该网站的访问权限。",
+      "scriptsUnavailable": "Chrome 用户脚本暂不可用。请打开「网页功能帮助」核对「允许运行用户脚本」。若已关闭，请开启后返回帮助页检查 AI New Chat。",
+      "registrationPending": "网页脚本注册尚未确认。请打开「网页功能帮助」核对开关。若列出 AI New Chat，点「检查网页功能」核对原注册。",
+      "checkInstall": "无法确认网页模块是否可用。请在「扩展」中打开 AI New Chat 详情，核对安装版本和启用状态。",
+      "reloadPage": "当前网页尚未连接。若 ↗ 仍未出现，请先保存草稿，等正在进行的操作结束后再刷新网页。",
+      "choosePage": "请在普通窗口切到上列网站之一，等网页加载完成后再检查。",
+      "checkUnknown": "网页状态未确认。请在「扩展 → 更多 → 网页功能帮助」核对 AI New Chat 的状态。",
       "chatTab": "在新标签页打开新对话",
       "projectTab": "在新标签页打开此项目的新对话",
       "chatWindow": "在新窗口打开新对话",
@@ -34,8 +45,52 @@
         "text": "Click ↗ beside New chat in the sidebar to start a Gemini chat in a new tab in the same window."
       },
       "accessGuide": {
-        "source": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
-        "text": "Can’t find ↗? Check site access and Chrome’s Allow user scripts setting, then reload the page."
+        "source": "找不到 ↗？请先切到上列网站之一。只需允许访问你使用的网站。",
+        "text": "Can’t find ↗? Switch to one of the sites above. Only the site you use needs access."
+      },
+      "checkPage": {
+        "source": "检查当前网页",
+        "text": "Check this page"
+      },
+      "checking": {
+        "source": "正在检查当前网页…",
+        "text": "Checking this page…"
+      },
+      "attached": {
+        "source": "已在此页的「新聊天」旁添加 ↗。请展开网站侧栏查看。",
+        "text": "The ↗ shortcut is beside New chat on this page. Expand the site’s sidebar to see it."
+      },
+      "noButton": {
+        "source": "已连接网页，尚未找到普通新对话的 ↗。请展开网站侧栏，等「新聊天」出现后再检查。",
+        "text": "The page responded, but the New chat shortcut is missing. Expand the site’s sidebar and check again once New chat appears."
+      },
+      "siteAccess": {
+        "source": "无法确认网页访问权限。请切到上列网站之一，在 Chrome 的扩展详情中核对该网站的访问权限。",
+        "text": "Couldn’t confirm access. Switch to one of the sites above and check access for that site in the extension’s Chrome details."
+      },
+      "scriptsUnavailable": {
+        "source": "Chrome 用户脚本暂不可用。请打开「网页功能帮助」核对「允许运行用户脚本」。若已关闭，请开启后返回帮助页检查 AI New Chat。",
+        "text": "Chrome user scripts are unavailable. Open Web feature help and check Allow User Scripts. If it’s off, turn it on and return to the help page to check AI New Chat."
+      },
+      "registrationPending": {
+        "source": "网页脚本注册尚未确认。请打开「网页功能帮助」核对开关。若列出 AI New Chat，点「检查网页功能」核对原注册。",
+        "text": "Script registration is unconfirmed. Open Web feature help to check the Chrome setting. If AI New Chat is listed, select “Check web features” to verify the existing registration."
+      },
+      "checkInstall": {
+        "source": "无法确认网页模块是否可用。请在「扩展」中打开 AI New Chat 详情，核对安装版本和启用状态。",
+        "text": "Couldn’t verify the web module. Open AI New Chat details in Extensions and check the installed version and whether the app is enabled."
+      },
+      "reloadPage": {
+        "source": "当前网页尚未连接。若 ↗ 仍未出现，请先保存草稿，等正在进行的操作结束后再刷新网页。",
+        "text": "This page hasn’t connected. If ↗ is still missing, save your draft and wait for ongoing actions to finish before reloading the page."
+      },
+      "choosePage": {
+        "source": "请在普通窗口切到上列网站之一，等网页加载完成后再检查。",
+        "text": "Switch to one of the sites above in a regular window. Wait for the page to load before checking again."
+      },
+      "checkUnknown": {
+        "source": "网页状态未确认。请在「扩展 → 更多 → 网页功能帮助」核对 AI New Chat 的状态。",
+        "text": "Page status is unknown. Check AI New Chat in Extensions → More → Web feature help."
       },
       "chatTab": {
         "source": "在新标签页打开新对话",
@@ -88,8 +143,52 @@
         "text": "點擊側邊欄新對話入口右側的 ↗，在同一視窗的新分頁開啟 Gemini 新對話。"
       },
       "accessGuide": {
-        "source": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
-        "text": "找不到 ↗？請檢查該網站的存取權限和 Chrome 的「允許使用者指令碼」設定，然後重新載入網頁。"
+        "source": "找不到 ↗？请先切到上列网站之一。只需允许访问你使用的网站。",
+        "text": "找不到 ↗？請先切換到上列網站之一。只需允許存取你使用的網站。"
+      },
+      "checkPage": {
+        "source": "检查当前网页",
+        "text": "檢查目前網頁"
+      },
+      "checking": {
+        "source": "正在检查当前网页…",
+        "text": "正在檢查目前網頁…"
+      },
+      "attached": {
+        "source": "已在此页的「新聊天」旁添加 ↗。请展开网站侧栏查看。",
+        "text": "已在此頁的「新聊天」旁加入 ↗。請展開網站側邊欄查看。"
+      },
+      "noButton": {
+        "source": "已连接网页，尚未找到普通新对话的 ↗。请展开网站侧栏，等「新聊天」出现后再检查。",
+        "text": "已連上網頁，尚未找到一般新對話的 ↗。請展開網站側邊欄，等「新聊天」出現後再檢查。"
+      },
+      "siteAccess": {
+        "source": "无法确认网页访问权限。请切到上列网站之一，在 Chrome 的扩展详情中核对该网站的访问权限。",
+        "text": "無法確認網頁存取權。請切換到上列網站之一，在 Chrome 的擴充功能詳細資料中確認該網站的存取權。"
+      },
+      "scriptsUnavailable": {
+        "source": "Chrome 用户脚本暂不可用。请打开「网页功能帮助」核对「允许运行用户脚本」。若已关闭，请开启后返回帮助页检查 AI New Chat。",
+        "text": "Chrome 使用者指令碼暫時無法使用。請開啟「網頁功能說明」確認「允許使用者指令碼」。若已關閉，請開啟後返回說明頁檢查 AI New Chat。"
+      },
+      "registrationPending": {
+        "source": "网页脚本注册尚未确认。请打开「网页功能帮助」核对开关。若列出 AI New Chat，点「检查网页功能」核对原注册。",
+        "text": "網頁指令碼註冊尚未確認。請開啟「網頁功能說明」確認開關。若列出 AI New Chat，點選「檢查網頁功能」確認原註冊。"
+      },
+      "checkInstall": {
+        "source": "无法确认网页模块是否可用。请在「扩展」中打开 AI New Chat 详情，核对安装版本和启用状态。",
+        "text": "無法確認網頁模組是否可用。請在「擴充功能」中開啟 AI New Chat 詳細資料，確認安裝版本和啟用狀態。"
+      },
+      "reloadPage": {
+        "source": "当前网页尚未连接。若 ↗ 仍未出现，请先保存草稿，等正在进行的操作结束后再刷新网页。",
+        "text": "目前網頁尚未連線。若 ↗ 仍未出現，請先儲存草稿，等進行中的操作結束後再重新整理網頁。"
+      },
+      "choosePage": {
+        "source": "请在普通窗口切到上列网站之一，等网页加载完成后再检查。",
+        "text": "請在一般視窗切換到上列網站之一，等網頁載入完成後再檢查。"
+      },
+      "checkUnknown": {
+        "source": "网页状态未确认。请在「扩展 → 更多 → 网页功能帮助」核对 AI New Chat 的状态。",
+        "text": "網頁狀態尚未確認。請到「擴充功能 → 更多 → 網頁功能說明」確認 AI New Chat 的狀態。"
       },
       "chatTab": {
         "source": "在新标签页打开新对话",
@@ -142,8 +241,52 @@
         "text": "サイドバーの新しいチャットの右にある ↗ をクリックすると、同じウィンドウ内の新しいタブで Gemini のチャットを開始できます。"
       },
       "accessGuide": {
-        "source": "找不到 ↗？检查该网站的访问权限和 Chrome 的「允许用户脚本」设置，然后刷新网页。",
-        "text": "↗ が見つからない場合は、サイトへのアクセス権と Chrome の「ユーザー スクリプトを許可する」設定を確認し、ページを再読み込みしてください。"
+        "source": "找不到 ↗？请先切到上列网站之一。只需允许访问你使用的网站。",
+        "text": "↗ が見つからない場合は、上記のサイトに切り替えてください。利用するサイトだけにアクセスを許可すれば十分です。"
+      },
+      "checkPage": {
+        "source": "检查当前网页",
+        "text": "現在のページを確認"
+      },
+      "checking": {
+        "source": "正在检查当前网页…",
+        "text": "現在のページを確認しています…"
+      },
+      "attached": {
+        "source": "已在此页的「新聊天」旁添加 ↗。请展开网站侧栏查看。",
+        "text": "このページの「新しいチャット」の隣に ↗ を追加しました。サイトのサイドバーを開いてください。"
+      },
+      "noButton": {
+        "source": "已连接网页，尚未找到普通新对话的 ↗。请展开网站侧栏，等「新聊天」出现后再检查。",
+        "text": "ページから応答がありましたが、通常のチャット用の ↗ はまだありません。サイトのサイドバーを開き、「新しいチャット」が表示されたら再度確認してください。"
+      },
+      "siteAccess": {
+        "source": "无法确认网页访问权限。请切到上列网站之一，在 Chrome 的扩展详情中核对该网站的访问权限。",
+        "text": "アクセス権を確認できません。上記のサイトに切り替え、Chrome の拡張機能の詳細でそのサイトへのアクセス権を確認してください。"
+      },
+      "scriptsUnavailable": {
+        "source": "Chrome 用户脚本暂不可用。请打开「网页功能帮助」核对「允许运行用户脚本」。若已关闭，请开启后返回帮助页检查 AI New Chat。",
+        "text": "Chrome のユーザー スクリプトが利用できません。「ウェブ機能ヘルプ」で「ユーザー スクリプトを許可する」を確認してください。オフの場合はオンにしてからヘルプに戻り、AI New Chat を確認してください。"
+      },
+      "registrationPending": {
+        "source": "网页脚本注册尚未确认。请打开「网页功能帮助」核对开关。若列出 AI New Chat，点「检查网页功能」核对原注册。",
+        "text": "スクリプトの登録は未確認です。「ウェブ機能ヘルプ」で Chrome の設定を確認してください。AI New Chat が表示されていれば「ウェブ機能を確認」で登録状況を確認できます。"
+      },
+      "checkInstall": {
+        "source": "无法确认网页模块是否可用。请在「扩展」中打开 AI New Chat 详情，核对安装版本和启用状态。",
+        "text": "ウェブ機能を確認できません。「拡張機能」で AI New Chat の詳細を開き、インストール済みのバージョンと有効かどうかを確認してください。"
+      },
+      "reloadPage": {
+        "source": "当前网页尚未连接。若 ↗ 仍未出现，请先保存草稿，等正在进行的操作结束后再刷新网页。",
+        "text": "このページにはまだ接続できていません。↗ が表示されない場合は、下書きを保存し、実行中の操作が終わってからページを再読み込みしてください。"
+      },
+      "choosePage": {
+        "source": "请在普通窗口切到上列网站之一，等网页加载完成后再检查。",
+        "text": "通常のウィンドウで上記のサイトに切り替え、ページの読み込みが終わってから確認してください。"
+      },
+      "checkUnknown": {
+        "source": "网页状态未确认。请在「扩展 → 更多 → 网页功能帮助」核对 AI New Chat 的状态。",
+        "text": "ページの状態は未確認です。「拡張機能 → その他 → ウェブ機能ヘルプ」で AI New Chat の状態を確認してください。"
       },
       "chatTab": {
         "source": "在新标签页打开新对话",

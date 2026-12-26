@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {SIDEBAR_TOOL_STORE,SIDEBAR_TOOL_FORMAT,sidebarToolStorageKey,sidebarToolPackageHash} from '../../src/ui/sidebar-tools/package.js';
 import {BROWSER_MENU_GRANTS_STORE} from '../../src/framework/sdk/browser-contract.js';
 import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE,requireToolEnableRecords,sidebarToolEnabled,sidebarToolLifecycleChanged} from '../../src/ui/sidebar-tools/lifecycle.js';
-import {setInstalledSidebarToolEnabled,installReviewedSidebarTool,recordToolUninstall,cleanupUninstalledToolLocked,TOOL_CLEANUP_STORE} from '../../src/ui/sidebar-tools/installation.js';
+import {setInstalledSidebarToolEnabled,installReviewedSidebarTool,recordToolUninstall,cleanupUninstalledToolLocked,retryUninstalledToolCleanup,TOOL_CLEANUP_STORE} from '../../src/ui/sidebar-tools/installation.js';
+import {compileManagedProxyPac,MANAGED_PROXY_STORE} from '../../src/platform/chrome/browser-managed-proxy.js';
+import {MANAGED_SITE_BUDGET_STORE} from '../../src/platform/chrome/browser-managed-site-budget.js';
 import {tocGrantAllowed,verifyOfficialReadingToc,READING_TOC_SITE_STORE,READING_TOC_VISIBILITY_STORE} from '../../projects/reading-toc/trusted/policy.js';
 import {OFFICIAL_READING_TOC_RELEASE,MARKET_PROVENANCE_STORE} from '../../src/sidebar-tools/official-reading-toc.js';
 import {officialToolFixture} from '../helpers/official-tools.mjs';
@@ -44,6 +46,106 @@ function fixture(candidate=tool){
   const lockManager={request:async(name,work)=>{locks.push(name);return work();}};
   return {api,values,writes,locks,lockManager};
 }
+const proxyTool={...tool,id:'route-owner',format:'opendesk.sidebar-tool.v2',capabilities:['browser.proxy.managed'],
+  requires:{browserSdk:'1.0.0'},contributes:{contextMenus:[]}};
+async function proxyFixture(){
+  const f=fixture(proxyTool),id=proxyTool.id,clears=[];
+  const owner={toolId:id,packageHash:await sidebarToolPackageHash(proxyTool),installEpoch:'original'};
+  const config={mode:'direct'};
+  f.values[TOOL_REVOCATION_EPOCHS_STORE]={[id]:owner.installEpoch};
+  f.values[MANAGED_PROXY_STORE]={schema:1,owner,config,phase:'enabled'};
+  const value={mode:'pac_script',pacScript:{mandatory:true,data:compileManagedProxyPac(config,owner)}};
+  f.api.permissions={contains:async()=>true};
+  f.api.proxy={settings:{
+    get:async()=>clears.length?{levelOfControl:'controllable_by_this_extension'}:
+      {levelOfControl:'controlled_by_this_extension',value},
+    set:async()=>assert.fail('lifecycle cannot ENABLE'),
+    clear:async()=>clears.push({epoch:f.values[TOOL_REVOCATION_EPOCHS_STORE][id],
+      version:f.values[SIDEBAR_TOOL_STORE][0]?.version,disabled:f.values[SIDEBAR_TOOL_ENABLE_STORE]?.[id]===false,
+      phase:f.values[MANAGED_PROXY_STORE].phase})
+  }};
+  return {...f,clears,owner,id};
+}
+test('proxy disable persists and releases before unrelated grant or service failure',async()=>{
+  for(const key of [BROWSER_MENU_GRANTS_STORE,MANAGED_SITE_BUDGET_STORE]){
+    const f=await proxyFixture();
+    f.values[key]=null;
+    await assert.rejects(setInstalledSidebarToolEnabled({...f,tool:proxyTool,enabled:false}),{code:'E_STORAGE_CORRUPT'});
+    assert.equal(f.values[SIDEBAR_TOOL_ENABLE_STORE]?.[f.id],false);
+    assert.deepEqual(f.clears,[{epoch:'original',version:'1.0.0',disabled:true,phase:'stopping'}]);
+    assert.equal(f.values[MANAGED_PROXY_STORE],undefined);
+  }
+});
+test('disable then uninstall forgets the retired proxy and tool data without a second native clear',async()=>{
+  const f=await proxyFixture();
+  const key=sidebarToolStorageKey(f.id);
+  f.values[key]={'ai-proxy.full-config.v2':{managed:true}};
+  await setInstalledSidebarToolEnabled({...f,tool:proxyTool,enabled:false});
+  assert.ok(f.values[key]);
+  await recordToolUninstall(f.api,proxyTool,{lockManager:f.lockManager});
+  f.values[SIDEBAR_TOOL_STORE]=[];
+  assert.equal((await retryUninstalledToolCleanup(f)).state,'cleaned');
+  assert.equal(f.clears.length,1);
+  assert.equal(f.values[key],undefined);
+  assert.equal(f.values[MANAGED_PROXY_STORE],undefined);
+});
+test('proxy uninstall and upgrade release before losing the installed owner, never on cancellation',async()=>{
+  for(const action of ['uninstall','upgrade']){
+    const f=await proxyFixture();
+    if(action==='uninstall'){
+      await recordToolUninstall(f.api,proxyTool,{lockManager:f.lockManager});
+      assert.equal(f.values[TOOL_CLEANUP_STORE][f.id].removedInstallation.installEpoch,'original');
+    }else{
+      const update={...f,baseline:proxyTool,candidate:{...proxyTool,version:'1.0.1'},reviewApproved:true};
+      assert.equal((await installReviewedSidebarTool({...update,approveUpdate:()=>false})).state,'cancelled');
+      assert.equal(f.clears.length,0);
+      assert.equal((await installReviewedSidebarTool(update)).state,'installed');
+    }
+    assert.deepEqual(f.clears,[{epoch:'original',version:'1.0.0',disabled:false,phase:'stopping'}]);
+    assert.equal(f.values[MANAGED_PROXY_STORE],undefined);
+    assert.notEqual(f.values[TOOL_REVOCATION_EPOCHS_STORE][f.id],'original');
+  }
+});
+test('proxy release failure keeps the original installation, epoch and durable STOP',async()=>{
+  for(const action of ['uninstall','upgrade']){
+    const f=await proxyFixture();
+    f.api.permissions.contains=async()=>false;
+    await assert.rejects(action==='uninstall'?recordToolUninstall(f.api,proxyTool,{lockManager:f.lockManager}):
+      installReviewedSidebarTool({...f,baseline:proxyTool,candidate:{...proxyTool,version:'1.0.1'},reviewApproved:true}),
+      {code:'E_CHROME_PERMISSION_REQUIRED'});
+    assert.equal(f.clears.length,0);
+    assert.equal(f.values[MANAGED_PROXY_STORE].phase,'stopping');
+    assert.equal(f.values[TOOL_REVOCATION_EPOCHS_STORE][f.id],'original');
+    assert.deepEqual(f.values[SIDEBAR_TOOL_STORE],[proxyTool]);
+    assert.equal(f.values[TOOL_CLEANUP_STORE],undefined);
+  }
+});
+test('proxy uninstall cannot revoke the same ID from a different package review',async()=>{
+  const f=await proxyFixture();
+  await assert.rejects(recordToolUninstall(f.api,{...proxyTool,js:'void 1;'},{lockManager:f.lockManager}),
+    {code:'E_TOOL_CHANGED'});
+  assert.equal(f.clears.length,0);
+  assert.equal(f.writes.length,0);
+});
+test('proxy cleanup of an interrupted uninstall precedes scheduler failure without losing its marker',async()=>{
+  const f=await proxyFixture(),version=proxyTool.version;
+  f.values[SIDEBAR_TOOL_STORE]=[];
+  f.values[TOOL_REVOCATION_EPOCHS_STORE][f.id]='revoked';
+  const pending={[f.id]:{version,removedInstallation:{version,installEpoch:'original',uninstallEpoch:'revoked',
+    sha256:f.owner.packageHash,provenance:null}}};
+  f.values[TOOL_CLEANUP_STORE]=structuredClone(pending);
+  const schedule=f.api.runtime.sendMessage;
+  f.api.runtime.sendMessage=async()=>({ok:false});
+  await assert.rejects(retryUninstalledToolCleanup(f),{code:'E_TOOL_UNINSTALL_CLEANUP'});
+  assert.equal(f.clears.length,1);
+  assert.deepEqual(f.values[TOOL_CLEANUP_STORE],pending);
+  assert.deepEqual(f.locks,['opendesk.sidebar-tools:tool:'+f.id,'opendesk.sidebar-tools:catalog','opendesk.ai-access:proxy']);
+  f.api.runtime.sendMessage=schedule;
+  assert.equal((await retryUninstalledToolCleanup(f)).state,'cleaned');
+  assert.equal(f.clears.length,1);
+  assert.equal(f.values[MANAGED_PROXY_STORE],undefined);
+  assert.deepEqual(f.values[TOOL_CLEANUP_STORE],{});
+});
 test('reviewed TabDepot updates carry only a current menu preference into the new installation',async()=>{
   const baseline={...tool,id:'tab-shelf',capabilities:['tabs.shelf']};
   const candidate={...baseline,version:'1.0.1'};

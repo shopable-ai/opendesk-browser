@@ -4,6 +4,11 @@ const URL_ORIGIN = 'https://chatgpt.com';
 const EDITOR = '#prompt-textarea,[data-testid="composer-input"],form [contenteditable="true"][role="textbox"],form textarea[data-testid]';
 const USER = '[data-message-author-role="user"],[data-message-role="user"],[data-chatgpt-search-unit-key$=":user"]';
 const ASSISTANT = '[data-message-author-role="assistant"],[data-message-role="assistant"],[data-content-search-unit-key$=":assistant"]';
+const UUID_MESSAGE = '[data-chatgpt-search-message-ids]';
+const ROLE_MARKERS = '[data-message-author-role],[data-message-role],[data-chatgpt-search-unit-key],[data-content-search-unit-key]';
+const MESSAGE_BOUNDARY = '[data-message-author-role],[data-message-role],[data-chatgpt-search-unit-key$=":user"],[data-content-search-unit-key$=":assistant"],'+UUID_MESSAGE;
+const EXCLUDED_CONTENT = 'blockquote,[data-opendesk-file-data]';
+const STREAMING = '[data-is-streaming="true"],[aria-busy="true"],.result-streaming';
 const SEND_LABEL = /^(send message|send prompt|send|发送消息|发送|送出)$/i;
 const STOP_LABEL = /^(stop generating|stop generation|stop responding|stop|停止生成|停止回复|停止)$/i;
 const RICH = 'img,video,canvas,iframe,[data-attachment-id],[data-file-id]';
@@ -93,6 +98,17 @@ function officialUserId(node, doc) {
       (part.getAttribute('data-chatgpt-search-message-ids')||'').trim().split(/\s+/).includes(id));
   return matches.length===1&&matches[0]===node?id:null;
 }
+// Match the reader's UUID-only layout. A turn can contain both roles, so
+// only the immediate parent's unique heading can identify this wrapper.
+function rolelessAssistant(node, win) {
+  const parent = node.parentElement;
+  if (!parent || node.matches(ROLE_MARKERS) || parent.matches(ROLE_MARKERS) ||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(node.getAttribute('data-chatgpt-search-message-ids'))) return false;
+  if ([...parent.children].filter(child=>child.matches(UUID_MESSAGE)).length !== 1) return false;
+  const heading = one([...parent.querySelectorAll('[data-conversation-role]')]);
+  return heading?.getAttribute('data-conversation-role') === 'assistant' &&
+    !heading.closest(MESSAGE_BOUNDARY+','+EXCLUDED_CONTENT) && displayedMessage(heading,win);
+}
 function assistantCompleted(root) {
   if (!root) return false;
   // A completed turn can hydrate its body after the role heading. Do not
@@ -112,8 +128,7 @@ function streaming(root) {
   if (!root) return false;
   const turn = root.closest('[data-talvt-turn-state]') || root;
   return (turn.hasAttribute('data-talvt-turn-state') && turn.getAttribute('data-talvt-turn-state') !== 'complete') ||
-    Boolean(root.matches('[data-is-streaming="true"],[aria-busy="true"],.result-streaming') ||
-      root.querySelector('[data-is-streaming="true"],[aria-busy="true"],.result-streaming'));
+    Boolean(root.closest(STREAMING) || root.querySelector(STREAMING));
 }
 export function createChatGPTBridgeSite({doc = document, win = window} = {}) {
   function inspect() {
@@ -132,13 +147,16 @@ export function createChatGPTBridgeSite({doc = document, win = window} = {}) {
     if (stopButtons.length > 1 || sendButtons.length > 1) return {ok:false,route,reason:'原生发送按钮存在歧义'};
     const stopButton = one(stopButtons), sendButton = one(sendButtons);
     const users = [...doc.querySelectorAll(USER)].filter(el=>!el.parentElement?.closest(USER)&&displayedMessage(el,win));
-    const assistants = [...doc.querySelectorAll(ASSISTANT)].filter(el=>!el.parentElement?.closest(ASSISTANT)&&displayedMessage(el,win));
+    const assistants = [...doc.querySelectorAll(ASSISTANT+','+UUID_MESSAGE)].filter(el=>
+      !el.parentElement?.closest(MESSAGE_BOUNDARY) &&
+      !el.closest(EXCLUDED_CONTENT) && displayedMessage(el,win) &&
+      (el.matches(ASSISTANT) || rolelessAssistant(el,win)));
     const last = assistants.at(-1) || null;
     const busy = !!stopButton || streaming(last);
-    const completed = !last || assistantCompleted(last);
+    const answerComplete = !busy && assistantCompleted(last);
     return {ok:true,route,form,editor,sendButton,stopButton,users,assistants,
       replyState:users.at(-1)?.closest('[data-talvt-turn-state]')?.getAttribute('data-talvt-turn-state')??null,
-      busy,idle:!busy && completed,answerComplete:assistantCompleted(last) && !streaming(last),
+      busy,idle:!busy && (!last || answerComplete),answerComplete,
       draft:editorText(editor),rich:!!editor.querySelector?.(RICH) || noneditableContent(editor) || !!form.querySelector(ATTACHMENTS) ||
         [...form.querySelectorAll('input[type="file"]')].some(input=>input.files?.length)};
   }

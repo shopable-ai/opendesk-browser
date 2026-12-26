@@ -481,6 +481,13 @@ export function createPageScriptPreview({api, storage, assertHost, dependencies,
           frame.frameType==='outermost_frame'&&
           !frame.errorOccurred&&(!frame.documentLifecycle||frame.documentLifecycle==='active'),
           'E_DOCUMENT_STALE','原安装文档当前不可清理');
+        // Chrome may leave execute() pending on a withheld site. Keep this
+        // document pending for exact death observation without blocking the
+        // remaining sites or treating a later re-grant as the original grant.
+        if(execution.sitePermission&&(execution.siteGrantRevoked||
+          !await api.permissions.contains({origins:[execution.sitePermission]}))){
+          pending(row,documentState);continue;
+        }
         const native=await nativeAPI(),requestNonce=crypto.randomUUID();
         await markInstalled(row.worldId,r.receiptNonce,current=>{
           invariant(['ready','evaluated'].includes(current.state),'E_EFFECT_UNKNOWN','原清理状态已变化');

@@ -54,6 +54,58 @@ test('trusted reader requires an unambiguous account control outside messages an
   assert.equal(read().officialAssistantMessageId,undefined);
 });
 
+test('current ChatGPT shell binds the same account to the V2 reply and subsequent readback',()=>{
+  const h=fixture(),doc=h.answer.ownerDocument,root=doc.documentElement;
+  const user='user-a12345678901234567890123',account='7290cf6e-c4aa-4d09-b8a4-231d37467aea';
+  const userId='8c2c6903-53a1-4cfb-a806-7dc6e04b17ee',answerId='39bd7feb-ab9d-42fc-b2d8-208ab666874a';
+  const question=doc.querySelector('article');
+  question.removeAttribute('data-message-author-role');
+  question.setAttribute('data-chatgpt-search-unit-key',userId+':user');
+  question.setAttribute('data-chatgpt-search-message-ids',userId);
+  h.answer.removeAttribute('data-message-author-role');
+  h.answer.setAttribute('data-content-search-unit-key',userId+':assistant');
+  h.answer.setAttribute('data-chatgpt-search-message-ids',answerId+' '+answerId);
+  h.add(candidate,{modern:true});
+  root.setAttribute('data-theme-user-id',user);
+  root.setAttribute('data-theme-account-id',account);
+  const reply=()=>h.read({...fields,readUserMessage:true});
+  const scope=()=>h.read({identityOnly:true,accountOnly:true}).accountIdentity;
+  assert.equal(scope(),null,'theme attributes alone do not prove a signed-in account');
+  const menu='<button aria-haspopup="menu" aria-label="打开个人资料菜单"></button>';
+  doc.body.insertAdjacentHTML('afterbegin','<aside><nav data-app-navigation-rail>'+menu+'</nav>'+
+    '<div inert><div data-sidebar-navigation-root>'+menu+'</div></div></aside>');
+  const current=reply();
+  assert.equal(current.officialUserMessageId,userId);
+  assert.equal(current.officialAssistantMessageId,answerId);
+  assert.deepEqual(Array.from(current.accountIdentity),[user,account]);
+  assert.deepEqual(Array.from(scope()),[user,account]);
+  const rail=doc.querySelector('nav'),expanded=doc.querySelector('[inert]');
+  expanded.removeAttribute('inert');
+  assert.equal(scope(),null,'two active menus');
+  rail.setAttribute('hidden','');
+  assert.deepEqual(Array.from(scope()),[user,account]);
+  for(const key of ['data-theme-user-id','data-theme-account-id']){
+    const saved=root.getAttribute(key);
+    root.removeAttribute(key);assert.equal(scope(),null);
+    root.setAttribute(key,'anonymous');assert.equal(scope(),null);
+    root.setAttribute(key,saved);
+  }
+  const other='168a92ec-c4aa-4d09-b8a4-231d37467aea';
+  root.setAttribute('data-theme-account-id',other);
+  assert.deepEqual(Array.from(scope()),[user,other]);
+  doc.body.insertAdjacentHTML('afterbegin','<button data-testid="profile-button" data-user-id="different-user"></button>');
+  assert.equal(scope(),null,'conflicting legacy control must block readback');
+  doc.querySelector('[data-testid="profile-button"]').remove();
+  h.answer.append(doc.querySelector('aside'));
+  assert.equal(scope(),null,'a menu in model content is not an account control');
+});
+
+test('the modern composer Stop button blocks a reply even if the turn shell says complete',()=>{
+  const h=fixture();h.add(candidate,{modern:true});
+  h.answer.ownerDocument.body.insertAdjacentHTML('beforeend','<form data-chatgpt-composer><button aria-label="停止"></button></form>');
+  assert.equal(h.read().error?.code,'E_CHAT_STREAMING');
+});
+
 test('serialized Web Flow failures project only confirmed, closed diagnostic reasons',()=>{
   for(const [expected,setup,code='E_CHAT_FORMAT'] of [
     ['no-task-protocol',h=>{h.answer.textContent='private ordinary reply';}],

@@ -12,6 +12,7 @@ import {loadBuiltinWorkerSource} from '../libs/loader.js';
 import {builtinIdentity} from '../libs/identity.js';
 import {FoundationError,digestUtf8} from '../platform/protocol.js';
 import {requiresChatGPTOriginalAProof} from '../../projects/webflow/trusted/chatgpt-result-adapter.js';
+import {draftCommandsEnabled} from '../../projects/webflow/src/authorization-policy.js';
 
 const fail=(code,message)=>new FoundationError(code,message);
 const pinKeys=['version','manifestHash','contentHash','scriptId','revision','installationId','generation'];
@@ -86,7 +87,7 @@ export async function verifyChatGPTBackgroundTask({api,broker,scope,initializeCa
 }
 
 export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
-  captureApplication,captureListening,verifyDraftOnceReady,verifyCandidate=assertWebFlowReplyCandidate,verifyTaskScope,
+  captureApplication,captureListening,captureReviewAudience,verifyDraftOnceReady,verifyCandidate=assertWebFlowReplyCandidate,verifyTaskScope,
   readScriptBindings,resolveReturnModes=null,diagnostics}={}){
   const task=async (scope,initializeCatalog)=>verifyTaskScope?verifyTaskScope(scope):
     verifyChatGPTBackgroundTask({api,broker:await loadFoundation(),scope,initializeCatalog});
@@ -149,6 +150,8 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
     try{
       const observed=await verifyCandidate(api,row.source,row.candidate);
       if(row.invocation)verifyWitness(row.invocation,observed);
+      if(row.reviewFact&&(!observed?.completeReply||await digestUtf8(observed.completeReply)!==row.reviewFact.replyDigest))
+        throw fail('E_WORKFLOW_WITNESS','原完整回复已改变');
       if(row.workflow?.step==='C'&&(!observed?.completeReply||await digestUtf8(observed.completeReply)!==row.parentReplySha256))
         throw fail('E_WORKFLOW_WITNESS','父步骤的完整回复已改变');
       if(row.originalAAnchorMessageId&&observed?.officialUserMessageId!==row.originalAAnchorMessageId)
@@ -166,6 +169,8 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
         if(row.scope.taskId!==intent.taskId||row.candidate.candidateId!==intent.candidateId)
           throw fail('E_WEBFLOW_TARGET_BINDING','原 V2 候选或脚本身份不一致');
         const {manifest,bound:target}=await matchV2(intent,{installation:row.scope.installation});
+        if(row.reviewFact&&canonical(row.scope.installation)!==canonical(target.installation))
+          throw fail('E_WEBFLOW_TARGET_BINDING','任务安装已改变');
         if(row.scope.targetUrl!==target.targetUrl||row.scope.returnMode!==target.returnMode||canonical(row.scope.args)!==canonical(target.args))
           throw fail('E_WEBFLOW_TARGET_BINDING','原 V2 执行目标或参数在验收期间改变');
         return manifest;
@@ -177,7 +182,32 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
       throw error;
     }
   }
+  async function recordReviewFailure(admitted,error){
+    const code=error?.code;
+    // Only a confirmed source or authorization failure can close a T1 card.
+    // An interrupted write/readback leaves the original transaction intact.
+    if(deniedAdmission.has(code)||invalidTaskCodes.has(code)||deniedRegistration.has(code)||
+       ['E_WEBFLOW_LISTENING_DISABLED','E_WEB_TASK_REVOKED','E_WORKFLOW_WITNESS'].includes(code))
+      await ledger.blockPendingReview(admitted.requestId,code).catch(()=>{});
+  }
+  // Return the single-use handoff only to the original ISOLATED caller. Its
+  // background-ready still has to consume that key before the runner starts.
+  async function prepareDraftCommand(admitted,review,cardRevision,draftPolicyRevision){
+    const {requestId,source}=admitted;
+    if(!draftCommandsEnabled(await ledger.readAutoSettings()))return null;
+    const row=await ledger.inspectWebTask(requestId);
+    if(!row?.reviewFact||row.reviewFact.phase!=='DISCLOSABLE'||!row.invocation||
+      row.cardRevision!==cardRevision||row.pendingAuto!==true)return null;
+    const verify=await verifyDraftOnceReady(row);
+    const check=()=>{review.assertCurrent();verify();};
+    const permit=await ledger.approveV2DraftOnce({...review,cardRevision,draftPolicyRevision,assertCurrent:check});
+    const current=await verifyDraftOnceReady(row);
+    const {ack}=await ledger.dispatchV2DraftOnceHandoff({source,requestId,grantId:permit.grantId,
+      assertCurrent:()=>{check();current();},dispatch:handoff=>handoff.handoffKey});
+    return {...admitted,pendingApproval:false,draftHandoffKey:ack};
+  }
   async function admit(message,sender,source,report){
+      const draftPolicyRevision=ledger.captureAutoPolicyEpoch?.();
       const listeningFinal=await captureListening?.();
       if(message.persistentAuto!==true)throw fail('E_BRIDGE_SCHEMA','持续授权仅接受新固定协议');
       const text=message.candidateText;
@@ -227,7 +257,14 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
         const epoch=await ledger.captureMigrationEpoch?.();
         if(epoch&&message.migrationEpoch===await leaseDigest(epoch,source,message.subscriptionEpoch))migrationEpoch=epoch;
       }
-      const admitted=await ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,candidate,allowPending:true,manifest,
+      const reviewAudience=requiresWitness&&!message.parentRequestId&&captureReviewAudience?
+        await captureReviewAudience({message,source,bound,completeReply:checked?.completeReply}):undefined;
+      if(reviewAudience){
+        const current=reviewAudience.assertCurrent;
+        reviewAudience.assertCurrent=()=>{listeningFinal();applicationFinal();current();};
+      }
+      const admitOriginal=owners=>ledger.admitWebTask({source,site:CHATGPT_TASK_PROFILE,candidate,allowPending:true,manifest,
+        reviewAudience:reviewAudience&&{witnessId:reviewAudience.witnessId,assertCurrent:reviewAudience.assertCurrent,owners},
         migrationEpoch,roundProof:message.roundProof,
         subscriptionEpoch:applicationFinal?.installEpoch,
         completeReply:checked?.completeReply,parentRequestId:message.parentRequestId,
@@ -236,27 +273,52 @@ export function createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captur
         ...(diagnosticLink?{diagnosticLink}:{}),
         ...(invocation?{invocation}:{}),
         ...(checked?.officialUserMessageId?{originalAAnchorMessageId:checked.officialUserMessageId}:{})});
+      const admitted=await (reviewAudience?.withOwners?reviewAudience.withOwners(admitOriginal):admitOriginal(reviewAudience?.owners));
       await report('admission',admitted.pendingApproval===true?'pending':'approved');
       await report('admission-recheck');
-      const final=await verifyCandidate(api,source,candidate);
-      if(invocation)verifyWitness(invocation,final);
-      if(checked?.officialUserMessageId!==final?.officialUserMessageId)
-        throw fail('E_BRIDGE_CONTEXT','准入后原用户消息的官方身份已改变');
-      if(!sameSource(source,await sourceFor(sender)))
-        throw fail('E_BRIDGE_SOURCE','准入后原对话文档已改变');
-      applicationFinal?.();
+      let exactDraft=false;
+      try{
+        const final=await verifyCandidate(api,source,candidate);
+        exactDraft=reviewAudience?.draftOnly===true&&Number.isSafeInteger(draftPolicyRevision)&&
+          [observed,checked,final].every(w=>w?.exactDraftCommand===true);
+        if(invocation)verifyWitness(invocation,final);
+        if(reviewAudience&&final?.completeReply!==checked.completeReply)
+          throw fail('E_WORKFLOW_WITNESS','准入后完整回复已改变');
+        if(checked?.officialUserMessageId!==final?.officialUserMessageId)
+          throw fail('E_BRIDGE_CONTEXT','准入后原用户消息的官方身份已改变');
+        if(!sameSource(source,await sourceFor(sender)))
+          throw fail('E_BRIDGE_SOURCE','准入后原对话文档已改变');
+        applicationFinal?.();
+      }catch(error){
+        if(reviewAudience)await recordReviewFailure(admitted,error);
+        throw error;
+      }
       const sendOnce=isWebFlowV2SendOnceScope(bound);
       if(v2&&admitted.pendingApproval&&(sendOnce||isWebFlowV2DraftOnceScope(bound))&&typeof verifyDraftOnceReady==='function'){
+        let draftReview;
         try{
           const row=await ledger.inspectWebTask(admitted.requestId);
           const assertCurrent=await verifyDraftOnceReady(row);
-          const review={source,requestId:admitted.requestId,candidate,scope:row.scope,assertCurrent};
+          const review={source,requestId:admitted.requestId,candidate,scope:row.scope,
+            assertCurrent:()=>{if(reviewAudience){listeningFinal();applicationFinal();}assertCurrent();}};
           if(sendOnce)await ledger.markV2SendOnceReviewable(review);
-          else await ledger.markV2DraftOnceReviewable(review);
+          else {
+            const mark=reviewOwners=>ledger.markV2DraftOnceReviewable({...review,reviewOwners});
+            const marked=await (reviewAudience?.withOwners?reviewAudience.withOwners(mark):mark(reviewAudience?.owners));
+            if(exactDraft&&marked?.cardRevision)draftReview={review,cardRevision:marked.cardRevision};
+          }
         }catch(error){
           // The original pending row still exists. Keep it queryable without
           // publishing a review card when final verification or readback failed.
+          if(reviewAudience)await recordReviewFailure(admitted,error);
           await observe(source,message,'admission-recheck','unknown',error.code);
+        }
+        if(draftReview){
+          const approved=await prepareDraftCommand(admitted,draftReview.review,draftReview.cardRevision,draftPolicyRevision);
+          if(approved){
+            await report('admission','approved');
+            return {...approved,executionOwner:'background',taskName:manifest.title};
+          }
         }
       }
       return {...admitted,executionOwner:'background',taskName:manifest.title};

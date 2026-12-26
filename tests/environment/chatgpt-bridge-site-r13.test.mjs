@@ -36,6 +36,68 @@ for(const cancelled of [false,true])test('actual completed heading-only DOM wait
   body.textContent+=' ';assert.equal(discovery.observe(site.inspect()),null);
 });
 
+function completeTurnFixture(roleless=false){
+  const {document:doc}=parseHTML('<html><body><form><textarea id="prompt-textarea"></textarea><button aria-label="发送"></button></form></body></html>');
+  const editor=doc.querySelector('textarea'),button=doc.querySelector('button');
+  for(const node of [editor,button])node.getClientRects=()=>[{}];
+  const win={location:new URL('https://chatgpt.com/c/12345678'),getComputedStyle:node=>node.style};win.top=win;
+  const site=createChatGPTBridgeSite({doc,win}),discovery=createChatGPTTaskDiscovery();
+  discovery.reset(site.inspect());editor.value='request';
+  assert.equal(discovery.witnessSubmission(site.inspect()),true);editor.value='';
+  const turn=doc.createElement('article');turn.setAttribute('data-talvt-turn-state','complete');
+  turn.innerHTML='<div data-chatgpt-search-unit-key="new:user">request</div>'+
+    '<section><h6 data-conversation-role="assistant">ChatGPT</h6><div '+
+    (roleless?'data-chatgpt-search-message-ids="f82ad299-6ddf-4e25-b3a4-f612b0333d60"':'data-content-search-unit-key="new:assistant"')+
+    '>answer</div></section>';
+  doc.body.append(turn);
+  const parent=turn.lastElementChild;
+  return {site,discovery,turn,parent,button,heading:parent.firstElementChild,answer:parent.lastElementChild};
+}
+
+for(const [attr,value] of [['aria-busy','true'],['data-is-streaming','true'],['class','result-streaming'],['aria-label','停止']])
+  test('complete turn preserves the submission while blocked by '+attr,()=>{
+    const {site,discovery,parent,button,answer}=completeTurnFixture();
+    const blocker=attr==='aria-label'?button:parent;
+    blocker.setAttribute(attr,value);
+    const snapshot=site.inspect();
+    assert.ok(discovery.observe(snapshot)===null);
+    assert.equal(snapshot.busy,true);assert.equal(snapshot.idle,false);assert.equal(snapshot.answerComplete,false);
+    blocker.removeAttribute(attr);
+    assert.equal(discovery.observe(site.inspect())?.answer,answer);
+    assert.equal(discovery.observe(site.inspect()),null);
+  });
+
+test('single UUID with a unique parent assistant heading waits for completion and emits once',()=>{
+  const {site,discovery,turn,parent,answer}=completeTurnFixture(true);
+  parent.setAttribute('aria-busy','true');
+  assert.ok(site.inspect().assistants.at(-1)===answer);
+  assert.equal(discovery.observe(site.inspect()),null);
+  parent.removeAttribute('aria-busy');turn.removeAttribute('data-talvt-turn-state');
+  assert.equal(site.inspect().answerComplete,false);
+  turn.setAttribute('data-talvt-turn-state','complete');
+  assert.equal(discovery.observe(site.inspect())?.answer,answer);
+  assert.equal(discovery.observe(site.inspect()),null);
+});
+
+test('UUID alone, ambiguous, hidden, nested or quoted roles cannot establish an assistant',()=>{
+  for(const change of [
+    ({heading})=>heading.remove(),({heading})=>heading.setAttribute('data-conversation-role','user'),
+    ({heading,parent})=>parent.prepend(heading.cloneNode(true)),({heading})=>heading.hidden=true,
+    ({heading})=>{const quote=heading.ownerDocument.createElement('blockquote');heading.before(quote);quote.append(heading);},
+    ({answer,heading})=>answer.prepend(heading),({turn,heading})=>turn.prepend(heading),
+    ({answer})=>answer.setAttribute('data-chatgpt-search-message-ids','fake-id'),
+    ({answer})=>answer.setAttribute('data-chatgpt-search-message-ids',answer.getAttribute('data-chatgpt-search-message-ids')+' f82ad299-6ddf-4e25-b3a4-f612b0333d61'),
+    ({answer})=>answer.setAttribute('data-message-role','user'),({answer})=>answer.style.display='none',
+    ({answer,parent})=>parent.append(answer.cloneNode(true)),({parent})=>parent.setAttribute('data-opendesk-file-data',''),
+    ({turn})=>turn.setAttribute('data-message-author-role','user'),
+    ({parent})=>{const quote=parent.ownerDocument.createElement('blockquote');parent.before(quote);quote.append(parent);}
+  ]){
+    const f=completeTurnFixture(true);change(f);
+    const snapshot=f.site.inspect();
+    assert.equal(snapshot.assistants.length,0,String(change));assert.equal(snapshot.answerComplete,false);
+  }
+});
+
 const message=text=>({innerText:text,parentElement:null,querySelector:()=>null,closest:()=>null});
 function fixture(){
   const state={users:[message('prior')],clicks:0,writes:0,focus(){},edit:text=>text,

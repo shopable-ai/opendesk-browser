@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Web Flow · 隔离表单</title>
+<style>
+ body{font:17px/1.55 system-ui;max-width:760px;margin:28px auto;padding:0 24px;color:#213047}
+ header{border-left:5px solid #bc5906;background:#fff2d8;color:#703800;padding:15px 22px}
+ strong{font-size:24px;display:block}textarea,button{font:inherit;display:block;border-radius:8px;padding:8px 14px;margin:12px 0}
+ textarea{box-sizing:border-box;width:100%;height:110px;border:1px solid #95a1b1}button{border:0;background:#154487;color:white}
+ button[hidden]{display:none}
+ button:disabled,button[data-testid="profile-button"]{color:#4b617a;background:#eff3f8}
+ main:not(:empty){padding:12px 18px 12px 78px;background:#f2f8fb;border-radius:8px}pre{font-size:15px;margin:8px 0}
+ [data-talvt-turn-state]::before{display:block;color:#1a5a70;font-weight:bold;margin-top:10px;content:"模拟回复生成中 · 暂不执行"}
+ [data-talvt-turn-state="complete"]::before{content:"模拟回复已完成 · 等待 Web Flow 自动识别"}
+ pre,[data-message-author-role="user"]{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<header><strong>本地模拟对话 · 非 ChatGPT 官网</strong>这里仅模拟用户提交和助手回复，表单不会联网。请在新标签页核对拟稿。</header>
+<button type="button" data-testid="profile-button" data-user-id="fixture-account-0001">模拟账户</button>
+<main></main>
+<form><textarea id="prompt-textarea" aria-label="本机输入"></textarea>
+<button type="submit" data-testid="send-button" id="local-send">① 提交到本机表单</button></form>
+<button type="button" id="finish" disabled>② 完成模拟回复</button>
+<button type="button" id="replay" hidden>③ 重现同一条模拟回复</button>
+<script>
+  // Served by Fetch.fulfillRequest only. No form or script can contact a server.
+  const replies = /* E3_REPLIES */ [];
+  const modern = /* E3_MODERN */ false;
+  if (modern) {
+    document.documentElement.dataset.themeUserId = 'user-fixture00000000000000000';
+    document.documentElement.dataset.themeAccountId = crypto.randomUUID();
+    document.querySelector('[data-testid="profile-button"]').outerHTML =
+      '<aside><nav data-app-navigation-rail><button aria-haspopup="menu" aria-label="打开个人资料菜单">模拟账户 · 官网回复样本</button></nav></aside>';
+  }
+  const editor = document.querySelector('#prompt-textarea');
+  const finish = document.querySelector('#finish');
+  const audit = window.localAudit = {submits: [], inputs: [], writes: [], focus: [], visibility: [], completed: 0};
+  const nativeValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+  Object.defineProperty(editor, 'value', {configurable: true, get: nativeValue.get,
+    set(value) { audit.writes.push(value); nativeValue.set.call(this, value); }});
+  editor.addEventListener('input', event => audit.inputs.push({value: editor.value, trusted: event.isTrusted}));
+  document.addEventListener('visibilitychange', () => audit.visibility.push(document.visibilityState));
+  for (const type of ['focus', 'blur']) window.addEventListener(type, () => audit.focus.push(type));
+  function message(role, text) {
+    const el = document.createElement('div');
+    if (modern) {
+      const id = crypto.randomUUID();
+      el.dataset.chatgptSearchMessageIds = role === 'assistant' ? id + ' ' + id : id;
+      el.dataset[role === 'user' ? 'chatgptSearchUnitKey' : 'contentSearchUnitKey'] = id + ':' + role;
+      el.style.whiteSpace = 'pre-wrap';
+    } else {
+      el.dataset.messageId = crypto.randomUUID();
+      el.dataset.messageAuthorRole = role;
+    }
+    el.textContent = text;
+    document.querySelector('main').append(el);
+    return el;
+  }
+  let streaming, lastReply;
+  const replay = document.querySelector('#replay');
+  // Keep focus in A while the test operator advances the simulated stream.
+  for (const button of [finish, replay]) button.addEventListener('mousedown', e => e.preventDefault());
+  replay.addEventListener('click', event => {
+    if (!event.isTrusted || streaming || !lastReply) return;
+    // Same turn, original message ID, same candidate. Only the renderer updates.
+    lastReply.code.textContent = lastReply.reply;
+    audit.replays = (audit.replays || 0) + 1;
+    replay.textContent = '已重现同一条模拟回复';
+  });
+  document.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    audit.submits.push({trusted: event.isTrusted, text: editor.value});
+    const reply = replies[audit.submits.length - 1];
+    if (!reply || !event.isTrusted || streaming) return;
+    message('user', editor.value);
+    event.target.reset();
+    const answer = message('assistant', '');
+    answer.dataset.talvtTurnState = 'streaming';
+    const pre = document.createElement(modern ? 'div' : 'pre');
+    if (modern) {
+      pre.dataset.codeBlock = 'true';
+      pre.innerHTML = '<div data-markdown-copy="exclude"><div>opendesk-task</div></div><div data-code-block-source="true"></div>';
+    } else pre.dataset.testid = 'message-content';
+    const code = document.createElement('code');
+    if (modern) code.dataset.language = 'opendesk-task';
+    else code.className = 'language-opendesk-task';
+    code.textContent = reply.slice(0, Math.floor(reply.length / 2));
+    (modern ? pre.lastElementChild : pre).append(code);
+    answer.append(pre);
+    streaming = {answer, code, reply};
+    finish.disabled = false;
+  });
+  finish.addEventListener('click', event => {
+    if (!event.isTrusted || !streaming) return;
+    const {answer, code, reply} = streaming;
+    code.textContent = reply;
+    answer.dataset.talvtTurnState = 'complete';
+    answer.setAttribute('data-assistant-message-actions', '');
+    if (replies.length === 1) {
+      lastReply = streaming;
+      replay.hidden = false;
+    }
+    audit.completed++;
+    streaming = null;
+    finish.disabled = true;
+  });
+</script></html>

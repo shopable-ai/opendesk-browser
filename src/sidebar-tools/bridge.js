@@ -231,11 +231,13 @@ export function initSidebarToolSandbox() {
       const exporting=operation==='browser.clipboard.writeText'||operation==='browser.downloads.text'||operation==='localTasks.export';
       // Companion handlers can write their own storage. Their effects, like
       // those of other writes outside the Browser catalog, can be unknown.
-      const browserWrite=exporting||operation==='storage.set'||operation==='page.request'||operation==='tool.page.open'||operation==='videoSVIP.openOfficial'||browserOperation(operation)?.effectClass==='write'||
+      const browserWrite=exporting||operation==='reviewFacts.read'||operation==='reviewFacts.ack'||operation==='storage.set'||operation==='page.request'||operation==='tool.page.open'||operation==='videoSVIP.openOfficial'||browserOperation(operation)?.effectClass==='write'||
         toolId==='cookie-editor'&&operation==='cookieAccount.switch';
       const timeoutMs=sidebarToolRequestTimeout(operation,toolId);
       const timeout=later(()=>{
         apply(mapDelete,waiting,[requestId]);
+        if(operation==='reviewFacts.read')parent.postMessage({protocol:SIDEBAR_TOOL_PROTOCOL,
+          kind:'review-read-lost',instance,toolId,requestId},'*');
         // Once sent the Host may already have committed the effect.
         const uncertain=browserWrite||exporting||toolId==='web-markdown-clipper'&&
           ['clipNotes.save','clipNotes.edit','clipNotes.remove','clipNotes.backup'].includes(operation)||

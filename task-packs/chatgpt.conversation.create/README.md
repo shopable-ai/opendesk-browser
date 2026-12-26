@@ -4,7 +4,7 @@
 
 ## 版本与真实源码
 
-基准 `122c7167b5b2eaef183fb674b7d773d8d27ccce5` 已逐一比较下列五个冻结包的 sourceUtf8 与对应源文件，全部一致。0.2.2、0.2.3 都在可选目录中，安装须显式审阅。
+基准 `122c7167b5b2eaef183fb674b7d773d8d27ccce5` 已逐一比较当时的五个冻结包的 sourceUtf8 与对应源文件，全部一致。0.2.2、0.2.3、0.2.4 都在可选目录中，安装须显式审阅。
 
 | 版本 | 源码 | 冻结包 |
 | --- | --- | --- |
@@ -13,11 +13,14 @@
 | 0.2.1 受审资源 | [源码](src/chatgpt-conversation-create-v0.2.1.js) | [包](releases/chatgpt.conversation.create.0.2.1.opendesk-task.json) |
 | 0.2.2 可选目录 | [源码](src/chatgpt-conversation-create-v0.2.2.js) | [包](releases/chatgpt.conversation.create.0.2.2.opendesk-task.json) |
 | 0.2.3 可选目录，多段草稿读回 | [源码](src/chatgpt-conversation-create-v0.2.3.js) | [包](releases/chatgpt.conversation.create.0.2.3.opendesk-task.json) |
+| 0.2.4 可选目录，仅拟稿 | [源码](src/chatgpt-conversation-create-v0.2.4.js) | [包](releases/chatgpt.conversation.create.0.2.4.opendesk-task.json) |
 | 0.3.0 两阶段独立合同，非自动升级 | [源码](src/chatgpt-conversation-create-v0.3.js) | [包](releases/chatgpt.conversation.create.0.3.0.opendesk-task.json) |
+
+0.2.4 由 Web Flow 按明示口令自动拟稿，不发送。只接受 prompt 与显式 send=false，保留原编辑器并支持未登录首页的移动端输入框。最多等待 20 次，每次 250 毫秒。已有草稿、附件、消息或正在生成时停止。成功仅返回 draft-prepared 并保留标签页。[定向测试](tests/draft-only.test.mjs) 使用本地 DOM。
 
 0.2.3 为官网多段正文读回增加 contenteditable `inputValue()`，通过原 packaged Locator 读回段落，权限为 `page.automation`。[定向测试](tests/paragraph-composer.test.mjs) 覆盖按字匹配、现有草稿保护和发送回执不明。Web Flow 使用 0.2.3 时仅承接显式 `returnMode:none`。0.2.3 的独立运行与安装证据见下文。
 
-taskId 为 chatgpt.conversation.create，站点 https://chatgpt.com，声明权限 page.automation。0.2.x 参数包括 prompt、send、model、effort、thinking；必须按所选版本的 Manifest 枚举与约束填写。安全草稿示例（实际准入仍按版本）：
+taskId 为 chatgpt.conversation.create，站点 https://chatgpt.com，声明权限 page.automation。0.2.0 至 0.2.3 参数包括 prompt、send、model、effort、thinking；必须按所选版本的 Manifest 枚举与约束填写。安全草稿示例（实际准入仍按版本）：
 
 ```json
 {"prompt":"总结三个要点","send":false}

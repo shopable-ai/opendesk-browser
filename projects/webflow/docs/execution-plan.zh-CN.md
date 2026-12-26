@@ -1,3 +1,102 @@
+## 1.1.7 官网实发、后台拟稿与刷新复验（2026-12-25）
+
+**本轮已在官网完成上轮待发的两条消息，拟稿与刷新防重通过。** ego Default 使用 GrayDove Developer 2.0.16（8958ec5e5d47）、Web Flow 1.1.7 和脚本 0.2.4。复核四页、唯一脚本行和绑定后，在普通聊天 A 各发送一次接入说明及三行口令。接入后请求为 0。官网完整回复含唯一 V2 任务块，同窗后台新建 B，检查 B 前的 384 次采样均显示 A 选中。B 的两行草稿与口令后两行逐字相同，共 25 字符，读回成功、零消息。A 两问两答、输入为空。完成与刷新后均为同一条请求，记录和诊断的 Request、Run、Result 一致。取证后仅清空本次 B 草稿，保留 A。
+
+核验中「结果未知」约 5.12 秒，回看时监听检查曾超时，随后恢复。刷新后原结果正文回看返回 E_WEBFLOW_V2_DENIED，编号保留，未重复执行。诊断为 PARTIAL，累计淘汰 336 条，不能归为本轮丢失量。未核实具体拒绝分支或底层调用次数。
+
+用户自查这组本地测试数据时，保留可读的官网正文、输入框、标签和侧栏全窗画面，无遮挡或打码。主片 00:26 至 01:31 连续展示口令输入、官网发送、回复、后台建页、回执及 B 草稿。其余段落剪去部分静止等待，另存分段原片。录屏和账号信息仅在本地留存。
+
+[官网实发主片](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网全窗实测-20261225/01-官网实发与后台拟稿.mp4) · [四页与脚本绑定](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网全窗实测-20261225/02-四页与脚本绑定.mp4) · [逐项验收与时间点](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网全窗实测-20261225/验收说明.md) · [离线核验结果](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网全窗实测-20261225/evidence.json)
+
+## 1.1.7 日常复验与拟稿口令状态（2026-12-25）
+
+**四个主标签和唯一脚本行通过，已修复旧持续授权与当前口令状态容易混淆的问题。官网 A 到 B 仍待本轮发送授权。** ego Default 的 GrayDove Developer 2.0.16 侧栏读回 Web Flow 1.1.7，依次进入概览、脚本、记录、诊断，从「运行与授权」返回诊断。我的已安装任务及应用脚本页均有「ChatGPT 新对话（仅拟稿）」。[展开绑定](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/frames/18-绑定复验.png)确认 chatgpt.conversation.create、0.2.4、已绑定、chatgpt.com、send=false、returnMode=none。手动未授权，未改安装或授权。Standard 三页由组件回归覆盖。
+
+实机遇到相同任务 ID 留有 0.2.3 持续授权时，原界面只提示安装变化、需重新批准，看不到 0.2.4 口令状态。[运行与授权](../trusted/AutoSettings.tsx)现分别显示[拟稿口令及监听](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/frames/19-口令复验.png)与[旧版持续授权失效](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/frames/14-旧授权.png)。保留准入逻辑，补[回归](../tests/auto-settings-ui.test.mjs)并更新[来源校验](../../../scripts/bundle-provenance.mjs)的一项摘要。旧 watcher 缓存曾拒绝更新，原服务重新读取配置后从 7c36f40d4bc1 更新为 8958ec5e5d47，已实机重开复验。338 项定向回归、来源检查和 npm run check 通过。
+
+本轮仅打开[空白普通聊天 A](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/官网输入前核对.json)，未输入或发送消息，无 B 和本轮 Request、Run、Result 编号。已释放 Space 14 和桌面锁。取得本轮在新 A 各发一次[接入说明](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/接入说明.txt)和[新口令](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/口令.txt)的明确许可后，重新核实实装与输入目标，确认接入无任务、正式对话监听就绪，再检查完整 V2 前零执行、等待提示、A 前台不回填、同窗后台 B 草稿逐字匹配且零消息、原结果读回与释放、记录及诊断各一条、刷新防重。旧官网与隔离结果不计入本轮。
+
+[逐项报告](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/验收说明.md) · [四页和脚本录像](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/01-四页与脚本.mp4) · [修复后实录](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-117官网验收-20261225/02-修复后口令状态.mp4)
+
+## 脚本列表与四页复核（2026-12-25）
+
+**日常 ego Default 的 Web Flow 已由 1.0.0 更新到 1.1.7。** 用户授权后，在 GrayDove Developer 2.0.16 的导入审阅页核对本地[项目包](../webflow.opendesk-tool.json)，仅新增读取安装清单元数据的 `tasks.list`。按导入提示保留应用数据，本地包不保留官方来源标记。未替换浏览器扩展、重装脚本或增授手动运行权限。设置读回 1.1.7，退出应用回到扩展列表再打开，四个主标签和脚本行均可见。原有一条百度手动历史记录仍待核对，未重放。
+
+上轮官网录制使用 Web Flow 1.0.0，独立任务已升至 0.2.4。该应用只列出百度、Google 两个固定脚本，开发版宿主另有诊断按钮。由宿主[核验安装](../../../src/native-agent/chatgpt-background-adapter.js)并按[拟稿条件](../trusted/script-bindings.js)匹配脚本。新应用通过[动态清单](../src/ui/main.js)展示已安装任务。项目包、实装应用和独立任务分别核对，旧录像的官网结果只适用于原组合。
+
+### 每轮验收先核对安装和界面
+
+1. 在同一 Profile 记录实装 Web Flow 版本、宿主版本与版本类型。Developer 逐页点击「概览、脚本、记录、诊断」。独立诊断按钮不能计为第四页。Standard 只要求前三页。
+2. 在「我的 → 已安装任务」查到独立脚本，再到「扩展 → Web Flow → 脚本」查找唯一可见的「ChatGPT 新对话（仅拟稿）」行。展开「核对安装、绑定与参数」，核对 `chatgpt.conversation.create`、0.2.4、已绑定、chatgpt.com、`send=false`、`returnMode=none`。缺行、版本不符、只有摘要或目录候选时，停止本轮验收。手动运行权限与明确口令触发资格分开核对。
+3. 按[产品合同](product-contract.zh-CN.md#仅拟稿脚本与口令触发2026-12-25)核实完整回复前无执行。执行后逐项比对安装版本、请求的任务 ID 和版本、实际运行脚本、唯一结果，以及记录与诊断里的三项编号。区分隔离样本与当轮官网消息，完整官网验收还需同轮草稿读回和刷新防重放。
+
+[安装反例](../tests/background-task-verification.test.mjs)验证只有目录候选会返回 `E_TASK_NOT_INSTALLED`。[侧栏测试](../tests/e3/live-draft.mjs)通过[当前应用框架](../tests/e3/native.mjs)检查脚本行能否点击，并核对上述身份。七个测试文件共 240 项通过。K5 CFT 154 独立 Developer 浏览器使用真实侧栏和本地模拟对话，读回 30 字符，单请求、单次运行、单结果，B 未提交，重复触发被拒绝。单独使用官网目标页的尝试遇站点验证，未完成读回。本轮没有向官网发送消息。仅修改上述测试、README 与本执行计划，未改应用源码、安装包或依赖。
+
+[日常更新、截图与不同轮次的复核说明](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-脚本与四页复核-20261225/复核说明.md) · [日常脚本和绑定](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-脚本与四页复核-20261225/05-绑定.png) · [隔离复跑报告](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-脚本与四页复核-20261225/offline-sample-NyE8CP/report.json)
+
+## 官网重录与关键 UI 复验（2026-12-25）
+
+**普通聊天 A 提交三行口令、后台 B 只拟稿、原请求与刷新防重放已在官网验证。** 沿用 ego Default、GrayDove Developer 2.0.16、实装 Web Flow 1.0.0 和仅拟稿脚本 0.2.4。上轮等待文案当时仅有回归证据，本轮用两个独立对话复现并修复了核验时的历史误报。未改变授权或安装，未发布。
+
+- b127502e0088 周会待办，B 读回 48 字符，核验时误报历史约 3.46 秒。7c36f40d4bc1 交接清单，B 读回 38 字符，核验提示约 3.76 秒，未采到历史误报。两轮 A 均两问两答且输入为空，B 零消息。接入、完成、刷新时原请求依次为 0、1、1 条，Request、Run、Result 在同一轮记录和诊断中一致，资源已释放。修复后 Run 为 322a6da8-189f-418e-8c30-7d31a3f8046a。
+- 修复后「结果未知」至准备中约 4.17 秒，等待后台确认的短文案只在延迟测试中核对。回看一度报告 E_WEBFLOW_AUTO_DENIED，随后恢复已核实。刷新后 E_WEBFLOW_V2_DENIED 保留三项编号和勿重发提示。首次读回 A 在前台，稍后 B 出现在前台，切换原因未确认。实装为概览、脚本、记录和独立诊断，目录版 1.1.7 的四主标签未实机验证。未覆盖底层调用计数、全仓或生产验收。
+- 本轮改动在 [网页桥接](../trusted/chatgpt-bridge-page.js) 维持异步核验提示，在 [AutoSettings](../trusted/AutoSettings.tsx) 和 [CurrentTask](../trusted/CurrentTask.tsx) 补结果未知及回看受限指引。[来源校验](../../../scripts/bundle-provenance.mjs) 仅同步上述三个文件摘要。补充 [桥接时序](../tests/sidebar-bridge.test.mjs) 和 [侧栏文案](../tests/auto-settings-ui.test.mjs) 回归，测试宿主清理纳入 React.act。本执行计划登记证据，无新增依赖。18 个测试文件 454 项通过，来源定向 5 项及 npm run check 通过。既有开发服务应用修复，测试空间和 UI 锁已释放。
+
+[目标与十项条件](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网重录-20261225/目标与关键UI条件.md) · [关键文案](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网重录-20261225/关键文案.md) · [分段实录](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网重录-20261225/01-官网拟稿与刷新核验.mp4) · [误报对照](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网重录-20261225/02-修复前问题复现.mp4) · [验收说明](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网重录-20261225/验收说明.md) · [核验数据](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网重录-20261225/evidence.json)
+
+## ego 默认 Profile 的官网自动拟稿（2026-12-25）
+
+以下为上轮现场记录，后续复验见本文顶部。
+
+**已跑通从 ChatGPT 普通聊天原生发送到后台官网草稿读回的完整操作。** 用户选定并保留 chatgpt.conversation.create 0.2.4。沿用 ego Default 登录态、原扩展 ID 和 dist/development。GrayDove Developer 从 2.0.13 更新到 2.0.16，实际启用的 Web Flow 沙箱为 1.0.0。未切换到目录内置的 1.1.7，未改变持续授权或 Native 配对。
+
+- A 首次发送接入说明，未产生候选或原请求。随后发送三行拟稿口令，官网返回一个 V2 任务。扩展自动创建后台 B，读回两行正文共 30 字符，换行与原文一致。B 零消息，A 保持两问两答，输入为空。原请求从 0 变为 1，侧栏和诊断的 Request、Run、Result 一致，结果已持久化，资源已释放。
+- 实测构建指纹 59f29b0c10ee。发现等待回执时短暂误报历史回复，用 [sidebar-bridge.test.mjs](../tests/sidebar-bridge.test.mjs) 延迟准入与交接回执复现。在 [chatgpt-bridge-page.js](../trusted/chatgpt-bridge-page.js) 补两条等待提示，[来源校验](../../../scripts/bundle-provenance.mjs)仅同步该文件的摘要。原开发服务重读配置，浏览器应用 b127502e0088，只有固定网页桥接产物变化。相关回归 158 项及回看期限保护 1 项通过。新提示未重复发送官网口令实测。
+- 刷新 A 后监听就绪，安装版仍为 0.2.4，原账本仍为相同的一条请求。此时原正文已过回看期限，显示 E_WEB_TASK_HISTORY_EXPIRED，完整结果以到期前的读回为准。事后探针曾显示采集覆盖中断。本次证据不覆盖底层写入或许可调用次数、所有网络请求或生产验收。已释放测试空间，未发布。
+
+[验收说明与使用示例](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-ego实测-20261225/验收说明.md) · [官网原文](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-ego实测-20261225/14-任务原文.png) · [后台草稿](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-ego实测-20261225/12-后台草稿.png) · [核对摘要](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-ego实测-20261225/evidence.json) · [原始结果和身份](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-ego实测-20261225/原始结果.txt)
+
+## 普通聊天发送拟稿口令（2026-12-25 补验）
+
+**上次补验时，官网新消息的识别和隔离版执行分别通过，当时尚缺同一登录窗口从原生发送到后台官网草稿的连续证据。** 入口在原对话 A 的 ChatGPT 输入框。侧栏用于核对安装、监听、记录和诊断。普通聊天先接入能力说明一次，等正式对话建立后发送独立的三行口令。任务为 chatgpt.conversation.create 0.2.4，B 只拟稿，A 不回填。
+
+- 在已登录的官网普通聊天先发送精简的 0.2.4 能力说明，再分别发送发版和周会两条口令。模型两次都只返回一个 V2 任务块。周会样本用独立只读观察程序运行仓库站点适配和轮次发现代码，记录到一次原生点击、对应新用户消息、生成中状态和一次完整候选。该程序没有向扩展派发任务。
+- 官网当前的个人资料菜单与旧账号选择器不匹配，初次复读没有账号身份。修复后，收起和展开导航均能从同一条回复核对账号，缺少唯一有效菜单或身份字段冲突时停止。补充停止按钮、祖先生成状态和无角色属性的助手节点识别。正式侧栏、权限和脚本不变。
+- 用 2.0.16 Developer 独立快照 official-PF6D2uBN、Web Flow 1.1.7 和 Chrome for Testing 154.0.8037.92 复验。把两份官网原文分别交给本地模拟 A，模拟 B 各收到一次写入、零提交。半段零请求，完整后各一次许可、一次运行、一条结果。A 未改动，重复投递被拒绝，记录与诊断按同一组编号核对。另测无头真实 B 时遇到官网验证页，地址校验终止执行并释放资源。
+- 原生侧栏的独立有头窗口已核对载入文件、安装和绑定。需在这个测试窗口正常登录后，核验同一真实会话中的监听、官网回复、唯一请求、后台 B 逐字读回、未发送、未回填、记录与诊断。无头验证页和普通聊天首页均不能证明这一步。未替换日常安装，未发布。
+- 针对性回归 1745 项通过。扩大回归 2073 通过、9 失败、5 跳过。两组受信源码摘要测试在未修改的 5b17a689e 上复现全部 9 项失败，未改摘要。5 项需外部 XMind SDK。
+
+[本机验收说明](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网消息-20261225/验收说明.md) · [原生发送观察](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网消息-20261225/discovery.json) · [逐份核对证据](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-官网消息-20261225/evidence.json)。两份样本使用 [live-draft.mjs](../tests/e3/live-draft.mjs) 的 offline-sample 模式，参数依次为独立 Developer 快照、输出目录、短横线、offline-sample 和原始 JSON 文件。周会样本再追加 meeting。此模式先验证离线拦截，只允许两个固定样例和严格的仅拟稿参数。
+
+## 原始交互恢复与网页自动执行（2026-12-25）
+
+Browser 2.0.16、Web Flow 1.1.7、仅拟稿任务 0.2.4。按[产品合同](product-contract.zh-CN.md)和[唯一主预览](../preview/index.html)验收。实测覆盖模拟原对话 A 与真实未登录官网 B，登录后的模型回复和第三段录像仍待单独验证。未改动日常安装，未发布。
+
+- 移除主页常驻正文、拟稿按钮、直接回执与技术说明。监听和使用说明归入独立抽屉，安装、手动运行与口令权限分别显示。脚本页可查绑定和参数，记录页可查自动任务。宽 320、360、380、400px，高 720px，Developer 空闲导航上沿从 418px 回到预览的 155px。保留 1.1.6 同版修复对照，沙箱包变更后升至 1.1.7。保留宿主工具按钮及实际数据。
+- 模拟一条对话和完整 V2 回复，官网保持真实。半段零执行，完整后一条原请求、一次许可、一个后台标签、一次运行和一条结果。两行中文读回逐字一致，原输入、焦点、光标保持不变，无发送或回填。重投被拒绝，无额外写入。记录及诊断显示已完成、资源已释放。运行编号 dda562c4-0c5a-4974-b63c-fd4d171256ff。
+- CFT 154.0.8037.92，独立快照 rebuild-CKFMmra9。Developer 有头导航与官网录屏通过，Standard 原生三页与诊断权限检查通过。离线双脚本回执各一次，0.2.3 单次审批和重投去重通过。扩大回归 1568 项通过。对照旧快照复现的 8 项测试失配已修正，测试仅转发已接收的同一原请求查询，并对领取前撤销核对零启动、零重放。
+- 改动限项目 trusted 下 AutoSettings、CurrentTask、Diagnostics、chatgpt-trigger-diagnostics 和 host.css，沙箱 src/ui/main.js、tool.config.json 和唯一项目包，配套组件、受控恢复、诊断与 e3 测试、两份项目文档。共享 scripts/bundle-provenance.mjs 只同步上述五个受信文件的摘要。底层执行能力、预览、授权范围及公共运行链保持原样。
+
+[本机手测说明](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-交互恢复-20261225/手动测试.md)和[证据索引](/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-交互恢复-20261225/验收说明.md)保存于独立目录。从仓库根运行 [live-draft.mjs](../tests/e3/live-draft.mjs)，依次传入独立快照的 dist/production-developer、输出目录、macOS 单窗口录制程序以及 navigation 或 reply。每次新建测试资料，串行取得和释放 UI 锁。仅在隔离环境推进模拟回复，目标输入框由已安装脚本操作。
+
+## 真实窗口验收（2026-12-25）
+
+**历史构建 1.1.6。** 下列记录保留当时的入口与对应证据。侧栏直接拟稿入口已删除。
+
+已完成 Web Flow 四页导航、官网直接拟稿和本地模拟回复自动触发。用户选择先验证未登录官网拟稿，另用模拟原对话。未测试登录后的真实模型回复，未发送、未回填、未更新日常安装或发布。保留原 0.2.3 离线案例和历史合同。
+
+| 验收项 | 本轮证据 |
+|---|---|
+| 原生侧栏与导航 | CFT 154.0.8037.92 有头窗口，静态 Developer 快照 rebuild-kdvucRu8。核对实际载入的五个文件和 SIDE_PANEL，逐页检查「概览、脚本、记录、诊断」及横向溢出。|
+| 直接执行 | 官网首页输入框 mobile-composer-prompt 与旧选择器不匹配，已增加限定选择器。Chrome 侧栏上下文没有有效窗口号时，使用侧栏原有窗口绑定并核对目标。运行 2e1f3772-a3d1-4a76-966a-f2a9e0c4dd58。|
+| 模拟原对话 | 仅替换随机原对话地址的一次文档响应，页面显著标注模拟。半段回复产生零请求，完成后一次自动许可和一次执行，运行 b816182c-839f-4d2c-80f6-5c0d21a8616f。|
+| 官网结果 | 两次新标签页均加载官网 HTTPS 200，后台与切至前台后全文一致。两次均已释放并保留目标，原页无回填。|
+| 回归 | 876 项 Node 测试通过，覆盖指令改写、关闭竞争、无旧授权时撤销、窗口不符与未知结果。npm run check 通过。|
+
+改动归属为本项目 trusted、src/authorization-policy.js 和 tests，原生固定桥、原页面任务入口、侧栏控制器与可选任务目录，以及独立 chatgpt.conversation.create 包、受信摘要和配套环境测试。沿用原安装器、监听、许可、RunHost 和结果库。未改已发布的 0.2.3 包。与并行修改共用的文件按本轮增量核对。
+
+当时的驱动使用 direct 和 reply 两个模式。旧录制源码、分步报告、测试日志及带字幕和原始视频位于项目工作目录的 WebFlow-真实窗口-20261225，索引为「验收说明.md」。
+
 ## Web Flow 事件设计执行卡（2026-12-17）
 
 **候选 WF-20261217-E3 · 冻结判定见下方评审记录。** [同版需求、时序与失败分支](product-contract.zh-CN.md#web-flow-请求可审阅事实设计2026-12-17)。可追踪目标已在本对话建立：唯一新轮 V2 → 一个可审阅 Request/事实 → 两个实际安装且独立授权的脚本各本地观测一次 → 用户可信单批 → 同窗后台 B 逐字拟稿。交付止于原合同、原执行计划、关键条件及独立评审，不进入产品实施、官网操作或发布。
@@ -92,6 +191,88 @@
 产品、框架、授权、UI均独立读回上述同一E3摘要并同意各自维度冻结。产品/框架/UI扣分0，确认E2图文不同步已修正。**授权唯一扣分为可测试性−1/LOW**：合同第36行已有撤权后不得新回执的规则，计划第42/44行尚未单列“披露后、ACK持久前撤权”的交叉竞争。评审认为无规则矛盾、无冻结阻断；保留99分。后续复核条件：分别使原ACK与撤权先持久，ACK先胜仅保留一个原回执且查询受当前读取权限制；撤权先胜旧凭证零新回执；均不重披露、不重调handler、业务动作新增0，用宿主代次和原账提交序号证明。此项仅作为未执行的非阻断测试补充记录，未改写E3冻结输入或自行补分。
 
 **差量与收尾。** 仅在原合同与原执行计划增量增加唯一V2→原可审阅事实→双观测→单批后台拟稿的合同、时序图/失败图、UI05/07/08/10/23及新双订阅子用例；补齐固定前16超限政策、重启原来源/审批卡证据、隔离注入撤除与恢复记录，并统一ACK/UNKNOWN状态和登录中断/焦点/门禁条件。最终文档核验确认E3摘要未漂移、链接目标/围栏与diff检查通过，HEAD仍为f3aef6d87，原历史正文完整保留；图仅有文本/独立设计审阅，无渲染截图。本轮没有产品代码、构建、安装、官网或副作用测试，不提交、不发布。**缺证继续为：**拟议T1/T2和list/read/ack的事务/公开接口、双脚本同版实装、官网四轮，以及上述非阻断竞争实证。后续若进入实施，第一条可验证操作仍是原owner对原事务/安装实例公开传输的最小能力复现，按本卡补证，不自动进入官网发送、回填或其他延期范围。
+
+### 四页导航与中文拟稿复测（2026-12-25，接续下方 E3）
+
+在 main 5b17a689e 工作树复核。预览和隔离实装均为标准版三页、开发版四页。「运行与授权」独立覆盖主页，关闭后页签可见。实装为 CFT 154.0.8037.92 的真实 SIDE_PANEL、OpenDesk 2.0.16、Web Flow 1.1.6。两版从隔离快照 rebuild-gNSyiWe7 构建，分别逐文件核对加载身份。开发版用本地三行中文提问、预设完整 V2 回复和真实任务 0.2.3 跑通。标准版核对三页与抽屉，未跑该任务。日常安装仅核对磁盘，实载未知。官网 0/4，未发送、回填、云控或发布。
+
+| 页面 | 实测路径与读数 |
+|---|---|
+| 概览 | 关闭抽屉后看消息监听与接入说明。消息监听默认开启，自动运行关闭。半段回复 0 请求，完整回复生成一张待审卡，经「审阅授权」进入当前任务。 |
+| 脚本 | 展开「核对安装、绑定与参数」，确认 chatgpt.conversation.create 0.2.3、两行原文、send=false 和 returnMode=none。 |
+| 记录 | 「查看原请求与结果」读回 Request 74ec4209-94e2-42e7-98bc-8eda0704c404、Run 891ef4cd-d073-4935-92e6-b4927bb61ba9、Result 28e53377-c725-4ebd-9fc9-5435a52b171d。批准前 0 执行，单批后 1 执行、同窗后台 1 个 B、1 次输入、0 提交。A 输入和焦点保留，光标 [23,23]。 |
+| 诊断 | 事件显示同一轮已有原请求，重投返回 E_BRIDGE_REPLAY，无新增动作。两份通知各 ACKED 一次。批准前重启过隔离后台，诊断完整度为 PARTIAL，结果按原账与 B 读回验证。 |
+
+**修复与复现。** 本机表单把换行渲染成空格，已先补原文回归并修正模拟页，保留正式发现逻辑的严格比对。页面对账未完成时，刷新保护可能被误报为运行中。可信桥只在同源、同文档、同请求且待审未启动或终态已核实的条件下校正显示，保留刷新限制。旧报告缺少当时的页面探针，确切触发条件未知。构造回归先失败后通过。本轮读回后 3.059 秒和 6.517 秒均已完成且已释放，无运行中提示，页面因 A 留有草稿限制刷新。
+
+原隔离补丁七项已按当前输入整合到仓库来源校验，构建不再应用临时补丁。仓库根运行 `bash projects/webflow/tests/e3/build-isolated.sh` 后，以新快照路径替换下方变量。参数 `--release` 只选择本地发版安排用例。
+
+~~~sh
+WEBFLOW_E3_RESTART_REVIEW=1 node projects/webflow/tests/e3/driver.mjs --release "$SNAPSHOT/dist/production-developer"
+node projects/webflow/tests/e3/standard.mjs "$SNAPSHOT/dist/production"
+~~~
+
+定向测试 808/808 通过。实装录制使用同一 scenario 加分屏采样与延时读回，最终 555 帧、采样错误 0，两个临时资料均已回收。[本轮读数、包摘要与证据路径](../evidence/webflow-draft-20261225/summary.json)单独保存，下方历史包和证据保持原样。
+
+### WF-20261217-E3 本地实施与隔离验收（2026-12-25）
+
+**本地目标通过。** 在 `main` 的 `5b17a689e` 工作树实现。以下为本轮新增记录，保留上方设计冻结输入和历史结论。实测使用原生 CFT 154.0.8037.92、真实 MV3 扩展与 SIDE_PANEL、独占临时 Profile、浏览器内拦截的本地表单和测试账号。官网四轮本轮 `NOT_RUN`。没有访问官网、真实发送、回填、发布或改动原安装。
+
+#### 首个失败与实现归属
+
+1. [原始最小回归与本轮结果](../evidence/webflow-e3-20261225/regression.json)记录了先红的两例。原卡已有 `cardRevision`，重启后原账没有 `DISCLOSABLE`。安装宿主对 `reviewFacts.list/read/ack` 均返回 `E_TOOL`，两份独立包的声明也未被接纳。原 `publishFact` 只负责事务内本地投影，原有 `reply.completed.v1` 和 `task.result.released` 继续原用途。
+2. Web Flow 的 `trusted/chatgpt-bridge-page.js`、`script-bindings.js` 保留单一命令消费和五字段 V2。仅完整新轮、原来源见证和真实安装 `chatgpt.conversation.create@0.2.3`、显式 `args.send=false` 与 `returnMode=none` 可产生本期事实。`CurrentTask.tsx`、`AutoSettings.tsx`、`Diagnostics.tsx`、`useDiagnostics.ts` 和 `chatgpt-trigger-diagnostics.js` 显示可信卡、待核原因与脱敏回执。Web Flow 配置和正式包仍为 1.1.6。业务测试及三份 1.0.0 观测包归 [项目测试目录](../tests/e3)。
+3. 原 `chatgpt-background-adapter.js`、`chatgpt-bridge-trigger-gate.js` 与 `src/page-events/{web-task-ingress,review-facts}.js` 在安装器目录锁下各自复核 T1、T2。T1 在原 `commandJournal` 事务写入请求、两个防重索引、待核事实、固定接收快照与独立投递键。读回并复核来源、原消息、账号、安装及权限后才按原修订提交 T2 并读回。无事务时封闭新路径。安装身份元组按 UTF-8 字节排序，固定前 16，溢出保留数量与集合摘要，退出不补位。首次披露截止取原审阅到期与 T1 后十分钟之早。
+4. 原 `document-command`、`document-handlers`、`document-subscriptions`、`installation-subscriptions` 和 `src/sw.js` 使用共享观察器和提交时成员见证。`review-fact-transport.js`、`src/ui/sidebar-tools.js` 与 `src/sidebar-tools/bridge.js` 复用安装实例、工具锁和实际传输。[公开操作与声明](../../../docs/api/sidebar-tools.zh-CN.md)限定各安装读取自己的通知。沙箱就绪后自行读取，首次读取事务占槽，外发前再复权。处理器只看 `eventRef/type/version/phase`，凭证仅供原实例确认。回执和业务审批相互独立，执行沿用 Gate、Authority、Runner 与 RunHost。逐文件 SHA-256、启动归属和报告索引见[验收汇总](../evidence/webflow-e3-20261225/summary.json)。
+
+#### 构建和实装身份
+
+在 `artifacts/webflow-e3-20261225/candidate` 的隔离源码副本构建。两种静态 production 包均通过检查，源码漂移为空。用 [build-isolated.sh](../tests/e3/build-isolated.sh) 从当前源码再次独立构建，两个包的摘要分别与下表相同。两次尝试 ID 与收据摘要都在汇总中。运行时复核扩展 2.0.16 的关键文件、真实 Web Flow 1.1.6、任务及安装代次。实载 ID 仅对应本次隔离路径，换路径会改变未打包扩展 ID。
+
+| Edition | 实测构建 ID 和 Extension ID | 包 SHA-256 |
+|---|---|---|
+| Developer | `48281c3b-7270-4652-ba46-ba3fa68f979f` · `ahbbgjjcjkijfehgdcogkkjaeggajogd` | `e891019bdbf2559fcc5f3b39eb11cb66cc21a8006a032f2476020f3d4d0162e5` |
+| Standard | `7b048234-568e-4259-aa34-5c76cd87865d` · `hblenhgggeofiffggliicaifibkenhkm` | `5f5160c211b0d3789953c3c87cde176274c1c0bac06261f94e4c5dbb500a7340` |
+
+**共享构建边界。** 原 `scripts/bundle-provenance.mjs` 和两份 WXT 构建收据已有并行修改，三文件原 diff 摘要复查一致。[七个 Web Flow 源文件的固定摘要补丁](../evidence/webflow-e3-20261225/webflow-pins.patch)仅应用于隔离副本。共享根目录尚未合入摘要，直接构建会遇到来源校验缺口。后续集成需与原文件维护者合并这七处并重新构建。未向 `dist/development` 写入候选，未更换 Native 配对或操作已有 watcher。
+
+#### 分层实测与恢复
+
+业务计数按 Run / 新建 B / 目标写入 / 自动发送排列。每份报告的序号属于该报告，原账事务序号与驱动步骤分别记录。六个隔离环境分别计数。
+
+| 层级与用例 | 观测与结论 |
+|---|---|
+| Node 原账、安装、传输、组件与本地夹具 | 14 个文件 **654/654**。含两个并发审批只赢一次、审批先于未披露首读、并发 read、失联和迟到重复 ACK、撤权或换版与 ACK 两序、撤权后重授、T1/T2 之间停用、正反注册顺序与 16/17 不补位、两种截止前/等于/后及重启、无事务、旧协议、停流和原来源变化。 |
+| UI05 / UI23 · [原始正例](../evidence/webflow-e3-20261225/positive.json) | 仅 S1/S2 预订阅。S3 在流式中启用，半段零准入。完整回复只有一条 Request，两个防重索引、一个事实、两个键。T1/T2 账序 1/2，驱动第 45 步复读时侧栏数 0，第 49 步才重开。三个真实沙箱处理次数和持久回执均为 **1/1/0**，S1/S2 回执账序 4/6。没有启动业务，重开新增处理 0/0/0。 |
+| UI07 / UI10 · 重启后可信单批 | Worker 重启后核同一 A 文档与原账，进入“运行与授权 → 当前任务”核唯一来源、完整参数及版本。批准前 **0/0/0/0**，单击后 **1/1/1/0**。A 的未提交文字、输入、可见性与焦点事件序列完全相同。B 同窗后台保留，含空行、双空格、emoji、尾换行的草稿逐字读回。原 Run、Result 均完成，执行资源 `released`。 |
+| UI08 本地重投 / UI23 下一轮 | 只更换原事件的 `attemptKey`，得到 `E_BRIDGE_REPLAY`。新增请求、处理、回执及业务动作全零。第二次独立提交，S1/S2/S3 对新事实均处理并确认一次，S3 没有旧事实。第二轮未批准，业务累计仍为 1/1/1/0。关闭命令订阅后独测总订阅 2→1→0，Observer 1→1→0。恢复后含 Web Flow 的总订阅 4、Observer 1，监听开、自动关、持续授权 0，原槽和索引未改。 |
+| UI05 / UI10 · [中止 T2](../evidence/webflow-e3-20261225/pending.json) | 在原 IDB T2 写入前只中止一次，撤钩读回。重启保留原 T1、三份空收件箱和禁用的批准/拒绝按钮，动作全零。原文档已有未决卡，按既有单活动请求约束，另开同一隔离环境的本地文档做无注入探针，三个新轮回执 1/1/1，旧卡、原键无变化。 |
+| UI10 / UI23 · 三个独立重启 | 各用一份真实 S1 和原文档。[未占槽](../evidence/webflow-e3-20261225/restart-pending.json)恢复后首次投递，累计处理/回执 1/1。[已处理、ACK 未入库](../evidence/webflow-e3-20261225/restart-in-flight.json)固化 UNKNOWN，累计 1/0。[已落回执、响应丢失](../evidence/webflow-e3-20261225/restart-lost-ack.json)只查 ACKED，累计 1/1。重复打开新增处理、回执与业务动作全零。有效在途等待原 ACK、UNKNOWN 后迟到及重复确认由原账事务测试另证。 |
+| 窄屏与 Edition | 320/380px 分别核[待核](../evidence/webflow-e3-20261225/pending-narrow-320.png)、[可批](../evidence/webflow-e3-20261225/positive-narrow-380.png)和[双回执](../evidence/webflow-e3-20261225/positive-receipts-320.png)。Enter 展开完整参数，Tab 核对，Escape 关闭后焦点返回，按钮可见且无整页横溢。Developer 按两个原键查 ACKED，导出脱敏。[Standard](../evidence/webflow-e3-20261225/standard.json) 保留三页和审批抽屉，两个诊断请求均为 `E_WEBFLOW_DEVELOPER_REQUIRED`，零诊断正文。 |
+
+[原始读数](../tests/e3/observations.mjs)和[中断驱动](../tests/e3/interruptions.mjs)记录注入位置。原事件只读监听、IDB 中止、ACK 暂停、网络拦截均已撤除，原槽与 UNKNOWN 先读回再由 K5 释放独占临时环境。六份验收报告附独立 PID、端口、临时 Profile 名、时间、安装身份与清理结果。含调试试跑的 23 个本次 Profile 均已释放，无残留。调试中修正了菜单定位、沙箱就绪读取、独立探针和 Enter 键字符输入。未删除原请求或重置账来获取通过结果，测试 Profile 回收后保留只读证据。
+
+#### 在仓库根目录复现
+
+使用本机现有依赖、支持 APFS 写时复制的 macOS 和 K5 专项 CFT154。固定摘要补丁仅应用于独立构建目录。命令仅运行隔离夹具。
+
+~~~bash
+set -e
+node --test projects/webflow/tests/{chatgpt-invocation-gate,chatgpt-background-ingress,gate-authority-handoff,listener-events,task-intent-v2,auto-settings-ui,trigger-diagnostics,diagnostic-recovery}.test.mjs tests/environment/{web-task-ingress,page-subscription-registry,sidebar-tool-export-bridge-host,sidebar-tool-ui-confirm-bridge}.test.mjs tests/environment/review-fact-transport.test.mjs projects/webflow/tests/e3/fixtures.test.mjs
+out=artifacts/webflow-e3-20261225
+mkdir -p "$out"
+log=$(mktemp "$out/reproduce-XXXXXXXX")
+bash projects/webflow/tests/e3/build-isolated.sh > "$log" 2>&1
+snapshot=$(sed -n '1s/^Snapshot //p' "$log")
+test -n "$snapshot"
+dev="$snapshot/dist/production-developer"
+WEBFLOW_E3_RESTART_REVIEW=1 node projects/webflow/tests/e3/driver.mjs "$dev"
+WEBFLOW_E3_ABORT_T2=1 node projects/webflow/tests/e3/driver.mjs "$dev"
+node projects/webflow/tests/e3/interruptions.mjs "$dev" all
+node projects/webflow/tests/e3/standard.mjs "$snapshot/dist/production"
+~~~
+
+**证据边界和下一步。** 17 个安装的容量、撤权/换版和迟到回执竞争均为定向夹具证据。没有用 17 个原生实装包复现全部竞争，没有真实输入法候选窗口验收。官网四轮仍单列，待用户主动发起并逐轮批准，遇登录墙由用户接管。本轮不推进官网、真实发送、结果回填、多脚本副作用编排、云控或发布。
 
 ### WF-20261217-E2 复评记录（未冻结）
 

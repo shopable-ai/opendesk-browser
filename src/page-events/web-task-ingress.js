@@ -20,6 +20,8 @@ import {reviewedChatGPTResultAdapter,reviewedTaskReturnModes,requiresChatGPTOrig
 import {readWebFlowApplication,WEBFLOW_REGISTRATION_KEYS} from '../../projects/webflow/trusted/core-runtime-health.js';
 import {bindReleasedRecord} from '../../projects/webflow/trusted/task-records.js';
 import {enforceChatPayloadByteLimit} from '../../projects/webflow/src/chatgpt-conversation-result.js';
+import {isReviewFact} from './document-command.js';
+import {createReviewFactTransport} from './review-fact-transport.js';
 import {readDocumentSubscriptions} from './installation-subscriptions.js';
 import {bridgeSubscription} from './document-handlers.js';
 
@@ -41,7 +43,7 @@ const deliveryConfirmed=row=>{
 // Routes reviewed website candidates to the ORIGINAL trigger ledger and
 // Offscreen RunHost. This module neither creates Runs nor executes scripts.
 export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,verifyChatGPTCandidate,verifyTaskScope,coordinator,readScriptBindings,
-  diagnostics=null,clock=()=>Date.now()}={}){
+  assertReviewableDraft,diagnostics=null,clock=()=>Date.now()}={}){
   let epoch=0,webFlowEpoch=0,listenerEpoch=0,profileWrites=Promise.resolve();
   const sourceEpochs=new Map();
   const sourceChanged=tabId=>sourceEpochs.set(tabId,(sourceEpochs.get(tabId)??0)+1);
@@ -55,9 +57,9 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   api.tabs.onRemoved?.addListener(sourceChanged);
   const changed=()=>{epoch++;};
   api.permissions.onRemoved.addListener(changed);
-  const refreshListeners=async change=>{
+  const refreshListeners=async (change,commandChanged=true)=>{
     if(change?.origins&&!change.origins.some(origin=>origin.includes('chatgpt.com')||origin.includes('*://*')||origin==='<all_urls>'))return;
-    listenerEpoch++;
+    if(commandChanged)listenerEpoch++;
     if(!api.tabs.query)return;
     try{
       const tabs=await api.tabs.query({url:CHATGPT_TASK_PROFILE.origin+'/*'});
@@ -70,9 +72,18 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   api.storage.onChanged?.addListener((changes,area)=>{
     if(area!=='local')return;
     if(changes[SITE_PROFILES_KEY])changed();
-    const registrationChanged=WEBFLOW_REGISTRATION_KEYS.some(key=>Object.hasOwn(changes,key));
-    if(registrationChanged)webFlowEpoch++;
-    if(registrationChanged||Object.hasOwn(changes,WEBFLOW_LISTENING_KEY))void refreshListeners();
+    const registrations=WEBFLOW_REGISTRATION_KEYS.filter(key=>Object.hasOwn(changes,key));
+    // Installation stores contain every tool. Observer churn refreshes leases
+    // without invalidating the separate command owner's active verification.
+    const application=value=>Array.isArray(value)?value.filter(row=>row?.id==='webflow'):value?.webflow;
+    const commandChanged=registrations.some(key=>{
+      const {oldValue,newValue}=changes[key];
+      return (oldValue===undefined&&newValue===undefined)||
+        JSON.stringify(application(oldValue))!==JSON.stringify(application(newValue));
+    });
+    if(commandChanged)webFlowEpoch++;
+    const listeningChanged=Object.hasOwn(changes,WEBFLOW_LISTENING_KEY);
+    if(registrations.length||listeningChanged)void refreshListeners(null,commandChanged||listeningChanged);
   });
   const profileFor=async url=>registeredSiteRegistry(await loadSiteProfiles(api)).select(url);
   if(diagnostics?.dropTab)api.tabs.onRemoved?.addListener(diagnostics.dropTab);
@@ -99,8 +110,31 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     await assertSource(source);return source;
   }
   const chatgpt=createChatGPTBackgroundAdapter({api,ledger,loadFoundation,captureSource,ensureRunner,
-    captureApplication,captureListening,verifyDraftOnceReady:verifySite,verifyCandidate:verifyChatGPTCandidate,verifyTaskScope,
+    captureApplication,captureListening,captureReviewAudience:assertReviewableDraft&&captureReviewAudience,
+    verifyDraftOnceReady:verifySite,verifyCandidate:verifyChatGPTCandidate,verifyTaskScope,
     readScriptBindings,resolveReturnModes:reviewedTaskReturnModes,diagnostics});
+  // The trusted ISOLATED adapter freezes membership on submission. Only
+  // independently authorized, still-installed members can enter T1.
+  async function captureReviewAudience(input){
+    const draftOnly=assertReviewableDraft(input)===true;
+    const {members,witnessId}=input.message.reviewWitness??{};
+    if(!Array.isArray(members)||typeof witnessId!=='string'||!/^[a-f0-9-]{36}$/u.test(witnessId))
+      throw fail('E_WORKFLOW_WITNESS','缺少本轮监听见证');
+    const verify=captureDiagnosticScope(input.source);
+    const locks=globalThis.navigator?.locks;
+    if(!locks?.request)throw fail('E_BRIDGE_STORAGE','无法核对安装代次');
+    // Share the installer lock only during the two ledger writes. Never wait
+    // for an observer to mount or execute code while holding this lock.
+    const withOwners=work=>locks.request('opendesk.sidebar-tools:catalog',{mode:'shared'},async()=>{
+      const owners=(await readDocumentSubscriptions(api)).filter(row=>isReviewFact(row.subscription)&&
+        members.some(member=>member?.consumerId===row.consumerId&&member.generation===row.generation));
+      await assertSource(input.source);
+      verify();
+      return work(owners);
+    });
+    return {witnessId,withOwners,assertCurrent:verify,draftOnly};
+  }
+  const reviewTransport=createReviewFactTransport({api,ledger,verify:verifySite});
   async function captureApplication(expectedEpoch){
     const ticket=webFlowEpoch;
     const registered=await readWebFlowApplication(api,{includeInstallation:true});
@@ -185,6 +219,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   }
   async function verifySite(row){
     const ticket=epoch,sourceTicket=sourceEpochs.get(row.source.tabId)??0;
+    const listening=row.reviewFact?await captureListening():null;
     const taskFinal=row.site.adapter==='chatgpt'?
       (await loadFoundation()).authority.captureInstalledTaskFence(row.scope.taskId):null;
     await assertSource(row.source);
@@ -197,7 +232,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       await coordinator.verifyStep(row);
     }
     const final=()=>{if(ticket!==epoch||sourceTicket!==(sourceEpochs.get(row.source.tabId)??0))
-      throw fail('E_WEB_TASK_REVOKED','验证期间网站配置、权限或来源文档已改变');appFinal?.();taskFinal?.();};
+      throw fail('E_WEB_TASK_REVOKED','验证期间网站配置、权限或来源文档已改变');listening?.();appFinal?.();taskFinal?.();};
     final();return final;
   }
   // V2 has an independent one-candidate grant in the original ledger.
@@ -865,31 +900,36 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
       }
       if(verifiedFinal)disclosures.push({projected,receipt,row,final:verifiedFinal});
 
-      // The ledger drops the short-lived card at expiry or worker restart.
-      // Use the original request deadline for the read-only status only.
+      // A new worker can restore a confirmed card only after checking the
+      // exact live source. It cannot confirm T1 or revive an old interaction.
       const reviewing=!revokedOrDenied&&sameSource(row.source,reviewSource)&&row.status==='prepared';
       if(reviewing&&row.pendingAuto&&row.intentProtocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL&&
         (isWebFlowV2DraftOnceScope(row.scope)||isWebFlowV2SendOnceScope(row.scope))){
         projected.reviewExpiresAt=row.expiresAt;
       }
-      if(reviewing&&row.cardRevision){
+      if(reviewing&&row.reviewFact)projected.reviewPhase=row.reviewFact.phase;
+      if(reviewing&&(row.cardRevision||row.reviewFact&&clock()<row.expiresAt)){
         try{
           const requestFinal=ledger.captureWebTaskReadFence(row.requestId,row.source);
           const policyRevision=typeof ledger.captureOneShotPermitEpoch==='function'
             ?ledger.captureOneShotPermitEpoch():ledger.captureAutoPolicyEpoch();
           const verify=await verifySite(row);
+          if(!row.cardRevision&&row.reviewFact?.phase==='DISCLOSABLE')
+            row.cardRevision=await ledger.restoreReviewInteraction(row.requestId,()=>{requestFinal();verify();},row.reviewFact.proof);
           const current=await ledger.inspectWebTask(row.requestId);
           const final=()=>{
             requestFinal();verify();
             const currentPolicyRevision=typeof ledger.captureOneShotPermitEpoch==='function'
               ?ledger.captureOneShotPermitEpoch():ledger.captureAutoPolicyEpoch();
-            if(clock()>=row.expiresAt||policyRevision!==currentPolicyRevision||current?.cardRevision!==row.cardRevision)
+            if(clock()>=row.expiresAt||policyRevision!==currentPolicyRevision||current?.status!=='prepared'||
+              current?.cardRevision!==row.cardRevision||current?.reviewFact?.phase!==row.reviewFact?.phase)
               throw fail('E_WEBFLOW_V2_DENIED','本次审阅已失效');
           };
           final();
           const review={cardRevision:row.cardRevision,expiresAt:row.expiresAt,
             candidateId:row.candidate.candidateId,prompt:row.scope.args.prompt};
-          if(isWebFlowV2SendOnceScope(row.scope))projected.sendOnceReview={...review,send:true};
+          if(!row.cardRevision)projected.pendingReview={candidateId:review.candidateId,prompt:review.prompt,expiresAt:review.expiresAt};
+          else if(isWebFlowV2SendOnceScope(row.scope))projected.sendOnceReview={...review,send:true};
           else if(isWebFlowV2DraftOnceScope(row.scope))projected.draftOnceReview=review;
           disclosures.push({review:projected,row,final});
         }catch{/* Keep only the original read-only receipt. */}
@@ -901,7 +941,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
     const retained=new Set((await visibleRows(owned)).map(row=>row.requestId));
     for(const {projected,receipt,review,row,final} of disclosures){
       try{final();}catch(error){
-        if(review){delete review.draftOnceReview;delete review.sendOnceReview;continue;}
+        if(review){delete review.pendingReview;delete review.draftOnceReview;delete review.sendOnceReview;continue;}
         if(projected){projected.scope=redactScope(row.scope);delete projected.candidate;delete projected.jobId;delete projected.workflow;}
         delete receipt.targetStage;delete receipt.value;delete receipt.preparedB;delete receipt.deliveryError;receipt.persistence='not-available';
         receipt.error={code:error.code||'E_WEB_TASK_UNKNOWN',message:String(error.message).slice(0,2048)};
@@ -1001,6 +1041,7 @@ export function createWebTaskIngress({api,ledger,loadFoundation,ensureRunner,ver
   }
   async function handle(message,sender){
     if(message?.protocol!==WEB_TASK_PROTOCOL)throw fail('E_WEB_TASK_PROTOCOL','未知网页任务协议');
+    if(message.kind==='review-fact')return reviewTransport(message,sender);
     if(message.kind==='listening-lease')return listenerLease(sender,message.round);
     if(message.kind==='listening-read'){await settingsSender(sender);return readListening();}
     if(message.kind==='listening-set'){

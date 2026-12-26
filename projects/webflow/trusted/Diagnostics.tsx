@@ -34,6 +34,11 @@ const statuses = {
  'preparing': '正在准备执行', 'stopping': '正在停止',
 };
 const reasons = {
+ 'E_CHAT_CREATE_PARAMS': '新对话参数不符合脚本要求',
+ 'E_CHAT_CREATE_TARGET': '未能核实新对话页面',
+ 'E_CHAT_CREATE_EDITOR': '未找到可安全写入的空白输入框',
+ 'E_CHAT_CREATE_DRAFT': '未能确认草稿写入，请核对目标页',
+ 'E_CHAT_CREATE_READBACK': '草稿读回核对失败，请先查看目标页',
  'E_DIAG_INVALID_JSON': '任务代码块的 JSON 无效',
  'E_DIAG_INVALID_FIELDS': '任务协议字段无效',
  'E_DIAG_INVALID_PARAMETERS': '任务参数未通过校验',
@@ -51,6 +56,9 @@ const reasons = {
  'E_WEB_TASK_PERMISSION': '站点读取权限不足',
  'E_PERMISSION': 'Chrome 站点访问权限不足',
  'E_BRIDGE_REVISION': '任务安装版本或代次不匹配',
+ 'E_BRIDGE_STORAGE': '原请求事务无法确认',
+ 'E_BRIDGE_SOURCE': '原来源无法复核',
+ 'E_BRIDGE_CONTEXT': '原对话环境无法复核',
  'E_BRIDGE_FORMAT': 'JSON 无效或有重复字段',
  'E_BRIDGE_SCHEMA': 'V2 字段或参数无效',
  'E_BRIDGE_LIMIT': '输入超出协议长度限制',
@@ -120,7 +128,7 @@ const eventStatus = ({stage,status}: {stage: string; status: string}) => {
  if (stage==='parse'&&status==='confirmed') return '已解析';
  if (stage==='match'&&status==='confirmed') return '已匹配';
  if (stage==='run'&&status==='interrupted') return '执行已中断';
- if (stage==='admission') return copy({pending:statuses['pending-approval'],approved:'已准入 · 已批准',unknown:'准入未知'},
+ if (stage==='admission') return copy({pending:'已入账 · 尚未执行','pending-approval':'已入账 · 尚未执行',approved:'已准入 · 已批准',unknown:'准入未知'},
   status,copy(statuses,status,'状态未知'));
  return copy(statuses,status,'状态未知');
 };
@@ -137,7 +145,8 @@ const eventIdentityFields = [
 const chain = [
  ['witness','来源发送见证',['witness']], ['send','扩展发送',['send']], ['receive','接收',['receive']],
  ['parse','解析',['parse']], ['registration','应用注册',['registration']], ['match','匹配脚本',['match']],
- ['admission','准入',['admission']], ['approval','授权',['approval']], ['dispatch','派发',['dispatch']],
+ ['admission','准入',['admission']], ['admission-recheck','准入后来源复核',['admission-recheck']],
+ ['approval','授权',['approval']], ['dispatch','派发',['dispatch']],
  ['run','B 执行',['run']], ['result','Result',['result']], ['callback','回调',['callback']], ['release','释放',['release']],
 ] as const;
 const failed = new Set(['failed','rejected','blocked','dispatch-blocked','not-delivered','not-installed','revoked','expired','refused']);
@@ -166,6 +175,36 @@ function TaskIdentity({taskId,taskVersion}: {taskId?: string; taskVersion?: stri
  return taskId ? <> <code>{taskId}</code>{taskVersion&&<> · 版本 <code>{taskVersion}</code></>}</> : null;
 }
 
+const reviewPhases={PENDING_VERIFICATION:'已入账 · 可审阅待核',DISCLOSABLE:'已确认可审阅',BLOCKED:'复核受阻 · 不可批准'};
+const deliveryStates={PENDING:'待投',IN_FLIGHT:'在途，等待原回执',ACKED:'回执已持久',UNKNOWN:'仅核对原键，不重投',BLOCKED:'已阻断'};
+function reviewLabel(row:DiagnosticRequest){
+ return row.reviewFact ? reviewPhases[row.reviewFact.phase] : row.reviewFact===null ? '审阅通知待核' : '待批准';
+}
+
+function ReviewReceipts({fact}:{fact:DiagnosticRequest['reviewFact']}) {
+ if (fact===undefined) return null;
+ if (!fact) return <Note>审阅通知回执待核，请查询原请求。</Note>;
+ return <section aria-label="审阅通知回执" className="od-stack" style={col1}>
+  <Note cls="">审阅通知 · {fact.phase}<Reason value={fact.reason}/></Note>
+  {fact.deliveries.map(({key,state})=><Note key={key} style={wrap}>
+   投递键 <code>{key}</code> · {state} · {deliveryStates[state]}
+  </Note>)}
+  {fact.limited>0&&<Note>LIMIT_BLOCKED · 超限 {fact.limited} 份，不补位</Note>}
+  <Note>通知回执只记录收件情况。审批和执行状态请核对原请求。</Note>
+ </section>;
+}
+
+function ExecutionOutcome({row}: {row: DiagnosticRequest}) {
+ if (!row.executionState || !id(row.runId) || row.runState!=='confirmed' || row.resultState==='conflict') return null;
+ const released=row.releaseState==='released';
+ const confirmed=row.resultState==='confirmed' && id(row.resultId);
+ const outcome=row.executionState==='completed' ? !confirmed?'执行结果待核':released?'执行已完成':'等待资源释放核对':
+  copy({'preparing':'正在准备执行','running':'执行中','stopping':'正在停止','stopped':'执行已停止',
+   'failed':'执行失败','interrupted':'执行中断'},row.executionState,'执行结果未知');
+ return <Note>{outcome}<Reason value={row.executionCode}/>{released&&' · 资源已释放'}
+  {row.deliveryState==='not-required'&&' · 无需回填'}</Note>;
+}
+
 function RequestFacts({row}: {row: DiagnosticRequest}) {
  const pending = row.state === 'pending' || row.state === 'pending-approval';
  const conflict = row.runState === 'conflict';
@@ -173,11 +212,14 @@ function RequestFacts({row}: {row: DiagnosticRequest}) {
  const runId = conflict ? undefined : id(row.runId);
  const resultId = runId && !resultConflict ? id(row.resultId) : undefined;
  return <div className="od-stack" style={{...wrap,gap:'var(--space-1)'}}>
-  <Note cls="">{copy(statuses,pending?'pending-approval':row.state,'请求状态未知')}<Reason value={row.code}/></Note>
+  <Note cls="">{pending&&row.reviewFact!==undefined?reviewLabel(row)+' · 尚未执行':
+   copy(statuses,pending?'pending-approval':row.state,'请求状态未知')}<Reason value={row.code}/></Note>
   <Note>{row.historical?'历史 ':''}Request <code>{id(row.requestId)}</code></Note>
   {id(row.roundAlias)&&<Note>轮次 <code>{id(row.roundAlias)}</code></Note>}
   {id(row.candidateAlias)&&<Note>候选 <code>{id(row.candidateAlias)}</code></Note>}
   {row.taskId&&<Note>匹配脚本<TaskIdentity {...row}/></Note>}
+  <ReviewReceipts fact={row.reviewFact}/>
+  <ExecutionOutcome row={row}/>
   {row.blockedAt!==undefined&&<Note>最终提交前阻断 · {time(row.blockedAt)}</Note>}
   {row.approvedAt&&<Note>批准 {time(row.approvedAt)}
    {row.approvalMode&&<> · {copy({'once':'本次批准','one-time':'本次批准','standing':'原有效精确授权'},row.approvalMode,'批准类型未知')}</>}
@@ -206,8 +248,11 @@ function issueText(diagnostic: Diagnostics) {
 
 function stageFacts(timeline: DiagnosticEvent[], rows: DiagnosticRequest[]) {
  const row = rows.length===1 ? rows[0] : undefined;
+ const review = row?.reviewFact;
  type Receipt = {label?:string;status?:string;code?:string;id?:string;checkedAt?:number};
  const receipts: Partial<Record<string,Receipt>> = row ? {
+  'admission-recheck': review===null ? {status:'unknown'} : review ? {
+   status:review.phase==='BLOCKED'?'blocked':review.phase==='DISCLOSABLE'?'confirmed':'pending',code:review.reason} : undefined,
   dispatch: row.runId ? {label:'已创建 Run',checkedAt:row.runCheckedAt,id:row.runId} :
    row.runState ? {status:row.runState,checkedAt:row.runCheckedAt,code:row.code} : undefined,
   run: row.executionState ? {status:row.executionState,code:row.executionCode,checkedAt:row.runCheckedAt} : undefined,
@@ -217,7 +262,8 @@ function stageFacts(timeline: DiagnosticEvent[], rows: DiagnosticRequest[]) {
   release: row.releaseState ? {status:row.releaseState} : undefined,
  } : {};
  return chain.map(([stage,label,aliases])=>({stage,label,receipt:receipts[stage],
-  event:timeline.findLast(entry=>aliases.some(alias=>alias===entry.stage))}));
+  event:timeline.findLast(entry=>aliases.some(alias=>alias===entry.stage))}))
+  .filter(item=>item.stage!=='admission-recheck'||item.receipt||item.event);
 }
 
 function StageSummary({facts, knownScope}: {facts: ReturnType<typeof stageFacts>; knownScope: boolean}) {
@@ -228,7 +274,8 @@ function StageSummary({facts, knownScope}: {facts: ReturnType<typeof stageFacts>
     <li key={stage} className="od-note"><strong>{label}</strong>{' · '}
      {receipt ? <>{receipt.label??statusWithEvidence(stage,receipt.status??'unknown')}<Reason value={receipt.code}/>
       {receipt.id&&<> <code>{receipt.id}</code></>}
-      <span className="webflow-diagnostic-stage-source">{event ? time(event.time) : receipt.checkedAt ? '核对 '+time(receipt.checkedAt) : '时间未知'} · 原运行回执</span>
+      <span className="webflow-diagnostic-stage-source">{stage==='admission-recheck'?'原请求账':
+       (event ? time(event.time) : receipt.checkedAt ? '核对 '+time(receipt.checkedAt) : '时间未知')+' · 原运行回执'}</span>
      </> : event ? <>
       {statusWithEvidence(event.stage,event.status)}<TaskIdentity {...event}/><Reason value={event.code}/>
       <span className="webflow-diagnostic-stage-source">{time(event.time)} · {copy(layers,event.evidence,'证据来源未知')}</span>
@@ -240,7 +287,7 @@ function StageSummary({facts, knownScope}: {facts: ReturnType<typeof stageFacts>
 
 function firstDiagnosticStop(timeline: DiagnosticEvent[], facts: ReturnType<typeof stageFacts>) {
  const blocked = timeline.find(event=>failed.has(event.status));
- const eventStage = blocked ? chain.findIndex(([, , aliases])=>aliases.some(alias=>alias===blocked.stage)) : -1;
+ const eventStage = blocked ? facts.findIndex(item=>item.stage===blocked.stage) : -1;
  const receiptStage = facts.findIndex(({receipt})=>receipt?.status && failed.has(receipt.status));
  const confirmedStop = facts[receiptStage];
  if (confirmedStop?.receipt?.status && (!blocked || eventStage>=receiptStage)) return {stage:confirmedStop.stage,
@@ -258,6 +305,7 @@ function firstMissingEvidence(timeline: DiagnosticEvent[], facts: ReturnType<typ
  }
  for (const {stage,event,receipt} of facts) {
   if (receipt?.label) continue;
+  if (stage==='admission-recheck'&&receipt?.status==='pending')return {stage,reason:'尚未确认可审阅'};
   if (uncertain(receipt?.status??event?.status??'')) {
    return {stage,time:receipt?.checkedAt??event?.time,reason:stage==='result'?'结果待核 · UNKNOWN，仅查询原记录':'UNKNOWN'};
   }
@@ -368,7 +416,7 @@ function IntentPreview({preview}:{preview:NonNullable<Diagnostics['previewIntent
    if(revision.current===current)setBusy(false);
   }
  };
- return <details className="od-disclosure" id="webflow-intent-preview">
+ return <details className="od-disclosure" id="webflow-intent-preview" data-webflow-diagnostic-sensitive>
   <summary>V2 解析预览</summary>
   <div className="od-stack" style={wrap}>
    <label className="od-field-label" htmlFor="webflow-preview-input">任务 JSON 或 opendesk-task 代码块</label>
@@ -494,8 +542,12 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
  const unavailable = targetCleared || !!snapshot && !!requestId &&
   (snapshot.targetUnavailable || !rows.some(row => row.requestId===requestId));
  const timeline = unavailable ? [] : events.filter(event => id(event.roundAlias)===selected);
+ // Clearing the short-lived event log does not clear the ledger. Keep an
+ // unambiguous authorized receipt visible without synthesizing a page event.
+ const ledgerOnly = !requestId&&!selected&&!events.length&&rows.length===1&&
+  rows[0].historical===false&&rows[0].reviewFact!==undefined;
  const current = unavailable ? [] : rows.filter(row => requestId ? row.requestId===requestId :
-  selected && (row.roundAlias===selected || timeline.some(event => event.requestId===row.requestId)));
+  ledgerOnly||selected && (row.roundAlias===selected || timeline.some(event => event.requestId===row.requestId)));
  const facts = stageFacts(timeline,current);
  const observedStages = [...new Set(timeline.map(event=>event.stage))];
  const filtered = stageFilter ? timeline.filter(event=>event.stage===stageFilter) : timeline;
@@ -515,14 +567,19 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
  const covered = probe?.coverage==='continuous' && !coverageExpired && Number.isFinite(probe.coverageThrough);
  const stop = firstDiagnosticStop(timeline,facts);
  const missing = firstMissingEvidence(timeline,facts);
+ const notifications = current.length===1 ? current[0].reviewFact : undefined;
  const evidenceSummary = <>
   {stop&&<Note>首个确定阻断 · {copy(stages,stop.stage,'其他阶段')} · {time(timeline.find(event=>event.stage===stop.stage&&failed.has(event.status))?.time??facts.find(fact=>fact.stage===stop.stage)?.receipt?.checkedAt)}</Note>}
   {missing&&<Note>首个缺证 · {copy(stages,missing.stage,'其他阶段')} · {missing.reason} · {time(missing.time)}</Note>}
+  {notifications?.deliveries.some(slot=>slot.state==='UNKNOWN')&&<Note>通知回执缺证 · UNKNOWN，仅核对原键。</Note>}
+  {notifications?.deliveries.some(slot=>slot.state==='BLOCKED')&&<Note>部分审阅通知已阻断，请核对原键。</Note>}
+  {notifications&&notifications.limited>0&&<Note>通知超限 · LIMIT_BLOCKED · {notifications.limited} 份</Note>}
   {current.some(row=>row.resultId&&row.resultState==='confirmed')&&<Note>原结果已持久化</Note>}
+  {current.length===1&&<ExecutionOutcome row={current[0]}/>}
  </>;
  const matched = timeline.findLast(event=>event.stage==='match'&&event.status==='confirmed'&&event.taskId)??current[0];
  const query = onRequest && current.find(row=>row.historical===false && probe?.documentAlias);
- const pending = current.some(row=>row.state==='pending-approval' || row.state==='pending');
+ const pending = current.find(row=>row.state==='pending-approval' || row.state==='pending');
  const matchRejected = stop?.stage==='match' && failed.has(stop.status) && !current.length;
  const approval = facts.find(fact=>fact.stage==='approval')?.event;
  const dispatch = facts.find(fact=>fact.stage==='dispatch');
@@ -554,7 +611,7 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
   };
   const sourcePending=probe?.state==='disconnected'||probeExpired||diagnostic.issue;
   const tone=stop?diagnosticTone(stop.status):pending||sourcePending||missing?'warn':received||covered?'good':'wait';
-  const title=pending?'待批准 · 尚未执行':stop?'请求已停止':missing?'证据待核':status;
+  const title=pending?reviewLabel(pending)+' · 尚未执行':stop?'请求已停止':missing?'证据待核':status;
   const primaryAction=query&&connectOriginal?<Button variant="primary" onClick={()=>connectOriginal(query)}
    aria-expanded={Boolean(reconciliation)} aria-controls={reconciliation?'webflow-diagnostic-lookup':undefined}
    aria-label={'查询原请求 '+query.requestId}>查询原请求</Button>:
@@ -568,11 +625,12 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
     <p className="od-note">本次诊断</p>
     <h4 id="webflow-diagnostics-heading" tabIndex={0}><span className="webflow-diagnostic-dot" aria-hidden="true"/>{title}</h4>
     <div className="webflow-diagnostic-reason" role="status" data-webflow-diagnostic-sensitive>
-     {pending&&ackUnknown&&!failed.has(stop?.status??'')?'页面 ACK 未确认，已读回仍待批准的原请求。':stop?<>
+     {pending&&ackUnknown&&!failed.has(stop?.status??'')?(pending.reviewFact===undefined?
+      '页面 ACK 未确认，已读回仍待批准的原请求。':'页面 ACK 未确认，已读回原请求。'):stop?<>
       首个{uncertain(stop.status)?'未确认的':'停止'}阶段 · {copy(stages,stop.stage,'其他阶段')}
       {' · '}{statusWithEvidence(stop.stage,stop.status)}<Reason value={stop.code} showCode={false}/></>:
-      pending?'可信入口已接收原请求。':issue&&issue!==title?<>{issue}<Reason value={diagnostic.issueCode} showCode={false}/></>:
-      missing?'请核对原记录。':covered?'等待新的用户请求':probe?.reason?<Reason value={probe.reason} showCode={false}/>:
+      ledgerOnly?'已读回原请求，未观测到对应事件。':pending?'可信入口已接收原请求。':issue&&issue!==title?<>{issue}<Reason value={diagnostic.issueCode} showCode={false}/></>:
+      missing?'请核对原记录。':current.length?'已读回本轮原请求。':covered?'等待新的用户请求':probe?.reason?<Reason value={probe.reason} showCode={false}/>:
       '当前没有可核对的请求。'}
     </div>
     {evidenceSummary}
@@ -611,7 +669,7 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
      </Flat>
     </div>
    </details>
-   {diagnostic.previewIntent&&<IntentPreview preview={diagnostic.previewIntent}/>}
+   {snapshot&&diagnostic.previewIntent&&<IntentPreview key={probe?.documentAlias} preview={diagnostic.previewIntent}/>}
    <details className="od-disclosure" id="webflow-diagnostic-rules"><summary>待评审的运行规则</summary>
     <ul className="od-note"><li>窗口与焦点 · 执行页的新建、后台与重开策略</li>
      <li>脚本与授权 · 可调用范围、匹配版本及撤权</li><li>结果回调 · none / draft / send 的首期范围</li></ul>
@@ -641,7 +699,7 @@ export function WebflowDiagnostics({diagnostic, wheel, onWheel, onRequest, onBac
     {' · '}{statusWithEvidence(stop.stage,stop.status)}<Reason value={stop.code} showCode={false}/></Note>}
    {evidenceSummary}
    {(pending||matchRejected)&&<Note>
-    任务批准 · {approval ? statusWithEvidence('approval',approval.status) : pending ? '待批准' : '未观测'}
+    任务批准 · {approval ? statusWithEvidence('approval',approval.status) : pending ? reviewLabel(pending) : '未观测'}
     {' / 实际派发 · '}{dispatch?.receipt?.label ?? (dispatchStatus ? statusWithEvidence('dispatch',dispatchStatus) : '未观测')}
    </Note>}
    {query&&<Button variant="primary" style={action}

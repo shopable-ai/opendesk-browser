@@ -1,7 +1,7 @@
 import {readChatGPTEdit,assertChatGPTTarget,chatGPTConversationId} from './workspace-chatgpt.js';
 import {assertChatGPTTaskRoute} from '../../projects/webflow/trusted/chatgpt-conversation-route.js';
 import {CHATGPT_BRIDGE_PROTOCOL,CHATGPT_BRIDGE_LEDGER_KEY,validChatGPTBridgeSource} from './chatgpt-bridge-trigger-gate.js';
-import {validateChatGPTTaskRequest,FIXED_PAGE_TASK_ID,BAIDU_TASK_ID,
+import {normalizeChatGPTTaskInstallation,validateChatGPTTaskRequest,FIXED_PAGE_TASK_ID,BAIDU_TASK_ID,
   FIXED_PAGE_URL,baiduSearchTarget,CHATGPT_TASK_REQUEST_PROTOCOL,CHATGPT_TASK_INTENT_PROTOCOL,validateChatGPTTaskIntent,
   WEBFLOW_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_V2_PROTOCOL,
   validateWebFlowTaskIntent,validateWebFlowTaskIntentV2} from './chatgpt-task-request.js';
@@ -29,6 +29,8 @@ import {decodeValue} from '../platform/page-port/codec.js';
 import {reviewedChatGPTResultAdapter,verifyInstalledChatGPTResultIfSupported}
   from '../../projects/webflow/trusted/chatgpt-result-adapter.js';
 import {validateTaskParams} from '../platform/tasks/contract.js';
+import {OPTIONAL_TASK_RELEASES} from '../platform/tasks/builtin-releases.js';
+import {verifyInstalledChatGPTDurableResult} from '../../task-packs/chatgpt.conversation.create/contracts/installed-result.js';
 import {showChatGPTExecutionPage,returnToChatGPTSourcePage} from './chatgpt-execution-page.js';
 
 export const FIXED_TASK_VERSION='1.0.0';
@@ -298,7 +300,10 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     return {state:unknown?'unknown':running?'running':'idle',reason:unknown?
       '原请求的执行或回传尚未确认。请先查看原记录，不要重复发送。':running?'任务或回传正在进行，请等待原请求结束。':''};
   };
-  const invalidate=()=>{globalEpoch++;invalidateDiagnostic();};
+  const draftId='chatgpt.conversation.create',draftGestures=new WeakSet();
+  let draftRun=null,draftUnknown=false;
+  const revokeDraft=()=>{if(draftRun)void stopOwned(draftRun).catch(()=>{});};
+  const invalidate=()=>{globalEpoch++;revokeDraft();invalidateDiagnostic();};
   const autoSettingsChanged=(changes,area)=>{
     if(area==='local'&&changes[WEBFLOW_AUTO_GRANTS_KEY]){autoPolicyEpoch++;invalidateDiagnostic();}
     const ledgerChange=changes[CHATGPT_BRIDGE_LEDGER_KEY];
@@ -315,6 +320,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
     if(typeof event?.taskId==='string'&&event.taskId.trim())
       taskEpochs.set(event.taskId,(taskEpochs.get(event.taskId)||0)+1);
     else invalidate();
+    if(event?.taskId===draftId)revokeDraft();
   });
   // Capture before the first await, including when the task is learned later.
   const captureEpoch=(persistentAuto=false)=>({global:globalEpoch,catalog:catalogEpoch,tasks:new Map(taskEpochs),
@@ -701,10 +707,24 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       throw fail('E_BRIDGE_CONTEXT','当前标签已切换，请重新检查');
     const live=reply?.ok===true&&reply.data?.url===source.url&&reply.data?.nonce===nonce&&
       reply.data?.runtimeId===api.runtime.id&&reply.data?.session?.url===source.url;
-    let work=bridgeWork(source,history,live?reply.data:null);
+    const page=live?reply.data:null;
+    const current=page?.session;
+    const background=current?.requestId&&history.find(row=>sameSource(source,row.source)&&row.requestId===current.requestId);
+    const saved=background?.receipt;
+    // The page reconciles in a later poll. Its refresh veto is not evidence of a running script.
+    // Keep the original challenge for refresh and retain all other requests in bridgeWork.
+    const awaitingReview=current?.pendingAuto&&background?.status==='prepared'&&background.pendingAuto&&
+      saved?.execution==='not-started'&&saved.release==='not-started'&&!saved.runId&&!saved.resultId;
+    const settled=!current?.pending&&!current?.pendingAuto&&background?.status==='consumed'&&
+      background.scope?.returnMode==='none'&&saved?.delivery==='not-required'&&
+      ['completed','failed','stopped'].includes(saved.execution)&&saved.persistence==='verified'&&saved.release==='released'&&
+      saved.runId&&saved.resultId&&(!current.runId||current.runId===saved.runId)&&(!current.resultId||current.resultId===saved.resultId);
+    const reconciled=page?.recovery?.reason==='unresolved-request'&&(awaitingReview||settled);
+    const displayPage=reconciled?{...page,recovery:null}:page;
+    let work=bridgeWork(source,history,page);
     const isCurrent=tab?.id===source.tabId&&tab.url===source.url;
     const safety=live&&reply.data.recovery?.allowed===true&&work.state==='idle'&&await bounded(canRefresh())===true;
-    work=bridgeWork(source,history,live?reply.data:null);
+    work=bridgeWork(source,history,displayPage);
     checked();
     const contentReady=live&&reply.data.contentReady===true;
     const observerAttached=contentReady&&reply.data.observerAttached===true;
@@ -716,12 +736,12 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       ...(probeError?{detail:{code:probeError.code||'E_BRIDGE_DISCONNECTED',message:String(probeError.message).slice(0,500)}}:{}),
       recovery:{allowed:safety&&work.state==='idle',reason:safety&&work.state==='idle'?'刷新只重新连接当前对话，不重发消息或重跑任务。':
         work.state!=='idle'?work.reason:!live?'无法确认页面草稿、输入法和在途操作，暂不能安全刷新。':
+        reconciled?(settled?'页面正在同步原请求结果，暂不能刷新。':'请先处理待审请求。'):
         reply.data.recovery?.allowed!==true?pageRecoveryReason(reply.data.recovery?.reason):
         '仍有本机操作或未确认状态，请先完成原操作。'}};
     if(!live){bridgeSource=null;return {source,session:null,receipt:null,history,historyRead,listener,work};}
     bridgeSource=source;
-    const session=reply.data.session;
-    const background=history.find(row=>sameSource(source,row.source)&&row.requestId===session.requestId);
+    const session=settled?{...current,actions:{...current.actions,cancel:false}}:current;
     return {source,session,history,historyRead,listener,work,receipt:background?{source,...background.receipt,
       requestId:background.requestId,candidateId:background.candidate?.candidateId??null}:bridgeReceipt&&sameSource(source,bridgeReceipt.source)&&
       session.requestId===bridgeReceipt.requestId?structuredClone(bridgeReceipt):null};
@@ -1179,6 +1199,72 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       assertActive(active);
     }});
   };
+  const startOwned=(installed,request,params,url,windowId)=>host.start({
+    source:{kind:'saved',scriptId:installed.scriptId,revision:installed.revision,contentHash:installed.contentHash},
+    params,target:{mode:'owned',url,...(windowId!==undefined?{windowId}:{})},expectedTaskGeneration:installed.generation,
+    expectedTaskInstallationId:installed.installationId,
+    deadlineAt:Date.now()+(installed.manifest.deadlineMs??30000),requestId:request.requestId});
+
+  // Local trusted control only. No page candidate, source tab, activation or delivery.
+  const createDraft=async(input,event)=>{
+    requireGesture(event);
+    if(draftGestures.has(event)||event.detail>1||
+      typeof document!=='undefined'&&(!(event instanceof Event)||event.type!=='click'))
+      throw fail('E_WEBFLOW_GESTURE','请在可信侧栏重新点击拟稿');
+    draftGestures.add(event);
+    if(refreshPending||busy||operation||host.currentRun||host.executionPending)
+      throw fail('E_BRIDGE_BUSY','已有任务正在执行');
+    if(draftUnknown)throw fail('E_BRIDGE_RUN_UNKNOWN','上次拟稿结果未知，请核对原任务，禁止重跑');
+    if(!plain(input)||Reflect.ownKeys(input).length!==2||!Object.hasOwn(input,'prompt')||!Object.hasOwn(input,'installation')||
+      !plain(input.installation)||Reflect.ownKeys(input.installation).length!==installationKeys.length)
+      throw fail('E_BRIDGE_SCHEMA','仅允许提供草稿正文和安装身份');
+    const {prompt}=input,installation=normalizeChatGPTTaskInstallation(input.installation,draftId);
+    if(!requireValue(prompt,3000)||!prompt.trim())throw fail('E_BRIDGE_SCHEMA','草稿正文无效');
+    const release=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===draftId&&row.version==='0.2.4');
+    if(!release||installation.version!==release.version||installation.revision!==1||
+      installation.manifestHash!==release.manifestHash||installation.contentHash!==release.sourceHash)
+      throw fail('E_BRIDGE_REVISION','请安装指定的 0.2.4 仅拟稿版本');
+    // Chrome can report WINDOW_ID_NONE for a SIDE_PANEL runtime context.
+    // Use only the window captured by the shell, never the last focused window.
+    const windowId=currentPageTarget?.snapshot?.windowId;
+    if(!Number.isSafeInteger(windowId)||windowId<0)throw fail('E_BRIDGE_WINDOW','侧栏窗口未确认');
+    const epoch=captureEpoch(),requestId=crypto.randomUUID();
+    const request={taskId:draftId,installation,requestId,targetUrl:'https://chatgpt.com/',args:{prompt,send:false},returnMode:'none'};
+    const check=()=>{
+      trustedSettings();
+      if(currentPageTarget?.snapshot?.windowId!==windowId)throw fail('E_BRIDGE_WINDOW','侧栏窗口已改变');
+      if(!sameEpoch(epoch,draftId))throw fail('E_BRIDGE_REVOKED','拟稿权限或安装身份已改变');
+    };
+    busy=true;
+    try{
+      const installed=await resolveSelection(draftId,installation);
+      validateTaskParams(installed.manifest.paramsSchema,request.args);
+      if(installed.manifest.siteOrigins[0]!=='https://chatgpt.com'||
+        !await api.permissions.contains({origins:['https://chatgpt.com/*']}))
+        throw fail('E_BRIDGE_PERMISSION','缺少 ChatGPT 官网访问权限');
+      check();
+      if(refreshPending||host.currentRun||host.executionPending)throw fail('E_BRIDGE_BUSY','已有任务正在执行');
+      draftUnknown=true;
+      const claim=await startOwned(installed,request,request.args,request.targetUrl,windowId);
+      if(!claim?.runId||claim.duplicate)throw fail('E_BRIDGE_RUN_UNKNOWN','拟稿运行身份未知，禁止重放');
+      draftRun={runId:claim.runId,message:request};
+      if(!sameEpoch(epoch,draftId)||!isVerifiedSidePanel()||currentPageTarget?.snapshot?.windowId!==windowId)await stopOwned(draftRun);
+      check();
+      const terminal=await host.completion;
+      check();
+      if(terminal?.runId!==claim.runId||terminal.pendingSettlement||terminal.retirement?.state!=='released')
+        throw fail('E_BRIDGE_RUN_UNKNOWN','拟稿释放状态未知，禁止重放');
+      if(['failed','stopped'].includes(terminal.state))draftUnknown=false;
+      if(terminal.state!=='completed')throw fail(draftUnknown?'E_BRIDGE_RUN_UNKNOWN':'E_BRIDGE_RESULT','拟稿未确认成功，请检查原任务');
+      const snapshot=await client.controller.snapshotControllerRun({runId:claim.runId});
+      check();
+      const {runId,resultId}=verifyInstalledChatGPTDurableResult(snapshot,claim.runId,installed,request);
+      if(snapshot.run.target.windowId!==windowId)throw fail('E_BRIDGE_WINDOW','新标签页窗口不一致');
+      if(terminal.result?.resultId!==resultId)throw fail('E_BRIDGE_RESULT','拟稿结果身份不一致');
+      draftUnknown=false;
+      return Object.freeze({requestId,runId,resultId,tabId:snapshot.run.retainedTarget.tabId});
+    }finally{draftRun=null;busy=false;}
+  };
   async function handle(message,sender){
     if(disposed||!isVerifiedSidePanel())throw fail('E_BRIDGE_HOST','请在同窗口真正的 OpenDesk Side Panel 中使用本功能');
     if(message?.protocol!==CHATGPT_BRIDGE_PROTOCOL||message.kind!=='execute'||
@@ -1263,13 +1349,8 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
         throw fail('E_BRIDGE_REVOKED','运行前本次来源或安装批准已经失效');
       assertActive(active);
       progress('starting',installed);
-      const claim=await host.start({source:{kind:'saved',scriptId:installed.scriptId,
-          revision:installed.revision,contentHash:installed.contentHash},
-        params:request.installation?{...request.args}:request.taskId===BAIDU_TASK_ID?{query:request.args.query,limit:3}:{},
-        target:{mode:'owned',url:targetUrl},
-        expectedTaskGeneration:installed.generation,
-        expectedTaskInstallationId:installed.installationId,
-        deadlineAt:Date.now()+(installed.manifest.deadlineMs??30000),requestId:request.requestId});
+      const claim=await startOwned(installed,request,
+        request.installation?{...request.args}:request.taskId===BAIDU_TASK_ID?{query:request.args.query,limit:3}:{},targetUrl);
       submitted=true;
       if(!claim?.runId||claim.duplicate)throw fail('E_BRIDGE_RUN_UNKNOWN','任务运行身份未知或已提交过；禁止重放');
       active.runId=claim.runId;
@@ -1339,7 +1420,7 @@ export function createChatGPTFixedBridgeHost({api=chrome,client,host,
       throw error;
     }finally{await returnToSource();delivery=null;if(operation===active)operation=null;busy=false;}
   }
-  return Object.freeze({handle,cancel,checkDelivery,listTasks,prepareTask,adoptTask,authorizeTask,approveConversationTask,preapproveNextTask,bindPreapprovedTask,showExecutionPage,
+  return Object.freeze({createDraft,handle,cancel,checkDelivery,listTasks,prepareTask,adoptTask,authorizeTask,approveConversationTask,preapproveNextTask,bindPreapprovedTask,showExecutionPage,
     readBridgeState,readListening,setListening,readRuntimeHealth,readDiagnostics,verifyDiagnostics,previewIntent,exportDiagnostics,clearDiagnostics,diagnosticContextChanged:invalidateDiagnostic,
     subscribeDiagnostics(listener){diagnosticSubscribers.add(listener);return ()=>diagnosticSubscribers.delete(listener);},
     refreshBridge,activateBackgroundRun,readIssueWorkflowScope,prepareIssueWorkflow,approveIssueWorkflow,revokeIssueWorkflow,subscribeBridgeContext(listener){bridgeSubscribers.add(listener);return ()=>bridgeSubscribers.delete(listener);},controlBridge,readAutoSettings,prepareAutoGrant,approveAutoTask,setAutoEnabled,revokeAutoTask,admitAutoTask,dispose(){

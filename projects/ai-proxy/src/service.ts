@@ -1,4 +1,4 @@
-import { endpointFrom, exportShare, localClientFrom, migrateV1, profileFrom, ruleFrom, sourceFrom, validateConfig } from './domain/config';
+import { endpointFrom, exportShare, freshConfig, localClientFrom, migrateV1, profileFrom, ruleFrom, sourceFrom, validateConfig } from './domain/config';
 import {validateHeaderActions} from './domain/header-actions';
 import { errorCodeOf } from './domain/error-codes';
 import type { ConfigState, RuleTarget, ViewState } from './domain/types';
@@ -520,6 +520,20 @@ export function createProxyService({ load, save, status, validateApply, apply, s
           assertLive();
           fail('E_PROXY_ROUTE_NOT_SAVED', 'Chrome confirmed the route but the saved configuration could not be confirmed');
         }
+        break;
+      }
+      case 'CLEAR_PROXY_CONFIG': {
+        // Deletion never issues STOP. Verify release again under the Host's
+        // tool lock when writing, even if a second window reused this ETag.
+        if (!message.ifMatch) fail('E_CONFLICT', 'Review the saved configuration before clearing');
+        await refresh();
+        if (config.managed || unknown || stopFinalizationPending || !confirmedDisabled(actual) ||
+            actual.permission !== true || actual.browserMode !== 'system')
+          fail('E_CONTROL_HELD', 'Restore the system route before clearing saved proxies');
+        const reset = freshConfig();
+        reset.selection = { mode: 'system' };
+        if (config.headerActions) reset.headerActions = config.headerActions;
+        await persist(reset, true);
         break;
       }
       case 'IMPORT': {

@@ -1,0 +1,327 @@
+{
+  "scope": "CFT 154, real isolated MV3 Side Panel, local A/B with preset reply, no official visit",
+  "root": "/Users/shopme/Documents/ChatGPT/opendesk-broswer/WebFlow-中文拟稿-20261225",
+  "head": "5b17a689e24a0b65b402e876aeb89a6c1e5bf588",
+  "runDirectory": "native-9cnTyo",
+  "started": "2026-12-25T07:10:00.358Z",
+  "finished": "2026-12-25T07:11:36.240Z",
+  "preview": {
+    "developer": 4,
+    "standard": 3
+  },
+  "developer": {
+    "type": "SIDE_PANEL",
+    "edition": "developer",
+    "extension": "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-e3-20261225/rebuild-gNSyiWe7/dist/production-developer",
+    "attemptId": "9eeededf-48f2-4c55-adcf-54a7f85142c7",
+    "packageHash": "4b937f35d0511aac077b7cfa18e1501fd0c77e2571e097515b3aaf731adfb500",
+    "extensionId": "bnlmjdmeoakfilamhenbonjkjgaehfgo",
+    "browser": "Chrome/154.0.8037.92",
+    "version": "2.0.16",
+    "files": {
+      "sw.js": "c26cb21a705da82b19eccb8dd723a5ceb188acb3315a9b3e5bc1ec56ade5a020",
+      "ui/tool-shell.js": "b8604804afe31a248f6f739844c7757d62afd4a5ac577a1d6637ca419d8503cc",
+      "ui/sidebar-tool-host.js": "c354e097d1e4e7383a59f694ce9512cbedb48ba166dc25ddfeb8f6b86e562861",
+      "agents/chatgpt-fixed-bridge.js": "c72156c680f1c686adef1ed56342e65c56af5c59d6e4b338829140691941bc69",
+      "manifest.json": "9031c671a44f7c63f210757b95e82fa17eeaa37635af860ce5ea817d925ab30a"
+    },
+    "webflow": {
+      "version": "1.1.6",
+      "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+    },
+    "tabs": [
+      "概览",
+      "脚本",
+      "记录",
+      "诊断"
+    ],
+    "cleanup": {
+      "cleanupStatus": "PASS",
+      "residual": [],
+      "profileRemoved": true,
+      "pidAliveAfterExit": false
+    }
+  },
+  "standard": {
+    "type": "SIDE_PANEL",
+    "edition": "standard",
+    "extension": "/Users/shopme/Documents/workspace/opendesk-browser/artifacts/webflow-e3-20261225/rebuild-gNSyiWe7/dist/production",
+    "attemptId": "8434eaba-a606-4a4a-bc38-a8f6ff89c86c",
+    "packageHash": "a949b6c938408520c5e2edbf26b3a9733d31099df692b96366a49274d7c43323",
+    "browser": "Chrome/154.0.8037.92",
+    "extensionId": "dfkdapdkolaehaogcameoklkjaajinnn",
+    "version": "2.0.16",
+    "files": {
+      "manifest.json": "189dfab29205d30cd3ace7fe6383d9779c09a9755835d382eaeede45aecf013e",
+      "framework/browser-edition.json": "a3f672a66a2699b9bff737c82e30c96d6aa777b1e2f07d0ba0d49569a119c544",
+      "sw.js": "8ee7dda0a4730df9a45143f63ed5086011895dbd1c979c3ba780d63379b844e4",
+      "sidepanel.html": "fcee25a08ff360bc17a16bff177baf0b4c7e070cd3140e9a870bf12863102fac",
+      "ui/tool-shell.js": "638a6771b84bc5b3d97678802953a6e5a1588d4e06aa2a8b8d6cbaa48024f61a",
+      "ui/sidebar-tool-host.js": "c354e097d1e4e7383a59f694ce9512cbedb48ba166dc25ddfeb8f6b86e562861"
+    },
+    "webflow": {
+      "version": "1.1.6",
+      "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+    },
+    "tabs": [
+      "webflow-tab-overview",
+      "webflow-tab-scripts",
+      "webflow-tab-history"
+    ],
+    "cleanup": {
+      "cleanupStatus": "PASS",
+      "residual": [],
+      "profileRemoved": true,
+      "pidAliveAfterExit": false
+    }
+  },
+  "standardDraft": "NOT_RUN",
+  "dailyInstalledRuntime": "UNVERIFIED",
+  "officialRounds": 0,
+  "request": {
+    "requestId": "74ec4209-94e2-42e7-98bc-8eda0704c404",
+    "jobId": "e14e63c4-1c75-4897-9c90-37e3fcafe18d",
+    "taskId": "chatgpt.conversation.create",
+    "version": "0.2.3",
+    "returnMode": "none",
+    "args": {
+      "prompt": "请把发版安排整理成待办清单。\n小林周三测支付，小陈周四发版。",
+      "send": false
+    },
+    "sourceInput": "请用 Web Flow 新开一个 ChatGPT 对话，把下面两行原样放进输入框。只拟稿，不发送，也不要回填当前对话。\n请把发版安排整理成待办清单。\n小林周三测支付，小陈周四发版。"
+  },
+  "beforeApproval": {
+    "requests": 1,
+    "status": "prepared",
+    "runs": 0,
+    "bTabs": 0,
+    "submissions": 0
+  },
+  "approvals": 1,
+  "run": {
+    "requestId": "74ec4209-94e2-42e7-98bc-8eda0704c404",
+    "runId": "891ef4cd-d073-4935-92e6-b4927bb61ba9",
+    "state": "completed",
+    "scriptId": "task:chatgpt.conversation.create:0.2.3",
+    "resultId": "28e53377-c725-4ebd-9fc9-5435a52b171d",
+    "workerRetired": true,
+    "retirementState": "released",
+    "tabId": 958575102,
+    "windowId": 958575096,
+    "retained": 958575102
+  },
+  "result": {
+    "resultId": "28e53377-c725-4ebd-9fc9-5435a52b171d",
+    "ok": true,
+    "kind": "chatgpt.conversation.create.result",
+    "messageConfirmed": false,
+    "observedAt": "2026-12-25T07:10:50.514Z",
+    "promptChars": 30,
+    "readbackConfirmed": true,
+    "send": false,
+    "sourceUrl": "https://chatgpt.com/",
+    "status": "draft-prepared",
+    "version": 2
+  },
+  "tabs": [
+    {
+      "id": 958575100,
+      "windowId": 958575096,
+      "active": true,
+      "url": "https://chatgpt.com/c/52f4f58f-66d1-432c-8d9d-68de32aab478"
+    },
+    {
+      "id": 958575102,
+      "windowId": 958575096,
+      "active": false,
+      "url": "https://chatgpt.com/"
+    }
+  ],
+  "A": {
+    "input": "新对话只拟稿「检查退款流程」，不发送，不回填。",
+    "focus": {
+      "source-before-approval": {
+        "element": "prompt-textarea",
+        "focused": true,
+        "selection": [
+          23,
+          23
+        ]
+      },
+      "after-approval": {
+        "element": "prompt-textarea",
+        "focused": true,
+        "selection": [
+          23,
+          23
+        ]
+      }
+    },
+    "changesThroughReplay": 0
+  },
+  "B": {
+    "draft": "请把发版安排整理成待办清单。\n小林周三测支付，小陈周四发版。",
+    "visibility": "hidden",
+    "inputEvents": 1,
+    "submissions": 0
+  },
+  "network": {
+    "canary": 1,
+    "source": 1,
+    "draft": 1,
+    "probe": 0,
+    "blocked": 14,
+    "chatPosts": 0,
+    "failures": 0
+  },
+  "status": [
+    {
+      "msAfterReadback": 3059,
+      "completed": true,
+      "released": true,
+      "workVisible": false,
+      "refresh": {
+        "allowed": false,
+        "reason": "draft-or-attachment"
+      }
+    },
+    {
+      "msAfterReadback": 6517,
+      "completed": true,
+      "released": true,
+      "workVisible": false,
+      "refresh": {
+        "allowed": false,
+        "reason": "draft-or-attachment"
+      }
+    }
+  ],
+  "retry": {
+    "outcome": {
+      "ok": false,
+      "code": "E_BRIDGE_REPLAY"
+    },
+    "changed": [
+      "attemptKey"
+    ],
+    "newRequests": 0,
+    "receipts": 0,
+    "handlers": 0,
+    "runs": 0,
+    "tabs": 0,
+    "writes": 0,
+    "submissions": 0
+  },
+  "notifications": {
+    "first": {
+      "handled": [
+        1,
+        1,
+        0
+      ],
+      "receipts": [
+        1,
+        1,
+        0
+      ]
+    },
+    "reopen": {
+      "handled": [
+        0,
+        0,
+        0
+      ],
+      "receipts": [
+        1,
+        1,
+        0
+      ]
+    },
+    "replay": {
+      "handled": [
+        0,
+        0,
+        0
+      ],
+      "receipts": [
+        1,
+        1,
+        0
+      ]
+    },
+    "secondUnapproved": {
+      "handled": [
+        1,
+        1,
+        1
+      ],
+      "receipts": [
+        1,
+        1,
+        1
+      ]
+    },
+    "deliveries": [
+      {
+        "key": "cd486d8b-674e-4740-af81-07eaf05f1ac7",
+        "state": "ACKED"
+      },
+      {
+        "key": "4cfe4a78-192f-4607-99ba-302581829902",
+        "state": "ACKED"
+      }
+    ]
+  },
+  "diagnosticCoverage": "PARTIAL / Epoch #2, isolated worker restarted before review",
+  "restoredSubscriptions": 4,
+  "regression": {
+    "passed": 808,
+    "failed": 0
+  },
+  "capture": {
+    "durationMs": 93229,
+    "frames": 555,
+    "errors": []
+  },
+  "video": {
+    "codec_name": "h264",
+    "width": 1600,
+    "height": 1200,
+    "duration": "66.200000",
+    "nb_frames": "662"
+  },
+  "sha256": {
+    "WebFlow-中文拟稿.mp4": "db1f485f81b8717827974cda52bf07058a3621dc8fa7abc78c2c850f798f0ff9",
+    "native-9cnTyo/report.json": "609d0b24861007ad99fd7c17fcfc4ab9df2001c05e72c9c2981eea0fc7e1f690",
+    "native-9cnTyo/overview.png": "49e223939e43057e934101a76309d9f1a8ce63ad5c5769a770f45a65fed26c0a",
+    "standard/overview.png": "25e4aaca233b9e9c60fb0ca127b5241fac40dee314a5049f67b422ec14535259",
+    "native-9cnTyo/scripts.png": "1022fc2c6dc7fa1605e7af6a146dfaee4914964d3b107fd3a909c56c74ad33a3",
+    "native-9cnTyo/connection.png": "809d8bcbff4044e668db4b1c75df470c5598818aa8aeb17decf43e6e4a43cf2c",
+    "native-9cnTyo/pending.png": "1e90690b0069456b50afe032fe310d2ab71e6cec393c9b612c293c7f7f0e74c6",
+    "native-9cnTyo/trusted-card.png": "215a4741a86e91eb3dba26778404778ef6483a3114703a832ce0ab94fb3480a9",
+    "native-9cnTyo/arguments.png": "8d0f04d53e9424ea913203ce48c816e82e8bedaf84e856874ded510f79fcea42",
+    "native-9cnTyo/approval.png": "1f8f163ed9e0d1efcf0e385f5a385ca382075ea31c63bac21a2ee35b2f02fbe3",
+    "native-9cnTyo/109-after-approval-A.png": "ce5f3b705e45512d2109479fc5d28adb0e17e168202247674d7be642de1e2cc1",
+    "native-9cnTyo/109-after-approval-B.png": "be18224305d6fead9168dd0876dccfc8c9c0c3d2e16badb33c92c7adf89f321b",
+    "native-9cnTyo/footer-1.png": "f2ca5eb5fdd961b2f6e96a5160d6dc661d0ba0c58470e3c2ee29609b92686c5c",
+    "native-9cnTyo/history.png": "1b615bec566b5c6a46a643b13c8e3729c5a2b2f16fba91081997e4052698faff",
+    "native-9cnTyo/history-result.png": "ad335ba4bd0b5c88509eba6d233709778b18e1aba3400ed41af0bb55a622491e",
+    "native-9cnTyo/diagnostic-overview.png": "2132738b413ae32a2fdd05c7bfc0a84432e949eb02197d1a803a2e130be68112",
+    "native-9cnTyo/diagnostic-event.png": "a5dc33b85c23e821aa41f5635a3778ea8b724ba323aa70428b90356ce6cc81ce",
+    "native-9cnTyo/receipts-380.png": "fe517bc103f6e0962495abdb27d02cbf1824e595e49fcf03f25e55e30aa10cd9",
+    "standard/scripts.png": "d3d80534485ec853b77339e5f09a17bfdb73d3d60980c6840dc215c1032a7ff4",
+    "standard/history.png": "48957cfcc59d0977149604af1aaea9c30d2a6603a654304411a8a6a107e68b84",
+    "standard/current-task.png": "7c365b41a956e50d8ee9005a17eea006108a4d9fcf013335e0fcdb267e33a826",
+    "case.json": "2ea7bdb252bad235f9c9e4940f6dfb0ede4015a1241d1661fefd12a8cdb78625",
+    "手测步骤.md": "7549d8359f93acaf9baf8edb17bfe67bb3bc505613cba84dcd12851a7dc989d5",
+    "standard/report.json": "8c17048e12870f032dab4fba3f6f1bd51ad727b86178060f6bbad5fab8938019",
+    "native-9cnTyo/frames.json": "48adab29cfdfe1279e87a17a458f281882c8f02781daa68361f5eefb74602db1",
+    "record.mjs": "41d97366cba826aab2a78cae9e2fafb9c96cd2da5aac156f00a770f19825e3f9",
+    "playback.swift": "332b6ffe4b144d83bbb9fc0f15656185bf001562fd8b9663a0a73a6e3e16f5d8",
+    "regression.log": "d78ffb6c20dcb7ed8f974673493b3b09bc30411a3d535867f30d0a56fe4eff45",
+    "build.log": "d70b5b5d01f96eaac81847ef2c65c2d15da1945167f021d80ee44e2f2df30c2d",
+    "pins-final.json": "b0033555ea609124879bfaa5b45790df42b8f9d889eaecb2733f1bad31566cee",
+    "protected.sha256": "e1f0cac83ccb5c884f12ffcbc6897a4d5523760ab8ab8f66a876afe50d13f30f",
+    "verify.cjs": "037a75268a6835eedcbd81b696f1e8a73200ad3acec11ca7d1e29a4f42a585c8"
+  }
+}

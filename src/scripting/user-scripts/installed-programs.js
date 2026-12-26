@@ -2407,6 +2407,9 @@ export function createInstalledPagePrograms({api,storage,assertHost,dependencies
       'E_DOCUMENT_STALE','网页文档已改变');
     invariant(installedURLMatches(row,expectedUrl),PAGE_PERMISSION_ERROR,
       '当前网页 URL 已离开安装范围或进入排除路径');
+    // Withheld host access can leave executeScript pending. Reject a missing
+    // document grant first, then still probe Chrome for site-level blocks.
+    if(usesDocumentGrant(row))await requireSiteGrant(row,expectedUrl);
     await requireNativeDocumentAccess(tabId,documentId);
   }
   async function authorizeFixedQueue(message,sender){

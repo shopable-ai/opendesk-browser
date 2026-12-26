@@ -257,7 +257,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
   // a route poll cannot observe a fast A -> B -> A round trip.
   for(const type of refreshNavigationEvents)refreshNavigation?.addEventListener(type,onNativeNavigation);
   let state=null,composerClaim=null,acknowledgedDraft=null; // latest claim for navigation cleanup only
-  let proposal=null,messageNotice=null,viewUrl=win.location.href;
+  let proposal=null,messageNotice=null,viewUrl=win.location.href,verifyingReplyUrl=null;
   let conversationReady=null,loadingTasks=false;
   let conversationGrant=null,approvalUnknown=false,deferredDiscovery=null,deliveredTurn=null;
   let collector=null,witnessedRound=null,generation=null;
@@ -393,6 +393,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         '已观察本次原生发送，尚未触发新请求。正在等待同一新消息及完整任务协议。':
         '已确认同一新增用户消息，正在等待本轮完整任务回复；流式内容不会执行。');
       else if(observation.stage==='rejected')note('本次发送未能绑定当前消息（'+observation.reason+'），未执行。完成一次 ChatGPT 能力接入后，正常发送新需求；原候选不会补跑。');
+      else if(deferredDiscovery?.url===win.location.href||verifyingReplyUrl===win.location.href)note('已收到本轮回复，正在核验任务。');
       else if(hasConversation&&snapshot.ok&&snapshot.users.length)note('当前可见回复属于历史或未见证的发送，未触发新请求，也不会补跑。完成一次 ChatGPT 能力接入后，正常发送新需求；已用候选不会重新执行。');
       else note(hasConversation?REQUEST_HELP:CONVERSATION_HELP);
     }
@@ -616,6 +617,9 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
     if(pending||cancelPending||deliveryPending||closed)return;
     const epoch=lifecycleEpoch;
     let activeGrant=null,grantSubmitted=false,adoptAck=false;
+    // Discovery emits once. The next poll can be idle while the same reply's
+    // subscription proof is still pending. Keep only the URL for display.
+    verifyingReplyUrl=discovered?.url??null;
     pending=true;preparing=true;update();
     try{
       validatePage();const url=win.location.href;
@@ -683,6 +687,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       const attempt=attemptKey&&{sourceUrl:url,roundKey,attemptKey,navigationEpoch:diagnosticNavigationEpoch};
       const prepared=await send({kind:persistentAuto?'auto-task':grant?'bind-preapproved-task':'adopt-task',persistentAuto,
         ...(subscriptionEpoch?{subscriptionEpoch}:{}),
+        ...(subscriptionEpoch&&discovered?{reviewWitness:subscription.reviewWitness(discovered.subscriptionToken)}:{}),
         ...(subscriptionEpoch&&roundProof?{roundProof}:{}),
         ...(subscriptionEpoch&&discovered?.migrationEpoch?{migrationEpoch:discovered.migrationEpoch}:{}),
         ...(continuation?{parentRequestId:continuation.parentRequestId}:{}),
@@ -737,8 +742,16 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       argsHelp.textContent='';
       selection.textContent='本次脚本：'+state.taskId+'\n目标：'+state.targetUrl+'\n参数：'+JSON.stringify(state.args);
       if(state.backgroundOwner&&!state.pendingAuto){
+        note('已建立任务请求，等待后台确认。');
         state.attempted=true;update();
-        await send({kind:'background-ready',requestId:state.requestId});
+        const key=prepared.draftHandoffKey;
+        if(key!==undefined&&(!DRAFT_HANDOFF_KEY.test(key)||state.installation.version!=='0.2.4'||
+          state.taskId!=='chatgpt.conversation.create'||state.args.send!==false||state.returnMode!=='none'))
+          throw fail('E_BRIDGE_CONTEXT','拟稿交接不匹配，请查询原请求');
+        const ready=await send({kind:'background-ready',requestId:state.requestId,...(key?{handoffKey:key}:{})});
+        if(key&&(ready?.requestId!==state.requestId||ready.ready!==true||ready.draftOnce!==true))
+          throw fail('E_BRIDGE_OUTCOME_UNKNOWN','拟稿启动回执未知，请查询原请求');
+        if(key)state.onceApproved=true;
         assertActive(state);
       }
       observe();note(state.pendingAuto?(v2?
@@ -763,7 +776,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
       note((error.code||'E_BRIDGE')+'：'+error.message+'；未自动重试。'+
         (error.code==='E_BRIDGE_REPLAY'?'候选已使用或结果未知，请查询或停止原请求，不要更换身份补跑。':''),true);
     }
-    finally{pending=false;preparing=false;if(!closed){update();scheduleCheck();}}
+    finally{verifyingReplyUrl=null;pending=false;preparing=false;if(!closed){update();scheduleCheck();}}
     if(!closed&&epoch===lifecycleEpoch&&!approvalUnknown&&state?.mode==='auto'&&!state.future&&!state.attempted)void execute('auto');
   };
   conversationButton.addEventListener('click',async event=>{
@@ -1492,7 +1505,7 @@ export function initChatGPTFixedBridgePage({api=chrome,doc=document,win=window,
         owner?.requestId!==message.requestId||owner?.url!==message.sourceUrl||!owner?.backgroundOwner||
         !owner.pendingAuto||owner.cancelled||owner.attempted||pending||cancelPending||deliveryPending||
         owner.intentProtocol!==WEBFLOW_TASK_INTENT_V2_PROTOCOL||owner.taskId!=='chatgpt.conversation.create'||
-        owner.installation?.version!=='0.2.3'||owner.args?.send!==sendOnce||owner.returnMode!=='none'||
+        !(sendOnce?['0.2.3']:['0.2.3','0.2.4']).includes(owner.installation?.version)||owner.args?.send!==sendOnce||owner.returnMode!=='none'||
         Object.hasOwn(owner.args,'phase')||
         typeof message.handoffKey!=='string'||!DRAFT_HANDOFF_KEY.test(message.handoffKey)||
         !Number.isSafeInteger(owner.expiresAt)||!Number.isSafeInteger(message.expiresAt)||

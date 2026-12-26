@@ -1,6 +1,6 @@
 import {assistantTask} from '../../projects/webflow/src/document-subscription.js';
 import {createReplyCounter, replyCounterX} from '../../examples/sidebar-tools/reply-counter-x/declared-fact.js';
-import {documentCounter} from './document-command.js';
+import {documentCounter, isReviewFact} from './document-command.js';
 
 // Only the existing reviewed content adapter can enter the task bridge. A
 // declarative endpoint receives no page APIs, conversation text or Task grant.
@@ -37,6 +37,12 @@ export function documentHandler(row, runtimeId) {
       sameRoute(subscription, assistantTask.subscription)) return {bridge: true};
   if (row.action === undefined && consumerId === completionCounter.tool.id && subscriptionId === completionCounter.subscriptionId &&
       sameRoute(subscription, completionCounter.subscription)) return completionCounter;
-  if (documentCounter(consumerId, row.action, subscriptionId, subscription))
+  if (documentCounter(consumerId, row.action, subscriptionId, subscription)) {
+    if (isReviewFact(subscription)) {
+      // Only the installed sandbox can count a confirmed request. ISOLATED witnesses membership.
+      if (typeof row.packageHash === 'string' && /^[a-f0-9]{64}$/u.test(row.packageHash)) return {reviewFact: true};
+      return;
+    }
     return {create: subscription.kind === 'fact' ? createReplyCounter : createCommandCounter};
+  }
 }

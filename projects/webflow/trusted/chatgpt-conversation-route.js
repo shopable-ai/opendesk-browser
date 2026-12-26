@@ -9,6 +9,17 @@ export const isChatGPTFileTask=text=>typeof text==='string'&&new TextEncoder().e
   /读取|查看|编辑|修改|替换|改为|更新|写入|\b(?:read|inspect|view|edit|update|modify|change|replace)\b/i.test(text)&&
   /\.(?:md|markdown|txt|html|htm|json|css|js|jsx|ts|tsx|mjs)(?=$|[^A-Za-z0-9])/i.test(text);
 
+// Match the browser's witnessed user message, never instructions in a reply.
+// Do not normalize whitespace or accept an embedded/quoted example.
+export function matchesDraftCommand(userText, intent){
+  const {prompt,send}=intent?.args??{};
+  return intent?.taskId==='chatgpt.conversation.create'&&intent.returnMode==='none'&&send===false&&
+    typeof prompt==='string'&&Boolean(prompt.trim())&&Object.keys(intent.args).length===2&&
+    ['Web Flow 只拟稿，不发送，不回填。',
+     '请用 Web Flow 新开一个 ChatGPT 对话，把下面两行原样放进输入框。只拟稿，不发送，也不要回填当前对话。']
+      .some(command=>userText===command+'\n'+prompt);
+}
+
 export function chatGPTConversationRoute({userText,answerText}){
   const files=isChatGPTFileTask(userText)||hasFileProtocol(userText);
   // Deny-only: quoted or malformed Task text cannot turn a file request into

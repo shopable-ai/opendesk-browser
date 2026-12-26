@@ -139,6 +139,16 @@ test('a fresh ordinary candidate initializes both real packaged Tasks before adm
   assert.deepEqual([...f.rows.values()].filter(row=>row.tag==='task-installed-v1').map(row=>row.authorization),identities);
 });
 
+test('a draft command cannot turn a catalog-only 0.2.4 release into an installed script',async t=>{
+  const f=await fixture(t), taskId='chatgpt.conversation.create';
+  f.rows.clear();
+  const scope={taskId,targetUrl:'https://chatgpt.com/',args:{prompt:'仅拟稿',send:false},returnMode:'none'};
+  await assert.rejects(f.verify(scope),{code:'E_TASK_NOT_INSTALLED'});
+  assert.equal(f.rows.get(taskKey(f.namespace,taskId,'0.2.4'))?.stage,'available');
+  assert.equal(f.rows.has(installedKey(f.namespace,taskId)),false);
+  assert.equal(f.storesByName.get('runs').size,0);
+});
+
 test('simulation uses the real install verifier and never initializes its catalogue',async t=>{
   const f=await fixture(t);
   const adapter=createChatGPTBackgroundAdapter({api:{runtime:f.runtime},loadFoundation:async()=>f.broker});

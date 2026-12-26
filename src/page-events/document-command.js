@@ -1,11 +1,19 @@
 import {CHATGPT_TASK_PROFILE, WEB_TASK_PROTOCOL} from './web-task-contract.js';
 
+const reviewEvent = 'request.reviewable';
+const reviewProtocol = 'request.reviewable.v1';
+export function isReviewFact(route) {
+  return route?.kind === 'fact' && route.event === reviewEvent && route.protocol === reviewProtocol;
+}
+
 // A declaration owns its installation's protocol namespace even when disabled.
 // The installer, SW lease and isolated document must agree on the same route.
 export function documentCounter(id, action, subscriptionId, route) {
   if (action !== 'counter.increment.v1' || typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,39}$/u.test(id) ||
       !route || Object.keys(route).length !== 5 || route.site !== CHATGPT_TASK_PROFILE.origin ||
-      route.adapter !== CHATGPT_TASK_PROFILE.adapter || route.event !== 'assistant.reply.completed') return false;
+      route.adapter !== CHATGPT_TASK_PROFILE.adapter) return false;
+  if (subscriptionId === 'documentFact' && isReviewFact(route)) return true;
+  if (route.event !== 'assistant.reply.completed') return false;
   if (subscriptionId === 'documentFact') return route.kind === 'fact' && route.protocol === 'reply.completed.v1';
   return subscriptionId === 'documentCommand' && route.kind === 'command' && route.protocol === id + '.increment.v1';
 }
@@ -16,13 +24,24 @@ export function declaredDocumentSubscription(tool) {
   if (documentFact !== undefined && (documentCommand !== undefined || documentDelivery !== undefined)) return;
   const subscriptionId = documentFact === undefined ? 'documentCommand' : 'documentFact';
   const subscription = tool.initialData?.[subscriptionId];
+  if (isReviewFact(subscription) && (tool.capabilities?.length !== 1 || tool.capabilities[0] !== 'storage.local')) return;
   if (documentCounter(tool.id, action, subscriptionId, subscription)) return {subscriptionId, subscription, action};
 }
 
+export function documentFactReview(tool) {
+  const declaration = declaredDocumentSubscription(tool);
+  if (!isReviewFact(declaration?.subscription)) return '';
+  const {subscription, subscriptionId, action} = declaration;
+  return '\n安装后允许 ' + tool.id + ' 订阅 ' + subscription.site + ' 的“请求可审阅”通知。' +
+    '\n仅在本应用内计数。通知不含正文、参数、账号或网址，也不授予审批或执行权限。停用应用即可停止接收。' +
+    '\n' + subscriptionId + ' · ' + subscription.adapter + ' · ' + subscription.protocol + ' · ' + action;
+}
+
 export function validateDocumentCommand(tool) {
-  const {documentAction, documentCommand: route, documentDelivery} = tool.initialData ?? {};
+  const {documentAction, documentCommand: route, documentFact, documentDelivery} = tool.initialData ?? {};
   if (tool.format !== 'opendesk.sidebar-tool.v2' ||
-      (documentAction === undefined && route === undefined && documentDelivery !== 'controller.review.v1')) return;
+      (documentAction === undefined && route === undefined && documentDelivery !== 'controller.review.v1' &&
+       documentFact?.event !== reviewEvent && documentFact?.protocol !== reviewProtocol)) return;
   if (route?.kind === 'command' && typeof route.protocol === 'string' && !route.protocol.startsWith(tool.id + '.'))
     throw Object.assign(new Error('命令协议属于其他扩展'), {code: 'E_SUBSCRIPTION_CONFLICT'});
   if (documentDelivery !== undefined && !reviewsDocumentCommand(tool))

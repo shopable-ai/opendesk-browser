@@ -1,0 +1,42 @@
+--- a/scripts/bundle-provenance.mjs
++++ b/scripts/bundle-provenance.mjs
+@@ -87,7 +87,7 @@
+   'examples/sidebar-tools/reply-counter-x/declared-fact.js':'1c122fd77883ddbacd47cf12040b89e9b968cf03',
+   'projects/webflow/src/document-subscription.js':'45d8c68b3025dcf0607fbab25906415bd0be93ab',
+   'projects/webflow/trusted/core-runtime-health.js':'a29c396b3ca0cb8ed6557935f56870215965e149',
+-  'projects/webflow/trusted/script-bindings.js':'d64d66e99c8c970496963aec92da90a25ec67b1d',
++  'projects/webflow/trusted/script-bindings.js':'92c79929feb4b846bef58bcb8e763c4caa0430fa',
+   // Reconcile missing dependencies and uncertain B/C runs against the original Authority journal.
+   'projects/webflow/trusted/workflow-coordinator.js':'07babe43f98eb712989020053dfa9c299db94593',
+   'projects/webflow/trusted/task-records.js':'f0a50ae549af1c1a0321c7295f4bf9fdd612ddf7',
+@@ -114,7 +114,7 @@
+   // Reviewed optional display adapter init/dispose; Task bridge is unchanged.
+   // R1.1 reviewed read-only Worker probe and isolation of optional file intent startup.
+   // Fixed-page observations and a diagnostic probe isolated from the refresh challenge.
+-  'projects/webflow/trusted/chatgpt-bridge-page.js':'a55e36a7907729a74d1a1c1c174f68e6d17ac10f',
++  'projects/webflow/trusted/chatgpt-bridge-page.js':'f4efb54ad5e92535da910449bf65f42aea3d8998',
+   'projects/webflow/trusted/legacy-chatgpt-panel.js':'c25df281a5df633afad53c94c8dc1ad04ba1d0da',
+   // Reviewed read-only display preference; no Task dispatch or grant writes.
+   'projects/webflow/trusted/page-panel-ui.js':'4ba1e76028ed9afee2692e5853d08df5d360af87',
+@@ -132,16 +132,16 @@
+   // Developer workspace tabs project existing presentation-only navigation.
+   // 2026-12-10 reviewed: return null when hidden while preserving hooks, and
+   // retain showExecutionTab and legacy 0.2.0/0.2.1 review rules in ChatGPT copy.
+-  'projects/webflow/trusted/AutoSettings.tsx':'ea3f0311f511a8a5f0e90da74461510475164831',
+-  'projects/webflow/trusted/Diagnostics.tsx':'e60cf4a838e4670becf7e98d9059ba6366e28f88',
+-  'projects/webflow/trusted/useDiagnostics.ts':'6e54fbdf7f9521fd1136488c28b99268a8194518',
+-  'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'83369fb0ce03020b24e155c97630fef5fd126a0e',
++  'projects/webflow/trusted/AutoSettings.tsx':'d8fc5d4f899b63adbadb11b66335ed7b60112685',
++  'projects/webflow/trusted/Diagnostics.tsx':'8e34b00f3c050adfefad2aecf66a1b8c2bdb0e8b',
++  'projects/webflow/trusted/useDiagnostics.ts':'203f822c2914eae32b6af94bc377113d473da466',
++  'projects/webflow/trusted/chatgpt-trigger-diagnostics.js':'72e42b953bfd446e1cdfbdb55613e9c40384acc6',
+   // Reviewed read-only projection: correlate the same request, prefer its Run,
+   // distinguish reserved IDs/persistence/delivery/release; UNKNOWN never replays.
+   // Reviewed same-receipt, owner-bound Toast projection; execution stays unchanged.
+   // R11: distinguish the exact 0.2 send/B-to-A review from unsubmitted drafts.
+   // R7: original-request draft-only review and verified draft receipt.
+-  'projects/webflow/trusted/CurrentTask.tsx':'985348264c5e953c5844beeec7dd0dc6472cb314',
++  'projects/webflow/trusted/CurrentTask.tsx':'85a63a98bbb8621b54bf6b58e4ae04a0d5899d73',
+   // Reviewed display-only scripts route, consumed by the same fixed tool shell.
+   'projects/webflow/src/ui/app-page-routes.js':'04468dd893393f82482123355243d8cdad4b1fb7',
+   'projects/webflow/trusted/RuntimePanel.tsx':'76e8ba1973486b77aefbacb03cb8cd83155ce17f'

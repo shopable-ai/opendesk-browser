@@ -16,3 +16,16 @@ export function readScriptBindings(manifest){
   }
   return bindings;
 }
+
+// Only the installed, explicit draft contract can mint a review notification.
+// Never infer a legacy grant from a missing listener or from page data.
+export function assertReviewableDraft({message, bound, completeReply}) {
+  if (bound.taskId !== 'chatgpt.conversation.create' || !['0.2.3','0.2.4'].includes(bound.installation?.version) ||
+      bound.args.send !== false || bound.returnMode !== 'none' || !message.subscriptionEpoch ||
+      typeof completeReply !== 'string' || !completeReply.trim())
+    throw Object.assign(new Error('本次审阅仅支持已见证的后台拟稿'), {code: 'E_WEBFLOW_V2_DENIED'});
+  // Only the separately installed, send-free script can consume a draft command.
+  const draft=OPTIONAL_TASK_RELEASES.find(row=>row.taskId===bound.taskId&&row.version==='0.2.4');
+  return Boolean(draft&&bound.targetUrl==='https://chatgpt.com/'&&bound.installation.version===draft.version&&
+    bound.installation.manifestHash===draft.manifestHash&&bound.installation.contentHash===draft.sourceHash);
+}

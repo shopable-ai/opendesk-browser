@@ -692,6 +692,37 @@ test('a known running background task is running and incomplete delivery remains
   if(expected!=='idle')assert.equal(view.listener.recovery.allowed,false);
  }
 });
+test('sidebar distinguishes a pending review and a released draft from a page awaiting reconciliation',async()=>{
+ const receipt={execution:'completed',delivery:'not-required',release:'released',persistence:'verified',runId:'run',resultId:'result'};
+ const row={source,requestId:'original',status:'consumed',scope:{returnMode:'none'},receipt};
+ const pending={execution:'not-started',release:'not-started',delivery:'not-sent',runId:null,resultId:null};
+ async function read(rows,session={}){
+  const h=harness({history:rows}),send=h.api.tabs.sendMessage;
+  h.projectRequest('original');
+  h.api.tabs.sendMessage=async(...args)=>{
+   const result=await send(...args);
+   if(args[1].kind==='sidebar-probe'){
+    result.data.recovery={allowed:false,reason:'unresolved-request'};
+    Object.assign(result.data.session,session);
+   }
+   return result;
+  };
+  const view=await h.bridge.readBridgeState();
+  assert.equal(view.listener.recovery.allowed,false);
+  assert.equal(h.events.controls.length,0);
+  return [view.work.state,view.session.actions.cancel];
+ }
+ assert.deepEqual(await read([row]),['idle',false]);
+ assert.deepEqual(await read([{...row,status:'prepared',pendingAuto:true,receipt:pending}],{pendingAuto:{}}),['idle',true]);
+ for(const changed of [{requestId:'different'},{runId:'other'},{resultId:'other'},{pending:true}])
+  assert.deepEqual(await read([row],changed),['running',true]);
+ assert.deepEqual(await read([{...row,source:{...source,documentId:'old'}}]),['running',true]);
+ assert.deepEqual(await read([{...row,receipt:{...receipt,persistence:'not-confirmed'}}]),['running',true]);
+ assert.deepEqual(await read([row,{...row,requestId:'other',receipt:{execution:'running'}}]),['running',false]);
+ assert.deepEqual(await read([row,{...row,requestId:'other',receipt:{execution:'unknown'}}]),['unknown',false]);
+ for(const changed of [{release:'retiring'},{delivery:'unknown'}])
+  assert.deepEqual(await read([{...row,receipt:{...receipt,...changed}}]),['unknown',true]);
+});
 test('refresh final asynchronous boundary cannot bypass a new run, lost trust or context event',async()=>{
  for(const change of ['trust','run','source']){
   const h=harness(),query=h.api.tabs.query;let queries=0;

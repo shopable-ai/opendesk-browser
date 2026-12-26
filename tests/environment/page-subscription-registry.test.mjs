@@ -5,11 +5,12 @@ import {createHash} from 'node:crypto';
 import {createWebTaskIngress} from '../../src/page-events/web-task-ingress.js';
 import {memoryStorage} from '../foundation/page-port-fixtures.test.mjs';
 import {createPageSubscriptionRegistry} from '../../src/page-events/subscription-registry.js';
-import {readDocumentFactSubscriptions} from '../../src/page-events/installation-subscriptions.js';
+import {readDocumentFactSubscriptions, readDocumentSubscriptions} from '../../src/page-events/installation-subscriptions.js';
+import {documentFactReview} from '../../src/page-events/document-command.js';
 import {watchDocumentSubscription} from '../../src/page-events/document-subscriptions.js';
 import {replyCounterX} from '../../examples/sidebar-tools/reply-counter-x/declared-fact.js';
 import {installReviewedSidebarTool, setInstalledSidebarToolEnabled} from '../../src/ui/sidebar-tools/installation.js';
-import {SIDEBAR_TOOL_STORE} from '../../src/ui/sidebar-tools/package.js';
+import {SIDEBAR_TOOL_STORE, serializeSidebarToolPackage} from '../../src/ui/sidebar-tools/package.js';
 import {TOOL_CLEANUP_STORE, TOOL_REVOCATION_EPOCHS_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
 
 function installationFixture() {
@@ -221,6 +222,84 @@ test('UI23 independently reviewed fact subscriptions share observation and retai
       {documentDelivery: 'controller.review.v1'}]) {
       await assert.rejects(install({...first, initialData: {...first.initialData, ...invalid}}), {code: 'E_SUBSCRIPTION_DENIED'});
     }
+  } finally { watch.dispose(); }
+});
+
+const reviewCounter = id => ({...replyCounterX, id, capabilities: ['storage.local'],
+  initialData: {documentAction: 'counter.increment.v1', documentFact: {kind: 'fact', site: 'https://chatgpt.com',
+    adapter: 'chatgpt', event: 'request.reviewable', protocol: 'request.reviewable.v1'}}});
+
+test('E3 only the reviewed local counter can register request.reviewable.v1', async () => {
+  const {api, lockManager} = installationFixture();
+  const first = reviewCounter('review-one');
+  const {documentFact} = first.initialData;
+  const notice = documentFactReview(first);
+  for (const label of [first.id, documentFact.site, documentFact.protocol, first.initialData.documentAction,
+    '请求可审阅', '不授予审批或执行权限', '停用应用']) assert.ok(notice.includes(label));
+  assert.equal(documentFactReview(replyCounterX), '');
+  const install = candidate => installReviewedSidebarTool({api, lockManager, candidate, reviewApproved: true});
+  await assert.rejects(installReviewedSidebarTool({api, lockManager, candidate: first}), {code: 'E_REVIEW_REQUIRED'});
+  for (const change of [{capabilities: []}, {capabilities: ['storage.local', 'currentPage.read']},
+    {initialData: {documentFact}}, {initialData: {...first.initialData, documentDelivery: 'controller.review.v1'}},
+    {initialData: {...first.initialData, documentAction: 'unknown'}},
+    ...[{site: 'https://example.org'}, {adapter: 'other'}, {event: 'assistant.reply.completed'},
+      {protocol: 'reply.completed.v1'}, {kind: 'command'}, {consumerId: 'review-two'}].map(fields =>
+      ({initialData: {...first.initialData, documentFact: {...documentFact, ...fields}}}))]) {
+    const invalid = {...first, ...change};
+    assert.equal(documentFactReview(invalid), '');
+    await assert.rejects(install(invalid), {code: 'E_SUBSCRIPTION_DENIED'});
+  }
+  assert.deepEqual(await readDocumentFactSubscriptions(api), []);
+  await install(first);
+  const [row] = await readDocumentSubscriptions(api);
+  const digest = tool => createHash('sha256').update(serializeSidebarToolPackage(tool)).digest('hex');
+  assert.equal(row.packageHash, digest(first));
+  assert.equal(row.installationId, api.runtime.id + ':' + first.id);
+  assert.equal(row.subscriptionId, 'documentFact');
+  assert.deepEqual(row.subscription, documentFact);
+  const update = {...first, version: '1.0.1', js: 'void 1;'};
+  await installReviewedSidebarTool({api, lockManager, candidate: update, baseline: first, reviewApproved: true});
+  const [updated] = await readDocumentFactSubscriptions(api);
+  assert.equal(updated.packageHash, digest(update));
+  assert.notEqual(updated.generation, row.generation);
+  await setInstalledSidebarToolEnabled({api, lockManager, tool: update, enabled: false});
+  assert.deepEqual(await readDocumentSubscriptions(api), []);
+  await setInstalledSidebarToolEnabled({api, lockManager, tool: update, enabled: true});
+  const [resumed] = await readDocumentSubscriptions(api);
+  assert.notEqual(resumed.generation, updated.generation);
+  assert.equal(resumed.packageHash, updated.packageHash);
+});
+
+test('E3 review subscriptions share one observer without in-document completion or command delivery', async () => {
+  const {api, lockManager, values} = installationFixture();
+  const tools = ['review-one', 'review-two', 'review-three'].map(reviewCounter);
+  for (const candidate of tools) await installReviewedSidebarTool({api, lockManager, candidate, reviewApproved: true});
+  const enable = (tool, enabled) => setInstalledSidebarToolEnabled({api, lockManager, tool, enabled});
+  await enable(tools[2], false);
+  let registrations = await readDocumentFactSubscriptions(api), notify;
+  assert.deepEqual(registrations.map(r => r.consumerId).sort(), ['review-one', 'review-two']);
+  for (const row of registrations) assert.equal(row.generation, values[TOOL_REVOCATION_EPOCHS_STORE][row.consumerId]);
+  api.runtime.getURL = path => 'chrome-extension://extension/' + path;
+  api.runtime.onMessage = {addListener(fn) { notify = fn; }, removeListener() { notify = null; }};
+  api.runtime.sendMessage = async () => ({ok: true, data: {enabled: !!registrations.length, registrations,
+    source: {url: 'https://chatgpt.com/c/review', tabId: 1, documentId: 'doc'}, expiresAt: Date.now() + 60000}});
+  const transitions = [];
+  const watch = watchDocumentSubscription({api, win: globalThis, setActive: value => transitions.push(value)});
+  try {
+    await new Promise(setImmediate);
+    for (const count of [2, 1, 0]) {
+      assert.deepEqual(watch.snapshot(), {subscriptions: count, observers: Number(count > 0), completions: 0});
+      assert.equal(watch.commandActive(), false);
+      if (!count) break;
+      const token = watch.beginRound();
+      assert.deepEqual(watch.protocols(token), []);
+      assert.deepEqual(await watch.complete(token), []);
+      await enable(tools[count - 1], false);
+      registrations = await readDocumentFactSubscriptions(api);
+      notify({protocol: 'opendesk.web-task.v1', kind: 'listening-refresh'}, {id: api.runtime.id, url: api.runtime.getURL('sw.js')});
+      await new Promise(setImmediate);
+    }
+    assert.deepEqual(transitions, [true, false]);
   } finally { watch.dispose(); }
 });
 

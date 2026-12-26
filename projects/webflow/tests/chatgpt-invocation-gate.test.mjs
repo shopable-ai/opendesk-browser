@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {canonical} from '../../../src/platform/protocol.js';
+import {assertReviewableDraft} from '../trusted/script-bindings.js';
 import {CHATGPT_TASK_PROFILE,WEB_TASK_PROTOCOL} from '../../../src/page-events/web-task-contract.js';
 import {createWebTaskIngress} from '../../../src/page-events/web-task-ingress.js';
 import {SIDEBAR_TOOL_STORE} from '../../../src/ui/sidebar-tools/package.js';
@@ -18,18 +19,19 @@ const installation={version,manifestHash,contentHash:program.sourceHash,scriptId
   revision:program.revision,installationId:'fixture-installation',generation:1};
 const witness=n=>({accountScope:'account-001',officialUserMessageId:'official-user-'+n,
   officialAssistantMessageId:'official-answer-'+n});
-function fixture(t,idbStorage=createTaskAcceptanceStorage()){
-  t.after(()=>idbStorage.close());
+function fixture(t,idbStorage=createTaskAcceptanceStorage(),{audience,clock,final,withOwners}={}){
+  t.after(()=>idbStorage?.close());
   const values={};
   const storage={get:async key=>({[key]:structuredClone(values[key])}),
     set:async patch=>Object.assign(values,structuredClone(patch))};
   let observed,ledger,adapter;
   function restart(invocationBudget,installEpoch){
-    ledger=createChatGPTBridgeTriggerLedger({storage,idbStorage,invocationBudget});
+    ledger=createChatGPTBridgeTriggerLedger({storage,idbStorage,invocationBudget,clock});
     adapter=createChatGPTBackgroundAdapter({ledger,captureSource:async()=>source,
-      captureApplication:async()=>Object.assign(()=>{},{installEpoch}),
+      captureApplication:async()=>Object.assign(()=>{},{installEpoch}),captureListening:async()=>()=>{},
+      captureReviewAudience:audience&& (async()=>({owners:audience,withOwners,witnessId:crypto.randomUUID(),assertCurrent(){}})),
       verifyTaskScope:async()=>({...manifest,installation}),verifyCandidate:async()=>observed,
-      verifyDraftOnceReady:async row=>{await adapter.verify(row);return ()=>{};}});
+      verifyDraftOnceReady:async row=>{await adapter.verify(row);return final??(()=>{});}});
   }
   restart();
   function admit(n,prompt='same',proof=witness(n),patch={},lease={}){
@@ -503,4 +505,276 @@ test('A10 migration interruption before commit rolls back the whole repair',asyn
   assert.equal(await h.ledger.captureMigrationEpoch(),undefined);
   assert.deepEqual(await indexes(storage),keys);
   assert.equal(await h.claim(),null);
+});
+
+const subscriber=n=>({consumerId:'script-'+n,installationId:'profile:script-'+n,generation:crypto.randomUUID(),
+  subscriptionId:'documentFact',packageHash:'a'.repeat(64)});
+test('E3 only verified 0.2.3 draft requests with explicit false/none can notify',()=>{
+  const input={message:{subscriptionEpoch:'install-epoch'},completeReply:'verified reply',
+    bound:{taskId,installation,args:{send:false},returnMode:'none'}};
+  assert.doesNotThrow(()=>assertReviewableDraft(input));
+  for(const change of [{taskId:'other'},{installation:{version:'0.2.2'}},{installation:null},
+    {args:{}},{args:{send:true}},{args:{send:0}},{returnMode:undefined},{returnMode:'manual'}]){
+    assert.throws(()=>assertReviewableDraft({...input,bound:{...input.bound,...change}}),{code:'E_WEBFLOW_V2_DENIED'});
+  }
+  for(const change of [{message:{}},{completeReply:'  '},{completeReply:undefined}])
+    assert.throws(()=>assertReviewableDraft({...input,...change}),{code:'E_WEBFLOW_V2_DENIED'});
+});
+
+test('E3 opposite registration orders select the same 16 installations and commit the same overflow',async t=>{
+  const owners=Array.from({length:17},(_,i)=>subscriber(i+1));
+  async function admit(audience){
+    const h=fixture(t,createTaskAcceptanceStorage(),{audience});
+    h.restart(undefined,crypto.randomUUID());
+    const {requestId}=await h.admit(22,'same',{...witness(22),completeReply:'complete reply'});
+    h.restart();
+    const {recipients,limited,limitDigest,limitStatus}=(await h.ledger.inspectWebTask(requestId)).reviewFact;
+    assert.equal(limited,1);
+    assert.equal(limitStatus,'LIMIT_BLOCKED');
+    assert.equal(recipients.length,16);
+    return {selected:recipients.map(({key,...owner})=>owner),limitDigest};
+  }
+  assert.deepEqual(await admit(owners),await admit([...owners].reverse()));
+});
+
+test('E3 original journal retains confirmed review and two frozen subscriptions across restart',async t=>{
+  const db=createTaskAcceptanceStorage(),h=fixture(t,db,{audience:[subscriber(1),subscriber(2)]});
+  h.restart(undefined,crypto.randomUUID());
+  const {requestId}=await h.admit(22,'same',{...witness(22),completeReply:'complete reply'});
+  const original=()=>db.transaction(['commandJournal'],'readonly',async tx=>(await tx.all('commandJournal'))
+    .find(row=>row.tag==='web-task-request'&&row.requestId===requestId));
+  const row=await original();
+  assert.ok(row.cardRevision);
+  h.restart();
+  assert.equal((await original()).reviewFact?.phase,'DISCLOSABLE');
+  assert.equal(row.reviewFact.recipients.length,2);
+  assert.equal(await h.claim(),null);
+});
+
+async function reviewFixture(t,{count=2,final,now=1700000000000,db=createTaskAcceptanceStorage()}={}){
+  const audience=Array.from({length:count},(_,i)=>subscriber(i+1)),instant={now};
+  const h=fixture(t,db,{audience,final,clock:()=>instant.now});
+  const epoch=crypto.randomUUID();
+  const restart=()=>h.restart(undefined,epoch);
+  restart();
+  const proof={...witness(23),completeReply:'complete reply'};
+  const admit=()=>h.admit(23,'  精确\n\n  内容 🌱 \n',proof);
+  const {requestId}=await admit();
+  const inspect=()=>h.ledger.inspectWebTask(requestId);
+  const row=await inspect(),ref=row.reviewFact.eventRef;
+  const restore=()=>h.ledger.restoreReviewInteraction(requestId,()=>{},row.reviewFact.proof);
+  const verify=async original=>{await h.adapter.verify(original);return ()=>{};};
+  const call=(owner,operation,payload,options={})=>h.ledger.reviewFactOperation({owner,operation,payload,
+    instance:'frame-'+owner.consumerId,verify,assertCurrent(){},...options});
+  const list=owner=>call(owner,'list',{});
+  const read=(owner,options)=>call(owner,'read',{eventRef:ref},options);
+  const ack=(owner,credential,options)=>call(owner,'ack',{eventRef:ref,credential},options);
+  const approve=async(cardRevision=row.cardRevision)=>h.ledger.approveV2DraftOnce({requestId,source,
+    jobId:row.jobId,cardRevision,candidate:row.candidate,scope:row.scope,assertCurrent(){}});
+  const slots=async()=> (await journal(db)).filter(entry=>entry.tag==='review-fact-slot');
+  return {h,db,proof,requestId,row,ref,instant,restart,admit,inspect,restore,audience,call,list,read,ack,approve,slots};
+}
+
+test('E3 one fact, two independent handler receipts and one approval, no S3 backfill or replay',async t=>{
+  const f=await reviewFixture(t),[one,two]=f.audience,third=subscriber(3);
+  const {reviewFact:fact}=f.row;
+  assert.ok(fact.t1Sequence<fact.t2Sequence&&fact.proof);
+  const counts=[0,0,0];
+  for(const [i,owner] of [one,two,third].entries()){
+    const inbox=await f.list(owner);
+    if(i===2){assert.deepEqual(inbox,{items:[]});await assert.rejects(f.read(owner));continue;}
+    assert.deepEqual(inbox,{items:[{eventRef:f.ref,state:'PENDING'}]});
+    const results=await Promise.all([f.read(owner),f.read(owner)]);
+    const delivered=results.filter(x=>x.event);
+    assert.equal(delivered.length,1);
+    assert.ok(results.some(x=>x.state==='IN_FLIGHT'));
+    for(const {event,credential} of delivered){
+      assert.deepEqual(event,{eventRef:f.ref,type:'request.reviewable',version:1,phase:'reviewable'});
+      counts[i]++;
+      await assert.rejects(f.ack(owner,crypto.randomUUID()));
+      await assert.rejects(f.ack(owner,credential,{instance:'wrong-frame'}));
+      await assert.rejects(f.ack(third,credential));
+      assert.deepEqual(await f.ack(owner,credential),{state:'ACKED'});
+      const original=await f.slots();
+      assert.deepEqual(await f.ack(owner,credential),{state:'ACKED'});
+      assert.deepEqual(await f.read(owner),{state:'ACKED'});
+      assert.deepEqual(await f.slots(),original);
+    }
+  }
+  assert.deepEqual(counts,[1,1,0]);
+  assert.equal((await f.slots()).filter(x=>x.receipt).length,2);
+  assert.equal(await f.h.claim(),null);
+  const votes=await Promise.allSettled([f.approve(),f.approve()]);
+  assert.equal(votes.filter(x=>x.status==='fulfilled').length,1);
+  const before=await f.slots();
+  await assert.rejects(f.admit(),{code:'E_BRIDGE_REPLAY'});
+  assert.deepEqual(await f.slots(),before);
+  assert.equal((await f.h.ledger.listWebTasks()).length,1);
+});
+
+test('E3 restart before first delivery requires original reply, rejects old interaction and retains frozen keys',async t=>{
+  const f=await reviewFixture(t),[one,two]=f.audience;
+  f.restart();
+  assert.equal((await f.inspect()).cardRevision,undefined);
+  f.h.setWitness({...f.proof,completeReply:'changed'});
+  assert.deepEqual(await f.list(one),{items:[]});
+  await assert.rejects(f.read(one),{code:'E_WORKFLOW_WITNESS'});
+  f.h.setWitness({...f.proof,accountScope:'another-account'});
+  await assert.rejects(f.read(one),{code:'E_BRIDGE_CONTEXT'});
+  f.h.setWitness(f.proof);
+  const original=await f.read(one);
+  assert.equal(original.event.eventRef,f.ref);
+  const fresh=await f.restore();
+  assert.ok(fresh&&fresh!==f.row.cardRevision);
+  await assert.rejects(f.approve());
+  await f.approve(fresh);
+  await assert.rejects(f.read(two));
+  assert.deepEqual(await f.ack(one,original.credential),{state:'ACKED'});
+  assert.deepEqual((await f.inspect()).reviewFact,f.row.reviewFact);
+});
+
+test('E3 in-flight waits for ACK, then loss or worker takeover wins only before a durable ACK',async t=>{
+  for(const reason of ['disconnect','restart','lost-confirmation','delayed']){
+    const f=await reviewFixture(t),[one,two]=f.audience;
+    const {credential}=await f.read(one);
+    assert.deepEqual(await f.read(one),{state:'IN_FLIGHT'});
+    const accepted=['lost-confirmation','delayed'].includes(reason);
+    if(accepted)await f.ack(one,credential);
+    if(reason==='disconnect')await f.h.ledger.disconnectReviewFacts('frame-'+one.consumerId);
+    else if(reason!=='delayed')f.restart();
+    const state=accepted?'ACKED':'UNKNOWN';
+    assert.deepEqual(await f.read(one),{state});
+    const snapshot=await f.slots();
+    for(let i=0;i<2;i++)assert.deepEqual(await f.ack(one,credential),{state});
+    assert.deepEqual(await f.slots(),snapshot);
+    assert.equal(snapshot.filter(s=>s.receipt).length,Number(accepted));
+    assert.ok((await f.read(two)).event);
+    await f.approve(await f.restore());
+  }
+});
+
+test('E3 T2 fail-closed, transaction required, old storage path never registers a fact',async t=>{
+  const f=await reviewFixture(t,{final(){throw Error('source changed');}});
+  assert.equal(f.row.cardRevision,undefined);
+  assert.equal(f.row.reviewFact.phase,'PENDING_VERIFICATION');
+  assert.equal((await f.list(f.audience[0])).items.length,0);
+  await assert.rejects(f.approve());
+  f.restart();
+  await assert.rejects(f.restore());
+  const old=fixture(t,null,{audience:[subscriber(1)]});
+  old.restart(undefined,crypto.randomUUID());
+  await assert.rejects(old.admit(24,'draft',{...witness(24),completeReply:'reply'}),{code:'E_BRIDGE_STORAGE'});
+  assert.deepEqual(await old.ledger.listWebTasks(),[]);
+});
+
+test('E3 fixed 16/17 UTF-8 order, no replacement, expiry boundary and final permission loss',async t=>{
+  for(const count of [16,17]){
+    const f=await reviewFixture(t,{count}),{recipients,limited,limitDigest}=f.row.reviewFact;
+    assert.equal(recipients.length,16);assert.equal(limited,count-16);
+    if(limited)assert.match(limitDigest,/^[0-9a-f]{64}$/u);
+    const sorted=[...f.audience].reverse().sort((a,b)=>Buffer.compare(...[a,b].map(o=>Buffer.from(JSON.stringify([
+      o.installationId,1,o.consumerId,o.subscriptionId])))));
+    assert.deepEqual(recipients.map(o=>o.consumerId),sorted.slice(0,16).map(o=>o.consumerId));
+    const [one,two,three]=sorted;
+    assert.deepEqual(await f.list({...one,generation:crypto.randomUUID()}),{items:[]});
+    assert.deepEqual(await f.list({...one,packageHash:'b'.repeat(64)}),{items:[]});
+    let checks=0;
+    await assert.rejects(f.read(one,{verify:async()=>{if(++checks===2)throw Error('revoked');return ()=>{};}}));
+    assert.deepEqual(await f.read(one),{state:'UNKNOWN'});
+    if(limited)assert.deepEqual(await f.list(sorted[16]),{items:[]});
+    f.instant.now=f.row.reviewFact.deadline-1;
+    assert.ok((await f.read(two)).event);
+    f.restart();
+    for(const delta of [0,1]){
+      f.instant.now=f.row.reviewFact.deadline+delta;
+      await assert.rejects(f.read(three));
+      assert.deepEqual(await f.list(three),{items:[]});
+    }
+    assert.equal((await f.inspect()).reviewFact.deadline,f.row.reviewFact.deadline);
+  }
+});
+
+test('E3 T1 slot failure rolls back both indexes, T2 failure keeps only the pending receipt',async t=>{
+  for(const stage of ['T1','T2','readback']){
+    const storage=createTaskAcceptanceStorage();
+    let fault,dropRead=false;
+    const db={...storage,transaction:(stores,mode,work)=>storage.transaction(stores,mode,async tx=>{
+      if(dropRead&&mode==='readonly'){
+        dropRead=false;
+        fault='readback';
+        throw Error('lost T2 readback');
+      }
+      return work({...tx,put:async(name,value,key)=>{
+        if(name==='commandJournal'&&!fault){
+          const slot=value.tag==='review-fact-slot';
+          const confirmed=value.tag==='web-task-request'&&value.reviewFact?.phase==='DISCLOSABLE';
+          if(stage==='T1'&&slot||stage==='T2'&&confirmed){
+            fault=stage;
+            throw Error('aborted '+stage);
+          }
+          if(stage==='readback'&&confirmed)dropRead=true;
+        }
+        return tx.put(name,value,key);
+      }});
+    })};
+    if(stage==='T1'){
+      await assert.rejects(reviewFixture(t,{db}),/aborted T1/);
+      assert.deepEqual((await journal(db)).filter(entry=>['web-task-request','web-task-turn','web-task-candidate',
+        'review-fact-slot'].includes(entry.tag)),[]);
+      continue;
+    }
+    const f=await reviewFixture(t,{db}),[one]=f.audience;
+    assert.equal(fault,stage);
+    assert.equal(f.row.cardRevision,undefined);
+    assert.equal((await f.slots()).length,2);
+    assert.deepEqual(await f.list(one),{items:[]});
+    await assert.rejects(f.read(one));
+    await assert.rejects(f.approve());
+    assert.equal(await f.h.claim(),null);
+    f.restart();
+    if(stage==='T2'){
+      assert.equal(f.row.reviewFact.phase,'PENDING_VERIFICATION');
+      await assert.rejects(f.restore());
+      assert.deepEqual(await f.list(one),{items:[]});
+    }else{
+      await assert.rejects(f.h.ledger.restoreReviewInteraction(f.requestId,()=>{},'foreign-proof'));
+      assert.ok(await f.restore());
+      assert.deepEqual((await f.read(one)).event.eventRef,f.ref);
+    }
+  }
+});
+
+test('E3 definitive T2 denial is durable and an unknown check never invents a new verification',async t=>{
+  const reason='E_BRIDGE_CONTEXT';
+  const f=await reviewFixture(t,{final(){throw Object.assign(Error('account changed'),{code:reason});}});
+  assert.equal(f.row.reviewFact.phase,'BLOCKED');
+  assert.equal(f.row.reviewFact.reason,reason);
+  f.restart();
+  await assert.rejects(f.restore());
+  assert.deepEqual(await f.h.ledger.reviewFactDiagnostics(f.requestId),{reason,phase:'BLOCKED',limited:0,
+    deliveries:f.row.reviewFact.recipients.map(({key})=>({key,state:'BLOCKED'}))});
+  await assert.rejects(f.admit(),{code:'E_BRIDGE_REPLAY'});
+  for(const owner of f.audience)assert.deepEqual(await f.list(owner),{items:[]});
+  assert.equal(await f.h.claim(),null);
+});
+
+test('E3 a revocation between the two catalog snapshots only closes the former owner’s key',async t=>{
+  const db=createTaskAcceptanceStorage(),audience=[subscriber(1),subscriber(2)];
+  let pass=0;
+  const h=fixture(t,db,{audience,withOwners:work=>work(++pass===1?audience:[audience[0],subscriber(3)])});
+  h.restart(undefined,crypto.randomUUID());
+  const {requestId}=await h.admit(28,'same',{...witness(28),completeReply:'complete reply'});
+  const row=await h.ledger.inspectWebTask(requestId),snapshot=row.reviewFact.recipients;
+  assert.equal(pass,2);
+  assert.ok(row.cardRevision);
+  assert.deepEqual(snapshot.map(r=>r.consumerId),audience.map(r=>r.consumerId));
+  const receipt=await h.ledger.reviewFactDiagnostics(requestId);
+  assert.deepEqual(receipt.deliveries.map(r=>r.state),['PENDING','BLOCKED']);
+  const inbox=owner=>h.ledger.reviewFactOperation({owner,operation:'list',payload:{},instance:'frame',
+    verify:async()=>()=>{},assertCurrent(){}});
+  assert.deepEqual(await inbox(audience[1]),{items:[]});
+  assert.equal((await inbox(audience[0])).items[0].eventRef,row.reviewFact.eventRef);
+  await h.ledger.approveV2DraftOnce({source,requestId,jobId:row.jobId,scope:row.scope,candidate:row.candidate,
+    cardRevision:row.cardRevision,assertCurrent(){}});
+  assert.deepEqual(await inbox(audience[0]),{items:[]});
 });

@@ -21,6 +21,8 @@ function sdk(){
   const store=new Map(),calls=[],pins=REVIEWED_SEARCH_TASK_PINS.map(p=>({...p,installationId:'install-'+p.taskId,generation:1}));
   const etag=key=>createHash('sha256').update(JSON.stringify(store.get(key)??null)).digest('hex');
   const api={store,calls,pins,page:{status:'available',url:'https://www.baidu.com/'},read:async id=>({clientRequestId:id,state:'unknown',semantic:'UNKNOWN'}),
+    list:()=>({scope:{state:'active'},tasks:api.pins.map(task=>({task,manifest:manifests.get(task.taskId),
+      enabled:true,delegated:true,sitePermissionsGranted:true}))}),
     configure:()=>({opened:true}),stop:async id=>({clientRequestId:id,state:'stopping'}),
     async request(name,args){
       calls.push({name,args:structuredClone(args),inClick:api.inClick===true});
@@ -35,7 +37,7 @@ function sdk(){
         store.set(args.key,structuredClone(args.value));await api.afterSet?.(args);return {};
       }
       if(name==='currentPage.info')return api.pageRead?api.pageRead():{...api.page};
-      if(name==='tasks.list')return {scope:{state:'active'},tasks:api.pins.map(p=>({task:p,manifest:manifests.get(p.taskId),enabled:true,delegated:true,sitePermissionsGranted:true}))};
+      if(name==='tasks.list')return api.list();
       if(name==='tasks.read')return args.taskId?
         (api.taskRead?api.taskRead(args.taskId):{task:api.pins.find(p=>p.taskId===args.taskId),manifest:manifests.get(args.taskId),runtimeCurrent:true}):api.read(args.clientRequestId);
       if(name==='tasks.configure')return api.configure(args);
@@ -278,14 +280,55 @@ const complete=(id,retirementState='released')=>({clientRequestId:id,runId:'run-
   state:'completed',retirementState,value:{status:'success',results:[{title:'真实 SDK 回包内容',url:'https://example.com/'}],count:1},
   result:{tag:'controller-result',runId:'run-original',resultId:'result-original',state:'completed',outcome:{ok:true}}});
 
+const metrics=f=>[...f.document.querySelectorAll('.wf-metrics>span')].map(n=>n.textContent);
 test('overview shows normal state and verified counts without development actions',async t=>{
   const host=sdk(),f=await mount(t,host);
   assert.match(f.text(),/当前没有待处理异常/);
-  assert.match(f.text(),/动态可发现任务共 2 个/);
-  assert.deepEqual([...f.document.querySelectorAll('.wf-metrics>span')].map(n=>n.textContent),
-    ['已安装 2','可运行 2','需检查 0']);
+  assert.doesNotMatch(f.text(),/动态可发现|委派范围/);
+  assert.deepEqual(metrics(f),['已安装 2','可手动运行 2','需检查 0']);
   assert.doesNotMatch(f.text(),/Markdown 两任务|自动执行接线|打开 MD 任务队列/);
   assert.equal(host.calls.some(c=>c.name==='storage.set'),false);
+});
+
+test('listed installations without manual delegation do not imply anything about listening or automatic runs',async t=>{
+  const host=sdk(),listed=host.list();
+  listed.scope.state='missing';
+  for(const row of listed.tasks)row.delegated=false;
+  host.list=()=>listed;
+  const f=await mount(t,host);
+  assert.deepEqual(metrics(f),['已安装 2','可手动运行 0','需检查 0']);
+  assert.match(f.text(),/监听/);
+  assert.doesNotMatch(f.text(),/动态可发现|委派范围|missing|监听中|自动触发已[开关]/);
+  await f.click('脚本');
+  assert.match(taskCard(f).textContent,/手动未授权/);
+  assert.equal(f.find('运行',taskCard(f)).disabled,true);
+  await f.click(manifests.get(host.pins[0].taskId).title,taskCard(f));
+  assert.doesNotMatch(f.text(),/动态委派|Lock B/);
+  assert.equal(host.calls.some(c=>['tasks.read','tasks.configure','storage.set'].includes(c.name)),false);
+  listed.tasks[0].enabled=false;
+  listed.tasks[1].delegated=true;
+  listed.scope.state='active';
+  await f.refreshScripts();await f.click('概览');
+  assert.deepEqual(metrics(f),['已安装 2','可手动运行 1','需检查 1']);
+});
+
+test('an empty installed list is distinct from unavailable or incomplete installation evidence',async t=>{
+  const host=sdk(),list=host.list;
+  host.list=()=>({tasks:[]});
+  const f=await mount(t,host);
+  assert.deepEqual(metrics(f),['已安装 0','可手动运行 0','需检查 0']);
+  for(const read of [()=>{throw problem('E_PERMISSION');},()=>({scope:{state:'missing'}}),
+    ()=>({tasks:[{task:REVIEWED_SEARCH_TASK_PINS[0],delegated:false}]})]){
+    host.list=read;
+    await f.click('脚本');await f.refreshScripts();await f.click('概览');
+    assert.equal(metrics(f)[0],'已安装 待核对');
+    assert.doesNotMatch(f.text(),/当前没有待处理异常/);
+  }
+  host.list=list;
+  await f.click('脚本');await f.refreshScripts();await f.click('概览');
+  assert.equal(metrics(f)[0],'已安装 2');
+  assert.match(f.text(),/当前没有待处理异常/);
+  assert.doesNotMatch(f.text(),/读取.*列表失败/);
 });
 
 test('overview clears the review reminder after the original request is released without losing its details',async t=>{
@@ -329,8 +372,7 @@ test('overview separates missing and installed runtime failures and links to scr
   };
   const f=await mount(t,host);
   assert.match(f.text(),/有 2 个脚本需要检查/);
-  assert.deepEqual([...f.document.querySelectorAll('.wf-metrics>span')].map(n=>n.textContent),
-    ['已安装 1','可运行 0','需检查 2']);
+  assert.deepEqual(metrics(f),['已安装 1','可手动运行 0','需检查 2']);
   await f.click('查看脚本');
   assert.equal(f.document.querySelector('main').getAttribute('aria-label'),'脚本');
   assert.match(f.text(),/尚未安装/);assert.match(f.text(),/待重新验证/);
@@ -344,8 +386,7 @@ test('unreadable installation is not reported as zero installed or as the fixed 
       throw problem('E_PERMISSION');
     };
     const f=await mount(t,host);
-    assert.deepEqual([...f.document.querySelectorAll('.wf-metrics>span')].map(n=>n.textContent),
-      ['已安装 待核对','可运行 '+(mixed?1:0),'需检查 '+(mixed?1:2)]);
+    assert.deepEqual(metrics(f),['已安装 待核对','可手动运行 '+(mixed?1:0),'需检查 '+(mixed?1:2)]);
     await f.close();
   }
 });
@@ -657,6 +698,36 @@ test('compact overview retains three tabs, on-demand help and no duplicate navig
   assert.equal(starts(host).length,0);
   assert.equal(host.store.has('webflow.pending.v1'),false);
   assert.deepEqual([...new Set(host.calls.map(c=>c.name))].sort(),['currentPage.info','storage.get','tasks.list','tasks.read']);
+});
+
+test('empty manual history points to the existing automatic results in Records without inventing activity',async t=>{
+  const f=await mount(t);
+  for(const page of ['概览','记录']){
+    await f.click(page);
+    assert.match(f.text(),/暂无手动运行.*自动执行.*记录.*查看原请求与结果/);
+    assert.doesNotMatch(f.text(),/共享运行引用来自宿主|恢复定位信息|业务成功证明|当前任务/);
+    assert.equal(f.document.querySelectorAll('.wf-record-row').length,0);
+    assert.equal([...f.document.querySelectorAll('button')].some(b=>b.textContent==='查看原请求与结果'),false);
+  }
+});
+
+test('scripts stay compact and help explains manual authorization, automatic drafts and version-specific delivery',async t=>{
+  const f=await mount(t);
+  await f.click('脚本');
+  assert.equal(f.document.querySelectorAll('.wf-dependency-card').length,0);
+  assert.doesNotMatch(f.text(),/工作流协调依赖|动态能力声明|OneShotRequestPermit|8192 UTF-8|可信任务目录负责/);
+  await f.click('帮助');
+  assert.match(f.text(),/手动运行.*授权/);
+  assert.match(f.text(),/消息监听.*拟稿口令/);
+  assert.match(f.text(),/Web Flow 只拟稿，不发送，不回填。/);
+  assert.match(f.text(),/0\.2\.4[^。]*仅拟稿[^。]*不发送[^。]*不回填/);
+  assert.match(f.text(),/0\.2\.3[^。]*不回填/);
+  assert.match(f.text(),/仅批准本次 B 拟稿/);
+  assert.match(f.text(),/查看原请求与结果/);
+  assert.match(f.text(),/8192 UTF-8/);
+  assert.doesNotMatch(f.text(),/真实结果单次回原聊天|首次使用会安装两个|固定兼容版本/);
+  await f.click('返回');
+  assert.equal(f.document.querySelectorAll('.wf-task-row').length,2);
 });
 
 test('compact filter and icon actions preserve real task scope and favorites',async t=>{

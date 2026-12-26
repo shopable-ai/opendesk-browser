@@ -24,11 +24,13 @@ export function hasProxyConflict(status: RuntimeStatus & { state?: string }) {
     status.control === 'not_controllable';
 }
 
+function hasSystemRoute(status: RuntimeStatus & { state?: string }) {
+  return (status.state === undefined || status.state === 'disabled') && !status.stopFinalizationPending &&
+    !status.applied && !status.managedIntent && !status.proxyError && confirmedRouteMode(status) === 'system';
+}
+
 function followsSystem(status: RuntimeStatus) {
-  return !status.managedIntent && status.desired.mode === 'system' &&
-    status.browserMode === 'system' && status.control === 'controllable_by_this_extension' &&
-    status.canStop === false && !status.pendingChanges && !status.proxyError && !status.statusErrorCode &&
-    !status.outcomeUnknown && status.permission !== false;
+  return status.desired.mode === 'system' && !status.pendingChanges && hasSystemRoute(status);
 }
 
 export function confirmedRouteMode(status: RuntimeStatus): RouteMode | undefined {
@@ -83,11 +85,10 @@ export function statusLabelKey(status: RuntimeStatus): TranslationKey {
     return 'proxyControlStillHeld';
   if (hasProxyConflict(status)) return 'proxyControlConflict';
   if (needsProxyRelease(status)) return 'apRouteRecoveryNeeded';
-  if (status.outcomeUnknown || status.control === 'unknown') return 'apProxyStatusUnavailable';
+  if (status.outcomeUnknown || status.control === 'unknown' || status.permission === false) return 'apProxyStatusUnavailable';
   if (status.proxyError) return 'proxyOperationFailedShort';
   if (status.managedIntent && status.pendingChanges) return 'proxyPendingShort';
-  if (!status.managedIntent && status.desired.mode === 'system' && status.browserMode === 'system' &&
-      status.control === 'controllable_by_this_extension' && !status.outcomeUnknown) return 'apFollowingSystem';
+  if (followsSystem(status)) return 'apFollowingSystem';
   if (status.applied) return 'appliedToChrome';
   return status.managedIntent ? 'proxyPendingShort' : 'browserProxyNotManaged';
 }
@@ -123,9 +124,7 @@ const controlName: Record<RuntimeStatus['control'], string> = {
   const releaseVerified = finalizingStop && !unverified && status.permission !== false &&
     status.control === 'controllable_by_this_extension' && status.canStop === false;
   const defaultLabelKey = quiet && status.applied && tone==='ok' && !status.outcomeUnknown && !status.statusErrorCode
-    ? 'connectionApplied' : idle && labelOverride ? labelOverride
-    : quiet && profiles && followsSystem(status) && !status.proxyError ? 'apFollowingSystem'
-    : statusLabelKey(status);
+    ? 'connectionApplied' : idle && labelOverride ? labelOverride : statusLabelKey(status);
   const labelKey = releaseVerified ? 'connectionStopReleased'
     : finalizingStop && defaultLabelKey === 'proxyPendingShort' ? 'connectionStopFinalizationPending' : defaultLabelKey;
   function routeName(route: RouteSelection) {
@@ -165,6 +164,8 @@ const controlName: Record<RuntimeStatus['control'], string> = {
       {finalizingStop && labelKey !== 'connectionStopFinalizationPending' && <p>{t('connectionStopFinalizationPending')}</p>}
       {!finalizingStop && pendingRoute && !pendingHeading && <p className="quickSelection">{pendingRoute}</p>}
     </div>}
+    {(labelKey === 'apFollowingSystem' || (profiles && selection.mode !== 'system' && hasSystemRoute(status))) &&
+      <p className="hint">{t('apSystemRoutingHint')}</p>}
     {quiet && profiles ? <>
       {conflict && <p className="notice error">{status.control === 'not_controllable' ||
         status.control === 'controlled_by_other_extensions' ? controlName[status.control] : t('apProxyControlHeld')}</p>}

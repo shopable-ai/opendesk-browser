@@ -377,6 +377,68 @@ test('reopened route is verified from SDK, preserves pending selection, and syst
  }finally{env.dispose();}
 });
 
+test('recovery releases only the displayed route, then clears only saved routing data under the release guard',async()=>{
+ const initial={...config(),headerActions:['settings']};
+ const f=fixture(initial),env=f.open();
+ try{
+  const active=(await env.request({type:'APPLY'})).state;
+  const clear=ifMatch=>env.request({type:'CLEAR_PROXY_CONFIG',ifMatch});
+  assert.equal((await clear(active.configEtag)).errorCode,'E_CONTROL_HELD');
+  assert.equal(f.calls.some(([name])=>name==='disable'),false);
+  const restore=await env.request({type:'SWITCH_ROUTE',selection:{mode:'system'},
+   ifMatch:active.configEtag,ifRoute:active.runtime.routeVersion});
+  assert.equal(restore.ok,true);
+  assert.deepEqual(f.stored(),{...initial,selection:{mode:'system'}});
+  assert.equal((await clear(active.configEtag)).errorCode,'E_CONFLICT');
+  const result=await clear(restore.state.configEtag);
+  assert.equal(result.ok,true,JSON.stringify(result));
+  const saved=f.stored();
+  assert.deepEqual(saved.selection,{mode:'system'});
+  assert.equal(saved.managed,false);
+  assert.deepEqual(saved.headerActions,['settings']);
+  assert.deepEqual(saved.sources.map(source=>source.id),['manual']);
+  for(const key of ['profiles','endpoints','rules'])assert.deepEqual(saved[key],[]);
+  assert.equal(f.calls.filter(([name])=>name==='storage.set').at(-1)[1].ifProxyReleased,true);
+  assert.deepEqual(f.calls.filter(([name])=>name==='disable'||name==='enable').map(([name])=>name),['enable','disable']);
+ }finally{env.dispose();}
+});
+
+test('clear refuses changed, unconfirmed and foreign routes, including a route re-enabled before the write',async()=>{
+ for(const observation of [{control:'controlled_by_other_extensions',state:'conflict'},
+  {control:'unknown'},{browserMode:'fixed_servers'},{permission:null},{permission:false},
+  {canStop:true},{state:'unavailable'}, {race:true}]){
+  const f=fixture(),env=f.open();
+  try{
+   const {configEtag}= (await env.request({type:'GET_STATE'})).state;
+   const sdk=f.sdk.browser.proxy.managed;
+   sdk.getStatus=async()=>{
+    if(observation.race)await sdk.requestEnable({config:{mode:'direct'}});
+    return {...disabled,browserMode:'system',...observation};
+   };
+   const result=await env.request({type:'CLEAR_PROXY_CONFIG',ifMatch:configEtag});
+   assert.equal(result.ok,false,JSON.stringify(observation));
+   assert.deepEqual(f.stored(),config());
+   assert.equal(f.calls.filter(([name])=>name==='disable').length,0);
+   assert.equal(f.calls.filter(([name])=>name==='storage.set').length,observation.race?1:0);
+  }finally{env.dispose();}
+ }
+});
+
+test('after interruption between release and config save, recovery only finalizes the stale intent',async()=>{
+ const f=fixture({...config(),managed:true}),env=f.open();
+ try{
+  const {configEtag}= (await env.request({type:'GET_STATE'})).state;
+  assert.equal((await env.request({type:'CLEAR_PROXY_CONFIG',ifMatch:configEtag})).ok,false);
+  const result=await env.request({type:'SWITCH_ROUTE',selection:{mode:'system'},ifMatch:configEtag,ifRoute:null});
+  assert.equal(result.ok,true);
+  assert.equal(f.stored().managed,false);
+  assert.equal(f.stored().selection.mode,'system');
+  assert.deepEqual(f.stored().rules,config().rules);
+  assert.equal(f.calls.some(([name])=>name==='enable'||name==='disable'),false);
+  assert.equal((await env.request({type:'CLEAR_PROXY_CONFIG'})).errorCode,'E_CONFLICT');
+ }finally{env.dispose();}
+});
+
 test('switching an owned route passes the exact prior route and ETag without STOP',async()=>{
  const f=fixture(),env=f.open();
  try{

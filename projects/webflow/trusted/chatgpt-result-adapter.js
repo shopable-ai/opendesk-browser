@@ -10,7 +10,7 @@ import {formatChatGPTCreateDelivery}
 import {digestUtf8} from '../../../src/platform/protocol.js';
 
 const TASK_ID='chatgpt.conversation.create';
-const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2','0.2.3']);
+const VERSIONS=Object.freeze(['0.2.0','0.2.1','0.2.2','0.2.3','0.2.4']);
 const ORIGIN='https://chatgpt.com';
 const ROOT=ORIGIN+'/';
 
@@ -127,7 +127,7 @@ export function reviewedTaskReturnModes(manifest,installation){
       return ['none','draft','send'];
     return ['none'];
   }
-  if(['0.1.0','0.2.3','0.3.0'].includes(version))return ['none'];
+  if(['0.1.0','0.2.3','0.2.4','0.3.0'].includes(version))return ['none'];
   return null;
 }
 

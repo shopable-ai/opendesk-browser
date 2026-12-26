@@ -91,6 +91,19 @@ function paintLanguage(){
 function showStatus(key='',values={},state=''){
  statusKey=key;statusValues=values;statusState=state;paintStatus();
 }
+function recoveryMessage(code){
+ switch(code){
+  case 'E_APP_PAGE_OWNER':case 'E_PAGE_INSTALLATION':return 'installationRepair';
+  case 'E_PERMISSION':case 'E_SITE_GRANT_REQUIRED':case 'E_APP_PAGE_SITE_RECHECK':return 'siteRestricted';
+  case 'E_UNSUPPORTED_SCHEME':case 'E_INCOGNITO':return 'unsupportedPage';
+  case 'E_APP_PAGE_RELOAD_REQUIRED':return 'pageReloadRequired';
+  case 'E_APP_PAGE_ACTIVATION_REQUIRED':return 'activationRequired';
+  case 'E_USER_SCRIPTS_UNAVAILABLE':return 'scriptsUnavailable';
+  case 'E_TOOL_DISABLED':return 'toolDisabled';
+  case 'E_EFFECT_UNKNOWN':case 'E_OUTCOME_UNKNOWN':case 'E_TOOL_TIMEOUT':return 'requestUnknown';
+  default:return '';
+ }
+}
 function render(){
  paintAi();
  const {items,sources,activeId,adapter}=data;
@@ -138,7 +151,14 @@ function render(){
      if(closed||generation!==pageGeneration)return;
      if(!result?.ok)throw Error(t('navigateChanged'));
      data.activeId=item.id;render();
-    }catch(e){if(!closed&&generation===pageGeneration)showStatus('navigateChanged',{},'error');}
+    }catch(e){
+     if(closed||generation!==pageGeneration)return;
+     const recovery=recoveryMessage(e?.code);
+     if(recovery){
+      clearTimeout(timer);timer=0;recoveryBlocked=true;stale=true;render();
+     }
+     showStatus(recovery||'navigateChanged',{},'error');
+    }
    });li.append(button);fragment.append(li);
   });list.replaceChildren(fragment);lastKey=key;
  }
@@ -189,12 +209,8 @@ async function refresh(){
    stale=hasSnapshot&&data.items.length>0;
    render();
    const detail=String(e?.message||t('readFail')).slice(0,150);
-   const installationBlocked=e?.code==='E_APP_PAGE_OWNER'||e?.code==='E_PAGE_INSTALLATION';
-   const siteRestricted=e?.code==='E_PERMISSION'||e?.code==='E_SITE_GRANT_REQUIRED';
-   const pageReloadRequired=e?.code==='E_APP_PAGE_RELOAD_REQUIRED'||
-    (e?.code==='E_APP_PAGE_NOT_READY'&&failures>3);
-   const activationRequired=e?.code==='E_APP_PAGE_ACTIVATION_REQUIRED'||e?.code==='E_USER_SCRIPTS_UNAVAILABLE';
-   recoveryBlocked=installationBlocked||siteRestricted||pageReloadRequired||activationRequired;
+   const recovery=e?.code==='E_APP_PAGE_NOT_READY'&&failures>3?'pageReloadRequired':recoveryMessage(e?.code);
+   recoveryBlocked=Boolean(recovery);
    // A reload can briefly have no live document/handler or no usable snapshot.
    // Retry only this read, with a bounded loading phase; stale links stay disabled.
    // Current Page Target reports navigation/loading as E_DOCUMENT_UNRESOLVED.
@@ -204,8 +220,7 @@ async function refresh(){
    waitingForPage=e?.code==='E_DOCUMENT_UNRESOLVED'?Date.now()-readinessSince<10000:
     failures<=3&&['E_TOC_SNAPSHOT','E_TARGET','E_DOCUMENT_STALE',
      'E_PAGE_AUTHORIZATION','E_APP_PAGE_NOT_READY'].includes(e?.code);
-   showStatus(siteRestricted?'siteRestricted':installationBlocked?'installationRepair':pageReloadRequired?'pageReloadRequired':
-    activationRequired?'activationRequired':waitingForPage?'loading':stale?'stale':'retry',
+   showStatus(recovery||(waitingForPage?'loading':stale?'stale':'retry'),
     {detail},waitingForPage?'loading':'error');
   }
  }finally{

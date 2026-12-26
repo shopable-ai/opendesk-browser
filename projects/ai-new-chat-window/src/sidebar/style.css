@@ -5,3 +5,4 @@
 .new-chat-guide dt { font-weight: 600; }
 .new-chat-guide dd { margin: 3px 0 12px; }
 .new-chat-help { border-block-start: 1px solid currentColor; padding-block-start: 12px; }
+.new-chat-help button { min-height: 34px; padding: 4px 12px; font: inherit; }

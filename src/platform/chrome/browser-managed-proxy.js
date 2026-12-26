@@ -1,6 +1,9 @@
 // Browser-wide, audited Managed Proxy Driver. No AI site, membership, Provider,
 // license or product knowledge belongs here. Never expose raw ProxyConfig/PAC.
 import {writeVerifiedLocalValue,sameStorageValue} from '../../ui/sidebar-tools/storage-state.js';
+import {SIDEBAR_TOOL_STORE,validateSidebarToolPackage,sidebarToolPackageHash} from '../../ui/sidebar-tools/package.js';
+import {SIDEBAR_TOOL_ENABLE_STORE,TOOL_REVOCATION_EPOCHS_STORE,TOOL_CLEANUP_STORE,
+  requireToolEnableRecords,requireToolRevocationEpochs,requirePendingToolCleanups} from '../../ui/sidebar-tools/lifecycle.js';
 import {normalizeManagedProxyConfig} from './browser-managed-proxy-config.js';
 import {MANAGED_PROXY_DEVELOPMENT_ENABLED,isFixedDevelopmentManagedProxyConfig,
   getDevelopmentManagedProxyProfile} from './browser-managed-proxy-profiles.js';
@@ -60,6 +63,7 @@ function parseState(raw){
   if(raw===undefined)return null;
   const replacing=plain(raw)&&Object.hasOwn(raw,'previousConfig');
   if(!exact(raw,['schema','phase','owner','config',...(replacing?['previousConfig']:[])])||raw.schema!==1||
+     !exact(raw.owner,['toolId','packageHash','installEpoch'])||
      !(replacing?['applying','stopping']:['applying','enabled','stopping','released']).includes(raw.phase))
     throw fail('E_PROXY_STATE','Managed Proxy journal is damaged; native settings have not been changed');
   ownerOf({...raw.owner,epoch:raw.owner?.installEpoch});
@@ -142,34 +146,28 @@ async function releaseLocked(api,record){
     throw fail('E_PROXY_STATE','Only an explicitly persisted STOP may release Chrome proxy settings');
   const before=await chromeState(api),level=levelOf(before);
   const {previousConfig,...released}=record;
-  if(level==='controllable_by_this_extension'){
-    await persist(api,record,{...released,phase:'released'});
-    await api.alarms?.clear?.(MANAGED_PROXY_ALARM);
-    return;
+  if(level!=='controllable_by_this_extension'){
+    if(level!=='controlled_by_this_extension'||!(matchesSettings(before.value,record)||
+        previousConfig&&matchesSettings(before.value,{...record,config:previousConfig})))
+      throw fail('E_PROXY_OWNERSHIP','Chrome proxy belongs to another owner or is not verifiable; STOP remains pending');
+    // A lost native acknowledgement is settled only after independent readback.
+    try{await api.proxy.settings.clear({scope:'regular'});}catch{}
+    let after;
+    try{after=await chromeState(api);}catch{
+      throw fail('E_OUTCOME_UNKNOWN','Chrome STOP acknowledgement/readback is unknown; no retry was assumed');
+    }
+    if(levelOf(after)!=='controllable_by_this_extension')
+      throw fail('E_OUTCOME_UNKNOWN','Chrome has not confirmed exclusive proxy release');
   }
-  if(level!=='controlled_by_this_extension'||!(matchesSettings(before.value,record)||
-      previousConfig&&matchesSettings(before.value,{...record,config:previousConfig})))
-    throw fail('E_PROXY_OWNERSHIP','Chrome proxy belongs to another owner or is not verifiable; STOP remains pending');
-  // Ownership = actual exact, approved, package-bound PAC, not levelOfControl alone.
-  let error=null;
-  try{await api.proxy.settings.clear({scope:'regular'});}catch(cause){error=cause;}
-  let after;
-  try{after=await chromeState(api);}catch{
-    throw fail('E_OUTCOME_UNKNOWN','Chrome STOP acknowledgement/readback is unknown; no retry was assumed');
-  }
-  if(levelOf(after)!=='controllable_by_this_extension')
-    throw fail('E_OUTCOME_UNKNOWN','Chrome has not confirmed exclusive proxy release');
   await persist(api,record,{...released,phase:'released'});
-  await api.alarms?.clear?.(MANAGED_PROXY_ALARM);
-  // A lost native acknowledgement is settled only after independent readback.
-  void error;
+  try{await api.alarms?.clear?.(MANAGED_PROXY_ALARM);}catch{/* Released is durable. */}
 }
 async function stopLocked(api,record){
   if(record.phase==='released')return;
   const stopping=record.phase==='stopping'?record:
     await persist(api,record,{...record,phase:'stopping'});
-  // Persist wake hint after STOP intent. Missing alarm does not erase STOP.
-  await api.alarms?.create?.(MANAGED_PROXY_ALARM,{periodInMinutes:1});
+  // Request the wake hint before release, but never wait on its acknowledgement.
+  try{api.alarms?.create?.(MANAGED_PROXY_ALARM,{periodInMinutes:1})?.catch(()=>{});}catch{}
   await releaseLocked(api,stopping);
 }
 async function getState(api,owner){
@@ -288,25 +286,56 @@ export function createBrowserManagedProxy({api=globalThis.chrome,
     }
   });
 }
+// A tool ID selects the lock, never the installation to revoke. An interrupted
+// uninstall can leave the original package in the catalog with its epoch retired.
+async function matchesLifecycle(api,owner,operation){
+  const {toolId,packageHash,installEpoch}=owner;
+  const saved=await api.storage.local.get([TOOL_REVOCATION_EPOCHS_STORE,SIDEBAR_TOOL_ENABLE_STORE,TOOL_CLEANUP_STORE]);
+  const epoch=requireToolRevocationEpochs(saved[TOOL_REVOCATION_EPOCHS_STORE])[toolId]??null;
+  const disabled=requireToolEnableRecords(saved[SIDEBAR_TOOL_ENABLE_STORE])[toolId]===false;
+  const pending=requirePendingToolCleanups(saved[TOOL_CLEANUP_STORE])[toolId];
+  const receipt=pending?.removedInstallation;
+  const retired=Boolean(receipt&&receipt.version===pending.version&&receipt.sha256===packageHash&&
+    receipt.installEpoch===installEpoch&&receipt.uninstallEpoch===epoch&&epoch!==installEpoch);
+  if(operation==='recover'&&!disabled&&!retired)return false;
+
+  const rows=(await api.storage.local.get(SIDEBAR_TOOL_STORE))[SIDEBAR_TOOL_STORE];
+  if(rows===undefined)return false;
+  if(!Array.isArray(rows))throw fail('E_STORAGE_CORRUPT','Invalid installed tool registry');
+  const tools=rows.map(row=>validateSidebarToolPackage(row));
+  if(new Set(tools.map(tool=>tool.id)).size!==tools.length)
+    throw fail('E_STORAGE_CORRUPT','Duplicate installed tool identity');
+  const tool=tools.find(row=>row.id===toolId);
+  if(!tool)return operation!=='installed'&&retired;
+  if(operation==='cleanup'||!tool.capabilities.includes('browser.proxy.managed')||
+     await sidebarToolPackageHash(tool)!==packageHash)return false;
+  if(operation==='installed')return epoch===installEpoch;
+  return (disabled&&epoch===installEpoch)||(retired&&tool.version===receipt.version);
+}
 // Installation disable/uninstall holds its own tool + catalog lock FIRST.
 // This function acquires only the shared historical global proxy lock.
 export async function stopManagedProxyForTool(api,toolId,{
-  lockManager=globalThis.navigator?.locks,removeVerifiedKey=null
+  lockManager=globalThis.navigator?.locks,removeVerifiedKey=null,beforeRevocation=false
 }={}){
   // Called under the already held tool + catalog locks: no new ENABLE from
   // this tool may start across this read-only preflight. A tool that never
   // owned Chrome proxy must not need a second global lock just to uninstall.
   // Re-read under the shared historical lock before ANY native clear.
   const hint=await storageState(api);
-  if(!hint||hint.owner.toolId!==toolId)return false;
+  if(!hint||hint.owner.toolId!==toolId||hint.phase==='released'&&!removeVerifiedKey)return false;
   return mutex(lockManager,async()=>{
     const state=await storageState(api);
     if(!state||state.owner.toolId!==toolId)return false;
+    const operation=removeVerifiedKey&&!beforeRevocation?'cleanup':'installed';
+    if(!sameOwner(hint.owner,state.owner)||!await matchesLifecycle(api,state.owner,operation)){
+      if(state.phase==='released')return false;
+      throw fail('E_PROXY_OWNERSHIP','Cannot STOP another installation proxy');
+    }
     await stopLocked(api,state);
     if(typeof removeVerifiedKey==='function'){
       const released=await storageState(api);
-      if(released?.phase!=='released')
-        throw fail('E_PROXY_OWNERSHIP','Pending proxy cannot be forgotten on uninstall');
+      if(released?.phase!=='released'||!sameOwner(released.owner,state.owner))
+        throw fail('E_PROXY_OWNERSHIP','Pending proxy cannot be forgotten');
       await removeVerifiedKey(api,MANAGED_PROXY_STORE);
     }
     return true;
@@ -315,15 +344,16 @@ export async function stopManagedProxyForTool(api,toolId,{
 export async function reconcileManagedProxy(api=globalThis.chrome,{
   lockManager=globalThis.navigator?.locks
 }={}){
-  return mutex(lockManager,async()=>{
-    const state=await storageState(api);
-    // A lost ENABLE acknowledgement is NOT a STOP command.
-    if(state?.phase==='stopping'){
-      await releaseLocked(api,state);
-      // An authenticated native STOP may have completed while the old
-      // journal snapshot still says "stopping". Never report stale phase.
+  const hint=await storageState(api);
+  if(!hint||hint.phase==='released')return hint?.phase??'absent';
+  if(!lockManager?.request)throw fail('E_TOOL_LOCK','Installed tool locks are unavailable');
+  return lockManager.request('opendesk.sidebar-tools:tool:'+hint.owner.toolId,()=>
+    lockManager.request('opendesk.sidebar-tools:catalog',()=>mutex(lockManager,async()=>{
+      const state=await storageState(api);
+      if(!sameOwner(state?.owner,hint.owner)||state.phase==='released')return state?.phase??'absent';
+      // A lost ENABLE acknowledgement alone never authorizes a native effect.
+      if(state.phase!=='stopping'&&!await matchesLifecycle(api,state.owner,'recover'))return state.phase;
+      await stopLocked(api,state);
       return (await storageState(api))?.phase??'absent';
-    }
-    return state?.phase??'absent';
-  });
+    })));
 }

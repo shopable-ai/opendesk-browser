@@ -12,6 +12,10 @@ export type DiagnosticRequest = {
  resultCheckedAt?: number; code?: string; blockedAt?: number; runState?: string; resultState?: string; historical?: boolean;
  taskId?: string; taskVersion?: string; executionState?: string; executionCode?: string; deliveryState?: string; releaseState?: string;
  queryState?: 'unknown'; roundAlias?: string;
+ reviewFact?: {
+  phase:'PENDING_VERIFICATION'|'DISCLOSABLE'|'BLOCKED'; reason?:string; limited:number;
+  deliveries:{key:string;state:'PENDING'|'IN_FLIGHT'|'ACKED'|'UNKNOWN'|'BLOCKED'}[];
+ } | null;
 };
 export type DiagnosticSnapshot = {
  fence: string; checkedAt: number;
@@ -64,6 +68,19 @@ const receiptState = (value: unknown) => typeof value === 'string' ? token(value
 const timestamp = (value: number | undefined) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const flag = (value: boolean | undefined) => typeof value === 'boolean' ? value : undefined;
 
+const reviewReasons = new Set(['E_BRIDGE_SOURCE','E_BRIDGE_CONTEXT','E_BRIDGE_REVOKED','E_BRIDGE_REVISION','E_BRIDGE_INSTALL',
+ 'E_BRIDGE_TIMEOUT','E_BRIDGE_STORAGE','E_WEB_TASK_REVOKED','E_WEB_TASK_SOURCE','E_WEB_TASK_PERMISSION','E_WEBFLOW_V2_DENIED',
+ 'E_WEBFLOW_TARGET_BINDING','E_TASK_DISABLED','E_TASK_REMOVED','E_PERMISSION','E_VERIFICATION','E_STORAGE_CORRUPT']);
+function projectReviewFact(fact:DiagnosticRequest['reviewFact']):DiagnosticRequest['reviewFact'] {
+ if (fact===undefined) return undefined;
+ if (!fact||!['PENDING_VERIFICATION','DISCLOSABLE','BLOCKED'].includes(fact.phase)||
+  !Number.isSafeInteger(fact.limited)||fact.limited<0||!Array.isArray(fact.deliveries)) return null;
+ const deliveries=fact.deliveries.slice(0,16).filter(slot=>typeof slot?.key==='string'&&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(slot.key)&&
+  ['PENDING','IN_FLIGHT','ACKED','UNKNOWN','BLOCKED'].includes(slot.state)).map(({key,state})=>({key,state}));
+ return {phase:fact.phase,...(fact.reason&&reviewReasons.has(fact.reason)?{reason:fact.reason}:{}),limited:fact.limited,deliveries};
+}
+
 function project({checkedAt, producerEpoch, diagnosticsState, droppedCount, completeness, partial, probe, events, requests, targetUnavailable}: DiagnosticSnapshot) {
  // Keep the opaque fence and any extra Host response properties out of React state.
  return {
@@ -101,6 +118,7 @@ function project({checkedAt, producerEpoch, diagnosticsState, droppedCount, comp
    taskId: diagnosticId(row.taskId), taskVersion: diagnosticId(row.taskVersion),
    executionState: receiptState(row.executionState), executionCode: diagnosticCode(row.executionCode),
    deliveryState: receiptState(row.deliveryState), releaseState: receiptState(row.releaseState),
+   reviewFact: projectReviewFact(row.reviewFact),
   })),
  };
 }

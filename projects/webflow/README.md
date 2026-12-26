@@ -1,10 +1,12 @@
 # Web Flow
 
-**核心技术架构（首读）**：[真实业务与源码工程地图](docs/core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md) — 从一次用户任务理解业务执行链、源码函数、实际事件、数据所有权、耦合范围与测试。先读此图，再按需展开原架构/事件合同；其他应用复用[通用审计方法](../../docs/architecture/business-source-architecture-method.zh-CN.md)。该导航版不代表完整架构或产品已验收。
+**先看[网页事件与独立脚本调度流程图](docs/core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md#网页事件与独立脚本调度流程图)。** ChatGPT 新对话填写正文是验证框架的第一个业务案例。图中展示脚本如何保存和安装、网页事件如何触发调用，以及 Web Flow 如何按脚本 ID 传参和查询结果。
+
+[真实业务与源码工程地图](docs/core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md)收录执行步骤、源码入口、事件与测试。实际验收范围见[执行计划](docs/execution-plan.zh-CN.md)。其他应用可参考[通用审计方法](../../docs/architecture/business-source-architecture-method.zh-CN.md)。
 
 **本机 Codex 单向触发**：从「扩展 → Web Flow → 右上角工具设置 → 本机 Codex 设置」准备提示词，经本机精确审阅执行，在「本机连接 → 本机 Codex 任务」查看结果。见[正式脚本、授权和独立复现](docs/local-codex-oneway.zh-CN.md)。
 
-当前随 Browser 预装的[项目安装包](webflow.opendesk-tool.json)为 **1.0.0**。本次只升版，权限与固定任务绑定均未变化；1.0.0 尚未在浏览器安装验证。
+当前[项目安装包](webflow.opendesk-tool.json)为 **1.1.7**。2026-12-25 在 ego Default 经本地包审阅更新并重开，Developer 侧栏可进入「概览、脚本、记录、诊断」，Standard 保留前三页。已有安装请在「工具设置 → 关于此扩展」核对实装版本。验收时先查「我的 → 已安装任务」，再查「扩展 → Web Flow → 脚本」中的同一脚本行，展开「核对安装、绑定与参数」确认版本和触发条件。详见[脚本列表与四页复核](docs/execution-plan.zh-CN.md#脚本列表与四页复核2026-12-25)。
 
 **ego 实装与 UI 核对（2026-11-21）：** 当时的正式包 **0.3.41** 已安装；导入审阅与同源检查的 SHA-256 一致，从扩展中心重开、工具设置均读回 **0.3.41**。原先提示找不到工具的独立 app 页刷新后恢复。真实侧栏已验证三页导航、搜索、收藏持久化、筛选刷新、添加、帮助和设置，以及两个百度运行入口、表单与 JSON 同步和草稿保留。已安装 app 在 320/360/400px 下无横向溢出，360px 三页与批准预览已并排核对。百度保存时被旧运行时验证拦截；同一固定 1.1.5 的开发运行已核验并释放，原目录已准备到「确认更新运行时安装」，尚未确认。Google 固定 1.0.3 与已安装 1.0.7 不匹配。Web Flow 自身的保存与单次运行还未通过验收。另一个已打开的侧栏仍显示 **0.3.11**，未证实发生降级。见[本轮验收与续接卡](docs/execution-plan.zh-CN.md#web-flow-ui-对齐与-ego-实装2026-11-21)和[分层证据](evidence/ui-alignment-ego-20261121.json)。
 

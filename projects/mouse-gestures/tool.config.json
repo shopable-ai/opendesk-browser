@@ -1,6 +1,6 @@
 {
   "id": "mouse-gestures",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "title": "鼠标手势",
   "description": "获准网页上默认开启四方向与有限双段组合；普通点击和菜单优先，仅有效手势拦截对应事件。",
   "format": "opendesk.sidebar-tool.v2",
@@ -11,7 +11,8 @@
     "js": "src/main.js"
   },
   "assets": [],
+  "locales": "locales.json",
   "requires": {"browserSdk": "1.0.0"},
   "contributes": {"contextMenus": []},
-  "pageModule": {"revision": 11}
+  "pageModule": {"revision": 12, "siteAccess": "per-document"}
 }

@@ -1,6 +1,6 @@
 import {WEBFLOW_TASK_INTENT_PROTOCOL,WEBFLOW_TASK_INTENT_V2_PROTOCOL,
   validateWebFlowTaskIntent,validateWebFlowTaskIntentV2} from './chatgpt-task-request.js';
-import {assertChatGPTTaskRoute} from '../../projects/webflow/trusted/chatgpt-conversation-route.js';
+import {assertChatGPTTaskRoute,matchesDraftCommand} from '../../projects/webflow/trusted/chatgpt-conversation-route.js';
 import {digestUtf8} from '../platform/protocol.js';
 
 import {readChatGPTEdit as readChatGPTEditCore} from './workspace-chatgpt-core.js';
@@ -44,7 +44,8 @@ export async function assertWebFlowReplyCandidate(api,target,candidate){
   const {candidateId,text,turnKey,answerKey}=candidate;
   const v2=JSON.parse(text).protocol===WEBFLOW_TASK_INTENT_V2_PROTOCOL;
   const parser=v2?validateWebFlowTaskIntentV2:validateWebFlowTaskIntent;
-  if(parser(text).candidateId!==candidateId)throw mismatch();
+  const intent=parser(text);
+  if(intent.candidateId!==candidateId)throw mismatch();
   const current=await readChatGPTEdit(api,target,undefined,{taskIntent:true,requireComplete:true,
     protocols:[v2?WEBFLOW_TASK_INTENT_V2_PROTOCOL:WEBFLOW_TASK_INTENT_PROTOCOL],readUserMessage:true});
   assertChatGPTTaskRoute({userText:current.userText,answerText:text});
@@ -54,6 +55,7 @@ export async function assertWebFlowReplyCandidate(api,target,candidate){
   if(typeof current.officialUserMessageId==='string'&&/^[A-Za-z0-9._:-]{8,128}$/u.test(current.officialUserMessageId))
     witness.officialUserMessageId=current.officialUserMessageId;
   if(v2&&current.officialAssistantMessageId&&current.accountIdentity){
+    if(matchesDraftCommand(current.userText,intent))witness.exactDraftCommand=true;
     witness.officialAssistantMessageId=current.officialAssistantMessageId;
     witness.accountScope=await digestUtf8(JSON.stringify(current.accountIdentity));
     if(current.completeReply)witness.completeReply=current.completeReply;

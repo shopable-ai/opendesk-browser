@@ -33,7 +33,7 @@
         h('path',{d:paths[name]||paths.chevron}));
   };
   const labels={checking:'正在核验',available:'可手动运行',unavailable:'任务不可用',
-    permission:'缺站点权限',undelegated:'未授动态委派',
+    permission:'缺站点权限',undelegated:'手动未授权',
     missing:'尚未安装',removed:'已卸载',disabled:'已停用',initialization:'初始化失败',
     changed:'版本或范围已变化',runtime:'待重新验证',error:'读取失败',unknown:'结果未知',running:'执行中'};
   const operation=tool.request.bind(tool);
@@ -56,6 +56,9 @@
   const defaultPrefs=()=>({theme:'system',favorites:[]});
   const pagePanelKey='webflow.pagePanelVisible.v1';
   const pendingKey='webflow.pending.v1';
+  const automaticHistory='自动执行请在「记录」中点「查看原请求与结果」。';
+  const hasInstallation=task=>typeof task?.installationId==='string'&&task.installationId.trim()&&
+    Number.isSafeInteger(task.generation)&&task.generation>0;
   // Storage may return JSON object fields in a different order. Compare all
   // values while preserving array order, types, and missing/extra fields.
   const sameSavedValue=(a,b)=>{
@@ -76,7 +79,7 @@
       !Object.hasOwn(tool.initialPage,'section')?'scripts':'overview');
     const [settings,setSettings]=R.useState(defaultPrefs);
     const [tasks,setTasks]=R.useState([]);
-    const [scopeInfo,setScopeInfo]=R.useState(null);
+    const [listError,setListError]=R.useState('');
     const [history,setHistory]=R.useState([]);
     const [loading,setLoading]=R.useState(true);
     const [pageInfo,setPageInfo]=R.useState({status:'unavailable'});
@@ -193,11 +196,14 @@
       taskReadPending.current=true;
       setLoading(true);
       setTasks(old=>old.map(pin=>({...pin,state:'checking',binding:null,preparations:[],error:'',diagnostic:''})));
-      let rows=[],listedScope=null;
+      let rows=[],issue='';
       try{
         const listed=await request('tasks.list',{});
-        listedScope=listed?.scope||null;
-        const catalogRows=Array.isArray(listed?.tasks)?listed.tasks:[];
+        const catalogRows=listed?.tasks;
+        if(!Array.isArray(catalogRows))throw Error('未取得脚本安装清单');
+        // tasks.list includes disabled and undelegated installations. Only tasks.read can bind a manual run.
+        if(catalogRows.some(entry=>!entry?.task?.taskId||!hasInstallation(entry.task)))
+          issue='脚本安装信息不完整，请刷新安装状态。';
         rows=await Promise.all(catalogRows.map(async entry=>{
           const pin=entry?.task,manifest=entry?.manifest||{};
           if(!pin?.taskId)return null;
@@ -210,14 +216,13 @@
           if(entry.enabled===false)
             return {...base,state:'disabled',binding:null,error:'脚本已在宿主中停用'};
           if(entry.delegated!==true)
-            return {...base,state:'undelegated',binding:null,error:'需要在可信宿主开启动态任务委派范围 (Lock B)'};
+            return {...base,state:'undelegated',binding:null,error:'尚未授权 Web Flow 手动运行此脚本。自动触发条件请在「运行与授权」中核对。'};
           try{
             const reply=await request('tasks.read',{taskId:pin.taskId});
             if(!reply?.task)return {...base,state:'unavailable',binding:null,error:M.taskReadMessage()};
             if(!M.pinsEqual(reply.task,pin))
               return {...base,state:'changed',binding:null,error:M.taskReadMessage({code:'E_REVISION'})};
-            if(typeof reply.task.installationId!=='string'||!reply.task.installationId.trim()||
-              !Number.isSafeInteger(reply.task.generation)||reply.task.generation<1)
+            if(!hasInstallation(reply.task))
               return {...base,state:'unavailable',binding:null,error:M.taskReadMessage()};
             if(entry.sitePermissionsGranted===false){
               return {...base,...M.taskMetadata(reply.manifest),state:'permission',binding:reply.task,
@@ -231,9 +236,9 @@
         }));
         rows=rows.filter(Boolean);
       }catch(e){
-        if(alive.current&&epoch===seq.current)setError('读取动态任务列表失败：'+safeError(e));
+        issue='读取脚本列表失败：'+safeError(e);
       }
-      if(alive.current&&epoch===seq.current){taskReadPending.current=false;setScopeInfo(listedScope);setTasks(rows);setLoading(false);}
+      if(alive.current&&epoch===seq.current){taskReadPending.current=false;setListError(issue);setTasks(rows);setLoading(false);}
     },[request]);
 
     // Host notifications are hints only. Never trust event details as task scope.
@@ -786,28 +791,29 @@ Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未�
     function overview(){
       const needsReview=Boolean(active&&!M.released(active));
       const reviewRecords=needsReview||!recoveryReady;
+      // A later read may report removal or leave a listed installation unresolved.
+      const uncertain=listError||tasks.some(pin=>!pin.binding&&!['undelegated','disabled','missing','removed'].includes(pin.state));
+      const installed=uncertain?'待核对':tasks.filter(pin=>!['missing','removed'].includes(pin.state)).length;
       return h('div',{className:'wf-stack wf-overview'},
         h(Card,{children:h('div',{className:'wf-stack'},
           h('div',{className:'wf-line wf-between'},
             h('div',{className:'wf-grow'},
               h('strong',null,needsReview?'有一项运行需要核对':!recoveryReady?'运行记录尚未核对':loading?'正在检查脚本状态':
-                summary.attention?'有 '+summary.attention+' 个脚本需要检查':'当前没有待处理异常'),
+                listError?'脚本安装状态待核对':summary.attention?'有 '+summary.attention+' 个脚本需要检查':'当前没有待处理异常'),
               h('p',{className:'wf-sub'},needsReview?'上次运行结果尚未确认，不会自动重新执行':
                 !recoveryReady?'请查看记录中的提示；不会自动重新执行。':
-                loading?'正在读取脚本安装状态。':summary.attention?'请检查脚本的安装、版本和权限。':
-                '已审阅脚本可按批准范围使用。')),
-            (reviewRecords||!loading&&summary.attention>0)&&Btn(reviewRecords?'查看记录':'查看脚本',
+                loading?'正在读取脚本安装状态。':listError?'请在「脚本」的筛选菜单中刷新安装状态。':
+                summary.attention?'请检查脚本的安装、版本和权限。':'手动运行需单独授权，自动触发请看上方监听状态。')),
+            (reviewRecords||!loading&&(listError||summary.attention>0))&&Btn(reviewRecords?'查看记录':'查看脚本',
               ()=>setTab(reviewRecords?'history':'scripts'),{quiet:true})),
-          h('p',{className:'wf-sub'},'动态可发现任务共 '+tasks.length+' 个'+(scopeInfo?.state?' · 委派范围：'+scopeInfo.state:'')),
           h('div',{className:'wf-metrics','aria-label':'脚本概况'},
-            ...[['已安装',loading?'…':summary.installed??'待核对'],['可运行',loading?'…':summary.available],
-              ['需检查',loading?'…':summary.attention]]
-              .map(([label,n])=>h('span',{key:label},label+' ',h('strong',null,n)))))}),
+            ...[['已安装',installed],['可手动运行',summary.available],['需检查',summary.attention]]
+              .map(([label,n])=>h('span',{key:label},label+' ',h('strong',null,loading?'…':listError?'待核对':n)))))}),
         h('section',{className:'wf-stack','aria-label':'最近活动'},
           h('h3',null,'最近活动'),
           history.length?h('ul',{className:'wf-history'},...history.slice(0,3).map((entry,index)=>historyCard(entry,index,true))):
             h(Card,{children:h('p',{className:'wf-sub'},
-              '暂无手动运行摘要。自动任务请在上方“运行与授权 → 当前任务”查看。')})));
+              '暂无手动运行记录。'+automaticHistory)})));
     }
 
     // Preview is read-only. The sandbox has no authorized GitHub-private or
@@ -880,12 +886,12 @@ Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未�
       let content=null;
       if(scriptAdd==='ways')content=h('div',{className:'wf-stack'},
         h('p',{className:'wf-sub'},'先选择素材来源。创建、导入、验证、安装、委托及运行不会在此一步完成。'),
-        way('existing','从已有任务中添加','查看当前 Web Flow 已获准委托的固定任务'),
+        way('existing','从已有任务中添加','查看已安装脚本和手动运行权限'),
         way('new','创建新的自动化脚本','使用顶部「开发」的原编辑和验证流程'),
         way('codex','通过 Codex 辅助开发','编辑开发需求、生成并复制提示词'),
         way('import','导入已有脚本或任务包','使用「我的」的可信文件导入入口'));
       else if(scriptAdd==='existing')content=h('div',{className:'wf-stack'},
-        h('p',{className:'wf-sub'},'当前仅支持安装包已审阅的两个固定任务；其他已安装任务尚不能动态关联。'),
+        h('p',{className:'wf-sub'},'脚本安装或更新后，可在筛选菜单中刷新安装状态。'),
         ...tasks.map(pin=>h('div',{key:pin.taskId,className:'wf-add-installed'},
           h('span',{className:'wf-grow'},h('strong',null,pin.title),
             h('small',null,pin.taskId+' · '+(labels[pin.state]||'待核对'))),
@@ -961,7 +967,7 @@ Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未�
           showFilters&&h('div',{id:'wf-filter-options',className:'wf-filter-popover',role:'group',
             'aria-label':'脚本状态筛选'},
             h('strong',null,'显示任务 · '+rows.length+' / '+tasks.length),
-            ...[['all','全部'],['available','可运行'],['attention','需处理'],['favorite','收藏']]
+            ...[['all','全部'],['available','可手动运行'],['attention','需处理'],['favorite','收藏']]
               .map(([value,label])=>h('button',{key:value,type:'button',className:'wf-filter-option',
                 'aria-pressed':filter===value,onClick:()=>{
                   setFilter(value);setShowFilters(false);
@@ -979,30 +985,17 @@ Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未�
             },{key:'refresh',disabled:loading}))),
         scriptAdd&&scriptOnboarding(),
         configureFeedback(),
+        listError&&h('p',{className:'wf-sub',role:'alert'},listError),
         rows.length?h('div',{className:'wf-task-list'},...rows.map(taskCard)):
-          h(Card,{extra:'wf-empty',children:[
+          !listError&&h(Card,{extra:'wf-empty',children:[
             h('strong',{key:'empty'},'没有匹配的固定任务'),
             h('p',{key:'hint',className:'wf-sub'},'可清除筛选，或在宿主任务目录核对安装。'),
             Btn('清除筛选',()=>{setSearch('');setFilter('all');})
-          ]}),
-        h(Card,{extra:'wf-dependency-card',children:h('div',{className:'wf-stack'},
-          h('div',{className:'wf-line wf-between'},
-            h('strong',null,'工作流协调依赖（由 SW Coordinator 与 Authority 核验）'),
-            h('span',{className:'wf-badge'},'动态能力声明')),
-          h('strong',null,'ChatGPT 跨会话能力（0.2.x / 0.3.0）'),
-          h('p',{className:'wf-sub'},'按已安装脚本实际清单与审查签名动态声明能力（0.2.0–0.2.2 支持 v1/v2 回传；0.2.3 支持 v2 none；0.3.0 支持两阶段 PREPARE/SUBMIT），不由本地 UI 写死版本锁。'),
-          detailList([
-            ['安装与权限','已审阅安装后立即可用；若缺站点权限，可通过可信配置弹窗同步用户手势授予 chrome.permissions.request。'],
-            ['授权状态','逐候选 OneShotRequestPermit 为默认模式；无人值守多步授权受 R12.1 门控。'],
-            ['超限保护','超过 8192 UTF-8 字节仅在受支持结构化引文模式下省略正文并附 resultReference，其余直接 Fail-Closed。']
-          ])
-        )}),
-        h('p',{className:'wf-sub'},'任务安装、更新与停用仍由宿主可信任务目录负责。'));
+          ]}));
     }
     function records(){
       return h('div',{className:'wf-stack'},
         configureFeedback(),
-        h('p',{className:'wf-sub'},'共享运行引用来自宿主；历史手动记录仅为原请求摘要，不是当前结果。'),
         ...tasks.flatMap(pin=>(pin.preparations||[]).map(entry=>
           h(Card,{key:entry.preparationId,children:h('div',{className:'wf-stack'},
             h('strong',null,pin.title),
@@ -1013,10 +1006,9 @@ Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未�
             Btn('查看原运行',()=>configure(pin,entry.preparationId),{disabled:Boolean(runReason(pin))}))}))),
         activeCard(),
         history.length?h('ul',{className:'wf-history'},...history.map(historyCard)):
-          !tasks.some(pin=>pin.preparations?.length)&&h(Card,{extra:'wf-empty',children:[
+          !active&&!tasks.some(pin=>pin.preparations?.length)&&h(Card,{extra:'wf-empty',children:[
             h('strong',{key:'empty'},'暂无手动运行记录'),
-            h('p',{key:'note',className:'wf-sub'},
-              '记录是恢复定位信息，不是业务成功证明。可从脚本打开可信运行配置。')
+            h('p',{key:'note',className:'wf-sub'},automaticHistory)
           ]}));
     }
     function settingsPage(){
@@ -1073,23 +1065,24 @@ Web Flow 通过受控 Lock B 范围读取动态已安装 Task；未授权或未�
         h(Head,{title:'使用与排障',action:!hostNavigation.base&&Btn('返回',()=>setTab(returnTab.current),{quiet:true})}),
         h(Card,{children:h('div',{className:'wf-stack wf-help'},
           h('h3',null,'从 ChatGPT 自动运行'),
-          h('p',null,'1. 打开应用上方“运行与授权 → 任务授权”，核对已批准任务的版本、精确地址和参数。已有有效批准可直接复用；允许更换关键词时，规则内换词无需重复批准。'),
-          h('p',null,'2. 在“运行与授权 → 使用说明”复制能力说明，向普通新聊天发送一次；也可选择保存为项目指令。已接入聊天无需重复。开启自动运行后可关闭侧栏，保留 ChatGPT 标签页。'),
-          h('p',null,'3. 此后正常发送需求即可，AI 每次生成新候选。当前消息的等待、未执行、运行和结果在“当前任务”查看，真实结果单次回原聊天；结果未知时只查询或停止原请求，不补跑。'))}),
+          h('p',null,'在「运行与授权 → 使用说明」复制能力说明，发给当前聊天一次，或保存为项目指令。开启消息监听，保留原对话标签页。'),
+          h('p',null,'ChatGPT 新对话脚本 0.2.4 仅拟稿，固定不发送、不回填。开启拟稿口令后，在原对话首行写「Web Flow 只拟稿，不发送，不回填。」，换行写正文。完整回复通过核验且正文逐字一致时，才会自动在新标签页拟稿。'),
+          h('p',null,'口令只授权本次拟稿。其他自动任务需在「运行与授权 → 任务授权」核对版本、地址和参数，并开启自动运行。已有批准范围内的参数变化无需重复授权。'))}),
         h(Card,{children:h('div',{className:'wf-stack wf-help'},
           h('h3',null,'未触发或需要停止'),
-          h('p',null,'先核对上方开关、任务批准和“运行与授权 → 当前任务”的错误。未批准时在可信界面审核；协议格式、重复候选、安装变化或网站权限失败时按原错误处理。关闭开关只阻止新任务；已开始的任务在“运行与授权 → 当前任务”停止。'),
+          h('p',null,'核对上方的消息监听状态、网站权限和脚本版本。在「运行与授权 → 当前任务」查看未执行的原因或停止已开始的任务。关闭开关只阻止新任务。'),
           h('p',null,'若上方没有自动运行或一次接入说明，请更新 OpenDesk Browser 后重开应用。它们来自 Browser 的可信组件，单独升级工具包不会更新该组件。'))}),
         h(Card,{children:h('div',{className:'wf-stack wf-help'},
-          h('h3',null,'手动运行一个真实任务'),
-          h('p',null,'首次使用会安装两个自带固定搜索脚本，不会自动运行或开启自动触发。主动卸载或停用的选择会保留；可从脚本行打开安装审阅或任务管理恢复。初始化失败可重试并查看诊断。网站及任务执行授权仍需原可信审阅，已有有效授权无需重复批准。'),
-          h('p',null,'1. 在宿主任务目录安装并核验与本应用相同版本、哈希的 Controller Task。'),
-          h('p',null,'2. 打开对应的 Google / 百度获准网站，点击 Web Flow → 脚本 ▶，在可信共享抽屉填写参数。'),
-          h('p',null,'3. 在共享抽屉先“保存并核对”，再明确点击“确认执行一次”；旧版原请求在“记录”中只读查询或停止，UNKNOWN 不自动重跑。'))}),
+          h('h3',null,'手动运行脚本'),
+          h('p',null,'手动运行需要单独授权。「手动未授权」只指脚本页的运行按钮，拟稿口令和其他自动任务按各自的授权执行。'),
+          h('p',null,'在「我的 → 任务目录」管理安装、更新和停用。回到「脚本」后，在筛选菜单中刷新安装状态。缺少网站权限时，按运行配置或任务管理中的提示授权。'),
+          h('p',null,'点击脚本名称或 ▶，填写参数，先点「保存并核对」，再点「确认执行一次」。打开配置不会执行任务。'))}),
         h(Card,{children:h('div',{className:'wf-stack wf-help'},
-          h('h3',null,'出现版本不匹配或 UNKNOWN'),
-          h('p',null,'回到可信宿主核对安装身份、权限、站点和结果。不通过自动重试绕开未知副作用。'),
-          h('p',null,'持续自动使用 webflow.task.intent.v1 严格五字段；原手动与一次批准使用 opendesk.task.intent.v1，保留各自授权、防重放与回执。'))}));
+          h('h3',null,'查看结果与核对版本'),
+          h('p',null,automaticHistory+'结果未知时只查询或停止原请求，不重复执行。'),
+          h('p',null,'ChatGPT 新对话脚本 0.2.3 不回填原聊天。单次拟稿请在「当前任务」核对全文后点「仅批准本次 B 拟稿」。发送需另行明确批准。'),
+          h('p',null,'是否回填取决于已安装版本和本次授权。0.2.0–0.2.2 支持经批准的回传，0.3.0 分两步准备和提交，不回填原聊天。'),
+          h('p',null,'回传内容超过 8192 UTF-8 字节时，仅在支持引用的模式下发送结果引用，否则停止回传。原结果保留全文。'))}));
     }
     const sections={overview,scripts,history:records,md:markdownPage,settings:settingsPage,help:helpPage};
     return h('div',{className:'wf-app', 'data-theme':settings.theme},

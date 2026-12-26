@@ -215,6 +215,7 @@ const bridgeController=Object.freeze({
   readDiagnostics:options=>fixedPageChatBridge.readDiagnostics(options),
   verifyDiagnostics:fence=>fixedPageChatBridge.verifyDiagnostics(fence),
   previewIntent:input=>fixedPageChatBridge.previewIntent(input),
+  createDraft:(value,event)=>fixedPageChatBridge.createDraft(value,event),
   exportDiagnostics:()=>fixedPageChatBridge.exportDiagnostics(),
   clearDiagnostics:()=>fixedPageChatBridge.clearDiagnostics({confirm:options=>sidebarTools.confirmAction(options)}),
   subscribeDiagnostics:listener=>fixedPageChatBridge.subscribeDiagnostics(listener),

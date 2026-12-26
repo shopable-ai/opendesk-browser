@@ -116,15 +116,22 @@ export async function getInstalledSidebarTools(api) {
     (await api.storage.local.get(SIDEBAR_TOOL_STORE))[SIDEBAR_TOOL_STORE]);
 }
 // Fixed product adapters only; never execute package JS or clear a peer rule range.
-async function stopInstalledToolOwnedServices(api,toolId){
-  let localFailure;
-  try{await revokeLocalTasks(api,toolId);}catch(cause){localFailure=cause;}
+async function stopInstalledProxy(api,tool,lockManager){
+  // Once this epoch rotates, a later uninstall cannot prove ownership of
+  // this journal. Forget it only after verified release, under the same lock.
+  if(tool.capabilities.includes('browser.proxy.managed'))
+    await stopManagedProxyForTool(api,tool.id,{lockManager,removeVerifiedKey,beforeRevocation:true});
+}
+async function stopInstalledToolOwnedServices(api,tool,lockManager){
+  const toolId=tool.id;
+  let failure;
+  try{await stopInstalledProxy(api,tool,lockManager);}catch(cause){failure=cause;}
+  try{await revokeLocalTasks(api,toolId);}catch(cause){failure??=cause;}
   await stopStayFocusForTool(api,toolId);
   await stopAdblockForTool(api,toolId);
   await stopAiAccessForTool(api,toolId);
   await stopManagedSiteBudgetForTool(api,toolId);
-  await stopManagedProxyForTool(api,toolId);
-  if(localFailure)throw localFailure;
+  if(failure)throw failure;
 }
 
 export async function setInstalledSidebarToolEnabled({api,lockManager,tool,enabled,pageClient=null,
@@ -143,18 +150,21 @@ export async function setInstalledSidebarToolEnabled({api,lockManager,tool,enabl
       if((expectedEpoch!==undefined&&(epochs[tool.id]??null)!==expectedEpoch)||
         (expectedEnabled!==undefined&&currentlyEnabled!==expectedEnabled))
         throw error('工具安装或启停状态已变化，请返回列表重新核对','E_TOOL_CHANGED');
-      if(currentlyEnabled===enabled){
-        if(!enabled){
-          // A previous STOP might have persisted the disabled flag before
-          // a native DNR or proxy cleanup failed. Reconcile again on STOP.
-          await stopInstalledToolOwnedServices(api,tool.id);
-          if(current.pageModule)await requestAppLifecycle(pageClient,'synchronizeAppPages',{toolId:tool.id});
-          return {enabled:false,cleanupAttempted:true};
-        }
+      if(enabled&&currentlyEnabled){
         if(current.pageModule)await requestAppLifecycle(pageClient,'verifyAppPage',{
           toolId:tool.id,packageHash:await sidebarToolPackageHash(current),
           installEpoch:epochs[tool.id]},current);
         return {enabled};
+      }
+      // Fence old requests before touching unrelated grants or services. A
+      // worker restart can prove this STOP while the original epoch still holds.
+      if(!enabled){
+        if(currentlyEnabled)await writeVerifiedLocalValue(api,SIDEBAR_TOOL_ENABLE_STORE,
+          {...previous,[tool.id]:false},raw,'工具启停');
+        // Retry interrupted cleanup even if the disabled flag is already durable.
+        await stopInstalledToolOwnedServices(api,current,lockManager);
+        if(current.pageModule)await requestAppLifecycle(pageClient,'synchronizeAppPages',{toolId:tool.id});
+        if(!currentlyEnabled)return {enabled:false,cleanupAttempted:true};
       }
       const rawGrants=(await api.storage.local.get(BROWSER_MENU_GRANTS_STORE))[BROWSER_MENU_GRANTS_STORE];
       if(rawGrants!==undefined&&(!rawGrants||typeof rawGrants!=='object'||Array.isArray(rawGrants)))
@@ -167,18 +177,10 @@ export async function setInstalledSidebarToolEnabled({api,lockManager,tool,enabl
       const preserveMenu=menu?.version===current.version&&
         menu.installEpoch===(epochs[tool.id]??null)&&
         menu.packageHash===await sidebarToolPackageHash(current);
-      // Stop first. Resume fences every old frame/request before it becomes available.
-      // A crash between these writes leaves the tool stopped, never silently resumed.
-      if(!enabled){
-        await writeVerifiedLocalValue(api,SIDEBAR_TOOL_ENABLE_STORE,
-          {...previous,[tool.id]:false},raw,'工具启停');
-        await stopInstalledToolOwnedServices(api,tool.id);
-        if(current.pageModule)await requestAppLifecycle(pageClient,'synchronizeAppPages',{toolId:tool.id});
-      }
       if(enabled){
         // Resume cannot bless an interrupted STOP with stale native effects.
         // Cleanup happens before the new epoch and enabled=true become visible.
-        await stopInstalledToolOwnedServices(api,tool.id);
+        await stopInstalledToolOwnedServices(api,current,lockManager);
       }
       await writeVerifiedLocalValue(api,TOOL_REVOCATION_EPOCHS_STORE,
         {...epochs,[tool.id]:nextEpoch},rawEpochs,'工具实例撤销');
@@ -264,12 +266,16 @@ const toolIdPattern=/^[a-z][a-z0-9-]{1,39}$/;
 export async function getPendingToolCleanups(api){
   return requirePendingToolCleanups((await api.storage.local.get(TOOL_CLEANUP_STORE))[TOOL_CLEANUP_STORE]);
 }
-export async function recordToolUninstall(api,tool){
+export async function recordToolUninstall(api,tool,{lockManager}={}){
   // Independent of package bytes: an old iframe must stay revoked even when
   // precisely the same tool/version is later installed again. Do not prune.
   // A broken cleanup journal must be rejected BEFORE revoking a still-installed
   // working tool. All reads and writes remain under the existing install locks.
   const prior=await getPendingToolCleanups(api);
+  if(tool.capabilities.includes('browser.proxy.managed')){
+    const current=(await getInstalledSidebarTools(api)).find(row=>row.id===tool.id);
+    if(!sameSidebarToolPackage(current,tool))throw error('工具已更新或卸载，请重新确认卸载','E_TOOL_CHANGED');
+  }
   const rawEpochs=(await api.storage.local.get(TOOL_REVOCATION_EPOCHS_STORE))[TOOL_REVOCATION_EPOCHS_STORE];
   const revisions=requireToolRevocationEpochs(rawEpochs);
   const source=(await api.storage.local.get(MARKET_PROVENANCE_STORE))[MARKET_PROVENANCE_STORE]?.[tool.id];
@@ -277,6 +283,7 @@ export async function recordToolUninstall(api,tool){
   const removedInstallation={installEpoch:revisions[tool.id]??null,uninstallEpoch,
     version:tool.version,sha256:await canonicalSha256(tool),
     provenance:validMarketProvenance(source)?structuredClone(source):null};
+  await stopInstalledProxy(api,tool,lockManager);
   await writeVerifiedLocalValue(api,TOOL_REVOCATION_EPOCHS_STORE,
     {...revisions,[tool.id]:uninstallEpoch},rawEpochs,'工具旧实例撤销');
   const next={...prior,[tool.id]:{version:tool.version,createdAt:Date.now(),removedInstallation,
@@ -310,7 +317,7 @@ async function retireUninstalledToolSchedules(api,id){
 }
 // Must be called while BOTH opendesk.sidebar-tools:tool:<id> and :catalog
 // locks are held, in that order. Never delete by an old instance's ID alone.
-export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
+export async function cleanupUninstalledToolLocked(api,id,{pageClient=null,lockManager}={}){
   if(!toolIdPattern.test(id))throw error('工具 ID 无效','E_TOOL_SCHEMA');
   const pending=await getPendingToolCleanups(api);
   if(!pending[id])return {state:'not-pending',toolId:id};
@@ -318,6 +325,8 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
   if(installed.some(row=>row.id===id))
     return {state:'still-installed',toolId:id};
   try{
+    // Older interrupted removals may have retired the owner before STOP.
+    await stopManagedProxyForTool(api,id,{lockManager,removeVerifiedKey});
     if(pending[id].pageModule)await requestAppLifecycle(pageClient,'synchronizeAppPages',{toolId:id});
     let localFailure;
     try{await revokeLocalTasks(api,id);}catch(cause){localFailure=cause;}
@@ -346,7 +355,6 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
       key=>removeVerifiedStorageKey(api.storage.session,key,'卸载专注会话'));
     await cleanupUninstalledAdblock(api,id,removeVerifiedKey);
     await cleanupUninstalledAiAccess(api,id,removeVerifiedKey);
-    await stopManagedProxyForTool(api,id,{removeVerifiedKey});
     for(const store of [SIDEBAR_TOOL_ENABLE_STORE,READING_TOC_SITE_STORE,READING_TOC_VISIBILITY_STORE,READING_TOC_PAGE_RULES_STORE,CLIP_SITE_STORE,CAPTURE_SITE_STORE,PROMPT_SHORTCUTS_SITE_CLEANUP_STORE,MARKET_PROVENANCE_STORE,BROWSER_MENU_GRANTS_STORE,MANAGED_SITE_REVIEWED_SCOPE_STORE]){
       const raw=(await api.storage.local.get(store))[store];
       const original=store===SIDEBAR_TOOL_ENABLE_STORE?requireToolEnableRecords(raw):
@@ -394,7 +402,7 @@ export async function cleanupUninstalledToolLocked(api,id,{pageClient=null}={}){
 export async function retryUninstalledToolCleanup({api,lockManager,id,pageClient=null}){
   if(!lockManager?.request)throw error('浏览器缺少安全存储锁','E_TOOL_LOCK');
   return lockManager.request('opendesk.sidebar-tools:tool:'+id,()=>
-    lockManager.request('opendesk.sidebar-tools:catalog',()=>cleanupUninstalledToolLocked(api,id,{pageClient})));
+    lockManager.request('opendesk.sidebar-tools:catalog',()=>cleanupUninstalledToolLocked(api,id,{pageClient,lockManager})));
 }
 export function checkInstalledAppPage(pageClient,owner){
   return requestAppLifecycle(pageClient,'checkAppPage',owner);
@@ -1061,6 +1069,7 @@ export async function installReviewedSidebarTool({api,lockManager,candidate,base
       const next=existing?installed.map(row=>row.id===tool.id?tool:row):[...installed,tool];
       // A new installation epoch cannot inherit an old local service credential
       // or leave its previous owner executing after replacement.
+      if(existing)await stopInstalledProxy(api,existing,lockManager);
       if(existing?.capabilities.includes('localTasks'))await revokeLocalTasks(api,tool.id);
       registryAttempted=true;
       const registry=await commitInstalledSidebarTools(api,next,installed,{...epochs,[tool.id]:nextEpoch},rawEpochs,menuUpdate,adblockUpdate,sourceGrantUpdates);

@@ -1,0 +1,98 @@
+{
+  "baseline": {
+    "head": "5b17a689e24a0b65b402e876aeb89a6c1e5bf588",
+    "pass": 0,
+    "fail": 2,
+    "sha256": "4f016b0990edc980edc43cbc3af7e362004c5b9dab050375a89b8c1f583152ea",
+    "failures": [
+      {
+        "file": "projects/webflow/tests/chatgpt-invocation-gate.test.mjs",
+        "expected": "DISCLOSABLE",
+        "actual": "undefined after restart"
+      },
+      {
+        "file": "tests/environment/sidebar-tool-export-bridge-host.test.mjs",
+        "expected": [
+          "E_SUBSCRIPTION_DENIED",
+          "E_SUBSCRIPTION_DENIED",
+          "E_SUBSCRIPTION_DENIED"
+        ],
+        "actual": [
+          "E_TOOL",
+          "E_TOOL",
+          "E_TOOL"
+        ]
+      }
+    ]
+  },
+  "command": "node --test projects/webflow/tests/{chatgpt-invocation-gate,chatgpt-background-ingress,gate-authority-handoff,listener-events,task-intent-v2,auto-settings-ui,trigger-diagnostics,diagnostic-recovery}.test.mjs tests/environment/{web-task-ingress,page-subscription-registry,sidebar-tool-export-bridge-host,sidebar-tool-ui-confirm-bridge}.test.mjs tests/environment/review-fact-transport.test.mjs projects/webflow/tests/e3/fixtures.test.mjs",
+  "node": "v26.3.1",
+  "final": {
+    "tests": 654,
+    "pass": 654,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "finalLogSha256": "cdb880a44506f9b5a930be2971588436646f0389ad2d31abe181849aa8060623",
+  "E3NamedSubset": [
+    "E3 Developer distinguishes verification from approval and redacts per-key receipts before copy and revocation",
+    "E3 a diagnostic phase cannot create an approval interaction or claim delivery after a failed ledger read",
+    "E3 an authorized original receipt survives an empty event log without inventing a new round",
+    "E3 pending preview is keyboard readable and only the renewed original card can approve once",
+    "E3 stale, mismatched or revoked pending previews cannot disclose a prompt or enable approval",
+    "E3 only verified 0.2.3 draft requests with explicit false/none can notify",
+    "E3 opposite registration orders select the same 16 installations and commit the same overflow",
+    "E3 original journal retains confirmed review and two frozen subscriptions across restart",
+    "E3 one fact, two independent handler receipts and one approval, no S3 backfill or replay",
+    "E3 restart before first delivery requires original reply, rejects old interaction and retains frozen keys",
+    "E3 in-flight waits for ACK, then loss or worker takeover wins only before a durable ACK",
+    "E3 T2 fail-closed, transaction required, old storage path never registers a fact",
+    "E3 fixed 16/17 UTF-8 order, no replacement, expiry boundary and final permission loss",
+    "E3 T1 slot failure rolls back both indexes, T2 failure keeps only the pending receipt",
+    "E3 definitive T2 denial is durable and an unknown check never invents a new verification",
+    "E3 a revocation between the two catalog snapshots only closes the former owner’s key",
+    "E3 auto-task carries only the original submission leases even if review subscriptions change mid-stream",
+    "E3 only the authorized Developer Host reads original per-slot receipts and rechecks the installation before disclosure",
+    "E3 only the reviewed local counter can register request.reviewable.v1",
+    "E3 review subscriptions share one observer without in-document completion or command delivery",
+    "E3 transport resolves a unique Side Panel or matching app tab and binds the original frame",
+    "E3 a lost port settles only its in-flight instance and cannot replace a committed receipt",
+    "E3 a disconnect during first-read verification cannot leave an orphaned IN_FLIGHT slot",
+    "E3 wrong installation, package, generation and payload are rejected before the ledger",
+    "E3 foreign, stale, ambiguous and non-host senders cannot read or retire a delivery",
+    "E3 permission denial, disable and re-enable never admit the stale installation",
+    "E3 transport rechecks the installation, permission generation and live document after a read",
+    "E3 disable before ACK preserves both original delivery keys",
+    "E3 disable after ACK preserves both original delivery keys",
+    "E3 upgrade before ACK preserves both original delivery keys",
+    "E3 upgrade after ACK preserves both original delivery keys",
+    "E3 site permission removed before the ACK transaction and restored on the same port",
+    "E3 site permission removed during the ACK transaction and restored on the same port",
+    "E3 site permission removed after the ACK transaction and restored on the same port",
+    "E3 first read on original worker at request expiry, offset -1 ms",
+    "E3 first read on original worker at request expiry, offset 0 ms",
+    "E3 first read on original worker at request expiry, offset 1 ms",
+    "E3 first read after restart at request expiry, offset -1 ms",
+    "E3 first read after restart at request expiry, offset 0 ms",
+    "E3 first read after restart at request expiry, offset 1 ms",
+    "E3 first read on original worker at T1 + 10 min, offset -1 ms",
+    "E3 first read on original worker at T1 + 10 min, offset 0 ms",
+    "E3 first read on original worker at T1 + 10 min, offset 1 ms",
+    "E3 first read after restart at T1 + 10 min, offset -1 ms",
+    "E3 first read after restart at T1 + 10 min, offset 0 ms",
+    "E3 first read after restart at T1 + 10 min, offset 1 ms",
+    "E3 restart at expiry settles the orphan only and late ACKs leave both original keys unchanged",
+    "E3 public request transport rejects undeclared list/read/ack before any worker call",
+    "E3 Bridge and Host bind list/read/ack to the mounted installation through the last reply",
+    "E3 the mounted Host rejects mismatched frame and tool identities and missing site access",
+    "E3 Host withholds a read when package changes before the Worker reply",
+    "E3 Host withholds a read when epoch changes before the Worker reply",
+    "E3 Host withholds a read when disabled changes before the Worker reply",
+    "E3 Host withholds a read when permission changes before the Worker reply",
+    "E3 Host withholds a read when port changes before the Worker reply",
+    "E3 Bridge timeout leaves read and ack unknown without replaying either operation",
+    "E3 Bridge pagehide leaves read and ack unknown without replaying either operation"
+  ]
+}

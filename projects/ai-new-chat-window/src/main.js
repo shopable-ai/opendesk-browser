@@ -17,7 +17,7 @@ export default async function main(){
     const {locale,catalog}=await bridge.readContext();
     const messages=catalog.messages;
     const t=key=>messages[locale]?.[key]??messages[catalog.sourceLocale][key];
-    installNewChatButtons({doc:document,win:window,owner,t});
+    installNewChatButtons({doc:document,win:window,owner,t,bridge});
     return {programId:PROGRAM_ID,status:'active',runtime:'USER_SCRIPT'};
   }catch(error){owner.destroy();throw error;}
 }

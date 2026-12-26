@@ -281,7 +281,7 @@ test('reviewed ChatGPT route guard enters Native Settings Workspace only as pinn
   const make=target=>describeBundle({chunk:{fileName:target,modules},lock:{packages:{}}});
   for(const target of ['sw.js','ui/tool-shell.js','agents/chatgpt-fixed-bridge.js',
     'native-agent/settings.js'])
-    assert.equal(make(target).modules[0].reviewedFirstPartyBlob,'f876008c129faf7e9753d65fa5879b72552f2378');
+    assert.equal(make(target).modules[0].reviewedFirstPartyBlob,'fa0ae59fabbdbb8daae155c7a376b9a6796d754d');
   for(const target of ['native-agent/transport.js','agents/page-relay.js',
     'ui/sidebar-tool-host.js','scripting/sandbox/worker-runtime.js'])
     assert.throws(()=>make(target),/cannot enter a privileged fixed bundle/);
@@ -327,12 +327,14 @@ test('packaged AI Proxy CSS preserves the inline cascade and stays out of the fi
 
 test('reviewed AI Proxy form and diagnostics keep exact source locks and reject altered locale bytes',async t=>{
  const changed=[
-  ['projects/ai-proxy/src/Settings.tsx','0fbdf463441c40f5dd7466a318f5d32c4b5cb847'],
-  ['projects/ai-proxy/src/service.ts','24cf17b04e18a4336b1c42401ad72ec6b1f50de0'],
+  ['projects/ai-proxy/src/Settings.tsx','f21940dcab2fccf6045dc7ddfb187b4a1087e675'],
+  ['projects/ai-proxy/src/service.ts','dc28590e464b2b4150bf4947458e5a5c3326ebd8'],
+  ['projects/ai-proxy/src/domain/messages.ts','7aeaffe081fe9fe6bcf9f4e9b2d82ceb6c57d690'],
   ['projects/ai-proxy/src/ui/ProxyEntry.tsx','46f4bdef3a11cc6040fa857225b032e3bb6f5faa'],
-  ['projects/ai-proxy/src/i18n/locales/en.json','0255ce070beabfd2674e1a49e2ead4d0dd168027'],
-  ['projects/ai-proxy/src/i18n/locales/zh-CN.json','ea04409f9cac630f1f59033e884674c1cd9917e8'],
-  ['projects/ai-proxy/src/i18n/locales/zh-TW.json','0664a292e2f1f12924ef3fc4bc9a5d7bafc63fc8'],
+  ['projects/ai-proxy/src/ui/Status.tsx','6fc5ce4d16212cf9ee7335eab91566e0e3aa8ef4'],
+  ['projects/ai-proxy/src/i18n/locales/en.json','ca22134a19bb12ef77ec9ed65ce8e9bba68adb10'],
+  ['projects/ai-proxy/src/i18n/locales/zh-CN.json','bed2ab3c392e8dfb47763df016a16b7f7282b071'],
+  ['projects/ai-proxy/src/i18n/locales/zh-TW.json','535413f17c0fe74c773d3d371f8a07a77c84e14f'],
   ['projects/ai-proxy/src/styles/management.css','8f5612ac3a46bd4675fbcf65983b82d785425289'],
   ['projects/ai-proxy/src/styles/options.css','c2da39181a88348a7be4e7ae93862098f7d61edf'],
   ['projects/ai-proxy/src/styles/sidebar-settings.css','c5b189933e441924a212af5d16064fa53462a1f5'],
@@ -875,7 +877,7 @@ test('Reading TOC generated locale keeps exact source, target and symlink fences
   const make=(target,root=process.cwd())=>describeBundle({root,lock:{packages:{}},chunk:{
     fileName:target,modules:{[resolve(root,path)]:{originalLength:100,renderedLength:20}}
   }});
-  const pin='f3be76bb1a1c3232939a541b6743c229a6bf9549';
+  const pin='2e704b50745d5b0b78fa4cbf9d48e66d23a0ca94';
   assert.equal(make('sw.js').modules[0].reviewedFirstPartyBlob,pin);
   assert.throws(()=>make('scripting/sandbox/worker-runtime.js'),/cannot enter a privileged fixed bundle/);
   const tmp=await realpath(await mkdtemp(join(tmpdir(),'reading-toc-locale-pin-')));

@@ -19,9 +19,10 @@ const randomKey=value=>typeof value==='string'&&uuidV4.test(value);
 const candidateKey=value=>typeof value==='string'&&/^[a-f0-9]{32}$/u.test(value);
 const candidateAlias=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join('');
 const safeCodes=new Set([
+  'E_CHAT_CREATE_PARAMS','E_CHAT_CREATE_TARGET','E_CHAT_CREATE_EDITOR','E_CHAT_CREATE_DRAFT','E_CHAT_CREATE_READBACK',
   'E_BRIDGE_CONTEXT','E_BRIDGE_SOURCE','E_BRIDGE_SCHEMA','E_BRIDGE_ANSWER','E_BRIDGE_INSTALL',
   'E_BRIDGE_REVISION','E_BRIDGE_REVOKED','E_BRIDGE_REPLAY','E_BRIDGE_LIMIT','E_BRIDGE_TIMEOUT',
-  'E_WEBFLOW_COVERAGE_PENDING',
+  'E_WEBFLOW_COVERAGE_PENDING','E_BRIDGE_STORAGE','E_WORKFLOW_WITNESS','E_WEBFLOW_LISTENING_DISABLED',
   'E_BRIDGE_DISCONNECTED','E_BRIDGE_PROBE_UNCONFIRMED','E_BRIDGE_REFRESH_BLOCKED',
   'E_BRIDGE_DIAGNOSTIC_RECOVERY_PENDING','E_BRIDGE_DIAGNOSTIC_STALE',
   'E_CHAT_TURN','E_CHAT_FORMAT','E_CHAT_ROUTE','E_CHAT_REQUEST_MARKER','E_CHAT_DELIVERY_PROOF',
@@ -434,6 +435,18 @@ export function createChatGPTTriggerObservations({clock=Date.now,generateId=()=>
 }
 
 
+// Only the ledger's per-request diagnostic projection may supply these fields.
+// Never copy the frozen audience, event reference or receipt credentials.
+function reviewReceipt(value){
+  if(value===undefined)return {};
+  if(!['PENDING_VERIFICATION','DISCLOSABLE','BLOCKED'].includes(value?.phase)||
+    !Number.isSafeInteger(value.limited)||value.limited<0||!Array.isArray(value.deliveries))return {reviewFact:null};
+  const reason=diagnosticCode(value.reason);
+  const deliveries=value.deliveries.slice(0,16).filter(slot=>randomKey(slot?.key)&&
+    ['PENDING','IN_FLIGHT','ACKED','UNKNOWN','BLOCKED'].includes(slot.state)).map(({key,state})=>({key,state}));
+  return {reviewFact:{phase:value.phase,...(reason?{reason}:{}),limited:value.limited,deliveries}};
+}
+
 export function exportRedactedDiagnostics({snapshot=null,events=[],requests=[],checkedAt=Date.now()}={}){
   const safeEvents=(snapshot?.events??events).map(event=>({
     eventId:event.eventId??null,correlationId:event.correlationId??null,
@@ -449,7 +462,7 @@ export function exportRedactedDiagnostics({snapshot=null,events=[],requests=[],c
     runId:row.runId??null,resultId:row.resultId??null,runState:row.runState??null,
     resultState:row.resultState??null,executionState:row.executionState??null,
     deliveryState:row.deliveryState??null,releaseState:row.releaseState??null,
-    code:diagnosticCode(row.code)??null,historical:Boolean(row.historical)
+    code:diagnosticCode(row.code)??null,historical:Boolean(row.historical),...reviewReceipt(row.reviewFact)
   }));
   const completeness=snapshot?.completeness??(snapshot?.partial?'PARTIAL':'COMPLETE');
   return Object.freeze({
@@ -554,7 +567,7 @@ export async function readDiagnosticController({broker,row,sender,namespace,cloc
 }
 
 export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,diagnostics,
-  settingsSender,assertSource,captureScope,clock=Date.now}){
+  settingsSender,assertSource,captureScope,readReviewFact,clock=Date.now}){
   // This holds only one short read proof per Side Panel, never response bodies.
   const proofs=new Map();
   const namespace='tool:'+api.runtime.id;
@@ -660,7 +673,7 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
     }
     const previous=proofs.get(sender.documentId);
     const canRetain=previous&&previous.windowId===windowId&&sameSource(source,previous.source)&&previous.validUntil>clock();
-    const requests=await Promise.all(records.map(async({row,history})=>{
+    const requests=await Promise.all(records.map(async({row,history,proof,installedFinal})=>{
       let authority=await readDiagnosticController({broker,row,sender,namespace,clock});
       const old=canRetain&&previous.requests.find(item=>item.requestId===row.requestId&&item.history===history);
       if(old?.resultId&&!authority.resultId&&authority.runState!=='conflict'&&authority.resultState!=='conflict'&&
@@ -674,7 +687,13 @@ export function createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,
             resultCheckedAt:old.resultCheckedAt,queryState:'unknown'};
         }catch{/* The original Result must have a current readable proof. */}
       }
-      return {...projectDiagnosticRequest(row,authority),historical:history};
+      let fact;
+      if(readReviewFact&&row.reviewFact){
+        sourceFinal();scope.assertCurrent();proof.assertCurrent();installedFinal();
+        // A missing notification receipt is not a failure of the business request.
+        try{fact=await readReviewFact(row.requestId)??null;}catch{fact=null;}
+      }
+      return {...projectDiagnosticRequest(row,authority),historical:history,...reviewReceipt(fact)};
     }));
     const allowed=new Set(requests.map(row=>row.requestId));
     const hidden=[...discovered.filter(row=>!allowed.has(row.requestId)),...uncertain].flatMap(row=>row.diagnosticLink?[row.diagnosticLink]:[]);
@@ -711,7 +730,9 @@ export function createWebFlowDiagnosticsHost({api,ledger,loadFoundation,diagnost
   settingsSender,assertSource,captureScope=()=>()=>{},simulateChatGPT=null,
   developerDiagnostics=false,uiConfirm=null,clock=Date.now}={}){
   const reader=createChatGPTTriggerDiagnosticReader({api,ledger,loadFoundation,diagnostics,
-    settingsSender,assertSource,captureScope,clock});
+    settingsSender,assertSource,captureScope,clock,
+    readReviewFact:developerDiagnostics&&typeof ledger?.reviewFactDiagnostics==='function'?
+      requestId=>ledger.reviewFactDiagnostics(requestId):undefined});
   const KINDS=new Set(['diagnostic-read','diagnostic-verify','diagnostic-simulate','diagnostics.export','diagnostics.clear']);
   const fail=(code,message)=>Object.assign(new Error(message),{code});
   return Object.freeze({

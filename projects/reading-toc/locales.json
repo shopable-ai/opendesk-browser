@@ -57,10 +57,14 @@
       "externalKind": "广告 · 待审核",
       "externalTitle": "广告展示位",
       "externalDescription": "尚无经过审核的广告素材；当前不加载外部广告。",
-      "activationRequired": "网页目录待开启。请通过侧栏的「网页功能帮助」检查 Chrome 是否允许用户脚本，再刷新阅读目录。",
-      "siteRestricted": "当前网页访问受限。请检查扩展的网站访问权限，再刷新阅读目录。",
-      "installationRepair": "网页模块尚未安装完整或已变化。请返回扩展，重新导入阅读目录安装包并选择「核对并恢复网页模块」，完成后刷新目录。",
-      "pageReloadRequired": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。"
+      "activationRequired": "网页脚本注册尚未确认。请打开「网页功能帮助」，检查阅读目录的注册状态。",
+      "siteRestricted": "当前网站访问受限。请核对 Chrome 是否允许扩展访问本站，再刷新目录。",
+      "installationRepair": "无法核实目录的网页模块。请先在「扩展」核对安装状态。仅在模块缺失时，导入同一安装包并选择「核对并恢复网页模块」。",
+      "pageReloadRequired": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。",
+      "scriptsUnavailable": "Chrome 暂时无法使用用户脚本。请打开「网页功能帮助」检查「允许用户脚本」。若已关闭，请开启后再检查阅读目录。",
+      "unsupportedPage": "请在普通窗口打开允许访问的 HTTP 或 HTTPS 网页。",
+      "toolDisabled": "阅读目录已停用。如需使用，请在「扩展」中恢复。",
+      "requestUnknown": "网页请求结果未确认。请先核对网页当前状态，再刷新目录。"
     },
     "en": {
       "title": {
@@ -284,20 +288,36 @@
         "text": "No approved materials are available. No external ads are loaded."
       },
       "activationRequired": {
-        "source": "网页目录待开启。请通过侧栏的「网页功能帮助」检查 Chrome 是否允许用户脚本，再刷新阅读目录。",
-        "text": "The page outline is waiting for activation. Open “Web feature help” in the sidebar to check Allow User Scripts, then refresh the outline."
+        "source": "网页脚本注册尚未确认。请打开「网页功能帮助」，检查阅读目录的注册状态。",
+        "text": "Registration is unconfirmed. Open “Web feature help” and check Reading TOC."
       },
       "siteRestricted": {
-        "source": "当前网页访问受限。请检查扩展的网站访问权限，再刷新阅读目录。",
-        "text": "Access to this page is restricted. Check the extension’s site access, then refresh the outline."
+        "source": "当前网站访问受限。请核对 Chrome 是否允许扩展访问本站，再刷新目录。",
+        "text": "Access is restricted. Check the extension’s access to this site in Chrome, then refresh the outline."
       },
       "installationRepair": {
-        "source": "网页模块尚未安装完整或已变化。请返回扩展，重新导入阅读目录安装包并选择「核对并恢复网页模块」，完成后刷新目录。",
-        "text": "The companion page module is missing or has changed. Return to Extensions, import the Reading TOC package and choose “Verify and restore page module”, then refresh the outline."
+        "source": "无法核实目录的网页模块。请先在「扩展」核对安装状态。仅在模块缺失时，导入同一安装包并选择「核对并恢复网页模块」。",
+        "text": "The page module could not be verified. Check the installation in Extensions. Only if the module is missing, import the same package and choose “Verify and restore page module”."
       },
       "pageReloadRequired": {
         "source": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。",
         "text": "The outline has not connected to this tab. Save your work and wait for ongoing actions to finish, then reload the webpage."
+      },
+      "scriptsUnavailable": {
+        "source": "Chrome 暂时无法使用用户脚本。请打开「网页功能帮助」检查「允许用户脚本」。若已关闭，请开启后再检查阅读目录。",
+        "text": "User scripts are unavailable. Open “Web feature help” and check “Allow User Scripts”. If off, turn it on, then check Reading TOC."
+      },
+      "unsupportedPage": {
+        "source": "请在普通窗口打开允许访问的 HTTP 或 HTTPS 网页。",
+        "text": "Open an allowed HTTP or HTTPS page in a regular window."
+      },
+      "toolDisabled": {
+        "source": "阅读目录已停用。如需使用，请在「扩展」中恢复。",
+        "text": "Reading TOC is disabled. To use it again, restore it in Extensions."
+      },
+      "requestUnknown": {
+        "source": "网页请求结果未确认。请先核对网页当前状态，再刷新目录。",
+        "text": "The page request is unconfirmed. Check the page first, then refresh the outline."
       }
     },
     "ja": {
@@ -522,20 +542,36 @@
         "text": "審査済みの広告素材はありません。現在、外部広告は読み込まれません。"
       },
       "activationRequired": {
-        "source": "网页目录待开启。请通过侧栏的「网页功能帮助」检查 Chrome 是否允许用户脚本，再刷新阅读目录。",
-        "text": "ページの目次は有効化待ちです。サイドバーの「ウェブ機能ヘルプ」でユーザースクリプトの許可を確認してから、目次を更新してください。"
+        "source": "网页脚本注册尚未确认。请打开「网页功能帮助」，检查阅读目录的注册状态。",
+        "text": "登録を確認できません。「ウェブ機能ヘルプ」で読書目次の登録状況を確認してください。"
       },
       "siteRestricted": {
-        "source": "当前网页访问受限。请检查扩展的网站访问权限，再刷新阅读目录。",
-        "text": "このページへのアクセスは制限されています。拡張機能のサイトへのアクセス権を確認してから、目次を更新してください。"
+        "source": "当前网站访问受限。请核对 Chrome 是否允许扩展访问本站，再刷新目录。",
+        "text": "このサイトへのアクセスが制限されています。Chrome でこのサイトへのアクセス権を確認してから目次を更新してください。"
       },
       "installationRepair": {
-        "source": "网页模块尚未安装完整或已变化。请返回扩展，重新导入阅读目录安装包并选择「核对并恢复网页模块」，完成后刷新目录。",
-        "text": "連携するページモジュールが未完了、または変更されています。拡張機能に戻り、目次パッケージを再度読み込んで「ページモジュールを確認して復元」を選択し、完了後に目次を更新してください。"
+        "source": "无法核实目录的网页模块。请先在「扩展」核对安装状态。仅在模块缺失时，导入同一安装包并选择「核对并恢复网页模块」。",
+        "text": "目次のウェブモジュールを確認できません。「拡張機能」でインストール状況を確認し、モジュールがない場合のみ同じパッケージを読み込んで「ページモジュールを確認して復元」を選択してください。"
       },
       "pageReloadRequired": {
         "source": "当前网页尚未连接到目录模块。请先保存网页内容并等当前操作结束，再刷新网页。",
         "text": "このタブでは目次に接続できていません。作業内容を保存し、実行中の操作が終わってからページを再読み込みしてください。"
+      },
+      "scriptsUnavailable": {
+        "source": "Chrome 暂时无法使用用户脚本。请打开「网页功能帮助」检查「允许用户脚本」。若已关闭，请开启后再检查阅读目录。",
+        "text": "ユーザースクリプトが使えません。「ウェブ機能ヘルプ」で「ユーザースクリプトを許可する」を確認し、オフならオンにしてから読書目次を確認してください。"
+      },
+      "unsupportedPage": {
+        "source": "请在普通窗口打开允许访问的 HTTP 或 HTTPS 网页。",
+        "text": "通常のウィンドウでアクセスが許可された HTTP または HTTPS ページを開いてください。"
+      },
+      "toolDisabled": {
+        "source": "阅读目录已停用。如需使用，请在「扩展」中恢复。",
+        "text": "読書目次は無効です。使用するには「拡張機能」で再度有効にしてください。"
+      },
+      "requestUnknown": {
+        "source": "网页请求结果未确认。请先核对网页当前状态，再刷新目录。",
+        "text": "処理結果を確認できません。先にページの状態を確認してから目次を更新してください。"
       }
     }
   }

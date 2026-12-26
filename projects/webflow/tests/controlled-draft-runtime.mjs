@@ -164,7 +164,8 @@ function browserFixture(forbidden, handoff, forward) {
     const onMessage = event();
     let admittedRequestId;
     const runtime = {...api.runtime, onMessage, async sendMessage(message) {
-      if (sendOnce && message.protocol === WEB_TASK_PROTOCOL && message.kind === 'query' &&
+      // The original page checks for settlement (including a refused return) on its own request only.
+      if ((sendOnce || deliveryCase) && message.protocol === WEB_TASK_PROTOCOL && message.kind === 'query' &&
           admittedRequestId && message.requestId === admittedRequestId && Object.keys(message).length === 3)
         return forward(message, page);
       if (streamDraft && message.protocol === WEB_TASK_PROTOCOL && ['listening-lease', 'query'].includes(message.kind)) {

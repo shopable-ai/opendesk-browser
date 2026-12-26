@@ -18,7 +18,8 @@ import {officialFixtureFetch} from '../helpers/official-tools.mjs';
 import {createToolLocalization} from '../../src/ui/sidebar-tools/localization.js';
 import {normalizeOwnPageTarget} from '../../src/ui/sidebar-tools/navigation.js';
 import {digest,digestUtf8} from '../../src/platform/protocol.js';
-import {sidebarToolStorageKey} from '../../src/ui/sidebar-tools/package.js';
+import {serializeSidebarToolPackage,sidebarToolStorageKey} from '../../src/ui/sidebar-tools/package.js';
+import {WEB_TASK_PROTOCOL} from '../../src/page-events/web-task-contract.js';
 import {appPageStorage,appPageEtag} from '../../src/scripting/user-scripts/app-page-contract.js';
 
 const tool={format:SIDEBAR_TOOL_FORMAT_V2,id:'export-example',version:'1.0.0',title:'Export',
@@ -901,12 +902,13 @@ test('prepareText: after send a lost acknowledgement remains unknown and never r
   }finally{await b.dispose();}
 });
 
-async function hostFixture(t,{capabilities=tool.capabilities,providerRuntime,openAIProviderSettings,
+async function hostFixture(t,{capabilities=tool.capabilities,providerRuntime,openAIProviderSettings,installEpoch,
   toolOverrides={},foundationClient,currentPageTarget,fetcher=officialFixtureFetch,lockManager={request:(_key,run)=>run()}}={}){
   const installed={...tool,capabilities,...toolOverrides};
   const descriptors=new Map(['window','navigator','location','MessageChannel'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   const win=new Events(),copied=[],downloads=[],calls=[],store=new Map([[SIDEBAR_TOOL_STORE,[installed]]]);
-  if(providerRuntime||capabilities.includes('ai.generate')||capabilities.includes('page.module'))store.set(TOOL_REVOCATION_EPOCHS_STORE,{[installed.id]:'ai-install-epoch'});
+  if(installEpoch||providerRuntime||capabilities.includes('ai.generate')||capabilities.includes('page.module'))
+    store.set(TOOL_REVOCATION_EPOCHS_STORE,{[installed.id]:installEpoch??'ai-install-epoch'});
   const {document:doc}=parseHTML('<html><body></body></html>');
   const create=doc.createElement.bind(doc);
   doc.createElement=tag=>{
@@ -1509,3 +1511,118 @@ for(const reason of ['read','observe','capability','origin','document','grant-ep
     assert.equal(f.calls.some(row=>row.operation===cookieObserve),false);
     assert.equal(approvals,['document','grant-epoch','expired','host-denied','read-revoked'].includes(reason)?1:0);
   });
+
+async function reviewHost(t,{declared=true}={}){
+  const generation=crypto.randomUUID(),eventRef=crypto.randomUUID(),credential=crypto.randomUUID();
+  const initialData={documentAction:'counter.increment.v1',documentFact:{kind:'fact',site:'https://chatgpt.com',
+    adapter:'chatgpt',event:'request.reviewable',protocol:'request.reviewable.v1'}};
+  const locks=new Set(),lockManager={async request(name,run){
+    locks.add(name);try{return await run();}finally{locks.delete(name);}
+  }};
+  const f=await hostFixture(t,{capabilities:['storage.local'],installEpoch:generation,lockManager,
+    toolOverrides:declared?{initialData}:{}});
+  const event={eventRef,type:'request.reviewable',version:1,phase:'reviewable'};
+  const data={list:{items:[{eventRef,state:'PENDING'}]},read:{event,credential},ack:{state:'ACKED'}};
+  const ports=[],requests=[],replies=[];
+  const locked=()=>locks.has('opendesk.sidebar-tools:tool:'+tool.id);
+  f.api.permissions={contains:async query=>{
+    assert.deepEqual(query,{origins:['https://chatgpt.com/*']});return true;
+  }};
+  f.api.runtime.connect=({name})=>{
+    let listener;
+    const port={name,onDisconnect:{addListener(fn){listener=fn;}},closed:false,
+      disconnect(){this.closed=true;listener();}};
+    ports.push(port);return port;
+  };
+  f.api.runtime.sendMessage=async message=>{
+    requests.push(structuredClone(message));
+    assert.ok(locked());
+    return {ok:true,data:structuredClone(data[message.operation])};
+  };
+  // Preserve the real Bridge envelope across the structured-clone boundary.
+  const b=sandbox({loaded:f.loaded,port:f.port,autoLoad:true,send:message=>f.windowMessage(structuredClone(message))});
+  f.frame.contentWindow.receive=message=>{
+    if(message.kind!=='response')return;
+    replies.push({ok:message.ok,locked:locked()});b.respond(structuredClone(message));
+  };
+  t.after(()=>b.dispose());
+  await settle(()=>b.publicMessages.some(message=>message.kind==='status'&&message.state==='ready'));
+  return {...f,b,ports,requests,replies,generation,eventRef,credential,event};
+}
+
+test('E3 public request transport rejects undeclared list/read/ack before any worker call',async t=>{
+  const {b,eventRef,credential,requests,ports}=await reviewHost(t,{declared:false});
+  const results=await Promise.allSettled([b.request('reviewFacts.list',{}),b.request('reviewFacts.read',{eventRef}),
+    b.request('reviewFacts.ack',{eventRef,credential})]);
+  assert.deepEqual(results.map(result=>result.reason?.code||result.reason?.message),Array(3).fill('E_SUBSCRIPTION_DENIED'));
+  assert.deepEqual(requests,[]);assert.deepEqual(ports,[]);
+});
+
+test('E3 Bridge and Host bind list/read/ack to the mounted installation through the last reply',async t=>{
+  const f=await reviewHost(t),{b,eventRef,credential,generation}=f;
+  const {instance}=f.loaded;
+  const packageHash=createHash('sha256').update(serializeSidebarToolPackage(f.loaded.tool)).digest('hex');
+  assert.deepEqual(await b.request('reviewFacts.list',{}),{items:[{eventRef,state:'PENDING'}]});
+  const result=await b.request('reviewFacts.read',{eventRef});
+  assert.deepEqual(result,{event:f.event,credential});
+  assert.deepEqual(await b.request('reviewFacts.ack',{eventRef,credential:result.credential}),{state:'ACKED'});
+  assert.deepEqual(f.requests,[['list',{}],['read',{eventRef}],['ack',{eventRef,credential}]].map(([operation,payload])=>
+    ({protocol:WEB_TASK_PROTOCOL,kind:'review-fact',consumerId:tool.id,instance,generation,packageHash,operation,payload})));
+  assert.deepEqual(f.replies,Array(3).fill({ok:true,locked:true}));
+  assert.deepEqual(f.ports.map(port=>port.name),['review-facts:'+tool.id+':'+instance]);
+  assert.equal(f.ports[0].closed,false);
+  f.host.closeTool();assert.equal(f.ports[0].closed,true);
+});
+
+test('E3 the mounted Host rejects mismatched frame and tool identities and missing site access',async t=>{
+  const f=await reviewHost(t);
+  f.windowRequest('reviewFacts.list',{},'frame',{instance:crypto.randomUUID()});
+  f.windowRequest('reviewFacts.list',{},'tool',{toolId:'another-tool'});
+  f.windowRequest('reviewFacts.list',{},'extra',{consumerId:'another-tool'});
+  await settle(()=>f.response('extra'));
+  assert.equal(f.response('frame'),undefined);assert.equal(f.response('tool'),undefined);
+  assert.equal(f.response('extra').error.code,'E_SUBSCRIPTION_DENIED');
+  f.api.permissions.contains=async()=>false;
+  await assert.rejects(f.b.request('reviewFacts.read',{eventRef:f.eventRef}),{code:'E_SUBSCRIPTION_DENIED'});
+  assert.deepEqual(f.requests,[]);assert.deepEqual(f.ports,[]);
+});
+
+for(const change of ['package','epoch','disabled','permission','port'])
+test('E3 Host withholds a read when '+change+' changes before the Worker reply',async t=>{
+  const f=await reviewHost(t),send=f.api.runtime.sendMessage;
+  f.api.runtime.sendMessage=async message=>{
+    const response=await send(message);
+    if(change==='package')f.store.set(SIDEBAR_TOOL_STORE,[{...f.loaded.tool,js:'void 1;'}]);
+    if(change==='epoch')f.store.set(TOOL_REVOCATION_EPOCHS_STORE,{[tool.id]:crypto.randomUUID()});
+    if(change==='disabled')f.store.set(SIDEBAR_TOOL_ENABLE_STORE,{[tool.id]:false});
+    if(change==='permission')f.api.permissions.contains=async()=>false;
+    if(change==='port')f.ports[0].disconnect();
+    return response;
+  };
+  const code=change==='disabled'?'E_TOOL_DISABLED':['package','epoch'].includes(change)?'E_TOOL_CHANGED':'E_SUBSCRIPTION_DENIED';
+  await assert.rejects(f.b.request('reviewFacts.read',{eventRef:f.eventRef}),{code});
+  assert.deepEqual(f.requests.map(row=>row.operation),['read']);
+  assert.equal(f.response(1).ok,false);
+  assert.equal(Object.hasOwn(f.response(1),'result'),false);
+  assert.equal(f.ports.length,1);
+});
+
+for(const phase of ['timeout','pagehide'])
+test('E3 Bridge '+phase+' leaves read and ack unknown without replaying either operation',async()=>{
+  const eventRef=crypto.randomUUID(),credential=crypto.randomUUID(),timers=new Map();
+  let sequence=0;
+  const b=sandbox({timers:{setTimeout(fn){timers.set(++sequence,fn);return sequence;},clearTimeout(id){timers.delete(id);}}});
+  try{
+    const pending=Promise.allSettled([b.request('reviewFacts.list',{}),b.request('reviewFacts.read',{eventRef}),
+      b.request('reviewFacts.ack',{eventRef,credential})]);
+    if(phase==='timeout')for(const expire of [...timers.values()])expire();
+    else await b.dispose();
+    assert.deepEqual((await pending).map(result=>result.reason?.code),[
+      phase==='timeout'?'E_TOOL_TIMEOUT':'E_TOOL_DISPOSED','E_OUTCOME_UNKNOWN','E_OUTCOME_UNKNOWN']);
+    for(const request of b.publicMessages.filter(row=>row.kind==='request'))
+      b.respond({...request,kind:'response',ok:true,result:{state:'ACKED'}});
+    await tick();
+    assert.deepEqual(b.publicMessages.filter(row=>row.kind==='request').map(row=>row.operation),
+      ['reviewFacts.list','reviewFacts.read','reviewFacts.ack']);
+  }finally{await b.dispose();}
+});

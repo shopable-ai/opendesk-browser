@@ -1,0 +1,50 @@
+{
+  "format": "opendesk.task-package.v1",
+  "manifest": {
+    "format": "opendesk.task.v1",
+    "taskId": "chatgpt.conversation.create",
+    "version": "0.2.4",
+    "title": "ChatGPT 新对话（仅拟稿）",
+    "description": "由 Web Flow 按明示口令自动拟稿，不发送。在全新的 ChatGPT 官网标签页填入并核对草稿，保留标签页供你审阅。",
+    "author": "OpenDesk Browser",
+    "source": "local-developer",
+    "siteOrigins": [
+      "https://chatgpt.com"
+    ],
+    "permissions": [
+      "page.automation"
+    ],
+    "entryFormat": "async-main",
+    "program": {
+      "revision": 1,
+      "sourceHash": "bc207e4df058e4849e23179576e3b7b195095b05f21994c258e77838d7912163"
+    },
+    "paramsSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "title": "草稿正文",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "send": {
+          "type": "boolean",
+          "title": "仅拟稿，不发送（必须为 false）",
+          "enum": [
+            false
+          ]
+        }
+      },
+      "required": [
+        "prompt",
+        "send"
+      ],
+      "additionalProperties": false
+    },
+    "deadlineMs": 120000,
+    "targetDisposition": "retain-on-success"
+  },
+  "manifestHash": "83389e226acbaae9e5433f8164b2c23b6d69c3761ef81349ef80f121d8be71e2",
+  "sourceUtf8": "// ChatGPT conversation Task 0.2.4. Draft only, on a fresh Controller-owned tab.\nasync function main() {\n  const fail=(code,message)=>{const error=new Error(message);error.code=code;throw error;};\n  const cfg=params??{};\n  if(typeof cfg!=='object'||Array.isArray(cfg)||Object.keys(cfg).length!==2||\n    !Object.hasOwn(cfg,'prompt')||!Object.hasOwn(cfg,'send')||cfg.send!==false||\n    typeof cfg.prompt!=='string'||!cfg.prompt.trim()||cfg.prompt.length>3000)\n    fail('E_CHAT_CREATE_PARAMS','Only a prompt and explicit send:false are allowed');\n  const root='https://chatgpt.com/';\n  if(await page.url()!==root)\n    fail('E_CHAT_CREATE_TARGET','Only a fresh official ChatGPT root is allowed');\n  const editor=page.locator('#prompt-textarea,form[data-chatgpt-composer] [data-composer-markdown][contenteditable=\"true\"][role=\"textbox\"],form[data-mobile-composer][data-logged-out] textarea#mobile-composer-prompt[data-mobile-composer-prompt][name=\"prompt\"]');\n  // Allow initial rendering, but never pick between multiple composers.\n  for(let attempt=0;;attempt++){\n    const count=await editor.count();\n    if(count===1&&await editor.isVisible())break;\n    if(count>1||attempt>=20)\n      fail('E_CHAT_CREATE_EDITOR','Cannot uniquely identify the native composer');\n    await page.waitForTimeout(250);\n  }\n  const attachments=page.locator('form [data-attachment-id],form [data-file-id],form [data-upload-id],form [data-testid*=\"attachment-preview\"],form [data-testid*=\"file-preview\"]');\n  // Logged-out conversations can already contain turns at the root URL.\n  const turns=page.locator('[data-message-author-role],[data-chatgpt-search-unit-key$=\":user\"],[data-content-search-unit-key$=\":assistant\"],[data-testid^=\"conversation-turn-\"],[data-turn=\"user\"],[data-turn=\"assistant\"]');\n  const generating=page.locator('[data-testid=\"stop-button\"],[data-testid=\"composer-stop-button\"],[data-is-streaming=\"true\"],.result-streaming');\n  const fresh=async()=>await attachments.count()===0&&await turns.count()===0&&\n    await generating.count()===0&&await editor.count()===1&&await editor.isVisible()&&\n    await page.url()===root;\n  if(!await fresh()||await editor.inputValue()!=='')\n    fail('E_CHAT_CREATE_DRAFT','Existing draft, upload, turn, generation or changed context');\n  await editor.fill(cfg.prompt,{timeout:12000});\n  if(await editor.inputValue()!==cfg.prompt||!await fresh())\n    fail('E_CHAT_CREATE_READBACK','Native prompt readback or fresh-context verification failed');\n  return {kind:'chatgpt.conversation.create.result',version:2,\n    status:'draft-prepared',send:false,messageConfirmed:false,conversationId:null,\n    conversationUrl:null,sourceUrl:root,promptChars:cfg.prompt.length,\n    readbackConfirmed:true,observedAt:new Date().toISOString()};\n}\n"
+}

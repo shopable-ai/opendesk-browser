@@ -100,7 +100,7 @@ const tabs: {id:Page; name:string; caption:string}[] = [
   }
   const [copiedPageLink,setCopiedPageLink] = useState(false);
   const [pageLinkCopyFailed,setPageLinkCopyFailed] = useState(false);
-  const [proxyNotice,setProxyNotice] = useState<''|'apProxySavedNotice'|'apProxyDeletedNotice'>('');
+  const [proxyNotice,setProxyNotice] = useState<''|'apProxySavedNotice'|'apProxyDeletedNotice'|'apRoutesCleared'>('');
   const pageLinkCopyRequest = useRef(0);
   const sectionContent=useRef<HTMLElement>(null);
   const [restoreActionFocus,setRestoreActionFocus] = useState<HTMLButtonElement | null>(null);
@@ -311,6 +311,16 @@ const tabs: {id:Page; name:string; caption:string}[] = [
     : modes.find(item=>item.mode===selection.mode)?.name??t('unableToVerify');
   const recoveryAction = routeAction === 'refresh' || routeAction === 'finalize' || routeAction === 'release' ||
     (routeAction === 'stop' && (state.runtime.outcomeUnknown || !state.runtime.managedIntent));
+  const systemReleased = activeMode === 'system' && state.runtime.state === 'disabled' &&
+    state.runtime.permission === true && !state.runtime.stopFinalizationPending;
+  const hasSavedRoutes = endpoints.length > 0 || profiles.length > 0 || config.rules.length > 0 ||
+    config.sources.some(source => source.kind !== 'manual');
+  async function clearRoutes() {
+    const ifMatch = state.configEtag;
+    if (!systemReleased || !hasSavedRoutes || !await confirmIntent(t('apClearRoutesConfirm'))) return;
+    setProxyNotice('');
+    if (await act({type:'CLEAR_PROXY_CONFIG',ifMatch})) setProxyNotice('apRoutesCleared');
+  }
   function focusProfileChoice() {
     if (!profiles.length) {
       openEditor();
@@ -1075,6 +1085,19 @@ const tabs: {id:Page; name:string; caption:string}[] = [
           onRefresh={refresh}
           onStop={() => act({type:'STOP'})} onProfiles={() => navigate('profiles')} />}
         {tab==='general' && <div className="generalPage">
+          <section className="generalPreferences" aria-label={t('apNetworkRecovery')}>
+            <h3>{t('apNetworkRecovery')}</h3>
+            <p className="hint">{t('apRestoreSystemHelp')}</p>
+            <div className="actions">
+              {recoveryAction && routeLabel
+                ? <Button type="button" disabled={busy} onClick={handleRouteAction}>{t(routeLabel)}</Button>
+                : <Button type="button" disabled={busy || routeBlocked || (systemReleased && config.selection.mode==='system')}
+                    onClick={()=>act({type:'SWITCH_ROUTE',selection:{mode:'system'},ifMatch:state.configEtag,ifRoute:state.runtime.routeVersion})}>{t('apRestoreSystem')}</Button>}
+              <Button type="button" disabled={busy || !systemReleased || !hasSavedRoutes} onClick={clearRoutes}>{t('apClearRoutes')}</Button>
+            </div>
+            {systemReleased ? <p role="status" className="hint">{t('apSystemTroubleshooting')}</p>
+              : <p className="hint">{t('apClearRoutesHelp')}</p>}
+          </section>
           <div className="generalGrid">
             {presentation==='management'&&<div className="generalPreferences"><h3>{t('pcBasicPreferences')}</h3><p className="hint">{t('pcPreferenceScope')}</p><PcPreferences/><article className="record"><ProxyIcon name="shield"/><div><strong>{t('pcPrivacySecurity')}</strong><small>{t('settingsAreStoredLocallyInTheBrowserProxyPasswords')}</small></div><span className="subtleTag pcMaintained">{t('pcMaintained')}</span></article><article className="record"><ProxyIcon name="system"/><div><strong>{t('pcAppearance')}</strong><small>{t('pcAppearanceHelp')}</small></div><span className="subtleTag pcHostTheme">{t('pcHostTheme')}</span></article></div>}
             {presentation!=='management'&&<article className="record languageRecord"><div>

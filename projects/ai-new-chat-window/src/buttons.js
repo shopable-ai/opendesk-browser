@@ -339,7 +339,7 @@ function newButton(doc,entry,owner,win,t){
   return {host,off,destination,row,inside:entry.inside,container:entry.container,slot:entry.slot,menuItem};
 }
 
-export function installNewChatButtons({doc,win,owner,t}){
+export function installNewChatButtons({doc,win,owner,t,bridge}){
   const mounted=new Map();let scheduled=false,disposed=false,keyboardNavigation=false;
   const provider=providerFor(win.location.href)?.id;
   const isChatGPT=provider==='chatgpt';
@@ -415,13 +415,34 @@ export function installNewChatButtons({doc,win,owner,t}){
     attributeFilter:['href','role','aria-expanded','aria-haspopup','inert','hidden','aria-hidden','data-initial-home-action',
       CHATGPT_ID,CHATGPT_ROW_ID,CHATGPT_COLLAPSED,
       'data-app-action-sidebar-project-row']});
-  // Account for SPA routing which can change project identity without a reload.
-  owner.setInterval(refresh,1600);
+  // Recheck the live document even when the sidebar is closed. Keep the
+  // trusted click synchronous and never replay it after a bridge response.
+  let checking=false;
+  async function checkAndRefresh(){
+    if(disposed||checking||doc.hidden)return;
+    checking=true;
+    try{await bridge.readContext();}
+    catch{if(!disposed)owner.destroy();return;}
+    finally{checking=false;}
+    refresh();
+  }
+  if(bridge)owner.on(doc,'visibilitychange',checkAndRefresh);
+  owner.setInterval(bridge?checkAndRefresh:refresh,1600);
+  let stopRequests;
   function dispose(){
     disposed=true;
+    stopRequests?.();
     layout?.remove();
     for(const target of [...mounted.keys()])clear(target);
   }
   owner.onDispose(dispose);
+  // Report only our ordinary shortcut. Never rescan, navigate or read the composer for a check.
+  stopRequests=bridge?.onRequest?.(({operation,payload})=>{
+    if(disposed||operation!=='newChat.status'||!payload||typeof payload!=='object'||
+       Array.isArray(payload)||Object.keys(payload).length)throw Error('E_NEW_CHAT_REQUEST');
+    const attached=[...mounted].some(([target,item])=>item.destination.kind==='ordinary'&&
+      item.host.isConnected&&target.nextElementSibling===item.host);
+    return {attached};
+  });
   return {refresh,dispose};
 }

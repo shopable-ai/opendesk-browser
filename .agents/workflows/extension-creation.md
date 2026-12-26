@@ -367,6 +367,28 @@ TEST | 定向测试、候选 SHA/环境/结果（未执行=NOT_TESTED）
 
 立项或从既有代码恢复一条核心用户路径时，可将 [核心 SPEC 与启动提示词模板](../../docs/framework/prompts/extension-core-spec-template.zh-CN.md) 填入项目原有需求或主交接。模板包含正常操作、证据绑定、最终判据与已填写的连播助手示例。
 
+#### 分级检查已有扩展的一条用户路径
+
+需求审核前，先从现行产品依据提取 **默认行为、禁止项、谁执行、结果以什么为准**，给出文件与版本。把用户原话、事实、推断、不做项分开。为每个核心场景补一条能推翻“已经成功”的反例。按场景影响选深度，沿用上面的阶段和关卡。
+
+| 影响 | 重点核验 | 容易误判的反例 |
+|---|---|---|
+| 本地、可撤销 | 显式保存、重开读回、取消或拒写后的草稿与旧值 | 只见成功提示，重开值丢失 |
+| 跨入口或权限 | 入口和初始 UI、权限开关、整批边界、写入与读回 | 显式直导关闭后擅自改走侧栏，异站混入仍写入一部分 |
+| 对外生效或难撤销 | 预览范围、确认、身份变化、逐项回执、停止与未决动作 | HTTP 成功而实际结果未明，自动重发或继续下一笔 |
+
+可选用 [只读比较脚本](../../scripts/extension-workflow-check.mjs) 检查一份已锁定的验收表。每项独立编号，观察记录不要复制预期值。修改候选、入口、轮次或证据层级时重采相应记录。下例只核对模拟层的重开结果。
+
+~~~json
+{"checks":[{"id":"A-1","requires":{"context":{"entry":"notes","candidate":"source-sha","run":"r1","level":"fixture"},"results":{"reopened":true}}}]}
+~~~
+
+~~~json
+{"records":[{"id":"A-1","context":{"entry":"notes","candidate":"source-sha","run":"r1","level":"fixture"},"results":{"reopened":true},"effect":"known"}]}
+~~~
+
+将两份 JSON 分别保存为 spec.json、observed.json 后执行 `node scripts/extension-workflow-check.mjs --check spec.json observed.json`。字段值用非空字符串、布尔或安全整数。effect 用 none（无待核动作）、known（已有明确回执）、unknown（已发出且结果未明），环境阻断可标 blocked 为 true。退出码 0 表示所列观察相符，1 表示未全部满足，2 表示输入不合法。输入异常也须先处理未决动作。脚本不鉴别证据真伪，不评估清单是否穷尽需求，不触发操作，不授予 Gate C 或 D。合成样例只用 `--replay cases.json`，退出 0 仅表示逐例判断符合预期。可运行 [判定自测](../../tests/environment/extension-workflow-check.test.mjs) 检查缺项、误用旧证据及未知结果。
+
 ### 11.3 需求变更只修改影响闭包
 
 输入例子：「把 ChatGPT 快捷按钮从输入框附近调整到主内容区域左边缘。」该位置实际上**已经是 R1.2 已确认产品决定**；若最新源码/原型符合，不产生新代码提交。若真实实现偏差，仅定位 `F-PS-004 / S-PS-004 / A-PS-004`，查双 HTML 中网页按钮位置、未来可信 ChatGPT 适配模块的定位以及布局/窄屏/SPA 相关测试；不改变 `F-PS-001/002/003/006/007` 的提示词正文、存储、两个开关、右键菜单，也不重写通用 SDK/安装器。当前正式可信适配路径若尚不存在，写 `NOT_IMPLEMENTED` 而不编造 CODE 路径。

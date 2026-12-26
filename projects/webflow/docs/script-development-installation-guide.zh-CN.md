@@ -1,5 +1,13 @@
 # Web Flow · 脚本开发、安装、关联与维护指南
 
+## 从开发到网页事件触发
+
+先看[网页事件与独立脚本调度流程图](core-runtime/BUSINESS-SOURCE-ARCHITECTURE.zh-CN.md#网页事件与独立脚本调度流程图)。开发阶段可以直接运行脚本来验证网页操作。需要反复使用时，保存源码版本，验证并安装任务包，再核对触发声明、绑定和授权。每次调用的正文或搜索词通过参数传入。
+
+**自定义脚本的接入边界（2026-12-25 源码核对）**　对于预置兼容清单之外的新任务，[Web Flow 绑定逻辑](../trusted/script-bindings.js)检查任务清单的 `pageTriggerPolicy.protocols` 是否包含 `webflow.task.intent.v2`，以及 `execution.targetModes` 是否包含 `owned`。[普通开发](../../../src/ui/task-workbench.js)和[本地开发](../../../src/ui/local-project-install.js)新建任务包时尚未写入这两项声明。即使脚本已安装并能手动运行，仍需单独验证网页事件能否匹配并触发它。
+
+## 既有导入与安装指南
+
 > 更新：2026-11-11，任务 `OD-UNIFIED-TASK-IMPORT-R1`。状态：**R1 源码已加入导入拖放和四路径向导；尚未验证最新正式包/真实 Chrome 安装**。以当前 `main` 和执行计划中的证据为准。
 >
 > 本文是操作与交互指南，不是第二份产品需求真相层或项目进度账本。长期目标以 [产品合同](product-contract.zh-CN.md) 为准；功能进度、验证等级与当前阻塞以 [执行计划](execution-plan.zh-CN.md) 和真实源码为准。本轮按钮和提示词仅有源码实现，尚非已发布/安装功能；Codex 自动集成和动态任务关联也未实现。

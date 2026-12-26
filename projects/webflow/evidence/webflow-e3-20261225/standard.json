@@ -1,0 +1,200 @@
+{
+  "status": "PASS",
+  "official": "NOT_RUN",
+  "started": "2026-12-24T17:16:16.545Z",
+  "steps": [
+    {
+      "name": "preflight",
+      "time": "2026-12-24T17:16:16.546Z",
+      "data": {
+        "extension": "artifacts/webflow-e3-20261225/candidate/dist/production",
+        "edition": {
+          "format": "opendesk.browser-edition.v1",
+          "edition": "standard",
+          "browserComponentCompiler": true
+        },
+        "attemptId": "7b048234-568e-4259-aa34-5c76cd87865d",
+        "packageHash": "5f5160c211b0d3789953c3c87cde176274c1c0bac06261f94e4c5dbb500a7340",
+        "hashes": {
+          "manifest.json": "189dfab29205d30cd3ace7fe6383d9779c09a9755835d382eaeede45aecf013e",
+          "framework/browser-edition.json": "a3f672a66a2699b9bff737c82e30c96d6aa777b1e2f07d0ba0d49569a119c544",
+          "sw.js": "ca62e8ffcbcb95b18aabbed163d45dabf1147d6529b486f037dd0d10eb2de0f1",
+          "sidepanel.html": "fcee25a08ff360bc17a16bff177baf0b4c7e070cd3140e9a870bf12863102fac",
+          "ui/tool-shell.js": "13870ddacfd9c95baa3380bff1be7af6461c46562bdcd692b60f9125a7aedce6",
+          "ui/sidebar-tool-host.js": "7e85d5518621650b99ce917a506b1546b0a908a81d5ed582ffa9093f0d77bcab"
+        },
+        "webflow": {
+          "version": "1.1.6",
+          "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+        }
+      }
+    },
+    {
+      "name": "offline-canary",
+      "time": "2026-12-24T17:16:17.268Z",
+      "data": {
+        "canary": 1,
+        "source": 0,
+        "draft": 0,
+        "probe": 0,
+        "blocked": 1,
+        "chatPosts": 0,
+        "failures": 0
+      }
+    },
+    {
+      "name": "loaded",
+      "time": "2026-12-24T17:16:17.351Z",
+      "data": {
+        "browser": "Chrome/154.0.8037.92",
+        "extensionId": "hblenhgggeofiffggliicaifibkenhkm",
+        "version": "2.0.16",
+        "files": {
+          "manifest.json": "189dfab29205d30cd3ace7fe6383d9779c09a9755835d382eaeede45aecf013e",
+          "framework/browser-edition.json": "a3f672a66a2699b9bff737c82e30c96d6aa777b1e2f07d0ba0d49569a119c544",
+          "sw.js": "ca62e8ffcbcb95b18aabbed163d45dabf1147d6529b486f037dd0d10eb2de0f1",
+          "sidepanel.html": "fcee25a08ff360bc17a16bff177baf0b4c7e070cd3140e9a870bf12863102fac",
+          "ui/tool-shell.js": "13870ddacfd9c95baa3380bff1be7af6461c46562bdcd692b60f9125a7aedce6",
+          "ui/sidebar-tool-host.js": "7e85d5518621650b99ce917a506b1546b0a908a81d5ed582ffa9093f0d77bcab"
+        }
+      }
+    },
+    {
+      "name": "installed",
+      "time": "2026-12-24T17:16:17.612Z",
+      "data": {
+        "id": "webflow",
+        "version": "1.1.6",
+        "generation": "22cc8aaa-f4c2-4272-a815-ffd17fa700e9",
+        "enabled": true,
+        "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+      }
+    },
+    {
+      "name": "click",
+      "time": "2026-12-24T17:16:18.259Z",
+      "data": {
+        "selector": "#catalog-open-dev-sidebar"
+      }
+    },
+    {
+      "name": "verified-side-panel",
+      "time": "2026-12-24T17:16:18.711Z",
+      "data": {
+        "documentId": "FEB50C5BDA17EE7B5356198CEA06E74D",
+        "type": "SIDE_PANEL"
+      }
+    },
+    {
+      "name": "click",
+      "time": "2026-12-24T17:16:18.769Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "name": "standard-denials",
+      "time": "2026-12-24T17:16:19.232Z",
+      "data": {
+        "contextType": "SIDE_PANEL",
+        "tabId": -1,
+        "frameId": 0,
+        "documentId": "FEB50C5BDA17EE7B5356198CEA06E74D",
+        "windowId": 102682453,
+        "results": [
+          {
+            "kind": "diagnostic-read",
+            "rejected": true,
+            "code": "E_WEBFLOW_DEVELOPER_REQUIRED",
+            "errorOnly": true
+          },
+          {
+            "kind": "diagnostics.export",
+            "rejected": true,
+            "code": "E_WEBFLOW_DEVELOPER_REQUIRED",
+            "errorOnly": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "overview",
+      "time": "2026-12-24T17:16:19.826Z",
+      "data": {
+        "main": [
+          "webflow-tab-overview",
+          "webflow-tab-scripts",
+          "webflow-tab-history"
+        ],
+        "drawer": [
+          "webflow-runtime-tab-task",
+          "webflow-runtime-tab-scope",
+          "webflow-runtime-tab-help"
+        ],
+        "diagnosticIds": [],
+        "diagnosticActions": 0,
+        "screenshot": {
+          "file": "standard-overview.png",
+          "bytes": 43260,
+          "sha256": "0f2baa52a626a1310f66130f9ff7bf71e138c83aa89d856906230ea92e135ee8"
+        }
+      }
+    },
+    {
+      "name": "click",
+      "time": "2026-12-24T17:16:19.863Z",
+      "data": {
+        "selector": "#webflow-runtime-open"
+      }
+    },
+    {
+      "name": "current-task",
+      "time": "2026-12-24T17:16:19.902Z",
+      "data": {
+        "main": [
+          "webflow-tab-overview",
+          "webflow-tab-scripts",
+          "webflow-tab-history"
+        ],
+        "drawer": [
+          "webflow-runtime-tab-task",
+          "webflow-runtime-tab-scope",
+          "webflow-runtime-tab-help"
+        ],
+        "diagnosticIds": [],
+        "diagnosticActions": 0,
+        "screenshot": {
+          "file": "standard-current-task.png",
+          "bytes": 33023,
+          "sha256": "d9f09a01361718656f50f56c9aedb4e1a0ac68aff88d1bcfdbd4f370a24e1e0a"
+        }
+      }
+    }
+  ],
+  "network": {
+    "canary": 1,
+    "source": 1,
+    "draft": 0,
+    "probe": 0,
+    "blocked": 6,
+    "chatPosts": 0,
+    "failures": 0
+  },
+  "interceptionRemoved": true,
+  "cleanup": {
+    "cleanupStatus": "PASS",
+    "residual": [],
+    "profileRemoved": true,
+    "pidAliveAfterExit": false
+  },
+  "finished": "2026-12-24T17:16:20.646Z",
+  "launch": {
+    "rawReport": "artifacts/webflow-e3-20261225/driver/standard-86gj3l/report.json",
+    "rawSha256": "a6196cf9e8de12ffc0338441c5687ba0f7408baa10625db9bba8e72cf2c24931",
+    "pid": 232,
+    "port": 62785,
+    "profile": "codex-cft-rpwdaoy8",
+    "freshProfile": true,
+    "launcherSha256": "e9dfee561b6280eef106bd514f0835d0d5f9251919881c1d3cd15394430d8b74"
+  }
+}

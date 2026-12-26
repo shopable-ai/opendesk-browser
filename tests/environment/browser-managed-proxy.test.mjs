@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import {validateManagedProxyConfig,compileManagedProxyPac,createBrowserManagedProxy,
   stopManagedProxyForTool,reconcileManagedProxy,MANAGED_PROXY_STORE}
   from '../../src/platform/chrome/browser-managed-proxy.js';
+import {SIDEBAR_TOOL_STORE} from '../../src/ui/sidebar-tools/package.js';
+import {TOOL_CLEANUP_STORE,TOOL_REVOCATION_EPOCHS_STORE} from '../../src/ui/sidebar-tools/lifecycle.js';
 
 // These are real production Driver imports with simulated Chrome primitives.
 // PASS here is Node/component evidence only: it never proves native Chrome traffic.
@@ -191,6 +193,45 @@ test('STOP writes intent before Chrome effect, and a worker wake completes a pre
   assert.equal(f.calls.clear.length,2);
   assert.equal(f.data.get(MANAGED_PROXY_STORE).phase,'released');
 });
+test('alarm failures cannot block a durable STOP or mask verified release',async()=>{
+  const f=fixture();
+  await f.driver.requestEnable(input,owner());
+  f.api.alarms.create=async()=>{throw Error('alarm unavailable');};
+  f.api.alarms.clear=()=>{throw Error('alarm cleanup unavailable');};
+  const clear=f.api.proxy.settings.clear;
+  f.api.proxy.settings.clear=async row=>{
+    assert.equal(f.data.get(MANAGED_PROXY_STORE).phase,'stopping');
+    return clear(row);
+  };
+  assert.equal((await f.driver.requestDisable({},owner())).state,'disabled');
+  assert.equal(await reconcileManagedProxy(f.api,{lockManager:f.locks}),'released');
+  assert.equal(f.calls.clear.length,1);
+});
+test('native STOP starts even if the recovery alarm acknowledgement stalls',async()=>{
+  const f=fixture();
+  await f.driver.requestEnable(input,owner());
+  let acknowledge;
+  f.api.alarms.create=()=>new Promise(resolve=>{acknowledge=resolve;});
+  const stop=f.driver.requestDisable({},owner());
+  await new Promise(resolve=>setImmediate(resolve));
+  const attempts=f.calls.clear.length;
+  acknowledge?.();
+  await stop;
+  assert.equal(attempts,1);
+});
+test('worker wake never releases a damaged STOP owner or a different native PAC',async()=>{
+  const f=fixture();
+  await f.driver.requestEnable(input,owner());
+  const state=f.data.get(MANAGED_PROXY_STORE);
+  state.phase='stopping';
+  state.owner.extra=true;
+  await assert.rejects(reconcileManagedProxy(f.api,{lockManager:f.locks}),code('E_PROXY_STATE'));
+  delete state.owner.extra;
+  state.config={mode:'direct'};
+  await assert.rejects(reconcileManagedProxy(f.api,{lockManager:f.locks}),code('E_PROXY_OWNERSHIP'));
+  assert.equal(f.calls.clear.length,0);
+  assert.equal(f.data.get(MANAGED_PROXY_STORE).phase,'stopping');
+});
 test('legacy AI ownership is isolated and blocks activation without deleting historical data',async()=>{
   const f=fixture();
   f.data.set('opendesk.ai-access.state.v1',{desired:true,releasePending:false});
@@ -214,8 +255,16 @@ test('uninstall releases only the exact owner; foreign tool unload is a no-op',a
   assert.equal(first,false);
   assert.equal(f.calls.clear.length,0);
   const removed=[];
-  await stopManagedProxyForTool(f.api,'first-tool',{lockManager:f.locks,
+  const cleanup=()=>stopManagedProxyForTool(f.api,'first-tool',{lockManager:f.locks,
     removeVerifiedKey:async(api,key)=>{removed.push(key);await api.storage.local.remove(key);}});
+  await assert.rejects(cleanup(),code('E_PROXY_OWNERSHIP'));
+  assert.equal(f.calls.clear.length,0,'a tool ID alone is not uninstall evidence');
+  f.data.set(SIDEBAR_TOOL_STORE,[]);
+  f.data.set(TOOL_REVOCATION_EPOCHS_STORE,{'first-tool':'removed'});
+  f.data.set(TOOL_CLEANUP_STORE,{'first-tool':{version:'1.0.0',removedInstallation:{
+    version:'1.0.0',installEpoch:owner().epoch,uninstallEpoch:'removed',
+    sha256:owner().packageHash,provenance:null}}});
+  await cleanup();
   assert.deepEqual(removed,[MANAGED_PROXY_STORE]);
   assert.equal(f.calls.clear.length,1);
   assert.equal(f.data.has(MANAGED_PROXY_STORE),false);

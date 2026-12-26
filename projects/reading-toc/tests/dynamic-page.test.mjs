@@ -266,7 +266,7 @@ class SidebarNode{
   selector==='button'?n.tagName==='BUTTON':selector==='input'?n.tagName==='INPUT':
   selector==='input[data-toc-setting]'?n.dataset.tocSetting:selector==='[data-setting-label]'?n.settingLabel:false);}
 }
-async function sidebarFixture({navigation=false,rejectActions=false,settingsPage=false,rejectSettings=false,snapshotError=null,snapshotValue}={}){
+async function sidebarFixture({navigation=false,rejectActions=false,settingsPage=false,rejectSettings=false,snapshotError=null,snapshotValue,navigationError}={}){
  const fields=['blockedOrigins','disabledPages','hiddenSites','hiddenPages'];
  const nodes=Object.fromEntries(['toc-source','toc-list','toc-empty','toc-error','toc-overview-more','toc-refresh','toc-settings','toc-settings-error','toc-settings-recover','toc-settings-open','toc-settings-back','toc-free-view'].map(id=>[id,new SidebarNode(id==='toc-source'?'select':'div')]));
  const modes=['top','focus','full','ai'].map(mode=>{const n=new SidebarNode('button');n.dataset.tocMode=mode;return n;});
@@ -284,6 +284,7 @@ async function sidebarFixture({navigation=false,rejectActions=false,settingsPage
   requests.push({name,payload});
   if(name==='page.request'){
    if(payload.operation==='toc.snapshot'&&snapshotError)throw snapshotError;
+   if(payload.operation==='toc.navigate'&&navigationError)throw navigationError;
    return payload.operation==='toc.snapshot'?(snapshotValue===undefined?data:snapshotValue):{ok:true};
   }
   if(name==='storage.get'){
@@ -345,16 +346,37 @@ for(const code of ['E_APP_PAGE_OWNER','E_PAGE_INSTALLATION']){
   }finally{f.window.fire('pagehide');}
  });
 }
-for(const code of ['E_APP_PAGE_ACTIVATION_REQUIRED','E_USER_SCRIPTS_UNAVAILABLE'])
+for(const [code,key] of [['E_APP_PAGE_ACTIVATION_REQUIRED','activationRequired'],['E_USER_SCRIPTS_UNAVAILABLE','scriptsUnavailable']])
 test(`sidebar ${code} prompts for activation and waits for an explicit retry`,async()=>{
  const f=await sidebarFixture({snapshotError:Object.assign(Error('Page activation unavailable'),{code})});
  try{
-  assert.equal(f.nodes['toc-error'].textContent,appCatalog.messages.en.activationRequired.text);
+  for(const locale of ['en','zh-CN','ja']){
+   f.changeLocale(locale);
+   const message=appCatalog.messages[locale][key];
+   assert.equal(f.nodes['toc-error'].textContent,message.text??message);
+   assert.notDeepEqual(appCatalog.messages[locale].scriptsUnavailable,appCatalog.messages[locale].activationRequired);
+  }
+  assert.equal(f.requests.length,1);
   assert.equal(f.timers.size,0);
   f.setSnapshotError(null);
   f.root.fire('opendesk-page-changed');await tick();await tick();
   assert.equal(f.nodes['toc-error'].hidden,true);
   assert.equal(f.nodes['toc-list'].children[0].children[0].disabled,false);
+ }finally{f.window.fire('pagehide');}
+});
+for(const [code,key] of [['E_PERMISSION','siteRestricted'],['E_APP_PAGE_ACTIVATION_REQUIRED','activationRequired'],
+ ['E_USER_SCRIPTS_UNAVAILABLE','scriptsUnavailable'],['E_EFFECT_UNKNOWN','requestUnknown']])
+test(`sidebar navigation stops on ${code}, explains recovery and never repeats the jump`,async()=>{
+ const f=await sidebarFixture({navigationError:Object.assign(Error('Unavailable'),{code})});
+ try{
+  const chapter=f.nodes['toc-list'].children[0].children[0];
+  chapter.fire('click');await tick();
+  assert.equal(f.nodes['toc-error'].textContent,appCatalog.messages.en[key].text);
+  assert.equal(chapter.disabled,true);
+  assert.equal(f.timers.size,0);
+  f.nodes['toc-refresh'].fire('click');await tick();await tick();
+  assert.equal(chapter.disabled,false);
+  assert.equal(f.requests.filter(r=>r.payload?.operation==='toc.navigate').length,1);
  }finally{f.window.fire('pagehide');}
 });
 test('sidebar site restriction shows the appropriate recovery and waits for user action',async()=>{

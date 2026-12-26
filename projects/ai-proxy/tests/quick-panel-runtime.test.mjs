@@ -104,16 +104,21 @@ test('sidebar proxy editor cancellation returns without a save receipt',()=>{
  assert.deepEqual(f.calls,[]);
 });
 
-test('confirmed following-system shows only status; uncertain state has a read-only retry',async()=>{
+test('confirmed system mode explains split routing without requests; uncertain state has a read-only retry',async()=>{
  const options={pendingChanges:false,activeMode:'system',desiredMode:'system',managedIntent:false,control:'controllable_by_this_extension'};
  const f=fixture(options),html=f.render();
  assert.match(html,/apFollowingSystem/);
+ assert.match(html,/apSystemRoutingHint/);
+ assert.match(html,/aria-describedby="quick-direct-scope"/);
+ assert.match(html,/apDirectScope/);
  assert.doesNotMatch(html,/side-proxy-toggle|connectionPendingRoute|side-current-route/);
  assert.deepEqual(f.calls,[]);
  for (const changed of [{control:'unknown'},{outcomeUnknown:true},{statusErrorCode:'E_TIMEOUT'},{permission:false}]){
   const other=fixture(options);
   Object.assign(other.state.runtime,changed);
-  assert.match(other.render(),/data-testid="side-proxy-toggle"[^>]*>refreshStatus</);
+  const uncertain=other.render();
+  assert.doesNotMatch(uncertain,/apFollowingSystem|apSystemRoutingHint/);
+  assert.match(uncertain,/data-testid="side-proxy-toggle"[^>]*>refreshStatus</);
   await other.find(n=>n.props?.['data-testid']==='side-proxy-toggle').props.onClick(other.event);
   assert.deepEqual(other.calls.map(x=>x.type),['GET_STATE']);
  }
@@ -128,6 +133,16 @@ test('Header saved receipt remains visible after mounting the quick panel withou
 const profileA={id:'a',name:'Proxy A',kind:'endpoint',endpointId:'endpoint-a'};
 const profileB={id:'b',name:'Proxy B',kind:'endpoint',endpointId:'endpoint-b'};
 const stopped={activeMode:'system',managedIntent:false,control:'controllable_by_this_extension',profiles:[profileA,profileB]};
+
+test('a saved but inactive selection does not hide the current system routing guidance',()=>{
+ const f=fixture({...stopped,desiredMode:'profile',profileId:'a',pendingChanges:true});
+ const html=f.render();
+ assert.match(html,/side-current-route"[^>]*>popupModeSystem</);
+ assert.match(html,/sideSelectedInactive:Proxy A/);
+ assert.match(html,/apSystemRoutingHint/);
+ assert.doesNotMatch(html,/apFollowingSystem|sideDirectAppliedHint/);
+ assert.deepEqual(f.calls,[]);
+});
 
 test('R18 shows four modes; selecting a paused proxy does not request native routing',async()=>{
  const f=fixture({...stopped,desiredMode:'system',pendingChanges:false}),html=f.render();

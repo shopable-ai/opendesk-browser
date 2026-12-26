@@ -6,7 +6,7 @@ import {initChatGPTFixedBridgePage} from '../../../src/native-agent/chatgpt-fixe
 import {createChatGPTBridgeSite} from '../../../src/native-agent/chatgpt-bridge-site.js';
 const protocol='opendesk.chatgpt.bridge.r12.v1';
 const url='https://chatgpt.com/c/sidebar-test-12345678';
-function fixture({active=false,adoptError=false,adoptErrorCode='E_BUILTIN_VERSION_UNAVAILABLE',readError=false,persistentPending=false,background=false,sendHook,navigationAvailable=true,lookupFailure=false}={}){
+function fixture({active=false,adoptError=false,adoptErrorCode='E_BUILTIN_VERSION_UNAVAILABLE',readError=false,persistentPending=false,background=false,sendHook,watchSubscription,navigationAvailable=true,lookupFailure=false}={}){
  const {document,window}=parseHTML('<html><body></body></html>');let listener,poll;
  const events=new Map(),addEvent=document.addEventListener.bind(document);
  document.addEventListener=(type,handler,...rest)=>{events.set(type,handler);return addEvent(type,handler,...rest);};
@@ -34,7 +34,7 @@ function fixture({active=false,adoptError=false,adoptErrorCode='E_BUILTIN_VERSIO
  const elements=[],create=document.createElement.bind(document);document.createElement=(...args)=>{const node=create(...args),add=node.addEventListener.bind(node);
   node.handlers=new Map();node.addEventListener=(type,fn,...rest)=>{node.handlers.set(type,fn);return add(type,fn,...rest);};
   elements.push(node);return node;};
- const page=initChatGPTFixedBridgePage({api,doc:document,win,site:{inspect:()=>active?snapshot:{ok:false},
+ const page=initChatGPTFixedBridgePage({api,doc:document,win,watchSubscription,site:{inspect:()=>active?snapshot:{ok:false},
   readUserMessagesAfter:anchorMessageId=>({route:snapshot.route,anchorMessageId,
     messages:afterMessages.map(row=>({...row}))})},
   readPage:()=>readError?{ok:false,error:{code:'E_CHAT_FORMAT',message:'没有任务协议'}}:({ok:true,turnKey:'turn',answerKey:'answer',blocks:[JSON.stringify(intent)]})});
@@ -297,6 +297,54 @@ test('an already admitted or unknown candidate stays unexecuted and points to th
 });
 
 
+test('a witnessed V2 draft never looks historical while admission or background handoff is pending',async()=>{
+ const proof=Promise.withResolvers(),admission=Promise.withResolvers(),handoff=Promise.withResolvers();
+ const h=fixture({active:true,background:true,watchSubscription({setActive}){
+  setActive(true);
+  return {valid:()=>true,commandActive:()=>true,beginRound:()=>({}),complete(){},dispose(){},
+   consume:async()=>1,roundProof:()=>proof.promise,reviewWitness:()=>({})};
+ },sendHook:message=>{
+  if(message.kind==='auto-task')return admission.promise;
+  if(message.kind==='background-ready')return handoff.promise;
+ }});
+ try{
+  delete h.intent.targetUrl;
+  Object.assign(h.intent,{protocol:'webflow.task.intent.v2',taskId:'chatgpt.conversation.create',
+   args:{prompt:'核对发版安排',send:false},returnMode:'none'});
+  const {taskId,args,returnMode}=h.intent,{requestId}=h.prepared;
+  const command='Web Flow 只拟稿，不发送，不回填。\n'+args.prompt;
+  h.snapshot.draft=command;h.submit();h.snapshot.draft='';
+  const node=textContent=>({textContent,getAttribute:()=>null,compareDocumentPosition:()=>4});
+  h.snapshot.users=[node(command)];h.snapshot.assistants=[node(JSON.stringify(h.intent))];
+  const read=async()=>{await new Promise(setImmediate);h.poll();return (await h.receive({kind:'sidebar-read'})).data;};
+  h.poll();
+  // Poll again after the one-shot discovery has returned to idle, before the proof arrives.
+  const verifying=await read();
+  assert.equal(verifying.observation.stage,'idle');
+  assert.equal(verifying.requestId,null);assert.equal(verifying.candidateId,null);
+  assert.equal(h.sends.some(m=>m.kind==='auto-task'),false);
+  proof.resolve({});const checking=await read();
+  admission.resolve({ok:true,data:{...h.prepared,taskId,args,returnMode,targetUrl:'https://chatgpt.com/',
+   candidate:{...h.prepared.candidate,text:JSON.stringify(h.intent)},executionOwner:'background',
+   installation:{...h.prepared.installation,version:'0.2.4',scriptId:'task:'+taskId+':0.2.4'},
+   draftHandoffKey:'55555555-5555-4555-8555-555555555555'}});
+  const starting=await read();
+  handoff.resolve({ok:true,data:{requestId,ready:true,draftOnce:true}});
+  const accepted=await read();
+  assert.equal(checking.requestId,null);assert.equal(starting.requestId,requestId);
+  assert.equal(verifying.pending,true);
+  assert.equal(verifying.status,'已收到本轮回复，正在核验任务。');
+  assert.equal(starting.status,'已建立任务请求，等待后台确认。');
+  for(const view of [checking,starting]){
+   assert.equal(view.candidateId,h.intent.candidateId);assert.equal(view.pending,true);
+   assert.doesNotMatch(view.status,/历史|未触发|已完成|已交给框架后台/);
+  }
+  assert.equal(accepted.pending,false);assert.equal(accepted.requestId,requestId);
+  assert.match(accepted.status,/已交给框架后台/);
+  assert.deepEqual(h.sends.filter(m=>['auto-task','background-ready','execute'].includes(m.kind)).map(m=>m.kind),
+   ['auto-task','background-ready']);
+ }finally{h.page.dispose();}
+});
 test('a rejected V2 draft keeps its fixed-target explanation after a sidebar refresh',async()=>{
  const h=fixture({active:true,sendHook:message=>message.kind==='auto-task'?
   {ok:false,error:{code:'E_BRIDGE_CONTEXT',message:'缺少可信账号或本轮官方消息身份'}}:undefined});

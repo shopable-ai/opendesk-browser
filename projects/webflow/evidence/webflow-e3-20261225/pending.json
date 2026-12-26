@@ -1,0 +1,1777 @@
+{
+  "status": "PASS",
+  "official": "NOT_RUN",
+  "started": "2026-12-24T17:15:20.890Z",
+  "steps": [
+    {
+      "seq": 1,
+      "name": "preflight",
+      "time": "2026-12-24T17:15:20.890Z",
+      "data": {
+        "extension": "artifacts/webflow-e3-20261225/candidate/dist/production-developer",
+        "packageHash": "e891019bdbf2559fcc5f3b39eb11cb66cc21a8006a032f2476020f3d4d0162e5",
+        "edition": {
+          "format": "opendesk.browser-edition.v1",
+          "edition": "developer",
+          "browserComponentCompiler": true
+        },
+        "attemptId": "48281c3b-7270-4652-ba46-ba3fa68f979f",
+        "hashes": {
+          "sw.js": "0151bc93033143dc0fcda7e7728801d91bc0fe14c9d756e533276e59fd3e076c",
+          "ui/tool-shell.js": "cc72cba1902a68521755a7968c7b4b59df84efeb6ec3a8e125cd44a8566d2c06",
+          "ui/sidebar-tool-host.js": "7e85d5518621650b99ce917a506b1546b0a908a81d5ed582ffa9093f0d77bcab",
+          "agents/chatgpt-fixed-bridge.js": "c72156c680f1c686adef1ed56342e65c56af5c59d6e4b338829140691941bc69",
+          "manifest.json": "9031c671a44f7c63f210757b95e82fa17eeaa37635af860ce5ea817d925ab30a"
+        },
+        "webflow": {
+          "version": "1.1.6",
+          "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+        },
+        "packages": [
+          {
+            "id": "webflow-e3-s1",
+            "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+          },
+          {
+            "id": "webflow-e3-s2",
+            "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+          },
+          {
+            "id": "webflow-e3-s3",
+            "packageHash": "a7a32bbc494d60806cd4d6c95e0a6ba83b202d43d7faba83c40681ea2b019106"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 2,
+      "name": "offline-canary",
+      "time": "2026-12-24T17:15:21.690Z",
+      "data": {
+        "canary": 1,
+        "source": 0,
+        "draft": 0,
+        "probe": 0,
+        "blocked": 1,
+        "chatPosts": 0,
+        "failures": 0
+      }
+    },
+    {
+      "seq": 3,
+      "name": "loaded",
+      "time": "2026-12-24T17:15:21.737Z",
+      "data": {
+        "extensionId": "ahbbgjjcjkijfehgdcogkkjaeggajogd",
+        "browser": "Chrome/154.0.8037.92",
+        "version": "2.0.16",
+        "files": {
+          "sw.js": "0151bc93033143dc0fcda7e7728801d91bc0fe14c9d756e533276e59fd3e076c",
+          "ui/tool-shell.js": "cc72cba1902a68521755a7968c7b4b59df84efeb6ec3a8e125cd44a8566d2c06",
+          "ui/sidebar-tool-host.js": "7e85d5518621650b99ce917a506b1546b0a908a81d5ed582ffa9093f0d77bcab",
+          "agents/chatgpt-fixed-bridge.js": "c72156c680f1c686adef1ed56342e65c56af5c59d6e4b338829140691941bc69",
+          "manifest.json": "9031c671a44f7c63f210757b95e82fa17eeaa37635af860ce5ea817d925ab30a"
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "name": "installed",
+      "time": "2026-12-24T17:15:22.009Z",
+      "data": {
+        "id": "webflow",
+        "version": "1.1.6",
+        "generation": "c9d1b9a4-39a6-481c-bb56-f77d3577f87c",
+        "enabled": true,
+        "events": [],
+        "packageHash": "431f8f55bf93540022d506845a9ab205cc4921411ea90d0c0e0469a27df9c1a0"
+      }
+    },
+    {
+      "seq": 5,
+      "name": "click",
+      "time": "2026-12-24T17:15:22.762Z",
+      "data": {
+        "selector": "[data-candidate-key=\"chatgpt.conversation.create@0.2.3\"]"
+      }
+    },
+    {
+      "seq": 6,
+      "name": "click",
+      "time": "2026-12-24T17:15:22.864Z",
+      "data": {
+        "selector": "#task-install"
+      }
+    },
+    {
+      "seq": 7,
+      "name": "task-installed",
+      "time": "2026-12-24T17:15:23.071Z",
+      "data": [
+        {
+          "taskId": "chatgpt.conversation.create",
+          "version": "0.2.3",
+          "manifestHash": "fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b",
+          "scriptId": "task:chatgpt.conversation.create:0.2.3",
+          "enabled": true,
+          "contentHash": "05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c"
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "name": "click",
+      "time": "2026-12-24T17:15:23.097Z",
+      "data": {
+        "selector": "#catalog-open-dev-sidebar"
+      }
+    },
+    {
+      "seq": 9,
+      "name": "verified-side-panel",
+      "time": "2026-12-24T17:15:23.588Z",
+      "data": {
+        "documentId": "34D72D47025BE92D29563012CABCEE4F",
+        "type": "SIDE_PANEL"
+      }
+    },
+    {
+      "seq": 10,
+      "name": "click",
+      "time": "2026-12-24T17:15:23.967Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 11,
+      "name": "click",
+      "time": "2026-12-24T17:15:24.114Z",
+      "data": {
+        "selector": "#extension-center-more"
+      }
+    },
+    {
+      "seq": 12,
+      "name": "click",
+      "time": "2026-12-24T17:15:24.135Z",
+      "data": {
+        "selector": "#extension-center-import"
+      }
+    },
+    {
+      "seq": 13,
+      "name": "review-installation",
+      "time": "2026-12-24T17:15:24.478Z",
+      "data": {
+        "title": "审阅通知 S1",
+        "version": "v1.0.0",
+        "description": "在已授权的 ChatGPT 文档中接收可审阅通知，仅在此应用本地记录次数，不读取任务参数。\n安装后允许 webflow-e3-s1 订阅 https://chatgpt.com 的“请求可审阅”通知。\n仅在本应用内计数。通知不含正文、参数、账号或网址，也不授予审批或执行权限。停用应用即可停止接收。\ndocumentFact · chatgpt · request.reviewable.v1 · counter.increment.v1",
+        "file": "文件：s1.opendesk-tool.json · 候选包 SHA-256（规范序列化）：7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c。校验值基于规范序列化，文件空白和键顺序不影响结果。工具 ID：webflow-e3-s1；格式：opendesk.sidebar-tool.v2；运行扩展 ID：ahbbgjjcjkijfehgdcogkkjaeggajogd；扩展版本：2.0.16；安装器 / Worker 能力合同 SHA-256：0b693ffc9dfac11f64d67ecedd82d76e7589ef24712da49e0991d93255970b58。"
+      }
+    },
+    {
+      "seq": 14,
+      "name": "click",
+      "time": "2026-12-24T17:15:24.485Z",
+      "data": {
+        "selector": "#sidebar-tool-install"
+      }
+    },
+    {
+      "seq": 15,
+      "name": "installed",
+      "time": "2026-12-24T17:15:25.307Z",
+      "data": {
+        "id": "webflow-e3-s1",
+        "version": "1.0.0",
+        "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+        "enabled": true,
+        "events": [],
+        "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+      }
+    },
+    {
+      "seq": 16,
+      "name": "click",
+      "time": "2026-12-24T17:15:25.318Z",
+      "data": {
+        "selector": "#extension-center-more"
+      }
+    },
+    {
+      "seq": 17,
+      "name": "click",
+      "time": "2026-12-24T17:15:25.331Z",
+      "data": {
+        "selector": "#extension-center-import"
+      }
+    },
+    {
+      "seq": 18,
+      "name": "review-installation",
+      "time": "2026-12-24T17:15:25.544Z",
+      "data": {
+        "title": "审阅通知 S2",
+        "version": "v1.0.0",
+        "description": "在已授权的 ChatGPT 文档中接收可审阅通知，仅在此应用本地记录次数，不读取任务参数。\n安装后允许 webflow-e3-s2 订阅 https://chatgpt.com 的“请求可审阅”通知。\n仅在本应用内计数。通知不含正文、参数、账号或网址，也不授予审批或执行权限。停用应用即可停止接收。\ndocumentFact · chatgpt · request.reviewable.v1 · counter.increment.v1",
+        "file": "文件：s2.opendesk-tool.json · 候选包 SHA-256（规范序列化）：2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e。校验值基于规范序列化，文件空白和键顺序不影响结果。工具 ID：webflow-e3-s2；格式：opendesk.sidebar-tool.v2；运行扩展 ID：ahbbgjjcjkijfehgdcogkkjaeggajogd；扩展版本：2.0.16；安装器 / Worker 能力合同 SHA-256：0b693ffc9dfac11f64d67ecedd82d76e7589ef24712da49e0991d93255970b58。"
+      }
+    },
+    {
+      "seq": 19,
+      "name": "click",
+      "time": "2026-12-24T17:15:25.557Z",
+      "data": {
+        "selector": "#sidebar-tool-install"
+      }
+    },
+    {
+      "seq": 20,
+      "name": "installed",
+      "time": "2026-12-24T17:15:26.063Z",
+      "data": {
+        "id": "webflow-e3-s2",
+        "version": "1.0.0",
+        "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+        "enabled": true,
+        "events": [],
+        "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+      }
+    },
+    {
+      "seq": 21,
+      "name": "click",
+      "time": "2026-12-24T17:15:26.077Z",
+      "data": {
+        "selector": "#extension-center-more"
+      }
+    },
+    {
+      "seq": 22,
+      "name": "click",
+      "time": "2026-12-24T17:15:30.786Z",
+      "data": {
+        "selector": "#extension-center-import"
+      }
+    },
+    {
+      "seq": 23,
+      "name": "review-installation",
+      "time": "2026-12-24T17:15:31.025Z",
+      "data": {
+        "title": "审阅通知 S3",
+        "version": "v1.0.0",
+        "description": "在已授权的 ChatGPT 文档中接收可审阅通知，仅在此应用本地记录次数，不读取任务参数。\n安装后允许 webflow-e3-s3 订阅 https://chatgpt.com 的“请求可审阅”通知。\n仅在本应用内计数。通知不含正文、参数、账号或网址，也不授予审批或执行权限。停用应用即可停止接收。\ndocumentFact · chatgpt · request.reviewable.v1 · counter.increment.v1",
+        "file": "文件：s3.opendesk-tool.json · 候选包 SHA-256（规范序列化）：a7a32bbc494d60806cd4d6c95e0a6ba83b202d43d7faba83c40681ea2b019106。校验值基于规范序列化，文件空白和键顺序不影响结果。工具 ID：webflow-e3-s3；格式：opendesk.sidebar-tool.v2；运行扩展 ID：ahbbgjjcjkijfehgdcogkkjaeggajogd；扩展版本：2.0.16；安装器 / Worker 能力合同 SHA-256：0b693ffc9dfac11f64d67ecedd82d76e7589ef24712da49e0991d93255970b58。"
+      }
+    },
+    {
+      "seq": 24,
+      "name": "click",
+      "time": "2026-12-24T17:15:31.033Z",
+      "data": {
+        "selector": "#sidebar-tool-install"
+      }
+    },
+    {
+      "seq": 25,
+      "name": "installed",
+      "time": "2026-12-24T17:15:31.543Z",
+      "data": {
+        "id": "webflow-e3-s3",
+        "version": "1.0.0",
+        "generation": "fd7fb68a-3e82-411e-807d-fd10873ba1dc",
+        "enabled": true,
+        "events": [],
+        "packageHash": "a7a32bbc494d60806cd4d6c95e0a6ba83b202d43d7faba83c40681ea2b019106"
+      }
+    },
+    {
+      "seq": 26,
+      "name": "all-installed",
+      "time": "2026-12-24T17:15:31.545Z",
+      "data": {
+        "tabId": 136041763,
+        "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+        "windowId": 136041759,
+        "active": true,
+        "permission": true,
+        "contentReady": true,
+        "observerAttached": true,
+        "subscriptions": 4,
+        "observers": 1,
+        "siteReady": true
+      }
+    },
+    {
+      "seq": 27,
+      "name": "click",
+      "time": "2026-12-24T17:15:31.549Z",
+      "data": {
+        "selector": "#extension-center-search"
+      }
+    },
+    {
+      "seq": 28,
+      "name": "click",
+      "time": "2026-12-24T17:15:31.578Z",
+      "data": {
+        "selector": "[data-extension-id=\"app:webflow-e3-s3\"] [data-extension-action=\"more\"]"
+      }
+    },
+    {
+      "seq": 29,
+      "name": "click",
+      "time": "2026-12-24T17:15:31.935Z",
+      "data": {
+        "selector": "[data-ec-context-action=\"toggle\"]"
+      }
+    },
+    {
+      "seq": 30,
+      "name": "enablement",
+      "time": "2026-12-24T17:15:32.175Z",
+      "data": {
+        "id": "webflow-e3-s3",
+        "version": "1.0.0",
+        "generation": "fd7fb68a-3e82-411e-807d-fd10873ba1dc",
+        "enabled": false,
+        "events": []
+      }
+    },
+    {
+      "seq": 31,
+      "name": "before-round-1",
+      "time": "2026-12-24T17:15:32.180Z",
+      "data": {
+        "tabId": 136041763,
+        "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+        "windowId": 136041759,
+        "active": true,
+        "permission": true,
+        "contentReady": true,
+        "observerAttached": false,
+        "subscriptions": 3,
+        "observers": 1,
+        "siteReady": true
+      }
+    },
+    {
+      "seq": 32,
+      "name": "panel-closed",
+      "time": "2026-12-24T17:15:32.651Z",
+      "data": {
+        "count": 0
+      }
+    },
+    {
+      "seq": 33,
+      "name": "click",
+      "time": "2026-12-24T17:15:32.660Z",
+      "data": {
+        "selector": "#prompt-textarea"
+      }
+    },
+    {
+      "seq": 34,
+      "name": "click",
+      "time": "2026-12-24T17:15:32.667Z",
+      "data": {
+        "selector": "#local-send"
+      }
+    },
+    {
+      "seq": 35,
+      "name": "local-submit",
+      "time": "2026-12-24T17:15:32.668Z",
+      "data": {
+        "turn": 1,
+        "streaming": true,
+        "panel": 0
+      }
+    },
+    {
+      "seq": 36,
+      "name": "click",
+      "time": "2026-12-24T17:15:32.728Z",
+      "data": {
+        "selector": "#catalog-open-dev-sidebar"
+      }
+    },
+    {
+      "seq": 37,
+      "name": "verified-side-panel",
+      "time": "2026-12-24T17:15:33.338Z",
+      "data": {
+        "documentId": "8EBA17FE3D0802A8DAEDC17DE4637EBB",
+        "type": "SIDE_PANEL"
+      }
+    },
+    {
+      "seq": 38,
+      "name": "click",
+      "time": "2026-12-24T17:15:33.603Z",
+      "data": {
+        "selector": "#extension-center-search"
+      }
+    },
+    {
+      "seq": 39,
+      "name": "click",
+      "time": "2026-12-24T17:15:33.723Z",
+      "data": {
+        "selector": "[data-extension-id=\"app:webflow-e3-s3\"] [data-extension-action=\"more\"]"
+      }
+    },
+    {
+      "seq": 40,
+      "name": "click",
+      "time": "2026-12-24T17:15:34.085Z",
+      "data": {
+        "selector": "[data-ec-context-action=\"toggle\"]"
+      }
+    },
+    {
+      "seq": 41,
+      "name": "enablement",
+      "time": "2026-12-24T17:15:34.643Z",
+      "data": {
+        "id": "webflow-e3-s3",
+        "version": "1.0.0",
+        "generation": "d203352e-36fa-4fb5-8dca-e6a7a1c004ed",
+        "enabled": true,
+        "events": []
+      }
+    },
+    {
+      "seq": 42,
+      "name": "S3-enabled-mid-stream",
+      "time": "2026-12-24T17:15:34.644Z",
+      "data": {
+        "tabId": 136041763,
+        "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+        "windowId": 136041759,
+        "active": true,
+        "permission": true,
+        "contentReady": true,
+        "observerAttached": true,
+        "subscriptions": 4,
+        "observers": 1,
+        "siteReady": true
+      }
+    },
+    {
+      "seq": 43,
+      "name": "panel-closed",
+      "time": "2026-12-24T17:15:35.059Z",
+      "data": {
+        "count": 0
+      }
+    },
+    {
+      "seq": 44,
+      "name": "partial",
+      "time": "2026-12-24T17:15:35.063Z",
+      "data": {
+        "runs": 0,
+        "draftTabs": 0,
+        "draftWrites": 0,
+        "automaticSubmits": 0,
+        "network": {
+          "canary": 1,
+          "source": 1,
+          "draft": 0,
+          "probe": 0,
+          "blocked": 8,
+          "chatPosts": 0,
+          "failures": 0
+        },
+        "pages": [
+          {
+            "id": 136041763,
+            "windowId": 136041759,
+            "url": "https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a",
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "seq": 45,
+      "name": "click",
+      "time": "2026-12-24T17:15:35.070Z",
+      "data": {
+        "selector": "#finish"
+      }
+    },
+    {
+      "seq": 46,
+      "name": "removed-T2-abort",
+      "time": "2026-12-24T17:15:35.312Z",
+      "data": {
+        "hits": 1,
+        "restored": true
+      }
+    },
+    {
+      "seq": 47,
+      "name": "pending-after-abort",
+      "time": "2026-12-24T17:15:35.316Z",
+      "data": {
+        "sequence": 1,
+        "tasks": [
+          {
+            "taskId": "chatgpt.conversation.create",
+            "version": "0.2.3",
+            "manifestHash": "fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b",
+            "scriptId": "task:chatgpt.conversation.create:0.2.3",
+            "enabled": true,
+            "contentHash": "05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c"
+          }
+        ],
+        "requests": [
+          {
+            "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+            "jobId": "6f8798b5-9085-4684-9472-400c3aae97e2",
+            "cardRevision": "5e2ce02a-dfcf-4d0b-a0e3-5ef5c59c0c3b",
+            "source": {
+              "tabId": 136041763,
+              "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+              "url": "https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a"
+            },
+            "status": "prepared",
+            "pendingAuto": true,
+            "released": false,
+            "candidateId": "wf-e9cf3b13-bcfc-4e6e-987e-268846e03cc4",
+            "args": {
+              "prompt": "逐字保留 🌱  中文\n\n第二行  末尾空行\n",
+              "send": false
+            },
+            "returnMode": "none",
+            "taskId": "chatgpt.conversation.create",
+            "version": "0.2.3",
+            "createdAt": 1798132535190,
+            "expiresAt": 1798133135190,
+            "fact": {
+              "phase": "PENDING_VERIFICATION",
+              "revision": 1,
+              "version": 1,
+              "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+              "deadline": 1798133135190,
+              "t1": 1,
+              "recipients": [
+                {
+                  "key": "a80e7c50-a761-47ab-ae44-c4cdce0bc8c8",
+                  "consumerId": "webflow-e3-s1",
+                  "subscriptionId": "documentFact",
+                  "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s1",
+                  "installationGeneration": 1,
+                  "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+                  "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+                },
+                {
+                  "key": "0777df8e-93e0-4b2f-8fe5-ce19f9ea4ed6",
+                  "consumerId": "webflow-e3-s2",
+                  "subscriptionId": "documentFact",
+                  "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s2",
+                  "installationGeneration": 1,
+                  "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+                  "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+                }
+              ]
+            }
+          }
+        ],
+        "slots": [
+          {
+            "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+            "key": "0777df8e-93e0-4b2f-8fe5-ce19f9ea4ed6",
+            "id": "webflow-e3-s2",
+            "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+            "state": "PENDING",
+            "sequence": 1
+          },
+          {
+            "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+            "key": "a80e7c50-a761-47ab-ae44-c4cdce0bc8c8",
+            "id": "webflow-e3-s1",
+            "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+            "state": "PENDING",
+            "sequence": 1
+          }
+        ],
+        "permits": [],
+        "indexes": [
+          {
+            "tag": "web-task-turn",
+            "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4"
+          },
+          {
+            "tag": "web-task-candidate",
+            "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4"
+          }
+        ],
+        "runs": [],
+        "results": []
+      }
+    },
+    {
+      "seq": 48,
+      "name": "stopping-owned-worker",
+      "time": "2026-12-24T17:15:35.527Z",
+      "data": {
+        "phase": "T1-only",
+        "registrationId": "2",
+        "versionId": "2",
+        "targetId": "A5C061D9DCEA7DBD774A27640AB9C3C4"
+      }
+    },
+    {
+      "seq": 49,
+      "name": "previous-worker-gone",
+      "time": "2026-12-24T17:15:35.735Z",
+      "data": {
+        "phase": "T1-only",
+        "targetId": "A5C061D9DCEA7DBD774A27640AB9C3C4"
+      }
+    },
+    {
+      "seq": 50,
+      "name": "worker-restarted",
+      "time": "2026-12-24T17:15:35.946Z",
+      "data": {
+        "phase": "T1-only",
+        "wake": "ServiceWorker.startWorker",
+        "targetId": "68CACD90A2ECAC0D1433C76029E8BC5B",
+        "previous": "A5C061D9DCEA7DBD774A27640AB9C3C4",
+        "registrationId": "2",
+        "versionId": "2"
+      }
+    },
+    {
+      "seq": 51,
+      "name": "after-T1-restart",
+      "time": "2026-12-24T17:15:35.949Z",
+      "data": {
+        "tabId": 136041763,
+        "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+        "windowId": 136041759,
+        "active": true,
+        "permission": true,
+        "contentReady": true,
+        "observerAttached": true,
+        "subscriptions": 4,
+        "observers": 1,
+        "siteReady": true
+      }
+    },
+    {
+      "seq": 52,
+      "name": "click",
+      "time": "2026-12-24T17:15:36.066Z",
+      "data": {
+        "selector": "#catalog-open-dev-sidebar"
+      }
+    },
+    {
+      "seq": 53,
+      "name": "verified-side-panel",
+      "time": "2026-12-24T17:15:36.671Z",
+      "data": {
+        "documentId": "AB439A8461DC8567DA6C73FEA17F0377",
+        "type": "SIDE_PANEL"
+      }
+    },
+    {
+      "seq": 54,
+      "name": "click",
+      "time": "2026-12-24T17:15:36.945Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow-e3-s1\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 55,
+      "name": "empty-pending-inbox",
+      "time": "2026-12-24T17:15:37.676Z",
+      "data": {
+        "id": "webflow-e3-s1",
+        "frameId": "70224C37CFAA437A00340806CC11F1A8",
+        "audit": {
+          "lists": [
+            [],
+            [],
+            []
+          ],
+          "reads": [],
+          "handled": [],
+          "acks": [],
+          "saved": []
+        },
+        "count": 0,
+        "state": "已核对"
+      }
+    },
+    {
+      "seq": 56,
+      "name": "click",
+      "time": "2026-12-24T17:15:37.691Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 57,
+      "name": "click",
+      "time": "2026-12-24T17:15:37.822Z",
+      "data": {
+        "selector": "#sidebar-tool-back"
+      }
+    },
+    {
+      "seq": 58,
+      "name": "click",
+      "time": "2026-12-24T17:15:37.841Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow-e3-s2\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 59,
+      "name": "empty-pending-inbox",
+      "time": "2026-12-24T17:15:38.273Z",
+      "data": {
+        "id": "webflow-e3-s2",
+        "frameId": "DAF220E8F4A484FEF7B294FC6C0DC2B8",
+        "audit": {
+          "lists": [
+            [],
+            [],
+            []
+          ],
+          "reads": [],
+          "handled": [],
+          "acks": [],
+          "saved": []
+        },
+        "count": 0,
+        "state": "已核对"
+      }
+    },
+    {
+      "seq": 60,
+      "name": "click",
+      "time": "2026-12-24T17:15:38.281Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 61,
+      "name": "click",
+      "time": "2026-12-24T17:15:38.422Z",
+      "data": {
+        "selector": "#sidebar-tool-back"
+      }
+    },
+    {
+      "seq": 62,
+      "name": "click",
+      "time": "2026-12-24T17:15:38.436Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow-e3-s3\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 63,
+      "name": "empty-pending-inbox",
+      "time": "2026-12-24T17:15:38.863Z",
+      "data": {
+        "id": "webflow-e3-s3",
+        "frameId": "08CFD0FE83C2302EE7816E08666CCFC7",
+        "audit": {
+          "lists": [
+            [],
+            [],
+            []
+          ],
+          "reads": [],
+          "handled": [],
+          "acks": [],
+          "saved": []
+        },
+        "count": 0,
+        "state": "已核对"
+      }
+    },
+    {
+      "seq": 64,
+      "name": "click",
+      "time": "2026-12-24T17:15:38.871Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 65,
+      "name": "click",
+      "time": "2026-12-24T17:15:38.988Z",
+      "data": {
+        "selector": "#sidebar-tool-back"
+      }
+    },
+    {
+      "seq": 66,
+      "name": "click",
+      "time": "2026-12-24T17:15:39.002Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 67,
+      "name": "click",
+      "time": "2026-12-24T17:15:39.218Z",
+      "data": {
+        "selector": "#webflow-check-readiness"
+      }
+    },
+    {
+      "seq": 68,
+      "name": "click",
+      "time": "2026-12-24T17:15:39.253Z",
+      "data": {
+        "selector": "#webflow-runtime-open"
+      }
+    },
+    {
+      "seq": 69,
+      "name": "trusted-card",
+      "time": "2026-12-24T17:15:39.321Z",
+      "data": {
+        "card": {
+          "count": 1,
+          "text": "已入账 · 可审阅待核，暂不可批准\n\n来源 A · https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a\n\n脚本 chatgpt.conversation.create · 安装版本 0.2.3\n\nRequest 7c1d3835-3a32-49c0-8f95-5b0349a55df4 · Job 6f8798b5-9085-4684-9472-400c3aae97e2\n\nsend = false · returnMode = none\n\nB 只拟稿，不发送。A 不回填。批准只用于这条请求。\n\n目标：https://chatgpt.com/\n\n本次审阅截止 2026/12/25 01:25:35，剩余 596 秒。参数仅供核对，等待原来源复核。\n\n本次输入 · 原文\n\nprompt、send 和 returnMode 来自本轮显式指令。\n\n逐字保留 🌱  中文\n\n第二行  末尾空行\n\n核对空格、换行与其他参数\n来源与安装身份\n仅批准本次 B 拟稿\n拒绝本次",
+          "values": [
+            "逐字保留 🌱  中文\n\n第二行  末尾空行\n",
+            "{\n  \"prompt\": \"逐字保留 🌱  中文\\n\\n第二行  末尾空行\\n\",\n  \"send\": false\n}",
+            "{\n  \"candidate\": \"wf-e9cf3b13-bcfc-4e6e-987e-268846e03cc4\",\n  \"source\": {\n    \"tabId\": 136041763,\n    \"documentId\": \"A3ED0772FB2BFFEF2DE7B37CAEF1F215\",\n    \"url\": \"https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a\"\n  },\n  \"taskId\": \"chatgpt.conversation.create\",\n  \"targetUrl\": \"https://chatgpt.com/\",\n  \"installation\": {\n    \"version\": \"0.2.3\",\n    \"manifestHash\": \"fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b\",\n    \"scriptId\": \"task:chatgpt.conversation.create:0.2.3\",\n    \"revision\": 1,\n    \"contentHash\": \"05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c\",\n    \"installationId\": \"c7fd0bb6-7537-443a-a890-5259946c2125\",\n    \"generation\": 1\n  },\n  \"returnMode\": \"none\"\n}"
+          ],
+          "available": false,
+          "send": false,
+          "overflow": false
+        },
+        "screenshot": {
+          "file": "pending-trusted-card.png",
+          "bytes": 46355,
+          "sha256": "61429ca043f9c7f82ce695dbe1ca04b0d6a06c8d8116d7bb30f1c5a15ebb980d"
+        }
+      }
+    },
+    {
+      "seq": 70,
+      "name": "click",
+      "time": "2026-12-24T17:15:39.348Z",
+      "data": {
+        "selector": "#webflow-runtime-open"
+      }
+    },
+    {
+      "seq": 71,
+      "name": "keyboard-narrow",
+      "time": "2026-12-24T17:15:39.422Z",
+      "data": {
+        "focusReturned": true,
+        "keyboardArgsMatched": true,
+        "width": 320,
+        "actions": [
+          {
+            "name": "仅批准本次 B 拟稿",
+            "disabled": true,
+            "visible": true
+          },
+          {
+            "name": "拒绝本次",
+            "disabled": true,
+            "visible": true
+          }
+        ],
+        "overflow": false,
+        "screenshot": {
+          "file": "pending-narrow-320.png",
+          "bytes": 49027,
+          "sha256": "1a64076a0656ee4ced25939831e0459ade0aaeea0bcb6fafd160638db3ea071c"
+        }
+      }
+    },
+    {
+      "seq": 72,
+      "name": "keyboard-narrow",
+      "time": "2026-12-24T17:15:39.489Z",
+      "data": {
+        "focusReturned": true,
+        "keyboardArgsMatched": true,
+        "width": 380,
+        "actions": [
+          {
+            "name": "仅批准本次 B 拟稿",
+            "disabled": true,
+            "visible": true
+          },
+          {
+            "name": "拒绝本次",
+            "disabled": true,
+            "visible": true
+          }
+        ],
+        "overflow": false,
+        "screenshot": {
+          "file": "pending-narrow-380.png",
+          "bytes": 52312,
+          "sha256": "a99eaaf24ef9aba58a7eca2839c8f4878004cac52ba422832d5f713c82dfa600"
+        }
+      }
+    },
+    {
+      "seq": 73,
+      "name": "pending-no-actions",
+      "time": "2026-12-24T17:15:39.498Z",
+      "data": {
+        "runs": 0,
+        "draftTabs": 0,
+        "draftWrites": 0,
+        "automaticSubmits": 0,
+        "network": {
+          "canary": 1,
+          "source": 1,
+          "draft": 0,
+          "probe": 0,
+          "blocked": 10,
+          "chatPosts": 0,
+          "failures": 0
+        },
+        "pages": [
+          {
+            "id": 136041763,
+            "windowId": 136041759,
+            "url": "https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a",
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "seq": 74,
+      "name": "panel-closed",
+      "time": "2026-12-24T17:15:39.905Z",
+      "data": {
+        "count": 0
+      }
+    },
+    {
+      "seq": 75,
+      "name": "click",
+      "time": "2026-12-24T17:15:40.151Z",
+      "data": {
+        "selector": "#prompt-textarea"
+      }
+    },
+    {
+      "seq": 76,
+      "name": "click",
+      "time": "2026-12-24T17:15:40.158Z",
+      "data": {
+        "selector": "#local-send"
+      }
+    },
+    {
+      "seq": 77,
+      "name": "local-submit",
+      "time": "2026-12-24T17:15:40.159Z",
+      "data": {
+        "turn": 1,
+        "streaming": true,
+        "panel": 0
+      }
+    },
+    {
+      "seq": 78,
+      "name": "click",
+      "time": "2026-12-24T17:15:40.166Z",
+      "data": {
+        "selector": "#finish"
+      }
+    },
+    {
+      "seq": 79,
+      "name": "T2-closed-readback",
+      "time": "2026-12-24T17:15:40.377Z",
+      "data": {
+        "turn": 2,
+        "panel": 0,
+        "db": {
+          "sequence": 3,
+          "tasks": [
+            {
+              "taskId": "chatgpt.conversation.create",
+              "version": "0.2.3",
+              "manifestHash": "fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b",
+              "scriptId": "task:chatgpt.conversation.create:0.2.3",
+              "enabled": true,
+              "contentHash": "05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c"
+            }
+          ],
+          "requests": [
+            {
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "jobId": "feadd7db-1d5e-4996-b306-c4f044673126",
+              "cardRevision": "4180b59d-0167-437c-97d0-8478365e02d4",
+              "source": {
+                "tabId": 136041765,
+                "documentId": "21C0907DCA20A1AF9363377639CC2F9B",
+                "url": "https://chatgpt.com/c/b446b83b-67fc-4f63-a40d-c6971504d653"
+              },
+              "status": "prepared",
+              "pendingAuto": true,
+              "released": false,
+              "candidateId": "wf-4b6493c7-2c22-4fe5-afe9-abcf4b753cb1",
+              "args": {
+                "prompt": "第二轮 · 只核对新通知，不批准",
+                "send": false
+              },
+              "returnMode": "none",
+              "taskId": "chatgpt.conversation.create",
+              "version": "0.2.3",
+              "createdAt": 1798132540272,
+              "expiresAt": 1798133140272,
+              "fact": {
+                "phase": "DISCLOSABLE",
+                "revision": 2,
+                "version": 1,
+                "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                "deadline": 1798133140272,
+                "proof": "58c55e712abd5c8f49c8f4a8aa990d2a3290cb81eddddb32c2c1117d460aa3ff",
+                "t1": 2,
+                "t2": 3,
+                "recipients": [
+                  {
+                    "key": "60271356-1579-4eba-9419-241021f8a4bc",
+                    "consumerId": "webflow-e3-s1",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s1",
+                    "installationGeneration": 1,
+                    "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+                    "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+                  },
+                  {
+                    "key": "6fea257f-ed67-4a8e-bdf9-f169b21fd33e",
+                    "consumerId": "webflow-e3-s2",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s2",
+                    "installationGeneration": 1,
+                    "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+                    "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+                  },
+                  {
+                    "key": "44e10b40-d21b-49a1-b236-4e86501b6f6e",
+                    "consumerId": "webflow-e3-s3",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s3",
+                    "installationGeneration": 1,
+                    "generation": "d203352e-36fa-4fb5-8dca-e6a7a1c004ed",
+                    "packageHash": "a7a32bbc494d60806cd4d6c95e0a6ba83b202d43d7faba83c40681ea2b019106"
+                  }
+                ]
+              }
+            },
+            {
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+              "jobId": "6f8798b5-9085-4684-9472-400c3aae97e2",
+              "cardRevision": "5e2ce02a-dfcf-4d0b-a0e3-5ef5c59c0c3b",
+              "source": {
+                "tabId": 136041763,
+                "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+                "url": "https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a"
+              },
+              "status": "prepared",
+              "pendingAuto": true,
+              "released": false,
+              "candidateId": "wf-e9cf3b13-bcfc-4e6e-987e-268846e03cc4",
+              "args": {
+                "prompt": "逐字保留 🌱  中文\n\n第二行  末尾空行\n",
+                "send": false
+              },
+              "returnMode": "none",
+              "taskId": "chatgpt.conversation.create",
+              "version": "0.2.3",
+              "createdAt": 1798132535190,
+              "expiresAt": 1798133135190,
+              "fact": {
+                "phase": "PENDING_VERIFICATION",
+                "revision": 1,
+                "version": 1,
+                "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+                "deadline": 1798133135190,
+                "t1": 1,
+                "recipients": [
+                  {
+                    "key": "a80e7c50-a761-47ab-ae44-c4cdce0bc8c8",
+                    "consumerId": "webflow-e3-s1",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s1",
+                    "installationGeneration": 1,
+                    "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+                    "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+                  },
+                  {
+                    "key": "0777df8e-93e0-4b2f-8fe5-ce19f9ea4ed6",
+                    "consumerId": "webflow-e3-s2",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s2",
+                    "installationGeneration": 1,
+                    "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+                    "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+                  }
+                ]
+              }
+            }
+          ],
+          "slots": [
+            {
+              "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+              "key": "0777df8e-93e0-4b2f-8fe5-ce19f9ea4ed6",
+              "id": "webflow-e3-s2",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+              "state": "PENDING",
+              "sequence": 1
+            },
+            {
+              "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+              "key": "44e10b40-d21b-49a1-b236-4e86501b6f6e",
+              "id": "webflow-e3-s3",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "state": "PENDING",
+              "sequence": 2
+            },
+            {
+              "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+              "key": "60271356-1579-4eba-9419-241021f8a4bc",
+              "id": "webflow-e3-s1",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "state": "PENDING",
+              "sequence": 2
+            },
+            {
+              "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+              "key": "6fea257f-ed67-4a8e-bdf9-f169b21fd33e",
+              "id": "webflow-e3-s2",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "state": "PENDING",
+              "sequence": 2
+            },
+            {
+              "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+              "key": "a80e7c50-a761-47ab-ae44-c4cdce0bc8c8",
+              "id": "webflow-e3-s1",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+              "state": "PENDING",
+              "sequence": 1
+            }
+          ],
+          "permits": [],
+          "indexes": [
+            {
+              "tag": "web-task-turn",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4"
+            },
+            {
+              "tag": "web-task-turn",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306"
+            },
+            {
+              "tag": "web-task-candidate",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306"
+            },
+            {
+              "tag": "web-task-candidate",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4"
+            }
+          ],
+          "runs": [],
+          "results": []
+        }
+      }
+    },
+    {
+      "seq": 80,
+      "name": "click",
+      "time": "2026-12-24T17:15:40.486Z",
+      "data": {
+        "selector": "#catalog-open-dev-sidebar"
+      }
+    },
+    {
+      "seq": 81,
+      "name": "verified-side-panel",
+      "time": "2026-12-24T17:15:41.017Z",
+      "data": {
+        "documentId": "924B6BAD2535A5567DEE7D5EB051888B",
+        "type": "SIDE_PANEL"
+      }
+    },
+    {
+      "seq": 82,
+      "name": "click",
+      "time": "2026-12-24T17:15:41.289Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 83,
+      "name": "click",
+      "time": "2026-12-24T17:15:41.438Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow-e3-s1\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 84,
+      "name": "sandbox-readback",
+      "time": "2026-12-24T17:15:42.269Z",
+      "data": {
+        "report": {
+          "id": "webflow-e3-s1",
+          "frameId": "71887D08A0C35773AF88AC53FA382613",
+          "audit": {
+            "lists": [
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "PENDING"
+                }
+              ],
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "ACKED"
+                }
+              ],
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "ACKED"
+                }
+              ]
+            ],
+            "reads": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "handled": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "acks": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "saved": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ]
+          },
+          "count": 1,
+          "state": "已核对"
+        },
+        "events": [
+          "d089306b-74cf-4006-bcac-f18090021fd8"
+        ],
+        "replay": false
+      }
+    },
+    {
+      "seq": 85,
+      "name": "click",
+      "time": "2026-12-24T17:15:42.278Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 86,
+      "name": "click",
+      "time": "2026-12-24T17:15:42.387Z",
+      "data": {
+        "selector": "#sidebar-tool-back"
+      }
+    },
+    {
+      "seq": 87,
+      "name": "click",
+      "time": "2026-12-24T17:15:42.402Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow-e3-s2\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 88,
+      "name": "sandbox-readback",
+      "time": "2026-12-24T17:15:43.241Z",
+      "data": {
+        "report": {
+          "id": "webflow-e3-s2",
+          "frameId": "CCF87BC1FD7218EB99C842031DCC0F85",
+          "audit": {
+            "lists": [
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "PENDING"
+                }
+              ],
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "ACKED"
+                }
+              ],
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "ACKED"
+                }
+              ]
+            ],
+            "reads": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "handled": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "acks": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "saved": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ]
+          },
+          "count": 1,
+          "state": "已核对"
+        },
+        "events": [
+          "d089306b-74cf-4006-bcac-f18090021fd8"
+        ],
+        "replay": false
+      }
+    },
+    {
+      "seq": 89,
+      "name": "click",
+      "time": "2026-12-24T17:15:43.250Z",
+      "data": {
+        "selector": "#tab-tools"
+      }
+    },
+    {
+      "seq": 90,
+      "name": "click",
+      "time": "2026-12-24T17:15:43.358Z",
+      "data": {
+        "selector": "#sidebar-tool-back"
+      }
+    },
+    {
+      "seq": 91,
+      "name": "click",
+      "time": "2026-12-24T17:15:43.373Z",
+      "data": {
+        "selector": "[data-extension-key=\"app:webflow-e3-s3\"][data-extension-action=\"main\"]"
+      }
+    },
+    {
+      "seq": 92,
+      "name": "sandbox-readback",
+      "time": "2026-12-24T17:15:44.209Z",
+      "data": {
+        "report": {
+          "id": "webflow-e3-s3",
+          "frameId": "1A7C04A948798D3A513B767DFBF1368E",
+          "audit": {
+            "lists": [
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "PENDING"
+                }
+              ],
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "ACKED"
+                }
+              ],
+              [
+                {
+                  "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                  "state": "ACKED"
+                }
+              ]
+            ],
+            "reads": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "handled": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "acks": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ],
+            "saved": [
+              "d089306b-74cf-4006-bcac-f18090021fd8"
+            ]
+          },
+          "count": 1,
+          "state": "已核对"
+        },
+        "events": [
+          "d089306b-74cf-4006-bcac-f18090021fd8"
+        ],
+        "replay": false
+      }
+    },
+    {
+      "seq": 93,
+      "name": "durable-acks",
+      "time": "2026-12-24T17:15:44.214Z",
+      "data": {
+        "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+        "handled": [
+          1,
+          1,
+          1
+        ],
+        "receipts": [
+          1,
+          1,
+          1
+        ],
+        "slots": [
+          {
+            "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+            "key": "44e10b40-d21b-49a1-b236-4e86501b6f6e",
+            "id": "webflow-e3-s3",
+            "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+            "state": "ACKED",
+            "sequence": 9,
+            "receipt": {
+              "sequence": 9,
+              "acceptedAt": 1798132543808
+            }
+          },
+          {
+            "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+            "key": "60271356-1579-4eba-9419-241021f8a4bc",
+            "id": "webflow-e3-s1",
+            "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+            "state": "ACKED",
+            "sequence": 5,
+            "receipt": {
+              "sequence": 5,
+              "acceptedAt": 1798132541901
+            }
+          },
+          {
+            "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+            "key": "6fea257f-ed67-4a8e-bdf9-f169b21fd33e",
+            "id": "webflow-e3-s2",
+            "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+            "state": "ACKED",
+            "sequence": 7,
+            "receipt": {
+              "sequence": 7,
+              "acceptedAt": 1798132542844
+            }
+          }
+        ],
+        "sequence": 9,
+        "replay": false
+      }
+    },
+    {
+      "seq": 94,
+      "name": "clean-round-after-fault",
+      "time": "2026-12-24T17:15:44.224Z",
+      "data": {
+        "db": {
+          "sequence": 9,
+          "tasks": [
+            {
+              "taskId": "chatgpt.conversation.create",
+              "version": "0.2.3",
+              "manifestHash": "fb95e65808513aa3116cdeb7f6e87a4414a344721fe6e2e3dd3a9c045674c20b",
+              "scriptId": "task:chatgpt.conversation.create:0.2.3",
+              "enabled": true,
+              "contentHash": "05555aaad0ad9a6bccd2aae7b67490576c7215e106d13670d847b1a1000f341c"
+            }
+          ],
+          "requests": [
+            {
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "jobId": "feadd7db-1d5e-4996-b306-c4f044673126",
+              "cardRevision": "4180b59d-0167-437c-97d0-8478365e02d4",
+              "source": {
+                "tabId": 136041765,
+                "documentId": "21C0907DCA20A1AF9363377639CC2F9B",
+                "url": "https://chatgpt.com/c/b446b83b-67fc-4f63-a40d-c6971504d653"
+              },
+              "status": "prepared",
+              "pendingAuto": true,
+              "released": false,
+              "candidateId": "wf-4b6493c7-2c22-4fe5-afe9-abcf4b753cb1",
+              "args": {
+                "prompt": "第二轮 · 只核对新通知，不批准",
+                "send": false
+              },
+              "returnMode": "none",
+              "taskId": "chatgpt.conversation.create",
+              "version": "0.2.3",
+              "createdAt": 1798132540272,
+              "expiresAt": 1798133140272,
+              "fact": {
+                "phase": "DISCLOSABLE",
+                "revision": 2,
+                "version": 1,
+                "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+                "deadline": 1798133140272,
+                "proof": "58c55e712abd5c8f49c8f4a8aa990d2a3290cb81eddddb32c2c1117d460aa3ff",
+                "t1": 2,
+                "t2": 3,
+                "recipients": [
+                  {
+                    "key": "60271356-1579-4eba-9419-241021f8a4bc",
+                    "consumerId": "webflow-e3-s1",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s1",
+                    "installationGeneration": 1,
+                    "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+                    "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+                  },
+                  {
+                    "key": "6fea257f-ed67-4a8e-bdf9-f169b21fd33e",
+                    "consumerId": "webflow-e3-s2",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s2",
+                    "installationGeneration": 1,
+                    "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+                    "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+                  },
+                  {
+                    "key": "44e10b40-d21b-49a1-b236-4e86501b6f6e",
+                    "consumerId": "webflow-e3-s3",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s3",
+                    "installationGeneration": 1,
+                    "generation": "d203352e-36fa-4fb5-8dca-e6a7a1c004ed",
+                    "packageHash": "a7a32bbc494d60806cd4d6c95e0a6ba83b202d43d7faba83c40681ea2b019106"
+                  }
+                ]
+              }
+            },
+            {
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+              "jobId": "6f8798b5-9085-4684-9472-400c3aae97e2",
+              "cardRevision": "5e2ce02a-dfcf-4d0b-a0e3-5ef5c59c0c3b",
+              "source": {
+                "tabId": 136041763,
+                "documentId": "A3ED0772FB2BFFEF2DE7B37CAEF1F215",
+                "url": "https://chatgpt.com/c/3ef2f32b-99e7-46c6-b732-3bc7e889466a"
+              },
+              "status": "prepared",
+              "pendingAuto": true,
+              "released": false,
+              "candidateId": "wf-e9cf3b13-bcfc-4e6e-987e-268846e03cc4",
+              "args": {
+                "prompt": "逐字保留 🌱  中文\n\n第二行  末尾空行\n",
+                "send": false
+              },
+              "returnMode": "none",
+              "taskId": "chatgpt.conversation.create",
+              "version": "0.2.3",
+              "createdAt": 1798132535190,
+              "expiresAt": 1798133135190,
+              "fact": {
+                "phase": "PENDING_VERIFICATION",
+                "revision": 1,
+                "version": 1,
+                "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+                "deadline": 1798133135190,
+                "t1": 1,
+                "recipients": [
+                  {
+                    "key": "a80e7c50-a761-47ab-ae44-c4cdce0bc8c8",
+                    "consumerId": "webflow-e3-s1",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s1",
+                    "installationGeneration": 1,
+                    "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+                    "packageHash": "7386f2c30680b1a48b192208ddf0e03ea73ea43d23edd63c320c3ead5186443c"
+                  },
+                  {
+                    "key": "0777df8e-93e0-4b2f-8fe5-ce19f9ea4ed6",
+                    "consumerId": "webflow-e3-s2",
+                    "subscriptionId": "documentFact",
+                    "installationId": "ahbbgjjcjkijfehgdcogkkjaeggajogd:webflow-e3-s2",
+                    "installationGeneration": 1,
+                    "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+                    "packageHash": "2928cc507c6fbd8a3980675d53a418ab14a61e4ae6620a0a9d99c59002b4271e"
+                  }
+                ]
+              }
+            }
+          ],
+          "slots": [
+            {
+              "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+              "key": "0777df8e-93e0-4b2f-8fe5-ce19f9ea4ed6",
+              "id": "webflow-e3-s2",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+              "state": "PENDING",
+              "sequence": 1
+            },
+            {
+              "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+              "key": "44e10b40-d21b-49a1-b236-4e86501b6f6e",
+              "id": "webflow-e3-s3",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "state": "ACKED",
+              "sequence": 9,
+              "receipt": {
+                "sequence": 9,
+                "acceptedAt": 1798132543808
+              }
+            },
+            {
+              "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+              "key": "60271356-1579-4eba-9419-241021f8a4bc",
+              "id": "webflow-e3-s1",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "state": "ACKED",
+              "sequence": 5,
+              "receipt": {
+                "sequence": 5,
+                "acceptedAt": 1798132541901
+              }
+            },
+            {
+              "eventRef": "d089306b-74cf-4006-bcac-f18090021fd8",
+              "key": "6fea257f-ed67-4a8e-bdf9-f169b21fd33e",
+              "id": "webflow-e3-s2",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306",
+              "state": "ACKED",
+              "sequence": 7,
+              "receipt": {
+                "sequence": 7,
+                "acceptedAt": 1798132542844
+              }
+            },
+            {
+              "eventRef": "c8ebcba9-a525-4c8a-8369-0e29e8b79ded",
+              "key": "a80e7c50-a761-47ab-ae44-c4cdce0bc8c8",
+              "id": "webflow-e3-s1",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4",
+              "state": "PENDING",
+              "sequence": 1
+            }
+          ],
+          "permits": [],
+          "indexes": [
+            {
+              "tag": "web-task-turn",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4"
+            },
+            {
+              "tag": "web-task-turn",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306"
+            },
+            {
+              "tag": "web-task-candidate",
+              "requestId": "0f065d2b-fba6-4a63-a72f-63e3beb41306"
+            },
+            {
+              "tag": "web-task-candidate",
+              "requestId": "7c1d3835-3a32-49c0-8f95-5b0349a55df4"
+            }
+          ],
+          "runs": [],
+          "results": []
+        },
+        "tools": {
+          "listening": true,
+          "automatic": false,
+          "grants": 0,
+          "tools": [
+            {
+              "id": "webflow-e3-s1",
+              "version": "1.0.0",
+              "generation": "762ad07a-6423-4f0b-9ebd-d48348147c65",
+              "enabled": true,
+              "events": [
+                "d089306b-74cf-4006-bcac-f18090021fd8"
+              ]
+            },
+            {
+              "id": "webflow-e3-s2",
+              "version": "1.0.0",
+              "generation": "ec07ef72-b2fa-4619-a8b8-37acb0494ec8",
+              "enabled": true,
+              "events": [
+                "d089306b-74cf-4006-bcac-f18090021fd8"
+              ]
+            },
+            {
+              "id": "webflow-e3-s3",
+              "version": "1.0.0",
+              "generation": "d203352e-36fa-4fb5-8dca-e6a7a1c004ed",
+              "enabled": true,
+              "events": [
+                "d089306b-74cf-4006-bcac-f18090021fd8"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "seq": 95,
+      "name": "panel-closed",
+      "time": "2026-12-24T17:15:44.637Z",
+      "data": {
+        "count": 0
+      }
+    }
+  ],
+  "interceptionRemoved": true,
+  "network": {
+    "canary": 1,
+    "source": 1,
+    "draft": 0,
+    "probe": 1,
+    "blocked": 12,
+    "chatPosts": 0,
+    "failures": 0
+  },
+  "cleanup": {
+    "cleanupStatus": "PASS",
+    "residual": [],
+    "profileRemoved": true,
+    "pidAliveAfterExit": false
+  },
+  "finished": "2026-12-24T17:15:44.913Z",
+  "launch": {
+    "rawReport": "artifacts/webflow-e3-20261225/driver/run-tyA61s/report.json",
+    "rawSha256": "a74a05b8ea9f5188da7e377d1772ad8a97905601378f431789dce078dfcee95d",
+    "pid": 98545,
+    "port": 61980,
+    "profile": "codex-cft-h0guthqy",
+    "freshProfile": true,
+    "launcherSha256": "e9dfee561b6280eef106bd514f0835d0d5f9251919881c1d3cd15394430d8b74"
+  }
+}
